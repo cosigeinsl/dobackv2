@@ -130,7 +130,7 @@ async function verificarResultados() {
         acc[key.keyType].count++;
         acc[key.keyType].totalSeconds += key.duration || 0;
         return acc;
-      }, {} as Record<number, { count: number; totalSeconds: 0 }}>);
+      }, {} as Record<number, { count: number; totalSeconds: number }>);
       
       Object.entries(grouped)
         .sort(([a], [b]) => Number(a) - Number(b))

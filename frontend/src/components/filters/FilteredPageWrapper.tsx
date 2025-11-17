@@ -11,16 +11,20 @@ const FilteredPageWrapper: React.FC<FilteredPageWrapperProps> = ({
     showFilters = true
 }) => {
     return (
-        <div className="h-full w-full">
+        <div className="relative w-full" style={{ minHeight: 'auto', height: 'auto' }}>
             {/* Filtros globales - fijos en la parte superior */}
             {showFilters && <GlobalFiltersBar />}
 
-            {/* Contenido de la página - con espacio para la barra de filtros */}
+            {/* Contenido de la página */}
             <div
                 className="w-full"
                 style={{
-                    paddingTop: showFilters ? '128px' : '0', // 64px nav + 64px filtros
-                    minHeight: '100vh'
+                    paddingTop: showFilters ? '130px' : '74px', // 60px nav + ~70px filters
+                    backgroundColor: '#ffffff',
+                    minHeight: 'auto',
+                    height: 'auto',
+                    paddingBottom: 0,
+                    marginBottom: 0
                 }}
             >
                 {children}

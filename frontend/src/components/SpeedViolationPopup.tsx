@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useGeocoding } from '../hooks/useGeocoding';
 
 interface SpeedViolationPopupProps {
@@ -7,7 +7,13 @@ interface SpeedViolationPopupProps {
 }
 
 const SpeedViolationPopup: React.FC<SpeedViolationPopupProps> = ({ violation, getRoadTypeText }) => {
-    const { address, loading: geocodingLoading } = useGeocoding(violation.lat, violation.lng, {
+    // Memoizar las coordenadas para evitar re-renderizados innecesarios
+    const coords = useMemo(() => ({
+        lat: violation.lat,
+        lng: violation.lng
+    }), [violation.lat, violation.lng]);
+
+    const { address, loading: geocodingLoading } = useGeocoding(coords.lat, coords.lng, {
         fallbackToCoords: true
     });
 
@@ -24,7 +30,13 @@ const SpeedViolationPopup: React.FC<SpeedViolationPopupProps> = ({ violation, ge
         }
     };
 
-    const displayLocation = geocodingLoading ? 'Cargando dirección...' : (address || `${violation.lat.toFixed(4)}, ${violation.lng.toFixed(4)}`);
+    // Memoizar la ubicación para evitar re-renderizados
+    const displayLocation = useMemo(() => {
+        return geocodingLoading ? 'Cargando dirección...' : (address || `${violation.lat.toFixed(4)}, ${violation.lng.toFixed(4)}`);
+    }, [geocodingLoading, address, violation.lat, violation.lng]);
+
+    // Memoizar el color de violación
+    const violationColor = useMemo(() => getViolationColor(violation.violationType), [violation.violationType]);
 
     return (
         <div style={{
@@ -37,7 +49,7 @@ const SpeedViolationPopup: React.FC<SpeedViolationPopupProps> = ({ violation, ge
         }}>
             {/* Header */}
             <div style={{
-                background: `linear-gradient(135deg, ${getViolationColor(violation.violationType)}, ${getViolationColor(violation.violationType)}dd)`,
+                background: `linear-gradient(135deg, ${violationColor}, ${violationColor}dd)`,
                 color: 'white',
                 padding: '16px 20px',
                 textAlign: 'center',
@@ -54,7 +66,7 @@ const SpeedViolationPopup: React.FC<SpeedViolationPopupProps> = ({ violation, ge
                 textAlign: 'center',
                 fontWeight: 'bold',
                 fontSize: '14px',
-                color: getViolationColor(violation.violationType),
+                color: violationColor,
                 background: violation.violationType === 'grave' ? '#ffebee' :
                     violation.violationType === 'moderado' ? '#fff3e0' : '#fef3c7',
                 borderBottom: '1px solid #eee'

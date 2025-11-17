@@ -67,6 +67,7 @@ import stabilityEventsRoutes from './stabilityEvents';
 import { TelemetryV2Controller } from '../controllers/TelemetryV2Controller';
 import { logger } from '../utils/logger';
 import { haversineDistance } from '../services/parsers/gpsUtils';
+import { DailyMissionAnalyzer } from '../services/DailyMissionAnalyzer';
 import alertEscalationRoutes from './alertEscalation';
 import emergencyDashboardRoutes from './emergencyDashboard';
 import emergencyReportsRoutes from './emergencyReports';
@@ -429,11 +430,53 @@ router.get('/sessions/ranking', authenticate, attachOrg, async (req, res) => {
         });
     }
 });
+
+router.get('/sessions/daily-report', authenticate, attachOrg, async (req, res) => {
+    try {
+        const { vehicleId, date } = req.query;
+        const orgId = (req as any).orgId;
+
+        if (!vehicleId || typeof vehicleId !== 'string') {
+            return res.status(400).json({ success: false, error: 'vehicleId requerido' });
+        }
+
+        if (!date || typeof date !== 'string') {
+            return res.status(400).json({ success: false, error: 'date requerido (ISO)' });
+        }
+
+        const parsedDate = new Date(date);
+        if (isNaN(parsedDate.getTime())) {
+            return res.status(400).json({ success: false, error: 'date inválido' });
+        }
+
+        logger.info('Generando reporte diario de misiones', {
+            vehicleId,
+            date,
+            organizationId: orgId,
+        });
+
+        const analyzer = new DailyMissionAnalyzer();
+        const missions = await analyzer.analyzeDay(vehicleId, parsedDate, orgId);
+
+        res.json({ success: true, data: { missions } });
+    } catch (error) {
+        logger.error('Error generando reporte diario', { error });
+        res.status(500).json({ success: false, error: 'Error generando reporte diario' });
+    }
+});
 router.get('/sessions/:id', authenticate, attachOrg, telemetryV2Controller.getSession);
 router.get('/sessions/:id/points', authenticate, attachOrg, telemetryV2Controller.getSessionPoints);
 
 // Endpoint completo de sesión con ruta, eventos y estadísticas (compatible con backup)
 router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
+    type SessionGpsPoint = {
+        latitude: number;
+        longitude: number;
+        timestamp: Date;
+        speed?: number | null;
+        sessionId?: string;
+    };
+
     try {
         const { id } = req.params;
         const orgId = (req as any).orgId;
@@ -465,59 +508,31 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
         logger.info(`🔍 Encontrados ${stabilityEvents.length} eventos de estabilidad para sesión ${id}`);
         logger.info(`🔍 Encontrados ${gpsPoints.length} puntos GPS para sesión ${id}`);
 
+        const cleanedGpsPoints = cleanGpsTrack(gpsPoints);
+        logger.info(`🔍 Puntos GPS tras limpieza continua: ${cleanedGpsPoints.length} de ${gpsPoints.length}`);
+
         // Función para calcular distancia entre dos puntos GPS (fórmula de Haversine)
         function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-            const R = 6371000; // Radio de la Tierra en metros
-            const dLat = (lat2 - lat1) * Math.PI / 180;
-            const dLon = (lon2 - lon1) * Math.PI / 180;
-            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                Math.sin(dLon / 2) * Math.sin(dLon / 2);
-            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-            return R * c; // Distancia en metros
+            return haversine(lat1, lon1, lat2, lon2);
         }
-
-        // PASO 1: Filtrar coordenadas válidas por rango geográfico
-        const validGpsPoints = gpsPoints.filter(gps => {
-            // Filtrar coordenadas (0,0) que indican sin señal GPS
-            if (gps.latitude === 0 && gps.longitude === 0) return false;
-
-            // Filtrar coordenadas claramente inválidas
-            if (Math.abs(gps.latitude) > 90 || Math.abs(gps.longitude) > 180) return false;
-
-            // Filtrar coordenadas que están en España (rangos más amplios)
-            if (gps.latitude >= 35 && gps.latitude <= 45 &&
-                gps.longitude >= -10 && gps.longitude <= 5) return true;
-
-            // Si no está en España, verificar si es una coordenada válida global
-            if (gps.latitude >= -90 && gps.latitude <= 90 &&
-                gps.longitude >= -180 && gps.longitude <= 180) {
-                logger.warn(`⚠️ Coordenada fuera de España pero válida: lat=${gps.latitude}, lng=${gps.longitude}`);
-                return true;
-            }
-
-            return false;
-        });
-
-        logger.info(`🔍 Coordenadas válidas por rango: ${validGpsPoints.length} de ${gpsPoints.length}`);
 
         // PASO 2: Filtrar puntos con "callejeado" (validación de continuidad de ruta)
         const MAX_DISTANCE_BETWEEN_POINTS = 2000; // 2km máximo entre puntos consecutivos (más realista)
         const MIN_POINTS_FOR_VALID_ROUTE = 5; // Mínimo 5 puntos para considerar ruta válida (reducido)
         const MAX_SPEED_KMH = 200; // Máxima velocidad realista en km/h (autopista)
         const MAX_ABSOLUTE_DISTANCE = 50000; // 50km máximo absoluto (filtra errores GPS masivos reales)
-        const filteredRoutePoints: typeof gpsPoints = [];
+        const filteredRoutePoints: SessionGpsPoint[] = [];
         let skippedJumps = 0;
         let skippedSpeed = 0;
         let skippedMassiveErrors = 0;
 
-        if (validGpsPoints.length > 0) {
+        if (cleanedGpsPoints.length > 0) {
             // Siempre incluir el primer punto
-            filteredRoutePoints.push(validGpsPoints[0]);
+            filteredRoutePoints.push(cleanedGpsPoints[0]);
 
-            for (let i = 1; i < validGpsPoints.length; i++) {
+            for (let i = 1; i < cleanedGpsPoints.length; i++) {
                 const prevPoint = filteredRoutePoints[filteredRoutePoints.length - 1];
-                const currentPoint = validGpsPoints[i];
+                const currentPoint = cleanedGpsPoints[i];
 
                 // Calcular distancia entre el último punto aceptado y el actual
                 const distance = calculateDistance(
@@ -531,12 +546,14 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
                 const timeDiff = Math.abs((currentPoint.timestamp.getTime() - prevPoint.timestamp.getTime()) / 1000);
 
                 // Calcular velocidad (km/h)
-                const speedKmh = timeDiff > 0 ? (distance / 1000) / (timeDiff / 3600) : 0;
+                const calculatedSpeedKmh = timeDiff > 0 ? (distance / 1000) / (timeDiff / 3600) : 0;
+                const reportedSpeedKmh = typeof currentPoint.speed === 'number' ? currentPoint.speed : 0;
+                const speedToValidate = reportedSpeedKmh > 0 ? reportedSpeedKmh : calculatedSpeedKmh;
 
                 // Validaciones en cascada (más inteligente)
                 const isMassiveError = distance > MAX_ABSOLUTE_DISTANCE;
                 const isValidDistance = distance <= MAX_DISTANCE_BETWEEN_POINTS;
-                const isValidSpeed = speedKmh <= MAX_SPEED_KMH;
+                const isValidSpeed = speedToValidate <= MAX_SPEED_KMH;
                 const hasValidTime = timeDiff <= 600; // Máximo 10 minutos entre puntos (más realista)
 
                 // Filtrar errores GPS masivos primero
@@ -555,7 +572,9 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
                     }
                     if (!isValidSpeed) {
                         skippedSpeed++;
-                        logger.warn(`⚠️ Velocidad irreal: ${speedKmh.toFixed(1)} km/h (máx: ${MAX_SPEED_KMH} km/h)`);
+                        logger.warn(
+                            `⚠️ Velocidad irreal: reportada ${reportedSpeedKmh.toFixed(1)} km/h, calculada ${calculatedSpeedKmh.toFixed(1)} km/h (máx: ${MAX_SPEED_KMH} km/h)`
+                        );
                     }
                 }
             }
@@ -583,6 +602,7 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
                         validRoutePoints: 0,
                         validEvents: 0,
                         totalGpsPoints: gpsPoints.length,
+                        cleanedGpsPoints: cleanedGpsPoints.length,
                         totalEvents: stabilityEvents.length,
                         skippedJumps: skippedJumps,
                         skippedSpeed: skippedSpeed,
@@ -649,6 +669,7 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
                 validRoutePoints: filteredRoutePoints.length,
                 validEvents: stabilityEvents.length,
                 totalGpsPoints: gpsPoints.length,
+                cleanedGpsPoints: cleanedGpsPoints.length,
                 totalEvents: stabilityEvents.length,
                 skippedJumps: skippedJumps,
                 skippedSpeed: skippedSpeed,
@@ -663,6 +684,148 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
     } catch (error: any) {
         logger.error('Error en /session-route/:id:', error);
         res.status(500).json({ success: false, error: 'Error cargando ruta de sesión' });
+    }
+
+    function cleanGpsTrack(points: SessionGpsPoint[]): SessionGpsPoint[] {
+        if (!points || points.length === 0) {
+            return [];
+        }
+
+        const cleaned: SessionGpsPoint[] = [];
+        let discardedInvalid = 0;
+        let discardedOutOfSpain = 0;
+        let discardedJumps = 0;
+        let discardedSpikes = 0;
+
+        const MAX_JUMP_DISTANCE_METERS = 1200;
+        const MAX_INSTANT_SPEED_KMH = 110;
+        const MAX_LOOP_DISTANCE_METERS = 40;
+
+        for (const point of points) {
+            const latitude = Number(point.latitude);
+            const longitude = Number(point.longitude);
+
+            if (!isValidCoordinate(latitude, longitude)) {
+                discardedInvalid++;
+                logger.warn('GPS descartado por coordenada inválida', { latitude, longitude });
+                continue;
+            }
+
+            if (!isCoordinateInSpain(latitude, longitude) && cleaned.length > 0) {
+                const previous = cleaned[cleaned.length - 1];
+                const distanceToPrev = haversine(previous.latitude, previous.longitude, latitude, longitude);
+                const timeDiff = Math.abs((point.timestamp.getTime() - previous.timestamp.getTime()) / 1000);
+                const instantSpeed = timeDiff > 0 ? (distanceToPrev / timeDiff) * 3.6 : Number.POSITIVE_INFINITY;
+
+                if (distanceToPrev > MAX_JUMP_DISTANCE_METERS || instantSpeed > MAX_INSTANT_SPEED_KMH) {
+                    discardedOutOfSpain++;
+                    logger.warn('⚠️ Coordenada fuera de España descartada por salto irreal', {
+                        latitude,
+                        longitude,
+                        distance: distanceToPrev,
+                        instantSpeed,
+                    });
+                    continue;
+                }
+
+                logger.warn(`⚠️ Coordenada fuera de España pero válida: lat=${latitude}, lng=${longitude}`);
+            }
+
+            if (cleaned.length > 0) {
+                const previous = cleaned[cleaned.length - 1];
+                const distanceToPrev = haversine(previous.latitude, previous.longitude, latitude, longitude);
+                const timeDiff = Math.abs((point.timestamp.getTime() - previous.timestamp.getTime()) / 1000);
+                const instantSpeed = timeDiff > 0 ? (distanceToPrev / timeDiff) * 3.6 : Number.POSITIVE_INFINITY;
+
+                if (distanceToPrev > MAX_JUMP_DISTANCE_METERS || instantSpeed > MAX_INSTANT_SPEED_KMH) {
+                    discardedJumps++;
+                    logger.warn('⚠️ Salto GPS descartado en limpieza inicial', {
+                        sessionId: previous.sessionId,
+                        distance: distanceToPrev,
+                        instantSpeed,
+                        MAX_JUMP_DISTANCE_METERS,
+                        MAX_INSTANT_SPEED_KMH,
+                    });
+                    continue;
+                }
+            }
+
+            cleaned.push(point);
+        }
+
+        let finalPoints = cleaned;
+
+        if (cleaned.length >= 3) {
+            const spikeFiltered: SessionGpsPoint[] = [];
+
+            for (let i = 0; i < cleaned.length; i++) {
+                const current = cleaned[i];
+
+                if (i === 0 || i === cleaned.length - 1) {
+                    spikeFiltered.push(current);
+                    continue;
+                }
+
+                const prev = cleaned[i - 1];
+                const next = cleaned[i + 1];
+                const prevToCurrent = haversine(prev.latitude, prev.longitude, current.latitude, current.longitude);
+                const currentToNext = haversine(current.latitude, current.longitude, next.latitude, next.longitude);
+                const prevToNext = haversine(prev.latitude, prev.longitude, next.latitude, next.longitude);
+
+                const isIsolatedSpike =
+                    prevToCurrent > MAX_JUMP_DISTANCE_METERS &&
+                    currentToNext > MAX_JUMP_DISTANCE_METERS &&
+                    prevToNext < MAX_LOOP_DISTANCE_METERS;
+
+                if (isIsolatedSpike) {
+                    discardedSpikes++;
+                    logger.warn('⚠️ Pico GPS descartado (ida y vuelta inmediata en limpieza)', {
+                        prevToCurrent,
+                        currentToNext,
+                        prevToNext,
+                    });
+                    continue;
+                }
+
+                spikeFiltered.push(current);
+            }
+
+            finalPoints = spikeFiltered;
+        }
+
+        logger.info('Resultado de limpieza GPS (session-route)', {
+            totalOriginal: points.length,
+            totalCleaned: finalPoints.length,
+            discardedInvalid,
+            discardedOutOfSpain,
+            discardedJumps,
+            discardedSpikes,
+        });
+
+        return finalPoints;
+    }
+
+    function isValidCoordinate(lat: number, lng: number): boolean {
+        return Number.isFinite(lat) &&
+            Number.isFinite(lng) &&
+            Math.abs(lat) <= 90 &&
+            Math.abs(lng) <= 180 &&
+            !(lat === 0 && lng === 0);
+    }
+
+    function isCoordinateInSpain(lat: number, lng: number): boolean {
+        return lat >= 36 && lat <= 44 && lng >= -10 && lng <= 5;
+    }
+
+    function haversine(lat1: number, lon1: number, lat2: number, lon2: number): number {
+        const R = 6371000;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
     }
 });
 router.use('/panel', panelRoutes);

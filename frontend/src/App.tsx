@@ -3,6 +3,7 @@ import zoomPlugin from 'chartjs-plugin-zoom';
 import React from 'react';
 import { Toaster } from 'react-hot-toast';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { PDFExportProvider } from './contexts/PDFExportContext';
 import { VehicleProvider } from './contexts/VehicleContext';
 import { AppRoutes } from './routes';
 import './styles/global.css';
@@ -15,6 +16,7 @@ Chart.register(zoomPlugin);
 const App: React.FC = () => {
     return (
         <ErrorBoundary>
+            <PDFExportProvider>
             <VehicleProvider>
                 {/* <TestLogin /> */}
                 <AppRoutes />
@@ -43,6 +45,7 @@ const App: React.FC = () => {
                     }}
                 />
             </VehicleProvider>
+            </PDFExportProvider>
         </ErrorBoundary>
     );
 };

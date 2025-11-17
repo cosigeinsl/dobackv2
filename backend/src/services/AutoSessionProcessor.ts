@@ -13,6 +13,7 @@ import {
 import { AdvancedKPICalculationService } from './AdvancedKPICalculationService';
 import { FileInfo, FileWatcherService } from './FileWatcherService';
 import { processAndSaveStabilityEvents } from './StabilityEventService';
+import { UploadPostProcessor } from './upload/UploadPostProcessor';
 
 export interface SessionGroup {
     vehicleId: string;
@@ -194,12 +195,30 @@ export class AutoSessionProcessor extends EventEmitter {
             // Insertar datos en la base de datos
             await this.insertSessionData(session.id, processedData);
 
-            // Generar eventos de estabilidad
-            if (processedData.stabilityData.length > 0) {
-                await processAndSaveStabilityEvents(session.id);
+            // ✅ POST-PROCESAMIENTO: Generar eventos de estabilidad y segmentos operacionales
+            let segmentsGenerated = 0;
+            let eventsGenerated = 0;
+            try {
+                logger.info(`🔄 Ejecutando post-procesamiento para sesión ${session.id}`);
+                const postProcessResult = await UploadPostProcessor.process([session.id]);
+                segmentsGenerated = postProcessResult.segmentsGenerated;
+                eventsGenerated = postProcessResult.eventsGenerated;
+                logger.info(`✅ Post-procesamiento completado: ${segmentsGenerated} segmentos, ${eventsGenerated} eventos`);
+            } catch (postProcessError: any) {
+                logger.error(`⚠️ Error en post-procesamiento para sesión ${session.id}:`, postProcessError);
+                // Continuar aunque falle el post-procesamiento (compatibilidad hacia atrás)
             }
 
-            // Calcular KPIs avanzados
+            // Generar eventos de estabilidad (mantener por compatibilidad, aunque UploadPostProcessor ya lo hace)
+            if (processedData.stabilityData.length > 0 && eventsGenerated === 0) {
+                try {
+                await processAndSaveStabilityEvents(session.id);
+                } catch (eventError) {
+                    logger.warn(`⚠️ Error generando eventos de estabilidad (fallback):`, eventError);
+                }
+            }
+
+            // Calcular KPIs avanzados (después de generar segmentos operacionales)
             let kpisCalculated = false;
             try {
                 const sessionDate = new Date(group.date);

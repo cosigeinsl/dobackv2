@@ -6,6 +6,9 @@
  */
 import { Prisma } from '@prisma/client';
 import { Request, Response, Router } from 'express';
+import fs from 'fs';
+import path from 'path';
+import { performance } from 'perf_hooks';
 import { prisma, withPrismaReconnect } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { cacheMiddleware } from '../middleware/cache';
@@ -29,13 +32,12 @@ function formatDuration(seconds: number): string {
 
 const KPI_TIME_ZONE = 'Europe/Madrid';
 const KPI_DEFAULT_KEY: OperationalKey = 1;
-const KPI_CONTINUITY_TTL_DAYS = 14;
-const KPI_CONTINUITY_TTL_SECONDS = KPI_CONTINUITY_TTL_DAYS * 24 * 3600;
+const KPI_CONTINUITY_TTL_SECONDS = 2 * 3600; // 2 horas máximas de continuidad sin muestras
 const KPI_KEY_TTLS: Partial<Record<OperationalKey, number>> = {
-    0: 24 * 3600,      // Clave 0 (taller) máximo 24h
-    2: 6 * 3600,       // Clave 2 (emergencia) máximo 6h
-    3: 6 * 3600,       // Clave 3 (siniestro) máximo 6h
-    5: 3600            // Clave 5 (regreso) máximo 1h
+    0: 3 * 3600, // Clave 0 (taller) máximo 3h
+    2: 1 * 3600, // Clave 2 (emergencia) máximo 1h
+    3: 1 * 3600, // Clave 3 (siniestro) máximo 1h
+    5: 2 * 3600  // Clave 5 (fuera de parque sin rotativo) máximo 2h
 };
 const KPI_KEYS: ReadonlyArray<OperationalKey> = [0, 1, 2, 3, 5];
 const KPI_STATE_NAMES: Record<OperationalKey, string> = {
@@ -43,7 +45,7 @@ const KPI_STATE_NAMES: Record<OperationalKey, string> = {
     1: 'Operativo en Parque',
     2: 'Salida en Emergencia',
     3: 'En Siniestro',
-    5: 'Regreso al Parque'
+    5: 'Fuera de Parque sin Rotativo'
 };
 
 const kpiDateFormatter = new Intl.DateTimeFormat('en-CA', {
@@ -88,6 +90,12 @@ interface TimelineSegmentEntry {
     start: Date;
     end: Date;
     inferred: boolean;
+    gap?: boolean;
+}
+
+interface FillDecision {
+    key: OperationalKey;
+    isGap: boolean;
 }
 
 function createEmptyDurationMap(): DurationMap {
@@ -257,6 +265,19 @@ function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: numbe
     return R * c;
 }
 
+function buildSummaryCacheKey(filters: { organizationId: string; from?: Date; to?: Date; vehicleIds?: string[] }): string {
+    const vehiclesPart = filters.vehicleIds && filters.vehicleIds.length > 0
+        ? [...filters.vehicleIds].sort().join(',')
+        : 'all-vehicles';
+
+    return [
+        filters.organizationId,
+        filters.from ? filters.from.toISOString() : 'no-from',
+        filters.to ? filters.to.toISOString() : 'no-to',
+        vehiclesPart
+    ].join('|');
+}
+
 
 interface KPIFilters {
     from?: string;
@@ -298,6 +319,19 @@ router.get('/summary',
     async (req: Request, res: Response) => {
         try {
             logger.info('🚀 Iniciando /api/kpis/summary');
+
+            const requestStart = performance.now();
+            const timings: Array<{ label: string; durationMs: number }> = [];
+            let lastMark = requestStart;
+            const mark = (label: string) => {
+                const now = performance.now();
+                timings.push({ label, durationMs: Math.round(now - lastMark) });
+                lastMark = now;
+            };
+            const flushTimings = (stage: string) => {
+                const totalMs = Math.round(performance.now() - requestStart);
+                logger.info('⏱️ KPIs summary timings', { stage, totalMs, timings });
+            };
 
             const organizationId = (req as any).user?.organizationId;
 
@@ -361,6 +395,28 @@ router.get('/summary',
                 dateToExclusive.setDate(dateToExclusive.getDate() + 1);
             }
 
+            const cacheVehicleIds = vehicleIds && vehicleIds.length > 0 ? [...vehicleIds].sort() : undefined;
+            const cacheFilters: { organizationId: string; from?: Date; to?: Date; vehicleIds?: string[] } = {
+                organizationId,
+                from: dateFrom,
+                to: dateToExclusive,
+                vehicleIds: cacheVehicleIds
+            };
+            const cacheKey = buildSummaryCacheKey(cacheFilters);
+
+            if (!force) {
+                const cachedSummary = kpiCacheService.get(cacheFilters);
+                if (cachedSummary) {
+                    mark('cacheHit');
+                    logger.info('♻️ Respondiendo con KPIs desde cache', { cacheKey });
+                    flushTimings('cached-summary');
+                    return res.json({
+                        success: true,
+                        data: cachedSummary
+                    });
+                }
+            }
+
             // Si se solicita forzar, invalidar cache de KPIs para esta organización
             if (force) {
                 try {
@@ -399,6 +455,26 @@ router.get('/summary',
 
                 sessionIds = sessions.map(s => s.id);
                 logger.info(`✅ Encontradas ${sessions.length} sesiones`);
+                mark('sessionsFetched');
+
+                if (dateFrom && dateToExclusive && process.env.KPI_USE_PRECOMPUTED === 'true') {
+                    const fastSummary = await buildSummaryFromStoredKPIs({
+                        organizationId,
+                        vehicleIds,
+                        dateFrom,
+                        dateToExclusive,
+                        sessionIds,
+                        sessionCount: sessions.length
+                    });
+
+                    if (fastSummary) {
+                        flushTimings('fast-summary');
+                        return res.json({
+                            success: true,
+                            data: fastSummary
+                        });
+                    }
+                }
 
             } catch (e: any) {
                 logger.error('❌ Error consultando sesiones:', e);
@@ -531,15 +607,22 @@ router.get('/summary',
 
                     timelineAggregation.perDayTotals.forEach(entry => {
                         const expectedSeconds = (entry.dayEnd.getTime() - entry.dayStart.getTime()) / 1000;
-                        const delta = Math.abs(expectedSeconds - entry.totalSeconds);
-                        const level = delta <= 60 ? 'debug' : 'warn';
-                        logger[level === 'warn' ? 'warn' : 'debug']('🗓️ Validación diaria de timeline', {
-                            vehicleId: entry.vehicleId,
-                            day: entry.localLabel,
-                            totalSeconds: entry.totalSeconds,
-                            expectedSeconds,
-                            deltaSeconds: Math.round(delta)
-                        });
+                        const coverageSeconds = entry.totalSeconds + entry.gapSeconds;
+                        const delta = Math.abs(expectedSeconds - coverageSeconds);
+                        const shouldWarn = entry.gapSeconds >= 600;
+                        const shouldLog = shouldWarn || process.env.KPI_TIMELINE_DEBUG === 'true';
+                        if (shouldLog) {
+                            const logLevel: 'warn' | 'debug' = shouldWarn ? 'warn' : 'debug';
+                            logger[logLevel]('🗓️ Validación diaria de timeline', {
+                                vehicleId: entry.vehicleId,
+                                day: entry.localLabel,
+                                totalSeconds: entry.totalSeconds,
+                                gapSeconds: entry.gapSeconds,
+                                coverageSeconds,
+                                expectedSeconds,
+                                deltaSeconds: Math.round(delta)
+                            });
+                        }
                     });
 
                     const durations = timelineAggregation.durations;
@@ -582,9 +665,26 @@ router.get('/summary',
                         time_outside_formatted: formatDuration(timeOutside)
                     };
 
+                    const coverageGapSeconds = timelineAggregation.totalGapSeconds;
+                    const vehiclesWithGaps = Array.from(timelineAggregation.gapSecondsByVehicle.entries())
+                        .filter(([, seconds]) => seconds > 0)
+                        .map(([vehicleId, seconds]) => ({
+                            vehicleId,
+                            gap_seconds: seconds,
+                            gap_formatted: formatDuration(seconds)
+                        }));
+
+                    summary.metadata = {
+                        ...summary.metadata,
+                        coverage_gap_seconds: coverageGapSeconds,
+                        coverage_gap_formatted: formatDuration(coverageGapSeconds),
+                        vehicles_con_gap: vehiclesWithGaps
+                    };
+
                     logger.info(`✅ Estados agregados calculados`, {
                         totalTimeSeconds: totalTime,
-                        timeOutsideSeconds: timeOutside
+                        timeOutsideSeconds: timeOutside,
+                        coverageGapSeconds: timelineAggregation.totalGapSeconds
                     });
 
                     // -----------------------------------------------------------------
@@ -777,6 +877,7 @@ router.get('/summary',
                         average_speed: summary.activity.average_speed,
                         emergency_departures: emergencyDepartures
                     });
+                    mark('activityCalculated');
 
                 } catch (error) {
                     logger.error('❌ Error calculando estados u actividad:', error);
@@ -1039,362 +1140,34 @@ router.get('/summary',
                 };
             }
 
+            if (!force) {
+                try {
+                    kpiCacheService.set(cacheFilters, summary);
+                    logger.debug('💾 KPIs summary almacenado en cache', { cacheKey });
+                } catch (cacheError: any) {
+                    logger.warn('⚠️ No se pudo almacenar KPIs en cache', {
+                        cacheKey,
+                        error: cacheError?.message
+                    });
+                }
+            }
+
             logger.info('✅ Enviando respuesta con KPIs calculados');
+            flushTimings('full-summary');
             return res.json({
                 success: true,
                 data: summary
             });
 
-            /* CÓDIGO TEMPORALMENTE COMENTADO PARA DEBUGGING
-            // IMPORTANTE: Express puede parsear como vehicleIds[] O vehicleIds
-            const vehicleIdsRaw = req.query['vehicleIds[]'] || req.query.vehicleIds;
-            const vehicleIds = vehicleIdsRaw
-                ? (Array.isArray(vehicleIdsRaw)
-                    ? vehicleIdsRaw
-                    : [vehicleIdsRaw]) as string[]
-                : undefined;
-    
-            // DEBUG: Ver qué parámetros llegan
-            logger.info('📊 FILTROS RECIBIDOS EN /api/kpis/summary', {
-                from,
-                to,
-                vehicleIds,
-                queryCompleta: req.query,
-                vehicleIdsLength: vehicleIds?.length || 0
-            });
-    
-            // Construir filtros de fecha (usar fin de día exclusivo para 'to')
-            let dateFrom: Date | undefined;
-            let dateToExclusive: Date | undefined;
-    
-            if (from && to) {
-                dateFrom = new Date(from);
-                const toDate = new Date(to);
-                // Hacer 'to' inclusivo llevando el límite a < (to + 1 día)
-                dateToExclusive = new Date(toDate.getTime());
-                dateToExclusive.setDate(dateToExclusive.getDate() + 1);
-            }
-    
-            // Si se solicita forzar, invalidar cache de KPIs para esta organización
-            if (force) {
-                try {
-                    kpiCacheService.invalidate(organizationId);
-                    logger.info('Cache de KPIs invalidado por force=true');
-                } catch (e: any) {
-                    logger.warn('No se pudo invalidar cache de KPIs', { error: e?.message });
-                }
-            }
-    
-            // Importar prisma dinámicamente y calcular KPIs directamente
-            logger.info('📦 Importando Prisma...');
-            let prisma;
-            try {
-    
-                prisma = prismaModule.prisma;
-                logger.info('✅ Prisma importado exitosamente');
-            } catch (e: any) {
-                logger.error('❌ Error importando Prisma:', e);
-                return res.status(500).json({
-                    success: false,
-                    error: 'Error de configuración de base de datos'
-                });
-            }
-            
-            // cambio aquí
-            // Asegurar conexión estable antes de consultar
-            try {
-                logger.info('🔌 Conectando a Prisma...');
-                await connectWithRetry(prisma, 4);
-                logger.info('✅ Prisma conectado exitosamente');
-            } catch (e: any) {
-                logger.warn('⚠️ Prisma no conectado al iniciar resumen KPIs, reintentos agotados', { error: e?.message });
-                return res.status(500).json({
-                    success: false,
-                    error: 'Error de conexión a base de datos'
-                });
-            }
-    
-            // cambio aquí
-            // Selección por mediciones en rango si from/to están definidos; si no, fallback a startTime
-            let sessions: Array<{ id: string; startTime: Date; endTime: Date | null; vehicleId: string }> = [];
-            let sessionIds: string[] = [];
-            let usedMeasurementRange = false;
-    
-            if (dateFrom && dateToExclusive) {
-                usedMeasurementRange = true;
-                // Buscar sesiones con mediciones en el rango (GPS y/o Rotativo)
-                let gpsRows, rotRows;
-                try {
-                    logger.info('🔍 Buscando mediciones GPS...');
-                    gpsRows = await prisma.gpsMeasurement.findMany({
-                        where: {
-                            timestamp: { gte: dateFrom, lt: dateToExclusive },
-                            session: {
-                                organizationId,
-                                ...(vehicleIds && vehicleIds.length > 0 ? { vehicleId: { in: vehicleIds } } : {})
-                            }
-                        },
-                        select: { sessionId: true }
-                    });
-                    logger.info(`✅ Encontradas ${gpsRows.length} mediciones GPS`);
-                    
-                    logger.info('🔍 Buscando mediciones Rotativo...');
-                    rotRows = await prisma.rotativoMeasurement.findMany({
-                        where: {
-                            timestamp: { gte: dateFrom, lt: dateToExclusive },
-                            Session: {
-                                organizationId,
-                                ...(vehicleIds && vehicleIds.length > 0 ? { vehicleId: { in: vehicleIds } } : {})
-                            }
-                        },
-                        select: { sessionId: true }
-                    });
-                    logger.info(`✅ Encontradas ${rotRows.length} mediciones Rotativo`);
-                } catch (e: any) {
-                    logger.error('❌ Error consultando mediciones:', e);
-                    return res.status(500).json({
-                        success: false,
-                        error: 'Error consultando datos de mediciones'
-                    });
-                }
-                const idSet = new Set<string>();
-                for (const r of gpsRows) idSet.add(r.sessionId);
-                for (const r of rotRows) idSet.add(r.sessionId);
-                sessionIds = Array.from(idSet);
-                if (sessionIds.length > 0) {
-                    sessions = await prisma.session.findMany({
-                        where: { id: { in: sessionIds } },
-                        select: { id: true, startTime: true, endTime: true, vehicleId: true }
-                    });
-                }
-                logger.info(`📊 Sesiones por MEDICIONES en rango: ${sessionIds.length}`, {
-                    organizationId,
-                    from,
-                    to,
-                    gpsSessions: gpsRows.length,
-                    rotativoSessions: rotRows.length
-                });
-            } else {
-                const sessionFilter: any = { organizationId };
-                if (vehicleIds && vehicleIds.length > 0) {
-                    sessionFilter.vehicleId = { in: vehicleIds };
-                }
-                sessions = await prisma.session.findMany({
-                    where: sessionFilter,
-                    select: { id: true, startTime: true, endTime: true, vehicleId: true }
-                });
-                sessionIds = sessions.map(s => s.id);
-                logger.info(`📊 Sesiones encontradas (sin rango explícito): ${sessionIds.length}`, { organizationId });
-            }
-    
-            // Calcular KPIs básicos
-            const totalSessions = sessions.length;
-            const totalVehicles = new Set(sessions.map(s => s.vehicleId)).size;
-    
-            // Obtener eventos de estabilidad (filtrando por timestamp si aplica)
-            const eventsWhere: any = { session_id: { in: sessionIds } };
-            if (usedMeasurementRange && dateFrom && dateToExclusive) {
-                eventsWhere.timestamp = { gte: dateFrom, lt: dateToExclusive };
-            }
-            const events = await prisma.stability_events.findMany({
-                where: eventsWhere,
-                select: { type: true, session_id: true }
-            });
-    
-            const totalEvents = events.length;
-            const eventsByType = events.reduce((acc, event) => {
-                acc[event.type] = (acc[event.type] || 0) + 1;
-                return acc;
-            }, {} as Record<string, number>);
-    
-            // Calcular KPIs de actividad reales (distancia con Haversine y tiempo en movimiento)
-            let kmTotal = 0;
-            let drivingHours = 0;
-            let rotativoOnSeconds = rotativoSeconds;
-            let rotativoOnPercentage = totalTime > 0 ? (rotativoSeconds / totalTime) * 100 : 0;
-            let gpsSamplesCount = 0;
-            let gpsValidSamplesCount = 0;
-            let rotativoSamplesCount = 0;
-    
-            if (sessionIds.length > 0) {
-                // 1) Obtener GPS con coordenadas para Haversine (solo en rango si aplica)
-                const gpsWhere: any = { sessionId: { in: sessionIds } };
-                if (usedMeasurementRange && dateFrom && dateToExclusive) {
-                    gpsWhere.timestamp = { gte: dateFrom, lt: dateToExclusive };
-                }
-                const gpsData = await prisma.gpsMeasurement.findMany({
-                    where: gpsWhere,
-                    select: { sessionId: true, timestamp: true, latitude: true, longitude: true, speed: true, fix: true, satellites: true },
-                    orderBy: { timestamp: 'asc' }
-                });
-                gpsSamplesCount = gpsData.length;
-    
-                // 2) Aplicar filtro GPS corregido (mismo que en kpiCalculator.ts)
-                const gpsValidos = gpsData.filter(g => {
-                    // Verificar que tenga coordenadas válidas
-                    const coordenadasValidas = g.latitude && g.longitude && 
-                                              g.latitude !== 0 && g.longitude !== 0 &&
-                                              g.latitude > 35 && g.latitude < 45 && 
-                                              g.longitude > -5 && g.longitude < -1;
-                    
-                    // Verificar satélites (mínimo 4 para precisión)
-                    const satelitesSuficientes = g.satellites >= 4;
-                    
-                    // Aceptar si tiene coordenadas válidas y satélites suficientes
-                    return coordenadasValidas && satelitesSuficientes;
-                });
-                gpsValidSamplesCount = gpsValidos.length;
-    
-                // 3) Agrupar por sesión usando solo GPS válidos
-                const gpsBySession = new Map<string, { timestamp: Date; lat: number; lon: number; speed: number }[]>();
-                for (const g of gpsValidos) {
-                    if (!gpsBySession.has(g.sessionId)) gpsBySession.set(g.sessionId, []);
-                    gpsBySession.get(g.sessionId)!.push({
-                        timestamp: g.timestamp,
-                        lat: g.latitude,
-                        lon: g.longitude,
-                        speed: Number(g.speed) || 0
-                    });
-                }
-    
-                // 4) Haversine y tiempo en movimiento (con saneos y filtro GPS corregido)
-                const toRad = (deg: number) => (deg * Math.PI) / 180;
-                const haversineKm = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
-                    const R = 6371; // km
-                    const dLat = toRad(lat2 - lat1);
-                    const dLon = toRad(lon2 - lon1);
-                    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-                        Math.sin(dLon / 2) * Math.sin(dLon / 2);
-                    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-                    return R * c;
-                };
-    
-                let drivingSeconds = 0;
-                // Umbrales de calidad de datos
-                const MOVING_THRESHOLD_KMH = 1;     // >1 km/h se considera movimiento
-                const MAX_REASONABLE_SPEED_KMH = 160; // límite superior razonable por tramo
-                const MAX_POINT_GAP_SECONDS = 120;    // cap para huecos grandes
-    
-                for (const [sid, points] of gpsBySession.entries()) {
-                    if (!points || points.length < 2) continue;
-                    for (let i = 1; i < points.length; i++) {
-                        const p1 = points[i - 1];
-                        const p2 = points[i];
-                        // Tiempo delta en segundos (cortar deltas anómalos)
-                        const dt = Math.min(
-                            MAX_POINT_GAP_SECONDS,
-                            Math.max(0, Math.floor((p2.timestamp.getTime() - p1.timestamp.getTime()) / 1000))
-                        );
-                        if (dt <= 0) {
-                            continue;
-                        }
-    
-                        // Distancia entre puntos y velocidad inferida
-                        const dKmRaw = haversineKm(p1.lat, p1.lon, p2.lat, p2.lon);
-                        const speedKmh = isFinite(dKmRaw) && dKmRaw >= 0 ? (dKmRaw / (dt / 3600)) : 0;
-    
-                        // Saneo: ignorar saltos imposibles; clamp a velocidad máxima razonable
-                        if (!isFinite(speedKmh) || speedKmh <= 0) {
-                            continue;
-                        }
-    
-                        const clampedSpeedKmh = Math.min(MAX_REASONABLE_SPEED_KMH, Math.max(0, speedKmh));
-                        const dKmClamped = clampedSpeedKmh * (dt / 3600);
-    
-                        // Acumular distancia saneada
-                        if (dKmClamped > 0) {
-                            kmTotal += dKmClamped;
-                        }
-    
-                        // Contabilizar tiempo de conducción solo cuando hay movimiento válido
-                        if (clampedSpeedKmh >= MOVING_THRESHOLD_KMH && clampedSpeedKmh <= MAX_REASONABLE_SPEED_KMH) {
-                            drivingSeconds += dt;
-                        }
-                    }
-                }
-    
-                drivingHours = Math.round((drivingSeconds / 3600) * 10) / 10;
-    
-                // Calcular tiempo rotativo (solo en rango si aplica)
-                const rotWhere: any = { sessionId: { in: sessionIds } };
-                if (usedMeasurementRange && dateFrom && dateToExclusive) {
-                    rotWhere.timestamp = { gte: dateFrom, lt: dateToExclusive };
-                }
-                const rotativoData = await prisma.rotativoMeasurement.findMany({
-                    where: rotWhere,
-                    select: { state: true, sessionId: true }
-                });
-                rotativoSamplesCount = rotativoData.length;
-    
-                if (rotativoData.length > 0) {
-                const rotativoOn = rotativoData.filter(r => r.state === '1' || r.state === 'ON');
-                rotativoOnSeconds = rotativoOn.length; // Aproximación: cada medición = 1 segundo
-                    rotativoOnPercentage = (rotativoOn.length / rotativoData.length) * 100;
-                }
-            }
-    
-            // Construir respuesta de KPIs
-            const driving_hours_formatted = formatDuration(Math.round((drivingHours || 0) * 3600));
-            const rotativo_on_formatted = formatDuration(rotativoOnSeconds || 0);
-            const rotativoPctClamped = Math.max(0, Math.min(100, Math.round((rotativoOnPercentage || 0) * 10) / 10));
-            const summary = {
-                availability: {
-                    total_sessions: totalSessions,
-                    total_vehicles: totalVehicles,
-                    availability_percentage: totalSessions > 0 ? 100 : 0
-                },
-                states: {
-                    states: KPI_KEYS.map(clave => ({
-                        key: clave,
-                        name: KPI_STATE_NAMES[clave],
-                        duration_seconds: durations[clave],
-                        duration_formatted: formatDuration(durations[clave]),
-                        count: Math.floor((durations[clave] || 0) / 60) || 0
-                    })),
-                    total_time_seconds: totalTime,
-                    total_time_formatted: formatDuration(totalTime),
-                    time_outside_station: timeOutside,
-                    time_outside_formatted: formatDuration(timeOutside)
-                },
-                activity: {
-                    km_total: Math.round(kmTotal * 10) / 10,
-                    driving_hours: drivingHours,
-                    driving_hours_formatted,
-                    rotativo_on_seconds: rotativoOnSeconds,
-                    rotativo_on_percentage: rotativoPctClamped,
-                    rotativo_on_formatted,
-                    emergency_departures: emergencyDepartures
-                },
-                stability: {
-                    total_incidents: totalEvents,
-                    critical: eventsByType['CRITICO'] || 0,
-                    moderate: eventsByType['MODERADO'] || 0,
-                    light: eventsByType['LEVE'] || 0
-                },
-                activity_quality: {
-                    gps_points_total: gpsSamplesCount,
-                    gps_points_valid: gpsValidSamplesCount,
-                    rotativo_samples: rotativoSamplesCount
-                }
-            };
-    
-            logger.info('KPIs calculados correctamente', {
-                sesiones: summary.metadata?.sesiones_analizadas,
-                km: summary.activity?.km_total,
-                incidencias: summary.stability?.total_incidents
-            });
-    
-            res.json({
-                success: true,
-                data: summary
-            });
-            */
         } catch (error: any) {
             logger.error('Error obteniendo resumen de KPIs:', error);
             res.status(500).json({
                 success: false,
                 error: error.message
+            });
+            logger.error('⏱️ KPIs summary timings error', {
+                totalMs: Math.round(performance.now() - requestStart),
+                timings
             });
         }
     });
@@ -1789,17 +1562,12 @@ function determineFillKey(
     gapStart: Date,
     ttlSeconds: number,
     defaultKey: OperationalKey
-): OperationalKey {
-    if (currentKey === null) {
-        return defaultKey;
-    }
-
-    if (!lastObservedAt) {
-        return defaultKey;
-    }
-
-    if (lastObservedAt > gapStart) {
-        return defaultKey;
+): FillDecision {
+    if (currentKey === null || !lastObservedAt || lastObservedAt > gapStart) {
+        return {
+            key: defaultKey,
+            isGap: true
+        };
     }
 
     const diffSeconds = (gapStart.getTime() - lastObservedAt.getTime()) / 1000;
@@ -1807,10 +1575,16 @@ function determineFillKey(
     const ttlForKey = Math.min(ttlSeconds, keySpecificTtl);
 
     if (diffSeconds <= ttlForKey) {
-        return currentKey;
+        return {
+            key: currentKey,
+            isGap: false
+        };
     }
 
-    return defaultKey;
+    return {
+        key: currentKey,
+        isGap: true
+    };
 }
 
 function buildDailyTimelineForVehicle(params: {
@@ -1818,11 +1592,11 @@ function buildDailyTimelineForVehicle(params: {
     dayStart: Date;
     dayEnd: Date;
     segments: RawSegmentRecord[];
-    initialKey: OperationalKey;
+    initialKey: OperationalKey | null;
     lastObservedAt: Date | null;
     ttlSeconds: number;
     defaultKey: OperationalKey;
-}): { timeline: TimelineSegmentEntry[]; lastKey: OperationalKey; lastObservedAt: Date | null } {
+}): { timeline: TimelineSegmentEntry[]; lastKey: OperationalKey | null; lastObservedAt: Date | null } {
     const { vehicleId, dayStart, dayEnd, segments, initialKey, lastObservedAt, ttlSeconds, defaultKey } = params;
     const relevantSegments = segments
         .filter(segment => isSegmentOverlapping(segment, dayStart, dayEnd))
@@ -1841,15 +1615,21 @@ function buildDailyTimelineForVehicle(params: {
         const { start, end } = clipped;
 
         if (start > cursor) {
-            const fillKey = determineFillKey(currentKey, observedAt, cursor, ttlSeconds, defaultKey);
+            const fillDecision = determineFillKey(currentKey, observedAt, cursor, ttlSeconds, defaultKey);
             timeline.push({
                 vehicleId,
-                clave: fillKey,
+                clave: fillDecision.key,
                 start: cursor,
                 end: start,
-                inferred: true
+                inferred: true,
+                gap: fillDecision.isGap
             });
-            currentKey = fillKey;
+        if (fillDecision.isGap) {
+            currentKey = null;
+            observedAt = null;
+        } else {
+            currentKey = fillDecision.key;
+        }
             cursor = start;
         }
 
@@ -1866,20 +1646,26 @@ function buildDailyTimelineForVehicle(params: {
     }
 
     if (cursor < dayEnd) {
-        const fillKey = determineFillKey(currentKey, observedAt, cursor, ttlSeconds, defaultKey);
+        const fillDecision = determineFillKey(currentKey, observedAt, cursor, ttlSeconds, defaultKey);
         timeline.push({
             vehicleId,
-            clave: fillKey,
+            clave: fillDecision.key,
             start: cursor,
             end: dayEnd,
-            inferred: true
+            inferred: true,
+            gap: fillDecision.isGap
         });
-        currentKey = fillKey;
+        if (fillDecision.isGap) {
+            currentKey = null;
+            observedAt = null;
+        } else {
+            currentKey = fillDecision.key;
+        }
     }
 
     return {
         timeline,
-        lastKey: currentKey ?? defaultKey,
+        lastKey: currentKey,
         lastObservedAt: observedAt
     };
 }
@@ -1913,104 +1699,87 @@ function buildTimelineAggregation(params: {
     durations: DurationMap;
     counts: DurationMap;
     totalSeconds: number;
-    perDayTotals: Array<{ vehicleId: string; dayStart: Date; dayEnd: Date; localLabel: string; totalSeconds: number }>;
+    totalGapSeconds: number;
+    gapSecondsByVehicle: Map<string, number>;
+    perDayTotals: Array<{ vehicleId: string; dayStart: Date; dayEnd: Date; localLabel: string; totalSeconds: number; gapSeconds: number }>;
 } {
     const { vehicles, dayBoundaries, segmentsByVehicle, trackerStates, ttlSeconds, defaultKey } = params;
     const durations = createEmptyDurationMap();
     const counts = createEmptyDurationMap();
-    const perDayTotals: Array<{ vehicleId: string; dayStart: Date; dayEnd: Date; localLabel: string; totalSeconds: number }> = [];
+    const perDayTotals: Array<{ vehicleId: string; dayStart: Date; dayEnd: Date; localLabel: string; totalSeconds: number; gapSeconds: number }> = [];
     let totalSeconds = 0;
+    let totalGapSeconds = 0;
+    const gapSecondsByVehicle = new Map<string, number>();
 
     for (const vehicleId of vehicles) {
         const vehicleSegments = (segmentsByVehicle.get(vehicleId) || []).sort((a, b) => a.startTime.getTime() - b.startTime.getTime());
         const trackerState = trackerStates.get(vehicleId);
 
-        let currentKey: OperationalKey = defaultKey;
-        let lastObservedAt: Date | null = null;
-
-        const firstBoundary = dayBoundaries[0]?.start ?? null;
-
-        if (trackerState?.lastState !== null && trackerState?.lastState !== undefined) {
-            const normalizedState = trackerState.lastState === 4 ? 5 : trackerState.lastState;
-            if (KPI_KEYS.includes(normalizedState as OperationalKey)) {
-                currentKey = normalizedState as OperationalKey;
-            }
-        }
-
-        if (!trackerState?.lastSeenAt || !firstBoundary) {
-            currentKey = defaultKey;
-            lastObservedAt = null;
-        } else {
-            const diffSeconds = (firstBoundary.getTime() - trackerState.lastSeenAt.getTime()) / 1000;
-            const keySpecificTtl = KPI_KEY_TTLS[currentKey] ?? ttlSeconds;
-            if (diffSeconds < 0 || diffSeconds > keySpecificTtl) {
-                currentKey = defaultKey;
-                lastObservedAt = null;
-            } else {
-                lastObservedAt = trackerState.lastSeenAt;
-            }
-        }
-
         if (vehicleSegments.length === 0) {
-            let baselineKey = lastObservedAt ? currentKey : defaultKey;
-            if (baselineKey === 0) {
-                const lastSeen = trackerState?.lastSeenAt ?? null;
-                const firstDayStart = dayBoundaries[0]?.start ?? null;
-                if (!lastSeen || !firstDayStart || (firstDayStart.getTime() - lastSeen.getTime()) >= 24 * 3600 * 1000) {
-                    baselineKey = 1;
-                }
-            }
             for (const day of dayBoundaries) {
                 const duration = (day.end.getTime() - day.start.getTime()) / 1000;
                 if (duration <= 0) continue;
-                durations[baselineKey as OperationalKey] += duration;
-                counts[baselineKey as OperationalKey] += 1;
-                totalSeconds += duration;
+                totalGapSeconds += duration;
+                gapSecondsByVehicle.set(vehicleId, (gapSecondsByVehicle.get(vehicleId) ?? 0) + duration);
                 perDayTotals.push({
                     vehicleId,
                     dayStart: day.start,
                     dayEnd: day.end,
                     localLabel: day.localLabel,
-                    totalSeconds: duration
+                    totalSeconds: 0,
+                    gapSeconds: duration
                 });
             }
             continue;
         }
 
         for (const day of dayBoundaries) {
-            const { timeline, lastKey, lastObservedAt: updatedObserved } = buildDailyTimelineForVehicle({
-                vehicleId,
-                dayStart: day.start,
-                dayEnd: day.end,
-                segments: vehicleSegments,
-                initialKey: currentKey,
-                lastObservedAt,
-                ttlSeconds,
-                defaultKey
-            });
-
+            const dayDurationSeconds = Math.max((day.end.getTime() - day.start.getTime()) / 1000, 0);
             let dayTotal = 0;
-            for (const segment of timeline) {
-                const duration = (segment.end.getTime() - segment.start.getTime()) / 1000;
-                if (duration <= 0) continue;
-                durations[segment.clave] += duration;
-                counts[segment.clave] += 1;
+            let dayGapSeconds = dayDurationSeconds;
+
+            for (const segment of vehicleSegments) {
+                const segmentStart = segment.startTime;
+                const segmentEnd = segment.endTime ?? segment.startTime;
+
+                if (segmentEnd.getTime() <= day.start.getTime()) {
+                    continue;
+                }
+                if (segmentStart.getTime() >= day.end.getTime()) {
+                    break;
+                }
+
+                const segmentKey = segment.clave === 4 ? 5 : segment.clave;
+                if (!KPI_KEYS.includes(segmentKey as OperationalKey)) {
+                    continue;
+                }
+
+                const duration = clipDurationToRange(segmentStart, segmentEnd, day.start, day.end);
+                if (duration <= 0) {
+                    continue;
+                }
+
+                durations[segmentKey as OperationalKey] += duration;
+                counts[segmentKey as OperationalKey] += 1;
                 totalSeconds += duration;
                 dayTotal += duration;
+                dayGapSeconds = Math.max(dayGapSeconds - duration, 0);
             }
 
+            totalGapSeconds += dayGapSeconds;
+            gapSecondsByVehicle.set(vehicleId, (gapSecondsByVehicle.get(vehicleId) ?? 0) + dayGapSeconds);
             perDayTotals.push({
                 vehicleId,
                 dayStart: day.start,
                 dayEnd: day.end,
                 localLabel: day.localLabel,
-                totalSeconds: dayTotal
+                totalSeconds: dayTotal,
+                gapSeconds: dayGapSeconds
             });
+        }
 
-            currentKey = lastKey;
-            if (updatedObserved) {
-                lastObservedAt = updatedObserved;
-            }
+        if (!trackerState) {
+            continue;
         }
     }
 
@@ -2018,9 +1787,66 @@ function buildTimelineAggregation(params: {
         durations,
         counts,
         totalSeconds,
+        totalGapSeconds,
+        gapSecondsByVehicle,
         perDayTotals
     };
 }
+
+/**
+ * GET /api/v1/kpis/geofences-report
+ * Devuelve el reporte generado en temp/analisis/geocercas-rotativo-gps
+ */
+router.get('/geofences-report', authenticate, async (req: Request, res: Response) => {
+    try {
+        const organizationId = (req as any).user?.organizationId;
+
+        if (!organizationId) {
+            return res.status(400).json({
+                success: false,
+                error: 'Organization ID not found'
+            });
+        }
+
+        const candidatePaths = [
+            path.resolve(process.cwd(), 'temp', 'analisis', 'geocercas-rotativo-gps', 'reporte_geocercas_rotativo_gps.json'),
+            path.resolve(process.cwd(), '..', 'temp', 'analisis', 'geocercas-rotativo-gps', 'reporte_geocercas_rotativo_gps.json'),
+            path.resolve(process.cwd(), '..', '..', 'temp', 'analisis', 'geocercas-rotativo-gps', 'reporte_geocercas_rotativo_gps.json'),
+            path.resolve(__dirname, '../../..', 'temp', 'analisis', 'geocercas-rotativo-gps', 'reporte_geocercas_rotativo_gps.json'),
+            path.resolve(__dirname, '../../../../', 'temp', 'analisis', 'geocercas-rotativo-gps', 'reporte_geocercas_rotativo_gps.json')
+        ];
+
+        const reportPath = candidatePaths.find(candidate => fs.existsSync(candidate));
+
+        if (!reportPath) {
+            logger.warn('Reporte geocercas no encontrado en rutas candidatas', { candidatePaths });
+            return res.status(404).json({
+                success: false,
+                error: 'Reporte no disponible actualmente',
+                candidatePaths
+            });
+        }
+
+        logger.info('Reporte geocercas localizado', { reportPath });
+
+        const rawContent = await fs.promises.readFile(reportPath, 'utf8');
+        const payload = JSON.parse(rawContent);
+
+        return res.json({
+            success: true,
+            organizationId,
+            data: payload
+        });
+    } catch (error: any) {
+        logger.error('Error leyendo reporte geocercas + rotativo + GPS', {
+            error: error?.message || error
+        });
+        return res.status(500).json({
+            success: false,
+            error: 'No se pudo leer el reporte solicitado'
+        });
+    }
+});
 
 /**
  * GET /api/v1/kpis/activity
@@ -2095,6 +1921,264 @@ router.get('/stability', authenticate, async (req: Request, res: Response) => {
     }
 });
 
+async function buildSummaryFromStoredKPIs(params: {
+    organizationId: string;
+    vehicleIds?: string[];
+    dateFrom?: Date;
+    dateToExclusive?: Date;
+    sessionIds: string[];
+    sessionCount: number;
+}): Promise<any | null> {
+    const { organizationId, vehicleIds, dateFrom, dateToExclusive, sessionIds, sessionCount } = params;
+
+    if (!dateFrom || !dateToExclusive) {
+        return null;
+    }
+
+    const vehicleFilter = vehicleIds && vehicleIds.length > 0 ? Array.from(new Set(vehicleIds)) : undefined;
+
+    const storedKPIs = await withPrismaReconnect(() => prisma.advancedVehicleKPI.findMany({
+        where: {
+            organizationId,
+            date: {
+                gte: dateFrom,
+                lt: dateToExclusive
+            },
+            ...(vehicleFilter ? { vehicleId: { in: vehicleFilter } } : {}),
+            isValid: true
+        },
+        select: {
+            vehicleId: true,
+            date: true,
+            tiempoEnParque: true,
+            tiempoEnTaller: true,
+            tiempoFueraParqueConRotativo: true,
+            tiempoFueraParqueSinRotativo: true,
+            tiempoEnParqueConRotativo: true,
+            tiempoEnTallerConRotativo: true,
+            clave2Minutes: true,
+            clave5Minutes: true,
+            timeInWorkshop: true,
+            outOfParkMinutes: true,
+            distanciaRecorrida: true,
+            tiempoEnMovimiento: true,
+            totalTiempo: true,
+            eventosCriticos: true,
+            eventosPeligrosos: true,
+            eventosModerados: true,
+            eventosLeves: true
+        }
+    }));
+
+    if (storedKPIs.length === 0) {
+        logger.warn('📦 Sin KPIs precomputados en el rango solicitado');
+        return null;
+    }
+
+    const vehiclesSet = new Set(vehicleFilter ?? storedKPIs.map(record => record.vehicleId));
+    if (vehiclesSet.size === 0) {
+        logger.warn('📦 No hay vehículos con KPIs precomputados en el rango');
+        return null;
+    }
+
+    const dayBoundaries = buildDayBoundaries(dateFrom, dateToExclusive);
+    if (dayBoundaries.length === 0) {
+        return null;
+    }
+
+    const durations = createEmptyDurationMap();
+    const counts = createEmptyDurationMap();
+    const secondsByVehicleDay = new Map<string, number>();
+
+    let kmTotal = 0;
+    let drivingMinutes = 0;
+    let rotativoOnMinutes = 0;
+    let totalMinutesObserved = 0;
+
+    let criticalEvents = 0;
+    let dangerousEvents = 0;
+    let moderateEvents = 0;
+    let lightEvents = 0;
+
+    const toNumber = (value: unknown): number => Number(value ?? 0);
+
+    for (const record of storedKPIs) {
+        if (!vehiclesSet.has(record.vehicleId)) {
+            continue;
+        }
+
+        const recordDate = record.date instanceof Date ? record.date : new Date(record.date);
+        const dayLabel = getLocalDateString(recordDate);
+        const vehicleDayKey = `${record.vehicleId}|${dayLabel}`;
+        const totalMinutesDay = toNumber(record.totalTiempo);
+        if (totalMinutesDay > 0) {
+            secondsByVehicleDay.set(
+                vehicleDayKey,
+                (secondsByVehicleDay.get(vehicleDayKey) ?? 0) + totalMinutesDay * 60
+            );
+        }
+
+        durations[0] += toNumber(record.timeInWorkshop) * 60;
+        durations[1] += toNumber(record.tiempoEnParque) * 60;
+        durations[2] += toNumber(record.clave2Minutes) * 60;
+
+        const outsideRotOnMinutes = toNumber(record.tiempoFueraParqueConRotativo);
+        const clave3Minutes = Math.max(0, outsideRotOnMinutes - toNumber(record.clave2Minutes));
+        durations[3] += clave3Minutes * 60;
+        durations[5] += toNumber(record.clave5Minutes) * 60;
+
+        kmTotal += Number(record.distanciaRecorrida ?? 0);
+        drivingMinutes += toNumber(record.tiempoEnMovimiento);
+        rotativoOnMinutes += toNumber(record.tiempoEnParqueConRotativo) + outsideRotOnMinutes + toNumber(record.tiempoEnTallerConRotativo);
+        totalMinutesObserved += totalMinutesDay;
+
+        criticalEvents += toNumber(record.eventosCriticos);
+        dangerousEvents += toNumber(record.eventosPeligrosos);
+        moderateEvents += toNumber(record.eventosModerados);
+        lightEvents += toNumber(record.eventosLeves);
+    }
+
+    if (sessionIds.length > 0) {
+        const segmentCounts = await withPrismaReconnect(() => prisma.operational_state_segments.groupBy({
+            by: ['clave'],
+            where: {
+                sessionId: { in: sessionIds }
+            },
+            _count: { _all: true }
+        }));
+
+        for (const row of segmentCounts) {
+            const clave = row.clave as OperationalKey;
+            counts[clave] = Number(row._count?._all ?? 0);
+        }
+    }
+
+    let totalGapSeconds = 0;
+    const coverageGapByVehicle = new Map<string, number>();
+
+    for (const vehicleId of vehiclesSet) {
+        let vehicleGap = 0;
+        for (const boundary of dayBoundaries) {
+            const expectedSeconds = (boundary.end.getTime() - boundary.start.getTime()) / 1000;
+            const observed = secondsByVehicleDay.get(`${vehicleId}|${boundary.localLabel}`) ?? 0;
+            const gap = Math.max(0, expectedSeconds - observed);
+            vehicleGap += gap;
+        }
+        if (vehicleGap > 0) {
+            coverageGapByVehicle.set(vehicleId, vehicleGap);
+            totalGapSeconds += vehicleGap;
+        }
+    }
+
+    const totalTimeSeconds = KPI_KEYS.reduce((sum, key) => sum + durations[key], 0);
+    const timeOutsideSeconds = durations[2] + durations[3] + durations[5];
+    const drivingHours = drivingMinutes / 60;
+    const rotativoOnSeconds = Math.round(rotativoOnMinutes * 60);
+    const rotativoPct = totalMinutesObserved > 0 ? Math.min(100, Math.max(0, (rotativoOnMinutes / totalMinutesObserved) * 100)) : 0;
+    const averageSpeed = drivingHours > 0 ? Math.round((kmTotal / drivingHours) * 10) / 10 : 0;
+    const emergencyDepartures = counts[2] || 0;
+
+    const totalIncidents = criticalEvents + dangerousEvents + moderateEvents + lightEvents;
+    const stability = {
+        total_incidents: totalIncidents,
+        critical: criticalEvents,
+        moderate: dangerousEvents + moderateEvents,
+        light: lightEvents,
+        por_tipo: {},
+        eventos_detallados: {
+            critical: [],
+            moderate: [],
+            light: []
+        }
+    };
+
+    let quality: any = undefined;
+    if (sessionIds.length > 0) {
+        const siAggregate = await withPrismaReconnect(() => prisma.stabilityMeasurement.aggregate({
+            where: { sessionId: { in: sessionIds } },
+            _avg: { si: true },
+            _count: { si: true }
+        }));
+
+        const indicePromedio = normalizeSi(siAggregate._avg.si || 0) || 0;
+        const totalMuestras = siAggregate._count.si || 0;
+
+        let calificacion = 'DEFICIENTE';
+        let estrellas = '⭐⭐';
+
+        if (indicePromedio >= 0.90) {
+            calificacion = 'EXCELENTE';
+            estrellas = '⭐⭐⭐⭐⭐';
+        } else if (indicePromedio >= 0.85) {
+            calificacion = 'BUENA';
+            estrellas = '⭐⭐⭐⭐';
+        } else if (indicePromedio >= 0.75) {
+            calificacion = 'REGULAR';
+            estrellas = '⭐⭐⭐';
+        }
+
+        quality = {
+            indice_promedio: indicePromedio,
+            calificacion,
+            estrellas,
+            total_muestras: totalMuestras
+        };
+    }
+
+    const states = KPI_KEYS.map(clave => ({
+        key: clave,
+        name: KPI_STATE_NAMES[clave],
+        duration_seconds: Math.round(durations[clave]),
+        duration_formatted: formatDuration(durations[clave]),
+        count: counts[clave] || 0
+    }));
+
+    const vehiclesConGap = Array.from(coverageGapByVehicle.entries()).map(([vehicleId, gapSeconds]) => ({
+        vehicleId,
+        gap_seconds: gapSeconds,
+        gap_formatted: formatDuration(gapSeconds)
+    }));
+
+    const summary = {
+        states: {
+            states,
+            total_time_seconds: totalTimeSeconds,
+            total_time_formatted: formatDuration(totalTimeSeconds),
+            time_outside_station: timeOutsideSeconds,
+            time_outside_formatted: formatDuration(timeOutsideSeconds)
+        },
+        activity: {
+            km_total: Math.round(kmTotal * 10) / 10,
+            driving_hours: Math.round(drivingHours * 10) / 10,
+            driving_hours_formatted: formatDuration(Math.round(drivingHours * 3600)),
+            rotativo_on_seconds: rotativoOnSeconds,
+            rotativo_on_percentage: Math.round(rotativoPct * 10) / 10,
+            rotativo_on_formatted: formatDuration(rotativoOnSeconds),
+            emergency_departures: emergencyDepartures,
+            average_speed: averageSpeed
+        },
+        stability,
+        metadata: {
+            sesiones_analizadas: sessionCount,
+            fecha_calculo: new Date().toISOString(),
+            coverage_gap_seconds: totalGapSeconds,
+            coverage_gap_formatted: formatDuration(totalGapSeconds),
+            vehicles_con_gap: vehiclesConGap
+        }
+    } as any;
+
+    if (quality) {
+        summary.quality = quality;
+    }
+
+    logger.info('⚡ KPIs generados desde AdvancedVehicleKPI', {
+        registros: storedKPIs.length,
+        vehicles: vehiclesSet.size,
+        dias: dayBoundaries.length
+    });
+
+    return summary;
+}
 
 export default router;
 

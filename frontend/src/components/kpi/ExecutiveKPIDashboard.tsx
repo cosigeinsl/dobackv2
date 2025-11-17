@@ -564,11 +564,11 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                                 subtitle="Tiempo con rotativo en emergencias"
                             />
                             <KPICard
-                                title="Servicios (Clave 5)"
+                                title="Fuera Parque sin Rotativo (Clave 5)"
                                 value={formatTime(data.timeInEnclave5)}
                                 icon={<BoltIcon className="h-6 w-6" />}
                                 colorClass="text-orange-600"
-                                subtitle="Tiempo con rotativo en servicios"
+                                subtitle="Tiempo fuera del parque con rotativo apagado"
                             />
                             <KPICard
                                 title="En Parque"

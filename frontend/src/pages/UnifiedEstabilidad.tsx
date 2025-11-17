@@ -581,23 +581,24 @@ const UnifiedEstabilidad: React.FC = () => {
 
                 {/* Controles principales */}
                 <Card sx={{ mb: 2 }}>
-                    <CardContent>
+                    <CardContent sx={{ py: 1.5 }}>
                         {error && (
                             <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setError(null)}>
                                 {error}
                             </Alert>
                         )}
-                        <Grid container spacing={3} alignItems="center">
-                            <Grid item xs={12} md={4}>
+                        <Grid container spacing={1.5} alignItems="center">
+                            <Grid item xs={12} md={4} lg={3}>
                                 <VehicleSelector
                                     selectedVehicle={selectedVehicle || ''}
                                     onVehicleChange={handleVehicleChange}
-                                    showLabel={true}
-                                    fullWidth={true}
+                                    showLabel={false}
+                                    fullWidth
+                                    size="small"
                                 />
                             </Grid>
-                            <Grid item xs={12} md={4}>
-                                <FormControl fullWidth>
+                            <Grid item xs={12} md={4} lg={5}>
+                                <FormControl fullWidth size="small">
                                     <InputLabel>Sesión</InputLabel>
                                     <Select
                                         value={selectedSession || ''}
@@ -619,9 +620,10 @@ const UnifiedEstabilidad: React.FC = () => {
                                     </Select>
                                 </FormControl>
                             </Grid>
-                            <Grid item xs={12} md={4}>
-                                <Stack direction="row" spacing={1}>
+                            <Grid item xs={12} md={4} lg={4}>
+                                <Stack direction="row" spacing={1} alignItems="center" justifyContent={{ xs: 'flex-start', md: 'flex-end' }}>
                                     <Button
+                                        size="small"
                                         variant={comparisonMode ? "contained" : "outlined"}
                                         startIcon={<Compare />}
                                         onClick={handleComparisonToggle}
@@ -630,6 +632,7 @@ const UnifiedEstabilidad: React.FC = () => {
                                         Comparar
                                     </Button>
                                     <Button
+                                        size="small"
                                         variant="outlined"
                                         startIcon={<Download />}
                                         onClick={handleExportData}

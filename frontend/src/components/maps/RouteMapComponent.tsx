@@ -44,6 +44,28 @@ const customPopupStyles = `
 .custom-event-popup .leaflet-popup-close-button {
     display: none;
 }
+
+.segment-marker-container {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.segment-label-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 6px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.95);
+    color: #1f2937;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+    min-width: 22px;
+}
 </style>
 `;
 
@@ -56,7 +78,7 @@ if (typeof document !== 'undefined' && !document.getElementById('custom-popup-st
 }
 
 // Configuración de iconos personalizados para Leaflet
-const createCustomIcon = (color: string, iconType: 'route' | 'alert' | 'start' | 'end') => {
+const createCustomIcon = (color: string, iconType: 'route' | 'alert' | 'start' | 'end', label?: string) => {
     const iconMap = {
         route: '📍',
         alert: '⚠️',
@@ -67,19 +89,22 @@ const createCustomIcon = (color: string, iconType: 'route' | 'alert' | 'start' |
     return L.divIcon({
         className: 'custom-marker',
         html: `
-            <div style="
-                background-color: ${color};
-                width: 30px;
-                height: 30px;
-                border-radius: 50%;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                border: 3px solid white;
-                box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-                font-size: 16px;
-            ">
-                ${iconMap[iconType]}
+            <div class="segment-marker-container">
+                <div style="
+                    background-color: ${color};
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 50%;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    border: 3px solid white;
+                    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+                    font-size: 16px;
+                ">
+                    ${iconMap[iconType]}
+                </div>
+                ${label ? `<div class="segment-label-badge">${label}</div>` : ''}
             </div>
         `,
         iconSize: [30, 30],
@@ -119,6 +144,136 @@ interface RouteMapComponentProps {
     events: EventPoint[];
     vehicleName: string;
 }
+
+interface RouteSegment {
+    startPoint: RoutePoint;
+    endPoint: RoutePoint;
+    startTime: Date;
+    endTime: Date;
+    durationMs: number;
+    distanceMeters: number;
+}
+
+const SEGMENT_TIME_GAP_MS = 15 * 60 * 1000; // 15 minutos
+
+const toDate = (value: Date | string | undefined): Date | null => {
+    if (!value) {
+        return null;
+    }
+    if (value instanceof Date) {
+        return new Date(value.getTime());
+    }
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
+const getTimestamp = (point: RoutePoint | undefined): number | null => {
+    if (!point) {
+        return null;
+    }
+    const date = toDate(point.timestamp);
+    return date ? date.getTime() : null;
+};
+
+const haversineDistance = (a: RoutePoint, b: RoutePoint): number => {
+    const R = 6371000; // Radio de la Tierra en metros
+    const lat1 = a.lat * Math.PI / 180;
+    const lat2 = b.lat * Math.PI / 180;
+    const dLat = (b.lat - a.lat) * Math.PI / 180;
+    const dLon = (b.lng - a.lng) * Math.PI / 180;
+
+    const sinDLat = Math.sin(dLat / 2);
+    const sinDLon = Math.sin(dLon / 2);
+
+    const calc = sinDLat * sinDLat +
+        Math.cos(lat1) * Math.cos(lat2) *
+        sinDLon * sinDLon;
+    const c = 2 * Math.atan2(Math.sqrt(calc), Math.sqrt(1 - calc));
+    return R * c;
+};
+
+const formatDuration = (ms: number): string => {
+    const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+
+    if (hours > 0) {
+        return `${hours}h ${minutes.toString().padStart(2, '0')}m`;
+    }
+    if (minutes > 0) {
+        return `${minutes}m ${seconds.toString().padStart(2, '0')}s`;
+    }
+    return `${seconds}s`;
+};
+
+const formatDistance = (meters: number): string => {
+    if (meters >= 1000) {
+        return `${(meters / 1000).toFixed(1)} km`;
+    }
+    return `${Math.round(meters)} m`;
+};
+
+const buildRouteSegments = (route: RoutePoint[]): RouteSegment[] => {
+    if (!route || route.length === 0) {
+        return [];
+    }
+
+    const segments: RouteSegment[] = [];
+    let segmentStartIndex = 0;
+
+    const finalizeSegment = (startIndex: number, endIndex: number) => {
+        if (startIndex > endIndex || !route[startIndex] || !route[endIndex]) {
+            return;
+        }
+
+        const startPoint = route[startIndex];
+        const endPoint = route[endIndex];
+        const startTime = toDate(startPoint.timestamp);
+        const endTime = toDate(endPoint.timestamp);
+
+        if (!startTime || !endTime) {
+            return;
+        }
+
+        let distanceMeters = 0;
+        for (let i = startIndex + 1; i <= endIndex; i++) {
+            const prev = route[i - 1];
+            const curr = route[i];
+            if (!prev || !curr) {
+                continue;
+            }
+            distanceMeters += haversineDistance(prev, curr);
+        }
+
+        segments.push({
+            startPoint,
+            endPoint,
+            startTime,
+            endTime,
+            durationMs: Math.max(0, endTime.getTime() - startTime.getTime()),
+            distanceMeters
+        });
+    };
+
+    for (let i = 1; i < route.length; i++) {
+        const prevTimestamp = getTimestamp(route[i - 1]);
+        const currTimestamp = getTimestamp(route[i]);
+
+        if (prevTimestamp === null || currTimestamp === null) {
+            continue;
+        }
+
+        const timeDiff = Math.abs(currTimestamp - prevTimestamp);
+        if (timeDiff > SEGMENT_TIME_GAP_MS) {
+            finalizeSegment(segmentStartIndex, i - 1);
+            segmentStartIndex = i;
+        }
+    }
+
+    finalizeSegment(segmentStartIndex, route.length - 1);
+    return segments;
+};
 
 const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
     center,
@@ -227,80 +382,110 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
 
                 logger.info('RouteMapComponent: Capa de tiles añadida al mapa');
 
-                // Agregar marcador de inicio
-                if (route.length > 0) {
-                    const startIcon = createCustomIcon('#4caf50', 'start');
-                    const startPoint = route[0];
-                    if (startPoint && startPoint.lat && startPoint.lng) {
-                        const timestamp = startPoint.timestamp ?
-                            (startPoint.timestamp instanceof Date ?
-                                startPoint.timestamp.toLocaleString() :
-                                new Date(startPoint.timestamp).toLocaleString()) :
-                            'N/A';
+                // Identificar segmentos (trayectos) dentro de la ruta
+                const routeSegments = buildRouteSegments(route);
 
-                        L.marker([startPoint.lat, startPoint.lng], { icon: startIcon })
-                            .addTo(mapRef.current)
-                            .bindPopup(`
-                                <div>
-                                    <h4>🚀 Inicio de ruta</h4>
-                                    <p><strong>Vehículo:</strong> ${vehicleName}</p>
-                                    <p><strong>Hora:</strong> ${timestamp}</p>
-                                    <p><strong>Velocidad:</strong> ${(startPoint.speed || 0).toFixed(1)} km/h</p>
-                                </div>
-                            `);
-                    }
-                }
+                routeSegments.forEach((segment, index) => {
+                    const sequenceLabel = `${index + 1}`;
+                    const startIcon = createCustomIcon(index === 0 ? '#16a34a' : '#22c55e', 'start', sequenceLabel);
+                    const endIcon = createCustomIcon(index === routeSegments.length - 1 ? '#dc2626' : '#ef4444', 'end', sequenceLabel);
 
-                // Agregar marcador de fin
-                if (route.length > 1) {
-                    const endIcon = createCustomIcon('#f44336', 'end');
-                    const lastPoint = route[route.length - 1];
-                    if (lastPoint && lastPoint.lat && lastPoint.lng) {
-                        const endTimestamp = lastPoint.timestamp ?
-                            (lastPoint.timestamp instanceof Date ?
-                                lastPoint.timestamp.toLocaleString() :
-                                new Date(lastPoint.timestamp).toLocaleString()) :
-                            'N/A';
-
-                        L.marker([lastPoint.lat, lastPoint.lng], { icon: endIcon })
-                            .addTo(mapRef.current)
-                            .bindPopup(`
-                                <div>
-                                    <h4>🏁 Fin de ruta</h4>
-                                    <p><strong>Vehículo:</strong> ${vehicleName}</p>
-                                    <p><strong>Hora:</strong> ${endTimestamp}</p>
-                                    <p><strong>Velocidad:</strong> ${(lastPoint.speed || 0).toFixed(1)} km/h</p>
-                                </div>
-                            `);
-                    }
-                }
-
-                // Agregar línea de ruta
-                if (route.length > 1) {
-                    const routeCoordinates = route.map(point => [point.lat, point.lng] as [number, number]);
-                    L.polyline(routeCoordinates, {
-                        color: '#1976d2',
-                        weight: 3,
-                        opacity: 0.9,
-                        smoothFactor: 1.0
-                    }).addTo(mapRef.current);
-
-                    logger.info('RouteMapComponent: Ruta añadida al mapa', {
-                        routePoints: routeCoordinates.length,
-                        firstPoint: routeCoordinates[0],
-                        lastPoint: routeCoordinates[routeCoordinates.length - 1],
-                        color: '#1976d2',
-                        weight: 3
+                    const formattedStartTime = segment.startTime.toLocaleString('es-ES', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit'
+                    });
+                    const formattedEndTime = segment.endTime.toLocaleString('es-ES', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit'
                     });
 
-                    // Ajustar vista para mostrar toda la ruta
-                    if (routeCoordinates.length > 0) {
-                        const group = L.featureGroup();
-                        group.addLayer(L.polyline(routeCoordinates));
+                    const distanceText = formatDistance(segment.distanceMeters);
+                    const durationText = formatDuration(segment.durationMs);
+
+                    if (mapRef.current && segment.startPoint.lat && segment.startPoint.lng) {
+                        L.marker([segment.startPoint.lat, segment.startPoint.lng], { icon: startIcon })
+                            .addTo(mapRef.current)
+                            .bindPopup(`
+                                <div>
+                                    <h4>🟢 Inicio tramo ${index + 1}</h4>
+                                    <p><strong>Vehículo:</strong> ${vehicleName}</p>
+                                    <p><strong>Hora:</strong> ${formattedStartTime}</p>
+                                    <p><strong>Distancia tramo:</strong> ${distanceText}</p>
+                                </div>
+                            `);
+                    }
+
+                    if (mapRef.current && segment.endPoint.lat && segment.endPoint.lng) {
+                        L.marker([segment.endPoint.lat, segment.endPoint.lng], { icon: endIcon })
+                            .addTo(mapRef.current)
+                            .bindPopup(`
+                                <div>
+                                    <h4>🔴 Fin tramo ${index + 1}</h4>
+                                    <p><strong>Vehículo:</strong> ${vehicleName}</p>
+                                    <p><strong>Hora:</strong> ${formattedEndTime}</p>
+                                    <p><strong>Duración tramo:</strong> ${durationText}</p>
+                                </div>
+                            `);
+                    }
+                });
+
+                // Agregar línea de ruta coloreada por sesión
+                if (route.length > 1) {
+                    const palette = [
+                        '#1976d2', '#ef4444', '#16a34a', '#f97316',
+                        '#8b5cf6', '#06b6d4', '#d97706', '#0ea5e9',
+                        '#dc2626', '#059669', '#7c3aed', '#f43f5e'
+                    ];
+                    const sessionPolylines: L.Polyline[] = [];
+                    const sessionPointsMap = new Map<string, RoutePoint[]>();
+
+                    route.forEach(point => {
+                        const sessionId = point.sessionId || route[0].sessionId || 'default';
+                        if (!sessionPointsMap.has(sessionId)) {
+                            sessionPointsMap.set(sessionId, []);
+                        }
+                        sessionPointsMap.get(sessionId)?.push(point);
+                    });
+
+                    let colorIndex = 0;
+                    sessionPointsMap.forEach((points, sessionId) => {
+                        if (!points || points.length < 2) {
+                            return;
+                        }
+
+                        const color = palette[colorIndex % palette.length];
+                        colorIndex++;
+
+                        const coordinates = points.map(p => [p.lat, p.lng] as [number, number]);
+                        const polyline = L.polyline(coordinates, {
+                            color,
+                            weight: 3,
+                            opacity: 0.9,
+                            smoothFactor: 1.0
+                        }).addTo(mapRef.current);
+
+                        polyline.on('mouseover', () => polyline.setStyle({ weight: 5, opacity: 1 }));
+                        polyline.on('mouseout', () => polyline.setStyle({ weight: 3, opacity: 0.9 }));
+                        polyline.bindTooltip(`Sesión ${sessionId}`, {
+                            sticky: true,
+                            direction: 'top',
+                            opacity: 0.9,
+                        });
+
+                        sessionPolylines.push(polyline);
+                    });
+
+                    logger.info('RouteMapComponent: Rutas por sesión añadidas', {
+                        sessionCount: sessionPointsMap.size,
+                        totalPoints: route.length
+                    });
+
+                    if (sessionPolylines.length > 0) {
+                        const group = L.featureGroup(sessionPolylines);
                         const routeBounds = group.getBounds().pad(0.1);
                         mapRef.current.fitBounds(routeBounds);
-
-                        // Guardar bounds para zoom out posterior
                         window.routeBounds = routeBounds;
                     }
                 }

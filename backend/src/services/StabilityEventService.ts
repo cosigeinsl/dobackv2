@@ -241,8 +241,8 @@ export async function generateStabilityEvents(sessionId: string): Promise<{ even
         return { events: [], quality: { total: 0, interpolated: 0, exact: 0, discarded: 0 } };
     }
 
-    // Configuración del algoritmo
-    const CLUSTER_TIME_WINDOW_MS = 120000; // 2 minutos de ventana temporal
+    // ✅ CORRECCIÓN CRÍTICA: Configuración del algoritmo mejorada
+    const CLUSTER_TIME_WINDOW_MS = 5000; // ✅ Reducido a 5 segundos para agrupar eventos muy cercanos
     const CLUSTER_DISTANCE_METERS = 1000; // 1 km base para agrupar eventos
     const DISTANCE_TOLERANCE_MULTIPLIER = 3; // Tolerancia extra basada en velocidad estimada
 

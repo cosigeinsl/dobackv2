@@ -5,17 +5,20 @@ import { DashboardErrorBoundary } from '../components/Dashboard/DashboardErrorBo
 import FilteredPageWrapper from '../components/filters/FilteredPageWrapper';
 import { OptimizedLoadingSpinner } from '../components/ui/OptimizedLoadingSpinner';
 import { useAuth } from '../contexts/AuthContext';
-import { useGlobalFilters } from '../hooks/useGlobalFilters';
 import { useFilteredDashboardData } from '../hooks/useFilteredData';
+import { useGlobalFilters } from '../hooks/useGlobalFilters';
 import { useOptimizedDashboard } from '../hooks/useOptimizedDashboard';
 import { usePermissions } from '../hooks/usePermissions';
 
 // Lazy loading para componentes pesados
-const ExecutiveDashboard = lazy(() => import('../components/Dashboard/ExecutiveDashboard'));
 const EstadosYTiemposTab = lazy(() => import('../components/Dashboard/EstadosYTiemposTab'));
 const BlackSpotsTab = lazy(() => import('../components/stability/BlackSpotsTab'));
 const SpeedAnalysisTab = lazy(() => import('../components/speed/SpeedAnalysisTab'));
 const KPIsTab = lazy(() => import('../components/Dashboard/ExecutiveDashboard/tabs/KPIsTab'));
+const GeofencesReportTab = lazy(() =>
+    import('../components/Dashboard/ExecutiveDashboard/tabs/GeofencesReportTab')
+        .then(module => ({ default: module.GeofencesReportTab }))
+);
 const KPIDocumentationTab = lazy(() =>
     import('../components/kpi/KPIDocumentationTab').then(module => ({ default: module.KPIDocumentationTab }))
 );
@@ -39,7 +42,7 @@ function TabPanel(props: TabPanelProps) {
             aria-labelledby={`dashboard-tab-${index}`}
             {...other}
         >
-            {value === index && <Box sx={{ py: 3 }}>{children}</Box>}
+            {value === index && <Box sx={{ py: 0 }}>{children}</Box>}
         </div>
     );
 }
@@ -56,6 +59,14 @@ const UnifiedDashboard: React.FC = () => {
     const startDate = filters.dateRange?.start;
     const endDate = filters.dateRange?.end;
 
+    // ✅ Leer el parámetro tab de la URL para MANAGER
+    const tabFromUrl = searchParams.get('tab');
+    const initialTab = tabFromUrl ? parseInt(tabFromUrl, 10) : 0;
+
+    const [activeTab, setActiveTab] = useState(initialTab);
+    const shouldFetchSummary = activeTab === 0;
+    const shouldShowFilters = activeTab !== 4;
+
     // Usar hooks optimizados - SIN AUTO REFRESH
     const {
         isInitializing,
@@ -66,19 +77,14 @@ const UnifiedDashboard: React.FC = () => {
         enableOptimisticUpdates: false
     });
 
-    // Usar datos filtrados del dashboard
+    // Usar datos filtrados del dashboard únicamente cuando se necesitan los KPIs
     const {
         error: dashboardError
-    } = useFilteredDashboardData();
-
-    // ✅ Leer el parámetro tab de la URL para MANAGER
-    const tabFromUrl = searchParams.get('tab');
-    const initialTab = tabFromUrl ? parseInt(tabFromUrl, 10) : 0;
+    } = useFilteredDashboardData(shouldFetchSummary);
 
     // Estados
     const [isVerifying, setIsVerifying] = useState(true);
     const [authError, setAuthError] = useState<string | null>(null);
-    const [activeTab, setActiveTab] = useState(initialTab);
 
     // Verificación de autenticación optimizada
     useEffect(() => {
@@ -99,7 +105,7 @@ const UnifiedDashboard: React.FC = () => {
     useEffect(() => {
         if (tabFromUrl !== null) {
             const tabIndex = parseInt(tabFromUrl, 10);
-            if (!isNaN(tabIndex) && tabIndex >= 0 && tabIndex <= 5) {
+            if (!isNaN(tabIndex) && tabIndex >= 0 && tabIndex <= 6) {
                 setActiveTab(tabIndex);
             }
         }
@@ -144,9 +150,9 @@ const UnifiedDashboard: React.FC = () => {
     }
 
     // Mostrar error del dashboard si existe
-    if (dashboardError) {
+    if (dashboardError && shouldFetchSummary) {
         return (
-            <FilteredPageWrapper>
+            <FilteredPageWrapper showFilters={shouldShowFilters}>
                 <Box sx={{ p: 3 }}>
                     <Alert severity="error">
                         Error cargando datos del dashboard: {dashboardError instanceof Error ? dashboardError.message : String(dashboardError)}
@@ -158,26 +164,27 @@ const UnifiedDashboard: React.FC = () => {
 
     // ✅ TODOS los usuarios (ADMIN y MANAGER) ven el dashboard con pestañas
     return (
-        <FilteredPageWrapper>
+        <FilteredPageWrapper showFilters={shouldShowFilters}>
             <DashboardErrorBoundary>
-                <Box>
+                <Box sx={{ minHeight: 'auto', height: 'auto', pb: 0, mb: 0 }}>
                     {/* Pestañas solo para ADMIN (MANAGER las tiene en el menú superior) */}
                     {!isManager && (
-                    <Tabs
-                        value={activeTab}
-                        onChange={handleTabChange}
-                        aria-label="dashboard tabs"
-                        variant="scrollable"
-                        scrollButtons="auto"
-                        sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}
-                    >
-                        <Tab label="KPIs Ejecutivos" />
-                        <Tab label="Estados & Tiempos" />
-                        <Tab label="Puntos Negros" />
-                        <Tab label="Velocidad" />
-                        <Tab label="Sesiones & Recorridos" />
-                        <Tab label="Documentación KPIs" />
-                    </Tabs>
+                        <Tabs
+                            value={activeTab}
+                            onChange={handleTabChange}
+                            aria-label="dashboard tabs"
+                            variant="scrollable"
+                            scrollButtons="auto"
+                            sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}
+                        >
+                            <Tab label="KPIs Ejecutivos" />
+                            <Tab label="Estados & Tiempos" />
+                            <Tab label="Puntos Negros" />
+                            <Tab label="Velocidad" />
+                            <Tab label="Sesiones & Recorridos" />
+                            <Tab label="Documentación KPIs" />
+                            <Tab label="Geocercas + Rotativo + GPS" />
+                        </Tabs>
                     )}
 
                     {/* Panel 1: KPIs Ejecutivos (interfaz tipo Grafana) */}
@@ -197,7 +204,7 @@ const UnifiedDashboard: React.FC = () => {
                     {/* Panel 3: Puntos Negros */}
                     <TabPanel value={activeTab} index={2}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando puntos negros..." variant="skeleton" />}>
-                            <BlackSpotsTab 
+                            <BlackSpotsTab
                                 organizationId={user?.organizationId || ''}
                                 vehicleIds={selectedVehicleIds}
                                 startDate={startDate}
@@ -209,7 +216,7 @@ const UnifiedDashboard: React.FC = () => {
                     {/* Panel 4: Velocidad */}
                     <TabPanel value={activeTab} index={3}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando análisis de velocidad..." variant="skeleton" />}>
-                            <SpeedAnalysisTab 
+                            <SpeedAnalysisTab
                                 organizationId={user?.organizationId || ''}
                                 vehicleIds={selectedVehicleIds}
                                 startDate={startDate}
@@ -227,6 +234,13 @@ const UnifiedDashboard: React.FC = () => {
                     <TabPanel value={activeTab} index={5}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando documentación de KPIs..." variant="skeleton" />}>
                             <KPIDocumentationTab />
+                        </Suspense>
+                    </TabPanel>
+
+                    {/* Panel 7: Geocercas + Rotativo + GPS */}
+                    <TabPanel value={activeTab} index={6}>
+                        <Suspense fallback={<OptimizedLoadingSpinner message="Cargando reporte de geocercas..." variant="skeleton" />}>
+                            <GeofencesReportTab />
                         </Suspense>
                     </TabPanel>
                 </Box>

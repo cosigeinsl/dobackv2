@@ -14,7 +14,9 @@ import {
     Card,
     CardContent,
     CircularProgress,
+    FormControlLabel,
     Grid,
+    Switch,
     Table,
     TableBody,
     TableCell,
@@ -25,7 +27,7 @@ import {
 } from '@mui/material';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { apiService } from '../../services/api';
@@ -70,7 +72,7 @@ const COLORES_CLAVES: Record<number, string> = {
     1: '#3B82F6', // PARQUE - Azul
     2: '#EF4444', // EMERGENCIA - Rojo
     3: '#F59E0B', // INCENDIO - Naranja
-    5: '#10B981'  // REGRESO - Verde
+    5: '#10B981'  // FUERA PARQUE SIN ROTATIVO - Verde
 };
 
 const NOMBRES_CLAVES: Record<number, string> = {
@@ -78,7 +80,7 @@ const NOMBRES_CLAVES: Record<number, string> = {
     1: 'Operativo en Parque',
     2: 'Salida en Emergencia',
     3: 'En Incendio/Emergencia',
-    5: 'Regreso al Parque'
+    5: 'Fuera de Parque sin Rotativo'
 };
 
 export const OperationalKeysTab: React.FC<Props> = ({
@@ -91,6 +93,12 @@ export const OperationalKeysTab: React.FC<Props> = ({
     const [error, setError] = useState<string | null>(null);
     const [resumen, setResumen] = useState<any>(null);
     const [timeline, setTimeline] = useState<any[]>([]);
+    const [soloSinRotativo, setSoloSinRotativo] = useState<boolean>(false);
+
+    const timelineFiltrado = useMemo(
+        () => (soloSinRotativo ? timeline.filter((clave: any) => !clave.rotativoOn) : timeline),
+        [timeline, soloSinRotativo]
+    );
 
     useEffect(() => {
         cargarDatos();
@@ -405,6 +413,22 @@ export const OperationalKeysTab: React.FC<Props> = ({
                             <Typography variant="h6" gutterBottom>
                                 Timeline de Claves
                             </Typography>
+                            <Box display="flex" justifyContent="flex-end" mb={2}>
+                                <FormControlLabel
+                                    control={
+                                        <Switch
+                                            color="primary"
+                                            checked={soloSinRotativo}
+                                            onChange={(_, checked) => setSoloSinRotativo(checked)}
+                                        />
+                                    }
+                                    label={
+                                        soloSinRotativo
+                                            ? 'Filtrando: solo claves sin rotativo'
+                                            : 'Mostrar solo claves sin rotativo'
+                                    }
+                                />
+                            </Box>
                             <TableContainer>
                                 <Table>
                                     <TableHead>
@@ -418,31 +442,43 @@ export const OperationalKeysTab: React.FC<Props> = ({
                                         </TableRow>
                                     </TableHead>
                                     <TableBody>
-                                        {timeline.slice(0, 20).map((clave, idx) => (
-                                            <TableRow key={idx}>
-                                                <TableCell>
-                                                    {new Date(clave.inicio).toLocaleTimeString('es-ES')}
+                                        {timelineFiltrado.length === 0 ? (
+                                            <TableRow>
+                                                <TableCell colSpan={6}>
+                                                    {soloSinRotativo
+                                                        ? 'No hay claves sin rotativo en el período seleccionado.'
+                                                        : 'No hay claves registradas en el período seleccionado.'}
                                                 </TableCell>
-                                                <TableCell>{clave.vehiculo}</TableCell>
-                                                <TableCell>
-                                                    <Box display="flex" alignItems="center">
-                                                        <Box
-                                                            width={12}
-                                                            height={12}
-                                                            borderRadius="50%"
-                                                            bgcolor={clave.color}
-                                                            mr={1}
-                                                        />
-                                                        {clave.tipoNombre}
-                                                    </Box>
-                                                </TableCell>
-                                                <TableCell>{clave.duracionMinutos} min</TableCell>
-                                                <TableCell>
-                                                    {clave.rotativoOn ? '🔴 ON' : '⚫ OFF'}
-                                                </TableCell>
-                                                <TableCell>{clave.geocerca || '-'}</TableCell>
                                             </TableRow>
-                                        ))}
+                                        ) : (
+                                            timelineFiltrado.slice(0, 20).map((clave, idx) => (
+                                                <TableRow key={idx}>
+                                                    <TableCell>
+                                                        {new Date(clave.inicio).toLocaleTimeString('es-ES')}
+                                                    </TableCell>
+                                                    <TableCell>{clave.vehiculo}</TableCell>
+                                                    <TableCell>
+                                                        <Box display="flex" alignItems="center">
+                                                            <Box
+                                                                width={12}
+                                                                height={12}
+                                                                borderRadius="50%"
+                                                                bgcolor={clave.color}
+                                                                mr={1}
+                                                            />
+                                                            {clave.tipoNombre}
+                                                        </Box>
+                                                    </TableCell>
+                                                    <TableCell>{clave.duracionMinutos} min</TableCell>
+                                                    <TableCell>
+                                                        {clave.rotativoOn
+                                                            ? '🔴 Rotativo ON (con rotativo)'
+                                                            : '⚫ Sin rotativo (rotativo OFF)'}
+                                                    </TableCell>
+                                                    <TableCell>{clave.geocerca || '-'}</TableCell>
+                                                </TableRow>
+                                            ))
+                                        )}
                                     </TableBody>
                                 </Table>
                             </TableContainer>

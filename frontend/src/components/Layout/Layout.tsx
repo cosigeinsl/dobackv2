@@ -34,7 +34,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   // --- Fin de eliminación ---
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh', width: '100%' }}>
+    <Box sx={{ display: 'flex', width: '100%', height: '100vh', maxHeight: '100vh', overflow: 'hidden', backgroundColor: '#ffffff' }}>
       <CssBaseline />
       <AppBar
         position="fixed"
@@ -68,7 +68,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           flexGrow: 1,
           width: { sm: `calc(100% - ${drawerWidth}px)` },
           height: '100vh',
-          overflow: 'auto',
+          maxHeight: '100vh',
+          overflow: 'hidden',
           backgroundColor: theme.palette.background.default,
           pt: '56px',
           position: 'relative',

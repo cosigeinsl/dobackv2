@@ -17,6 +17,7 @@ import { SessionsAndRoutesView } from '../../sessions/SessionsAndRoutesView';
 import SpeedAnalysisTab from '../../speed/SpeedAnalysisTab';
 import BlackSpotsTab from '../../stability/BlackSpotsTab';
 import KPIsTab from './tabs/KPIsTab';
+import { GeofencesReportTab } from './tabs/GeofencesReportTab';
 
 /**
  * Dashboard Ejecutivo Refactorizado
@@ -136,7 +137,8 @@ export const ExecutiveDashboard: React.FC = () => {
         { id: 1, name: 'Puntos Negros', icon: ChartBarIcon },
         { id: 2, name: 'Velocidad', icon: ChartBarIcon },
         { id: 3, name: 'Claves Operacionales', icon: ChartBarIcon },
-        { id: 4, name: 'Sesiones y Rutas', icon: ChartBarIcon }
+        { id: 4, name: 'Sesiones y Rutas', icon: ChartBarIcon },
+        { id: 5, name: 'Geocercas + Rotativo + GPS', icon: ChartBarIcon }
     ];
 
     return (
@@ -225,6 +227,12 @@ export const ExecutiveDashboard: React.FC = () => {
                                 setSelectedSessionData({ session, routeData });
                             }}
                         />
+                    </div>
+                )}
+
+                {activeTab === 5 && (
+                    <div className="h-full w-full bg-white overflow-auto">
+                        <GeofencesReportTab />
                     </div>
                 )}
             </div>
