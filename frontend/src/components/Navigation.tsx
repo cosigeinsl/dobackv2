@@ -6,7 +6,6 @@ import {
     CloudUpload as CloudUploadIcon,
     Dashboard as DashboardIcon,
     LocationOn as GeofenceIcon,
-    LibraryBooks as DocumentationIcon,
     MenuBook as KnowledgeIcon,
     LocalFireDepartment as LogoIcon,
     Logout as LogoutIcon,
@@ -224,12 +223,6 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             allowedRoles: [UserRole.MANAGER],
         },
         {
-            text: 'Documentación KPIs',
-            path: '/dashboard?tab=5',
-            icon: <DocumentationIcon fontSize="small" />,
-            allowedRoles: [UserRole.MANAGER],
-        },
-        {
             text: 'Subir Archivos',
             path: '/upload',
             icon: <CloudUploadIcon fontSize="small" />,
@@ -241,7 +234,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
     const filteredNavItems = useMemo(() => {
         // Si es MANAGER, usar dashboardTabs en lugar de navItems
         const itemsToFilter = isManager ? dashboardTabs : navItems;
-        
+
         return itemsToFilter.filter(item => {
             // Verificar roles permitidos
             if (item.allowedRoles && user?.role) {
@@ -262,31 +255,6 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             return true;
         });
     }, [navItems, dashboardTabs, isManager, user?.role, hasPermission]);
-
-    // Determina la tab activa basada en la ruta actual
-    const getCurrentTabValue = () => {
-        const currentPath = location.pathname;
-        const currentSearch = location.search;
-        
-        // Para MANAGERS con pestañas del dashboard, verificar el parámetro ?tab=X
-        if (isManager && currentPath === '/dashboard' && currentSearch) {
-            const tabMatch = currentSearch.match(/tab=(\d+)/);
-            if (tabMatch) {
-                const tabIndex = parseInt(tabMatch[1], 10);
-                // Si el tab es válido (0-5), retornar su posición en filteredNavItems
-                if (tabIndex >= 0 && tabIndex <= 5) {
-                    return tabIndex;
-                }
-            }
-        }
-        
-        const index = filteredNavItems.findIndex(item => {
-            // Comparar solo el pathname, ignorando query params
-            const itemPath = item.path.split('?')[0];
-            return itemPath === currentPath;
-        });
-        return index >= 0 ? index : 0;
-    };
 
     // Navegación para dispositivos móviles (drawer)
     const mobileNavigation = (
@@ -383,38 +351,58 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                 width: '100%',
                 paddingX: 0,
                 paddingY: 0,
-                margin: 0
+                margin: 0,
+                display: 'flex',
+                flexDirection: 'row',
+                alignItems: 'center'
             }}>
-                {/* Tabs de navegación - Sin logo para aprovechar espacio */}
+                {/* Tabs de navegación horizontal */}
                 <Tabs
-                    value={getCurrentTabValue()}
+                    value={false}
                     aria-label="navigation tabs"
                     sx={{
                         flexGrow: 1,
                         minHeight: 60,
-                        width: '100%', // Ancho completo
+                        width: '100%',
                         '& .MuiTab-root': {
                             minWidth: 'auto',
-                            px: { xs: 1, md: 2 }, // Más padding para mejor distribución
+                            px: { xs: 1, md: 2 },
                             minHeight: 60,
                             textTransform: 'none',
                             fontWeight: 500,
-                            fontSize: '0.9rem' // Texto ligeramente más grande
+                            fontSize: '0.9rem',
                         }
                     }}
                     variant="scrollable"
                     scrollButtons="auto"
                 >
-                    {filteredNavItems.map((item) => (
-                        <Tab
-                            key={item.path}
-                            icon={item.icon}
-                            label={item.text}
-                            component={Link}
-                            to={item.path}
-                            iconPosition="start"
-                        />
-                    ))}
+                    {filteredNavItems.map((item) => {
+                        const itemPath = item.path.split('?')[0];
+                        const isActive = location.pathname === itemPath;
+                        return (
+                            <Tab
+                                key={item.path}
+                                icon={item.icon}
+                                label={item.text}
+                                iconPosition="start"
+                                onClick={() => {
+                                    if (item.path !== location.pathname) {
+                                        navigate(item.path);
+                                    }
+                                }}
+                                sx={{
+                                    color: isActive
+                                        ? theme.palette.primary.main
+                                        : theme.palette.text.primary,
+                                    fontWeight: isActive ? 600 : 500,
+                                    cursor: 'pointer',
+                                    '&.Mui-selected': {
+                                        color: theme.palette.primary.main,
+                                    },
+                                }}
+                            />
+                        );
+                    })}
                 </Tabs>
 
                 {/* Perfil de usuario */}

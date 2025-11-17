@@ -232,3 +232,11 @@ console.log(segmentos);
 
 
 
+
+
+
+
+
+
+
+

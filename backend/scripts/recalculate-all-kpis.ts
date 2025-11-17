@@ -3,7 +3,7 @@ import { AdvancedKPICalculationService } from '../src/services/AdvancedKPICalcul
 import { logger } from '../src/utils/logger';
 
 const prisma = new PrismaClient();
-const kpiService = new AdvancedKPICalculationService();
+const kpiService = new AdvancedKPICalculationService(prisma);
 
 async function recalculateAllKPIs() {
     try {

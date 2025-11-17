@@ -1,18 +1,196 @@
 import {
     ChartBarIcon,
     ClockIcon,
-    DocumentArrowDownIcon,
     ExclamationTriangleIcon,
     KeyIcon,
     TruckIcon
 } from '@heroicons/react/24/outline';
 import React, { useEffect, useState } from 'react';
+import { usePDFExportContext } from '../../../../contexts/PDFExportContext';
 import { useKPIs } from '../../../../hooks/useKPIs';
 import { usePDFExport } from '../../../../hooks/usePDFExport';
-import { EventDetail } from '../../../../services/kpiService';
-import { logger } from '../../../../utils/logger';
-import { normalizeStabilityMetrics } from '../../../../utils/normalizeKPIs';
+import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData, PDFSection } from '../../../../services/enhancedPDFExportService';
+import { ActivityMetrics, EventDetail, StatesSummary } from '../../../../services/kpiService';
+import { NormalizedStabilityMetrics, normalizeStabilityMetrics } from '../../../../utils/normalizeKPIs';
 import { KPICard } from '../components/KPICard';
+
+const OPERATIONAL_KEY_DETAILS: Record<number, { label: string; description: string }> = {
+    0: { label: 'Clave 0 · Taller', description: 'Vehículo fuera de servicio por mantenimiento o reparación programada.' },
+    1: { label: 'Clave 1 · Parque', description: 'Unidad disponible dentro del parque/estación esperando intervención.' },
+    2: { label: 'Clave 2 · Emergencia en movimiento', description: 'Salida urgente con rotativo activo y prioridad de paso.' },
+    3: { label: 'Clave 3 · Emergencia detenida', description: 'Intervención en el punto del incidente con recursos desplegados.' },
+    5: { label: 'Clave 5 · Fuera de parque sin rotativo', description: 'Desplazamientos operativos/logísticos sin prioridad.' }
+};
+
+const getOperationalKeyDetail = (key: number) => {
+    return OPERATIONAL_KEY_DETAILS[key] ?? {
+        label: `Clave ${key}`,
+        description: 'Clave operativa no documentada en la guía actual.'
+    };
+};
+
+const formatNumber = (value: number | null | undefined, options?: Intl.NumberFormatOptions): string => {
+    const safe = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+    return new Intl.NumberFormat('es-ES', options).format(safe);
+};
+
+const formatKm = (value: number | null | undefined): string => {
+    const safe = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+    const decimals = safe >= 100 ? 0 : 2;
+    return `${formatNumber(safe, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} km`;
+};
+
+const formatPercent = (value: number | null | undefined): string => {
+    if (typeof value !== 'number' || Number.isNaN(value)) {
+        return '0,0 %';
+    }
+    const normalized = value > 1 ? value : value * 100;
+    return `${formatNumber(normalized, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+};
+
+const formatDateTime = (value: Date | string): string => {
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) {
+        return 'Fecha no disponible';
+    }
+    return date.toLocaleString('es-ES', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+};
+
+const buildKPIsExportData = (
+    activity: ActivityMetrics | undefined,
+    avgSpeed: number,
+    states: StatesSummary | undefined,
+    stability: NormalizedStabilityMetrics
+): EnhancedTabExportData => {
+    const exportDate = new Date();
+    const stateIntervals = states?.states ?? [];
+
+    const totalKm = activity?.km_total ?? 0;
+    const drivingHours = activity?.driving_hours_formatted ?? '00:00:00';
+    const rotativoPercentage = activity?.rotativo_on_percentage ?? 0;
+    const outsideTime = states?.time_outside_formatted ?? '00:00:00';
+
+    const totalIncidents = stability.total_incidents;
+    const criticalIncidents = stability.critical;
+    const moderateIncidents = stability.moderate;
+    const lightIncidents = stability.light;
+
+    const dominantKey = stateIntervals.reduce<typeof stateIntervals[number] | null>((winner, interval) => {
+        if (!winner) return interval;
+        return interval.duration_seconds > winner.duration_seconds ? interval : winner;
+    }, null);
+    const dominantDetail = dominantKey ? getOperationalKeyDetail(dominantKey.key) : null;
+
+    const kpis: EnhancedKPIData[] = [
+        {
+            title: 'Horas de conducción',
+            value: drivingHours,
+            subtitle: 'Tiempo efectivo frente al volante',
+            description: 'Incluye solo sesiones con telemetría válida y cobertura GPS verificada.',
+            icon: '⏱️',
+            category: 'info'
+        },
+        {
+            title: 'Kilómetros recorridos',
+            value: formatKm(totalKm),
+            subtitle: 'Distancia consolidada',
+            description: 'Suma de la distancia recorrida por toda la flota en el periodo.',
+            icon: '🛣️',
+            category: 'info'
+        },
+        {
+            title: 'Rotativo activo',
+            value: formatPercent(rotativoPercentage),
+            subtitle: 'Uso de prioridad',
+            description: 'Porcentaje del tiempo de conducción con rotativo encendido.',
+            icon: '🚨',
+            category: rotativoPercentage >= 60 ? 'success' : 'warning'
+        },
+        {
+            title: 'Incidencias detectadas',
+            value: formatNumber(totalIncidents),
+            subtitle: 'SI < 0.50',
+            description: `Críticas: ${formatNumber(criticalIncidents)} · Moderadas: ${formatNumber(moderateIncidents)} · Leves: ${formatNumber(lightIncidents)}`,
+            icon: '⚠️',
+            category: totalIncidents > 0 ? 'danger' : 'success'
+        },
+        {
+            title: 'Tiempo fuera de parque',
+            value: outsideTime,
+            subtitle: 'Claves 2 + 5',
+            description: 'Tiempo acumulado en operaciones fuera de base sin estar en taller.',
+            icon: '📍',
+            category: 'warning'
+        }
+    ];
+
+    const keyRows = stateIntervals.map(interval => {
+        const detail = getOperationalKeyDetail(interval.key);
+        return [
+            detail.label,
+            detail.description,
+            interval.duration_formatted,
+            formatNumber(interval.count)
+        ];
+    });
+
+    const incidentRows = Object.entries(stability.por_tipo ?? {}).map(([tipo, count]) => [
+        tipo.toUpperCase(),
+        formatNumber(count)
+    ]);
+
+    const sections: PDFSection[] = [
+        {
+            title: 'Resumen ejecutivo',
+            type: 'analysis',
+            content: `La flota acumuló ${drivingHours} de conducción y recorrió ${formatKm(totalKm)}. La velocidad promedio fue ${avgSpeed.toFixed(1)} km/h y se detectaron ${formatNumber(totalIncidents)} incidencias (críticas ${formatNumber(criticalIncidents)}, moderadas ${formatNumber(moderateIncidents)}, leves ${formatNumber(lightIncidents)}).`
+        },
+        {
+            title: 'Observaciones clave',
+            type: 'list',
+            content: [
+                dominantDetail
+                    ? `Clave dominante: ${dominantDetail.label} (${dominantKey?.duration_formatted ?? '00:00:00'} y ${formatNumber(dominantKey?.count ?? 0)} activaciones).`
+                    : 'Aún no se registran claves operativas en el periodo seleccionado.',
+                `Rotativo activo el ${formatPercent(rotativoPercentage)} del tiempo de conducción.`,
+                `Tiempo fuera de parque acumulado (claves 2+5): ${outsideTime}.`
+            ]
+        }
+    ];
+
+    const tables: EnhancedTableData[] = [];
+    if (keyRows.length > 0) {
+        tables.push({
+            title: 'Distribución por clave operacional',
+            headers: ['Clave', 'Descripción', 'Duración acumulada', 'Ocurrencias'],
+            rows: keyRows
+        });
+    }
+    if (incidentRows.length > 0) {
+        tables.push({
+            title: 'Incidencias por tipo de evento',
+            headers: ['Tipo de evento', 'Total'],
+            rows: incidentRows,
+            footerText: `Total incidencias: ${formatNumber(totalIncidents)}`
+        });
+    }
+
+    return {
+        tabName: 'KPIs Ejecutivos',
+        tabIndex: 0,
+        subtitle: `Generado: ${formatDateTime(exportDate)}`,
+        description: 'Visión ejecutiva con los indicadores críticos de estabilidad y desempeño operativo.',
+        kpis,
+        sections,
+        tables
+    };
+};
 
 /**
  * Tab principal de KPIs ejecutivos
@@ -20,39 +198,42 @@ import { KPICard } from '../components/KPICard';
  */
 export const KPIsTab: React.FC = () => {
     const {
+        loading,
         getStateDuration,
         states,
         activity,
-        stability,
-        quality
+        stability
     } = useKPIs();
 
     // ✅ Normalizar métricas de estabilidad
     const stabilityNormalized = normalizeStabilityMetrics(stability);
-
-    // ✅ Logging temporal para debugging
-    useEffect(() => {
-        logger.info('🔍 DEBUG KPIs recibidos en KPIsTab:', {
-            stability_raw: stability,
-            stability_normalized: stabilityNormalized,
-            critical: stability?.critical,
-            moderate: stability?.moderate,
-            light: stability?.light,
-            total_incidents: stability?.total_incidents,
-            eventos_detallados: stability?.eventos_detallados,
-            por_tipo: stability?.por_tipo
-        });
-    }, [stability, stabilityNormalized]);
 
     // Estado para modal de eventos detallados
     const [selectedSeverity, setSelectedSeverity] = useState<'critical' | 'moderate' | 'light' | null>(null);
     const [showEventsModal, setShowEventsModal] = useState(false);
 
     // Hook para exportación PDF
-    const { exportEnhancedTabToPDF, isExporting } = usePDFExport();
+    const { exportEnhancedTabToPDF } = usePDFExport();
+    const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
 
     // Usar velocidad promedio del backend (ya calculada correctamente)
     const avgSpeed = (activity as any)?.average_speed || 0;
+
+    // Registrar función de exportar en el contexto
+    useEffect(() => {
+        const handleExport = () => {
+            setContextExporting(true);
+            const exportData = buildKPIsExportData(activity as ActivityMetrics | undefined, avgSpeed, states as StatesSummary | undefined, stabilityNormalized);
+            exportEnhancedTabToPDF(exportData).finally(() => {
+                setContextExporting(false);
+            });
+        };
+
+        registerExportFunction(handleExport);
+        return () => {
+            unregisterExportFunction();
+        };
+    }, [activity, states, stabilityNormalized, avgSpeed, exportEnhancedTabToPDF, registerExportFunction, unregisterExportFunction, setContextExporting]);
 
     // Función para manejar clic en incidencias
     const handleIncidentClick = (severity: 'critical' | 'moderate' | 'light') => {
@@ -66,64 +247,48 @@ export const KPIsTab: React.FC = () => {
         return stabilityNormalized.eventos_detallados[selectedSeverity] || [];
     };
 
-    return (
-        <div className="h-full w-full bg-white p-4 overflow-auto" id="kpis-tab-content">
-            {/* Botón Exportar PDF */}
-            <div className="mb-4 flex justify-end">
-                <button
-                    onClick={() => exportEnhancedTabToPDF({
-                        tabName: 'KPIs Ejecutivos',
-                        tabIndex: 0,
-                        subtitle: `Generado: ${new Date().toLocaleString('es-ES')}`,
-                        kpis: [
-                            {
-                                title: 'Horas de Conducción',
-                                value: activity?.driving_hours_formatted || '00:00:00',
-                                subtitle: 'Tiempo total de conducción',
-                                icon: '⏱️'
-                            },
-                            {
-                                title: 'Kilómetros Recorridos',
-                                value: `${Number(activity?.km_total ?? 0).toFixed(1)} km`,
-                                subtitle: 'Distancia total recorrida',
-                                icon: '🚒'
-                            },
-                            {
-                                title: 'Velocidad Promedio',
-                                value: `${avgSpeed.toFixed(1)} km/h`,
-                                subtitle: 'Velocidad media de la flota',
-                                icon: '📈'
-                            },
-                            {
-                                title: 'Índice de Estabilidad',
-                                value: `${(((quality?.indice_promedio || 0)) * 100).toFixed(1)}%`,
-                                subtitle: `${quality?.calificacion || 'N/A'} ${quality?.estrellas || ''}`,
-                                icon: '🛡️'
-                            },
-                            {
-                                title: 'Incidencias (SI < 0.50)',
-                                value: stabilityNormalized.total_incidents,
-                                subtitle: `Graves: ${stabilityNormalized.critical} · Moderadas: ${stabilityNormalized.moderate} · Leves: ${stabilityNormalized.light}`,
-                                icon: '⚠️'
-                            }
-                        ]
-                    })}
-                    disabled={isExporting}
-                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
-                >
-                    <DocumentArrowDownIcon className="h-5 w-5" />
-                    {isExporting ? 'Generando PDF...' : 'Exportar Reporte PDF'}
-                </button>
-            </div>
+    // ✅ Función para calcular tiempo con rotativo fuera del parque (Clave 2 + Clave 3)
+    const getRotativoOutsideTime = (): string => {
+        const state2 = states?.states?.find(s => s.key === 2);
+        const state3 = states?.states?.find(s => s.key === 3);
 
-            <div className="grid grid-cols-3 gap-4" id="kpis-main-grid">
+        const seconds2 = state2?.duration_seconds || 0;
+        const seconds3 = state3?.duration_seconds || 0;
+        const totalSeconds = seconds2 + seconds3;
+
+        if (totalSeconds === 0) return '00:00:00';
+
+        // Formato: d:h:m (días:horas:minutos) si hay días, o h:m:s si es menos de un día
+        const days = Math.floor(totalSeconds / 86400);
+        const hours = Math.floor((totalSeconds % 86400) / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+
+        if (days > 0) {
+            return `${days}d:${String(hours).padStart(2, '0')}h:${String(minutes).padStart(2, '0')}m`;
+        } else {
+            return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+    };
+
+    return (
+        <div className="relative flex w-full px-5 pt-4 pb-0 bg-white" id="kpis-tab-content" style={{ minHeight: 'auto', height: 'auto' }}>
+            {loading && (
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm">
+                    <div className="h-16 w-16 rounded-full border-4 border-blue-200 border-t-blue-500 animate-spin" />
+                    <p className="mt-4 text-sm font-semibold text-slate-600 uppercase tracking-wide">
+                        Cargando KPIs…
+                    </p>
+                </div>
+            )}
+            <div className={`grid w-full grid-cols-1 xl:grid-cols-3 gap-5 transition-opacity ${loading ? 'opacity-40 pointer-events-none' : 'opacity-100'}`} id="kpis-main-grid">
                 {/* COLUMNA 1: MÉTRICAS GENERALES */}
-                <div className="bg-slate-50/50 rounded-lg p-3 border-l-4 border-blue-500 shadow-sm">
-                    <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-3 flex items-center gap-2">
+                <div className="bg-slate-50/50 rounded-lg p-3 border-l-4 border-blue-500 shadow-sm overflow-hidden flex flex-col">
+                    <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-3 flex items-center gap-2 flex-shrink-0">
                         <ChartBarIcon className="h-5 w-5" />
                         Métricas Generales
                     </h3>
-                    <div className="grid grid-cols-1 gap-3">
+                    <div className="grid grid-cols-1 gap-3 flex-1 overflow-hidden">
                         <KPICard
                             title="Horas de Conducción"
                             value={activity?.driving_hours_formatted || '00:00:00'}
@@ -145,86 +310,68 @@ export const KPIsTab: React.FC = () => {
                             colorClass="text-blue-600"
                             subtitle="Velocidad media de la flota"
                         />
-                        <KPICard
-                            title="Índice de Estabilidad"
-                            value={`${(((quality?.indice_promedio || 0)) * 100).toFixed(1)}%`}
-                            icon={<ChartBarIcon className="h-5 w-5" />}
-                            colorClass={
-                                (quality?.indice_promedio || 0) >= 0.90 ? "text-green-600" :
-                                    (quality?.indice_promedio || 0) >= 0.88 ? "text-yellow-600" :
-                                        "text-red-600"
-                            }
-                            subtitle={`${quality?.calificacion || 'N/A'} ${quality?.estrellas || ''}`}
-                        />
                     </div>
                 </div>
 
                 {/* COLUMNA 2: CLAVES OPERACIONALES */}
-                <div className="bg-slate-50/50 rounded-lg p-3 border-l-4 border-orange-500 shadow-sm">
-                    <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-3 flex items-center gap-2">
+                <div className="bg-slate-50/50 rounded-lg p-3 border-l-4 border-orange-500 shadow-sm overflow-hidden flex flex-col">
+                    <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-3 flex items-center gap-2 flex-shrink-0">
                         <KeyIcon className="h-5 w-5" />
                         Claves Operacionales
                     </h3>
-                    <div className="grid grid-cols-1 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 overflow-hidden">
                         <KPICard
-                            title="Tiempo Total (Claves 0-5)"
-                            value={states?.total_time_formatted || '00:00:00'}
-                            icon={<ClockIcon className="h-5 w-5" />}
-                            colorClass="text-slate-600"
-                            subtitle="Duración acumulada de todas las claves"
-                        />
-                        <KPICard
-                            title="Clave 0 (Taller)"
+                            title="Clave 0"
                             value={getStateDuration(0)}
                             icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                             colorClass="text-red-600"
-                            subtitle="Mantenimiento"
+                            subtitle="Taller"
                         />
                         <KPICard
-                            title="Clave 1 (Operativo en Parque)"
+                            title="Clave 1"
                             value={getStateDuration(1)}
                             icon={<ClockIcon className="h-5 w-5" />}
                             colorClass="text-blue-600"
-                            subtitle="Unidad disponible en parque"
+                            subtitle="Parque"
                         />
                         <KPICard
-                            title="Clave 2 (Emergencia)"
+                            title="Clave 2"
                             value={getStateDuration(2)}
                             icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                             colorClass="text-red-600"
-                            subtitle="Con rotativo activo"
+                            subtitle="Emergencia en movimiento"
                         />
                         <KPICard
-                            title="Clave 3 (Siniestro)"
+                            title="Clave 3"
                             value={getStateDuration(3)}
                             icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                             colorClass="text-orange-600"
-                            subtitle="En siniestro (parado >1min)"
+                            subtitle="Emergencia parado"
                         />
                         <KPICard
-                            title="Clave 5 (Regreso al Parque)"
+                            title="Clave 5"
                             value={getStateDuration(5)}
                             icon={<ClockIcon className="h-5 w-5" />}
                             colorClass="text-green-600"
-                            subtitle="Regreso sin rotativo"
+                            subtitle="Fuera de parque sin rotativo"
+                        />
+                        <KPICard
+                            title="Tiempo con Rotativo Fuera del Parque"
+                            value={getRotativoOutsideTime()}
+                            icon={<ClockIcon className="h-5 w-5" />}
+                            colorClass="text-slate-600"
+                            subtitle="Clave 2 + Clave 3"
                         />
                     </div>
                 </div>
 
                 {/* COLUMNA 3: INCIDENCIAS */}
-                <div className="bg-slate-50/50 rounded-lg p-3 border-l-4 border-red-500 shadow-sm">
-                    <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-3 flex items-center gap-2">
+                <div className="bg-slate-50/50 rounded-lg p-3 border-l-4 border-red-500 shadow-sm overflow-hidden flex flex-col">
+                    <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-3 flex items-center gap-2 flex-shrink-0">
                         <ExclamationTriangleIcon className="h-5 w-5" />
                         Incidencias de Estabilidad
                     </h3>
-                    <div className="grid grid-cols-1 gap-3">
-                        <KPICard
-                            title="Total Incidencias"
-                            value={stabilityNormalized.total_incidents}
-                            icon={<ExclamationTriangleIcon className="h-5 w-5" />}
-                            colorClass="text-slate-600"
-                            subtitle="Total eventos registrados"
-                        />
+                    <div className="grid grid-cols-1 gap-3 flex-1 overflow-hidden">
                         <KPICard
                             title="Graves (SI < 0.20)"
                             value={stabilityNormalized.critical}

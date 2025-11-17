@@ -113,6 +113,10 @@ export class KPICacheService {
         logger.info('Cache invalidado', { organizationId, deleted });
     }
 
+    async invalidateAllByOrg(organizationId: string): Promise<void> {
+        this.invalidate(organizationId);
+    }
+
     /**
      * Limpiar entradas expiradas
      */

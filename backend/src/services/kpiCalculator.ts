@@ -173,13 +173,37 @@ export async function calcularKilometrosRecorridos(sessionIds: string[]): Promis
         logger.warn(`⚠️ GPS BAJO: ${porcentajeCobertura.toFixed(1)}% válido`);
     }
 
+    // ✅ CORRECCIÓN CRÍTICA: Eliminar duplicados GPS antes de calcular
+    const gpsUnicos = new Map<string, typeof gpsValidos[0]>();
+    gpsValidos.forEach(gps => {
+        const key = `${gps.sessionId}_${gps.timestamp.toISOString()}_${gps.latitude.toFixed(6)}_${gps.longitude.toFixed(6)}`;
+        if (!gpsUnicos.has(key)) {
+            gpsUnicos.set(key, gps);
+        }
+    });
+    const gpsSinDuplicados = Array.from(gpsUnicos.values()).sort((a, b) => {
+        // Ordenar por sesión y luego por timestamp
+        if (a.sessionId !== b.sessionId) {
+            return a.sessionId.localeCompare(b.sessionId);
+        }
+        return a.timestamp.getTime() - b.timestamp.getTime();
+    });
+
     let kmConGPS = 0;
     let kmEstimados = 0;
     let velocidadPromedio = 0;
+    let saltosFiltrados = 0;
 
-    for (let i = 1; i < gpsValidos.length; i++) {
-        const anterior = gpsValidos[i - 1];
-        const actual = gpsValidos[i];
+    for (let i = 1; i < gpsSinDuplicados.length; i++) {
+        const anterior = gpsSinDuplicados[i - 1];
+        const actual = gpsSinDuplicados[i];
+
+        // ✅ CORRECCIÓN CRÍTICA: Verificar que puntos consecutivos sean de la misma sesión
+        if (anterior.sessionId !== actual.sessionId) {
+            // Cambio de sesión - no calcular distancia entre sesiones diferentes
+            velocidadPromedio = 0; // Resetear velocidad promedio
+            continue;
+        }
 
         const distancia = haversineDistance(
             anterior.latitude,
@@ -191,21 +215,36 @@ export async function calcularKilometrosRecorridos(sessionIds: string[]): Promis
         // Calcular gap temporal
         const gapSegundos = (actual.timestamp.getTime() - anterior.timestamp.getTime()) / 1000;
 
-        // Filtrar saltos imposibles (>100m en 5 segundos = >72 km/h)
+        // ✅ CORRECCIÓN CRÍTICA: Filtrar saltos imposibles (distancia >100m Y velocidad >200 km/h)
+        const velocidadKmh = gapSegundos > 0 ? (distancia / 1000) / (gapSegundos / 3600) : Infinity;
+        const esSaltoImposible = distancia > CONSTANTS.MAX_JUMP_METERS && velocidadKmh > 200;
+
+        if (esSaltoImposible) {
+            saltosFiltrados++;
+            // No sumar distancia ni interpolar en saltos imposibles
+            continue;
+        }
+
+        // Filtrar saltos razonables (>100m pero velocidad razonable)
         if (distancia < CONSTANTS.MAX_JUMP_METERS) {
             kmConGPS += distancia / 1000;
 
-            // Actualizar velocidad promedio
-            if (actual.speed > 0) {
-                velocidadPromedio = (velocidadPromedio + actual.speed) / 2;
+            // Actualizar velocidad promedio solo con velocidades razonables
+            if (actual.speed > 0 && actual.speed <= 200) {
+                velocidadPromedio = velocidadPromedio === 0 
+                    ? actual.speed 
+                    : (velocidadPromedio + actual.speed) / 2;
             }
-        } else if (gapSegundos > CONSTANTS.GPS_INTERPOLATION_THRESHOLD) {
-            // Gap largo - interpolar
-            if (velocidadPromedio > 0) {
-                const kmInterpolados = velocidadPromedio * (gapSegundos / 3600);
-                kmEstimados += kmInterpolados;
-            }
+        } else if (gapSegundos > CONSTANTS.GPS_INTERPOLATION_THRESHOLD && velocidadPromedio > 0 && velocidadPromedio <= 200) {
+            // Gap largo - interpolar solo si velocidad promedio es razonable
+            const kmInterpolados = velocidadPromedio * (gapSegundos / 3600);
+            // Limitar interpolación a máximo 5 km por gap
+            kmEstimados += Math.min(kmInterpolados, 5);
         }
+    }
+
+    if (saltosFiltrados > 0) {
+        logger.warn(`⚠️ Filtrados ${saltosFiltrados} saltos GPS imposibles (>100m y >200 km/h)`);
     }
 
     const kmTotal = kmConGPS + kmEstimados;

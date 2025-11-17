@@ -150,7 +150,7 @@ const EstadosYTiemposTab: React.FC = () => {
                 'TALLER': 'En Taller',
                 'EMERGENCIA': 'Emergencia',
                 'INCENDIO': 'Incendio',
-                'REGRESO': 'Regreso'
+                'REGRESO': 'Fuera de Parque sin Rotativo'
             };
             return stateNames[state] || state;
         }),
@@ -161,7 +161,7 @@ const EstadosYTiemposTab: React.FC = () => {
                 'rgba(255, 206, 86, 0.8)',   // Taller - Amarillo
                 'rgba(255, 99, 132, 0.8)',   // Emergencia - Rojo
                 'rgba(255, 159, 64, 0.8)',   // Incendio - Naranja
-                'rgba(75, 192, 192, 0.8)',   // Regreso - Verde
+                'rgba(75, 192, 192, 0.8)',   // Fuera de parque sin rotativo - Verde
             ],
             borderColor: [
                 'rgba(54, 162, 235, 1)',
@@ -199,7 +199,7 @@ const EstadosYTiemposTab: React.FC = () => {
                 backgroundColor: 'rgba(255, 159, 64, 0.8)',
             },
             {
-                label: 'Regreso',
+                label: 'Fuera Parque sin Rotativo',
                 data: data.timeDistribution.map(d => d.regreso),
                 backgroundColor: 'rgba(75, 192, 192, 0.8)',
             },

@@ -1,8 +1,8 @@
 import { Router } from 'express';
+import { prisma } from '../lib/prisma';
 import { speedAnalyzer } from '../services/speedAnalyzer';
 import { tomtomSpeedLimitsService } from '../services/TomTomSpeedLimitsService';
 import { logger } from '../utils/logger';
-import { prisma } from '../lib/prisma';
 
 const router = Router();
 
@@ -29,6 +29,8 @@ const ROAD_TYPE_CODES: RoadTypeCode[] = [
 const isRoadTypeCode = (value: unknown): value is RoadTypeCode =>
     typeof value === 'string' && ROAD_TYPE_CODES.includes(value as RoadTypeCode);
 
+const TOLERANCIA_EMERGENCIA = 0;
+
 interface SpeedViolation {
     id: string;
     vehicleId: string;
@@ -43,6 +45,7 @@ interface SpeedViolation {
     inPark: boolean;
     roadType: RoadTypeCode;
     excess: number;
+    sessionId?: string;
 }
 
 // Interface para filtros de velocidad
@@ -76,6 +79,73 @@ const DGT_CATEGORIES = {
         emergency_highway: 140
     }
 };
+
+function applyViolationFilters(violations: SpeedViolation[], filters: SpeedFilters): SpeedViolation[] {
+    let filtered = violations;
+
+    if (filters.rotativoFilter !== 'all') {
+        filtered = filtered.filter(v => (filters.rotativoFilter === 'on' ? v.rotativoOn : !v.rotativoOn));
+    }
+
+    if (filters.parkFilter !== 'all') {
+        filtered = filtered.filter(v => (filters.parkFilter === 'in' ? v.inPark : !v.inPark));
+    }
+
+    if (filters.violationFilter !== 'all') {
+        filtered = filtered.filter(v => v.violationType === filters.violationFilter);
+    }
+
+    if (filters.roadTypeFilter && filters.roadTypeFilter !== 'all') {
+        filtered = filtered.filter(v => v.roadType === filters.roadTypeFilter);
+    }
+
+    if (filters.minSpeed && filters.minSpeed > 0) {
+        filtered = filtered.filter(v => v.speed >= filters.minSpeed!);
+    }
+
+    return filtered;
+}
+
+function buildStats(violations: SpeedViolation[]) {
+    return {
+        total: violations.length,
+        graves: violations.filter(v => v.violationType === 'grave').length,
+        moderadas: violations.filter(v => v.violationType === 'moderada').length,
+        leves: violations.filter(v => v.violationType === 'leve').length,
+        correctos: violations.filter(v => v.violationType === 'correcto').length,
+        withRotativo: violations.filter(v => v.rotativoOn).length,
+        withoutRotativo: violations.filter(v => !v.rotativoOn).length,
+        avgSpeedExcess: (() => {
+            const valid = violations
+                .filter(v => v.violationType !== 'correcto')
+                .map(v => v.excess)
+                .filter(e => Number.isFinite(e) && e >= 0 && e <= 80);
+            if (valid.length === 0) return 0;
+            return Math.round((valid.reduce((s, e) => s + e, 0) / valid.length) * 10) / 10;
+        })()
+    };
+}
+
+function buildSummary(baseViolations: SpeedViolation[], filteredViolations: SpeedViolation[]) {
+    const velocidadMaxima = filteredViolations.length > 0
+        ? Math.max(...filteredViolations.map(v => v.speed))
+        : 0;
+    const velocidadPromedio = filteredViolations.length > 0
+        ? Math.round((filteredViolations.reduce((s, v) => s + v.speed, 0) / filteredViolations.length) * 10) / 10
+        : 0;
+
+    const excesosTotales = baseViolations.length;
+    const excesosGraves = baseViolations.filter(v => v.violationType === 'grave').length;
+    const excesosJustificados = baseViolations.filter(v => v.rotativoOn && v.excess <= TOLERANCIA_EMERGENCIA).length;
+
+    return {
+        velocidad_maxima: velocidadMaxima,
+        velocidad_promedio: velocidadPromedio,
+        excesos_totales: excesosTotales,
+        excesos_graves: excesosGraves,
+        excesos_justificados: excesosJustificados
+    };
+}
 
 // Función para obtener límite de velocidad
 function getSpeedLimit(vehicleId: string, roadType: 'urban' | 'interurban' | 'highway', rotativoOn: boolean, inPark: boolean): number {
@@ -162,7 +232,74 @@ router.get('/violations', async (req, res) => {
             minSpeed: parseInt(req.query.minSpeed as string) || 0
         };
 
-        logger.info('Obteniendo violaciones de velocidad con speedAnalyzer', { organizationId, from, to, filters });
+        logger.info('Obteniendo violaciones de velocidad', { organizationId, from, to, filters });
+
+        const baseViolationWhere: any = {
+            organizationId
+        };
+
+        if (dateFrom) {
+            baseViolationWhere.timestamp = Object.assign(baseViolationWhere.timestamp || {}, { gte: dateFrom });
+        }
+        if (dateToExclusive) {
+            baseViolationWhere.timestamp = Object.assign(baseViolationWhere.timestamp || {}, { lt: dateToExclusive });
+        }
+        if (filters.vehicleIds && filters.vehicleIds.length > 0) {
+            baseViolationWhere.vehicleId = { in: filters.vehicleIds };
+        }
+
+        const storedViolations = await prisma.speed_violations.findMany({
+            where: baseViolationWhere,
+            orderBy: { timestamp: 'asc' }
+        });
+
+        const shouldSkipRealtimeProcessing = storedViolations.length > 0 && req.query.forceRefresh !== 'true';
+        if (shouldSkipRealtimeProcessing) {
+            logger.info('Violaciones recuperadas desde speed_violations', { count: storedViolations.length });
+
+            const uniqueVehicleIds = Array.from(new Set(storedViolations.map(v => v.vehicleId)));
+            const vehiclesFromDb = uniqueVehicleIds.length > 0
+                ? await prisma.vehicle.findMany({
+                    where: { id: { in: uniqueVehicleIds } },
+                    select: { id: true, name: true, identifier: true }
+                })
+                : [];
+            const vehicleNameMap = new Map(vehiclesFromDb.map(v => [v.id, v.name || v.identifier]));
+
+            const baseViolations: SpeedViolation[] = storedViolations.map(v => ({
+                id: v.id,
+                sessionId: v.sessionId,
+                vehicleId: v.vehicleId,
+                vehicleName: vehicleNameMap.get(v.vehicleId) || v.vehicleId,
+                timestamp: v.timestamp.toISOString(),
+                lat: v.lat,
+                lng: v.lon,
+                speed: v.speed,
+                speedLimit: v.speedLimit,
+                violationType: (v.violationType as any) ?? 'correcto',
+                rotativoOn: v.rotativoOn,
+                inPark: v.inPark,
+                roadType: v.roadType as RoadTypeCode,
+                excess: v.excess
+            }));
+
+            const filteredViolations = applyViolationFilters(baseViolations, filters);
+            const statsFromStored = buildStats(filteredViolations);
+            const summaryFromStored = buildSummary(baseViolations, filteredViolations);
+
+            return res.json({
+                success: true,
+                data: {
+                    violations: filteredViolations,
+                    stats: statsFromStored,
+                    filters,
+                    summary: summaryFromStored,
+                    diagnostics: undefined
+                }
+            });
+        }
+
+        logger.info('Violaciones no cacheadas o forceRefresh activo, ejecutando análisis', { organizationId, from, to, filters });
 
         // Construir filtros para sesiones
         const sessionsWhere: any = { organizationId };
@@ -248,78 +385,80 @@ router.get('/violations', async (req, res) => {
                 return isWithinMadridBounds(exceso.lat, exceso.lon);
             })
             .map(exceso => {
-            const inPark = isInPark(exceso.lat, exceso.lon);
+                const inPark = isInPark(exceso.lat, exceso.lon);
 
-            // Mapear severidad a violationType
-            const violationType: 'grave' | 'moderada' | 'leve' | 'correcto' =
-                exceso.severidad === 'GRAVE' ? 'grave' :
-                    exceso.severidad === 'MODERADA' ? 'moderada' :
-                        exceso.severidad === 'LEVE' ? 'leve' :
-                            'correcto';
+                // Mapear severidad a violationType
+                const violationType: 'grave' | 'moderada' | 'leve' | 'correcto' =
+                    exceso.severidad === 'GRAVE' ? 'grave' :
+                        exceso.severidad === 'MODERADA' ? 'moderada' :
+                            exceso.severidad === 'LEVE' ? 'leve' :
+                                'correcto';
 
-            const speed = isValidSpeed(exceso.velocidad) ? exceso.velocidad : 0;
-            const speedLimit = isValidSpeed(exceso.limite) ? exceso.limite : 0;
-            const excess = clampExcess(speed, speedLimit);
-            const roadType = isRoadTypeCode(exceso.tipoVia) ? exceso.tipoVia : 'RESTO_VIAS_FUERA_POBLADO';
+                const speed = isValidSpeed(exceso.velocidad) ? exceso.velocidad : 0;
+                const speedLimit = isValidSpeed(exceso.limite) ? exceso.limite : 0;
+                const excess = clampExcess(speed, speedLimit);
+                const roadType = isRoadTypeCode(exceso.tipoVia) ? exceso.tipoVia : 'RESTO_VIAS_FUERA_POBLADO';
 
-            return {
-                id: `${exceso.sessionId}_${exceso.timestamp.getTime()}`,
-                vehicleId: exceso.vehicleId,
-                vehicleName: vehiculosMap.get(exceso.vehicleId) || exceso.vehicleId,
-                timestamp: exceso.timestamp.toISOString(),
-                lat: exceso.lat,
-                lng: exceso.lon,
-                speed,
-                speedLimit,
-                violationType,
-                rotativoOn: exceso.rotativoOn,
-                inPark,
-                roadType,
-                excess
-            };
-        });
+                return {
+                    id: `${exceso.sessionId}_${exceso.timestamp.getTime()}`,
+                    sessionId: exceso.sessionId,
+                    vehicleId: exceso.vehicleId,
+                    vehicleName: vehiculosMap.get(exceso.vehicleId) || exceso.vehicleId,
+                    timestamp: exceso.timestamp.toISOString(),
+                    lat: exceso.lat,
+                    lng: exceso.lon,
+                    speed,
+                    speedLimit,
+                    violationType,
+                    rotativoOn: exceso.rotativoOn,
+                    inPark,
+                    roadType,
+                    excess
+                };
+            });
 
         logger.info(`Excesos convertidos (filtrados por rango): ${speedViolations.length}`);
 
-        // Aplicar filtros adicionales
-        let filteredViolations = speedViolations;
+        if (speedViolations.length > 0) {
+            try {
+                await prisma.speed_violations.deleteMany({
+                    where: {
+                        organizationId,
+                        ...(filters.vehicleIds && filters.vehicleIds.length > 0 ? { vehicleId: { in: filters.vehicleIds } } : {}),
+                        ...(dateFrom ? { timestamp: { gte: dateFrom } } : {}),
+                        ...(dateToExclusive ? { timestamp: Object.assign({}, dateFrom ? { gte: dateFrom } : {}, { lt: dateToExclusive }) } : {})
+                    }
+                });
 
-        // Filtro de rotativo
-        if (filters.rotativoFilter !== 'all') {
-            if (filters.rotativoFilter === 'on') {
-                filteredViolations = filteredViolations.filter(v => v.rotativoOn);
-            } else if (filters.rotativoFilter === 'off') {
-                filteredViolations = filteredViolations.filter(v => !v.rotativoOn);
+                await prisma.speed_violations.createMany({
+                    data: speedViolations.map(v => ({
+                        id: v.id,
+                        sessionId: v.sessionId ?? v.id.split('_')[0],
+                        timestamp: new Date(v.timestamp),
+                        lat: v.lat,
+                        lon: v.lng,
+                        speed: v.speed,
+                        speedLimit: v.speedLimit,
+                        excess: v.excess,
+                        violationType: v.violationType,
+                        roadType: v.roadType,
+                        rotativoOn: v.rotativoOn,
+                        inPark: v.inPark,
+                        vehicleId: v.vehicleId,
+                        organizationId,
+                        confidence: 'calculated',
+                        source: 'speedAnalyzer'
+                    })),
+                    skipDuplicates: true
+                });
+                logger.info('Violaciones persistidas en speed_violations', { count: speedViolations.length });
+            } catch (persistError) {
+                logger.warn('No se pudieron persistir las violaciones de velocidad', { error: persistError instanceof Error ? persistError.message : persistError });
             }
         }
 
-        // Filtro de parque
-        if (filters.parkFilter !== 'all') {
-            filteredViolations = filteredViolations.filter(violation => {
-                if (filters.parkFilter === 'in') return violation.inPark;
-                if (filters.parkFilter === 'out') return !violation.inPark;
-                return true;
-            });
-        }
-
-        // Filtro de tipo de violación
-        if (filters.violationFilter !== 'all') {
-            filteredViolations = filteredViolations.filter(violation =>
-                violation.violationType === filters.violationFilter
-            );
-        }
-
-        // Filtro de tipo de vía
-        if (filters.roadTypeFilter && filters.roadTypeFilter !== 'all') {
-            filteredViolations = filteredViolations.filter(
-                violation => violation.roadType === filters.roadTypeFilter
-            );
-        }
-
-        // Filtro de velocidad mínima
-        if (filters.minSpeed && filters.minSpeed > 0) {
-            filteredViolations = filteredViolations.filter(v => v.speed >= (filters.minSpeed || 0));
-        }
+        // Aplicar filtros adicionales
+        const filteredViolations = applyViolationFilters(speedViolations, filters);
 
         // Calcular estadísticas (sin outliers)
         const stats = {
@@ -395,19 +534,15 @@ router.get('/violations', async (req, res) => {
             }
         }
 
+        const summary = buildSummary(speedViolations, filteredViolations);
+
         res.json({
             success: true,
             data: {
                 violations: filteredViolations,
                 stats,
                 filters,
-                summary: {
-                    velocidad_maxima: filteredViolations.length > 0 ? Math.max(...filteredViolations.map(v => v.speed)) : 0,
-                    velocidad_promedio: filteredViolations.length > 0 ? Math.round((filteredViolations.reduce((s, v) => s + v.speed, 0) / filteredViolations.length) * 10) / 10 : 0,
-                    excesos_totales: excesosFiltrados.length,
-                    excesos_graves: excesosFiltrados.filter(e => e.severidad === 'GRAVE').length,
-                    excesos_justificados: excesosFiltrados.filter(e => e.justificado).length
-                },
+                summary,
                 diagnostics
             }
         });
@@ -600,7 +735,7 @@ router.get('/critical-zones', async (req, res) => {
                 ...gps,
                 Session: session ? {
                     vehicleId: session.vehicleId,
-                    Vehicle: session.vehicle
+                    Vehicle: session.Vehicle
                 } : null
             };
         });

@@ -19,6 +19,7 @@ import MarkerClusterGroup from 'react-leaflet-cluster';
 import { MAP_CONFIG, SPEED_ENDPOINTS } from '../../config/api';
 import { getOrganizationId } from '../../config/organization';
 import { usePDFExport } from '../../hooks/usePDFExport';
+import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { apiService } from '../../services/api';
 import { EnhancedKPIData, EnhancedTabExportData } from '../../services/enhancedPDFExportService';
 import { SpeedViolation, SpeedViolationRoadType } from '../../types/deviceControl';
@@ -102,6 +103,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
 
     // Hook para exportación PDF
     const { exportEnhancedTabToPDF, isExporting } = usePDFExport();
+    const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
 
     // Cargar datos
     const loadData = useCallback(async () => {
@@ -336,6 +338,22 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
             alert('Error al exportar PDF. Por favor, inténtelo de nuevo.');
         }
     }, [violations, exportEnhancedTabToPDF]);
+
+    useEffect(() => {
+        const exportHandler = async () => {
+            setIsExporting(true);
+            try {
+                await handleExportPDF();
+            } finally {
+                setIsExporting(false);
+            }
+        };
+
+        registerExportFunction(exportHandler);
+        return () => {
+            unregisterExportFunction();
+        };
+    }, [handleExportPDF, registerExportFunction, unregisterExportFunction, setIsExporting]);
 
     // Estadísticas
     const stats = useMemo(() => {
@@ -589,10 +607,15 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
                                 <MapUpdater center={mapCenter} zoom={mapZoom} />
 
                                 {/* Violaciones con clustering */}
-                                <MarkerClusterGroup>
+                                <MarkerClusterGroup
+                                    chunkedLoading
+                                    zoomToBoundsOnClick={true}
+                                    spiderfyOnMaxZoom={true}
+                                    maxClusterRadius={80}
+                                >
                                     {violations.map((violation, index) => (
                                         <CircleMarker
-                                            key={`violation-${index}`}
+                                            key={`violation-${violation.id || index}`}
                                             center={[violation.lat, violation.lng]}
                                             radius={8}
                                             pathOptions={{
@@ -602,7 +625,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
                                                 weight: 2
                                             }}
                                         >
-                                            <Popup maxWidth={400} className="speed-event-popup">
+                                            <Popup maxWidth={400} className="speed-event-popup" autoPan={true}>
                                                 <SpeedViolationPopup
                                                     violation={violation}
                                                     getRoadTypeText={getRoadTypeText}
