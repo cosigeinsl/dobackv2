@@ -1,9 +1,177 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useKPIs } from '../../../../hooks/useKPIs';
 import { usePDFExport } from '../../../../hooks/usePDFExport';
-import { EnhancedKPIData, EnhancedTabExportData } from '../../../../services/enhancedPDFExportService';
+import {
+    BlackSpotDetail,
+    EnhancedKPIData,
+    EnhancedTabExportData,
+    EnhancedTableData,
+    PDFSection,
+    SpeedViolationDetail
+} from '../../../../services/enhancedPDFExportService';
+import {
+    GeofencesInsight,
+    GeofencesInsightSeverity,
+    GeofencesReport,
+    GeofencesReportSummaryEntry,
+    GeofencesReportVehicle,
+    StateInterval,
+    kpiService
+} from '../../../../services/kpiService';
 import { logger } from '../../../../utils/logger';
+import { normalizeStabilityMetrics } from '../../../../utils/normalizeKPIs';
 import { BlackSpotsData, HeatmapData, ParksKPIs, SpeedViolation } from '../types';
+
+const TAB_LABELS: Record<number, string> = {
+    0: 'Panel General',
+    1: 'Puntos Negros',
+    2: 'Análisis de Velocidad',
+    3: 'Claves Operacionales',
+    4: 'Sesiones y Rutas',
+    5: 'Geocercas + Rotativo + GPS'
+};
+
+const OPERATIONAL_KEY_DETAILS: Record<number, { label: string; description: string }> = {
+    0: { label: 'Clave 0 · Taller', description: 'Vehículo fuera de servicio por mantenimiento o reparación.' },
+    1: { label: 'Clave 1 · Parque', description: 'Unidad disponible dentro del parque o base operativa.' },
+    2: { label: 'Clave 2 · Emergencia en movimiento', description: 'Salida urgente con rotativo activo y prioridad de paso.' },
+    3: { label: 'Clave 3 · Emergencia detenida', description: 'Intervención en el punto del incidente con personal en terreno.' },
+    5: { label: 'Clave 5 · Fuera de parque sin rotativo', description: 'Desplazamiento operativo sin prioridad, tareas logísticas o retorno.' }
+};
+
+const EMPTY_PARKS_KPIS: ParksKPIs = {
+    vehiclesInParks: 0,
+    vehiclesOutOfParks: 0,
+    averageTimeOutside: 0,
+    parkEntriesToday: 0,
+    parkExitsToday: 0,
+    parksData: []
+};
+
+const MAX_SPEED_ROWS = 40;
+const MAX_BLACKSPOT_ROWS = 15;
+
+const getOperationalKeyDetail = (key: number) => {
+    return OPERATIONAL_KEY_DETAILS[key] ?? {
+        label: `Clave ${key}`,
+        description: 'Clave operativa no documentada en la guía actual.'
+    };
+};
+
+const formatNumber = (value: number, options?: Intl.NumberFormatOptions): string => {
+    const safeNumber = Number.isFinite(value) ? value : 0;
+    return new Intl.NumberFormat('es-ES', options).format(safeNumber);
+};
+
+const formatKm = (value: number | null | undefined): string => {
+    const safeNumber = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+    const decimals = safeNumber >= 100 ? 0 : 2;
+    return `${formatNumber(safeNumber, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} km`;
+};
+
+const formatPercent = (value: number | null | undefined): string => {
+    if (typeof value !== 'number' || Number.isNaN(value)) {
+        return '0,0 %';
+    }
+    const normalized = value > 1 ? value : value * 100;
+    return `${formatNumber(normalized, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+};
+
+const formatDateTime = (value: Date | string): string => {
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) {
+        return 'Fecha no disponible';
+    }
+    return date.toLocaleString('es-ES', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+};
+
+const formatSecondsToClock = (seconds: number | null | undefined): string => {
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) {
+        return '00:00:00';
+    }
+    const totalSeconds = Math.round(seconds);
+    const hours = Math.floor(totalSeconds / 3600).toString().padStart(2, '0');
+    const minutes = Math.floor((totalSeconds % 3600) / 60).toString().padStart(2, '0');
+    const secs = Math.floor(totalSeconds % 60).toString().padStart(2, '0');
+    return `${hours}:${minutes}:${secs}`;
+};
+
+const classifySpeedViolation = (excess: number): 'grave' | 'moderado' | 'leve' => {
+    if (excess > 20) return 'grave';
+    if (excess > 10) return 'moderado';
+    return 'leve';
+};
+
+const mapClusterSeverity = (severity: string | undefined): 'grave' | 'moderada' | 'leve' => {
+    switch (severity) {
+        case 'CRITICO':
+            return 'grave';
+        case 'GRAVE':
+            return 'moderada';
+        default:
+            return 'leve';
+    }
+};
+
+const clusterSeverityLabel = (severity: string | undefined): string => {
+    switch (severity) {
+        case 'CRITICO':
+            return 'Crítica';
+        case 'GRAVE':
+            return 'Alerta';
+        case 'MODERADO':
+            return 'Seguimiento';
+        default:
+            return 'Sin clasificar';
+    }
+};
+
+const buildAlertSummary = (insights?: GeofencesInsight[]): string => {
+    if (!insights || insights.length === 0) {
+        return 'Sin alertas';
+    }
+    const accumulator: Record<GeofencesInsightSeverity, number> = {
+        info: 0,
+        warn: 0,
+        critical: 0
+    };
+    insights.forEach(insight => {
+        accumulator[insight.severity] = (accumulator[insight.severity] || 0) + 1;
+    });
+    const parts: string[] = [];
+    if (accumulator.critical) parts.push(`${accumulator.critical} críticas`);
+    if (accumulator.warn) parts.push(`${accumulator.warn} avisos`);
+    if (accumulator.info) parts.push(`${accumulator.info} info`);
+    return parts.join(' · ');
+};
+
+type ExportData = {
+    heatmapData: HeatmapData;
+    speedViolations: SpeedViolation[];
+    blackSpotsData: BlackSpotsData;
+    parksKPIs: ParksKPIs;
+};
+
+type ExtendedSpeedViolation = SpeedViolation & {
+    vehicleName?: string;
+    vehicleIdentifier?: string;
+    rotativoOn?: boolean;
+    roadType?: string;
+};
+
+type KeyAggregate = {
+    samples: number;
+    duration: number;
+    distance: number;
+    rotativoOn: number;
+    geofences: Set<string>;
+};
 
 interface ExportData {
     heatmapData: HeatmapData;
@@ -19,102 +187,751 @@ export const useDashboardExport = () => {
     const { exportEnhancedTabToPDF } = usePDFExport();
     const { states, activity, stability } = useKPIs();
 
+    const normalizedStability = useMemo(() => normalizeStabilityMetrics(stability), [stability]);
+    const stateIntervals = useMemo<StateInterval[]>(() => states?.states ?? [], [states]);
+
     const [exporting, setExporting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    /**
-     * Exporta una pestaña específica del dashboard
-     */
-    const exportTab = useCallback(async (
-        tabIndex: number,
-        data: Partial<ExportData>
-    ) => {
-        try {
-            setExporting(true);
-            setError(null);
+    const buildExportData = useCallback(async (tabIndex: number, exportInputs: Partial<ExportData>): Promise<EnhancedTabExportData> => {
+        const defaultSubtitle = `Generado: ${formatDateTime(new Date())}`;
 
-            const tabName = ['Panel General', 'Parques', 'Reportes', 'Tracking', 'Diagnóstico'][tabIndex];
-            logger.info(`Exportando pestaña ${tabName}...`);
+        const buildPanelGeneralExport = (): EnhancedTabExportData => {
+            const totalKm = activity?.km_total ?? 0;
+            const outsideTime = states?.time_outside_formatted ?? '00:00:00';
+            const rotativoPercentage = activity?.rotativo_on_percentage ?? 0;
+            const drivingHours = activity?.driving_hours_formatted ?? '00:00:00';
+            const totalIncidents = normalizedStability.total_incidents;
+            const criticalIncidents = normalizedStability.critical;
+            const moderateIncidents = normalizedStability.moderate;
+            const lightIncidents = normalizedStability.light;
+            const heatmapPoints = exportInputs.heatmapData?.points?.length ?? 0;
 
-            // Construir KPIs en el formato correcto
-            const kpiData: EnhancedKPIData[] = [
+            const dominantKey = stateIntervals.reduce<StateInterval | null>((winner, interval) => {
+                if (!winner) return interval;
+                return interval.duration_seconds > winner.duration_seconds ? interval : winner;
+            }, null);
+            const dominantDetail = dominantKey ? getOperationalKeyDetail(dominantKey.key) : null;
+
+            const kpis: EnhancedKPIData[] = [
                 {
-                    title: 'Total Vehículos',
-                    value: states?.total_vehicles || 0,
+                    title: 'Horas de conducción',
+                    value: drivingHours,
+                    subtitle: 'Tiempo efectivo frente al volante',
+                    description: 'Horas acumuladas con señal GPS válida y disponibilidad operacional.',
+                    icon: '⏱️',
                     category: 'info'
                 },
                 {
-                    title: 'Disponibilidad',
-                    value: `${states?.availability_percentage || 0}%`,
-                    category: 'success'
-                },
-                {
-                    title: 'Kilómetros Totales',
-                    value: activity?.km_total || 0,
-                    unit: 'km',
+                    title: 'Kilómetros recorridos',
+                    value: formatKm(totalKm),
+                    subtitle: 'Distancia consolidada',
+                    description: 'Incluye todos los desplazamientos registrados en el periodo seleccionado.',
+                    icon: '🛣️',
                     category: 'info'
                 },
                 {
-                    title: 'Incidencias Totales',
-                    value: stability?.total_incidents || 0,
+                    title: 'Rotativo activo',
+                    value: formatPercent(rotativoPercentage),
+                    subtitle: 'Uso de señal prioritaria',
+                    description: 'Porcentaje de tiempo con rotativo encendido frente al total de conducción.',
+                    icon: '🚨',
+                    category: rotativoPercentage >= 60 ? 'success' : 'warning'
+                },
+                {
+                    title: 'Incidencias detectadas',
+                    value: totalIncidents,
+                    subtitle: 'Eventos con SI < 0.50',
+                    description: `Críticas: ${criticalIncidents} · Moderadas: ${moderateIncidents} · Leves: ${lightIncidents}`,
+                    icon: '⚠️',
+                    category: totalIncidents > 0 ? 'danger' : 'success'
+                },
+                {
+                    title: 'Tiempo fuera de parque',
+                    value: outsideTime,
+                    subtitle: 'Claves 2 + 5',
+                    description: 'Tiempo total en operaciones fuera de base sin estar en taller.',
+                    icon: '📍',
                     category: 'warning'
                 }
             ];
 
-            const tabData: EnhancedTabExportData = {
-                tabName,
-                tabIndex,
-                kpis: kpiData,
-                speedViolations: data.speedViolations ? data.speedViolations.map(v => ({
-                    location: `${v.location.lat}, ${v.location.lng}`,
-                    timestamp: v.timestamp.toISOString(),
-                    speed: v.speed,
-                    speedLimit: v.speedLimit,
-                    excess: v.excess,
-                    severity: v.excess > 20 ? 'grave' : v.excess > 10 ? 'moderado' : 'leve',
-                    violationType: v.excess > 20 ? 'grave' : 'moderado'
-                })) : undefined,
-                blackSpots: data.blackSpotsData?.ranking.slice(0, 10).map(spot => ({
-                    rank: spot.position,
-                    location: spot.location,
-                    totalEvents: spot.events,
-                    severity: 'grave',
-                    coordinates: { lat: 0, lng: 0 }
-                }))
+            const keyRows = stateIntervals.map(interval => {
+                const detail = getOperationalKeyDetail(interval.key);
+                return [
+                    detail.label,
+                    detail.description,
+                    interval.duration_formatted,
+                    formatNumber(interval.count)
+                ];
+            });
+
+            const incidentRows = Object.entries(normalizedStability.por_tipo ?? {}).map(([tipo, count]) => [
+                tipo.toUpperCase(),
+                formatNumber(count)
+            ]);
+
+            const sections: PDFSection[] = [
+                {
+                    title: 'Resumen ejecutivo',
+                    type: 'analysis',
+                    content: `Durante el periodo analizado la flota acumuló ${drivingHours} de conducción y recorrió ${formatKm(totalKm)}. El rotativo permaneció activo ${formatPercent(rotativoPercentage)} y se detectaron ${formatNumber(totalIncidents)} incidencias (críticas ${formatNumber(criticalIncidents)}, moderadas ${formatNumber(moderateIncidents)}, leves ${formatNumber(lightIncidents)}).`
+                },
+                {
+                    title: 'Indicadores operativos clave',
+                    type: 'list',
+                    content: [
+                        dominantDetail ? `Clave con mayor dedicación: ${dominantDetail.label} con ${dominantKey?.duration_formatted ?? '00:00:00'} y ${formatNumber(dominantKey?.count ?? 0)} ocurrencias.` : 'Aún no hay claves registradas en el periodo seleccionado.',
+                        `Cobertura GPS: ${heatmapPoints > 0 ? `${formatNumber(heatmapPoints)} muestras válidas procesadas.` : 'Sin muestras válidas en el periodo seleccionado.'}`,
+                        `Tiempo fuera de parque (Claves 2 + 5): ${outsideTime}.`
+                    ]
+                }
+            ];
+
+            const tables: EnhancedTableData[] = [];
+            if (keyRows.length > 0) {
+                tables.push({
+                    title: 'Distribución por clave operacional',
+                    headers: ['Clave', 'Descripción', 'Duración acumulada', 'Ocurrencias'],
+                    rows: keyRows
+                });
+            }
+            if (incidentRows.length > 0) {
+                tables.push({
+                    title: 'Incidencias por tipología',
+                    headers: ['Tipo de evento', 'Total'],
+                    rows: incidentRows,
+                    footerText: `Total incidencias: ${formatNumber(totalIncidents)}`
+                });
+            }
+
+            return {
+                tabName: TAB_LABELS[0],
+                tabIndex: 0,
+                subtitle: defaultSubtitle,
+                description: 'Visión ejecutiva del desempeño de la flota y su impacto en estabilidad operativa.',
+                kpis,
+                sections,
+                tables
+            };
+        };
+
+        const buildBlackSpotsExport = (): EnhancedTabExportData => {
+            const dataset = exportInputs.blackSpotsData;
+            const clusters = dataset?.clusters ?? [];
+            const ranking = dataset?.ranking ?? [];
+
+            const totalZones = clusters.length;
+            const totalEvents = clusters.reduce((sum, cluster) => sum + (cluster.count ?? 0), 0);
+            const criticalZones = clusters.filter(cluster => cluster.severity === 'CRITICO').length;
+            const warningZones = clusters.filter(cluster => cluster.severity === 'GRAVE').length;
+            const monitoringZones = clusters.filter(cluster => cluster.severity === 'MODERADO').length;
+            const topZone = ranking[0];
+
+            const kpis: EnhancedKPIData[] = [
+                {
+                    title: 'Zonas críticas detectadas',
+                    value: totalZones,
+                    description: 'Clusters con densidad de eventos de inestabilidad.',
+                    icon: '📍',
+                    category: totalZones > 0 ? 'warning' : 'success'
+                },
+                {
+                    title: 'Eventos totales asociados',
+                    value: formatNumber(totalEvents),
+                    description: 'Sumatoria de incidentes vinculados a los puntos negros identificados.',
+                    icon: '⚠️',
+                    category: totalEvents > 0 ? 'danger' : 'success'
+                },
+                {
+                    title: 'Clusters críticos',
+                    value: criticalZones,
+                    description: 'Zonas con severidad crítica y riesgo inmediato.',
+                    icon: '🛑',
+                    category: criticalZones > 0 ? 'danger' : 'success'
+                },
+                {
+                    title: 'Clusters en alerta',
+                    value: warningZones,
+                    description: 'Zonas que requieren seguimiento y mitigación.',
+                    icon: '🟠',
+                    category: warningZones > 0 ? 'warning' : 'info'
+                },
+                {
+                    title: 'Clusters en observación',
+                    value: monitoringZones,
+                    description: 'Áreas con actividad leve/moderada para monitorización continua.',
+                    icon: '🟡',
+                    category: 'info'
+                }
+            ];
+
+            const blackSpotDetails: BlackSpotDetail[] = clusters.slice(0, MAX_BLACKSPOT_ROWS).map((cluster, index) => {
+                const severity = mapClusterSeverity(cluster.severity);
+                const matchingRank = ranking[index];
+                const location = matchingRank?.location ?? `${cluster.lat.toFixed(4)}, ${cluster.lng.toFixed(4)}`;
+                const total = cluster.count ?? 0;
+
+                return {
+                    rank: matchingRank?.position ?? index + 1,
+                    location,
+                    totalEvents: total,
+                    grave: severity === 'grave' ? total : 0,
+                    moderada: severity === 'moderada' ? total : 0,
+                    leve: severity === 'leve' ? total : 0,
+                    frequency: total,
+                    dominantSeverity: severity,
+                    coordinates: { lat: cluster.lat, lng: cluster.lng }
+                };
+            });
+
+            const rankingRows = ranking.slice(0, MAX_BLACKSPOT_ROWS).map((entry, index) => {
+                const cluster = clusters[index] ?? clusters.find(candidate => {
+                    const location = `${candidate.lat.toFixed(4)}, ${candidate.lng.toFixed(4)}`;
+                    return location === entry.location;
+                });
+                const severityLabel = clusterSeverityLabel(cluster?.severity);
+                return [
+                    entry.position,
+                    entry.location,
+                    formatNumber(entry.events),
+                    severityLabel
+                ];
+            });
+
+            const sections: PDFSection[] = [
+                {
+                    title: 'Resumen ejecutivo',
+                    type: 'analysis',
+                    content: totalZones > 0
+                        ? `Se identificaron ${formatNumber(totalZones)} zonas con concentración de incidencias (${formatNumber(criticalZones)} críticas, ${formatNumber(warningZones)} en alerta y ${formatNumber(monitoringZones)} en observación).`
+                        : 'No se identificaron agrupaciones de incidencias en el periodo seleccionado.'
+                },
+                {
+                    title: 'Acciones recomendadas',
+                    type: 'list',
+                    content: totalZones > 0
+                        ? [
+                            'Priorizar inspecciones en las zonas críticas para validar señalización, accesos y visibilidad.',
+                            'Reforzar formación de conducción en áreas con excesos recurrentes y establecer límites operativos.',
+                            'Compartir con Operaciones el ranking adjunto para planificar medidas correctivas y seguimiento semanal.'
+                        ]
+                        : ['Sin acciones pendientes: los datos no muestran concentración de incidencias en el periodo.']
+                }
+            ];
+
+            const tables: EnhancedTableData[] = [];
+            if (rankingRows.length > 0) {
+                tables.push({
+                    title: 'Ranking de puntos críticos',
+                    headers: ['#', 'Ubicación', 'Eventos', 'Severidad'],
+                    rows: rankingRows
+                });
+            }
+
+            return {
+                tabName: TAB_LABELS[1],
+                tabIndex: 1,
+                subtitle: defaultSubtitle,
+                description: 'Identificación y priorización de zonas con alta concentración de eventos de inestabilidad.',
+                kpis,
+                sections,
+                blackSpots: blackSpotDetails,
+                tables
+            };
+        };
+
+        const buildSpeedExport = (): EnhancedTabExportData => {
+            const violations = (exportInputs.speedViolations ?? []) as ExtendedSpeedViolation[];
+            const total = violations.length;
+
+            const graveCount = violations.filter(v => classifySpeedViolation(v.excess) === 'grave').length;
+            const moderadoCount = violations.filter(v => classifySpeedViolation(v.excess) === 'moderado').length;
+            const leveCount = violations.filter(v => classifySpeedViolation(v.excess) === 'leve').length;
+            const withRotativo = violations.filter(v => Boolean(v.rotativoOn)).length;
+            const rotativoRatio = total > 0 ? (withRotativo / total) * 100 : 0;
+            const averageExcess = total > 0 ? violations.reduce((sum, v) => sum + v.excess, 0) / total : 0;
+
+            const topExcess = [...violations].sort((a, b) => b.excess - a.excess)[0];
+
+            const kpis: EnhancedKPIData[] = [
+                {
+                    title: 'Excesos detectados',
+                    value: formatNumber(total),
+                    description: 'Eventos con exceso de velocidad respecto al límite DGT.',
+                    icon: '🚨',
+                    category: total > 0 ? 'danger' : 'success'
+                },
+                {
+                    title: 'Excesos graves (>20 km/h)',
+                    value: graveCount,
+                    description: 'Situaciones de riesgo alto que requieren acción inmediata.',
+                    icon: '🛑',
+                    category: graveCount > 0 ? 'danger' : 'success'
+                },
+                {
+                    title: 'Exceso promedio',
+                    value: `${formatNumber(averageExcess, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km/h`,
+                    description: 'Brecha media respecto al límite permitido en el periodo.',
+                    icon: '📊',
+                    category: averageExcess > 15 ? 'warning' : 'success'
+                },
+                {
+                    title: 'Eventos con rotativo ON',
+                    value: formatPercent(rotativoRatio),
+                    description: 'Porcentaje de excesos ocurridos con prioridad activa.',
+                    icon: '⚡',
+                    category: 'info'
+                },
+                {
+                    title: 'Excesos moderados (10-20 km/h)',
+                    value: moderadoCount,
+                    description: 'Situaciones de riesgo medio con potencial de repetición.',
+                    icon: '🟠',
+                    category: 'warning'
+                }
+            ];
+
+            const violationDetails: SpeedViolationDetail[] = violations.slice(0, MAX_SPEED_ROWS).map(violation => {
+                const locationLabel = `${violation.location.lat.toFixed(4)}, ${violation.location.lng.toFixed(4)}`;
+                const vehicleLabel = violation.vehicleName ?? violation.vehicleIdentifier ?? violation.id ?? 'Vehículo sin identificar';
+
+                return {
+                    timestamp: violation.timestamp instanceof Date ? violation.timestamp.toISOString() : new Date(violation.timestamp).toISOString(),
+                    vehicleName: vehicleLabel,
+                    location: locationLabel,
+                    speed: violation.speed,
+                    speedLimit: violation.speedLimit,
+                    excess: violation.excess,
+                    violationType: classifySpeedViolation(violation.excess),
+                    rotativoOn: Boolean(violation.rotativoOn),
+                    roadType: violation.roadType ?? 'No especificado',
+                    coordinates: { lat: violation.location.lat, lng: violation.location.lng }
+                };
+            });
+
+            const severityTable: EnhancedTableData = {
+                title: 'Desglose por severidad',
+                headers: ['Severidad', 'Eventos'],
+                rows: [
+                    ['Graves (>20 km/h)', formatNumber(graveCount)],
+                    ['Moderados (10-20 km/h)', formatNumber(moderadoCount)],
+                    ['Leves (0-10 km/h)', formatNumber(leveCount)]
+                ],
+                footerText: `Total analizado: ${formatNumber(total)}`
             };
 
-            // Exportar usando generateEnhancedTabPDF
-            await exportEnhancedTabToPDF(tabData);
+            const topRows = violations.slice(0, Math.min(15, violations.length)).map((violation, index) => {
+                const vehicleLabel = violation.vehicleName ?? violation.vehicleIdentifier ?? violation.id ?? `Vehículo ${index + 1}`;
+                return [
+                    index + 1,
+                    vehicleLabel,
+                    formatDateTime(violation.timestamp),
+                    `${formatNumber(violation.speed, { maximumFractionDigits: 1 })} km/h`,
+                    `${formatNumber(violation.speedLimit, { maximumFractionDigits: 1 })} km/h`,
+                    `+${formatNumber(violation.excess, { maximumFractionDigits: 1 })} km/h`,
+                    violation.rotativoOn ? 'Rotativo ON' : 'Rotativo OFF'
+                ];
+            });
 
-            logger.info(`Pestaña ${tabName} exportada exitosamente`);
+            const tables: EnhancedTableData[] = [severityTable];
+            if (topRows.length > 0) {
+                tables.push({
+                    title: 'Top 15 excesos recientes',
+                    headers: ['#', 'Vehículo', 'Fecha/Hora', 'Velocidad', 'Límite', 'Exceso', 'Estado rotativo'],
+                    rows: topRows
+                });
+            }
+
+            const sections: PDFSection[] = [
+                {
+                    title: 'Resumen ejecutivo',
+                    type: 'analysis',
+                    content: total > 0
+                        ? `Se detectaron ${formatNumber(total)} excesos de velocidad. ${formatNumber(graveCount)} superaron los 20 km/h y ${formatPercent(rotativoRatio)} ocurrieron con rotativo encendido.`
+                        : 'No se detectaron excesos de velocidad en el periodo seleccionado.'
+                },
+                {
+                    title: 'Observaciones clave',
+                    type: 'list',
+                    content: [
+                        topExcess ? `Exceso máximo registrado: ${formatNumber(topExcess.excess, { maximumFractionDigits: 1 })} km/h por ${topExcess.vehicleName ?? topExcess.vehicleIdentifier ?? topExcess.id}.` : 'Sin registros destacados.',
+                        `Promedio de exceso global: ${formatNumber(averageExcess, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km/h.`,
+                        `${formatNumber(withRotativo)} eventos se produjeron con prioridad activada.`
+                    ]
+                }
+            ];
+
+            return {
+                tabName: TAB_LABELS[2],
+                tabIndex: 2,
+                subtitle: 'Control de excedentes de velocidad según normativa DGT',
+                description: 'Análisis detallado de excesos de velocidad clasificados por severidad, contexto operativo y rotativo.',
+                kpis,
+                sections,
+                speedViolations: violationDetails,
+                tables
+            };
+        };
+
+        const buildOperationalKeysExport = (): EnhancedTabExportData => {
+            const parks = exportInputs.parksKPIs ?? EMPTY_PARKS_KPIS;
+
+            const totalClaves = stateIntervals.reduce((sum, interval) => sum + interval.count, 0);
+            const dominantKey = stateIntervals.reduce<StateInterval | null>((winner, interval) => {
+                if (!winner) return interval;
+                return interval.duration_seconds > winner.duration_seconds ? interval : winner;
+            }, null);
+            const dominantDetail = dominantKey ? getOperationalKeyDetail(dominantKey.key) : null;
+
+            const kpis: EnhancedKPIData[] = [
+                {
+                    title: 'Claves registradas',
+                    value: formatNumber(totalClaves),
+                    description: 'Eventos detectados entre claves 0, 1, 2, 3 y 5.',
+                    icon: '🔑',
+                    category: 'info'
+                },
+                {
+                    title: 'Tiempo total analizado',
+                    value: states?.total_time_formatted ?? '00:00:00',
+                    description: 'Duración cubierta con datos válidos en el periodo filtrado.',
+                    icon: '🕒',
+                    category: 'info'
+                },
+                {
+                    title: 'Tiempo fuera de parque',
+                    value: states?.time_outside_formatted ?? '00:00:00',
+                    description: 'Suma de claves 2 y 5. Referencia para disponibilidad operativa.',
+                    icon: '🚐',
+                    category: 'warning'
+                },
+                {
+                    title: 'Salidas en emergencia',
+                    value: activity?.emergency_departures ?? 0,
+                    description: 'Activaciones en clave 2 registradas en el periodo.',
+                    icon: '🚨',
+                    category: (activity?.emergency_departures ?? 0) > 0 ? 'warning' : 'info'
+                },
+                {
+                    title: 'Vehículos en parque',
+                    value: `${formatNumber(parks.vehiclesInParks)} / ${formatNumber(parks.vehiclesInParks + parks.vehiclesOutOfParks)}`,
+                    description: 'Disponibilidad actual dentro de geocercas de parque.',
+                    icon: '🏠',
+                    category: 'success'
+                }
+            ];
+
+            const keyRows = stateIntervals.map(interval => {
+                const detail = getOperationalKeyDetail(interval.key);
+                return [
+                    detail.label,
+                    interval.duration_formatted,
+                    formatNumber(interval.count),
+                    detail.description
+                ];
+            });
+
+            const parkRows = parks.parksData.slice(0, 12).map(park => [
+                park.name,
+                formatNumber(park.vehiclesCount),
+                formatNumber(park.entriesToday),
+                formatNumber(park.exitsToday)
+            ]);
+
+            const averageOutside = parks.averageTimeOutside > 0
+                ? `${formatNumber(parks.averageTimeOutside, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} h`
+                : 'Sin datos';
+
+            const sections: PDFSection[] = [
+                {
+                    title: 'Resumen ejecutivo',
+                    type: 'analysis',
+                    content: dominantDetail
+                        ? `La clave dominante fue ${dominantDetail.label} con ${dominantKey?.duration_formatted ?? '00:00:00'} acumulados y ${formatNumber(dominantKey?.count ?? 0)} ocurrencias.`
+                        : 'No se detectaron claves operacionales en el periodo seleccionado.'
+                },
+                {
+                    title: 'Observaciones clave',
+                    type: 'list',
+                    content: [
+                        `Promedio de permanencia fuera de parque: ${averageOutside}.`,
+                        `Disponibilidad en parque: ${formatNumber(parks.vehiclesInParks)} vehículos dentro / ${formatNumber(parks.vehiclesOutOfParks)} fuera.`,
+                        `Entradas registradas hoy: ${formatNumber(parks.parkEntriesToday)}, salidas: ${formatNumber(parks.parkExitsToday)}.`
+                    ]
+                }
+            ];
+
+            const tables: EnhancedTableData[] = [];
+            if (keyRows.length > 0) {
+                tables.push({
+                    title: 'Resumen de claves operacionales',
+                    headers: ['Clave', 'Duración acumulada', 'Ocurrencias', 'Descripción'],
+                    rows: keyRows
+                });
+            }
+            if (parkRows.length > 0) {
+                tables.push({
+                    title: 'Actividad por parque (últimas 24h)',
+                    headers: ['Parque', 'Vehículos asignados', 'Entradas', 'Salidas'],
+                    rows: parkRows,
+                    subtitle: 'Incluye solo parques con actividad en el periodo consultado.'
+                });
+            }
+
+            return {
+                tabName: TAB_LABELS[3],
+                tabIndex: 3,
+                subtitle: defaultSubtitle,
+                description: 'Seguimiento de claves operacionales con foco en disponibilidad, emergencias y movimientos por parque.',
+                kpis,
+                sections,
+                tables
+            };
+        };
+
+        const buildGeofencesExport = async (): Promise<EnhancedTabExportData> => {
+            let report: GeofencesReport | null = null;
+            try {
+                report = await kpiService.getGeofencesReport();
+            } catch (serviceError) {
+                logger.error('Error obteniendo reporte de geocercas', { error: serviceError });
+                throw new Error('No fue posible obtener el reporte de geocercas para el PDF.');
+            }
+
+            if (!report || !Array.isArray(report.vehicles) || report.vehicles.length === 0) {
+                return {
+                    tabName: TAB_LABELS[5],
+                    tabIndex: 5,
+                    subtitle: defaultSubtitle,
+                    description: 'Reporte combinado de geocercas, rotativo y GPS.',
+                    kpis: [
+                        {
+                            title: 'Reporte no disponible',
+                            value: 'Sin datos',
+                            description: 'El backend no entregó información para el periodo seleccionado.',
+                            category: 'warning'
+                        }
+                    ],
+                    sections: [
+                        {
+                            title: 'Acción sugerida',
+                            type: 'text',
+                            content: 'Revise si existen sesiones procesadas recientemente o intente refrescar el módulo de geocercas.'
+                        }
+                    ]
+                };
+            }
+
+            const vehicles = report.vehicles;
+            const totalVehicles = vehicles.length;
+            const totalSegments = vehicles.reduce((sum, vehicle) => sum + (vehicle.segmentos?.length ?? 0), 0);
+            const totalSamples = vehicles.reduce((sum, vehicle) => sum + (vehicle.resumen ?? []).reduce((acc, entry) => acc + (entry.muestras ?? 0), 0), 0);
+            const insights = vehicles.flatMap(vehicle => vehicle.insights ?? []);
+            const criticalInsights = insights.filter(insight => insight.severity === 'critical').length;
+            const warningInsights = insights.filter(insight => insight.severity === 'warn').length;
+            const infoInsights = insights.filter(insight => insight.severity === 'info').length;
+
+            const geofenceKPIs: EnhancedKPIData[] = [
+                {
+                    title: 'Vehículos analizados',
+                    value: totalVehicles,
+                    description: 'Unidades con sesiones correlacionadas con geocercas.',
+                    icon: '🚛',
+                    category: 'info'
+                },
+                {
+                    title: 'Segmentos procesados',
+                    value: totalSegments,
+                    description: 'Tramos validados dentro/fuera de geocercas durante el periodo.',
+                    icon: '🛰️',
+                    category: 'info'
+                },
+                {
+                    title: 'Muestras GPS correlacionadas',
+                    value: formatNumber(totalSamples),
+                    description: 'Puntos válidos con geocerca y estado de rotativo asociado.',
+                    icon: '📡',
+                    category: 'info'
+                },
+                {
+                    title: 'Alertas críticas',
+                    value: criticalInsights,
+                    description: 'Cobertura insuficiente, rotativo sin datos o gaps prolongados.',
+                    icon: '⚠️',
+                    category: criticalInsights > 0 ? 'danger' : 'success'
+                }
+            ];
+
+            const sortedVehicles = [...vehicles].sort((a, b) => {
+                const totalSamplesA = (a.resumen ?? []).reduce((acc, entry) => acc + (entry.muestras ?? 0), 0);
+                const totalSamplesB = (b.resumen ?? []).reduce((acc, entry) => acc + (entry.muestras ?? 0), 0);
+                return totalSamplesB - totalSamplesA;
+            }).slice(0, 10);
+
+            const vehicleRows = sortedVehicles.map(vehicle => {
+                const resumen = vehicle.resumen ?? [];
+                const samples = resumen.reduce((acc, entry) => acc + (entry.muestras ?? 0), 0);
+                const duration = resumen.reduce((acc, entry) => acc + (entry.duracionSegundos ?? 0), 0);
+                const distance = resumen.reduce((acc, entry) => acc + (entry.distanciaKm ?? 0), 0);
+                const dominantEntry = resumen.reduce<GeofencesReportSummaryEntry | null>((winner, entry) => {
+                    if (!winner) return entry;
+                    return (entry.muestras ?? 0) > (winner.muestras ?? 0) ? entry : winner;
+                }, null);
+
+                const dominantLabel = dominantEntry
+                    ? `${dominantEntry.clave.toUpperCase()} (${formatNumber(dominantEntry.muestras ?? 0)} muestras)`
+                    : 'Sin datos';
+
+                return [
+                    vehicle.vehicleName ?? vehicle.vehicleId,
+                    formatNumber(samples),
+                    formatSecondsToClock(duration),
+                    formatKm(distance),
+                    dominantLabel,
+                    buildAlertSummary(vehicle.insights)
+                ];
+            });
+
+            const keyAggregates = new Map<string, KeyAggregate>();
+
+            vehicles.forEach(vehicle => {
+                const resumen = vehicle.resumen ?? [];
+                resumen.forEach(entry => {
+                    const aggregate = keyAggregates.get(entry.clave) ?? {
+                        samples: 0,
+                        duration: 0,
+                        distance: 0,
+                        rotativoOn: 0,
+                        geofences: new Set<string>()
+                    };
+
+                    aggregate.samples += entry.muestras ?? 0;
+                    aggregate.duration += entry.duracionSegundos ?? 0;
+                    aggregate.distance += entry.distanciaKm ?? 0;
+                    aggregate.rotativoOn += entry.rotativoEncendido ?? 0;
+                    (entry.geocercas ?? []).forEach(name => aggregate.geofences.add(name));
+
+                    keyAggregates.set(entry.clave, aggregate);
+                });
+            });
+
+            const keyRowsData = Array.from(keyAggregates.entries()).map(([clave, aggregate]) => {
+                const numericKey = Number.parseInt(clave.replace(/\D/g, ''), 10);
+                const detail = Number.isFinite(numericKey)
+                    ? getOperationalKeyDetail(numericKey)
+                    : { label: clave.toUpperCase(), description: 'Clave combinada o sin identificar.' };
+                const rotativoRatio = aggregate.samples > 0 ? (aggregate.rotativoOn / aggregate.samples) * 100 : 0;
+
+                return {
+                    label: detail.label,
+                    samples: aggregate.samples,
+                    duration: aggregate.duration,
+                    distance: aggregate.distance,
+                    rotativoRatio,
+                    geofences: aggregate.geofences
+                };
+            }).sort((a, b) => b.samples - a.samples);
+
+            const keyRows: any[][] = keyRowsData.map(item => [
+                item.label,
+                formatNumber(item.samples),
+                formatSecondsToClock(item.duration),
+                formatKm(item.distance),
+                formatPercent(item.rotativoRatio),
+                Array.from(item.geofences).slice(0, 3).join(', ') || 'N/D'
+            ]);
+
+            const topKeySummary = keyRowsData[0];
+
+            const sections: PDFSection[] = [
+                {
+                    title: 'Resumen ejecutivo',
+                    type: 'analysis',
+                    content: `Se analizaron ${formatNumber(totalVehicles)} vehículos y ${formatNumber(totalSegments)} segmentos asociados a geocercas, con ${formatNumber(totalSamples)} muestras GPS correlacionadas.${topKeySummary ? ` La clave con mayor presencia fue ${topKeySummary.label} con ${formatNumber(topKeySummary.samples)} muestras.` : ''}`
+                },
+                {
+                    title: 'Alertas y hallazgos',
+                    type: 'list',
+                    content: [
+                        `${formatNumber(criticalInsights)} alertas críticas requieren revisión inmediata.`,
+                        `${formatNumber(warningInsights)} avisos de cobertura o rotativo pendientes.`,
+                        `${formatNumber(infoInsights)} mensajes informativos registrados en el análisis.`
+                    ]
+                }
+            ];
+
+            const tables: EnhancedTableData[] = [];
+            if (vehicleRows.length > 0) {
+                tables.push({
+                    title: 'Top vehículos con mayor actividad en geocercas',
+                    headers: ['Vehículo', 'Muestras', 'Duración', 'Distancia', 'Clave dominante', 'Alertas'],
+                    rows: vehicleRows
+                });
+            }
+            if (keyRows.length > 0) {
+                tables.push({
+                    title: 'Claves operacionales dentro de geocercas',
+                    headers: ['Clave', 'Muestras', 'Duración acumulada', 'Distancia', 'Rotativo ON', 'Geocercas asociadas'],
+                    rows: keyRows
+                });
+            }
+
+            return {
+                tabName: TAB_LABELS[5],
+                tabIndex: 5,
+                subtitle: report.generadoEn ? `Reporte generado: ${formatDateTime(report.generadoEn)}` : defaultSubtitle,
+                description: 'Reporte combinado de geocercas, rotativo y GPS para validar cobertura y consistencia operacional.',
+                kpis: geofenceKPIs,
+                sections,
+                tables
+            };
+        };
+
+        switch (tabIndex) {
+            case 1:
+                return buildBlackSpotsExport();
+            case 2:
+                return buildSpeedExport();
+            case 3:
+                return buildOperationalKeysExport();
+            case 5:
+                return buildGeofencesExport();
+            case 0:
+            default:
+                return buildPanelGeneralExport();
+        }
+    }, [activity, normalizedStability, stateIntervals, states]);
+
+    const exportTab = useCallback(async (tabIndex: number, data: Partial<ExportData>) => {
+        try {
+            setExporting(true);
+            setError(null);
+
+            const tabLabel = TAB_LABELS[tabIndex] ?? TAB_LABELS[0];
+            logger.info('Exportando pestaña del dashboard', { tabIndex, tabLabel });
+
+            const exportPayload = await buildExportData(tabIndex, data);
+            await exportEnhancedTabToPDF(exportPayload);
+
+            logger.info('Pestaña exportada exitosamente', { tabLabel });
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : 'Error desconocido exportando';
             setError(errorMessage);
-            logger.error('Error exportando pestaña', { error: err });
+            logger.error('Error exportando pestaña del dashboard', { tabIndex, error: err });
             throw err;
         } finally {
             setExporting(false);
         }
-    }, [
-        states,
-        activity,
-        stability,
-        exportEnhancedTabToPDF
-    ]);
+    }, [buildExportData, exportEnhancedTabToPDF]);
 
-    /**
-     * Exporta el dashboard completo
-     */
     const exportFullDashboard = useCallback(async (data: ExportData) => {
         try {
             setExporting(true);
             setError(null);
 
             logger.info('Exportando dashboard completo...');
-
-            // TODO: Implementar exportación completa cuando sea necesario
             await exportTab(0, data);
-
             logger.info('Dashboard completo exportado exitosamente');
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : 'Error exportando dashboard';

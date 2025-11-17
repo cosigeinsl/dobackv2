@@ -13,6 +13,7 @@ import {
     Card,
     CardContent,
     FormControl,
+    Grid,
     InputLabel,
     MenuItem,
     Paper,
@@ -27,24 +28,14 @@ import {
 import type { SelectChangeEvent } from '@mui/material/Select';
 import { styled } from '@mui/material/styles';
 import { useEffect, useState, type ReactNode, type SyntheticEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
 import BackButton from '../components/BackButton';
 import MassUpload from '../components/MassUpload';
-import type { ApiResponse } from '../types/api';
 import { apiService } from '../services/api';
 
 interface Vehicle {
     id: string;
     name?: string;
 }
-
-interface UploadResponse {
-    sessionId: string;
-    sessionNumber?: number;
-    vehicleId: string;
-}
-
-type UploadApiResponse = ApiResponse<UploadResponse> & { warnings?: string[] };
 
 type DataTypeValue = 'stability' | 'gps' | 'rotativo' | 'can';
 
@@ -61,7 +52,7 @@ const DATA_TYPES: DataTypeOption[] = [
     {
         value: 'stability',
         label: 'Estabilidad',
-        description: 'Lecturas de acelerómetros/giroscopios (ax, ay, az, roll, pitch, yaw, etc.)',
+        description: 'Lecturas de acelerï¿½metros/giroscopios (ax, ay, az, roll, pitch, yaw, etc.)',
         color: '#3f51b5',
         fieldName: 'stabilityFile',
         icon: <StabilityIcon fontSize="large" color="primary" />
@@ -69,7 +60,7 @@ const DATA_TYPES: DataTypeOption[] = [
     {
         value: 'gps',
         label: 'GPS',
-        description: 'Datos de posicionamiento (Latitud, Longitud, Velocidad, Fix, satélites)',
+        description: 'Datos de posicionamiento (Latitud, Longitud, Velocidad, Fix, satï¿½lites)',
         color: '#ff9800',
         fieldName: 'gpsFile',
         icon: <GpsIcon fontSize="large" color="warning" />
@@ -85,7 +76,7 @@ const DATA_TYPES: DataTypeOption[] = [
     {
         value: 'can',
         label: 'Datos CAN',
-        description: 'Parámetros del bus CAN (velocidad, RPM, consumos, etc.)',
+        description: 'Parï¿½metros del bus CAN (velocidad, RPM, consumos, etc.)',
         color: '#4caf50',
         fieldName: 'canFile',
         icon: <MemoryIcon fontSize="large" color="success" />
@@ -93,6 +84,36 @@ const DATA_TYPES: DataTypeOption[] = [
 ];
 
 const steps = ['Subir archivos', 'Procesar datos'];
+
+const MASS_UPLOAD_FIELD_MAP: Record<DataTypeValue, 'CAN' | 'GPS' | 'ROTATIVO' | 'ESTABILIDAD'> = {
+    stability: 'ESTABILIDAD',
+    gps: 'GPS',
+    rotativo: 'ROTATIVO',
+    can: 'CAN'
+};
+
+interface MassUploadVehicleResult {
+    vehicleName: string;
+    success: boolean;
+    error?: string;
+    sessionsCreated: number;
+    filesProcessed: number;
+}
+
+interface MassUploadSummary {
+    totalSessionsCreated: number;
+    totalFilesProcessed: number;
+    totalVehicles: number;
+    successfulVehicles: number;
+}
+
+interface MassUploadServerResponse {
+    success: boolean;
+    message?: string;
+    error?: string;
+    summary?: MassUploadSummary;
+    results?: MassUploadVehicleResult[];
+}
 
 const VisuallyHiddenInput = styled('input')({
     clip: 'rect(0 0 0 0)',
@@ -122,8 +143,6 @@ const LinearProgress = ({ value }: { value: number }) => (
 );
 
 const UploadData = () => {
-    const navigate = useNavigate();
-
     const [activeStep, setActiveStep] = useState(0);
     const [selectedTab, setSelectedTab] = useState(0);
     const [uploadType, setUploadType] = useState<DataTypeValue>('stability');
@@ -135,6 +154,9 @@ const UploadData = () => {
     const [vehicles, setVehicles] = useState<Vehicle[]>([]);
     const [vehicleLoadError, setVehicleLoadError] = useState<string | null>(null);
     const [selectedVehicle, setSelectedVehicle] = useState<string>('');
+    const [manualUploadMessage, setManualUploadMessage] = useState<string | null>(null);
+    const [massUploadSummary, setMassUploadSummary] = useState<MassUploadSummary | null>(null);
+    const [massUploadResults, setMassUploadResults] = useState<MassUploadVehicleResult[]>([]);
 
     useEffect(() => {
         const fetchVehicles = async () => {
@@ -151,10 +173,10 @@ const UploadData = () => {
                         localStorage.setItem('selectedVehicle', defaultId);
                     }
                 } else {
-                    setVehicleLoadError(response.error ?? 'No se pudieron obtener los vehículos disponibles.');
+                    setVehicleLoadError(response.error ?? 'No se pudieron obtener los vehï¿½culos disponibles.');
                 }
             } catch (err) {
-                setVehicleLoadError('No se pudieron obtener los vehículos disponibles.');
+                setVehicleLoadError('No se pudieron obtener los vehï¿½culos disponibles.');
             }
         };
 
@@ -174,6 +196,9 @@ const UploadData = () => {
         setSelectedFile(null);
         setActiveStep(0);
         setProcessingProgress(0);
+        setManualUploadMessage(null);
+        setMassUploadSummary(null);
+        setMassUploadResults([]);
     };
 
     const handleVehicleChange = (event: SelectChangeEvent<string>) => {
@@ -218,7 +243,7 @@ const UploadData = () => {
 
     const handleUpload = async () => {
         if (!selectedVehicle) {
-            setError('Selecciona un vehículo antes de subir archivos.');
+            setError('Selecciona un vehÃ­culo antes de subir archivos.');
             return;
         }
 
@@ -227,24 +252,32 @@ const UploadData = () => {
             return;
         }
 
+        const fieldKey = MASS_UPLOAD_FIELD_MAP[uploadType];
+        if (!fieldKey) {
+            setError('Tipo de archivo no vÃ¡lido.');
+            return;
+        }
+
         setLoading(true);
         setError(null);
         setWarnings([]);
         setProcessingProgress(0);
+        setManualUploadMessage(null);
+        setMassUploadSummary(null);
+        setMassUploadResults([]);
 
         try {
-            const option = DATA_TYPES.find((type) => type.value === uploadType) ?? DATA_TYPES[0];
             const formData = new FormData();
-            formData.append('vehicleId', selectedVehicle);
-            formData.append(option.fieldName, selectedFile);
+            formData.append(fieldKey, selectedFile);
 
-            const response = (await apiService.post<UploadResponse>(
-                '/api/sessions/upload',
+            const response = (await apiService.post(
+                '/api/mass-upload/upload-multiple',
                 formData,
                 {
                     headers: {
                         'Content-Type': 'multipart/form-data'
                     },
+                    timeout: 600000,
                     onUploadProgress: (progressEvent) => {
                         if (progressEvent.total) {
                             const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
@@ -252,18 +285,14 @@ const UploadData = () => {
                         }
                     }
                 }
-            )) as UploadApiResponse;
+            )) as unknown as MassUploadServerResponse;
 
             if (response.success) {
-                if (response.warnings && response.warnings.length > 0) {
-                    setWarnings(response.warnings);
-                }
+                setManualUploadMessage(response.message ?? 'Archivos enviados para procesamiento masivo.');
+                setMassUploadSummary(response.summary ?? null);
+                setMassUploadResults(response.results ?? []);
                 handleNext();
                 setSelectedFile(null);
-
-                if (response.data?.sessionId) {
-                    navigate(`/stability/session/${response.data.sessionId}`);
-                }
             } else {
                 setError(response.error ?? response.message ?? 'Error al subir el archivo.');
             }
@@ -288,7 +317,7 @@ const UploadData = () => {
                         Subida manual de sesiones
                     </Typography>
                     <Typography variant="body1" color="text.secondary">
-                        Carga directamente los archivos TXT originales de Estabilidad, GPS y Rotativo. El backend detectará vehículo, tipo y sesiones automáticamente.
+                        Carga directamente los archivos TXT originales de Estabilidad, GPS y Rotativo. El backend detectarï¿½ vehï¿½culo, tipo y sesiones automï¿½ticamente.
                     </Typography>
                 </Box>
             </Box>
@@ -319,16 +348,16 @@ const UploadData = () => {
                         {activeStep === 0 && (
                             <Box>
                                 <Typography variant="h6" gutterBottom>
-                                    Selecciona el vehículo y el tipo de archivo
+                                    Selecciona el vehï¿½culo y el tipo de archivo
                                 </Typography>
 
                                 <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: 2, mb: 3 }}>
                                     <FormControl fullWidth size="small">
-                                        <InputLabel id="vehicle-select-label">Vehículo</InputLabel>
+                                        <InputLabel id="vehicle-select-label">Vehï¿½culo</InputLabel>
                                         <Select
                                             labelId="vehicle-select-label"
                                             value={selectedVehicle}
-                                            label="Vehículo"
+                                            label="Vehï¿½culo"
                                             onChange={handleVehicleChange}
                                             disabled={vehicles.length === 0}
                                         >
@@ -411,7 +440,7 @@ const UploadData = () => {
                                         disabled={loading || !selectedFile || !selectedVehicle}
                                         sx={{ minWidth: 200 }}
                                     >
-                                        {loading ? 'Subiendo…' : 'Subir archivo'}
+                                        {loading ? 'Subiendoï¿½' : 'Subir archivo'}
                                     </Button>
                                     {activeStep > 0 && (
                                         <Button variant="outlined" onClick={handleBack} disabled={loading}>
@@ -440,13 +469,75 @@ const UploadData = () => {
                                         </ul>
                                     </Alert>
                                 )}
+
+                                {manualUploadMessage && (
+                                    <Alert severity="success" sx={{ mt: 3 }}>
+                                        <Typography variant="subtitle2" gutterBottom>
+                                            {manualUploadMessage}
+                                        </Typography>
+                                        {massUploadSummary && (
+                                            <Grid container spacing={2} sx={{ mb: massUploadResults.length > 0 ? 2 : 0 }}>
+                                                <Grid item xs={6} md={3}>
+                                                    <Typography variant="h5" color="primary">
+                                                        {massUploadSummary.totalSessionsCreated}
+                                                    </Typography>
+                                                    <Typography variant="body2" color="text.secondary">
+                                                        Sesiones creadas
+                                                    </Typography>
+                                                </Grid>
+                                                <Grid item xs={6} md={3}>
+                                                    <Typography variant="h5" color="success.main">
+                                                        {massUploadSummary.totalFilesProcessed}
+                                                    </Typography>
+                                                    <Typography variant="body2" color="text.secondary">
+                                                        Archivos procesados
+                                                    </Typography>
+                                                </Grid>
+                                                <Grid item xs={6} md={3}>
+                                                    <Typography variant="h5" color="warning.main">
+                                                        {massUploadSummary.totalVehicles}
+                                                    </Typography>
+                                                    <Typography variant="body2" color="text.secondary">
+                                                        VehÃ­culos detectados
+                                                    </Typography>
+                                                </Grid>
+                                                <Grid item xs={6} md={3}>
+                                                    <Typography variant="h5" color="secondary">
+                                                        {massUploadSummary.successfulVehicles}
+                                                    </Typography>
+                                                    <Typography variant="body2" color="text.secondary">
+                                                        VehÃ­culos exitosos
+                                                    </Typography>
+                                                </Grid>
+                                            </Grid>
+                                        )}
+                                        {massUploadResults.length > 0 && (
+                                            <Box>
+                                                <Typography variant="subtitle2" gutterBottom>
+                                                    Detalle por vehÃ­culo:
+                                                </Typography>
+                                                {massUploadResults.map((result) => (
+                                                    <Box key={result.vehicleName} sx={{ mb: 1 }}>
+                                                        <Typography variant="body2" fontWeight={600}>
+                                                            {result.vehicleName.toUpperCase()}
+                                                        </Typography>
+                                                        <Typography variant="body2" color="text.secondary">
+                                                            {result.sessionsCreated} sesiones â€¢ {result.filesProcessed} archivos{' '}
+                                                            {result.success ? 'procesados correctamente' : `con error: ${result.error ?? 'Desconocido'}`}
+                                                        </Typography>
+                                                    </Box>
+                                                ))}
+                                            </Box>
+                                        )}
+                                    </Alert>
+                                )}
                             </Box>
                         )}
 
                         {activeStep === 1 && (
                             <Box textAlign="center">
                                 <Typography variant="h6" gutterBottom>
-                                    Procesando datos…
+                                    Procesando datosï¿½
                                 </Typography>
                                 <Box sx={{ width: '100%', mt: 2 }}>
                                     <LinearProgress value={processingProgress} />
@@ -468,16 +559,16 @@ const UploadData = () => {
                         Procesamiento masivo de datos (beta)
                     </Typography>
                     <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-                        Esta pestaña se encuentra en modo prueba para validar integraciones masivas. Usa la pestaña "Subida simple" para cargar sesiones manuales.
+                        Esta pestaï¿½a se encuentra en modo prueba para validar integraciones masivas. Usa la pestaï¿½a "Subida simple" para cargar sesiones manuales.
                     </Typography>
                     <Alert severity="info" sx={{ mb: 3 }}>
                         <Typography variant="body2">
-                            <strong>Estado:</strong> Pestaña funcionando correctamente.<br />
+                            <strong>Estado:</strong> Pestaï¿½a funcionando correctamente.<br />
                             <strong>Timestamp:</strong> {new Date().toLocaleString()}
                         </Typography>
                     </Alert>
                     <Button variant="contained" size="large" color="primary" disabled>
-                        Procesar datos (próximamente)
+                        Procesar datos (prï¿½ximamente)
                     </Button>
                 </Box>
             )}

@@ -107,7 +107,7 @@ const kpiDocumentation: KPIDocumentation[] = [
         },
         examples: [
             'Ejemplo: Si un vehículo sale del parque con rotativo encendido y recorre 50 km en 1 hora, se generará un segmento con clave = 2 de 3600 segundos.',
-            'Si el vehículo está fuera del parque pero con rotativo apagado, se clasificará como Clave 5 (Regreso al Parque) o Clave 3 (En Siniestro) según las condiciones.'
+            'Si el vehículo está fuera del parque pero con rotativo apagado, se clasificará como Clave 5 (Fuera de Parque sin Rotativo) o Clave 3 (En Siniestro) según las condiciones.'
         ]
     },
     {
@@ -128,25 +128,25 @@ const kpiDocumentation: KPIDocumentation[] = [
     },
     {
         id: 'clave-5',
-        name: 'Regreso al Parque (Clave 5)',
-        description: 'Tiempo total que el vehículo ha estado regresando al parque (fuera del parque, rotativo apagado, velocidad > 5 km/h, y acercándose a una geocerca de parque).',
-        calculation: 'Se calcula sumando la duración de todos los segmentos operacionales con clave = 5. Un segmento tiene clave 5 cuando: (1) El vehículo está fuera de cualquier geocerca de parque, (2) El rotativo está apagado (state = 0), (3) La velocidad es > 5 km/h, (4) El vehículo se está acercando a una geocerca de parque (distancia decreciente).',
-        formula: 'tiempo_regreso = Σ(duration_seconds) de OperationalStateSegment WHERE clave = 5',
+        name: 'Fuera de Parque sin Rotativo (Clave 5)',
+        description: 'Tiempo total que el vehículo permanece fuera de parque o taller con el rotativo apagado, sin condiciones adicionales de velocidad ni de aproximación.',
+        calculation: 'Se calcula sumando la duración de los segmentos operacionales con clave = 5. Un segmento se asigna a clave 5 cuando: (1) El vehículo está fuera de cualquier geocerca etiquetada como parque o taller, (2) El rotativo está apagado (state = 0), (3) No aplica la condición de siniestro (clave 3).',
+        formula: 'tiempo_fuera_sin_rotativo = Σ(duration_seconds) de OperationalStateSegment WHERE clave = 5',
         dataSource: 'OperationalStateSegment (tabla de segmentos operacionales)',
         troubleshooting: {
-            zeroValue: 'Si sale 0, verifica: (1) Que el vehículo haya salido del parque previamente, (2) Que el rotativo esté apagado durante el regreso, (3) Que la velocidad sea > 5 km/h, (4) Que el vehículo se esté acercando a una geocerca de parque. Si el vehículo siempre está en el parque o el rotativo siempre está encendido, este KPI será 0.',
-            incorrectValue: 'Si el valor parece incorrecto: (1) Verifica que la detección de acercamiento al parque funcione correctamente, (2) Comprueba que las geocercas de parque estén correctamente configuradas, (3) Revisa que los segmentos operacionales se generen correctamente.'
+            zeroValue: 'Si sale 0, verifica: (1) Que el vehículo realmente haya estado fuera del parque/taller, (2) Que el rotativo esté registrándose como apagado, (3) Que los segmentos operacionales se hayan generado correctamente. Si el vehículo permanece siempre en parque o con rotativo encendido, este KPI será 0.',
+            incorrectValue: 'Si el valor parece incorrecto: (1) Revisa la configuracion de geocercas de parque/taller, (2) Comprueba que el rotativo se registre adecuadamente como apagado, (3) Asegura que el clasificador de siniestro (clave 3) no esté absorbiendo segmentos que deberían ser clave 5.'
         },
         examples: [
-            'Ejemplo: Si un vehículo sale del parque, realiza un servicio, y luego regresa al parque con rotativo apagado durante 20 minutos, se generará un segmento con clave = 5 de 1200 segundos.',
-            'Si el vehículo regresa con rotativo encendido, se clasificará como Clave 2 (Salida en Emergencia) en lugar de Clave 5.'
+            'Ejemplo: Si un vehículo realiza un servicio programado fuera del parque con rotativo apagado durante 20 minutos, se registrará un segmento clave 5 de 1200 segundos.',
+            'Si durante un siniestro el vehículo permanece parado con rotativo encendido, esos segundos se clasifican como Clave 3 en lugar de Clave 5.'
         ]
     },
     {
         id: 'rotativo-percentage',
         name: '% Rotativo',
         description: 'Porcentaje de tiempo que el rotativo ha estado encendido respecto al tiempo total fuera del parque.',
-        calculation: 'Se calcula dividiendo el tiempo total con rotativo encendido (clave 2 + clave 5 con rotativo ON) entre el tiempo total fuera del parque (clave 2 + clave 3 + clave 5), multiplicado por 100. Si no hay tiempo fuera del parque, el porcentaje es 0.',
+        calculation: 'Se calcula dividiendo el tiempo total con rotativo encendido (claves 2 + 3) entre el tiempo total fuera del parque (claves 2 + 3 + 5), multiplicado por 100. Si no hay tiempo fuera del parque, el porcentaje es 0.',
         formula: '%_rotativo = (tiempo_rotativo_ON / tiempo_fuera_parque) * 100',
         dataSource: 'OperationalStateSegment (tabla de segmentos operacionales) + RotativoMeasurement',
         troubleshooting: {

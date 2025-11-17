@@ -16,6 +16,7 @@ export interface FilterPreset {
     id: string;
     name: string;
     filters: Partial<GlobalFilters>;
+    selectedFireStation?: string; // ✅ Añadido: Parque seleccionado en el preset
     isDefault?: boolean;
 }
 
@@ -30,8 +31,15 @@ export interface FilterState {
 const getToday = () => new Date().toISOString().split('T')[0] || '';
 const getWeekAgo = () => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] || '';
 const getMonthAgo = () => new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] || '';
+const getYearAgo = () => {
+    const now = new Date();
+    const yearAgo = new Date(now.getFullYear(), 0, 1); // 1 de enero del año actual
+    return yearAgo.toISOString().split('T')[0] || '';
+};
 
 // Presets por defecto (calculados una vez al cargar el módulo)
+// ✅ NOTA: Los presets por defecto NO tienen isDefault: true, por lo que se pueden eliminar
+// Solo los presets marcados explícitamente con isDefault: true están protegidos
 export const DEFAULT_FILTER_PRESETS: FilterPreset[] = [
     {
         id: 'today',
@@ -46,8 +54,8 @@ export const DEFAULT_FILTER_PRESETS: FilterPreset[] = [
             clave: ['0', '2', '5', 'other'],
             severity: ['G', 'M', 'L'],
             roadType: []
-        },
-        isDefault: true
+        }
+        // ✅ isDefault eliminado: ahora se puede eliminar si se desea
     },
     {
         id: 'week',
@@ -61,7 +69,8 @@ export const DEFAULT_FILTER_PRESETS: FilterPreset[] = [
             clave: ['0', '2', '5', 'other'],
             severity: ['G', 'M', 'L'],
             roadType: []
-        }
+        },
+        isDefault: true // ✅ Protegido: no se puede eliminar
     },
     {
         id: 'month',
@@ -75,7 +84,23 @@ export const DEFAULT_FILTER_PRESETS: FilterPreset[] = [
             clave: ['0', '2', '5', 'other'],
             severity: ['G', 'M', 'L'],
             roadType: []
-        }
+        },
+        isDefault: true // ✅ Protegido: no se puede eliminar
+    },
+    {
+        id: 'year',
+        name: 'Este Año',
+        filters: {
+            dateRange: {
+                start: getYearAgo(),
+                end: getToday()
+            },
+            rotativo: 'all',
+            clave: ['0', '2', '5', 'other'],
+            severity: ['G', 'M', 'L'],
+            roadType: []
+        },
+        isDefault: true // ✅ Protegido: no se puede eliminar
     },
     // cambio aquí: presets específicos para los datos reales cargados
     {
@@ -120,12 +145,16 @@ export const DEFAULT_FILTER_PRESETS: FilterPreset[] = [
 ];
 
 // Filtros por defecto (calculados una vez al cargar el módulo)
+// ✅ CORREGIDO: Usar fechas dinámicas basadas en la fecha actual
+const getTodayString = () => new Date().toISOString().split('T')[0] || '';
+const getLastWeekString = () => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] || '';
+
 export const DEFAULT_FILTERS: GlobalFilters = {
     vehicles: [],
     dateRange: {
-        // ✅ CORREGIDO: Incluir todo el rango de datos procesados (8-22 octubre)
-        start: '2025-10-01',
-        end: '2025-10-31'
+        // Usar última semana por defecto (dinámico, no hardcodeado)
+        start: getLastWeekString(),
+        end: getTodayString()
     },
     rotativo: 'all',
     clave: ['0', '2', '5', 'other'],

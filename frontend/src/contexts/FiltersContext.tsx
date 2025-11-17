@@ -21,6 +21,7 @@ interface FiltersContextType {
     applyPreset: (presetId: string) => void;
     resetFilters: () => void;
     createPreset: (name: string, filters: Partial<GlobalFilters>) => void;
+    deletePreset: (presetId: string) => void;
     selectFireStation: (fireStationId: string) => void;
     getApiQuery: () => any;
 }
@@ -91,8 +92,28 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 try {
                     const parksResponse = await apiService.get('/api/parks');
                     if (parksResponse.success && Array.isArray(parksResponse.data)) {
-                        setFireStations(parksResponse.data);
-                        logger.info(`✅ ${parksResponse.data.length} parques cargados`);
+                        // ✅ CORREGIDO: Filtrar para mostrar solo Alcobendas y Las Rozas
+                        const validParks = parksResponse.data.filter((park: any) => {
+                            const name = (park.name || '').toUpperCase();
+                            const id = (park.id || '').toUpperCase();
+                            const identifier = (park.identifier || '').toUpperCase();
+
+                            // Incluir si el nombre contiene "ALCOBENDAS" o "ROZAS"
+                            const isValidByName = name.includes('ALCOBENDAS') || name.includes('ROZAS');
+
+                            // Incluir si el ID es uno de los válidos
+                            const isValidById = id === 'ALCOBENDAS' || id === 'LAS_ROZAS' ||
+                                id === 'P001' || id === 'P002' ||
+                                id.includes('ALCOBENDAS') || id.includes('ROZAS');
+
+                            // Incluir si el identifier contiene los valores válidos
+                            const isValidByIdentifier = identifier.includes('ALCOBENDAS') || identifier.includes('ROZAS');
+
+                            return isValidByName || isValidById || isValidByIdentifier;
+                        });
+
+                        setFireStations(validParks);
+                        logger.info(`✅ ${validParks.length} parques válidos cargados (solo Alcobendas y Las Rozas)`);
                     }
                 } catch (error) {
                     logger.warn('Error al cargar parques, usando array vacío:', error);
@@ -109,6 +130,49 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
                     logger.warn('Error al cargar tipos de vía, usando valores por defecto:', error);
                     setRoadTypes(['autopista', 'urbana', 'rural', 'túnel', 'especial']);
                 }
+
+                // ✅ Cargar lista de presets eliminados (para no restaurarlos)
+                const deletedPresetsKey = `deleted_presets_${user?.id}`;
+                const deletedPresetsData = localStorage.getItem(deletedPresetsKey);
+                let deletedPresetIds: string[] = [];
+                if (deletedPresetsData) {
+                    try {
+                        deletedPresetIds = JSON.parse(deletedPresetsData);
+                    } catch (error) {
+                        logger.warn('Error parsing deleted presets:', error);
+                    }
+                }
+
+                // ✅ Filtrar presets por defecto: excluir los eliminados (excepto los protegidos con isDefault: true)
+                const availableDefaultPresets = DEFAULT_FILTER_PRESETS.filter(preset => {
+                    // Los protegidos siempre se incluyen
+                    if (preset.isDefault) return true;
+                    // Los no protegidos solo se incluyen si NO están en la lista de eliminados
+                    return !deletedPresetIds.includes(preset.id);
+                });
+
+                // ✅ Cargar presets personalizados del usuario
+                let customPresets: FilterPreset[] = [];
+                if (user?.id) {
+                    const savedPresets = localStorage.getItem(`presets_${user.id}`);
+                    if (savedPresets) {
+                        try {
+                            const parsedPresets = JSON.parse(savedPresets);
+                            if (Array.isArray(parsedPresets) && parsedPresets.length > 0) {
+                                customPresets = parsedPresets;
+                                logger.info('✅ Presets personalizados cargados:', parsedPresets.length);
+                            }
+                        } catch (error) {
+                            logger.warn('Error parsing saved presets:', error);
+                        }
+                    }
+                }
+
+                // ✅ Combinar presets por defecto disponibles + presets personalizados
+                setState(prev => ({
+                    ...prev,
+                    presets: [...availableDefaultPresets, ...customPresets]
+                }));
 
             } catch (error) {
                 logger.error('Error loading initial filter data:', error);
@@ -173,16 +237,47 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setFilterVersion(prev => prev + 1);
     }, [saveFilters]);
 
+    const selectFireStation = useCallback((fireStationId: string, preserveVehicles: boolean = false) => {
+        setSelectedFireStation(fireStationId);
+        if (!fireStationId) {
+            setVehicles(allVehicles);
+        } else {
+            const filtered = allVehicles.filter((vehicle: any) => vehicle.parkId === fireStationId);
+            setVehicles(filtered);
+
+            // ✅ Solo limpiar vehículos seleccionados si NO se están preservando (aplicación manual vs preset)
+            if (!preserveVehicles) {
+                setState(prev => ({
+                    ...prev,
+                    filters: {
+                        ...prev.filters,
+                        vehicles: []
+                    }
+                }));
+            }
+        }
+        setUpdateTrigger(prev => prev + 1);
+        setFilterVersion(prev => prev + 1);
+    }, [allVehicles]);
+
     const applyPreset = useCallback((presetId: string) => {
         const preset = state.presets.find(p => p.id === presetId);
         if (preset) {
+            // ✅ Aplicar parque seleccionado del preset ANTES de aplicar los filtros
+            // Esto filtra la lista de vehículos disponibles, pero preserva los vehículos del preset
+            if (preset.selectedFireStation !== undefined) {
+                selectFireStation(preset.selectedFireStation, true); // preserveVehicles = true
+            }
+
+            // Aplicar los filtros del preset (incluyendo vehículos)
             const updatedFilters = { ...DEFAULT_FILTERS, ...preset.filters };
             setState(prev => ({ ...prev, filters: updatedFilters, activePreset: presetId }));
+
             saveFilters(updatedFilters);
             setUpdateTrigger(prev => prev + 1);
             setFilterVersion(prev => prev + 1);
         }
-    }, [state.presets, saveFilters]);
+    }, [state.presets, saveFilters, selectFireStation]);
 
     const resetFilters = useCallback(() => {
         setState(prev => ({ ...prev, filters: DEFAULT_FILTERS, activePreset: 'today' }));
@@ -194,20 +289,81 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const newPreset: FilterPreset = {
             id: `custom_${Date.now()}`,
             name,
-            filters: { ...filters }
+            filters: { ...filters },
+            selectedFireStation: selectedFireStation // ✅ Incluir parque seleccionado
         };
         setState(prev => ({ ...prev, presets: [...prev.presets, newPreset] }));
-    }, []);
 
-    const selectFireStation = useCallback((fireStationId: string) => {
-        setSelectedFireStation(fireStationId);
-        if (!fireStationId) {
-            setVehicles(allVehicles);
-        } else {
-            const filtered = allVehicles.filter((vehicle: any) => vehicle.parkId === fireStationId);
-            setVehicles(filtered);
+        // Guardar presets en localStorage
+        if (user?.id) {
+            const savedPresets = localStorage.getItem(`presets_${user.id}`) || '[]';
+            try {
+                const presets = JSON.parse(savedPresets);
+                presets.push(newPreset);
+                localStorage.setItem(`presets_${user.id}`, JSON.stringify(presets));
+                logger.info('✅ Preset guardado:', { name, preset: newPreset });
+            } catch (error) {
+                logger.error('Error guardando preset en localStorage:', error);
+                localStorage.setItem(`presets_${user.id}`, JSON.stringify([newPreset]));
+            }
         }
-    }, [allVehicles]);
+    }, [selectedFireStation, user]);
+
+    // ✅ Eliminar preset (todos excepto los marcados como isDefault)
+    const deletePreset = useCallback((presetId: string) => {
+        // Verificar que no se esté intentando eliminar un preset por defecto protegido
+        const preset = state.presets.find(p => p.id === presetId);
+        if (preset?.isDefault) {
+            logger.warn('No se puede eliminar un preset por defecto protegido:', presetId);
+            return;
+        }
+
+        // ✅ Verificar si es un preset por defecto (no personalizado)
+        const isDefaultPreset = DEFAULT_FILTER_PRESETS.some(p => p.id === presetId);
+
+        setState(prev => {
+            const updatedPresets = prev.presets.filter(p => p.id !== presetId);
+            // Si se eliminó el preset activo, limpiarlo
+            const newActivePreset = prev.activePreset === presetId ? null : prev.activePreset;
+
+            return {
+                ...prev,
+                presets: updatedPresets,
+                activePreset: newActivePreset
+            };
+        });
+
+        // ✅ Guardar en localStorage según el tipo de preset
+        if (user?.id) {
+            if (isDefaultPreset) {
+                // Si es un preset por defecto, guardar en la lista de eliminados
+                const deletedPresetsKey = `deleted_presets_${user.id}`;
+                const deletedPresetsData = localStorage.getItem(deletedPresetsKey) || '[]';
+                try {
+                    const deletedPresets = JSON.parse(deletedPresetsData);
+                    if (!deletedPresets.includes(presetId)) {
+                        deletedPresets.push(presetId);
+                        localStorage.setItem(deletedPresetsKey, JSON.stringify(deletedPresets));
+                        logger.info('✅ Preset por defecto marcado como eliminado:', { presetId });
+                    }
+                } catch (error) {
+                    logger.error('Error guardando preset eliminado:', error);
+                    localStorage.setItem(deletedPresetsKey, JSON.stringify([presetId]));
+                }
+            } else {
+                // Si es un preset personalizado, eliminar del localStorage
+                const savedPresets = localStorage.getItem(`presets_${user.id}`) || '[]';
+                try {
+                    const presets = JSON.parse(savedPresets);
+                    const filteredPresets = presets.filter((p: FilterPreset) => p.id !== presetId);
+                    localStorage.setItem(`presets_${user.id}`, JSON.stringify(filteredPresets));
+                    logger.info('✅ Preset personalizado eliminado:', { presetId });
+                } catch (error) {
+                    logger.error('Error eliminando preset de localStorage:', error);
+                }
+            }
+        }
+    }, [user, state.presets]);
 
     const getApiQuery = useCallback(() => {
         const query: any = {};
@@ -258,6 +414,7 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
         applyPreset,
         resetFilters,
         createPreset,
+        deletePreset,
         selectFireStation,
         getApiQuery
     }), [
@@ -277,6 +434,7 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
         applyPreset,
         resetFilters,
         createPreset,
+        deletePreset,
         selectFireStation,
         getApiQuery
     ]);

@@ -1,4 +1,5 @@
 
+import { PrismaClient } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { PostGISGeometryService } from './PostGISGeometryService';
@@ -78,9 +79,11 @@ interface AdvancedKPIData {
 export class AdvancedKPICalculationService {
     private postGISService: PostGISGeometryService;
     private organizationId: string = '';
+    private prisma: PrismaClient;
 
-    constructor() {
-        this.postGISService = new PostGISGeometryService(prisma);
+    constructor(customPrisma?: PrismaClient) {
+        this.prisma = customPrisma ?? prisma;
+        this.postGISService = new PostGISGeometryService(this.prisma);
     }
 
     /**
@@ -92,7 +95,7 @@ export class AdvancedKPICalculationService {
             logger.info(`[AdvancedKPI] Iniciando cálculo de KPIs para vehículo ${vehicleId} en fecha ${date.toISOString().split('T')[0]}`);
 
             // 1. Verificar si ya existe un KPI calculado para esta fecha
-            const existingKPI = await prisma.advancedVehicleKPI.findFirst({
+            const existingKPI = await this.prisma.advancedVehicleKPI.findFirst({
                 where: { vehicleId, date }
             });
 
@@ -140,7 +143,7 @@ export class AdvancedKPICalculationService {
      */
     async getStoredKPIs(vehicleId: string, date: Date): Promise<AdvancedKPIData | null> {
         try {
-            const kpi = await prisma.advancedVehicleKPI.findFirst({
+            const kpi = await this.prisma.advancedVehicleKPI.findFirst({
                 where: { vehicleId, date }
             });
 
@@ -160,7 +163,7 @@ export class AdvancedKPICalculationService {
      */
     async getMultipleVehiclesKPIs(vehicleIds: string[], startDate: Date, endDate: Date, organizationId: string): Promise<AdvancedKPIData[]> {
         try {
-            const kpis = await prisma.advancedVehicleKPI.findMany({
+            const kpis = await this.prisma.advancedVehicleKPI.findMany({
                 where: {
                     vehicleId: { in: vehicleIds },
                     date: { gte: startDate, lte: endDate },
@@ -186,7 +189,7 @@ export class AdvancedKPICalculationService {
         const endOfDay = new Date(date);
         endOfDay.setHours(23, 59, 59, 999);
 
-        return await prisma.session.findMany({
+        return await this.prisma.session.findMany({
             where: {
                 vehicleId,
                 startTime: { gte: startOfDay, lte: endOfDay }
@@ -199,22 +202,26 @@ export class AdvancedKPICalculationService {
      * Obtiene todos los datos necesarios de las sesiones
      */
     private async getSessionData(sessionIds: string[]) {
+        const speedViolationsPromise = (this.prisma as any).speedViolation?.findMany
+            ? (this.prisma as any).speedViolation.findMany({
+                where: { sessionId: { in: sessionIds } }
+            })
+            : Promise.resolve([]);
+
         const [gpsPoints, rotativoEvents, stabilityEvents, speedViolations] = await Promise.all([
-            prisma.gpsMeasurement.findMany({
+            this.prisma.gpsMeasurement.findMany({
                 where: { sessionId: { in: sessionIds } },
                 orderBy: { timestamp: 'asc' }
             }),
-            prisma.rotativoMeasurement.findMany({
+            this.prisma.rotativoMeasurement.findMany({
                 where: { sessionId: { in: sessionIds } },
                 orderBy: { timestamp: 'asc' }
             }),
-            prisma.stability_events.findMany({
+            this.prisma.stability_events.findMany({
                 where: { session_id: { in: sessionIds } },
                 orderBy: { timestamp: 'asc' }
             }),
-            prisma.speedViolation.findMany({
-                where: { sessionId: { in: sessionIds } }
-            })
+            speedViolationsPromise
         ]);
 
         // Filtrar y validar datos GPS
@@ -271,7 +278,7 @@ export class AdvancedKPICalculationService {
      * Obtiene las zonas de una organización
      */
     private async getZones(organizationId: string) {
-        return await prisma.zone.findMany({
+        return await this.prisma.zone.findMany({
             where: { organizationId },
             select: { id: true, name: true, type: true, geometry: true }
         });
@@ -607,7 +614,7 @@ export class AdvancedKPICalculationService {
     private async applyOperationalSegments(sessionIds: string[], kpiData: AdvancedKPIData): Promise<void> {
         try {
             // Obtener segmentos operacionales de las sesiones
-            const segments = await prisma.operational_state_segments.findMany({
+            const segments = await this.prisma.operational_state_segments.findMany({
                 where: { sessionId: { in: sessionIds } },
                 select: { clave: true, durationSeconds: true }
             });
@@ -716,7 +723,7 @@ export class AdvancedKPICalculationService {
      * Almacena los datos de KPI en la base de datos
      */
     private async storeKPIData(vehicleId: string, date: Date, organizationId: string, kpiData: AdvancedKPIData) {
-        const existingKPI = await prisma.advancedVehicleKPI.findFirst({
+        const existingKPI = await this.prisma.advancedVehicleKPI.findFirst({
             where: { vehicleId, date }
         });
 
@@ -732,13 +739,13 @@ export class AdvancedKPICalculationService {
         };
 
         if (existingKPI) {
-            await prisma.advancedVehicleKPI.update({
+            await this.prisma.advancedVehicleKPI.update({
                 where: { id: existingKPI.id },
                 data
             });
             logger.info(`[AdvancedKPI] KPI actualizado para vehículo ${vehicleId} en fecha ${date.toISOString().split('T')[0]}`);
         } else {
-            await prisma.advancedVehicleKPI.create({
+            await this.prisma.advancedVehicleKPI.create({
                 data: {
                     ...data,
                     createdAt: new Date()

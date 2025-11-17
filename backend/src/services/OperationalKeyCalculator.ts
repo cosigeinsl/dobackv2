@@ -96,6 +96,178 @@ const EMERGENCY_SPEED_THRESHOLD_KMH = 1;
 const INCENDIO_STOP_THRESHOLD_SECONDS = 180;
 const REGRESO_METERS_THRESHOLD = 20;
 const MISSION_GAP_MAX_SECONDS = 4 * 3600; // 4 horas
+const ROTATIVO_STATE_HOLD_MS_ON = 5 * 60 * 1000;
+const ROTATIVO_STATE_HOLD_MS_OFF = 12 * 60 * 60 * 1000;
+const MOVEMENT_DISTANCE_THRESHOLD_METERS = 50;
+const MAX_SEGMENT_GAP_SECONDS = 600;
+const MAX_REASONABLE_SPEED_KMH = 200;
+
+type MovementState = 'moving' | 'stationary';
+
+interface ClassifiedPoint {
+    timestamp: Date;
+    latitude: number;
+    longitude: number;
+    speedKmh: number | null;
+    movement: MovementState;
+    clave: OperationalKey | null;
+}
+
+function normalizeSpeedValue(rawSpeed: number | null): number | null {
+    if (rawSpeed === null || Number.isNaN(rawSpeed)) {
+        return null;
+    }
+
+    if (rawSpeed < 0) {
+        return null;
+    }
+
+    let value = rawSpeed;
+
+    if (value > MAX_REASONABLE_SPEED_KMH && value > 100) {
+        value = value / 10;
+    }
+
+    if (value > MAX_REASONABLE_SPEED_KMH) {
+        return null;
+    }
+
+    return value;
+}
+
+function normalizeRotativoState(rawState: string | null): number | null {
+    if (!rawState) {
+        return null;
+    }
+
+    const trimmed = rawState.trim().toUpperCase();
+
+    if (trimmed === 'ON') {
+        return 1;
+    }
+
+    if (trimmed === 'OFF') {
+        return 0;
+    }
+
+    const numeric = Number.parseInt(trimmed, 10);
+
+    if (Number.isNaN(numeric)) {
+        return null;
+    }
+
+    if (numeric > 0) {
+        return 1;
+    }
+
+    if (numeric === 0) {
+        return 0;
+    }
+
+    return null;
+}
+
+function determineMovementState(speedKmh: number | null, distanceMeters: number): MovementState {
+    const speedTriggersMovement = speedKmh !== null && speedKmh >= MOVEMENT_SPEED_THRESHOLD_KMH;
+    const distanceTriggersMovement = distanceMeters >= MOVEMENT_DISTANCE_THRESHOLD_METERS;
+    return speedTriggersMovement || distanceTriggersMovement ? 'moving' : 'stationary';
+}
+
+function determineOperationalKeyFromContext(params: {
+    enParque: boolean;
+    enTaller: boolean;
+    movement: MovementState;
+    rotativoState: number | null;
+}): OperationalKey | null {
+    if (params.enTaller && params.movement === 'stationary' && params.rotativoState !== 1) {
+        return 0;
+    }
+
+    if (params.enParque) {
+        return 1;
+    }
+
+    if (params.rotativoState === null) {
+        return null;
+    }
+
+    if (params.rotativoState > 0) {
+        return params.movement === 'moving' ? 2 : 3;
+    }
+
+    return 5;
+}
+
+function buildSegmentsFromSamples(sessionId: string, points: ClassifiedPoint[]): OperationalSegment[] {
+    const segments: OperationalSegment[] = [];
+    if (points.length === 0) {
+        return segments;
+    }
+
+    let currentSegment: OperationalSegment | null = null;
+    let lastTimestamp: Date | null = null;
+    let lastKey: OperationalKey | null = null;
+
+    for (const point of points) {
+        if (!lastTimestamp) {
+            if (point.clave !== null) {
+                currentSegment = {
+                    sessionId,
+                    clave: point.clave,
+                    startTime: point.timestamp,
+                    endTime: point.timestamp
+                };
+                lastKey = point.clave;
+                lastTimestamp = point.timestamp;
+            }
+            continue;
+        }
+
+        const deltaSeconds = (point.timestamp.getTime() - lastTimestamp.getTime()) / 1000;
+        const gapExceeded = deltaSeconds > MAX_SEGMENT_GAP_SECONDS || deltaSeconds < 0;
+        const claveChanged = point.clave !== lastKey;
+
+        if (currentSegment && (gapExceeded || claveChanged)) {
+            currentSegment.endTime = lastTimestamp;
+            const durationSeconds = (currentSegment.endTime.getTime() - currentSegment.startTime.getTime()) / 1000;
+
+            if (durationSeconds >= 5) {
+                segments.push(currentSegment);
+            }
+
+            currentSegment = null;
+            lastKey = null;
+        }
+
+        if (point.clave !== null) {
+            if (!currentSegment) {
+                currentSegment = {
+                    sessionId,
+                    clave: point.clave,
+                    startTime: point.timestamp,
+                    endTime: point.timestamp
+                };
+            } else {
+                currentSegment.endTime = point.timestamp;
+            }
+
+            lastKey = point.clave;
+        }
+
+        lastTimestamp = point.timestamp;
+    }
+
+    if (currentSegment && lastTimestamp) {
+        currentSegment.endTime = lastTimestamp;
+        const durationSeconds = (currentSegment.endTime.getTime() - currentSegment.startTime.getTime()) / 1000;
+
+        if (durationSeconds >= 5) {
+            segments.push(currentSegment);
+        }
+    }
+
+    return segments;
+}
 
 /**
  * Genera segmentos operacionales para una sesión con correlación GPS + geocercas
@@ -106,33 +278,13 @@ const MISSION_GAP_MAX_SECONDS = 4 * 3600; // 4 horas
 export async function generateOperationalSegments(sessionId: string): Promise<OperationalSegment[]> {
     logger.info('🔑 Generando segmentos operacionales con correlación GPS', { sessionId });
 
-    // 1. Verificar si ya existen segmentos
-    const existing = await prisma.$queryRaw<Array<{ id: string }>>`
-        SELECT id FROM operational_state_segments 
-        WHERE "sessionId"::text = ${sessionId}
-        LIMIT 1
-    `;
+    await prisma.operationalKey.deleteMany({
+        where: { sessionId }
+    });
 
-    if (existing.length > 0) {
-        logger.warn('⚠️ Segmentos ya existen para esta sesión, saltando creación', { sessionId });
-        const existingSegments = await prisma.$queryRaw<Array<{
-            clave: number;
-            startTime: Date;
-            endTime: Date;
-        }>>`
-            SELECT clave, "startTime", "endTime"
-            FROM operational_state_segments
-            WHERE "sessionId"::text = ${sessionId}
-            ORDER BY "startTime" ASC
-        `;
-
-        return existingSegments.map(s => ({
-            sessionId,
-            clave: s.clave,
-            startTime: s.startTime,
-            endTime: s.endTime
-        }));
-    }
+    await prisma.operational_state_segments.deleteMany({
+        where: { sessionId }
+    });
 
     const session = await prisma.session.findUnique({
         where: { id: sessionId },
@@ -169,174 +321,112 @@ export async function generateOperationalSegments(sessionId: string): Promise<Op
         talleres: talleres.length
     });
 
-    // 2. Correlacionar rotativo con GPS usando SQL LATERAL (optimizado)
-    logger.info('📊 Correlacionando rotativo con GPS usando SQL LATERAL...');
-    
-    const correlatedData = await prisma.$queryRaw<Array<{
-        rot_timestamp: Date;
-        rot_state: string;
-        latitude: number;
-        longitude: number;
-        speed: number;
-        gps_timestamp: Date;
-    }>>`
-        SELECT 
-            r.timestamp as rot_timestamp,
-            r.state as rot_state,
-            gps.latitude,
-            gps.longitude,
-            gps.speed,
-            gps.timestamp as gps_timestamp,
-            ABS(EXTRACT(EPOCH FROM (r.timestamp - gps.timestamp))) as time_diff_sec
-        FROM "RotativoMeasurement" r
-        CROSS JOIN LATERAL (
-            SELECT latitude, longitude, speed, timestamp
-            FROM "GpsMeasurement"
-            WHERE "sessionId" = ${sessionId}
-            ORDER BY ABS(EXTRACT(EPOCH FROM (timestamp - r.timestamp)))
-            LIMIT 1
-        ) gps
-        WHERE r."sessionId" = ${sessionId}
-        ORDER BY r.timestamp ASC
-    `;
-
-    if (correlatedData.length === 0) {
-        logger.warn('⚠️ Sin datos correlacionados para generar segmentos', { sessionId });
-        throw new Error('Sin datos de rotativo o GPS');
-    }
-
-    logger.info(`📊 ${correlatedData.length} puntos correlacionados rotativo-GPS`);
-
-    // 3. Generar segmentos con lógica completa (claves 0-5)
-    const segments: OperationalSegment[] = [];
-    let currentSegment: OperationalSegment | null = null;
-
-    let estabaEnParque = false;
-    let estabaEnClave3 = false;
-    let distanciaParqueAnterior = Number.POSITIVE_INFINITY;
-    let tiempoParadoConRotativoOn = 0;
-    let fueraParqueSegundos = 0;
-    let previousTimestamp: Date | null = null;
-
-    for (const row of correlatedData) {
-        const velocidad = Number(row.speed) || 0;
-        const lat = Number(row.latitude) || 0;
-        const lon = Number(row.longitude) || 0;
-        const rotativoState = row.rot_state;
-        const timestampActual: Date = row.rot_timestamp;
-
-        const deltaSeconds = previousTimestamp
-            ? Math.max(0, (timestampActual.getTime() - previousTimestamp.getTime()) / 1000)
-            : 0;
-        previousTimestamp = timestampActual;
-
-        const geofenceContext = obtenerContextoGeocercas(lat, lon, parques, talleres);
-        const enMovimiento = velocidad >= MOVEMENT_SPEED_THRESHOLD_KMH;
-        const rotativoOn = rotativoState === '1' || rotativoState === '2';
-
-        if (!enMovimiento && rotativoOn) {
-            tiempoParadoConRotativoOn += deltaSeconds;
-        } else {
-            tiempoParadoConRotativoOn = 0;
+    const gpsMeasurements = await prisma.gpsMeasurement.findMany({
+        where: { sessionId },
+        orderBy: { timestamp: 'asc' },
+        select: {
+            timestamp: true,
+            latitude: true,
+            longitude: true,
+            speed: true
         }
-
-        if (!geofenceContext.enParque) {
-            fueraParqueSegundos += deltaSeconds;
-        } else {
-            fueraParqueSegundos = 0;
-        }
-
-        const clave = determinarClavePrioritaria({
-            enParque: geofenceContext.enParque,
-            enTaller: geofenceContext.enTaller,
-            enMovimiento,
-            velocidadKmh: velocidad,
-            rotativoOn,
-            estabaEnParque,
-            estabaEnClave3,
-            fueraParqueSegundos,
-            tiempoParadoConRotativoOn,
-            distanciaParqueActual: geofenceContext.distanciaParqueActual,
-            distanciaParqueAnterior
-        });
-
-        if (!currentSegment || currentSegment.clave !== clave) {
-            if (currentSegment) {
-                currentSegment.endTime = timestampActual;
-                segments.push(currentSegment);
-                logger.debug('🔚 Cerrando segmento operacional', {
-                    sessionId,
-                    clave: currentSegment.clave,
-                    startTime: currentSegment.startTime,
-                    endTime: currentSegment.endTime
-                });
-            }
-
-            currentSegment = {
-                sessionId,
-                clave,
-                startTime: timestampActual,
-                endTime: timestampActual
-            };
-
-            logger.debug('🚦 Nuevo segmento operacional', {
-                sessionId,
-                clave,
-                motivo: KEY_TYPE_NAMES[clave] || `CLAVE_${clave}`,
-                enParque: geofenceContext.enParque,
-                enTaller: geofenceContext.enTaller,
-                enMovimiento,
-                rotativoOn,
-                fueraParqueSegundos,
-                tiempoParadoConRotativoOn
-            });
-        } else {
-            currentSegment.endTime = timestampActual;
-        }
-
-        estabaEnParque = geofenceContext.enParque;
-        estabaEnClave3 = clave === 3;
-        distanciaParqueAnterior = geofenceContext.distanciaParqueActual;
-    }
-
-    if (currentSegment) {
-        segments.push(currentSegment);
-    }
-
-    logger.info(`✅ ${segments.length} segmentos generados con claves 0-5`);
-
-    const segmentosNormalizados = segments.flatMap(segment => splitSegmentAcrossMidnights(segment));
-
-    if (segmentosNormalizados.length !== segments.length) {
-        logger.info('🕛 Segmentos ajustados a medianoche', {
-            originales: segments.length,
-            normalizados: segmentosNormalizados.length
-        });
-    }
-
-    const segmentosValidos = segmentosNormalizados.filter(s => {
-        const duracion = (s.endTime.getTime() - s.startTime.getTime()) / 1000;
-        return duracion >= 5;
     });
 
-    const segmentosInferidos = applyMissionInference(segmentosValidos);
+    const rotativoMeasurements = await prisma.rotativoMeasurement.findMany({
+        where: { sessionId },
+        orderBy: { timestamp: 'asc' },
+        select: {
+            timestamp: true,
+            state: true
+        }
+    });
 
-    if (segmentosInferidos.length !== segmentosValidos.length) {
-        logger.info('🧩 Segmentos inferidos añadidos', {
-            originales: segmentosValidos.length,
-            conInferencia: segmentosInferidos.length
-        });
+    if (gpsMeasurements.length === 0) {
+        logger.warn('⚠️ Sin datos GPS para generar segmentos', { sessionId });
+        return [];
     }
 
-    logger.info(`✅ ${segmentosInferidos.length} segmentos válidos (>= 5s)`);
+    const samples: ClassifiedPoint[] = [];
+    let previousPoint: ClassifiedPoint | null = null;
+    let rotativoIndex = 0;
+    let lastRotativoState: { state: number; timestamp: Date } | null = null;
 
+    for (const measurement of gpsMeasurements) {
+        const lat = Number(measurement.latitude);
+        const lon = Number(measurement.longitude);
+
+        if (!coordenadaValida(lat, lon)) {
+            continue;
+        }
+
+        const speed = normalizeSpeedValue(measurement.speed ?? null);
+
+        while (
+            rotativoIndex < rotativoMeasurements.length &&
+            rotativoMeasurements[rotativoIndex].timestamp.getTime() <= measurement.timestamp.getTime()
+        ) {
+            const normalizedState = normalizeRotativoState(rotativoMeasurements[rotativoIndex].state);
+            if (normalizedState !== null) {
+                lastRotativoState = {
+                    state: normalizedState,
+                    timestamp: rotativoMeasurements[rotativoIndex].timestamp
+                };
+        } else {
+                lastRotativoState = null;
+        }
+            rotativoIndex += 1;
+        }
+
+        let rotativoState: number | null = null;
+        if (lastRotativoState) {
+            const diffMs = measurement.timestamp.getTime() - lastRotativoState.timestamp.getTime();
+            const holdMs = lastRotativoState.state > 0 ? ROTATIVO_STATE_HOLD_MS_ON : ROTATIVO_STATE_HOLD_MS_OFF;
+            if (diffMs <= holdMs && diffMs >= 0) {
+                rotativoState = lastRotativoState.state;
+            }
+        }
+
+        const distanceMeters = previousPoint
+            ? haversineDistance(previousPoint.latitude, previousPoint.longitude, lat, lon)
+            : 0;
+
+        const movement = determineMovementState(speed, distanceMeters);
+        const geofenceContext = obtenerContextoGeocercas(lat, lon, parques, talleres);
+
+        let clave = determineOperationalKeyFromContext({
+                enParque: geofenceContext.enParque,
+                enTaller: geofenceContext.enTaller,
+            movement,
+            rotativoState
+        });
+
+        if (clave === 3 && speed !== null && speed >= MOVEMENT_SPEED_THRESHOLD_KMH) {
+            clave = 2;
+    }
+
+        samples.push({
+            timestamp: measurement.timestamp,
+            latitude: lat,
+            longitude: lon,
+            speedKmh: speed,
+            movement,
+            clave
+        });
+
+        previousPoint = samples[samples.length - 1];
+    }
+
+    const segmentsRaw = buildSegmentsFromSamples(sessionId, samples);
+    const segmentosNormalizados = segmentsRaw.flatMap(segment => splitSegmentAcrossMidnights(segment));
+    const segmentosInferidos = applyMissionInference(segmentosNormalizados);
     const segmentosOrdenados = sortSegmentsByStart(segmentosInferidos);
 
     const distribucion = segmentosOrdenados.reduce<Record<number, number>>((acc, s) => {
         acc[s.clave] = (acc[s.clave] || 0) + 1;
         return acc;
     }, {});
-    logger.info('📊 Distribución de claves:', distribucion);
+
+    logger.info('📊 Distribución de claves (nueva lógica)', distribucion);
 
     if (segmentosOrdenados.length > 0) {
         for (const segment of segmentosOrdenados) {
@@ -354,12 +444,12 @@ export async function generateOperationalSegments(sessionId: string): Promise<Op
                 )
             `;
         }
+        }
 
         logger.info('✅ Segmentos operacionales guardados en BD', {
             sessionId,
             count: segmentosOrdenados.length
         });
-    }
 
     return segmentosOrdenados;
 }
@@ -893,10 +983,31 @@ export async function convertSegmentsToOperationalKeys(sessionId: string): Promi
 
             if (startGps) {
                 const geofence = await prisma.$queryRaw<any[]>`
-                    SELECT id, name FROM "Geofence"
-                    WHERE ST_Contains(
-                        geometry,
-                        ST_SetSRID(ST_MakePoint(${startGps.longitude}, ${startGps.latitude}), 4326)
+                    SELECT
+                        id,
+                        name
+                    FROM "Geofence"
+                    WHERE
+                        ST_Contains(
+                            ST_SetSRID(
+                                ST_GeomFromGeoJSON(geometry::text),
+                                4326
+                            ),
+                            ST_SetSRID(
+                                ST_MakePoint(${startGps.longitude}, ${startGps.latitude}),
+                                4326
+                            )
+                        )
+                    ORDER BY
+                        ST_Distance(
+                            ST_SetSRID(
+                                ST_MakePoint(${startGps.longitude}, ${startGps.latitude}),
+                                4326
+                            ),
+                            ST_SetSRID(
+                                ST_GeomFromGeoJSON(geometry::text),
+                                4326
+                            )
                     )
                     LIMIT 1
                 `;

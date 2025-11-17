@@ -1,6 +1,173 @@
 import { logger } from '../utils/logger';
 import { apiService } from './api';
 
+export type GeofencesInsightSeverity = 'info' | 'warn' | 'critical';
+
+export interface GeofencesInsight {
+    severity: GeofencesInsightSeverity;
+    code: string;
+    message: string;
+    sessionId?: string;
+    context?: Record<string, unknown>;
+}
+
+export interface GeofencesRotativoInterval {
+    start: string;
+    end: string;
+    durationMs: number;
+    state: number;
+    sessionId: number;
+    sourceFile: string;
+}
+
+export interface GeofencesGpsInterval {
+    start: string;
+    end: string;
+    durationMs: number;
+    gapMs: number;
+    sessionId: number;
+    startCoordinates?: { latitude: number; longitude: number };
+    endCoordinates?: { latitude: number; longitude: number };
+    sourceFile: string;
+}
+
+export interface GeofencesReportSummaryEntry {
+    clave: string;
+    muestras: number;
+    duracionSegundos: number;
+    distanciaKm: number;
+    rotativoEncendido: number;
+    geocercas: string[];
+}
+
+export interface GeofencesReportGeofenceEntry {
+    name: string;
+    sampleCount: number;
+    durationSec: number;
+    distanceKm: number;
+    keys: Record<string, number>;
+}
+
+export interface GeofencesReportSegmentEntry {
+    clave: string;
+    geocerca: string | null;
+    rotativoOn: boolean;
+    inicio: string;
+    fin: string;
+    duracionSegundos: number;
+    distanciaKm: number;
+    muestras: number;
+    sessionId: number | null;
+}
+
+export interface GeofencesSessionKeyMetrics {
+    samples: number;
+    distanceKm: number;
+    durationSeconds: number;
+    rotativoOnSamples: number;
+    rotativoMissingSamples: number;
+}
+
+export interface GeofencesSessionReport {
+    sessionId: string;
+    startTimestamp: string;
+    endTimestamp: string;
+    totalSamples: number;
+    totalDistanceKm: number;
+    totalDurationSeconds: number;
+    keyMetrics: Record<string, GeofencesSessionKeyMetrics>;
+    sinClasificarRatio: number;
+    rotativoMissingSamples: number;
+    rotativoMissingRatio: number;
+    gpsGapCount: number;
+    maxGpsGapSeconds: number;
+    insights: GeofencesInsight[];
+}
+
+export interface GeofencesSampleEntry {
+    timestamp: string;
+    sessionId: number | null;
+    rotativoState: number | null;
+    rotativoOn: boolean;
+    rotativoInterval?: GeofencesRotativoInterval | null;
+    latitude: number | null;
+    longitude: number | null;
+    speedKmh: number | null;
+    distanceFromPrevKm: number;
+    cumulativeDistanceKm: number;
+    geofence: string | null;
+    movement: string;
+    recommendedKey: string;
+    durationSec: number;
+}
+
+export interface GeofencesRotativoRawEntry {
+    timestamp: string;
+    state: number;
+    sessionId: number;
+    sourceFile: string;
+}
+
+export interface GeofencesGpsRawEntry {
+    timestamp: string;
+    sessionId: number;
+    latitude: number | null;
+    longitude: number | null;
+    speedKmh: number | null;
+    satellites: number | null;
+    hdop: number | null;
+    sourceFile: string;
+}
+
+export interface GeofencesReportVehicle {
+    vehicleId: string;
+    vehicleName: string | null;
+    resumen: GeofencesReportSummaryEntry[];
+    geocercas: GeofencesReportGeofenceEntry[];
+    segmentos: GeofencesReportSegmentEntry[];
+    samples?: GeofencesSampleEntry[];
+    rotativoRaw?: GeofencesRotativoRawEntry[];
+    gpsRaw?: GeofencesGpsRawEntry[];
+    rotativoIntervals?: GeofencesRotativoInterval[];
+    gpsIntervals?: GeofencesGpsInterval[];
+    sessions?: GeofencesSessionReport[];
+    insights?: GeofencesInsight[];
+    unclassifiedDiagnostics?: GeofencesUnclassifiedDiagnostics;
+    artifacts?: {
+        excelPath?: string;
+        htmlPath?: string;
+        jsonPath?: string;
+    };
+}
+
+export interface GeofencesReport {
+    generadoEn: string;
+    vehicles: GeofencesReportVehicle[];
+}
+
+export interface GeofencesUnclassifiedDiagnostics {
+    summary: {
+        sampleCount: number;
+        durationSeconds: number;
+        distanceKm: number;
+        ratio: number;
+    };
+    bySession: Array<{
+        sessionId: string;
+        sampleCount: number;
+        ratio: number;
+        rotativoMeasuredRatio: number | null;
+        distanceKm: number;
+        durationSeconds: number;
+    }>;
+    byFile: Array<{
+        fileName: string;
+        totalSamples: number;
+        unclassifiedSamples: number;
+        ratio: number;
+    }>;
+}
+
 export interface StateInterval {
     key: number;
     name: string;
@@ -57,18 +224,27 @@ export interface QualityMetrics {
     total_muestras: number;
 }
 
+export interface CoverageGapVehicleSummary {
+    vehicleId: string;
+    gap_seconds: number;
+    gap_formatted: string;
+}
+
+export interface CompleteSummaryMetadata {
+    sesiones_analizadas?: number;
+    fecha_calculo?: string;
+    coverage_gap_seconds?: number;
+    coverage_gap_formatted?: string;
+    vehicles_con_gap?: CoverageGapVehicleSummary[];
+    [key: string]: unknown;
+}
+
 export interface CompleteSummary {
     states: StatesSummary;
     activity: ActivityMetrics;
     stability: StabilityMetrics;
-    quality?: QualityMetrics; // Índice de estabilidad
-}
-
-export interface KPIFilters {
-    from?: string;  // YYYY-MM-DD
-    to?: string;    // YYYY-MM-DD
-    vehicleIds?: string[];
-    force?: boolean; // fuerza recálculo en servidor (invalida cache)
+    quality?: QualityMetrics;
+    metadata?: CompleteSummaryMetadata;
 }
 
 class KPIService {
@@ -155,9 +331,6 @@ class KPIService {
             const response = await apiService.get<CompleteSummary>(
                 `/api/kpis/summary${params}`
             );
-
-            logger.info('🔍 DEBUG respuesta KPIs summary', { response });
-
             const data = this.extractData<CompleteSummary>(response);
 
             if (data) {
@@ -170,8 +343,50 @@ class KPIService {
             return {
                 states: this.getEmptyStatesSummary(),
                 activity: this.getEmptyActivityMetrics(),
-                stability: this.getEmptyStabilityMetrics()
+                stability: this.getEmptyStabilityMetrics(),
+                metadata: {
+                    coverage_gap_seconds: 0,
+                    coverage_gap_formatted: this.formatDuration(0),
+                    vehicles_con_gap: []
+                }
             };
+        }
+    }
+
+    /**
+     * Obtiene el reporte combinado de geocercas + rotativo + GPS
+     */
+    async getGeofencesReport(): Promise<GeofencesReport | null> {
+        try {
+            const response = await apiService.get<GeofencesReport>(`/api/kpis/geofences-report`);
+            const data = this.extractData<GeofencesReport>(response);
+            if (data && Array.isArray(data.vehicles)) {
+                return data;
+            }
+            return null;
+        } catch (error: unknown) {
+            logger.error('Error obteniendo reporte de geocercas', { error });
+
+            if (typeof error === 'object' && error !== null) {
+                const axiosError = error as {
+                    response?: {
+                        data?: { candidatePaths?: string[]; error?: string };
+                        status?: number;
+                    };
+                };
+
+                const candidatePaths = axiosError.response?.data?.candidatePaths;
+                if (candidatePaths && candidatePaths.length > 0) {
+                    throw new Error(
+                        `Reporte no disponible. Rutas revisadas: ${candidatePaths.join(', ')}`
+                    );
+                }
+            }
+
+            if (error instanceof Error) {
+                throw error;
+            }
+            throw new Error('Error desconocido obteniendo reporte de geocercas');
         }
     }
 
@@ -214,7 +429,7 @@ class KPIService {
             { key: 1, name: 'Operativo en Parque' },
             { key: 2, name: 'Salida en Emergencia' },
             { key: 3, name: 'En Siniestro' },
-            { key: 5, name: 'Regreso al Parque' }
+            { key: 5, name: 'Fuera de Parque sin Rotativo' }
         ];
 
         const states = defaultStates.map(state => ({

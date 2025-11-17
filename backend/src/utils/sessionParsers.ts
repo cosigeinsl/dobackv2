@@ -173,6 +173,7 @@ export function parseGPSFile(buffer: Buffer, descartes: any): GPSPoint[] {
     const correcciones = {
         coordenadas: 0,
         velocidadesAnómalas: 0,
+        velocidadesNormalizadas: 0,
         timestamps: 0
     };
 
@@ -360,12 +361,35 @@ export function parseGPSFile(buffer: Buffer, descartes: any): GPSPoint[] {
         }
 
         // Validar velocidad
-        const speedValue = parseFloat(speed) || 0;
+        // Normalizar velocidad reportada
+        let speedRaw = (speed || '').trim();
+        if (speedRaw.includes(',')) {
+            speedRaw = speedRaw.replace(',', '.');
+        }
+        const speedMatch = speedRaw.match(/-?\d+(\.\d+)?/);
+        let speedValue = speedMatch ? parseFloat(speedMatch[0]) : 0;
+
+        if (!isFinite(speedValue)) {
+            speedValue = 0;
+        }
+
+        if (speedValue < 0) {
+            correcciones.velocidadesNormalizadas++;
+            speedValue = Math.abs(speedValue);
+            if (correcciones.velocidadesNormalizadas <= 3) {
+                logger.info(
+                    `🔧 GPS velocidad negativa corregida línea ${i + 1}: "${speed}" -> ${speedValue}`
+                );
+            }
+        }
+
         if (speedValue > 200) {
             correcciones.velocidadesAnómalas++;
             if (correcciones.velocidadesAnómalas <= 3) {
                 logger.warn(`⚠️ GPS velocidad anómala línea ${i + 1}: ${speedValue} km/h`);
             }
+            correcciones.velocidadesNormalizadas++;
+            speedValue = Math.min(speedValue, 200);
         }
 
         // Validar altitud

@@ -16,6 +16,7 @@ import {
 } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
 import { HOTSPOT_ENDPOINTS, MAP_CONFIG } from '../../config/api';
+import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { usePDFExport } from '../../hooks/usePDFExport';
 import { apiService } from '../../services/api';
 import { EnhancedKPIData, EnhancedTabExportData } from '../../services/enhancedPDFExportService';
@@ -31,6 +32,30 @@ interface BlackSpotsTabProps {
     startDate?: string;
     endDate?: string;
     onDataLoaded?: (data: { clusters: any[]; ranking: any[] }) => void; // Callback para compartir datos
+}
+
+type FiltersSnapshot = {
+    severity: 'all' | 'grave' | 'moderada' | 'leve';
+    minFrequency: number;
+    rotativo: 'all' | 'on' | 'off';
+    clusterRadius: number;
+    individualMode: boolean;
+};
+
+function useDebouncedValue<T>(value: T, delay: number): T {
+    const [debouncedValue, setDebouncedValue] = useState<T>(value);
+
+    useEffect(() => {
+        const handler = setTimeout(() => {
+            setDebouncedValue(value);
+        }, delay);
+
+        return () => {
+            clearTimeout(handler);
+        };
+    }, [value, delay]);
+
+    return debouncedValue;
 }
 
 // Componente para actualizar el mapa
@@ -54,7 +79,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 }) => {
     // Estados de filtros
     const [severityFilter, setSeverityFilter] = useState<'all' | 'grave' | 'moderada' | 'leve'>('all');
-    const [minFrequency, setMinFrequency] = useState(1); // ✅ Cambio a 1 (menos restrictivo)
+    const [minFrequency, setMinFrequency] = useState(2);
     const [rotativoFilter, setRotativoFilter] = useState<'all' | 'on' | 'off'>('all');
     const [clusterRadius, setClusterRadius] = useState(30); // default más amplio
     const [individualMode, setIndividualMode] = useState<boolean>(false); // modo eventos individuales (sin clustering)
@@ -70,10 +95,12 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     const [mapCenter, setMapCenter] = useState<[number, number]>([40.5149, -3.7578]);
     const [mapZoom, setMapZoom] = useState(12);
     const mapRef = useRef<L.Map | null>(null);
+    const [expandedClusterId, setExpandedClusterId] = useState<string | null>(null);
 
     // Estados para modal de detalles
     const [selectedCluster, setSelectedCluster] = useState<any | null>(null);
     const [showEventDetails, setShowEventDetails] = useState(false);
+    const [selectedEvent, setSelectedEvent] = useState<any | null>(null);
 
     // Estados para desglose de incidencias
     const [expandedCategory, setExpandedCategory] = useState<'grave' | 'moderada' | 'leve' | null>(null);
@@ -81,15 +108,33 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
     // Hook para exportación PDF
     const { exportEnhancedTabToPDF, isExporting } = usePDFExport();
+    const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
+
+    const filtersState = useMemo<FiltersSnapshot>(() => ({
+        severity: severityFilter,
+        minFrequency,
+        rotativo: rotativoFilter,
+        clusterRadius,
+        individualMode
+    }), [severityFilter, minFrequency, rotativoFilter, clusterRadius, individualMode]);
+
+    const debouncedFilters = useDebouncedValue<FiltersSnapshot>(filtersState, 400);
 
     // Cargar datos
-    const loadData = useCallback(async () => {
+    const loadData = useCallback(async (filtersSnapshot: FiltersSnapshot) => {
         try {
             setLoading(true);
             setError(null);
 
             // ✅ Asegurar que organizationId no esté vacío
             const validOrgId = organizationId || '';
+            const {
+                severity,
+                minFrequency: minFrequencyFilter,
+                rotativo,
+                clusterRadius: radiusFilter,
+                individualMode: isIndividualMode
+            } = filtersSnapshot;
 
             logger.info('Cargando puntos negros', {
                 organizationId: validOrgId,
@@ -97,21 +142,21 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 vehicleIds,
                 startDate,
                 endDate,
-                severityFilter,
-                minFrequency,
-                rotativoFilter,
-                clusterRadius,
-                individualMode
+                severityFilter: severity,
+                minFrequency: minFrequencyFilter,
+                rotativoFilter: rotativo,
+                clusterRadius: radiusFilter,
+                individualMode: isIndividualMode
             });
 
             const params = new URLSearchParams({
                 organizationId: validOrgId,
-                severity: severityFilter,
-                minFrequency: minFrequency.toString(),
-                rotativoOn: rotativoFilter,
-                clusterRadius: clusterRadius.toString()
+                severity,
+                minFrequency: minFrequencyFilter.toString(),
+                rotativoOn: rotativo,
+                clusterRadius: radiusFilter.toString()
             });
-            params.append('mode', individualMode ? 'single' : 'cluster');
+            params.append('mode', isIndividualMode ? 'single' : 'cluster');
 
             if (vehicleIds && vehicleIds.length > 0) {
                 params.append('vehicleIds', vehicleIds.join(','));
@@ -121,20 +166,23 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
             logger.info(`URL completa: ${HOTSPOT_ENDPOINTS.CRITICAL_POINTS}?${params.toString()}`);
 
-            // Cargar clusters
-            const clustersResponse = await apiService.get<{ clusters: any[]; total_events?: number; totalClusters?: number; totalEvents?: number }>(
-                `${HOTSPOT_ENDPOINTS.CRITICAL_POINTS}?${params.toString()}`
-            );
+            const [clustersResponse, rankingResponse] = await Promise.all([
+                apiService.get<{ clusters: any[]; total_events?: number; totalClusters?: number; totalEvents?: number }>(
+                    `${HOTSPOT_ENDPOINTS.CRITICAL_POINTS}?${params.toString()}`
+                ),
+                apiService.get<{ ranking: any[]; total: number }>(
+                    `${HOTSPOT_ENDPOINTS.RANKING}?${params.toString()}`
+                )
+            ]);
+
+            let clustersList: any[] = [];
 
             if (clustersResponse.success && clustersResponse.data) {
-                // Soportar respuestas en dos formatos:
-                // 1) { success, data: { clusters, total_events, totalClusters } }
-                // 2) { success, data: { clusters, ... } } ya tipado como T
                 const root: any = clustersResponse as any;
                 const dataAny: any = (root.data && root.data.data) ? root.data.data : clustersResponse.data;
 
-                const list = Array.isArray(dataAny?.clusters) ? dataAny.clusters : [];
-                setClusters(list);
+                clustersList = Array.isArray(dataAny?.clusters) ? dataAny.clusters : [];
+                setClusters(clustersList);
 
                 const te = typeof dataAny?.total_events === 'number'
                     ? dataAny.total_events
@@ -143,43 +191,41 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
                 if (typeof te === 'number' || typeof tc === 'number') {
                     setApiTotals({
-                        totalEvents: te ?? list.reduce((sum: number, c: any) => sum + (c.frequency || 0), 0),
-                        totalClusters: tc ?? list.length
+                        totalEvents: te ?? clustersList.reduce((sum: number, c: any) => sum + (c.frequency || 0), 0),
+                        totalClusters: tc ?? clustersList.length
                     });
                 } else {
                     setApiTotals(null);
                 }
+            } else {
+                setClusters([]);
+                setApiTotals(null);
             }
-
-            // Cargar ranking
-            const rankingResponse = await apiService.get<{ ranking: any[]; total: number }>(
-                `${HOTSPOT_ENDPOINTS.RANKING}?${params.toString()}`
-            );
 
             let rankingData: any[] = [];
             if (rankingResponse.success && rankingResponse.data) {
                 const rootRank: any = rankingResponse as any;
                 const dataRank: any = (rootRank.data && rootRank.data.data) ? rootRank.data.data : rankingResponse.data;
                 rankingData = Array.isArray(dataRank?.ranking) ? dataRank.ranking : [];
-                setRanking(rankingData);
             }
+            setRanking(rankingData);
 
             // Compartir datos con el componente padre para exportación
             if (onDataLoaded) {
                 onDataLoaded({
-                    clusters: clustersResponse.data?.clusters || [],
+                    clusters: clustersList,
                     ranking: rankingData
                 });
             }
 
-            logger.info(`Puntos negros cargados: ${clustersResponse.data?.clusters?.length || 0} clusters`);
+            logger.info(`Puntos negros cargados: ${clustersList.length} clusters`);
 
             // ✅ Advertencia si no hay clusters
-            const numClusters = clustersResponse.data?.clusters?.length || 0;
+            const numClusters = clustersList.length;
             if (numClusters === 0) {
                 logger.warn('⚠️ No se encontraron clusters de puntos negros', {
                     organizationId,
-                    filters: { severityFilter, minFrequency, rotativoFilter }
+                    filters: { severityFilter: severity, minFrequency: minFrequencyFilter, rotativoFilter: rotativo }
                 });
             }
 
@@ -189,11 +235,18 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         } finally {
             setLoading(false);
         }
-    }, [organizationId, vehicleIds, startDate, endDate, severityFilter, minFrequency, rotativoFilter, clusterRadius, individualMode]);
+    }, [organizationId, vehicleIds, startDate, endDate, onDataLoaded]);
 
     useEffect(() => {
-        loadData();
-    }, [loadData]);
+        loadData(debouncedFilters);
+    }, [loadData, debouncedFilters]);
+
+    // Resetear cluster expandido cuando el zoom es muy bajo
+    useEffect(() => {
+        if (mapZoom < 13 && expandedClusterId) {
+            setExpandedClusterId(null);
+        }
+    }, [mapZoom, expandedClusterId]);
 
     // Obtener color según severidad
     const getSeverityColor = (severity: string): string => {
@@ -216,16 +269,46 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     };
 
     // Manejar mostrar detalles de eventos
-    const handleShowEventDetails = (cluster: any) => {
+    const handleShowEventDetails = useCallback((cluster: any) => {
         setSelectedCluster(cluster);
         setShowEventDetails(true);
-    };
+    }, []);
 
     // Cerrar modal de detalles
-    const handleCloseEventDetails = () => {
+    const handleCloseEventDetails = useCallback(() => {
         setShowEventDetails(false);
         setSelectedCluster(null);
-    };
+        setSelectedEvent(null);
+    }, []);
+
+    // Manejar click en cluster para hacer zoom y expandir
+    const handleClusterClick = useCallback((cluster: any) => {
+        if (cluster.lat && cluster.lng) {
+            const clusterId = cluster.id || `cluster-${cluster.lat}-${cluster.lng}`;
+            setMapCenter([cluster.lat, cluster.lng]);
+            setMapZoom(15);
+            // Expandir este cluster para mostrar eventos individuales
+            setExpandedClusterId(clusterId);
+            logger.info('Cluster expandido', { clusterId, lat: cluster.lat, lng: cluster.lng });
+        }
+    }, []);
+    
+    // Manejar cuando se abre el popup del cluster (para expandir automáticamente)
+    const handleClusterPopupOpen = useCallback((cluster: any) => {
+        const clusterId = cluster.id || `cluster-${cluster.lat}-${cluster.lng}`;
+        setExpandedClusterId(clusterId);
+        logger.info('Popup de cluster abierto, expandiendo', { clusterId });
+    }, []);
+
+    // Manejar click en evento individual
+    const handleEventClick = useCallback((event: any) => {
+        setSelectedEvent(event);
+        // Si el evento tiene un cluster asociado, mostrar los detalles del cluster
+        if (event.cluster) {
+            setSelectedCluster(event.cluster);
+            setShowEventDetails(true);
+        }
+    }, []);
 
     // Manejar click en categoría de incidencias
     const handleCategoryClick = (category: 'grave' | 'moderada' | 'leve') => {
@@ -335,6 +418,22 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             alert('Error al exportar PDF. Por favor, inténtelo de nuevo.');
         }
     }, [ranking, exportEnhancedTabToPDF]);
+
+    useEffect(() => {
+        const exportHandler = async () => {
+            setIsExporting(true);
+            try {
+                await handleExportPDF();
+            } finally {
+                setIsExporting(false);
+            }
+        };
+
+        registerExportFunction(exportHandler);
+        return () => {
+            unregisterExportFunction();
+        };
+    }, [handleExportPDF, registerExportFunction, unregisterExportFunction, setIsExporting]);
 
     // Estadísticas
     const stats = useMemo(() => {
@@ -609,10 +708,15 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 <MapUpdater center={mapCenter} zoom={mapZoom} />
 
                                 {/* Clusters con MarkerClusterGroup */}
-                                <MarkerClusterGroup>
+                                <MarkerClusterGroup
+                                    chunkedLoading
+                                    zoomToBoundsOnClick={true}
+                                    spiderfyOnMaxZoom={true}
+                                    maxClusterRadius={80}
+                                >
                                     {clusters.filter(cluster => cluster.lat && cluster.lng).map((cluster, index) => (
                                         <CircleMarker
-                                            key={`cluster-${index}`}
+                                            key={`cluster-${cluster.id || index}`}
                                             center={[cluster.lat, cluster.lng]}
                                             radius={Math.max(8, Math.min(cluster.frequency * 2, 30))}
                                             pathOptions={{
@@ -621,8 +725,17 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                                 fillOpacity: 0.7,
                                                 weight: 2
                                             }}
+                                            eventHandlers={{
+                                                click: () => handleClusterClick(cluster)
+                                            }}
                                         >
-                                            <Popup maxWidth={400} className="custom-popup">
+                                            <Popup 
+                                                maxWidth={400} 
+                                                className="custom-popup"
+                                                eventHandlers={{
+                                                    add: () => handleClusterPopupOpen(cluster)
+                                                }}
+                                            >
                                                 <ClusterPopup
                                                     cluster={cluster}
                                                     onShowDetails={handleShowEventDetails}
@@ -634,6 +747,88 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                         </CircleMarker>
                                     ))}
                                 </MarkerClusterGroup>
+                                
+                                {/* Eventos individuales fuera del cluster (solo cuando se expande) */}
+                                {expandedClusterId && clusters
+                                    .filter(cluster => {
+                                        const clusterId = cluster.id || `cluster-${cluster.lat}-${cluster.lng}`;
+                                        return clusterId === expandedClusterId && cluster.lat && cluster.lng;
+                                    })
+                                    .map((cluster, clusterIndex) => {
+                                        // Parsear eventos si vienen como string JSON
+                                        let clusterEvents: any[] = [];
+                                        if (cluster.events) {
+                                            if (typeof cluster.events === 'string') {
+                                                try {
+                                                    clusterEvents = JSON.parse(cluster.events);
+                                                } catch (e) {
+                                                    clusterEvents = [];
+                                                }
+                                            } else if (Array.isArray(cluster.events)) {
+                                                clusterEvents = cluster.events;
+                                            }
+                                        }
+                                        
+                                        return clusterEvents
+                                            .filter((event: any) => event.lat && event.lng)
+                                            .map((event: any, eventIndex: number) => (
+                                                <CircleMarker
+                                                    key={`expanded-event-${clusterIndex}-${eventIndex}`}
+                                                    center={[event.lat, event.lng]}
+                                                    radius={6}
+                                                    pathOptions={{
+                                                        color: getSeverityColor(event.severity || cluster.dominantSeverity),
+                                                        fillColor: getSeverityColor(event.severity || cluster.dominantSeverity),
+                                                        fillOpacity: 0.8,
+                                                        weight: 2
+                                                    }}
+                                                    eventHandlers={{
+                                                        click: () => {
+                                                            handleEventClick({ ...event, cluster });
+                                                        }
+                                                    }}
+                                                >
+                                                    <Popup maxWidth={300}>
+                                                        <div style={{ padding: '8px' }}>
+                                                            <div style={{ fontWeight: 'bold', marginBottom: '8px' }}>
+                                                                Evento Individual
+                                                            </div>
+                                                            <div style={{ fontSize: '12px', marginBottom: '4px' }}>
+                                                                <strong>Severidad:</strong> {event.severity || cluster.dominantSeverity}
+                                                            </div>
+                                                            {event.timestamp && (
+                                                                <div style={{ fontSize: '12px', marginBottom: '4px' }}>
+                                                                    <strong>Fecha:</strong> {new Date(event.timestamp).toLocaleString('es-ES')}
+                                                                </div>
+                                                            )}
+                                                            {event.vehicleName && (
+                                                                <div style={{ fontSize: '12px', marginBottom: '4px' }}>
+                                                                    <strong>Vehículo:</strong> {event.vehicleName}
+                                                                </div>
+                                                            )}
+                                                            <button
+                                                                onClick={() => handleShowEventDetails(cluster)}
+                                                                style={{
+                                                                    marginTop: '8px',
+                                                                    padding: '6px 12px',
+                                                                    background: '#3b82f6',
+                                                                    color: 'white',
+                                                                    border: 'none',
+                                                                    borderRadius: '4px',
+                                                                    cursor: 'pointer',
+                                                                    fontSize: '12px'
+                                                                }}
+                                                            >
+                                                                Ver todos los eventos del cluster
+                                                            </button>
+                                                        </div>
+                                                    </Popup>
+                                                    <LeafletTooltip>
+                                                        {event.vehicleName || 'Evento'} - {event.severity || cluster.dominantSeverity}
+                                                    </LeafletTooltip>
+                                                </CircleMarker>
+                                            ));
+                                    })}
                             </MapContainer>
                         </div>
                     </div>
@@ -778,7 +973,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                         open={showEventDetails}
                         onClose={handleCloseEventDetails}
                         events={selectedCluster.events || []}
-                        location={selectedCluster.location}
+                        location={selectedCluster.location || `${selectedCluster.lat?.toFixed(4)}, ${selectedCluster.lng?.toFixed(4)}`}
                         coordinates={{ lat: selectedCluster.lat, lng: selectedCluster.lng }}
                     />
                 </EventDetailsErrorBoundary>

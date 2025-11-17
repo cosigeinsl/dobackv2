@@ -88,8 +88,30 @@ export const useGlobalFilters = () => {
                 try {
                     const parksResponse = await apiService.get('/api/parks');
                     if (parksResponse.success && Array.isArray(parksResponse.data)) {
-                        logger.info('Parques cargados:', parksResponse.data);
-                        setFireStations(parksResponse.data);
+                        logger.info('Parques cargados (sin filtrar):', parksResponse.data);
+
+                        // ✅ CORREGIDO: Filtrar para mostrar solo Alcobendas y Las Rozas
+                        const validParks = parksResponse.data.filter((park: any) => {
+                            const name = (park.name || '').toUpperCase();
+                            const id = (park.id || '').toUpperCase();
+                            const identifier = (park.identifier || '').toUpperCase();
+
+                            // Incluir si el nombre contiene "ALCOBENDAS" o "ROZAS"
+                            const isValidByName = name.includes('ALCOBENDAS') || name.includes('ROZAS');
+
+                            // Incluir si el ID es uno de los válidos
+                            const isValidById = id === 'ALCOBENDAS' || id === 'LAS_ROZAS' ||
+                                id === 'P001' || id === 'P002' ||
+                                id.includes('ALCOBENDAS') || id.includes('ROZAS');
+
+                            // Incluir si el identifier contiene los valores válidos
+                            const isValidByIdentifier = identifier.includes('ALCOBENDAS') || identifier.includes('ROZAS');
+
+                            return isValidByName || isValidById || isValidByIdentifier;
+                        });
+
+                        logger.info('✅ Parques filtrados (solo Alcobendas y Las Rozas):', validParks);
+                        setFireStations(validParks);
                     } else {
                         logger.warn('No se pudieron cargar parques - respuesta inesperada');
                         setFireStations([]);
@@ -111,18 +133,101 @@ export const useGlobalFilters = () => {
                     setRoadTypes(['autopista', 'urbana', 'rural', 'túnel', 'especial']);
                 }
 
+                // ✅ Cargar lista de presets eliminados (para no restaurarlos)
+                const deletedPresetsKey = `deleted_presets_${user?.id}`;
+                const deletedPresetsData = localStorage.getItem(deletedPresetsKey);
+                let deletedPresetIds: string[] = [];
+                if (deletedPresetsData) {
+                    try {
+                        deletedPresetIds = JSON.parse(deletedPresetsData);
+                    } catch (error) {
+                        logger.warn('Error parsing deleted presets:', error);
+                    }
+                }
+
+                // ✅ Filtrar presets por defecto: excluir los eliminados (excepto los protegidos con isDefault: true)
+                const availableDefaultPresets = DEFAULT_FILTER_PRESETS.filter(preset => {
+                    // Los protegidos siempre se incluyen
+                    if (preset.isDefault) return true;
+                    // Los no protegidos solo se incluyen si NO están en la lista de eliminados
+                    return !deletedPresetIds.includes(preset.id);
+                });
+
+                // Cargar presets personalizados del usuario
+                const savedPresets = localStorage.getItem(`presets_${user?.id}`);
+                let customPresets: FilterPreset[] = [];
+                if (savedPresets) {
+                    try {
+                        const parsedPresets = JSON.parse(savedPresets);
+                        if (Array.isArray(parsedPresets) && parsedPresets.length > 0) {
+                            customPresets = parsedPresets;
+                            logger.info('✅ Presets personalizados cargados:', parsedPresets.length);
+                        }
+                    } catch (error) {
+                        logger.warn('Error parsing saved presets:', error);
+                    }
+                }
+
+                // ✅ Combinar presets por defecto disponibles + presets personalizados
+                setState(prev => ({
+                    ...prev,
+                    presets: [...availableDefaultPresets, ...customPresets]
+                }));
+
                 // Cargar filtros guardados del usuario
                 const savedFilters = localStorage.getItem(`filters_${user?.id}`);
                 if (savedFilters) {
                     try {
                         const parsed = JSON.parse(savedFilters);
+                        // ✅ CORREGIDO: Si las fechas guardadas están vacías o no existen, usar fechas dinámicas actuales
+                        const getTodayString = () => new Date().toISOString().split('T')[0] || '';
+                        const getLastWeekString = () => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] || '';
+
+                        const finalFilters = {
+                            ...DEFAULT_FILTERS,
+                            ...parsed,
+                            dateRange: {
+                                start: parsed.dateRange?.start || getLastWeekString(),
+                                end: parsed.dateRange?.end || getTodayString()
+                            }
+                        };
+
                         setState(prev => ({
                             ...prev,
-                            filters: { ...DEFAULT_FILTERS, ...parsed }
+                            filters: finalFilters
                         }));
+                        logger.info('✅ Filtros cargados desde localStorage:', finalFilters);
                     } catch (error) {
                         logger.warn('Error parsing saved filters:', error);
+                        // Si hay error, usar filtros por defecto con fechas actuales
+                        const getTodayString = () => new Date().toISOString().split('T')[0] || '';
+                        const getLastWeekString = () => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] || '';
+                        setState(prev => ({
+                            ...prev,
+                            filters: {
+                                ...DEFAULT_FILTERS,
+                                dateRange: {
+                                    start: getLastWeekString(),
+                                    end: getTodayString()
+                                }
+                            }
+                        }));
                     }
+                } else {
+                    // ✅ CORREGIDO: Si no hay filtros guardados, usar fechas dinámicas actuales
+                    const getTodayString = () => new Date().toISOString().split('T')[0] || '';
+                    const getLastWeekString = () => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] || '';
+                    setState(prev => ({
+                        ...prev,
+                        filters: {
+                            ...DEFAULT_FILTERS,
+                            dateRange: {
+                                start: getLastWeekString(),
+                                end: getTodayString()
+                            }
+                        }
+                    }));
+                    logger.info('✅ Filtros por defecto inicializados con fechas actuales');
                 }
 
             } catch (error) {
@@ -182,78 +287,20 @@ export const useGlobalFilters = () => {
         // Incrementar versión para forzar actualización
         setFilterVersion(prev => {
             const newVersion = prev + 1;
-            logger.info('📌 INCREMENTANDO FILTER VERSION:', prev, '->', newVersion);
+            logger.info('📌 INCREMENTANDO FILTER VERSION', { prev, newVersion });
             return newVersion;
         });
 
         // ⭐ SOLUCIÓN DEFINITIVA: Incrementar trigger para forzar useEffect en otros hooks
         setUpdateTrigger(prev => {
             const newTrigger = prev + 1;
-            logger.info('🚀 INCREMENTANDO UPDATE TRIGGER:', prev, '->', newTrigger);
+            logger.info('🚀 INCREMENTANDO UPDATE TRIGGER', { prev, newTrigger });
             return newTrigger;
         });
     }, [saveFilters]);
 
-    // Aplicar preset
-    const applyPreset = useCallback((presetId: string) => {
-        const preset = state.presets.find(p => p.id === presetId);
-        if (preset) {
-            const updatedFilters = {
-                ...DEFAULT_FILTERS,
-                ...preset.filters,
-                _timestamp: Date.now()
-            };
-
-            setState(prev => ({
-                ...prev,
-                filters: updatedFilters,
-                activePreset: presetId
-            }));
-
-            saveFilters(updatedFilters);
-
-            // Incrementar versión y trigger
-            setFilterVersion(prev => prev + 1);
-            setUpdateTrigger(prev => prev + 1);
-        }
-    }, [state.presets, saveFilters]);
-
-    // Resetear filtros
-    const resetFilters = useCallback(() => {
-        setState(prev => ({
-            ...prev,
-            filters: DEFAULT_FILTERS,
-            activePreset: 'today' // Aplicar preset por defecto
-        }));
-
-        saveFilters(DEFAULT_FILTERS);
-
-        // Incrementar trigger
-        setUpdateTrigger(prev => prev + 1);
-    }, [saveFilters]);
-
-    // Crear nuevo preset
-    const createPreset = useCallback((name: string, filters: Partial<GlobalFilters>) => {
-        const newPreset: FilterPreset = {
-            id: `custom_${Date.now()}`,
-            name,
-            filters: { ...filters }
-        };
-
-        setState(prev => ({
-            ...prev,
-            presets: [...prev.presets, newPreset]
-        }));
-
-        // Guardar presets en localStorage
-        const savedPresets = localStorage.getItem(`presets_${user?.id}`) || '[]';
-        const presets = JSON.parse(savedPresets);
-        presets.push(newPreset);
-        localStorage.setItem(`presets_${user?.id}`, JSON.stringify(presets));
-    }, [user]);
-
     // Filtrar vehículos por parque de bomberos
-    const selectFireStation = useCallback((fireStationId: string) => {
+    const selectFireStation = useCallback((fireStationId: string, preserveVehicles: boolean = false) => {
         setSelectedFireStation(fireStationId);
 
         if (!fireStationId) {
@@ -275,8 +322,152 @@ export const useGlobalFilters = () => {
             logger.info(`Vehículos filtrados por parque ${fireStationId}:`, filtered.length);
             logger.info('Vehículos filtrados:', filtered);
             setVehicles(filtered);
+
+            // ✅ CORREGIDO: Solo limpiar vehículos seleccionados si NO se están preservando (aplicación manual vs preset)
+            if (!preserveVehicles) {
+                setState(prev => ({
+                    ...prev,
+                    filters: {
+                        ...prev.filters,
+                        vehicles: []
+                    }
+                }));
+            }
+
+            // Incrementar versión para forzar actualización
+            setFilterVersion(prev => prev + 1);
+            setUpdateTrigger(prev => prev + 1);
         }
     }, [allVehicles, fireStations]);
+
+    // Aplicar preset (incluye parque seleccionado)
+    const applyPreset = useCallback((presetId: string) => {
+        const preset = state.presets.find(p => p.id === presetId);
+        if (preset) {
+            const updatedFilters = {
+                ...DEFAULT_FILTERS,
+                ...preset.filters,
+                _timestamp: Date.now()
+            };
+
+            // ✅ Aplicar parque seleccionado del preset ANTES de aplicar los filtros
+            // Esto filtra la lista de vehículos disponibles, pero preserva los vehículos del preset
+            if (preset.selectedFireStation !== undefined) {
+                selectFireStation(preset.selectedFireStation, true); // preserveVehicles = true
+            }
+
+            // Aplicar los filtros del preset (incluyendo vehículos)
+            setState(prev => ({
+                ...prev,
+                filters: updatedFilters,
+                activePreset: presetId
+            }));
+
+            saveFilters(updatedFilters);
+
+            // Incrementar versión y trigger
+            setFilterVersion(prev => prev + 1);
+            setUpdateTrigger(prev => prev + 1);
+        }
+    }, [state.presets, saveFilters, selectFireStation]);
+
+    // Resetear filtros
+    const resetFilters = useCallback(() => {
+        setState(prev => ({
+            ...prev,
+            filters: DEFAULT_FILTERS,
+            activePreset: 'today' // Aplicar preset por defecto
+        }));
+
+        saveFilters(DEFAULT_FILTERS);
+
+        // Incrementar trigger
+        setUpdateTrigger(prev => prev + 1);
+    }, [saveFilters]);
+
+    // Crear nuevo preset (incluye parque seleccionado)
+    const createPreset = useCallback((name: string, filters: Partial<GlobalFilters>) => {
+        const newPreset: FilterPreset = {
+            id: `custom_${Date.now()}`,
+            name,
+            filters: { ...filters },
+            selectedFireStation: selectedFireStation // ✅ Incluir parque seleccionado
+        };
+
+        setState(prev => ({
+            ...prev,
+            presets: [...prev.presets, newPreset]
+        }));
+
+        // Guardar presets en localStorage
+        const savedPresets = localStorage.getItem(`presets_${user?.id}`) || '[]';
+        try {
+            const presets = JSON.parse(savedPresets);
+            presets.push(newPreset);
+            localStorage.setItem(`presets_${user?.id}`, JSON.stringify(presets));
+            logger.info('✅ Preset guardado:', { name, preset: newPreset });
+        } catch (error) {
+            logger.error('Error guardando preset en localStorage:', error);
+            // Si hay error, guardar solo el nuevo preset
+            localStorage.setItem(`presets_${user?.id}`, JSON.stringify([newPreset]));
+        }
+    }, [user, selectedFireStation]);
+
+    // ✅ Eliminar preset (todos excepto los marcados como isDefault)
+    const deletePreset = useCallback((presetId: string) => {
+        // Verificar que no se esté intentando eliminar un preset por defecto protegido
+        const preset = state.presets.find(p => p.id === presetId);
+        if (preset?.isDefault) {
+            logger.warn('No se puede eliminar un preset por defecto protegido:', presetId);
+            return;
+        }
+
+        // ✅ Verificar si es un preset por defecto (no personalizado)
+        const isDefaultPreset = DEFAULT_FILTER_PRESETS.some(p => p.id === presetId);
+
+        setState(prev => {
+            const updatedPresets = prev.presets.filter(p => p.id !== presetId);
+            // Si se eliminó el preset activo, limpiarlo
+            const newActivePreset = prev.activePreset === presetId ? null : prev.activePreset;
+
+            return {
+                ...prev,
+                presets: updatedPresets,
+                activePreset: newActivePreset
+            };
+        });
+
+        // ✅ Guardar en localStorage según el tipo de preset
+        if (user?.id) {
+            if (isDefaultPreset) {
+                // Si es un preset por defecto, guardar en la lista de eliminados
+                const deletedPresetsKey = `deleted_presets_${user.id}`;
+                const deletedPresetsData = localStorage.getItem(deletedPresetsKey) || '[]';
+                try {
+                    const deletedPresets = JSON.parse(deletedPresetsData);
+                    if (!deletedPresets.includes(presetId)) {
+                        deletedPresets.push(presetId);
+                        localStorage.setItem(deletedPresetsKey, JSON.stringify(deletedPresets));
+                        logger.info('✅ Preset por defecto marcado como eliminado:', { presetId });
+                    }
+                } catch (error) {
+                    logger.error('Error guardando preset eliminado:', error);
+                    localStorage.setItem(deletedPresetsKey, JSON.stringify([presetId]));
+                }
+            } else {
+                // Si es un preset personalizado, eliminar del localStorage
+                const savedPresets = localStorage.getItem(`presets_${user.id}`) || '[]';
+                try {
+                    const presets = JSON.parse(savedPresets);
+                    const filteredPresets = presets.filter((p: FilterPreset) => p.id !== presetId);
+                    localStorage.setItem(`presets_${user.id}`, JSON.stringify(filteredPresets));
+                    logger.info('✅ Preset personalizado eliminado:', { presetId });
+                } catch (error) {
+                    logger.error('Error eliminando preset de localStorage:', error);
+                }
+            }
+        }
+    }, [user, state.presets]);
 
     // Obtener query string para API
     const getApiQuery = useCallback(() => {
@@ -402,6 +593,7 @@ export const useGlobalFilters = () => {
         applyPreset,
         resetFilters,
         createPreset,
+        deletePreset,
         selectFireStation,
         getApiQuery
     };

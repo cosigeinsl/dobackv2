@@ -77,11 +77,12 @@ export const useFilteredData = <T = any>(options: UseFilteredDataOptions) => {
 };
 
 // Hook específico para datos del dashboard
-export const useFilteredDashboardData = () => {
+export const useFilteredDashboardData = (enabled = true) => {
     return useFilteredData({
         endpoint: '/api/kpis/summary',
         queryKey: 'dashboard-data',
-        refetchInterval: 60000, // Refetch cada minuto
+        enabled,
+        refetchInterval: enabled ? 60000 : undefined, // Refetch cada minuto solo si está habilitado
         onError: (error) => {
             logger.error('Error loading dashboard data:', error);
         }

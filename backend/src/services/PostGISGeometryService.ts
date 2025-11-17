@@ -1,9 +1,12 @@
 import { PrismaClient } from '@prisma/client';
-import { prisma } from '../lib/prisma';
+import { prisma as defaultPrisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
 export class PostGISGeometryService {
-    constructor(prisma: PrismaClient) {
+    private prisma: PrismaClient;
+
+    constructor(prisma?: PrismaClient) {
+        this.prisma = prisma ?? defaultPrisma;
     }
 
     /**
@@ -19,7 +22,7 @@ export class PostGISGeometryService {
 
             if (type === 'Circle' && center && radius) {
                 // Convertir círculo a polígono usando PostGIS
-                const result = await prisma.$queryRaw<Array<{ geom: string }>>`
+                const result = await this.prisma.$queryRaw<Array<{ geom: string }>>`
           SELECT ST_AsText(
             ST_Buffer(
               ST_Point(${center.lon}, ${center.lat})::GEOMETRY,
@@ -34,7 +37,7 @@ export class PostGISGeometryService {
 
             if (type === 'Polygon' && coordinates) {
                 // Convertir GeoJSON Polygon a PostGIS
-                const result = await prisma.$queryRaw<Array<{ geom: string }>>`
+                const result = await this.prisma.$queryRaw<Array<{ geom: string }>>`
           SELECT ST_AsText(ST_GeomFromGeoJSON(${JSON.stringify(geometry)})) as geom
         `;
 
@@ -58,7 +61,7 @@ export class PostGISGeometryService {
         organizationId: string
     ): Promise<boolean> {
         try {
-            const result = await prisma.$queryRaw<Array<{ is_inside: boolean }>>`
+            const result = await this.prisma.$queryRaw<Array<{ is_inside: boolean }>>`
         SELECT ST_Contains(
           z.geometry_postgis,
           ST_SetSRID(ST_Point(${pointLon}, ${pointLat}), 4326)
@@ -86,7 +89,7 @@ export class PostGISGeometryService {
         organizationId: string
     ): Promise<boolean> {
         try {
-            const result = await prisma.$queryRaw<Array<{ is_inside: boolean }>>`
+            const result = await this.prisma.$queryRaw<Array<{ is_inside: boolean }>>`
         SELECT ST_Contains(
           p.geometry_postgis,
           ST_SetSRID(ST_Point(${pointLon}, ${pointLat}), 4326)
@@ -113,7 +116,7 @@ export class PostGISGeometryService {
         organizationId: string
     ): Promise<Array<{ id: string; name: string; type: string }>> {
         try {
-            const result = await prisma.$queryRaw<Array<{ id: string; name: string; type: string }>>`
+            const result = await this.prisma.$queryRaw<Array<{ id: string; name: string; type: string }>>`
         SELECT 
           z.id,
           z.name,
@@ -143,7 +146,7 @@ export class PostGISGeometryService {
         organizationId: string
     ): Promise<Array<{ id: string; name: string; identifier: string }>> {
         try {
-            const result = await prisma.$queryRaw<Array<{ id: string; name: string; identifier: string }>>`
+            const result = await this.prisma.$queryRaw<Array<{ id: string; name: string; identifier: string }>>`
         SELECT 
           p.id,
           p.name,
@@ -174,7 +177,7 @@ export class PostGISGeometryService {
         lat2: number
     ): Promise<number> {
         try {
-            const result = await prisma.$queryRaw<Array<{ distance: number }>>`
+            const result = await this.prisma.$queryRaw<Array<{ distance: number }>>`
         SELECT ST_Distance(
           ST_Point(${lon1}, ${lat1})::GEOMETRY,
           ST_Point(${lon2}, ${lat2})::GEOMETRY
@@ -198,7 +201,7 @@ export class PostGISGeometryService {
         organizationId: string
     ): Promise<Array<{ id: string; name: string; type: string; distance: number }>> {
         try {
-            const result = await prisma.$queryRaw<Array<{ id: string; name: string; type: string; distance: number }>>`
+            const result = await this.prisma.$queryRaw<Array<{ id: string; name: string; type: string; distance: number }>>`
         SELECT 
           z.id,
           z.name,
@@ -234,7 +237,7 @@ export class PostGISGeometryService {
 
         try {
             // Migrar parques
-            const parks = await prisma.park.findMany({
+            const parks = await this.prisma.park.findMany({
                 where: { geometry_postgis: null },
                 select: { id: true, geometry: true }
             });
@@ -243,7 +246,7 @@ export class PostGISGeometryService {
                 try {
                     const postgisGeom = await this.convertJsonToPostGIS(park.geometry);
                     if (postgisGeom) {
-                        await prisma.park.update({
+                        await this.prisma.park.update({
                             where: { id: park.id },
                             data: { geometry_postgis: postgisGeom }
                         });
@@ -256,7 +259,7 @@ export class PostGISGeometryService {
             }
 
             // Migrar zonas
-            const zones = await prisma.zone.findMany({
+            const zones = await this.prisma.zone.findMany({
                 where: { geometry_postgis: null },
                 select: { id: true, geometry: true }
             });
@@ -265,7 +268,7 @@ export class PostGISGeometryService {
                 try {
                     const postgisGeom = await this.convertJsonToPostGIS(zone.geometry);
                     if (postgisGeom) {
-                        await prisma.zone.update({
+                        await this.prisma.zone.update({
                             where: { id: zone.id },
                             data: { geometry_postgis: postgisGeom }
                         });

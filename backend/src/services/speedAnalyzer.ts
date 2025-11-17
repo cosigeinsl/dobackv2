@@ -91,6 +91,64 @@ function distancia2(lat1: number, lon1: number, lat2: number, lon2: number): num
     return dlat * dlat + dlon * dlon;
 }
 
+interface SpeedLimitCacheEntry {
+    lat: number;
+    lon: number;
+    speedLimit: number;
+    roadType: string;
+    timestamp: number;
+}
+
+const SPEED_LIMIT_CACHE_MAX_DISTANCE2 = Math.pow(0.002, 2); // ≈200 m
+const SPEED_LIMIT_CACHE_MAX_AGE_MS = 120_000; // 2 minutos
+
+let lastSpeedLimitEntry: SpeedLimitCacheEntry | null = null;
+
+async function obtenerLimiteVelocidadOptimizado(
+    lat: number,
+    lon: number
+): Promise<SpeedLimitCacheEntry | null> {
+    const now = Date.now();
+
+    if (lastSpeedLimitEntry) {
+        const age = now - lastSpeedLimitEntry.timestamp;
+        const distanceSquared = distancia2(lat, lon, lastSpeedLimitEntry.lat, lastSpeedLimitEntry.lon);
+
+        if (age <= SPEED_LIMIT_CACHE_MAX_AGE_MS && distanceSquared <= SPEED_LIMIT_CACHE_MAX_DISTANCE2) {
+            logger.debug('Reutilizando límite TomTom cacheado', {
+                lat,
+                lon,
+                speedLimit: lastSpeedLimitEntry.speedLimit
+            });
+            return lastSpeedLimitEntry;
+        }
+    }
+
+    try {
+        const info = await tomtomSpeedLimitsService.obtenerLimiteVelocidad(lat, lon);
+        const entry: SpeedLimitCacheEntry = {
+            lat,
+            lon,
+            speedLimit: Number(info.speedLimit) || 0,
+            roadType: info.roadType || 'unknown',
+            timestamp: now
+        };
+        lastSpeedLimitEntry = entry;
+
+        logger.debug('Límite TomTom consultado', {
+            lat,
+            lon,
+            speedLimit: entry.speedLimit
+        });
+
+        return entry;
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.warn('Fallo obteniendo límite TomTom, usando fallback', { error: message });
+        return null;
+    }
+}
+
 // ============================================================================
 // ANÁLISIS DE VELOCIDADES
 // ============================================================================
@@ -173,15 +231,9 @@ export async function detectarExcesosSesion(
                 if (isFinite(calcKmh)) speed = calcKmh;
             }
         }
-        // Obtener límite real desde TomTom (con caché/circuit breaker) y aplicar fallback estático si 0
-        let limiteReal = 0;
-        try {
-            const limiteInfo = await tomtomSpeedLimitsService.obtenerLimiteVelocidad(gps.latitude, gps.longitude);
-            limiteReal = Number(limiteInfo.speedLimit) || 0;
-        } catch (e: any) {
-            logger.warn('Fallo obteniendo límite TomTom, usando 0', { error: e?.message });
-            limiteReal = 0;
-        }
+        // Obtener límite real usando caché local (evita saturar TomTom) y aplicar fallback estático si 0
+        const limiteInfo = await obtenerLimiteVelocidadOptimizado(gps.latitude, gps.longitude);
+        let limiteReal = limiteInfo?.speedLimit ?? 0;
         if (!limiteReal || limiteReal <= 0) {
             const tipo = detectarTipoVia(speed);
             // No tenemos detección de parque aquí; asumir fuera de parque para no falsear a 20 km/h

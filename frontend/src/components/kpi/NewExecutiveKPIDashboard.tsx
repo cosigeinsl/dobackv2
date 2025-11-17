@@ -357,7 +357,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                             { title: 'Tiempo Fuera Parque', value: '00:00', subtitle: 'Tiempo en servicio externo' },
                             { title: 'Tiempo en Taller', value: '00:00', subtitle: 'Tiempo en mantenimiento' },
                             { title: 'Tiempo Clave 2', value: '00:00', subtitle: 'Emergencias con rotativo' },
-                            { title: 'Tiempo Clave 5', value: '00:00', subtitle: 'Servicios sin rotativo' },
+                            { title: 'Tiempo Clave 5 (Fuera Parque sin Rotativo)', value: '00:00', subtitle: 'Fuera de parque con rotativo apagado' },
                             { title: 'Total Incidencias', value: '0', subtitle: 'Total de incidencias registradas' },
                             { title: 'Incidencias Graves', value: '0', subtitle: 'Incidencias de alta severidad' },
                             { title: 'Incidencias Moderadas', value: '0', subtitle: 'Incidencias de severidad media' },
@@ -557,10 +557,10 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                             description: 'Emergencias con rotativo encendido. Situaciones prioritarias que requieren respuesta inmediata con senalizacion activa.'
                         },
                         {
-                            title: 'Servicios sin Rotativo (Clave 5)',
+                            title: 'Fuera de Parque sin Rotativo (Clave 5)',
                             value: getStateDuration(5),
                             category: 'info',
-                            description: 'Servicios programados sin rotativo. Incluye inspecciones, traslados programados y actividades no urgentes.'
+                            description: 'Vehículo fuera del parque con rotativo apagado. Incluye servicios, traslados y patrullas sin señalización de emergencia.'
                         },
                         {
                             title: 'Total Incidencias de Estabilidad',
@@ -610,7 +610,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                     'Clave 2 - Emergencia con Rotativo: Respuesta prioritaria con senalizacion activa',
                                     'Clave 3 - En Siniestro: Intervencion con vehículo parado y rotativo activo',
                                     'Clave 0 - Taller: Mantenimiento preventivo o correctivo, no disponible',
-                                    'Clave 5 - Regreso al Parque: Servicios o traslados sin rotativo'
+                                    'Clave 5 - Fuera de Parque sin Rotativo: Servicios o traslados sin señalización activa fuera de base'
                                 ]
                             },
                             {
@@ -939,11 +939,11 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                 subtitle="En siniestro (parado >1min)"
                             />
                             <KPICard
-                                title="Clave 5 (Regreso al Parque)"
+                                title="Clave 5 (Fuera Parque sin Rotativo)"
                                 value={getStateDuration(5)}
                                 icon={<ClockIcon className="h-5 w-5" />}
                                 colorClass="text-orange-600"
-                                subtitle="Regreso sin rotativo"
+                                subtitle="Fuera del parque con rotativo apagado"
                             />
                             <KPICard
                                 title="Tiempo Fuera Parque"

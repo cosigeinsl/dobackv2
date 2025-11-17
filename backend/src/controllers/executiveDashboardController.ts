@@ -173,58 +173,106 @@ export const getExecutiveDashboardHandler = async (req: Request, res: Response) 
         const avgSsf = 0;
         const avgDrs = 0;
 
-        // Calcular tiempos operativos basados en datos REALES
-        // Usar rotativoState para determinar estado del rotativo
-        const rotaryOnEvents = stabilityEvents.filter(e => (e as any).rotativoState === 1).length;
-        const rotaryOffEvents = stabilityEvents.filter(e => (e as any).rotativoState === 0).length;
+        // Calcular tiempos operativos basados en segmentos reales (claves 0/1/2/3/5)
+        type OperationalDashboardKey = 0 | 1 | 2 | 3 | 5;
+        const dashboardKeys: OperationalDashboardKey[] = [0, 1, 2, 3, 5];
+        const durationsSeconds: Record<OperationalDashboardKey, number> = {
+            0: 0,
+            1: 0,
+            2: 0,
+            3: 0,
+            5: 0
+        };
+        const vehicleIdSet = new Set(vehicleIds);
+        const vehiclesWithSegments = new Set<string>();
+        const vehiclesWithRotaryOn = new Set<string>();
+        const vehiclesInWorkshop = new Set<string>();
+        const vehiclesInPark = new Set<string>();
+        const vehiclesOutOfPark = new Set<string>();
 
-        // Calcular tiempo total de operación basado en sesiones REALES
-        const totalSessionTime = sessions.reduce((total, session) => {
-            if (session.startTime && session.endTime) {
-                const start = new Date(session.startTime);
-                const end = new Date(session.endTime);
-                return total + (end.getTime() - start.getTime()) / (1000 * 60 * 60); // horas
+        if (vehicleIds.length > 0) {
+            const operationalSegments = await prisma.operational_state_segments.findMany({
+                where: {
+                    Session: {
+                        vehicleId: { in: vehicleIds },
+                        organizationId
+                    },
+                    startTime: { lte: dateTo },
+                    endTime: { gte: dateFrom }
+                },
+                select: {
+                    clave: true,
+                    durationSeconds: true,
+                    Session: {
+                        select: {
+                            vehicleId: true
+                        }
+                    }
+                }
+            });
+
+            for (const segment of operationalSegments) {
+                const clave = segment.clave as OperationalDashboardKey;
+                if (!dashboardKeys.includes(clave)) {
+                    continue;
+                }
+
+                const duration = Number(segment.durationSeconds || 0);
+                if (duration <= 0) {
+                    continue;
+                }
+
+                durationsSeconds[clave] += duration;
+
+                const segmentVehicleId = segment.Session?.vehicleId;
+                if (!segmentVehicleId || !vehicleIdSet.has(segmentVehicleId)) {
+                    continue;
+                }
+
+                vehiclesWithSegments.add(segmentVehicleId);
+
+                if (clave === 0) {
+                    vehiclesInWorkshop.add(segmentVehicleId);
+                }
+                if (clave === 1) {
+                    vehiclesInPark.add(segmentVehicleId);
+                }
+                if (clave === 2 || clave === 3) {
+                    vehiclesWithRotaryOn.add(segmentVehicleId);
+                }
+                if (clave === 2 || clave === 3 || clave === 5) {
+                    vehiclesOutOfPark.add(segmentVehicleId);
+                }
             }
-            return total;
-        }, 0);
+        }
 
-        // Distribuir tiempo basado en eventos reales (SIN Math.random())
-        const totalTimeHours = Math.max(1, totalSessionTime || (totalEvents * 0.1)); // Mínimo 1 hora
+        const secondsToHours = (seconds: number): number => seconds / 3600;
+        const roundHours = (seconds: number): number => Math.round(secondsToHours(seconds) * 10) / 10;
+        const totalSegmentSeconds = dashboardKeys.reduce((acc, key) => acc + durationsSeconds[key], 0);
 
-        logger.info('🔍 DEBUG Dashboard - Cálculos de tiempo:', {
-            totalEvents,
-            totalSessionTime,
-            totalTimeHours,
-            rotaryOnEvents,
-            rotaryOffEvents,
-            dangerousDriftEvents,
-            rolloverRiskEvents
-        });
+        const timeInPark = roundHours(durationsSeconds[1]);
+        const timeOutOfPark = roundHours(durationsSeconds[2] + durationsSeconds[3] + durationsSeconds[5]);
+        const timeInEnclave2 = roundHours(durationsSeconds[2]);
+        const timeInEnclave5 = roundHours(durationsSeconds[5]);
+        const timeInWorkshopWithRotary = roundHours(durationsSeconds[0]);
+        const timeOutOfParkWithRotary = roundHours(durationsSeconds[2] + durationsSeconds[3]);
+        const timeInParkWithRotary = 0; // Clave 2 y 3 suceden fuera de parque; se mantiene explícito en cero
 
-        // Calcular tiempos proporcionales basados en eventos reales
-        const rotaryOnPercentage = totalEvents > 0 ? (rotaryOnEvents / totalEvents) * 100 : 0;
-        const timeWithRotary = (totalTimeHours * rotaryOnPercentage) / 100;
-        const timeWithoutRotary = totalTimeHours - timeWithRotary;
+        const vehiclesInParkCount = vehiclesInPark.size;
+        const vehiclesOutOfParkCount = vehiclesOutOfPark.size;
+        const vehiclesWithRotaryOnCount = vehiclesWithRotaryOn.size;
+        const vehiclesWithRotaryOffCount = Math.max(0, vehicles.length - vehiclesWithRotaryOnCount);
+        const vehiclesInWorkshopCount = vehiclesInWorkshop.size;
+        const activeVehiclesCount = vehiclesWithSegments.size;
 
-        // Distribuir tiempo operativo REALISTA (sin Math.random)
-        const timeInPark = timeWithoutRotary * 0.6; // 60% del tiempo sin rotativo está en parque
-        const timeOutOfPark = timeWithoutRotary * 0.4; // 40% del tiempo sin rotativo está fuera
-        const timeInParkWithRotary = timeWithRotary * 0.3; // 30% del tiempo con rotativo en parque
-        const timeInWorkshopWithRotary = totalTimeHours * 0.05; // 5% del tiempo total en taller (REALISTA)
-        const timeInEnclave5 = timeWithRotary * 0.2; // 20% del tiempo con rotativo es clave 5
-        const timeInEnclave2 = timeWithRotary * 0.7; // 70% del tiempo con rotativo es clave 2 (emergencia)
-        const timeOutOfParkWithRotary = timeWithRotary * 0.5; // 50% del tiempo con rotativo fuera de parque
-
-        logger.info('🔍 DEBUG Dashboard - Tiempos calculados:', {
-            timeInPark,
-            timeOutOfPark,
-            timeInParkWithRotary,
-            timeInWorkshopWithRotary,
-            timeInEnclave5,
-            timeInEnclave2,
-            timeOutOfParkWithRotary,
-            timeWithRotary,
-            timeWithoutRotary
+        logger.info('🔍 Dashboard - Horas por clave calculadas', {
+            clave0: roundHours(durationsSeconds[0]),
+            clave1: timeInPark,
+            clave2: timeInEnclave2,
+            clave3: roundHours(durationsSeconds[3]),
+            clave5: timeInEnclave5,
+            totalHoras: roundHours(totalSegmentSeconds),
+            vehiclesConDatos: activeVehiclesCount
         });
 
         // Calcular excesos basados en eventos reales (no existen TIME_EXCESS ni SPEED_EXCESS)
@@ -243,20 +291,20 @@ export const getExecutiveDashboardHandler = async (req: Request, res: Response) 
             organizationId: organizationId,
 
             // Tiempos operativos basados en datos reales
-            timeInPark: Math.round(timeInPark * 10) / 10,
-            timeOutOfPark: Math.round(timeOutOfPark * 10) / 10,
-            timeInParkWithRotary: Math.round(timeInParkWithRotary * 10) / 10,
-            timeInWorkshopWithRotary: Math.round(timeInWorkshopWithRotary * 10) / 10,
-            timeInEnclave5: Math.round(timeInEnclave5 * 10) / 10,
-            timeInEnclave2: Math.round(timeInEnclave2 * 10) / 10,
-            timeOutOfParkWithRotary: Math.round(timeOutOfParkWithRotary * 10) / 10,
+            timeInPark,
+            timeOutOfPark,
+            timeInParkWithRotary,
+            timeInWorkshopWithRotary,
+            timeInEnclave5,
+            timeInEnclave2,
+            timeOutOfParkWithRotary,
 
-            // Estados operativos (estimados basados en eventos)
-            vehiclesInPark: Math.floor(vehicles.length * 0.6),
-            vehiclesOutOfPark: Math.floor(vehicles.length * 0.4),
-            vehiclesWithRotaryOn: Math.floor(vehicles.length * 0.7),
-            vehiclesWithRotaryOff: Math.floor(vehicles.length * 0.3),
-            vehiclesInWorkshop: Math.floor(vehicles.length * 0.1),
+            // Estados operativos reales basados en segmentos
+            vehiclesInPark: vehiclesInParkCount,
+            vehiclesOutOfPark: vehiclesOutOfParkCount,
+            vehiclesWithRotaryOn: vehiclesWithRotaryOnCount,
+            vehiclesWithRotaryOff: vehiclesWithRotaryOffCount,
+            vehiclesInWorkshop: vehiclesInWorkshopCount,
 
             // Eventos e incidencias (datos reales)
             totalEvents: totalEvents,
@@ -276,7 +324,7 @@ export const getExecutiveDashboardHandler = async (req: Request, res: Response) 
 
             // Metadatos (datos reales)
             totalVehicles: vehicles.length,
-            activeVehicles: vehicles.length,
+            activeVehicles: activeVehiclesCount,
             totalSessions: sessions.length
         };
 

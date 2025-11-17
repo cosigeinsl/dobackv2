@@ -6,11 +6,11 @@
  * - POST /api/admin/delete-all-data - Eliminar TODOS los datos de la organización
  */
 
-import { Router, Request, Response } from 'express';
+import { Request, Response, Router } from 'express';
 import { prisma } from '../lib/prisma';
-import { createLogger } from '../utils/logger';
 import { authenticate } from '../middleware/auth';
 import { kpiCacheService } from '../services/KPICacheService';
+import { createLogger } from '../utils/logger';
 
 const router = Router();
 const logger = createLogger('AdminAPI');
@@ -25,18 +25,18 @@ router.post('/delete-all-data', authenticate, async (req: Request, res: Response
         // Verificar que el usuario es ADMIN o MANAGER
         if (req.user?.role !== 'ADMIN' && req.user?.role !== 'MANAGER') {
             logger.warn(`⚠️ Intento de borrado total por usuario no autorizado: ${req.user?.id} (rol: ${req.user?.role})`);
-            return res.status(403).json({ 
+            return res.status(403).json({
                 success: false,
-                error: 'Solo usuarios ADMIN o MANAGER pueden ejecutar esta acción' 
+                error: 'Solo usuarios ADMIN o MANAGER pueden ejecutar esta acción'
             });
         }
 
         const { confirmacion } = req.body;
-        
+
         if (confirmacion !== 'ELIMINAR_TODO') {
-            return res.status(400).json({ 
+            return res.status(400).json({
                 success: false,
-                error: 'Confirmación incorrecta. Debe enviar: confirmacion: "ELIMINAR_TODO"' 
+                error: 'Confirmación incorrecta. Debe enviar: confirmacion: "ELIMINAR_TODO"'
             });
         }
 
@@ -67,8 +67,8 @@ router.post('/delete-all-data', authenticate, async (req: Request, res: Response
 
             // 1. Eliminar segmentos operacionales (dependen de Session)
             const seg = await tx.operational_state_segments.deleteMany({
-                where: { 
-                    Session: { organizationId: orgId } 
+                where: {
+                    Session: { organizationId: orgId }
                 }
             });
             deletedCounts.segments = seg.count;
@@ -76,8 +76,8 @@ router.post('/delete-all-data', authenticate, async (req: Request, res: Response
             // 2. Eliminar OperationalKeys (tabla vieja, por si acaso)
             try {
                 const opKeys = await tx.operationalKey.deleteMany({
-                    where: { 
-                        Session: { organizationId: orgId } 
+                    where: {
+                        Session: { organizationId: orgId }
                     }
                 });
                 deletedCounts.operationalKeys = opKeys.count;
@@ -87,40 +87,40 @@ router.post('/delete-all-data', authenticate, async (req: Request, res: Response
 
             // 3. Eliminar eventos de estabilidad (dependen de Session)
             const evt = await tx.stability_events.deleteMany({
-                where: { 
-                    Session: { organizationId: orgId } 
+                where: {
+                    Session: { organizationId: orgId }
                 }
             });
             deletedCounts.events = evt.count;
 
             // 4. Eliminar mediciones GPS (dependen de Session)
             const gps = await tx.gpsMeasurement.deleteMany({
-                where: { 
-                    Session: { organizationId: orgId } 
+                where: {
+                    Session: { organizationId: orgId }
                 }
             });
             deletedCounts.gps = gps.count;
 
             // 5. Eliminar mediciones CAN (dependen de Session)
             const can = await tx.canMeasurement.deleteMany({
-                where: { 
-                    Session: { organizationId: orgId } 
+                where: {
+                    Session: { organizationId: orgId }
                 }
             });
             deletedCounts.can = can.count;
 
             // 6. Eliminar mediciones Rotativo (dependen de Session)
             const rot = await tx.rotativoMeasurement.deleteMany({
-                where: { 
-                    Session: { organizationId: orgId } 
+                where: {
+                    Session: { organizationId: orgId }
                 }
             });
             deletedCounts.rotativo = rot.count;
 
             // 7. Eliminar mediciones de Estabilidad (dependen de Session)
             const stb = await tx.stabilityMeasurement.deleteMany({
-                where: { 
-                    Session: { organizationId: orgId } 
+                where: {
+                    Session: { organizationId: orgId }
                 }
             });
             deletedCounts.estabilidad = stb.count;
@@ -132,7 +132,7 @@ router.post('/delete-all-data', authenticate, async (req: Request, res: Response
             deletedCounts.sessions = ses.count;
 
             logger.warn(`✅ Borrado completado exitosamente:`, deletedCounts);
-        });
+        }, { timeout: 60000 });
 
         // Invalidar TODA la caché de KPIs
         try {
@@ -153,10 +153,10 @@ router.post('/delete-all-data', authenticate, async (req: Request, res: Response
             error: error.message,
             stack: error.stack
         });
-        res.status(500).json({ 
+        res.status(500).json({
             success: false,
             error: 'Error al eliminar datos',
-            details: error.message 
+            details: error.message
         });
     }
 });

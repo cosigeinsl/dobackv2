@@ -7,7 +7,7 @@ import { logger } from '../utils/logger';
 import { useGlobalFilters } from './useGlobalFilters';
 
 export const useKPIs = () => {
-    const { filters, filterVersion, updateTrigger } = useGlobalFilters();
+    const { filters, filterVersion, updateTrigger, vehicles } = useGlobalFilters();
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -32,11 +32,56 @@ export const useKPIs = () => {
         filters.severity
     ]);
 
+    // Resolver identificadores visibles a GUIDs reales de vehículo
+    const resolvedVehicleIds = useMemo(() => {
+        if (!filters.vehicles || filters.vehicles.length === 0) {
+            return [];
+        }
+
+        const vehicleEntries = vehicles || [];
+
+        return filters.vehicles
+            .map((selectedId) => {
+                // Si ya es un GUID (UUID v4), usarlo directamente
+                if (/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(selectedId)) {
+                    return selectedId;
+                }
+
+                const match = vehicleEntries.find((vehicle: any) => {
+                    return (
+                        vehicle.id === selectedId ||
+                        vehicle.identifier === selectedId ||
+                        vehicle.dobackId === selectedId ||
+                        vehicle.name === selectedId
+                    );
+                });
+
+                if (!match) {
+                    logger.warn('⚠️ Vehículo filtrado no encontrado en lista cargada', { selectedId });
+                    return null;
+                }
+
+                return match.id;
+            })
+            .filter((id): id is string => Boolean(id));
+    }, [filters.vehicles, vehicles]);
+
     /**
      * Carga todos los KPIs basándose en los filtros globales
      */
     const loadKPIs = useCallback(async () => {
         try {
+            const hasVehicleFilter = Boolean(filters.vehicles && filters.vehicles.length > 0);
+            const awaitingVehicleResolution = hasVehicleFilter && resolvedVehicleIds.length === 0;
+
+            if (awaitingVehicleResolution) {
+                logger.info('⏳ KPIs en espera: resolviendo GUIDs de vehículos antes de consultar', {
+                    requestedVehicles: filters.vehicles
+                });
+                setLoading(true);
+                return;
+            }
+
             setLoading(true);
             setError(null);
 
@@ -44,12 +89,10 @@ export const useKPIs = () => {
             const apiFilters = {
                 from: filters.dateRange?.start || undefined,
                 to: filters.dateRange?.end || undefined,
-                vehicleIds: filters.vehicles && filters.vehicles.length > 0
-                    ? filters.vehicles
-                    : undefined
+                vehicleIds: resolvedVehicleIds.length > 0 ? resolvedVehicleIds : undefined
             };
 
-            logger.info('Cargando KPIs con filtros', { apiFilters });
+            logger.info('Cargando KPIs con filtros', { apiFilters, rawVehicleFilter: filters.vehicles });
 
             // Cargar resumen completo (permitir uso de caché del backend para evitar timeouts)
             const summary = await kpiService.getCompleteSummary(apiFilters);
@@ -64,7 +107,7 @@ export const useKPIs = () => {
             setLoading(false);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [filtersKey]);
+    }, [filtersKey, resolvedVehicleIds]);
 
     /**
      * Recarga los KPIs
@@ -75,12 +118,11 @@ export const useKPIs = () => {
 
     /**
      * Carga inicial y cuando cambian los filtros
-     * Usa updateTrigger como dependencia para garantizar ejecución
+     * Usa updateTrigger y cambios en loadKPIs (p.ej. resolvedVehicleIds)
      */
     useEffect(() => {
         loadKPIs();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [updateTrigger]);
+    }, [loadKPIs, updateTrigger]);
 
     /**
      * Obtener estado específico por clave
