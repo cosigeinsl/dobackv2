@@ -1005,7 +1005,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
                     {/* Frecuencia mínima */}
                     <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                        <label className="block text-sm font-medium text-slate-700 mb-2">
                             Frec. Mín: {minFrequency}
                         </label>
                         <input
@@ -1014,13 +1014,13 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                             max="20"
                             value={minFrequency}
                             onChange={(e) => setMinFrequency(parseInt(e.target.value))}
-                            className="w-full h-1"
+                            className="w-full h-2"
                         />
                     </div>
 
                     {/* Radio de cluster */}
                     <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                        <label className="block text-sm font-medium text-slate-700 mb-2">
                             Radio: {clusterRadius}m
                         </label>
                         <input
@@ -1030,25 +1030,25 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                             step="5"
                             value={clusterRadius}
                             onChange={(e) => setClusterRadius(parseInt(e.target.value))}
-                            className="w-full h-1"
+                            className="w-full h-2"
                         />
                     </div>
 
                     {/* Modo eventos individuales */}
                     <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                        <label className="block text-sm font-medium text-slate-700 mb-2">
                             Modo
                         </label>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-2">
                             <button
                                 onClick={() => setIndividualMode(false)}
-                                className={`px-2 py-0.5 rounded text-xs font-medium flex-1 ${!individualMode ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-600'}`}
+                                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex-1 ${!individualMode ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-600'}`}
                             >
                                 Clusters
                             </button>
                             <button
                                 onClick={() => setIndividualMode(true)}
-                                className={`px-2 py-0.5 rounded text-xs font-medium flex-1 ${individualMode ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-600'}`}
+                                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex-1 ${individualMode ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-600'}`}
                             >
                                 Individuales
                             </button>
