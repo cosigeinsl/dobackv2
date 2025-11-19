@@ -969,13 +969,56 @@ export async function convertSegmentsToOperationalKeys(sessionId: string): Promi
         // Crear OperationalKeys a partir de los segmentos
         let created = 0;
         for (const segment of segments) {
-            // Buscar coordenadas inicio/fin del segmento
-            const startGps = gpsData.find(g =>
-                Math.abs(g.timestamp.getTime() - segment.startTime.getTime()) < 10000 // 10 seg tolerancia
+            // ✅ CORRELACIÓN AMPLIADA: Buscar GPS con tolerancia progresiva
+            // 1. Primero buscar GPS exacto (±10 seg)
+            // 2. Si no hay, buscar GPS cercano (±1 min)
+            // 3. Si no hay, buscar GPS más lejano (±5 min)
+            let startGps = gpsData.find(g =>
+                Math.abs(g.timestamp.getTime() - segment.startTime.getTime()) < 10000 // 10 seg
             );
-            const endGps = gpsData.find(g =>
-                Math.abs(g.timestamp.getTime() - segment.endTime.getTime()) < 10000
+            
+            if (!startGps) {
+                startGps = gpsData.find(g =>
+                    Math.abs(g.timestamp.getTime() - segment.startTime.getTime()) < 60000 // 1 min
+                );
+            }
+            
+            if (!startGps) {
+                startGps = gpsData.find(g =>
+                    Math.abs(g.timestamp.getTime() - segment.startTime.getTime()) < 300000 // 5 min
+                );
+            }
+
+            let endGps = gpsData.find(g =>
+                Math.abs(g.timestamp.getTime() - segment.endTime.getTime()) < 10000 // 10 seg
             );
+            
+            if (!endGps) {
+                endGps = gpsData.find(g =>
+                    Math.abs(g.timestamp.getTime() - segment.endTime.getTime()) < 60000 // 1 min
+                );
+            }
+            
+            if (!endGps) {
+                endGps = gpsData.find(g =>
+                    Math.abs(g.timestamp.getTime() - segment.endTime.getTime()) < 300000 // 5 min
+                );
+            }
+
+            // ✅ MEJORA: Buscar GPS dentro del segmento si no hay en inicio/fin
+            if (!startGps || !endGps) {
+                const gpsEnSegmento = gpsData.find(g => {
+                    const gpsTime = g.timestamp.getTime();
+                    const segStart = segment.startTime.getTime();
+                    const segEnd = segment.endTime.getTime();
+                    return gpsTime >= segStart && gpsTime <= segEnd;
+                });
+                
+                if (gpsEnSegmento) {
+                    if (!startGps) startGps = gpsEnSegmento;
+                    if (!endGps) endGps = gpsEnSegmento;
+                }
+            }
 
             // Detectar geocerca en punto de inicio (si hay coordenadas)
             let geofenceId: string | null = null;

@@ -48,6 +48,44 @@ export interface ExcesoVelocidad {
     sessionId: string;
 }
 
+/**
+ * Episodio de exceso de velocidad: agrupa violaciones continuas
+ */
+export interface EpisodioExceso {
+    // Identificación
+    id: string; // Generado automáticamente
+    vehicleId: string;
+    sessionId: string;
+    
+    // Tiempo del episodio
+    startTime: Date;
+    endTime: Date;
+    durationSeconds: number; // Duración en segundos
+    
+    // Ubicación (del punto con máximo exceso)
+    lat: number;
+    lon: number;
+    
+    // Métricas del episodio
+    maxExcess: number; // Máximo exceso en km/h
+    maxSpeed: number; // Velocidad máxima durante el episodio
+    avgExcess: number; // Exceso promedio
+    avgSpeed: number; // Velocidad promedio
+    speedLimit: number; // Límite de velocidad (del punto con máximo exceso)
+    
+    // Clasificación
+    severidad: 'GRAVE' | 'MODERADA' | 'LEVE'; // Basada en el máximo exceso
+    violationType: 'grave' | 'moderado' | 'leve'; // Para compatibilidad con frontend
+    
+    // Estado del vehículo
+    rotativoOn: boolean; // Estado del rotativo (mayoría del episodio)
+    tipoVia: TipoVia;
+    
+    // Estadísticas
+    totalViolations: number; // Número de puntos GPS que excedieron el límite
+    distanceKm: number; // Distancia recorrida durante el episodio (aproximada)
+}
+
 // ============================================================================
 // DETECCIÓN DE TIPO DE VÍA
 // ============================================================================
@@ -89,6 +127,19 @@ function distancia2(lat1: number, lon1: number, lat2: number, lon2: number): num
     const dlat = lat1 - lat2;
     const dlon = lon1 - lon2;
     return dlat * dlat + dlon * dlon;
+}
+
+// Distancia Haversine en km
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const R = 6371; // km
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
 }
 
 interface SpeedLimitCacheEntry {
@@ -197,16 +248,6 @@ export async function detectarExcesosSesion(
 
     // Precomputar velocidades si faltan usando Haversine entre puntos consecutivos
     const toRad = (deg: number) => (deg * Math.PI) / 180;
-    const haversineKm = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
-        const R = 6371; // km
-        const dLat = toRad(lat2 - lat1);
-        const dLon = toRad(lon2 - lon1);
-        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-            Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        return R * c;
-    };
 
     for (let i = 0; i < session.GpsMeasurement.length; i++) {
         const gps = session.GpsMeasurement[i];
@@ -292,6 +333,155 @@ export async function detectarExcesosSesion(
     return excesos;
 }
 
+// ============================================================================
+// AGRUPACIÓN POR EPISODIOS
+// ============================================================================
+
+/**
+ * Agrupa excesos de velocidad en episodios continuos
+ * Un episodio es un conjunto de excesos sin pausa > 30 segundos
+ */
+export function agruparPorEpisodios(excesos: ExcesoVelocidad[]): EpisodioExceso[] {
+    if (excesos.length === 0) {
+        logger.debug('agruparPorEpisodios: No hay excesos para agrupar');
+        return [];
+    }
+
+    const EPISODIO_PAUSA_MS = 30000; // 30 segundos sin exceso = nuevo episodio
+    const episodios: EpisodioExceso[] = [];
+    
+    logger.debug(`agruparPorEpisodios: Agrupando ${excesos.length} excesos en episodios...`);
+    
+    // Ordenar excesos por timestamp
+    const excesosOrdenados = [...excesos].sort((a, b) => 
+        a.timestamp.getTime() - b.timestamp.getTime()
+    );
+    
+    logger.debug(`agruparPorEpisodios: Excesos ordenados, primer timestamp: ${excesosOrdenados[0]?.timestamp}, último: ${excesosOrdenados[excesosOrdenados.length - 1]?.timestamp}`);
+
+    let episodioActual: ExcesoVelocidad[] = [];
+    let episodioIndex = 0;
+
+    for (let i = 0; i < excesosOrdenados.length; i++) {
+        const exceso = excesosOrdenados[i];
+        const prevExceso = i > 0 ? excesosOrdenados[i - 1] : null;
+
+        // Si es el primer exceso o hay pausa > 30s, iniciar nuevo episodio
+        if (!prevExceso || 
+            (exceso.timestamp.getTime() - prevExceso.timestamp.getTime()) > EPISODIO_PAUSA_MS) {
+            
+            // Guardar episodio anterior si existe
+            if (episodioActual.length > 0) {
+                episodios.push(crearEpisodio(episodioActual, episodioIndex++));
+            }
+            
+            // Iniciar nuevo episodio
+            episodioActual = [exceso];
+        } else {
+            // Continuar episodio actual
+            episodioActual.push(exceso);
+        }
+    }
+
+    // Guardar último episodio
+    if (episodioActual.length > 0) {
+        episodios.push(crearEpisodio(episodioActual, episodioIndex));
+    }
+
+    logger.info(`agruparPorEpisodios: Agrupación completada. ${excesos.length} excesos → ${episodios.length} episodios (reducción del ${Math.round((1 - episodios.length / excesos.length) * 100)}%)`);
+    
+    return episodios;
+}
+
+/**
+ * Crea un episodio a partir de un array de excesos
+ */
+function crearEpisodio(excesos: ExcesoVelocidad[], index: number): EpisodioExceso {
+    if (excesos.length === 0) {
+        throw new Error('No se puede crear un episodio sin excesos');
+    }
+
+    // Ordenar por timestamp
+    const ordenados = [...excesos].sort((a, b) => 
+        a.timestamp.getTime() - b.timestamp.getTime()
+    );
+
+    const startTime = ordenados[0].timestamp;
+    const endTime = ordenados[ordenados.length - 1].timestamp;
+    const durationSeconds = Math.round((endTime.getTime() - startTime.getTime()) / 1000);
+
+    // Encontrar el exceso máximo
+    const maxExceso = ordenados.reduce((max, e) => e.exceso > max.exceso ? e : max, ordenados[0]);
+    
+    // Calcular promedios
+    const avgExcess = ordenados.reduce((sum, e) => sum + e.exceso, 0) / ordenados.length;
+    const avgSpeed = ordenados.reduce((sum, e) => sum + e.velocidad, 0) / ordenados.length;
+    const maxSpeed = Math.max(...ordenados.map(e => e.velocidad));
+
+    // Calcular distancia aproximada (suma de distancias entre puntos consecutivos)
+    let distanceKm = 0;
+    for (let i = 1; i < ordenados.length; i++) {
+        const prev = ordenados[i - 1];
+        const curr = ordenados[i];
+        distanceKm += haversineKm(prev.lat, prev.lon, curr.lat, curr.lon);
+    }
+
+    // Determinar estado del rotativo (mayoría del episodio)
+    const rotativoOnCount = ordenados.filter(e => e.rotativoOn).length;
+    const rotativoOn = rotativoOnCount > ordenados.length / 2;
+
+    // Severidad basada en el máximo exceso
+    let severidad: 'GRAVE' | 'MODERADA' | 'LEVE';
+    let violationType: 'grave' | 'moderado' | 'leve';
+    if (maxExceso.exceso > 20) {
+        severidad = 'GRAVE';
+        violationType = 'grave';
+    } else if (maxExceso.exceso > 10) {
+        severidad = 'MODERADA';
+        violationType = 'moderado';
+    } else {
+        severidad = 'LEVE';
+        violationType = 'leve';
+    }
+
+    // Generar ID único
+    const id = `${maxExceso.vehicleId}-${maxExceso.sessionId}-${startTime.getTime()}-${index}`;
+
+    return {
+        id,
+        vehicleId: maxExceso.vehicleId,
+        sessionId: maxExceso.sessionId,
+        startTime,
+        endTime,
+        durationSeconds,
+        lat: maxExceso.lat,
+        lon: maxExceso.lon,
+        maxExcess: Math.round(maxExceso.exceso * 10) / 10,
+        maxSpeed: Math.round(maxSpeed * 10) / 10,
+        avgExcess: Math.round(avgExcess * 10) / 10,
+        avgSpeed: Math.round(avgSpeed * 10) / 10,
+        speedLimit: maxExceso.limite,
+        severidad,
+        violationType,
+        rotativoOn,
+        tipoVia: maxExceso.tipoVia,
+        totalViolations: ordenados.length,
+        distanceKm: Math.round(distanceKm * 100) / 100
+    };
+}
+
+/**
+ * Detectar excesos y agruparlos por episodios
+ */
+export async function detectarEpisodiosSesion(
+    sessionId: string,
+    from?: Date | string,
+    to?: Date | string
+): Promise<EpisodioExceso[]> {
+    const excesos = await detectarExcesosSesion(sessionId, from, to);
+    return agruparPorEpisodios(excesos);
+}
+
 /**
  * Analizar velocidades de múltiples sesiones
  */
@@ -355,7 +545,9 @@ export async function analizarVelocidades(sessionIds: string[], from?: Date | st
 
 export const speedAnalyzer = {
     detectarExcesosSesion,  // ✅ Coma verificada
-    analizarVelocidades,   // ✅ Coma verificada
+    detectarEpisodiosSesion, // Nueva función para episodios
+    agruparPorEpisodios,     // Función de agrupación
+    analizarVelocidades,     // ✅ Coma verificada
     LIMITES_CAMIONES,
     TOLERANCIA_EMERGENCIA
 };

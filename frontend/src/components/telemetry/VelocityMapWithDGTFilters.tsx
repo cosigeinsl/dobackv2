@@ -185,9 +185,9 @@ const VelocityMapWithDGTFilters: React.FC<VelocityMapWithDGTFiltersProps> = ({
                                         <button
                                             key={filter}
                                             onClick={() => setRotativoFilter(filter)}
-                                            className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors flex-1 ${rotativoFilter === filter
+                                            className={`px-3 py-1 rounded-lg text-sm font-medium flex-1 ${rotativoFilter === filter
                                                 ? 'bg-blue-500 text-white'
-                                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                                : 'bg-slate-100 text-slate-600'
                                                 }`}
                                         >
                                             {filter === 'all' ? 'Todos' : filter === 'on' ? 'ON' : 'OFF'}
@@ -206,9 +206,9 @@ const VelocityMapWithDGTFilters: React.FC<VelocityMapWithDGTFiltersProps> = ({
                                         <button
                                             key={filter}
                                             onClick={() => setParkFilter(filter)}
-                                            className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors flex-1 ${parkFilter === filter
+                                            className={`px-3 py-1 rounded-lg text-sm font-medium flex-1 ${parkFilter === filter
                                                 ? 'bg-blue-500 text-white'
-                                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                                : 'bg-slate-100 text-slate-600'
                                                 }`}
                                         >
                                             {filter === 'all' ? 'Todos' : filter === 'in' ? 'En Parque' : 'Fuera'}
@@ -229,7 +229,7 @@ const VelocityMapWithDGTFilters: React.FC<VelocityMapWithDGTFiltersProps> = ({
                                             onClick={() => setViolationFilter(filter)}
                                             className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors flex-1 ${violationFilter === filter
                                                 ? 'bg-blue-500 text-white'
-                                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                                : 'bg-slate-100 text-slate-600'
                                                 }`}
                                         >
                                             {filter === 'all' ? 'Todos' : filter.charAt(0).toUpperCase() + filter.slice(1)}

@@ -1,0 +1,3088 @@
+{
+  "summary": {
+    "totalChecked": 140,
+    "totalDistanceKm": 2425.1825969027823,
+    "totalValidPoints": 135740,
+    "totalDiscardedPoints": 28900,
+    "sessionsChecked": [
+      "543f5b1b-6ff2-48bf-876b-aeeb42fb45c4",
+      "6228792f-d92b-48c3-906e-40027c641eae",
+      "3eebe9ec-11b6-4fbb-a1e8-5ad0b09e002f",
+      "c7066b19-c1e1-4f62-bc78-43a8beb0bbdb",
+      "553be98c-18a8-4283-bf57-4184d77f56cb",
+      "66e06369-2d18-43b9-8228-e5a3301a8107",
+      "62cab161-680c-4cf3-9f37-e7b3bb248d89",
+      "92a0c03d-59fa-4fc4-8392-a0ce30809c98",
+      "683c033b-14ba-4e9c-8f86-f2fe34e131fa",
+      "c4c60a8a-88a9-4180-9494-41ead67a467d",
+      "a2f3f955-6674-4963-b328-91e1b1533832",
+      "eaaeaf28-17d9-4045-9c88-2856ccbaa2d0",
+      "01c87a27-ab8d-427f-9dae-8a9888fce415",
+      "caed37d3-50ef-48ea-b921-224370ea23a2",
+      "e88ad848-b175-4ea3-8509-e1e743907c11",
+      "6d931333-cfd0-4291-b3cf-f51f17fca4cf",
+      "dbcc9f3a-364c-4de9-8a6e-b291bf29cdff",
+      "5ec2f892-a9ca-4fbd-9b5d-f2271676de45",
+      "50f4fc8a-5809-4c10-bfe9-b97a1636820c",
+      "48a2b4e4-4820-4f83-b1c7-3dc4ea34b8a1",
+      "5bdd4fa9-2d78-4a90-a7a4-51f3e4975b77",
+      "4331c999-ff20-40b2-b010-e8b96ca8cc82",
+      "eacfd9fb-12e9-4f6f-bec4-a226bea6f40d",
+      "c3e82fdb-c7e4-457e-af39-fea7f411412e",
+      "41dc08b7-d2ce-4e2a-8a1e-f255ffc7ad7d",
+      "39fba89a-b8ac-4a35-b35a-dd2e5d2cc441",
+      "d9ce0e4c-dda5-49b0-ae50-1dc7931401f8",
+      "982e607f-a1c2-4550-85f6-46f18a5ff7bc",
+      "a4d8b1ce-accc-4c6d-be4e-360b8ae8a9ae",
+      "f3d83618-119c-4318-b5cc-0ce3dde8c633",
+      "800614cf-6cb0-438b-b8f1-e56d5e078353",
+      "ba8911d3-fee9-40c9-84e9-a61863c59238",
+      "74227cb7-de01-4ca2-927a-1fd2bf84e1d9",
+      "268edce5-d6d2-4ccf-a178-e625d5e8babe",
+      "b037958c-ae59-449a-8996-1cfbe40f233c",
+      "4cda4297-7153-422f-b14f-4d3ecc89f98d",
+      "b89d3c6a-0b3a-4f26-8015-53096c7ec5ee",
+      "a914487c-e51f-4136-94a1-4a63af7b247f",
+      "4db8a65d-ed4b-458d-bd65-1c6ea8016bdb",
+      "e99404fe-8bae-439a-a7cd-7618089e5944",
+      "4c04501e-72f0-4e06-a02b-d3fd6afc5389",
+      "7ff2b38d-c1ad-4bc9-bed6-9b9e0d12fa43",
+      "19ab7b35-f842-4d08-bfa2-5d51d1294e66",
+      "35583663-a3ec-4afe-a2f4-bcc1f31249db",
+      "1e8f3da5-694d-453a-80cd-5089de24303a",
+      "1857b984-f92d-4a91-986b-496d224449af",
+      "855c0e9a-cf13-48c8-bb50-fbf242fa7b9e",
+      "9a93306c-e78a-48fc-ae54-9bc462227764",
+      "dc84f1ba-71c5-46ea-8121-4297dced50f6",
+      "d3078198-28b9-42eb-a76c-71e8efc027b7",
+      "ee77fa4b-0d36-4eb9-9cb3-8f8b6d51f48a",
+      "141aab56-9a5c-420b-a745-890cefe24b09",
+      "7a51d4b7-e1e4-41d8-8828-4f18b4d32bd7",
+      "286ac37d-3b33-4449-a3e4-490f7d7fd478",
+      "6dbc2083-a5e9-4d28-925b-f201afb2ced7",
+      "f80b9127-aba7-4f24-ae09-81b3f9256e7b",
+      "94332361-0bf5-4110-9f7f-0b509658aa80",
+      "d01b362d-d37a-41e7-bc7c-2fbf8465779a",
+      "65839618-96a7-47bb-84d7-202888d321f6",
+      "ebecd024-1c79-4d79-9835-9c3e2b8e330f",
+      "b567604e-a354-4f2f-a884-ef243eb300e8",
+      "695a507d-3fe9-4ce8-94b7-809f2f447e03",
+      "98fd3f24-2ade-4169-aee5-2eb9ce599e0f",
+      "41f1b5ed-03cf-4f98-b782-633a04540d44",
+      "64b34e91-8d77-42e8-8e06-03914c893a91",
+      "17cb678f-58dd-4d13-8faa-9cf223a74f1d",
+      "4877d81c-1a3a-46fe-8fca-057a44568033",
+      "fd88b317-2a57-4fe7-a19c-9dc7f3f22ee0",
+      "0f9269ab-8a39-4dd7-b1a1-7f4cd8403f30",
+      "9c56a7c1-7af9-46b5-a7dc-445966acfb3c",
+      "131f8f02-2978-47d6-ade6-849d51b2f89b",
+      "3d8a269d-adc4-4556-8ae1-2c28a9d21f0d",
+      "08e7beb2-4482-4142-be3e-7ae2f0a8033b",
+      "6b7e12e6-2421-440f-ad6d-a1bd66304c7b",
+      "740cb345-0055-4966-8c99-678c4d5e237b",
+      "927926cd-16ba-43af-8f00-9867cd5cb045",
+      "c16216a8-0744-47a3-8fef-8e2d07a147e0",
+      "bdcae111-a95c-4e1c-aae7-f8709e19105e",
+      "f7d1c114-e159-4594-b05b-17aeb68856d8",
+      "8c388f03-5c20-408c-95ed-572a5856e294",
+      "37204e99-46ed-47e5-938c-e179ae368d88",
+      "2f7acba0-a696-4c94-bcce-d376e52c1a39",
+      "0845ab11-121f-4d22-a26d-6d93b7f655e8",
+      "6bbc7567-007d-4157-b9e2-427c2996ab83",
+      "c548da4d-080f-4500-8a34-53b1bfa7b71c",
+      "382d35b4-60ed-48de-81d0-9d4ba7ea62b6",
+      "7eee4e28-37b9-41cc-be40-e2db50b3410a",
+      "d7b4c63b-388f-4d56-b267-542b6ec86b42",
+      "941b673f-793e-4235-abe1-57a89b44eacb",
+      "21ca3a6b-c574-4327-9319-c69254ddaaaf",
+      "e9258054-c76f-46a2-9019-7ee605eec123",
+      "2ba26a67-fc9b-49d5-9b74-34babebd7fb2",
+      "e0e464f2-4571-40c7-9478-8fc9fed46495",
+      "d3e0d302-0b8c-4cfb-9480-c2befa7eeb3a",
+      "97f9c326-2f8f-4caa-a1b3-3cffdd8aa138",
+      "0b65700e-37ea-490c-972f-a0f1f481bc3e",
+      "ad5a6e0f-c20f-4527-ae6b-baf105b60cfd",
+      "37483a00-f244-49dd-a9f6-c4d0ab06fc88",
+      "a24e1e8c-02c6-48e1-9881-3ed33907756b",
+      "5cb44431-e845-47fc-9189-9ed4349d8832",
+      "10ec4a69-4c1f-4ce3-9a03-b2b70914da49",
+      "830f7c0b-cfbd-4b53-a989-a908d5202a69",
+      "e9ac7cd2-e334-4998-92f5-64e0e6608510",
+      "eea74569-a0f9-4715-a2c5-0d50f16c6f5b",
+      "580235c3-0e33-47e9-bb86-4233b6a42671",
+      "a2fbcc84-60f9-40f0-a86f-1a04c6e18053",
+      "41f2decb-a2eb-41ef-be99-e2df1697041d",
+      "78a34f5e-160a-4fcd-bc5f-257d161f706e",
+      "9d6b0ea6-94e6-4f16-b135-fa4b890eba00",
+      "1758ad90-1cdd-4abd-8a95-a8df5c26b718",
+      "f125f6e0-ea42-49e7-8da9-8387658eaeea",
+      "3671a0ff-36fd-4bb9-8824-c0a4d2911b8d",
+      "e0dd9d56-2287-4768-ae10-ac2a7b9736e2",
+      "fe9f8b03-9cc3-4e4e-aa95-8e028f1421c5",
+      "26af1016-6a4f-4fcb-9a7c-e430570f0988",
+      "b9599eed-f947-4d87-9cf0-21387efcc916",
+      "ae6772ef-c9fb-4a44-b3e3-2d8be48de44e",
+      "7feb9860-c1b6-487d-bb55-796eddfe6861",
+      "51d38efd-68f8-4c97-a2b2-dd0a0cd61bce",
+      "c5c6464b-2d07-4363-a200-c711455aa666",
+      "2e01e04b-9911-4eb9-830a-331aef692260",
+      "b9c5eaa1-bae2-4253-b482-4a5496511c7d",
+      "1f32163a-6539-42d4-9b0a-dac911ca3576",
+      "61f615a2-df6e-4bd1-9165-0de56f17314d",
+      "05cac1cb-bce7-4c87-98fd-8f569ad3b9ec",
+      "5dffef5f-a837-4924-83bc-f4cc4a7b68cb",
+      "b34c1dc7-5a68-4025-999b-82e3254111ee",
+      "0158f8bc-e3c1-4a53-89b0-0426c0b92435",
+      "852966eb-f9bc-4e8e-8032-a7574f22671d",
+      "596ca76d-8346-4eb4-bf03-09829ab90b2e",
+      "3a01c963-b117-4fda-95da-efd45c50a9c5",
+      "3a4f7cf9-5207-4a52-900d-1411a038ce1d",
+      "5ddeed1d-a9de-4292-a621-d5d855673b6e",
+      "d24c8603-ce9b-44d7-930b-ccaf0b472ef7",
+      "9aa6fc44-d149-4c2d-a1f3-2707daa8e615",
+      "7d9ed283-0648-45f2-8499-10420246deac",
+      "4467e9ae-aea2-429f-83df-068e85b6dc68",
+      "aff6b751-759e-4541-97e8-69c087c67921",
+      "46e62ea1-af6e-42ab-b8d4-a3a1c6a83c55",
+      "1bfd6957-08b8-4731-8fd7-7ffb5a7cde0e"
+    ]
+  },
+  "sessions": [
+    {
+      "sessionId": "543f5b1b-6ff2-48bf-876b-aeeb42fb45c4",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-01T08:14:53.000Z",
+      "endTime": "2025-10-01T08:41:14.600Z",
+      "distanceKm": 17.47609081570471,
+      "validPoints": 1370,
+      "discardedPoints": 58,
+      "reasons": {
+        "fueraMadrid": 40,
+        "saltoExcesivo": 0,
+        "reboteGPS": 4,
+        "satelitesInsuficientes": 14,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "6228792f-d92b-48c3-906e-40027c641eae",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-01T12:08:29.000Z",
+      "endTime": "2025-10-01T12:47:03.700Z",
+      "distanceKm": 34.339583265103784,
+      "validPoints": 1189,
+      "discardedPoints": 664,
+      "reasons": {
+        "fueraMadrid": 58,
+        "saltoExcesivo": 1,
+        "reboteGPS": 583,
+        "satelitesInsuficientes": 22,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "3eebe9ec-11b6-4fbb-a1e8-5ad0b09e002f",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-01T20:46:14.000Z",
+      "endTime": "2025-10-01T21:40:36.800Z",
+      "distanceKm": 33.997884552333616,
+      "validPoints": 2165,
+      "discardedPoints": 260,
+      "reasons": {
+        "fueraMadrid": 89,
+        "saltoExcesivo": 0,
+        "reboteGPS": 138,
+        "satelitesInsuficientes": 33,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "c7066b19-c1e1-4f62-bc78-43a8beb0bbdb",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-02T08:41:26.000Z",
+      "endTime": "2025-10-02T09:29:35.600Z",
+      "distanceKm": 20.676570375050463,
+      "validPoints": 1429,
+      "discardedPoints": 78,
+      "reasons": {
+        "fueraMadrid": 54,
+        "saltoExcesivo": 0,
+        "reboteGPS": 8,
+        "satelitesInsuficientes": 16,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "553be98c-18a8-4283-bf57-4184d77f56cb",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-02T11:00:31.000Z",
+      "endTime": "2025-10-02T11:56:26.700Z",
+      "distanceKm": 10.292381589228096,
+      "validPoints": 886,
+      "discardedPoints": 79,
+      "reasons": {
+        "fueraMadrid": 34,
+        "saltoExcesivo": 0,
+        "reboteGPS": 38,
+        "satelitesInsuficientes": 7,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "66e06369-2d18-43b9-8228-e5a3301a8107",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T07:14:48.000Z",
+      "endTime": "2025-10-03T08:04:26.000Z",
+      "distanceKm": 7.365917936739134,
+      "validPoints": 290,
+      "discardedPoints": 77,
+      "reasons": {
+        "fueraMadrid": 11,
+        "saltoExcesivo": 0,
+        "reboteGPS": 64,
+        "satelitesInsuficientes": 1,
+        "intervaloExcesivo": 1,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": [
+        {
+          "start": "2025-10-03T07:23:20.000Z",
+          "end": "2025-10-03T07:59:38.000Z",
+          "durationSeconds": 2178
+        }
+      ]
+    },
+    {
+      "sessionId": "62cab161-680c-4cf3-9f37-e7b3bb248d89",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T08:04:26.000Z",
+      "endTime": "2025-10-03T08:33:10.600Z",
+      "distanceKm": 2.2874871264739616,
+      "validPoints": 53,
+      "discardedPoints": 49,
+      "reasons": {
+        "fueraMadrid": 2,
+        "saltoExcesivo": 0,
+        "reboteGPS": 46,
+        "satelitesInsuficientes": 0,
+        "intervaloExcesivo": 1,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": [
+        {
+          "start": "2025-10-03T08:04:26.000Z",
+          "end": "2025-10-03T08:30:23.000Z",
+          "durationSeconds": 1557
+        }
+      ]
+    },
+    {
+      "sessionId": "92a0c03d-59fa-4fc4-8392-a0ce30809c98",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T08:33:10.600Z",
+      "endTime": "2025-10-03T08:43:06.800Z",
+      "distanceKm": 3.7763949867007445,
+      "validPoints": 107,
+      "discardedPoints": 3,
+      "reasons": {
+        "fueraMadrid": 1,
+        "saltoExcesivo": 0,
+        "reboteGPS": 2,
+        "satelitesInsuficientes": 0,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "683c033b-14ba-4e9c-8f86-f2fe34e131fa",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T10:41:10.000Z",
+      "endTime": "2025-10-03T11:09:07.000Z",
+      "distanceKm": 0.732521754792549,
+      "validPoints": 361,
+      "discardedPoints": 9,
+      "reasons": {
+        "fueraMadrid": 2,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 7,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "c4c60a8a-88a9-4180-9494-41ead67a467d",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T17:07:00.000Z",
+      "endTime": "2025-10-03T17:17:05.600Z",
+      "distanceKm": 7.649658812640495,
+      "validPoints": 289,
+      "discardedPoints": 51,
+      "reasons": {
+        "fueraMadrid": 9,
+        "saltoExcesivo": 0,
+        "reboteGPS": 39,
+        "satelitesInsuficientes": 3,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "a2f3f955-6674-4963-b328-91e1b1533832",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T19:00:36.000Z",
+      "endTime": "2025-10-03T19:08:53.000Z",
+      "distanceKm": 4.469438815488014,
+      "validPoints": 149,
+      "discardedPoints": 54,
+      "reasons": {
+        "fueraMadrid": 10,
+        "saltoExcesivo": 0,
+        "reboteGPS": 39,
+        "satelitesInsuficientes": 5,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "eaaeaf28-17d9-4045-9c88-2856ccbaa2d0",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-04T07:32:50.000Z",
+      "endTime": "2025-10-04T07:44:10.000Z",
+      "distanceKm": 9.385620893436302,
+      "validPoints": 443,
+      "discardedPoints": 9,
+      "reasons": {
+        "fueraMadrid": 8,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 1,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "01c87a27-ab8d-427f-9dae-8a9888fce415",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-04T07:44:10.000Z",
+      "endTime": "2025-10-04T08:21:21.800Z",
+      "distanceKm": 2.76338185358022,
+      "validPoints": 219,
+      "discardedPoints": 8,
+      "reasons": {
+        "fueraMadrid": 7,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 0,
+        "intervaloExcesivo": 1,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": [
+        {
+          "start": "2025-10-04T07:44:10.000Z",
+          "end": "2025-10-04T08:15:55.000Z",
+          "durationSeconds": 1905
+        }
+      ]
+    },
+    {
+      "sessionId": "caed37d3-50ef-48ea-b921-224370ea23a2",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-04T12:08:40.000Z",
+      "endTime": "2025-10-04T12:41:15.600Z",
+      "distanceKm": 27.429512583650634,
+      "validPoints": 1271,
+      "discardedPoints": 283,
+      "reasons": {
+        "fueraMadrid": 58,
+        "saltoExcesivo": 1,
+        "reboteGPS": 206,
+        "satelitesInsuficientes": 18,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "e88ad848-b175-4ea3-8509-e1e743907c11",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-05T02:15:19.000Z",
+      "endTime": "2025-10-05T02:20:27.600Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "6d931333-cfd0-4291-b3cf-f51f17fca4cf",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-05T06:05:40.000Z",
+      "endTime": "2025-10-05T06:34:09.000Z",
+      "distanceKm": 14.77803548504364,
+      "validPoints": 567,
+      "discardedPoints": 249,
+      "reasons": {
+        "fueraMadrid": 31,
+        "saltoExcesivo": 2,
+        "reboteGPS": 208,
+        "satelitesInsuficientes": 8,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "dbcc9f3a-364c-4de9-8a6e-b291bf29cdff",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-05T07:34:42.000Z",
+      "endTime": "2025-10-05T08:31:13.800Z",
+      "distanceKm": 60.437540362774534,
+      "validPoints": 3011,
+      "discardedPoints": 161,
+      "reasons": {
+        "fueraMadrid": 116,
+        "saltoExcesivo": 0,
+        "reboteGPS": 6,
+        "satelitesInsuficientes": 39,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "5ec2f892-a9ca-4fbd-9b5d-f2271676de45",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-05T19:38:12.000Z",
+      "endTime": "2025-10-05T19:51:44.000Z",
+      "distanceKm": 0.4112569986479913,
+      "validPoints": 75,
+      "discardedPoints": 4,
+      "reasons": {
+        "fueraMadrid": 3,
+        "saltoExcesivo": 0,
+        "reboteGPS": 1,
+        "satelitesInsuficientes": 0,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "50f4fc8a-5809-4c10-bfe9-b97a1636820c",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-05T20:28:47.000Z",
+      "endTime": "2025-10-05T20:48:27.000Z",
+      "distanceKm": 7.898048497747486,
+      "validPoints": 440,
+      "discardedPoints": 51,
+      "reasons": {
+        "fueraMadrid": 8,
+        "saltoExcesivo": 0,
+        "reboteGPS": 42,
+        "satelitesInsuficientes": 1,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "48a2b4e4-4820-4f83-b1c7-3dc4ea34b8a1",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-06T03:36:57.000Z",
+      "endTime": "2025-10-06T05:34:48.300Z",
+      "distanceKm": 48.52203458992781,
+      "validPoints": 2161,
+      "discardedPoints": 1186,
+      "reasons": {
+        "fueraMadrid": 87,
+        "saltoExcesivo": 0,
+        "reboteGPS": 1059,
+        "satelitesInsuficientes": 40,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "5bdd4fa9-2d78-4a90-a7a4-51f3e4975b77",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-06T08:25:09.000Z",
+      "endTime": "2025-10-06T09:35:52.300Z",
+      "distanceKm": 66.22687956287166,
+      "validPoints": 3735,
+      "discardedPoints": 150,
+      "reasons": {
+        "fueraMadrid": 98,
+        "saltoExcesivo": 0,
+        "reboteGPS": 9,
+        "satelitesInsuficientes": 43,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "4331c999-ff20-40b2-b010-e8b96ca8cc82",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-06T15:01:00.000Z",
+      "endTime": "2025-10-06T15:25:10.000Z",
+      "distanceKm": 32.818235073155535,
+      "validPoints": 837,
+      "discardedPoints": 261,
+      "reasons": {
+        "fueraMadrid": 40,
+        "saltoExcesivo": 0,
+        "reboteGPS": 208,
+        "satelitesInsuficientes": 13,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "eacfd9fb-12e9-4f6f-bec4-a226bea6f40d",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T06:59:14.000Z",
+      "endTime": "2025-10-07T08:02:36.000Z",
+      "distanceKm": 41.47272141817092,
+      "validPoints": 1252,
+      "discardedPoints": 991,
+      "reasons": {
+        "fueraMadrid": 74,
+        "saltoExcesivo": 0,
+        "reboteGPS": 898,
+        "satelitesInsuficientes": 19,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "c3e82fdb-c7e4-457e-af39-fea7f411412e",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T08:02:36.000Z",
+      "endTime": "2025-10-07T08:09:10.800Z",
+      "distanceKm": 0.9706281764175767,
+      "validPoints": 77,
+      "discardedPoints": 1,
+      "reasons": {
+        "fueraMadrid": 1,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 0,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "41dc08b7-d2ce-4e2a-8a1e-f255ffc7ad7d",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T08:09:10.800Z",
+      "endTime": "2025-10-07T08:23:11.800Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "39fba89a-b8ac-4a35-b35a-dd2e5d2cc441",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T09:05:33.000Z",
+      "endTime": "2025-10-07T09:22:06.000Z",
+      "distanceKm": 13.167315634671448,
+      "validPoints": 711,
+      "discardedPoints": 69,
+      "reasons": {
+        "fueraMadrid": 19,
+        "saltoExcesivo": 0,
+        "reboteGPS": 46,
+        "satelitesInsuficientes": 4,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "d9ce0e4c-dda5-49b0-ae50-1dc7931401f8",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T10:24:41.000Z",
+      "endTime": "2025-10-07T10:46:05.000Z",
+      "distanceKm": 6.155340108886519,
+      "validPoints": 235,
+      "discardedPoints": 272,
+      "reasons": {
+        "fueraMadrid": 7,
+        "saltoExcesivo": 0,
+        "reboteGPS": 263,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "982e607f-a1c2-4550-85f6-46f18a5ff7bc",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T11:34:34.000Z",
+      "endTime": "2025-10-07T12:24:56.000Z",
+      "distanceKm": 63.26327519504629,
+      "validPoints": 2274,
+      "discardedPoints": 397,
+      "reasons": {
+        "fueraMadrid": 109,
+        "saltoExcesivo": 0,
+        "reboteGPS": 224,
+        "satelitesInsuficientes": 64,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "a4d8b1ce-accc-4c6d-be4e-360b8ae8a9ae",
+      "sessionNumber": 8,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T14:37:07.000Z",
+      "endTime": "2025-10-07T15:26:28.700Z",
+      "distanceKm": 48.53274648846345,
+      "validPoints": 2213,
+      "discardedPoints": 467,
+      "reasons": {
+        "fueraMadrid": 102,
+        "saltoExcesivo": 0,
+        "reboteGPS": 327,
+        "satelitesInsuficientes": 38,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "f3d83618-119c-4318-b5cc-0ce3dde8c633",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T22:32:47.000Z",
+      "endTime": "2025-10-07T23:02:50.000Z",
+      "distanceKm": 24.16604293217349,
+      "validPoints": 1432,
+      "discardedPoints": 75,
+      "reasons": {
+        "fueraMadrid": 37,
+        "saltoExcesivo": 0,
+        "reboteGPS": 24,
+        "satelitesInsuficientes": 14,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "800614cf-6cb0-438b-b8f1-e56d5e078353",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T02:02:39.000Z",
+      "endTime": "2025-10-08T04:38:26.000Z",
+      "distanceKm": 26.46273793117813,
+      "validPoints": 2462,
+      "discardedPoints": 357,
+      "reasons": {
+        "fueraMadrid": 83,
+        "saltoExcesivo": 0,
+        "reboteGPS": 244,
+        "satelitesInsuficientes": 29,
+        "intervaloExcesivo": 1,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": [
+        {
+          "start": "2025-10-08T02:41:34.000Z",
+          "end": "2025-10-08T04:24:52.000Z",
+          "durationSeconds": 6198
+        }
+      ]
+    },
+    {
+      "sessionId": "ba8911d3-fee9-40c9-84e9-a61863c59238",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T04:38:26.000Z",
+      "endTime": "2025-10-08T06:16:46.700Z",
+      "distanceKm": 35.40638413576178,
+      "validPoints": 1420,
+      "discardedPoints": 516,
+      "reasons": {
+        "fueraMadrid": 50,
+        "saltoExcesivo": 0,
+        "reboteGPS": 444,
+        "satelitesInsuficientes": 21,
+        "intervaloExcesivo": 1,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": [
+        {
+          "start": "2025-10-08T04:38:26.000Z",
+          "end": "2025-10-08T05:01:35.000Z",
+          "durationSeconds": 1389
+        }
+      ]
+    },
+    {
+      "sessionId": "74227cb7-de01-4ca2-927a-1fd2bf84e1d9",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T07:18:51.000Z",
+      "endTime": "2025-10-08T07:32:47.700Z",
+      "distanceKm": 5.010028066922634,
+      "validPoints": 660,
+      "discardedPoints": 22,
+      "reasons": {
+        "fueraMadrid": 14,
+        "saltoExcesivo": 0,
+        "reboteGPS": 1,
+        "satelitesInsuficientes": 7,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "268edce5-d6d2-4ccf-a178-e625d5e8babe",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T10:52:13.000Z",
+      "endTime": "2025-10-08T11:43:22.800Z",
+      "distanceKm": 3.048837320838345,
+      "validPoints": 462,
+      "discardedPoints": 49,
+      "reasons": {
+        "fueraMadrid": 15,
+        "saltoExcesivo": 0,
+        "reboteGPS": 31,
+        "satelitesInsuficientes": 3,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "b037958c-ae59-449a-8996-1cfbe40f233c",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T15:59:57.000Z",
+      "endTime": "2025-10-08T16:26:29.600Z",
+      "distanceKm": 20.63474003482708,
+      "validPoints": 860,
+      "discardedPoints": 171,
+      "reasons": {
+        "fueraMadrid": 23,
+        "saltoExcesivo": 0,
+        "reboteGPS": 138,
+        "satelitesInsuficientes": 10,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "4cda4297-7153-422f-b14f-4d3ecc89f98d",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T21:07:01.000Z",
+      "endTime": "2025-10-08T21:36:25.600Z",
+      "distanceKm": 18.639862940006406,
+      "validPoints": 901,
+      "discardedPoints": 29,
+      "reasons": {
+        "fueraMadrid": 23,
+        "saltoExcesivo": 0,
+        "reboteGPS": 3,
+        "satelitesInsuficientes": 3,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "b89d3c6a-0b3a-4f26-8015-53096c7ec5ee",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-09T07:10:59.000Z",
+      "endTime": "2025-10-09T07:14:11.700Z",
+      "distanceKm": 0.0031960650872202355,
+      "validPoints": 17,
+      "discardedPoints": 0,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 0,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "a914487c-e51f-4136-94a1-4a63af7b247f",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-09T13:52:56.000Z",
+      "endTime": "2025-10-09T14:28:50.000Z",
+      "distanceKm": 32.84978571146071,
+      "validPoints": 1347,
+      "discardedPoints": 213,
+      "reasons": {
+        "fueraMadrid": 39,
+        "saltoExcesivo": 0,
+        "reboteGPS": 162,
+        "satelitesInsuficientes": 12,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "4db8a65d-ed4b-458d-bd65-1c6ea8016bdb",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T07:18:51.000Z",
+      "endTime": "2025-10-11T08:01:29.000Z",
+      "distanceKm": 26.721093955933068,
+      "validPoints": 2169,
+      "discardedPoints": 92,
+      "reasons": {
+        "fueraMadrid": 63,
+        "saltoExcesivo": 0,
+        "reboteGPS": 4,
+        "satelitesInsuficientes": 25,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "e99404fe-8bae-439a-a7cd-7618089e5944",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T08:01:29.000Z",
+      "endTime": "2025-10-11T09:49:25.000Z",
+      "distanceKm": 15.755287013892334,
+      "validPoints": 736,
+      "discardedPoints": 447,
+      "reasons": {
+        "fueraMadrid": 25,
+        "saltoExcesivo": 0,
+        "reboteGPS": 413,
+        "satelitesInsuficientes": 8,
+        "intervaloExcesivo": 1,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": [
+        {
+          "start": "2025-10-11T08:01:29.000Z",
+          "end": "2025-10-11T08:27:01.000Z",
+          "durationSeconds": 1532
+        }
+      ]
+    },
+    {
+      "sessionId": "4c04501e-72f0-4e06-a02b-d3fd6afc5389",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T15:07:03.000Z",
+      "endTime": "2025-10-11T15:41:11.600Z",
+      "distanceKm": 8.876064291438786,
+      "validPoints": 911,
+      "discardedPoints": 35,
+      "reasons": {
+        "fueraMadrid": 30,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 5,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "7ff2b38d-c1ad-4bc9-bed6-9b9e0d12fa43",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T16:52:05.000Z",
+      "endTime": "2025-10-11T17:55:26.700Z",
+      "distanceKm": 31.670359386384643,
+      "validPoints": 2585,
+      "discardedPoints": 207,
+      "reasons": {
+        "fueraMadrid": 74,
+        "saltoExcesivo": 0,
+        "reboteGPS": 107,
+        "satelitesInsuficientes": 26,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "19ab7b35-f842-4d08-bfa2-5d51d1294e66",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T17:55:26.700Z",
+      "endTime": "2025-10-11T18:04:34.000Z",
+      "distanceKm": 2.947890829644565,
+      "validPoints": 108,
+      "discardedPoints": 96,
+      "reasons": {
+        "fueraMadrid": 7,
+        "saltoExcesivo": 0,
+        "reboteGPS": 88,
+        "satelitesInsuficientes": 1,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "35583663-a3ec-4afe-a2f4-bcc1f31249db",
+      "sessionNumber": 8,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T21:45:17.000Z",
+      "endTime": "2025-10-11T21:59:59.600Z",
+      "distanceKm": 0.023648027185251067,
+      "validPoints": 40,
+      "discardedPoints": 3,
+      "reasons": {
+        "fueraMadrid": 1,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "1e8f3da5-694d-453a-80cd-5089de24303a",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T21:59:59.600Z",
+      "endTime": "2025-10-11T22:12:09.000Z",
+      "distanceKm": 6.981848620395664,
+      "validPoints": 454,
+      "discardedPoints": 133,
+      "reasons": {
+        "fueraMadrid": 12,
+        "saltoExcesivo": 0,
+        "reboteGPS": 118,
+        "satelitesInsuficientes": 3,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "1857b984-f92d-4a91-986b-496d224449af",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T22:42:33.000Z",
+      "endTime": "2025-10-11T23:14:36.700Z",
+      "distanceKm": 18.61675230146707,
+      "validPoints": 1035,
+      "discardedPoints": 304,
+      "reasons": {
+        "fueraMadrid": 31,
+        "saltoExcesivo": 0,
+        "reboteGPS": 264,
+        "satelitesInsuficientes": 9,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "855c0e9a-cf13-48c8-bb50-fbf242fa7b9e",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-12T07:14:49.000Z",
+      "endTime": "2025-10-12T07:52:39.600Z",
+      "distanceKm": 21.48795826412277,
+      "validPoints": 1987,
+      "discardedPoints": 90,
+      "reasons": {
+        "fueraMadrid": 57,
+        "saltoExcesivo": 0,
+        "reboteGPS": 5,
+        "satelitesInsuficientes": 27,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 1
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "9a93306c-e78a-48fc-ae54-9bc462227764",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T05:54:33.000Z",
+      "endTime": "2025-10-13T06:34:40.000Z",
+      "distanceKm": 21.585910937333125,
+      "validPoints": 1589,
+      "discardedPoints": 414,
+      "reasons": {
+        "fueraMadrid": 40,
+        "saltoExcesivo": 0,
+        "reboteGPS": 349,
+        "satelitesInsuficientes": 25,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "dc84f1ba-71c5-46ea-8121-4297dced50f6",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T07:16:37.000Z",
+      "endTime": "2025-10-13T07:25:23.000Z",
+      "distanceKm": 5.561897253968192,
+      "validPoints": 264,
+      "discardedPoints": 10,
+      "reasons": {
+        "fueraMadrid": 9,
+        "saltoExcesivo": 0,
+        "reboteGPS": 1,
+        "satelitesInsuficientes": 0,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "d3078198-28b9-42eb-a76c-71e8efc027b7",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T07:25:23.000Z",
+      "endTime": "2025-10-13T07:41:44.600Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "ee77fa4b-0d36-4eb9-9cb3-8f8b6d51f48a",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T09:55:09.000Z",
+      "endTime": "2025-10-13T09:59:33.000Z",
+      "distanceKm": 0.45659369801390937,
+      "validPoints": 108,
+      "discardedPoints": 4,
+      "reasons": {
+        "fueraMadrid": 4,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 0,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "141aab56-9a5c-420b-a745-890cefe24b09",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T09:59:33.000Z",
+      "endTime": "2025-10-13T10:50:01.700Z",
+      "distanceKm": 9.380025397803815,
+      "validPoints": 5,
+      "discardedPoints": 348,
+      "reasons": {
+        "fueraMadrid": 14,
+        "saltoExcesivo": 0,
+        "reboteGPS": 331,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 1,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": [
+        {
+          "start": "2025-10-13T09:59:33.000Z",
+          "end": "2025-10-13T10:09:34.000Z",
+          "durationSeconds": 601
+        }
+      ]
+    },
+    {
+      "sessionId": "7a51d4b7-e1e4-41d8-8828-4f18b4d32bd7",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T10:50:01.700Z",
+      "endTime": "2025-10-13T11:20:15.800Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "286ac37d-3b33-4449-a3e4-490f7d7fd478",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T13:58:45.000Z",
+      "endTime": "2025-10-13T13:59:09.800Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "6dbc2083-a5e9-4d28-925b-f201afb2ced7",
+      "sessionNumber": 8,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T15:13:19.000Z",
+      "endTime": "2025-10-13T15:48:24.600Z",
+      "distanceKm": 21.006645692353235,
+      "validPoints": 1021,
+      "discardedPoints": 61,
+      "reasons": {
+        "fueraMadrid": 50,
+        "saltoExcesivo": 0,
+        "reboteGPS": 2,
+        "satelitesInsuficientes": 9,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "f80b9127-aba7-4f24-ae09-81b3f9256e7b",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T06:58:23.000Z",
+      "endTime": "2025-10-14T07:00:08.800Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "94332361-0bf5-4110-9f7f-0b509658aa80",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T07:00:08.800Z",
+      "endTime": "2025-10-14T07:30:07.000Z",
+      "distanceKm": 0.05828434774852886,
+      "validPoints": 96,
+      "discardedPoints": 1,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 1,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "d01b362d-d37a-41e7-bc7c-2fbf8465779a",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T09:33:14.000Z",
+      "endTime": "2025-10-14T09:36:07.000Z",
+      "distanceKm": 0.04558208952508383,
+      "validPoints": 4,
+      "discardedPoints": 1,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 1,
+        "satelitesInsuficientes": 0,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "65839618-96a7-47bb-84d7-202888d321f6",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T09:36:07.000Z",
+      "endTime": "2025-10-14T10:14:10.000Z",
+      "distanceKm": 4.229543997419226,
+      "validPoints": 527,
+      "discardedPoints": 66,
+      "reasons": {
+        "fueraMadrid": 13,
+        "saltoExcesivo": 0,
+        "reboteGPS": 48,
+        "satelitesInsuficientes": 5,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "ebecd024-1c79-4d79-9835-9c3e2b8e330f",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T10:14:10.000Z",
+      "endTime": "2025-10-14T11:18:00.000Z",
+      "distanceKm": 43.29517760969477,
+      "validPoints": 148,
+      "discardedPoints": 1579,
+      "reasons": {
+        "fueraMadrid": 86,
+        "saltoExcesivo": 0,
+        "reboteGPS": 1469,
+        "satelitesInsuficientes": 24,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "b567604e-a354-4f2f-a884-ef243eb300e8",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T11:18:00.000Z",
+      "endTime": "2025-10-14T11:51:33.000Z",
+      "distanceKm": 13.90729906576222,
+      "validPoints": 978,
+      "discardedPoints": 43,
+      "reasons": {
+        "fueraMadrid": 30,
+        "saltoExcesivo": 0,
+        "reboteGPS": 3,
+        "satelitesInsuficientes": 10,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "695a507d-3fe9-4ce8-94b7-809f2f447e03",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T16:08:20.000Z",
+      "endTime": "2025-10-14T16:58:39.000Z",
+      "distanceKm": 15.289643994010628,
+      "validPoints": 670,
+      "discardedPoints": 205,
+      "reasons": {
+        "fueraMadrid": 16,
+        "saltoExcesivo": 0,
+        "reboteGPS": 176,
+        "satelitesInsuficientes": 12,
+        "intervaloExcesivo": 1,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": [
+        {
+          "start": "2025-10-14T16:34:27.000Z",
+          "end": "2025-10-14T16:56:46.000Z",
+          "durationSeconds": 1339
+        }
+      ]
+    },
+    {
+      "sessionId": "98fd3f24-2ade-4169-aee5-2eb9ce599e0f",
+      "sessionNumber": 9,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T16:58:39.000Z",
+      "endTime": "2025-10-14T17:50:33.400Z",
+      "distanceKm": 9.768302119665153,
+      "validPoints": 584,
+      "discardedPoints": 210,
+      "reasons": {
+        "fueraMadrid": 21,
+        "saltoExcesivo": 0,
+        "reboteGPS": 181,
+        "satelitesInsuficientes": 8,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "41f1b5ed-03cf-4f98-b782-633a04540d44",
+      "sessionNumber": 10,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T17:50:33.400Z",
+      "endTime": "2025-10-14T18:04:13.800Z",
+      "distanceKm": 1.6738616245366114,
+      "validPoints": 67,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 1,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 1,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "64b34e91-8d77-42e8-8e06-03914c893a91",
+      "sessionNumber": 11,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T18:04:13.800Z",
+      "endTime": "2025-10-14T18:12:57.000Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "17cb678f-58dd-4d13-8faa-9cf223a74f1d",
+      "sessionNumber": 12,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T19:20:40.000Z",
+      "endTime": "2025-10-14T19:21:30.800Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "4877d81c-1a3a-46fe-8fca-057a44568033",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-15T02:12:36.000Z",
+      "endTime": "2025-10-15T02:49:31.000Z",
+      "distanceKm": 30.978995218266363,
+      "validPoints": 1444,
+      "discardedPoints": 480,
+      "reasons": {
+        "fueraMadrid": 53,
+        "saltoExcesivo": 0,
+        "reboteGPS": 418,
+        "satelitesInsuficientes": 9,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "fd88b317-2a57-4fe7-a19c-9dc7f3f22ee0",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-15T06:40:59.000Z",
+      "endTime": "2025-10-15T06:41:07.500Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "0f9269ab-8a39-4dd7-b1a1-7f4cd8403f30",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-15T07:51:04.000Z",
+      "endTime": "2025-10-15T08:33:03.000Z",
+      "distanceKm": 23.52046198674708,
+      "validPoints": 1640,
+      "discardedPoints": 357,
+      "reasons": {
+        "fueraMadrid": 42,
+        "saltoExcesivo": 0,
+        "reboteGPS": 297,
+        "satelitesInsuficientes": 18,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "9c56a7c1-7af9-46b5-a7dc-445966acfb3c",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-15T08:33:03.000Z",
+      "endTime": "2025-10-15T09:06:48.000Z",
+      "distanceKm": 8.022765294386772,
+      "validPoints": 1043,
+      "discardedPoints": 26,
+      "reasons": {
+        "fueraMadrid": 20,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 6,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "131f8f02-2978-47d6-ade6-849d51b2f89b",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-15T15:59:46.000Z",
+      "endTime": "2025-10-15T17:57:05.000Z",
+      "distanceKm": 86.58325423433949,
+      "validPoints": 5229,
+      "discardedPoints": 1148,
+      "reasons": {
+        "fueraMadrid": 243,
+        "saltoExcesivo": 1,
+        "reboteGPS": 815,
+        "satelitesInsuficientes": 89,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "3d8a269d-adc4-4556-8ae1-2c28a9d21f0d",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-16T08:17:05.000Z",
+      "endTime": "2025-10-16T08:27:30.400Z",
+      "distanceKm": 3.9304165527963373,
+      "validPoints": 430,
+      "discardedPoints": 10,
+      "reasons": {
+        "fueraMadrid": 8,
+        "saltoExcesivo": 0,
+        "reboteGPS": 1,
+        "satelitesInsuficientes": 1,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "08e7beb2-4482-4142-be3e-7ae2f0a8033b",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-16T09:06:25.000Z",
+      "endTime": "2025-10-16T10:32:21.600Z",
+      "distanceKm": 45.698085135484355,
+      "validPoints": 2680,
+      "discardedPoints": 121,
+      "reasons": {
+        "fueraMadrid": 84,
+        "saltoExcesivo": 0,
+        "reboteGPS": 5,
+        "satelitesInsuficientes": 31,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 1
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "6b7e12e6-2421-440f-ad6d-a1bd66304c7b",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-16T12:05:24.000Z",
+      "endTime": "2025-10-16T12:15:16.000Z",
+      "distanceKm": 2.290744485609738,
+      "validPoints": 270,
+      "discardedPoints": 60,
+      "reasons": {
+        "fueraMadrid": 10,
+        "saltoExcesivo": 0,
+        "reboteGPS": 48,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "740cb345-0055-4966-8c99-678c4d5e237b",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-16T12:15:16.000Z",
+      "endTime": "2025-10-16T12:30:20.700Z",
+      "distanceKm": 4.960422338477619,
+      "validPoints": 223,
+      "discardedPoints": 66,
+      "reasons": {
+        "fueraMadrid": 15,
+        "saltoExcesivo": 0,
+        "reboteGPS": 49,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "927926cd-16ba-43af-8f00-9867cd5cb045",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-16T13:07:58.000Z",
+      "endTime": "2025-10-16T13:47:26.700Z",
+      "distanceKm": 40.995211284656634,
+      "validPoints": 1384,
+      "discardedPoints": 738,
+      "reasons": {
+        "fueraMadrid": 66,
+        "saltoExcesivo": 1,
+        "reboteGPS": 648,
+        "satelitesInsuficientes": 23,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "c16216a8-0744-47a3-8fef-8e2d07a147e0",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-17T08:23:20.000Z",
+      "endTime": "2025-10-17T08:32:59.200Z",
+      "distanceKm": 2.883827381084656,
+      "validPoints": 247,
+      "discardedPoints": 7,
+      "reasons": {
+        "fueraMadrid": 6,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 1,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "bdcae111-a95c-4e1c-aae7-f8709e19105e",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-17T17:58:27.000Z",
+      "endTime": "2025-10-17T18:34:18.800Z",
+      "distanceKm": 4.670908315803104,
+      "validPoints": 386,
+      "discardedPoints": 15,
+      "reasons": {
+        "fueraMadrid": 12,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 3,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "f7d1c114-e159-4594-b05b-17aeb68856d8",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-17T21:01:55.000Z",
+      "endTime": "2025-10-17T21:53:06.000Z",
+      "distanceKm": 36.07165955542656,
+      "validPoints": 2136,
+      "discardedPoints": 282,
+      "reasons": {
+        "fueraMadrid": 49,
+        "saltoExcesivo": 0,
+        "reboteGPS": 213,
+        "satelitesInsuficientes": 20,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "8c388f03-5c20-408c-95ed-572a5856e294",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-18T07:15:46.000Z",
+      "endTime": "2025-10-18T08:17:51.600Z",
+      "distanceKm": 48.20649461991105,
+      "validPoints": 3226,
+      "discardedPoints": 249,
+      "reasons": {
+        "fueraMadrid": 80,
+        "saltoExcesivo": 0,
+        "reboteGPS": 130,
+        "satelitesInsuficientes": 39,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "37204e99-46ed-47e5-938c-e179ae368d88",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-18T10:54:04.000Z",
+      "endTime": "2025-10-18T10:54:08.800Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "2f7acba0-a696-4c94-bcce-d376e52c1a39",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-18T19:15:56.000Z",
+      "endTime": "2025-10-18T19:52:45.000Z",
+      "distanceKm": 39.33130355546188,
+      "validPoints": 1530,
+      "discardedPoints": 243,
+      "reasons": {
+        "fueraMadrid": 62,
+        "saltoExcesivo": 0,
+        "reboteGPS": 164,
+        "satelitesInsuficientes": 17,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "0845ab11-121f-4d22-a26d-6d93b7f655e8",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-18T21:40:32.000Z",
+      "endTime": "2025-10-18T21:59:59.600Z",
+      "distanceKm": 16.42506817250998,
+      "validPoints": 704,
+      "discardedPoints": 293,
+      "reasons": {
+        "fueraMadrid": 30,
+        "saltoExcesivo": 0,
+        "reboteGPS": 255,
+        "satelitesInsuficientes": 8,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "6bbc7567-007d-4157-b9e2-427c2996ab83",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-18T21:59:59.600Z",
+      "endTime": "2025-10-18T22:54:49.000Z",
+      "distanceKm": 40.88892719535208,
+      "validPoints": 2802,
+      "discardedPoints": 488,
+      "reasons": {
+        "fueraMadrid": 103,
+        "saltoExcesivo": 0,
+        "reboteGPS": 331,
+        "satelitesInsuficientes": 54,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "c548da4d-080f-4500-8a34-53b1bfa7b71c",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-19T15:07:42.000Z",
+      "endTime": "2025-10-19T16:46:38.000Z",
+      "distanceKm": 45.27980028026932,
+      "validPoints": 2641,
+      "discardedPoints": 830,
+      "reasons": {
+        "fueraMadrid": 75,
+        "saltoExcesivo": 0,
+        "reboteGPS": 716,
+        "satelitesInsuficientes": 38,
+        "intervaloExcesivo": 1,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": [
+        {
+          "start": "2025-10-19T15:31:23.000Z",
+          "end": "2025-10-19T15:54:53.000Z",
+          "durationSeconds": 1410
+        }
+      ]
+    },
+    {
+      "sessionId": "382d35b4-60ed-48de-81d0-9d4ba7ea62b6",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-19T17:51:44.000Z",
+      "endTime": "2025-10-19T17:52:15.800Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "7eee4e28-37b9-41cc-be40-e2db50b3410a",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-19T19:55:02.000Z",
+      "endTime": "2025-10-19T20:06:51.000Z",
+      "distanceKm": 4.5207817225486115,
+      "validPoints": 66,
+      "discardedPoints": 163,
+      "reasons": {
+        "fueraMadrid": 2,
+        "saltoExcesivo": 0,
+        "reboteGPS": 159,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "d7b4c63b-388f-4d56-b267-542b6ec86b42",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-19T20:06:51.000Z",
+      "endTime": "2025-10-19T20:38:36.600Z",
+      "distanceKm": 9.497825396549125,
+      "validPoints": 116,
+      "discardedPoints": 379,
+      "reasons": {
+        "fueraMadrid": 18,
+        "saltoExcesivo": 0,
+        "reboteGPS": 358,
+        "satelitesInsuficientes": 3,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "941b673f-793e-4235-abe1-57a89b44eacb",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-20T08:03:08.000Z",
+      "endTime": "2025-10-20T08:43:24.000Z",
+      "distanceKm": 29.414121146143216,
+      "validPoints": 1561,
+      "discardedPoints": 77,
+      "reasons": {
+        "fueraMadrid": 47,
+        "saltoExcesivo": 0,
+        "reboteGPS": 5,
+        "satelitesInsuficientes": 25,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "21ca3a6b-c574-4327-9319-c69254ddaaaf",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-20T10:08:24.000Z",
+      "endTime": "2025-10-20T11:59:47.700Z",
+      "distanceKm": 9.503005735893243,
+      "validPoints": 1297,
+      "discardedPoints": 69,
+      "reasons": {
+        "fueraMadrid": 49,
+        "saltoExcesivo": 0,
+        "reboteGPS": 1,
+        "satelitesInsuficientes": 18,
+        "intervaloExcesivo": 1,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": [
+        {
+          "start": "2025-10-20T10:32:13.000Z",
+          "end": "2025-10-20T11:56:25.000Z",
+          "durationSeconds": 5052
+        }
+      ]
+    },
+    {
+      "sessionId": "e9258054-c76f-46a2-9019-7ee605eec123",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-20T11:59:47.700Z",
+      "endTime": "2025-10-20T13:35:38.000Z",
+      "distanceKm": 15.412813598201343,
+      "validPoints": 2301,
+      "discardedPoints": 404,
+      "reasons": {
+        "fueraMadrid": 96,
+        "saltoExcesivo": 0,
+        "reboteGPS": 263,
+        "satelitesInsuficientes": 44,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 1
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "2ba26a67-fc9b-49d5-9b74-34babebd7fb2",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-21T07:12:39.000Z",
+      "endTime": "2025-10-21T07:54:06.700Z",
+      "distanceKm": 15.55016755013993,
+      "validPoints": 1406,
+      "discardedPoints": 55,
+      "reasons": {
+        "fueraMadrid": 34,
+        "saltoExcesivo": 0,
+        "reboteGPS": 1,
+        "satelitesInsuficientes": 20,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "e0e464f2-4571-40c7-9478-8fc9fed46495",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-21T18:37:23.000Z",
+      "endTime": "2025-10-21T21:59:59.600Z",
+      "distanceKm": 18.86035953782942,
+      "validPoints": 736,
+      "discardedPoints": 551,
+      "reasons": {
+        "fueraMadrid": 38,
+        "saltoExcesivo": 0,
+        "reboteGPS": 492,
+        "satelitesInsuficientes": 21,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "d3e0d302-0b8c-4cfb-9480-c2befa7eeb3a",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-21T21:59:59.600Z",
+      "endTime": "2025-10-22T07:22:40.000Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "97f9c326-2f8f-4caa-a1b3-3cffdd8aa138",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-22T14:13:12.000Z",
+      "endTime": "2025-10-22T14:42:16.000Z",
+      "distanceKm": 28.17651714289424,
+      "validPoints": 385,
+      "discardedPoints": 926,
+      "reasons": {
+        "fueraMadrid": 49,
+        "saltoExcesivo": 0,
+        "reboteGPS": 867,
+        "satelitesInsuficientes": 10,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "0b65700e-37ea-490c-972f-a0f1f481bc3e",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-22T16:48:07.000Z",
+      "endTime": "2025-10-22T16:59:12.000Z",
+      "distanceKm": 2.5840033060729914,
+      "validPoints": 153,
+      "discardedPoints": 78,
+      "reasons": {
+        "fueraMadrid": 3,
+        "saltoExcesivo": 0,
+        "reboteGPS": 75,
+        "satelitesInsuficientes": 0,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "ad5a6e0f-c20f-4527-ae6b-baf105b60cfd",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T07:35:00.000Z",
+      "endTime": "2025-10-23T08:09:31.000Z",
+      "distanceKm": 5.42431770326858,
+      "validPoints": 308,
+      "discardedPoints": 13,
+      "reasons": {
+        "fueraMadrid": 10,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 3,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "37483a00-f244-49dd-a9f6-c4d0ab06fc88",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T08:09:31.000Z",
+      "endTime": "2025-10-23T08:21:07.000Z",
+      "distanceKm": 1.6131239180924406,
+      "validPoints": 215,
+      "discardedPoints": 9,
+      "reasons": {
+        "fueraMadrid": 9,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 0,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "a24e1e8c-02c6-48e1-9881-3ed33907756b",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T11:13:33.000Z",
+      "endTime": "2025-10-23T11:38:11.000Z",
+      "distanceKm": 9.441522667351002,
+      "validPoints": 990,
+      "discardedPoints": 269,
+      "reasons": {
+        "fueraMadrid": 28,
+        "saltoExcesivo": 0,
+        "reboteGPS": 224,
+        "satelitesInsuficientes": 17,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "5cb44431-e845-47fc-9189-9ed4349d8832",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T11:38:11.000Z",
+      "endTime": "2025-10-23T12:30:31.100Z",
+      "distanceKm": 44.089735523658085,
+      "validPoints": 1439,
+      "discardedPoints": 423,
+      "reasons": {
+        "fueraMadrid": 48,
+        "saltoExcesivo": 0,
+        "reboteGPS": 344,
+        "satelitesInsuficientes": 30,
+        "intervaloExcesivo": 1,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": [
+        {
+          "start": "2025-10-23T11:38:11.000Z",
+          "end": "2025-10-23T11:59:31.000Z",
+          "durationSeconds": 1280
+        }
+      ]
+    },
+    {
+      "sessionId": "10ec4a69-4c1f-4ce3-9a03-b2b70914da49",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T12:30:31.100Z",
+      "endTime": "2025-10-23T12:39:33.000Z",
+      "distanceKm": 2.5516938981304356,
+      "validPoints": 60,
+      "discardedPoints": 36,
+      "reasons": {
+        "fueraMadrid": 3,
+        "saltoExcesivo": 0,
+        "reboteGPS": 32,
+        "satelitesInsuficientes": 1,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "830f7c0b-cfbd-4b53-a989-a908d5202a69",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T19:33:36.000Z",
+      "endTime": "2025-10-23T21:16:34.700Z",
+      "distanceKm": 10.570589453926164,
+      "validPoints": 678,
+      "discardedPoints": 55,
+      "reasons": {
+        "fueraMadrid": 10,
+        "saltoExcesivo": 0,
+        "reboteGPS": 34,
+        "satelitesInsuficientes": 11,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "e9ac7cd2-e334-4998-92f5-64e0e6608510",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T05:58:00.000Z",
+      "endTime": "2025-10-24T06:26:24.000Z",
+      "distanceKm": 15.486151529861091,
+      "validPoints": 913,
+      "discardedPoints": 276,
+      "reasons": {
+        "fueraMadrid": 41,
+        "saltoExcesivo": 0,
+        "reboteGPS": 221,
+        "satelitesInsuficientes": 14,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "eea74569-a0f9-4715-a2c5-0d50f16c6f5b",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T07:15:05.000Z",
+      "endTime": "2025-10-24T07:35:04.000Z",
+      "distanceKm": 16.582658991935624,
+      "validPoints": 933,
+      "discardedPoints": 37,
+      "reasons": {
+        "fueraMadrid": 21,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 16,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "580235c3-0e33-47e9-bb86-4233b6a42671",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T07:35:04.000Z",
+      "endTime": "2025-10-24T08:04:05.000Z",
+      "distanceKm": 0.028829438111589684,
+      "validPoints": 55,
+      "discardedPoints": 3,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 1,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": [
+        {
+          "start": "2025-10-24T07:35:04.000Z",
+          "end": "2025-10-24T08:03:05.000Z",
+          "durationSeconds": 1681
+        }
+      ]
+    },
+    {
+      "sessionId": "a2fbcc84-60f9-40f0-a86f-1a04c6e18053",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T09:31:30.000Z",
+      "endTime": "2025-10-24T09:42:55.000Z",
+      "distanceKm": 9.59150550251545,
+      "validPoints": 192,
+      "discardedPoints": 314,
+      "reasons": {
+        "fueraMadrid": 9,
+        "saltoExcesivo": 0,
+        "reboteGPS": 304,
+        "satelitesInsuficientes": 1,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "41f2decb-a2eb-41ef-be99-e2df1697041d",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T09:42:55.000Z",
+      "endTime": "2025-10-24T09:50:58.000Z",
+      "distanceKm": 1.6630830413739592,
+      "validPoints": 33,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 2,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 0,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "78a34f5e-160a-4fcd-bc5f-257d161f706e",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T11:04:51.000Z",
+      "endTime": "2025-10-24T11:27:06.000Z",
+      "distanceKm": 11.95068448816637,
+      "validPoints": 867,
+      "discardedPoints": 253,
+      "reasons": {
+        "fueraMadrid": 28,
+        "saltoExcesivo": 0,
+        "reboteGPS": 212,
+        "satelitesInsuficientes": 13,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "9d6b0ea6-94e6-4f16-b135-fa4b890eba00",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T17:45:26.000Z",
+      "endTime": "2025-10-24T18:40:37.000Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "1758ad90-1cdd-4abd-8a95-a8df5c26b718",
+      "sessionNumber": 8,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T20:12:25.000Z",
+      "endTime": "2025-10-24T21:53:47.000Z",
+      "distanceKm": 55.965453902031854,
+      "validPoints": 3576,
+      "discardedPoints": 1094,
+      "reasons": {
+        "fueraMadrid": 138,
+        "saltoExcesivo": 0,
+        "reboteGPS": 910,
+        "satelitesInsuficientes": 46,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "f125f6e0-ea42-49e7-8da9-8387658eaeea",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-25T07:11:04.000Z",
+      "endTime": "2025-10-25T07:23:48.000Z",
+      "distanceKm": 6.67224956773547,
+      "validPoints": 484,
+      "discardedPoints": 26,
+      "reasons": {
+        "fueraMadrid": 18,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 8,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "3671a0ff-36fd-4bb9-8824-c0a4d2911b8d",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-25T09:26:50.000Z",
+      "endTime": "2025-10-25T10:13:05.800Z",
+      "distanceKm": 19.092451863761973,
+      "validPoints": 1296,
+      "discardedPoints": 399,
+      "reasons": {
+        "fueraMadrid": 48,
+        "saltoExcesivo": 0,
+        "reboteGPS": 316,
+        "satelitesInsuficientes": 35,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "e0dd9d56-2287-4768-ae10-ac2a7b9736e2",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-25T10:13:05.800Z",
+      "endTime": "2025-10-25T11:16:39.000Z",
+      "distanceKm": 34.71258190244197,
+      "validPoints": 1570,
+      "discardedPoints": 501,
+      "reasons": {
+        "fueraMadrid": 48,
+        "saltoExcesivo": 0,
+        "reboteGPS": 414,
+        "satelitesInsuficientes": 39,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "fe9f8b03-9cc3-4e4e-aa95-8e028f1421c5",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-25T13:24:42.000Z",
+      "endTime": "2025-10-25T14:08:40.700Z",
+      "distanceKm": 32.24652412463535,
+      "validPoints": 1643,
+      "discardedPoints": 123,
+      "reasons": {
+        "fueraMadrid": 61,
+        "saltoExcesivo": 0,
+        "reboteGPS": 41,
+        "satelitesInsuficientes": 21,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "26af1016-6a4f-4fcb-9a7c-e430570f0988",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-26T08:53:39.000Z",
+      "endTime": "2025-10-26T09:22:07.000Z",
+      "distanceKm": 25.51765652022566,
+      "validPoints": 1451,
+      "discardedPoints": 54,
+      "reasons": {
+        "fueraMadrid": 42,
+        "saltoExcesivo": 0,
+        "reboteGPS": 5,
+        "satelitesInsuficientes": 6,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 1
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "b9599eed-f947-4d87-9cf0-21387efcc916",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-26T10:58:59.000Z",
+      "endTime": "2025-10-26T11:55:52.700Z",
+      "distanceKm": 35.716339257768894,
+      "validPoints": 1615,
+      "discardedPoints": 249,
+      "reasons": {
+        "fueraMadrid": 59,
+        "saltoExcesivo": 0,
+        "reboteGPS": 162,
+        "satelitesInsuficientes": 28,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "ae6772ef-c9fb-4a44-b3e3-2d8be48de44e",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-27T02:16:17.000Z",
+      "endTime": "2025-10-27T04:12:38.000Z",
+      "distanceKm": 42.14415506606858,
+      "validPoints": 4159,
+      "discardedPoints": 617,
+      "reasons": {
+        "fueraMadrid": 112,
+        "saltoExcesivo": 0,
+        "reboteGPS": 445,
+        "satelitesInsuficientes": 59,
+        "intervaloExcesivo": 1,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": [
+        {
+          "start": "2025-10-27T03:32:10.000Z",
+          "end": "2025-10-27T03:57:32.000Z",
+          "durationSeconds": 1522
+        }
+      ]
+    },
+    {
+      "sessionId": "7feb9860-c1b6-487d-bb55-796eddfe6861",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-27T08:57:02.000Z",
+      "endTime": "2025-10-27T09:40:38.000Z",
+      "distanceKm": 0.018075873745390755,
+      "validPoints": 50,
+      "discardedPoints": 0,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 0,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "51d38efd-68f8-4c97-a2b2-dd0a0cd61bce",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-27T09:40:38.000Z",
+      "endTime": "2025-10-27T10:16:13.000Z",
+      "distanceKm": 23.834833721320845,
+      "validPoints": 1437,
+      "discardedPoints": 133,
+      "reasons": {
+        "fueraMadrid": 56,
+        "saltoExcesivo": 0,
+        "reboteGPS": 55,
+        "satelitesInsuficientes": 22,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "c5c6464b-2d07-4363-a200-c711455aa666",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-27T11:38:10.000Z",
+      "endTime": "2025-10-27T11:38:44.800Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "2e01e04b-9911-4eb9-830a-331aef692260",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-27T18:18:29.000Z",
+      "endTime": "2025-10-27T19:41:02.000Z",
+      "distanceKm": 30.441366314880067,
+      "validPoints": 3304,
+      "discardedPoints": 316,
+      "reasons": {
+        "fueraMadrid": 83,
+        "saltoExcesivo": 0,
+        "reboteGPS": 193,
+        "satelitesInsuficientes": 40,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "b9c5eaa1-bae2-4253-b482-4a5496511c7d",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-28T07:07:59.000Z",
+      "endTime": "2025-10-28T08:14:14.700Z",
+      "distanceKm": 34.37850645526073,
+      "validPoints": 3178,
+      "discardedPoints": 504,
+      "reasons": {
+        "fueraMadrid": 116,
+        "saltoExcesivo": 0,
+        "reboteGPS": 326,
+        "satelitesInsuficientes": 62,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "1f32163a-6539-42d4-9b0a-dac911ca3576",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-28T08:14:14.700Z",
+      "endTime": "2025-10-28T08:53:46.700Z",
+      "distanceKm": 26.09541348936886,
+      "validPoints": 1536,
+      "discardedPoints": 72,
+      "reasons": {
+        "fueraMadrid": 47,
+        "saltoExcesivo": 0,
+        "reboteGPS": 6,
+        "satelitesInsuficientes": 19,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "61f615a2-df6e-4bd1-9165-0de56f17314d",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-28T19:31:21.000Z",
+      "endTime": "2025-10-28T20:20:30.600Z",
+      "distanceKm": 23.569893884313863,
+      "validPoints": 1957,
+      "discardedPoints": 86,
+      "reasons": {
+        "fueraMadrid": 46,
+        "saltoExcesivo": 0,
+        "reboteGPS": 25,
+        "satelitesInsuficientes": 14,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 1
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "05cac1cb-bce7-4c87-98fd-8f569ad3b9ec",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-28T20:20:30.600Z",
+      "endTime": "2025-10-28T20:38:49.000Z",
+      "distanceKm": 13.140661357395006,
+      "validPoints": 473,
+      "discardedPoints": 158,
+      "reasons": {
+        "fueraMadrid": 18,
+        "saltoExcesivo": 0,
+        "reboteGPS": 137,
+        "satelitesInsuficientes": 3,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "5dffef5f-a837-4924-83bc-f4cc4a7b68cb",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-29T08:19:00.000Z",
+      "endTime": "2025-10-29T08:48:51.600Z",
+      "distanceKm": 16.937871965235544,
+      "validPoints": 1014,
+      "discardedPoints": 278,
+      "reasons": {
+        "fueraMadrid": 49,
+        "saltoExcesivo": 0,
+        "reboteGPS": 221,
+        "satelitesInsuficientes": 8,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "b34c1dc7-5a68-4025-999b-82e3254111ee",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-29T09:40:03.000Z",
+      "endTime": "2025-10-29T09:40:27.000Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "0158f8bc-e3c1-4a53-89b0-0426c0b92435",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-29T11:20:00.000Z",
+      "endTime": "2025-10-29T11:55:08.000Z",
+      "distanceKm": 28.366035490649804,
+      "validPoints": 1161,
+      "discardedPoints": 355,
+      "reasons": {
+        "fueraMadrid": 40,
+        "saltoExcesivo": 0,
+        "reboteGPS": 298,
+        "satelitesInsuficientes": 17,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "852966eb-f9bc-4e8e-8032-a7574f22671d",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-29T13:43:13.000Z",
+      "endTime": "2025-10-29T14:16:13.800Z",
+      "distanceKm": 9.939944281310941,
+      "validPoints": 504,
+      "discardedPoints": 67,
+      "reasons": {
+        "fueraMadrid": 18,
+        "saltoExcesivo": 0,
+        "reboteGPS": 49,
+        "satelitesInsuficientes": 0,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "596ca76d-8346-4eb4-bf03-09829ab90b2e",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-29T19:53:55.000Z",
+      "endTime": "2025-10-29T20:46:46.000Z",
+      "distanceKm": 27.668845474861207,
+      "validPoints": 1981,
+      "discardedPoints": 392,
+      "reasons": {
+        "fueraMadrid": 78,
+        "saltoExcesivo": 0,
+        "reboteGPS": 292,
+        "satelitesInsuficientes": 22,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "3a01c963-b117-4fda-95da-efd45c50a9c5",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-30T07:42:08.000Z",
+      "endTime": "2025-10-30T07:49:38.000Z",
+      "distanceKm": 0.17400601332878785,
+      "validPoints": 11,
+      "discardedPoints": 0,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 0,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "3a4f7cf9-5207-4a52-900d-1411a038ce1d",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-30T07:49:38.000Z",
+      "endTime": "2025-10-30T08:37:38.000Z",
+      "distanceKm": 14.303041048760434,
+      "validPoints": 990,
+      "discardedPoints": 335,
+      "reasons": {
+        "fueraMadrid": 36,
+        "saltoExcesivo": 0,
+        "reboteGPS": 290,
+        "satelitesInsuficientes": 9,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "5ddeed1d-a9de-4292-a621-d5d855673b6e",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-30T09:16:30.000Z",
+      "endTime": "2025-10-30T09:49:08.000Z",
+      "distanceKm": 51.85838789034451,
+      "validPoints": 1666,
+      "discardedPoints": 59,
+      "reasons": {
+        "fueraMadrid": 39,
+        "saltoExcesivo": 0,
+        "reboteGPS": 1,
+        "satelitesInsuficientes": 19,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "d24c8603-ce9b-44d7-930b-ccaf0b472ef7",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-30T11:21:25.000Z",
+      "endTime": "2025-10-30T12:42:40.100Z",
+      "distanceKm": 70.87110631264008,
+      "validPoints": 3117,
+      "discardedPoints": 1140,
+      "reasons": {
+        "fueraMadrid": 143,
+        "saltoExcesivo": 0,
+        "reboteGPS": 938,
+        "satelitesInsuficientes": 59,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "9aa6fc44-d149-4c2d-a1f3-2707daa8e615",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T06:48:03.000Z",
+      "endTime": "2025-10-31T07:09:39.600Z",
+      "distanceKm": 16.728361273588195,
+      "validPoints": 515,
+      "discardedPoints": 350,
+      "reasons": {
+        "fueraMadrid": 16,
+        "saltoExcesivo": 0,
+        "reboteGPS": 323,
+        "satelitesInsuficientes": 11,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "7d9ed283-0648-45f2-8499-10420246deac",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T08:20:08.000Z",
+      "endTime": "2025-10-31T08:38:47.000Z",
+      "distanceKm": 8.679208342559484,
+      "validPoints": 877,
+      "discardedPoints": 25,
+      "reasons": {
+        "fueraMadrid": 21,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 4,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "4467e9ae-aea2-429f-83df-068e85b6dc68",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T08:38:47.000Z",
+      "endTime": "2025-10-31T09:00:14.600Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "aff6b751-759e-4541-97e8-69c087c67921",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T11:35:07.000Z",
+      "endTime": "2025-10-31T12:29:33.600Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "46e62ea1-af6e-42ab-b8d4-a3a1c6a83c55",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T18:19:58.000Z",
+      "endTime": "2025-10-31T19:20:45.000Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    },
+    {
+      "sessionId": "1bfd6957-08b8-4731-8fd7-7ffb5a7cde0e",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T22:06:39.000Z",
+      "endTime": "2025-10-31T22:34:28.000Z",
+      "distanceKm": 0,
+      "validPoints": 0,
+      "discardedPoints": 2,
+      "reasons": {
+        "fueraMadrid": 0,
+        "saltoExcesivo": 0,
+        "reboteGPS": 0,
+        "satelitesInsuficientes": 2,
+        "intervaloExcesivo": 0,
+        "coordenadasInvalidas": 0
+      },
+      "gaps": []
+    }
+  ],
+  "patterns": {
+    "byVehicle": {
+      "DOBACK028": {
+        "totalDistance": 2425.1825969027823,
+        "totalRebotes": 22194,
+        "totalSaltos": 6,
+        "sessions": 140
+      }
+    },
+    "byDay": {
+      "2025-10-01": {
+        "totalDistance": 85.81355863314211,
+        "totalRebotes": 725,
+        "totalSaltos": 1,
+        "sessions": 3
+      },
+      "2025-10-02": {
+        "totalDistance": 30.96895196427856,
+        "totalRebotes": 46,
+        "totalSaltos": 0,
+        "sessions": 2
+      },
+      "2025-10-03": {
+        "totalDistance": 26.2814194328349,
+        "totalRebotes": 190,
+        "totalSaltos": 0,
+        "sessions": 6
+      },
+      "2025-10-04": {
+        "totalDistance": 39.57851533066716,
+        "totalRebotes": 206,
+        "totalSaltos": 1,
+        "sessions": 3
+      },
+      "2025-10-05": {
+        "totalDistance": 83.52488134421364,
+        "totalRebotes": 257,
+        "totalSaltos": 2,
+        "sessions": 5
+      },
+      "2025-10-06": {
+        "totalDistance": 147.567149225955,
+        "totalRebotes": 1276,
+        "totalSaltos": 0,
+        "sessions": 3
+      },
+      "2025-10-07": {
+        "totalDistance": 197.7280699538297,
+        "totalRebotes": 1782,
+        "totalSaltos": 0,
+        "sessions": 8
+      },
+      "2025-10-08": {
+        "totalDistance": 109.20259042953437,
+        "totalRebotes": 861,
+        "totalSaltos": 0,
+        "sessions": 6
+      },
+      "2025-10-09": {
+        "totalDistance": 32.852981776547935,
+        "totalRebotes": 162,
+        "totalSaltos": 0,
+        "sessions": 2
+      },
+      "2025-10-11": {
+        "totalDistance": 111.59294442634138,
+        "totalRebotes": 994,
+        "totalSaltos": 0,
+        "sessions": 8
+      },
+      "2025-10-12": {
+        "totalDistance": 21.48795826412277,
+        "totalRebotes": 5,
+        "totalSaltos": 0,
+        "sessions": 1
+      },
+      "2025-10-13": {
+        "totalDistance": 57.99107297947228,
+        "totalRebotes": 683,
+        "totalSaltos": 0,
+        "sessions": 8
+      },
+      "2025-10-14": {
+        "totalDistance": 88.26769484836223,
+        "totalRebotes": 1878,
+        "totalSaltos": 0,
+        "sessions": 11
+      },
+      "2025-10-15": {
+        "totalDistance": 149.1054767337397,
+        "totalRebotes": 1530,
+        "totalSaltos": 1,
+        "sessions": 5
+      },
+      "2025-10-16": {
+        "totalDistance": 97.87487979702468,
+        "totalRebotes": 751,
+        "totalSaltos": 1,
+        "sessions": 5
+      },
+      "2025-10-17": {
+        "totalDistance": 43.62639525231432,
+        "totalRebotes": 213,
+        "totalSaltos": 0,
+        "sessions": 3
+      },
+      "2025-10-18": {
+        "totalDistance": 144.85179354323498,
+        "totalRebotes": 880,
+        "totalSaltos": 0,
+        "sessions": 5
+      },
+      "2025-10-19": {
+        "totalDistance": 59.29840739936706,
+        "totalRebotes": 1233,
+        "totalSaltos": 0,
+        "sessions": 4
+      },
+      "2025-10-20": {
+        "totalDistance": 54.329940480237795,
+        "totalRebotes": 269,
+        "totalSaltos": 0,
+        "sessions": 3
+      },
+      "2025-10-21": {
+        "totalDistance": 34.41052708796935,
+        "totalRebotes": 493,
+        "totalSaltos": 0,
+        "sessions": 3
+      },
+      "2025-10-22": {
+        "totalDistance": 30.76052044896723,
+        "totalRebotes": 942,
+        "totalSaltos": 0,
+        "sessions": 2
+      },
+      "2025-10-23": {
+        "totalDistance": 73.69098316442671,
+        "totalRebotes": 634,
+        "totalSaltos": 0,
+        "sessions": 6
+      },
+      "2025-10-24": {
+        "totalDistance": 111.26836689399593,
+        "totalRebotes": 1647,
+        "totalSaltos": 0,
+        "sessions": 8
+      },
+      "2025-10-25": {
+        "totalDistance": 92.72380745857475,
+        "totalRebotes": 771,
+        "totalSaltos": 0,
+        "sessions": 4
+      },
+      "2025-10-26": {
+        "totalDistance": 61.23399577799455,
+        "totalRebotes": 167,
+        "totalSaltos": 0,
+        "sessions": 2
+      },
+      "2025-10-27": {
+        "totalDistance": 96.43843097601489,
+        "totalRebotes": 693,
+        "totalSaltos": 0,
+        "sessions": 5
+      },
+      "2025-10-28": {
+        "totalDistance": 97.18447518633846,
+        "totalRebotes": 494,
+        "totalSaltos": 0,
+        "sessions": 4
+      },
+      "2025-10-29": {
+        "totalDistance": 82.91269721205751,
+        "totalRebotes": 860,
+        "totalSaltos": 0,
+        "sessions": 5
+      },
+      "2025-10-30": {
+        "totalDistance": 137.2065412650738,
+        "totalRebotes": 1229,
+        "totalSaltos": 0,
+        "sessions": 4
+      },
+      "2025-10-31": {
+        "totalDistance": 25.40756961614768,
+        "totalRebotes": 323,
+        "totalSaltos": 0,
+        "sessions": 6
+      }
+    }
+  },
+  "metadata": {
+    "fechaEjecucion": "2025-11-18T01:39:26.354Z",
+    "version": "2.1",
+    "ambito": "vehiculos: DOBACK023,DOBACK027,DOBACK028 | periodo: 2025-10-01 a 2025-10-31",
+    "notaImportante": "⚠️ Esta auditoría recalcula TODO desde cero usando Haversine. NO usa matchedDistance, KPIs, endpoints ni informes previos. Resultado es diagnóstico, no oficial. Se aplican filtros estrictos de FASE 1: rebotes >160 km/h, saltos >10 km, satélites <4, fuera de Madrid, intervalos >10 min."
+  }
+}

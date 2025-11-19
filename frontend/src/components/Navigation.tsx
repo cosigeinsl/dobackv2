@@ -199,12 +199,6 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             allowedRoles: [UserRole.MANAGER],
         },
         {
-            text: 'Estados & Tiempos',
-            path: '/dashboard?tab=1',
-            icon: <StabilityIcon fontSize="small" />,
-            allowedRoles: [UserRole.MANAGER],
-        },
-        {
             text: 'Puntos Negros',
             path: '/dashboard?tab=2',
             icon: <GeofenceIcon fontSize="small" />,

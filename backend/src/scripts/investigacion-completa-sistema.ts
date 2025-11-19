@@ -24,6 +24,17 @@ const VEHICLE_ID = '57fb462e-129a-4d4b-b6d2-414deadc5ba6';
 const PERIOD_START = new Date('2025-10-01T00:00:00.000Z');
 const PERIOD_END = new Date('2025-10-31T23:59:59.999Z');
 
+function formatearTiempo(segundos: number): string {
+    const dias = Math.floor(segundos / 86400);
+    const horas = Math.floor((segundos % 86400) / 3600);
+    const minutos = Math.floor((segundos % 3600) / 60);
+    const segs = Math.floor(segundos % 60);
+    if (dias > 0) {
+        return `${dias}d:${horas}h:${minutos}m:${segs}s`;
+    }
+    return `${horas}h:${minutos}m:${segs}s`;
+}
+
 async function investigacionCompleta() {
     console.log('\n🔬 ========================================');
     console.log('🔬 INVESTIGACIÓN COMPLETA DEL SISTEMA');
@@ -288,7 +299,8 @@ async function investigacionCompleta() {
     const tiempoClave2 = parseFloat(segmentos.find((s: any) => s.clave === 2)?.total_segundos || 0);
     const tiempoClave3 = parseFloat(segmentos.find((s: any) => s.clave === 3)?.total_segundos || 0);
     const tiempoClave5 = parseFloat(segmentos.find((s: any) => s.clave === 5)?.total_segundos || 0);
-    const tiempoFueraParque = tiempoClave2 + tiempoClave3 + tiempoClave5;
+    const tiempoFueraParqueSegundos = tiempoClave2 + tiempoClave3 + tiempoClave5;
+    const tiempoFueraParqueHoras = tiempoFueraParqueSegundos / 3600;
 
     const rotativoON = rotativoEstados.find(e => e.state === '1' || e.state === '2');
     const rotativoONCount = rotativoON?._count?.state || 0;
@@ -298,7 +310,7 @@ async function investigacionCompleta() {
     console.log(`   ✅ Datos GPS: ${gpsCount.toLocaleString()} puntos`);
     console.log(`   ✅ Datos Rotativo: ${rotativoCount.toLocaleString()} mediciones`);
     console.log(`   ✅ Eventos: ${eventos.length}`);
-    console.log(`   ✅ Tiempo fuera de parque: ${(tiempoFueraParque / 3600).toFixed(2)} horas`);
+    console.log(`   ✅ Tiempo fuera de parque: ${tiempoFueraParqueHoras.toFixed(2)} horas (${(tiempoFueraParqueSegundos / 3600).toFixed(2)}h = ${formatearTiempo(tiempoFueraParqueSegundos)})`);
     console.log(`   ✅ Porcentaje rotativo ON: ${porcentajeRotativo.toFixed(2)}%`);
     console.log('');
 

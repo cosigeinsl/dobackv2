@@ -79,8 +79,12 @@ export interface GeofencesSessionReport {
     sinClasificarRatio: number;
     rotativoMissingSamples: number;
     rotativoMissingRatio: number;
+    rotativoMissingPercentage?: number;  // ✅ FASE 10.6: 0-100
     gpsGapCount: number;
     maxGpsGapSeconds: number;
+    sessionClave2RotativoPercentage?: number | null;  // ✅ FASE 10.6: 0-100
+    sessionClave5RotativoPercentage?: number | null;  // ✅ FASE 10.6: 0-100
+    longestRotativoOnMinutes?: number;  // ✅ FASE 10.6: minutos
     insights: GeofencesInsight[];
 }
 
@@ -133,6 +137,14 @@ export interface GeofencesReportVehicle {
     sessions?: GeofencesSessionReport[];
     insights?: GeofencesInsight[];
     unclassifiedDiagnostics?: GeofencesUnclassifiedDiagnostics;
+    rotativoMissingPercentage?: number;  // ✅ FASE 10.6: 0-100
+    rotativoMeasuredPercentage?: number;  // ✅ FASE 10.6: 0-100
+    rotativoMeasuredPercentageByKey?: {  // ✅ FASE 10.6: 0-100
+        '2': number;
+        '3': number;
+        otros: number;
+    };
+    totalDistanceKm?: number;  // ✅ FASE 10.6: Suma agregada
     artifacts?: {
         excelPath?: string;
         htmlPath?: string;
@@ -485,13 +497,8 @@ class KPIService {
         return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
     }
 
-    /**
-     * Calcula velocidad promedio
-     */
-    calculateAverageSpeed(km: number, hours: number): number {
-        if (hours === 0) return 0;
-        return Math.round(km / hours);
-    }
+    // ✅ FASE 10.6: Función calculateAverageSpeed eliminada completamente
+    // El frontend ahora usa exclusivamente response.average_speed del backend
 
     /**
      * Normaliza respuestas del apiService extrayendo la propiedad data cuando corresponda

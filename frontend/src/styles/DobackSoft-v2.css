@@ -680,11 +680,18 @@ section:has(h2:contains("Módulos Principales")) {
 }
 
 /* Disable hover effects for military precision */
-.MuiButton-root:hover,
+.MuiButton-root:hover:not(.login-submit-button),
 .MuiListItem-root:hover,
 .MuiTab-root:hover {
     background-color: inherit !important;
     transition: none !important;
+}
+
+/* Login button specific styles */
+.login-submit-button,
+.login-submit-button:hover {
+    background-color: #1976d2 !important;
+    color: white !important;
 }
 
 /******************************************

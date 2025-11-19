@@ -93,11 +93,7 @@ button,
     transition: all 0.2s !important;
 }
 
-button:hover,
-.btn:hover {
-    transform: translateY(-1px) !important;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1) !important;
-}
+/* Hover effects disabled for buttons - no visual changes on hover */
 
 /* Gráficos mejorados */
 .chart-container {

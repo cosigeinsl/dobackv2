@@ -8,7 +8,9 @@ import {
     Card,
     Tab,
     Tabs,
-    Typography
+    Typography,
+    useMediaQuery,
+    useTheme
 } from '@mui/material';
 import React, { Suspense, lazy, useState } from 'react';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -48,6 +50,8 @@ TabPanel.displayName = 'TabPanel';
  * Según estructura V3: Un solo módulo con pestañas internas
  */
 const UnifiedOperations: React.FC = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
     const [currentTab, setCurrentTab] = useState(0);
 
     const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
@@ -63,11 +67,11 @@ const UnifiedOperations: React.FC = () => {
                 minHeight: 'calc(100vh - 80px)',
                 width: '100%',
                 backgroundColor: 'background.default',
-                p: 3
+                p: { xs: 2, sm: 3 }
             }}>
                 {/* Header */}
                 <Box sx={{ mb: 3 }}>
-                    <Typography variant="h4" fontWeight="bold" gutterBottom>
+                    <Typography variant={isMobile ? "h5" : "h4"} fontWeight="bold" gutterBottom>
                         Operaciones
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
@@ -81,14 +85,17 @@ const UnifiedOperations: React.FC = () => {
                         value={currentTab}
                         onChange={handleTabChange}
                         aria-label="operaciones tabs"
+                        variant={isMobile ? "scrollable" : "standard"}
+                        scrollButtons={isMobile ? "auto" : false}
                         sx={{
                             borderBottom: 1,
                             borderColor: 'divider',
                             '& .MuiTab-root': {
-                                minHeight: 64,
+                                minHeight: isMobile ? 48 : 64,
                                 textTransform: 'none',
                                 fontWeight: 500,
-                                fontSize: '0.95rem'
+                                fontSize: isMobile ? '0.8rem' : '0.95rem',
+                                padding: isMobile ? theme.spacing(1, 1.5) : theme.spacing(1.5, 2)
                             }
                         }}
                     >
