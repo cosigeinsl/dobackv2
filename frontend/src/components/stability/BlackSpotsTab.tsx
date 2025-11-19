@@ -932,43 +932,46 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         return (
             <div className="bg-red-50 border border-red-200 rounded-lg p-4">
                 <div className="flex items-center gap-2 text-red-700">
-                    <span>{error}</span>
+                    <svg className="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                    <span className="text-sm">{error}</span>
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="space-y-2 p-4">
-            {/* Filtros - Compactos */}
-            <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-2">
-                <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-1">
-                        <FunnelIcon className="h-4 w-4 text-slate-600" />
-                        <h3 className="text-sm font-semibold text-slate-800">Filtros</h3>
+        <div className="space-y-6 p-6">
+            {/* Filtros - Unificados */}
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                        <FunnelIcon className="h-5 w-5 text-slate-600" />
+                        <h3 className="text-base font-semibold text-slate-800">Filtros</h3>
                     </div>
                     <button
                         onClick={handleExportPDF}
                         disabled={isExporting || ranking.length === 0}
-                        className="flex items-center gap-1 px-2 py-1 bg-orange-600 text-white rounded disabled:bg-slate-300 disabled:cursor-not-allowed text-xs font-medium"
+                        className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg disabled:bg-slate-300 disabled:cursor-not-allowed text-sm font-medium"
                     >
-                        <DocumentArrowDownIcon className="h-3 w-3" />
+                        <DocumentArrowDownIcon className="h-5 w-5" />
                         {isExporting ? 'Generando...' : 'Exportar PDF'}
                     </button>
                 </div>
 
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     {/* Filtro de severidad */}
                     <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                        <label className="block text-sm font-medium text-slate-700 mb-2">
                             Gravedad
                         </label>
-                        <div className="flex gap-1">
+                        <div className="flex gap-2">
                             {(['all', 'grave', 'moderada', 'leve'] as const).map((filter) => (
                                 <button
                                     key={filter}
                                     onClick={() => setSeverityFilter(filter)}
-                                    className={`px-2 py-0.5 rounded text-xs font-medium transition-colors flex-1 ${severityFilter === filter
+                                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex-1 ${severityFilter === filter
                                         ? 'bg-blue-500 text-white'
                                         : 'bg-slate-100 text-slate-600'
                                         }`}
@@ -981,15 +984,15 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
                     {/* Filtro de rotativo */}
                     <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                        <label className="block text-sm font-medium text-slate-700 mb-2">
                             Rotativo
                         </label>
-                        <div className="flex gap-1">
+                        <div className="flex gap-2">
                             {(['all', 'on', 'off'] as const).map((filter) => (
                                 <button
                                     key={filter}
                                     onClick={() => setRotativoFilter(filter)}
-                                    className={`px-2 py-0.5 rounded text-xs font-medium transition-colors flex-1 ${rotativoFilter === filter
+                                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex-1 ${rotativoFilter === filter
                                         ? 'bg-blue-500 text-white'
                                         : 'bg-slate-100 text-slate-600'
                                         }`}
@@ -1054,14 +1057,14 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 </div>
             </div>
 
-            {/* Mensaje si no hay datos - Compacto */}
+            {/* Mensaje si no hay datos - Unificado */}
             {!loading && clusters.length === 0 && (
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-2">
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                     <div className="flex items-center gap-2 text-blue-700">
-                        <svg className="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg className="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
-                        <p className="text-xs">
+                        <p className="text-sm">
                             No se encontraron clusters. Elige un vehículo y un rango de fechas para ver datos.
                         </p>
                     </div>

@@ -798,12 +798,12 @@ export const KPIsTab: React.FC = () => {
                 ((!activity || (activity.km_total === 0 && activity.driving_hours === 0)) && 
                  (!states || states.states.length === 0) && 
                  (!stability || stability.total_incidents === 0)) ? (
-                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-2">
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                         <div className="flex items-center gap-2 text-blue-700">
-                            <svg className="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <svg className="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
-                            <p className="text-xs">
+                            <p className="text-sm">
                                 No hay datos disponibles. No se encontraron datos para el rango de fechas y filtros seleccionados. Intenta cambiar los filtros o seleccionar un rango de fechas diferente.
                             </p>
                         </div>

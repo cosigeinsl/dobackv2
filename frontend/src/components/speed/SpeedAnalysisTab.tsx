@@ -637,13 +637,13 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
 
     if (error) {
         return (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-6">
-                <div className="flex items-center gap-3 text-red-700">
-                    <svg className="h-6 w-6 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                <div className="flex items-center gap-2 text-red-700">
+                    <svg className="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                     </svg>
                     <div>
-                        <h3 className="font-semibold text-lg">Error al cargar datos de velocidad</h3>
+                        <h3 className="font-semibold text-base">Error al cargar datos de velocidad</h3>
                         <p className="text-sm mt-1">{error}</p>
                         <button
                             onClick={loadData}
@@ -664,7 +664,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                 <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2">
                         <FunnelIcon className="h-5 w-5 text-slate-600" />
-                        <h3 className="text-lg font-semibold text-slate-800">Filtros de Análisis de Velocidad</h3>
+                        <h3 className="text-base font-semibold text-slate-800">Filtros de Análisis de Velocidad</h3>
                     </div>
                     <button
                         onClick={handleExportPDF}
