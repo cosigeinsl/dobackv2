@@ -180,12 +180,16 @@ export function parseGPSFile(buffer: Buffer, descartes: any): GPSPoint[] {
     // Parsear cabecera
     const headerLine = lines[0];
     const headerParts = headerLine.split(';');
-    if (headerParts.length < 5) {
+    // ✅ CORREGIDO: La cabecera GPS tiene formato: GPS;fecha;vehiculo;sesion (4 partes)
+    // No requiere 5 partes, solo necesita tener al menos 4
+    if (headerParts.length < 4) {
         logger.error('Cabecera GPS inválida:', headerLine);
         return [];
     }
 
-    const fecha = headerParts[1].split(' ')[0]; // Extraer solo la fecha
+    // ✅ CORREGIDO: La fecha puede venir como "02/10/2025-10:41:26" (con guion) o "02/10/2025 10:41:26" (con espacio)
+    const fechaHora = headerParts[1];
+    const fecha = fechaHora.includes('-') ? fechaHora.split('-')[0] : fechaHora.split(' ')[0];
     const vehicleId = headerParts[2];
     const sessionId = headerParts[3];
 
@@ -197,6 +201,9 @@ export function parseGPSFile(buffer: Buffer, descartes: any): GPSPoint[] {
         if (!line) continue;
 
         const parts = line.split(',');
+        // ✅ CORREGIDO: El formato GPS puede tener 9 o 10 campos
+        // Formato 9 campos: fechaLinea, hora, latitude, longitude, altitude, hdop, fix, satellites, speed
+        // Formato 10 campos: horaRaspberry, fecha, horaGPS, latitude, longitude, altitude, hdop, fix, satellites, speed
         if (parts.length < 9) {
             descartes.GPS?.push({
                 line: i + 1,
@@ -205,7 +212,26 @@ export function parseGPSFile(buffer: Buffer, descartes: any): GPSPoint[] {
             continue;
         }
 
-        let [fechaLinea, hora, latitude, longitude, altitude, hdop, fix, satellites, speed] = parts;
+        // ✅ CORREGIDO: Manejar ambos formatos (9 y 10 campos)
+        let fechaLinea: string, hora: string, latitude: string, longitude: string, altitude: string, hdop: string, fix: string, satellites: string, speed: string;
+        
+        if (parts.length === 10) {
+            // Formato: horaRaspberry, fecha, horaGPS, latitude, longitude, altitude, hdop, fix, satellites, speed
+            // Ejemplo: "10:45:31,02/10/2025,08:45:31,40.5213105,-3.8837920,717.4,1.53,1,06,0.06"
+            const [, fechaStr, horaGPS, lat, lon, alt, hd, fx, sats, spd] = parts;
+            fechaLinea = fechaStr.trim(); // "02/10/2025"
+            hora = horaGPS.trim(); // "08:45:31"
+            latitude = lat.trim();
+            longitude = lon.trim();
+            altitude = alt.trim();
+            hdop = hd.trim();
+            fix = fx.trim();
+            satellites = sats.trim();
+            speed = spd.trim();
+        } else {
+            // Formato: fechaLinea, hora, latitude, longitude, altitude, hdop, fix, satellites, speed
+            [fechaLinea, hora, latitude, longitude, altitude, hdop, fix, satellites, speed] = parts;
+        }
 
         // Limpiar y validar timestamp
         fechaLinea = fechaLinea.trim();

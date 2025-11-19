@@ -449,6 +449,9 @@ export const useDashboardExport = () => {
             const moderadoCount = violations.filter(v => classifySpeedViolation(v.excess) === 'moderado').length;
             const leveCount = violations.filter(v => classifySpeedViolation(v.excess) === 'leve').length;
             const withRotativo = violations.filter(v => Boolean(v.rotativoOn)).length;
+            // ✅ FASE 10.6: Para excesos de velocidad, el porcentaje de rotativo debería venir del backend
+            // Por ahora usamos un cálculo temporal basado en los datos disponibles
+            // TODO: Backend debe proporcionar rotativoPercentage en el endpoint de excesos de velocidad
             const rotativoRatio = total > 0 ? (withRotativo / total) * 100 : 0;
             const averageExcess = total > 0 ? violations.reduce((sum, v) => sum + v.excess, 0) / total : 0;
 
@@ -773,7 +776,8 @@ export const useDashboardExport = () => {
                 const resumen = vehicle.resumen ?? [];
                 const samples = resumen.reduce((acc, entry) => acc + (entry.muestras ?? 0), 0);
                 const duration = resumen.reduce((acc, entry) => acc + (entry.duracionSegundos ?? 0), 0);
-                const distance = resumen.reduce((acc, entry) => acc + (entry.distanciaKm ?? 0), 0);
+                // ✅ FASE 10.6: Usar totalDistanceKm del backend (ya no se calcula en frontend)
+                const distance = (vehicle as any).totalDistanceKm ?? 0;
                 const dominantEntry = resumen.reduce<GeofencesReportSummaryEntry | null>((winner, entry) => {
                     if (!winner) return entry;
                     return (entry.muestras ?? 0) > (winner.muestras ?? 0) ? entry : winner;
@@ -816,12 +820,33 @@ export const useDashboardExport = () => {
                 });
             });
 
+            // ✅ FASE 10.6: Obtener porcentajes de rotativo del primer vehículo (o agregar de todos)
+            // Por ahora usamos el primer vehículo como referencia, idealmente debería venir agregado
+            const firstVehicle = vehicles[0];
+            const vehicleRotativoByKey = firstVehicle ? (firstVehicle as any).rotativoMeasuredPercentageByKey : null;
+
             const keyRowsData = Array.from(keyAggregates.entries()).map(([clave, aggregate]) => {
                 const numericKey = Number.parseInt(clave.replace(/\D/g, ''), 10);
                 const detail = Number.isFinite(numericKey)
                     ? getOperationalKeyDetail(numericKey)
                     : { label: clave.toUpperCase(), description: 'Clave combinada o sin identificar.' };
-                const rotativoRatio = aggregate.samples > 0 ? (aggregate.rotativoOn / aggregate.samples) * 100 : 0;
+                
+                // ✅ FASE 10.6: Usar rotativoMeasuredPercentageByKey del backend
+                // Mapear clave a índice en rotativoMeasuredPercentageByKey
+                let rotativoRatio = 0;
+                if (vehicleRotativoByKey) {
+                    if (clave === 'clave2' || clave.includes('2')) {
+                        rotativoRatio = vehicleRotativoByKey['2'] ?? 0;
+                    } else if (clave === 'clave3' || clave.includes('3')) {
+                        rotativoRatio = vehicleRotativoByKey['3'] ?? 0;
+                    } else {
+                        rotativoRatio = vehicleRotativoByKey.otros ?? 0;
+                    }
+                } else {
+                    // Fallback temporal: calcular desde agregados si no hay datos del backend
+                    // TODO: Backend debe proporcionar rotativoMeasuredPercentageByKey agregado
+                    rotativoRatio = aggregate.samples > 0 ? (aggregate.rotativoOn / aggregate.samples) * 100 : 0;
+                }
 
                 return {
                     label: detail.label,

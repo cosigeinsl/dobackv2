@@ -1,30 +1,26 @@
+import { MapIcon } from '@heroicons/react/24/outline';
 import {
     Route
 } from '@mui/icons-material';
 import {
     Box,
-    Card,
-    CardContent,
     LinearProgress,
-    Typography
+    Typography,
+    useTheme
 } from '@mui/material';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
-import { DateCalendar } from '@mui/x-date-pickers/DateCalendar';
-import { PickersDay, PickersDayProps } from '@mui/x-date-pickers/PickersDay';
-import { DocumentArrowDownIcon } from '@heroicons/react/24/outline';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { format } from 'date-fns';
 import { SESSION_ENDPOINTS } from '../../config/api';
 import { getOrganizationId } from '../../config/organization';
+import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
 import { useAuth } from '../../hooks/useAuth';
+import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { usePDFExport } from '../../hooks/usePDFExport';
 import { useTelemetryData } from '../../hooks/useTelemetryData';
 import { apiService } from '../../services/api';
 import { geocodingService } from '../../services/geocodingService';
 import { logger } from '../../utils/logger';
+import GlobalFiltersBar from '../filters/GlobalFiltersBar';
 import RouteMapComponent from '../maps/RouteMapComponent';
-import { VehicleSessionSelector } from '../selectors/VehicleSessionSelector';
 
 interface Session {
     id: string;
@@ -63,15 +59,14 @@ interface DailySummary {
     maxSpeed: number;
 }
 
-interface DailySummaryAccumulator extends Omit<DailySummary, 'avgSpeed'> {
-    avgSpeedSum: number;
-}
+// ✅ FASE 10.6: DailySummaryAccumulator eliminado - ya no se acumula nada en frontend
 
 // Exportar función de exportación para uso desde el dashboard
 export const useRouteExportFunction = () => {
     const { exportRouteReport, captureElementEnhanced } = usePDFExport();
+    const { options: exportOptions } = usePDFExportOptions();
 
-    return useCallback(async (selectedSession: any, routeData: any) => {
+    return useCallback(async (selectedSession: any, routeData: any, viewMode?: 'session' | 'day', allSessions?: Session[]) => {
         if (!selectedSession || !routeData) {
             logger.warn('No hay sesión o ruta seleccionada para exportar');
             return;
@@ -220,16 +215,55 @@ export const useRouteExportFunction = () => {
 
             logger.info('Geocodificación completada', { processedEvents: eventsWithLocations.length });
 
+            // Si es modo día completo y se solicita mapa del día completo, capturar mapa más grande
+            let fullDayMapImage: string | null = null;
+            if (exportOptions?.includeFullDayMap) {
+                try {
+                    const fullDayMapElement = document.querySelector('.leaflet-container');
+                    if (fullDayMapElement) {
+                        const html2canvas = (await import('html2canvas')).default;
+                        await new Promise(resolve => setTimeout(resolve, 2000)); // Esperar renderizado completo
+                        const canvas = await html2canvas(fullDayMapElement as HTMLElement, {
+                            scale: 3,
+                            useCORS: true,
+                            allowTaint: true,
+                            backgroundColor: '#ffffff',
+                            logging: false
+                        });
+                        fullDayMapImage = canvas.toDataURL('image/png');
+                        logger.info('Mapa del día completo capturado exitosamente');
+                    }
+                } catch (error) {
+                    logger.warn('Error capturando mapa del día completo', { error });
+                }
+            }
+
             // Preparar datos para el PDF con nombres reales y formato correcto
+            // Si es modo día completo, usar los datos del día completo
+            const isDailyMode = viewMode === 'day' && exportOptions?.includeFullDayMap;
+
             const exportData = {
-                sessionId: selectedSession.id,
-                vehicleName: selectedSession.vehicleName || `Vehículo ${selectedSession.vehicleId}`,
-                startTime: selectedSession.startTime,
-                endTime: selectedSession.endTime,
-                duration: selectedSession.duration,
-                distance: selectedSession.distance,
-                avgSpeed: selectedSession.avgSpeed,
-                maxSpeed: selectedSession.maxSpeed,
+                sessionId: selectedSession.id || `day-${selectedSession.vehicleId || 'unknown'}`,
+                vehicleName: selectedSession.vehicleName || `Vehículo ${selectedSession.vehicleId || 'Desconocido'}`,
+                startTime: selectedSession.startTime || (isDailyMode && allSessions && allSessions.length > 0
+                    ? allSessions[0].startTime
+                    : new Date().toISOString()),
+                endTime: selectedSession.endTime || (isDailyMode && allSessions && allSessions.length > 0
+                    ? allSessions[allSessions.length - 1].endTime
+                    : new Date().toISOString()),
+                duration: selectedSession.duration || (isDailyMode && allSessions && allSessions.length > 0
+                    ? allSessions.reduce((total, s) => total + (parseInt(s.duration?.split(':')[0]) || 0) * 3600 +
+                        (parseInt(s.duration?.split(':')[1]) || 0) * 60 + (parseInt(s.duration?.split(':')[2]) || 0), 0)
+                    : '00:00:00'),
+                distance: selectedSession.distance || (isDailyMode && allSessions && allSessions.length > 0
+                    ? allSessions.reduce((total, s) => total + (s.distance || 0), 0)
+                    : routeData.route.reduce((total: number, point: any) => total + (point.distance || 0), 0)),
+                avgSpeed: selectedSession.avgSpeed || (isDailyMode && allSessions && allSessions.length > 0
+                    ? allSessions.reduce((total, s) => total + (s.avgSpeed || 0), 0) / allSessions.length
+                    : 0),
+                maxSpeed: selectedSession.maxSpeed || (isDailyMode && allSessions && allSessions.length > 0
+                    ? Math.max(...allSessions.map(s => s.maxSpeed || 0))
+                    : 0),
                 route: routeData.route.map((point: any) => ({
                     lat: point.lat,
                     lng: point.lng,
@@ -238,12 +272,28 @@ export const useRouteExportFunction = () => {
                 })),
                 events: eventsWithLocations,
                 stats: {
-                    validRoutePoints: routeData.stats.validRoutePoints,
-                    validEvents: routeData.stats.validEvents,
-                    totalGpsPoints: routeData.stats.totalGpsPoints,
-                    totalEvents: routeData.stats.totalEvents
+                    validRoutePoints: routeData.stats?.validRoutePoints || routeData.route?.length || 0,
+                    validEvents: routeData.stats?.validEvents || routeData.events?.length || 0,
+                    totalGpsPoints: routeData.stats?.totalGpsPoints || routeData.route?.length || 0,
+                    totalEvents: routeData.stats?.totalEvents || routeData.events?.length || 0
                 },
-                mapImage: mapImage || undefined
+                mapImage: (exportOptions?.includeFullDayMap && fullDayMapImage) ? fullDayMapImage : (mapImage || undefined),
+                // Si se solicita análisis de sesiones, incluir información adicional
+                ...(exportOptions?.includeSessionAnalysis && allSessions ? {
+                    dailyMode: true,
+                    totalSessions: allSessions.length,
+                    sessionAnalyses: allSessions.map((session: Session, index: number) => ({
+                        sessionId: session.id,
+                        sessionNumber: index + 1,
+                        startTime: session.startTime,
+                        endTime: session.endTime,
+                        duration: session.duration,
+                        distance: session.distance,
+                        avgSpeed: session.avgSpeed,
+                        maxSpeed: session.maxSpeed,
+                        eventsCount: session.events?.length || 0
+                    }))
+                } : {})
             };
 
             await exportRouteReport(exportData);
@@ -252,7 +302,7 @@ export const useRouteExportFunction = () => {
         } catch (error) {
             logger.error('Error exportando recorrido', { error });
         }
-    }, [captureElementEnhanced, exportRouteReport]);
+    }, [captureElementEnhanced, exportRouteReport, exportOptions]);
 };
 
 interface SessionsAndRoutesViewProps {
@@ -260,9 +310,11 @@ interface SessionsAndRoutesViewProps {
 }
 
 export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ onSessionDataChange }) => {
+    const theme = useTheme();
     const { user } = useAuth();
-    const { useSessions } = useTelemetryData();
+    const { useAllSessions } = useTelemetryData();
     const exportFunction = useRouteExportFunction();  // ✅ Usar función de exportar
+    const { filters, updateFilters } = useGlobalFilters();
 
     const sessionRouteCache = useRef<Map<string, {
         route: Array<{ lat: number; lng: number; speed: number; timestamp: Date }>;
@@ -289,138 +341,75 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         };
     } | null>(null);
     const [loadingRoute, setLoadingRoute] = useState(false);
-    const [viewMode, setViewMode] = useState<'session' | 'day'>('session');
+    const viewMode: 'day' = 'day'; // Siempre modo día completo
     const [selectedDay, setSelectedDay] = useState<string>('');
     const [calendarDate, setCalendarDate] = useState<Date | null>(null);
     const [dailySummaries, setDailySummaries] = useState<DailySummary[]>([]);
     const [dailyMissions, setDailyMissions] = useState<any[]>([]);
     const [loadingDailyReport, setLoadingDailyReport] = useState(false);
     const [dailyReportError, setDailyReportError] = useState<string | null>(null);
+    const [generatingAllReports, setGeneratingAllReports] = useState(false);
+    const [reportGenerationProgress, setReportGenerationProgress] = useState<{
+        current: number;
+        total: number;
+        currentDate: string;
+    } | null>(null);
 
     // Estados para el ranking
     const [ranking, setRanking] = useState<any[]>([]);
     const [rankingMetric, setRankingMetric] = useState<'events' | 'distance' | 'duration' | 'speed'>('events');
     const [loadingRanking, setLoadingRanking] = useState(false);
 
-    // Ocultar barra de filtros globales (no necesaria aquí)
+    // Sincronizar filtros globales con el estado local
     useEffect(() => {
-        const filtersBar = document.querySelector('[data-global-filters-bar="true"]') as HTMLElement
-            || document.querySelector('div[style*="position: fixed"][style*="height: 78px"]') as HTMLElement | null;
-        const container = filtersBar?.parentElement;
-        const contentWrapper = container?.querySelector('div[style*="padding-top: 128px"]') as HTMLElement | null;
-        const previousDisplay = filtersBar?.style.display;
-        if (filtersBar) {
-            filtersBar.dataset.globalFiltersBar = 'true';
-            filtersBar.dataset.previousDisplay = previousDisplay || '';
-            filtersBar.style.display = 'none';
-        }
-        if (contentWrapper) {
-            contentWrapper.dataset.previousPaddingTop = contentWrapper.style.paddingTop || '';
-            contentWrapper.dataset.previousMinHeight = contentWrapper.style.minHeight || '';
-            contentWrapper.style.paddingTop = '24px';
-            contentWrapper.style.minHeight = 'calc(100vh - 24px)';
-        }
-        return () => {
-            if (filtersBar) {
-                filtersBar.style.display = filtersBar.dataset.previousDisplay || '';
-                delete filtersBar.dataset.previousDisplay;
+        // Cuando cambia el vehículo en los filtros globales, actualizar selectedVehicleId
+        if (filters.vehicles && filters.vehicles.length > 0) {
+            const firstVehicleId = filters.vehicles[0];
+            if (firstVehicleId !== selectedVehicleId) {
+                setSelectedVehicleId(firstVehicleId);
             }
-            if (contentWrapper) {
-                contentWrapper.style.paddingTop = contentWrapper.dataset.previousPaddingTop || '';
-                contentWrapper.style.minHeight = contentWrapper.dataset.previousMinHeight || '';
-                delete contentWrapper.dataset.previousPaddingTop;
-                delete contentWrapper.dataset.previousMinHeight;
-            }
-        };
-    }, []);
+        }
+    }, [filters.vehicles, selectedVehicleId]);
 
-    // Obtener sesiones reales
-    const { data: sessionsData, isLoading: sessionsLoading } = useSessions({
+    useEffect(() => {
+        // Cuando cambia la fecha inicio en los filtros globales, actualizar selectedDay
+        if (filters.dateRange?.start) {
+            const dateKey = filters.dateRange.start;
+            if (dateKey !== selectedDay) {
+                setSelectedDay(dateKey);
+                setSelectedSessionId('');
+            }
+        }
+    }, [filters.dateRange?.start, selectedDay]);
+
+    // Obtener TODAS las sesiones reales sin filtros (para auditoría y transparencia total)
+    // ✅ RESTAURADO: Cargar todas las sesiones del vehículo sin filtro de fecha
+    // Esto permite que el calendario muestre todos los días disponibles y el filtrado se hace en frontend
+    const { data: sessionsData, isLoading: sessionsLoading } = useAllSessions({
         vehicleId: selectedVehicleId || undefined,
-        limit: 500
+        // No filtrar por fecha aquí - cargar todas las sesiones del vehículo
+        // El filtrado por día se hace en el frontend usando dateKey o sessionIds del dailySummary
+        from: undefined,
+        to: undefined
     });
 
-    const sessionDaysByVehicle = useMemo(() => {
-        const map = new Map<string, Set<string>>();
-        sessions.forEach((session) => {
-            if (!session.dateKey) {
-                return;
-            }
-
-            if (!map.has(session.vehicleId)) {
-                map.set(session.vehicleId, new Set());
-            }
-
-            map.get(session.vehicleId)!.add(session.dateKey);
-        });
-
-        return map;
-    }, [sessions]);
-
-    const highlightedDaySet = useMemo(() => {
-        if (selectedVehicleId && sessionDaysByVehicle.has(selectedVehicleId)) {
-            return sessionDaysByVehicle.get(selectedVehicleId)!;
+    // ✅ Log de depuración
+    useEffect(() => {
+        if (sessionsData) {
+            logger.info('Sesiones cargadas', {
+                total: sessionsData.length,
+                selectedVehicleId,
+                selectedDay,
+                byDate: sessionsData.reduce((acc: Record<string, number>, s: any) => {
+                    const dateKey = s.startTime ? new Date(s.startTime).toISOString().split('T')[0] : '';
+                    if (dateKey) acc[dateKey] = (acc[dateKey] || 0) + 1;
+                    return acc;
+                }, {})
+            });
         }
-        return new Set<string>();
-    }, [selectedVehicleId, sessionDaysByVehicle]);
+    }, [sessionsData, selectedVehicleId, selectedDay]);
 
-    const renderCalendarDay = useCallback(
-        (day: Date, _value: Date | null, pickersDayProps: PickersDayProps<Date>) => {
-            const dateKey = format(day, 'yyyy-MM-dd');
-            const hasSessions = highlightedDaySet.has(dateKey);
-            const isSelected = pickersDayProps.selected;
-
-            return (
-                <PickersDay
-                    {...pickersDayProps}
-                    disableMargin
-                    sx={{
-                        borderRadius: '8px',
-                        ...(hasSessions && !isSelected
-                            ? {
-                                bgcolor: '#1D4ED8',
-                                color: '#FFFFFF',
-                                border: '1px solid #1E40AF',
-                                fontWeight: 700,
-                                '&:hover, &:focus': { bgcolor: '#1E40AF' }
-                            }
-                            : {}),
-                        ...(hasSessions && isSelected
-                            ? {
-                                bgcolor: '#1E3A8A',
-                                color: '#FFFFFF',
-                                fontWeight: 700
-                            }
-                            : {})
-                    }}
-                />
-            );
-        },
-        [highlightedDaySet]
-    );
-
-    const handleCalendarChange = useCallback(
-        (value: Date | null) => {
-            if (!value) {
-                setCalendarDate(null);
-                return;
-            }
-
-            const dateKey = format(value, 'yyyy-MM-dd');
-            setCalendarDate(value);
-            setViewMode('day');
-            setSelectedDay(dateKey);
-            setSelectedSessionId('');
-
-            if (!selectedVehicleId) {
-                const sessionForDay = sessions.find((session) => session.dateKey === dateKey);
-                if (sessionForDay) {
-                    setSelectedVehicleId(sessionForDay.vehicleId);
-                }
-            }
-        },
-        [selectedVehicleId, sessions, setSelectedSessionId]
-    );
+    // Calendario eliminado - ahora se usa GlobalFiltersBar
 
     // Cargar ranking de sesiones
     const loadRanking = useCallback(async () => {
@@ -505,84 +494,75 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
         setSessions(processedSessions);
 
-        const dailySummaryMap = new Map<string, DailySummaryAccumulator>();
+        // ✅ FASE 10: Usar endpoint de resúmenes diarios del backend
+        // Elimina todos los cálculos de agregación del frontend
+        const loadDailySummaries = async () => {
+            try {
+                // ✅ CORRECCIÓN: Cargar resúmenes diarios para todas las sesiones del vehículo
+                // No limitar por fecha aquí para que el calendario muestre todos los días disponibles
+                // Si hay sesiones procesadas, usar su rango de fechas, sino cargar sin filtro de fecha
+                let from: string | undefined = undefined;
+                let to: string | undefined = undefined;
 
-        processedSessions.forEach((session) => {
-            if (!session.dateKey) {
-                return;
-            }
+                if (processedSessions.length > 0) {
+                    const firstSession = processedSessions[0];
+                    const lastSession = processedSessions[processedSessions.length - 1];
 
-            const summaryKey = `${session.vehicleId}_${session.dateKey}`;
-            if (!dailySummaryMap.has(summaryKey)) {
-                dailySummaryMap.set(summaryKey, {
-                    vehicleId: session.vehicleId,
-                    vehicleName: session.vehicleName,
-                    date: session.dateKey,
-                    displayDate: new Date(`${session.dateKey}T00:00:00`).toLocaleDateString('es-ES'),
-                    sessionIds: [],
-                    totalDistanceKm: 0,
-                    totalDurationSeconds: 0,
-                    totalEvents: 0,
-                    severity: {
-                        grave: 0,
-                        moderada: 0,
-                        leve: 0
-                    },
-                    avgSpeedSum: 0,
-                    maxSpeed: 0
-                });
-            }
-
-            const summary = dailySummaryMap.get(summaryKey);
-            if (!summary) {
-                return;
-            }
-
-            summary.sessionIds.push(session.id);
-            summary.totalDistanceKm += session.distance;
-            summary.totalDurationSeconds += session.durationSeconds;
-            summary.totalEvents += session.events.length;
-            summary.avgSpeedSum += session.avgSpeed;
-            summary.maxSpeed = Math.max(summary.maxSpeed, session.maxSpeed);
-
-            session.events.forEach((event: any) => {
-                const severityLower = (event.severity || '').toString().toLowerCase();
-                if (severityLower === 'grave' || severityLower === 'high' || severityLower === 'critical') {
-                    summary.severity.grave += 1;
-                } else if (severityLower === 'moderada' || severityLower === 'medium') {
-                    summary.severity.moderada += 1;
-                } else {
-                    summary.severity.leve += 1;
+                    from = firstSession?.startDateIso ? firstSession.startDateIso.split('T')[0] : undefined;
+                    to = lastSession?.startDateIso ? lastSession.startDateIso.split('T')[0] : undefined;
                 }
-            });
-        });
 
-        const summaries: DailySummary[] = Array.from(dailySummaryMap.values())
-            .map((summary) => {
-                const sessionCount = summary.sessionIds.length || 1;
-                return {
+                logger.info('Cargando resúmenes diarios', {
+                    vehicleId: selectedVehicleId,
+                    from,
+                    to,
+                    processedSessionsCount: processedSessions.length
+                });
+
+                // Obtener resúmenes diarios del backend
+                const { TelemetryAPI } = await import('../../api/telemetry-v2');
+                const backendSummaries = await TelemetryAPI.getDailySummary({
+                    from,
+                    to,
+                    vehicleId: selectedVehicleId || undefined
+                });
+
+                logger.info('Resúmenes diarios cargados', {
+                    count: backendSummaries.length,
+                    dates: backendSummaries.map(s => s.date)
+                });
+
+                // Convertir a formato DailySummary
+                const summaries: DailySummary[] = backendSummaries.map(summary => ({
                     vehicleId: summary.vehicleId,
                     vehicleName: summary.vehicleName,
                     date: summary.date,
-                    displayDate: summary.displayDate,
+                    displayDate: new Date(`${summary.date}T00:00:00`).toLocaleDateString('es-ES'),
                     sessionIds: summary.sessionIds,
-                    totalDistanceKm: summary.totalDistanceKm,
-                    totalDurationSeconds: summary.totalDurationSeconds,
-                    totalEvents: summary.totalEvents,
-                    severity: summary.severity,
-                    avgSpeed: summary.avgSpeedSum / sessionCount,
-                    maxSpeed: summary.maxSpeed
-                };
-            })
-            .sort((a, b) => {
-                if (a.date === b.date) {
-                    return a.vehicleName.localeCompare(b.vehicleName);
-                }
-                return new Date(b.date).getTime() - new Date(a.date).getTime();
-            });
+                    totalDistanceKm: summary.totalDistanceKm, // ✅ Del backend
+                    totalDurationSeconds: summary.totalDurationSeconds, // ✅ Del backend
+                    totalEvents: summary.totalEvents, // ✅ Del backend
+                    severity: summary.severity, // ✅ Del backend
+                    avgSpeed: summary.avgSpeed, // ✅ Calculado correctamente en backend: distancia total / tiempo total
+                    maxSpeed: summary.maxSpeed // ✅ Del backend
+                })).sort((a, b) => {
+                    if (a.date === b.date) {
+                        return a.vehicleName.localeCompare(b.vehicleName);
+                    }
+                    return new Date(b.date).getTime() - new Date(a.date).getTime();
+                });
 
-        setDailySummaries(summaries);
-    }, [sessionsData]);
+                setDailySummaries(summaries);
+            } catch (error) {
+                // ✅ FASE 10.6: Fallback eliminado completamente
+                // Si el backend falla, no calculamos nada en el frontend
+                logger.error('Error cargando resúmenes diarios del backend', { error });
+                setDailySummaries([]); // Mostrar lista vacía en lugar de calcular
+            }
+        };
+
+        loadDailySummaries();
+    }, [sessionsData, selectedVehicleId]);
 
     const formatDuration = (seconds: number): string => {
         const hours = Math.floor(seconds / 3600);
@@ -596,136 +576,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return 'interrupted';
     };
 
-    // Sincronizar selectedSession cuando cambie selectedSessionId
-    useEffect(() => {
-        if (viewMode !== 'session') {
-            if (selectedSession) {
-                setSelectedSession(null);
-            }
-            return;
-        }
-
-        if (selectedSessionId && sessions.length > 0) {
-            const foundSession = sessions.find(s => s.id === selectedSessionId);
-            if (foundSession && (!selectedSession || selectedSession.id !== foundSession.id)) {
-                setSelectedSession(foundSession);
-            }
-        } else if (!selectedSessionId && selectedSession) {
-            setSelectedSession(null);
-        }
-    }, [selectedSessionId, sessions, selectedSession, viewMode]);
-
-    // Cargar datos de la ruta cuando cambie la sesión seleccionada
-    useEffect(() => {
-        if (viewMode !== 'session') {
-            setRouteData(null);
-            return;
-        }
-
-        const loadRouteData = async () => {
-            if (!selectedSessionId) {
-                setRouteData(null);
-                return;
-            }
-
-            const cached = sessionRouteCache.current.get(selectedSessionId);
-            if (cached) {
-                const normalizedRoute = cached.route?.map((point: any) => ({
-                    ...point,
-                    sessionId: point.sessionId || selectedSessionId
-                })) || [];
-                setRouteData({
-                    ...cached,
-                    route: normalizedRoute,
-                    session: {
-                        ...(cached.session || {}),
-                        id: cached.session?.id || selectedSessionId
-                    }
-                });
-                return;
-            }
-
-            setLoadingRoute(true);
-            logger.info('Cargando datos de ruta', { selectedSessionId });
-            try {
-                const data = await apiService.get<any>(`/api/session-route/${selectedSessionId}`);
-                logger.info('Respuesta del endpoint session-route', { data });
-                if (data.success && data.data) {
-                    const routeDataResponse = data.data as {
-                        route?: any[];
-                        events?: any[];
-                        session?: any;
-                        stats?: any;
-                    };
-
-                    // Asegurar que los datos tienen la estructura correcta
-                    const sessionIdentifier = routeDataResponse.session?.id || selectedSessionId;
-
-                    const formattedData = {
-                        route: (routeDataResponse.route || []).map((point: any) => ({
-                            lat: point.lat,
-                            lng: point.lng,
-                            speed: point.speed || 0,
-                            timestamp: point.timestamp ? new Date(point.timestamp) : new Date(),
-                            sessionId: sessionIdentifier
-                        })),
-                        events: (routeDataResponse.events || []).map((event: any) => ({
-                            id: event.id,
-                            lat: event.lat,
-                            lng: event.lng,
-                            type: event.type,
-                            severity: event.severity,
-                            timestamp: event.timestamp ? new Date(event.timestamp) : new Date()
-                        })),
-                        session: {
-                            ...(routeDataResponse.session || {}),
-                            id: sessionIdentifier
-                        },
-                        stats: {
-                            validRoutePoints: routeDataResponse.stats?.validRoutePoints || 0,
-                            validEvents: routeDataResponse.stats?.validEvents || 0,
-                            totalGpsPoints: routeDataResponse.stats?.totalGpsPoints || 0,
-                            totalEvents: routeDataResponse.stats?.totalEvents || 0,
-                            skippedJumps: routeDataResponse.stats?.skippedJumps,
-                            maxDistanceBetweenPoints: routeDataResponse.stats?.maxDistanceBetweenPoints
-                        }
-                    };
-
-                    if (selectedSession) {
-                        formattedData.session = {
-                            ...formattedData.session,
-                            vehicleId: formattedData.session?.vehicleId || selectedSession.vehicleId,
-                            vehicleName: formattedData.session?.vehicleName || selectedSession.vehicleName || `Vehículo ${selectedSession.vehicleId}`,
-                        };
-                    }
-
-                    sessionRouteCache.current.set(selectedSessionId, formattedData);
-                    setRouteData(formattedData);
-                    logger.info('Datos de ruta cargados exitosamente', {
-                        routePoints: formattedData.route.length,
-                        events: formattedData.events.length,
-                        stats: formattedData.stats
-                    });
-                } else {
-                    logger.warn('Respuesta del endpoint sin datos válidos', { data });
-                    setRouteData(null);
-                }
-            } catch (error) {
-                logger.error('Error cargando datos de ruta', { error });
-                setRouteData(null);
-            } finally {
-                setLoadingRoute(false);
-            }
-        };
-
-        loadRouteData();
-    }, [selectedSessionId, viewMode]);
+    // Siempre modo día completo - no necesitamos sincronizar sesiones individuales
 
     useEffect(() => {
-        if (viewMode !== 'day') {
-            return;
-        }
-
         if (!selectedVehicleId) {
             setSelectedDay('');
             setRouteData(null);
@@ -742,23 +595,164 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         if (!selectedDay || !summariesForVehicle.some(summary => summary.date === selectedDay)) {
             setSelectedDay(summariesForVehicle[0].date);
         }
-    }, [viewMode, selectedVehicleId, dailySummaries, selectedDay]);
+    }, [selectedVehicleId, dailySummaries, selectedDay]);
 
     useEffect(() => {
-        if (viewMode !== 'day') {
-            return;
-        }
-
         if (!selectedVehicleId || !selectedDay) {
             setRouteData(null);
             return;
         }
 
-        const sessionsForDay = sessions.filter(
-            session => session.vehicleId === selectedVehicleId && session.dateKey === selectedDay
+        // ✅ CORRECCIÓN: Intentar usar sessionIds del dailySummary primero, luego fallback a dateKey
+        const summary = dailySummaries.find(
+            dailySummary => dailySummary.vehicleId === selectedVehicleId && dailySummary.date === selectedDay
         );
 
-        if (sessionsForDay.length === 0) {
+        let sessionsForDay: Session[] = [];
+
+        // Intentar usar sessionIds del resumen diario si está disponible
+        if (summary && summary.sessionIds && summary.sessionIds.length > 0) {
+            logger.info('Usando sessionIds del resumen diario', {
+                date: summary.date,
+                sessionIds: summary.sessionIds.length,
+                sessionIdsList: summary.sessionIds.slice(0, 5), // Solo primeros 5 para log
+                allSessionIds: summary.sessionIds // ✅ Log completo para diagnóstico
+            });
+
+            // ✅ Log detallado de todas las sesiones disponibles
+            logger.info('Sesiones disponibles para comparar', {
+                totalSessions: sessions.length,
+                sessionsForVehicle: sessions.filter(s => s.vehicleId === selectedVehicleId).length,
+                availableSessionIds: sessions.filter(s => s.vehicleId === selectedVehicleId).map(s => s.id).slice(0, 10),
+                summarySessionIds: summary.sessionIds
+            });
+
+            sessionsForDay = sessions.filter(session =>
+                summary.sessionIds.includes(session.id) && session.vehicleId === selectedVehicleId
+            );
+
+            logger.info('Sesiones encontradas usando sessionIds del resumen', {
+                sessionIdsFromSummary: summary.sessionIds.length,
+                sessionsFound: sessionsForDay.length,
+                foundIds: sessionsForDay.map(s => s.id).slice(0, 5),
+                missingIds: summary.sessionIds.filter(id => !sessionsForDay.find(s => s.id === id)).slice(0, 10), // ✅ Mostrar más IDs faltantes
+                // ✅ Comparación detallada
+                comparison: summary.sessionIds.map(summaryId => ({
+                    summaryId,
+                    found: sessions.some(s => s.id === summaryId && s.vehicleId === selectedVehicleId),
+                    sessionExists: sessions.some(s => s.id === summaryId),
+                    vehicleMatches: sessions.filter(s => s.id === summaryId).map(s => s.vehicleId)
+                })).slice(0, 5)
+            });
+
+            // ✅ Si no se encontraron sesiones con sessionIds, hacer fallback a dateKey
+            if (sessionsForDay.length === 0) {
+                logger.warn('⚠️ No se encontraron sesiones con sessionIds, usando fallback a dateKey', {
+                    sessionIdsFromSummary: summary.sessionIds.length,
+                    totalSessions: sessions.length,
+                    sessionsForVehicle: sessions.filter(s => s.vehicleId === selectedVehicleId).length,
+                    selectedDay,
+                    // ✅ Log de ejemplo de IDs para comparar formato
+                    exampleSummaryId: summary.sessionIds[0],
+                    exampleSessionId: sessions.find(s => s.vehicleId === selectedVehicleId)?.id,
+                    idsMatchFormat: summary.sessionIds.length > 0 && sessions.length > 0
+                        ? summary.sessionIds[0] === sessions.find(s => s.vehicleId === selectedVehicleId)?.id
+                        : false
+                });
+
+                sessionsForDay = sessions.filter(session => {
+                    const matchesVehicle = session.vehicleId === selectedVehicleId;
+                    const matchesDate = session.dateKey === selectedDay;
+                    return matchesVehicle && matchesDate;
+                });
+
+                logger.info('✅ Fallback a dateKey completado', {
+                    sessionsFound: sessionsForDay.length,
+                    sessionIds: sessionsForDay.map(s => s.id)
+                });
+            }
+        } else {
+            // ✅ Fallback: Filtrar por dateKey si no hay resumen diario
+            logger.info('No hay resumen diario disponible, usando filtro por dateKey', {
+                selectedDay,
+                selectedVehicleId,
+                hasSummary: !!summary,
+                dailySummariesCount: dailySummaries.length,
+                dailySummariesDates: dailySummaries.map(s => s.date)
+            });
+
+            sessionsForDay = sessions.filter(session => {
+                const matchesVehicle = session.vehicleId === selectedVehicleId;
+                const matchesDate = session.dateKey === selectedDay;
+
+                if (matchesVehicle && !matchesDate) {
+                    logger.debug('Sesión con dateKey diferente', {
+                        sessionId: session.id,
+                        sessionDateKey: session.dateKey,
+                        selectedDay,
+                        vehicleId: session.vehicleId === selectedVehicleId
+                    });
+                }
+
+                return matchesVehicle && matchesDate;
+            });
+        }
+
+        logger.info('Filtrando sesiones por día', {
+            selectedDay,
+            selectedVehicleId,
+            totalSessions: sessions.length,
+            sessionsForVehicle: sessions.filter(s => s.vehicleId === selectedVehicleId).length,
+            sessionsForDay: sessionsForDay.length,
+            hasSummary: !!summary,
+            sessionIds: sessionsForDay.map(s => s.id)
+        });
+
+        // ✅ CORRECCIÓN CRÍTICA: Si no se encontraron sesiones pero hay sessionIds en el resumen, usar esos IDs directamente
+        if (sessionsForDay.length === 0 && summary && summary.sessionIds && summary.sessionIds.length > 0) {
+            logger.warn('⚠️ No se encontraron sesiones en el array, pero hay sessionIds en el resumen. Usando sessionIds directamente', {
+                selectedDay,
+                selectedVehicleId,
+                summarySessionIds: summary.sessionIds,
+                totalSessions: sessions.length
+            });
+
+            // Crear sesiones "virtuales" solo con el ID para poder cargar las rutas
+            sessionsForDay = summary.sessionIds.map(sessionId => ({
+                id: sessionId,
+                vehicleId: selectedVehicleId,
+                vehicleName: summary.vehicleName || 'Vehículo',
+                startTime: '',
+                endTime: '',
+                startDateIso: `${selectedDay}T00:00:00`,
+                endDateIso: `${selectedDay}T23:59:59`,
+                dateKey: selectedDay,
+                duration: '0:00',
+                durationSeconds: 0,
+                distance: 0,
+                status: 'completed' as const,
+                route: [],
+                events: [],
+                avgSpeed: 0,
+                maxSpeed: 0
+            }));
+
+            logger.info('✅ Sesiones virtuales creadas desde sessionIds del resumen', {
+                sessionsCreated: sessionsForDay.length,
+                sessionIds: sessionsForDay.map(s => s.id)
+            });
+        } else if (sessionsForDay.length === 0) {
+            logger.warn('No se encontraron sesiones para el día seleccionado', {
+                selectedDay,
+                selectedVehicleId,
+                hasSummary: !!summary,
+                summarySessionIds: summary?.sessionIds || [],
+                availableSessions: sessions.filter(s => s.vehicleId === selectedVehicleId).map(s => ({
+                    id: s.id,
+                    dateKey: s.dateKey,
+                    vehicleId: s.vehicleId
+                }))
+            });
             setRouteData(null);
             return;
         }
@@ -780,17 +774,35 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     maxDistanceBetweenPoints: 0
                 };
 
+                logger.info('Cargando rutas diarias', {
+                    selectedDay,
+                    selectedVehicleId,
+                    sessionsForDay: sessionsForDay.length,
+                    sessionIds: sessionsForDay.map(s => s.id)
+                });
+
                 for (const session of sessionsForDay) {
                     let sessionData = sessionRouteCache.current.get(session.id);
                     if (!sessionData) {
+                        logger.info(`Cargando ruta para sesión ${session.id}`, { session });
                         const response = await apiService.get<any>(`/api/session-route/${session.id}`);
                         if (!response.success || !response.data) {
+                            logger.warn(`No se pudo cargar ruta para sesión ${session.id}`, { response });
                             continue;
                         }
+
+                        // ✅ Log de puntos GPS recibidos
+                        const routePoints = response.data.route || [];
+                        logger.info(`Ruta cargada para sesión ${session.id}`, {
+                            routePoints: routePoints.length,
+                            events: (response.data.events || []).length,
+                            stats: response.data.stats
+                        });
 
                         const data = response.data as {
                             route?: any[];
                             events?: any[];
+                            session?: any;
                             stats?: {
                                 validRoutePoints?: number;
                                 validEvents?: number;
@@ -866,6 +878,13 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     dailySummary => dailySummary.vehicleId === selectedVehicleId && dailySummary.date === selectedDay
                 );
 
+                logger.info('✅ Ruta diaria cargada exitosamente', {
+                    routePoints: aggregatedRoute.length,
+                    events: aggregatedEvents.length,
+                    sessionsCount: sessionsForDay.length,
+                    stats: aggregatedStats
+                });
+
                 setRouteData({
                     route: aggregatedRoute,
                     events: aggregatedEvents,
@@ -898,7 +917,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return () => {
             cancelled = true;
         };
-    }, [viewMode, selectedVehicleId, selectedDay, sessions, dailySummaries, loadingRoute]);
+    }, [viewMode, selectedVehicleId, selectedDay, sessions, dailySummaries]); // ✅ CORRECCIÓN: Remover loadingRoute de dependencias para evitar loops
 
     const dailyRanking = useMemo(() => {
         if (dailySummaries.length === 0) {
@@ -937,42 +956,30 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         }));
     }, [dailySummaries, rankingMetric]);
 
-    const currentDailySummary = viewMode === 'day' && selectedVehicleId && selectedDay
+    const currentDailySummary = selectedVehicleId && selectedDay
         ? dailySummaries.find(summary => summary.vehicleId === selectedVehicleId && summary.date === selectedDay)
         : undefined;
 
-    const exportContext = viewMode === 'session'
-        ? selectedSession
-        : currentDailySummary
-            ? {
-                id: `day-${currentDailySummary.vehicleId}-${currentDailySummary.date}`,
-                vehicleId: currentDailySummary.vehicleId,
-                vehicleName: `${currentDailySummary.vehicleName} - ${currentDailySummary.displayDate}`,
-                startTime: new Date(`${currentDailySummary.date}T00:00:00`).toISOString(),
-                endTime: new Date(`${currentDailySummary.date}T23:59:59`).toISOString(),
-                duration: formatDuration(currentDailySummary.totalDurationSeconds),
-                distance: Number(currentDailySummary.totalDistanceKm.toFixed(2)),
-                status: 'completed',
-                events: [],
-                avgSpeed: Number(currentDailySummary.avgSpeed.toFixed(1)),
-                maxSpeed: currentDailySummary.maxSpeed
-            }
-            : null;
-
-    const displayedRanking = viewMode === 'session' ? ranking : dailyRanking;
-    const isRankingLoading = viewMode === 'session' ? loadingRanking : false;
-
-    useEffect(() => {
-        if (!selectedDay) {
-            setCalendarDate(null);
-            return;
+    const exportContext = currentDailySummary
+        ? {
+            id: `day-${currentDailySummary.vehicleId}-${currentDailySummary.date}`,
+            vehicleId: currentDailySummary.vehicleId,
+            vehicleName: `${currentDailySummary.vehicleName} - ${currentDailySummary.displayDate}`,
+            startTime: new Date(`${currentDailySummary.date}T00:00:00`).toISOString(),
+            endTime: new Date(`${currentDailySummary.date}T23:59:59`).toISOString(),
+            duration: formatDuration(currentDailySummary.totalDurationSeconds),
+            distance: Number(currentDailySummary.totalDistanceKm.toFixed(2)),
+            status: 'completed',
+            events: [],
+            avgSpeed: Number(currentDailySummary.avgSpeed.toFixed(1)),
+            maxSpeed: currentDailySummary.maxSpeed
         }
+        : null;
 
-        const parsedDate = new Date(`${selectedDay}T00:00:00`);
-        if (!Number.isNaN(parsedDate.getTime())) {
-            setCalendarDate(parsedDate);
-        }
-    }, [selectedDay]);
+    const displayedRanking = dailyRanking;
+    const isRankingLoading = false;
+
+    // Calendario eliminado - se usa GlobalFiltersBar
 
     // Notificar cambios en los datos de la sesión al componente padre
     useEffect(() => {
@@ -980,11 +987,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             return;
         }
 
-        if (viewMode === 'session' && selectedSession) {
-            onSessionDataChange(selectedSession, routeData);
-        }
-
-        if (viewMode === 'day' && currentDailySummary) {
+        if (currentDailySummary) {
             onSessionDataChange(
                 {
                     id: `day-${currentDailySummary.vehicleId}-${currentDailySummary.date}`,
@@ -1028,7 +1031,10 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     vehicleId: selectedVehicleId,
                     date: selectedDay
                 });
-                const response = await apiService.get<any>(`/api/sessions/daily-report?${params.toString()}`);
+                // Timeout aumentado para informe diario (puede tardar más por geocodificación)
+                const response = await apiService.get<any>(`/api/sessions/daily-report?${params.toString()}`, {
+                    timeout: 120000 // 2 minutos
+                });
                 if (!isActive) {
                     return;
                 }
@@ -1107,9 +1113,18 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         const [headline, ...events] = timeline;
 
         return (
-            <Box key={mission.sessionId || index} sx={{ mb: 3, p: 2, border: '1px solid #E2E8F0', borderRadius: 2, backgroundColor: '#F8FAFC' }}>
+            <Box
+                key={mission.sessionId || index}
+                sx={{
+                    mb: 3,
+                    p: 2,
+                    border: `1px solid ${theme.palette.divider}`,
+                    borderRadius: 2,
+                    backgroundColor: theme.palette.background.default
+                }}
+            >
                 <Typography variant="subtitle1" sx={{ fontWeight: 'bold', mb: 0.5 }}>
-                    Misión {index + 1} · {mission.vehicleName || mission.vehicleId}
+                    Trayecto {index + 1} · {mission.vehicleName || mission.vehicleId}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                     {new Date(mission.startTime).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} - {new Date(mission.endTime).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} · {formatDuration(mission.totalDurationSeconds)} · {(mission.totalDistanceMeters / 1000).toFixed(2)} km
@@ -1122,7 +1137,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 )}
 
                 {mission.notes && mission.notes.length > 0 && (
-                    <Box sx={{ mb: 1.5, pl: 1, borderLeft: '3px solid #3B82F6' }}>
+                    <Box sx={{ mb: 1.5, pl: 1, borderLeft: `3px solid ${theme.palette.primary.main}` }}>
                         {mission.notes.map((note: string, idx: number) => (
                             <Typography key={idx} variant="body2" color="text.secondary">
                                 • {note}
@@ -1134,7 +1149,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 {events.length > 0 ? (
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                         {events.map((line, idx) => (
-                            <Typography key={idx} variant="body2" sx={{ color: '#1F2937' }}>
+                            <Typography key={idx} variant="body2" sx={{ color: theme.palette.text.primary }}>
                                 {line}
                             </Typography>
                         ))}
@@ -1142,7 +1157,15 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 ) : (
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                         {mission.segments?.map((segment: any, segIndex: number) => (
-                            <Box key={segIndex} sx={{ p: 1.5, borderRadius: 2, backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }}>
+                            <Box
+                                key={segIndex}
+                                sx={{
+                                    p: 1.5,
+                                    borderRadius: 2,
+                                    backgroundColor: theme.palette.background.paper,
+                                    border: `1px solid ${theme.palette.divider}`
+                                }}
+                            >
                                 <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
                                     {formatSegmentType(segment.type)} · {formatTime(segment.startTime)} - {formatTime(segment.endTime)} ({formatDuration(segment.durationSeconds)})
                                 </Typography>
@@ -1157,6 +1180,243 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         );
     };
 
+    // Función para generar reportes del mes - filtrada por el mes seleccionado en los filtros
+    const generateMonthlyReports = useCallback(async () => {
+        if (generatingAllReports || !selectedVehicleId) return;
+
+        setGeneratingAllReports(true);
+
+        // Obtener rango de fechas desde filtros
+        const fromDate = filters.dateRange?.start ? new Date(filters.dateRange.start) : null;
+        const toDate = filters.dateRange?.end ? new Date(filters.dateRange.end) : null;
+
+        // Obtener días únicos desde dailySummaries o desde sesiones, filtrados por mes
+        let daysToProcess: Array<{ date: string; displayDate: string; vehicleName: string }> = [];
+
+        let summariesForVehicle = dailySummaries
+            .filter(s => s.vehicleId === selectedVehicleId)
+            .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+        // Filtrar por rango de fechas si está disponible
+        if (fromDate && toDate) {
+            summariesForVehicle = summariesForVehicle.filter(s => {
+                const date = new Date(s.date);
+                return date >= fromDate && date <= toDate;
+            });
+        }
+
+        if (summariesForVehicle.length > 0) {
+            // Usar dailySummaries si están disponibles
+            daysToProcess = summariesForVehicle.map(s => ({
+                date: s.date,
+                displayDate: s.displayDate,
+                vehicleName: s.vehicleName
+            }));
+        } else {
+            // Fallback: obtener días únicos desde sesiones
+            let sessionsForVehicle = sessions.filter(s => s.vehicleId === selectedVehicleId);
+
+            // Filtrar por rango de fechas si está disponible
+            if (fromDate && toDate) {
+                sessionsForVehicle = sessionsForVehicle.filter(s => {
+                    if (!s.dateKey) return false;
+                    const date = new Date(`${s.dateKey}T00:00:00`);
+                    return date >= fromDate && date <= toDate;
+                });
+            }
+
+            const uniqueDates = new Set<string>();
+            sessionsForVehicle.forEach(s => {
+                if (s.dateKey) {
+                    uniqueDates.add(s.dateKey);
+                }
+            });
+
+            const vehicleName = sessionsForVehicle[0]?.vehicleName || 'Vehículo';
+            daysToProcess = Array.from(uniqueDates)
+                .sort((a, b) => new Date(a).getTime() - new Date(b).getTime())
+                .map(date => ({
+                    date,
+                    displayDate: new Date(`${date}T00:00:00`).toLocaleDateString('es-ES'),
+                    vehicleName
+                }));
+        }
+
+        if (daysToProcess.length === 0) {
+            logger.warn('No hay días disponibles para generar reportes en el rango seleccionado');
+            setGeneratingAllReports(false);
+            return;
+        }
+
+        setReportGenerationProgress({
+            current: 0,
+            total: daysToProcess.length,
+            currentDate: ''
+        });
+
+        try {
+            for (let i = 0; i < daysToProcess.length; i++) {
+                const dayInfo = daysToProcess[i];
+                setReportGenerationProgress({
+                    current: i + 1,
+                    total: daysToProcess.length,
+                    currentDate: dayInfo.displayDate
+                });
+
+                // Obtener sesiones del día
+                const sessionsForDay = sessions.filter(s =>
+                    s.vehicleId === selectedVehicleId && s.dateKey === dayInfo.date
+                );
+
+                if (sessionsForDay.length === 0) {
+                    logger.warn(`No hay sesiones para el día ${dayInfo.date}`);
+                    continue;
+                }
+
+                // Cargar datos de ruta para el día
+                const aggregatedRoute: Array<{ lat: number; lng: number; speed: number; timestamp: Date; sessionId?: string }> = [];
+                const aggregatedEvents: Array<{ id: string; lat: number; lng: number; type: string; severity: string; timestamp: Date }> = [];
+                const aggregatedStats = {
+                    validRoutePoints: 0,
+                    validEvents: 0,
+                    totalGpsPoints: 0,
+                    totalEvents: 0,
+                    skippedJumps: 0,
+                    maxDistanceBetweenPoints: 0
+                };
+
+                for (const session of sessionsForDay) {
+                    let sessionData = sessionRouteCache.current.get(session.id);
+                    if (!sessionData) {
+                        try {
+                            const response = await apiService.get<any>(`/api/session-route/${session.id}`);
+                            if (!response.success || !response.data) {
+                                logger.warn(`No se pudo cargar ruta para sesión ${session.id}`);
+                                continue;
+                            }
+
+                            const data = response.data as {
+                                route?: any[];
+                                events?: any[];
+                                session?: any;
+                                stats?: any;
+                            };
+
+                            sessionData = {
+                                route: (data.route || []).map((point: any) => ({
+                                    lat: point.lat,
+                                    lng: point.lng,
+                                    speed: point.speed || 0,
+                                    timestamp: point.timestamp ? new Date(point.timestamp) : new Date(),
+                                    sessionId: session.id
+                                })),
+                                events: (data.events || []).map((event: any) => ({
+                                    id: event.id,
+                                    lat: event.lat,
+                                    lng: event.lng,
+                                    type: event.type,
+                                    severity: event.severity,
+                                    timestamp: event.timestamp ? new Date(event.timestamp) : new Date()
+                                })),
+                                session: {
+                                    ...(data.session || {}),
+                                    id: data.session?.id || session.id
+                                },
+                                stats: {
+                                    validRoutePoints: data.stats?.validRoutePoints || 0,
+                                    validEvents: data.stats?.validEvents || 0,
+                                    totalGpsPoints: data.stats?.totalGpsPoints || (data.route?.length || 0),
+                                    totalEvents: data.stats?.totalEvents || (data.events?.length || 0),
+                                    skippedJumps: data.stats?.skippedJumps || 0,
+                                    maxDistanceBetweenPoints: data.stats?.maxDistanceBetweenPoints || 0
+                                }
+                            };
+
+                            sessionRouteCache.current.set(session.id, sessionData);
+                        } catch (error) {
+                            logger.error(`Error cargando ruta para sesión ${session.id}`, { error });
+                            continue;
+                        }
+                    }
+
+                    aggregatedRoute.push(...sessionData.route);
+                    aggregatedEvents.push(...sessionData.events);
+                    aggregatedStats.validRoutePoints += sessionData.stats?.validRoutePoints || 0;
+                    aggregatedStats.validEvents += sessionData.stats?.validEvents || 0;
+                    aggregatedStats.totalGpsPoints += sessionData.stats?.totalGpsPoints || 0;
+                    aggregatedStats.totalEvents += sessionData.stats?.totalEvents || 0;
+                    aggregatedStats.skippedJumps += sessionData.stats?.skippedJumps || 0;
+                    aggregatedStats.maxDistanceBetweenPoints = Math.max(
+                        aggregatedStats.maxDistanceBetweenPoints,
+                        sessionData.stats?.maxDistanceBetweenPoints || 0
+                    );
+                }
+
+                // Obtener resumen del día si está disponible, sino calcular desde sesiones
+                const summary = summariesForVehicle.find(s => s.date === dayInfo.date);
+                const totalDurationSeconds = summary?.totalDurationSeconds ||
+                    sessionsForDay.reduce((sum, s) => sum + (s.durationSeconds || 0), 0);
+                const totalDistanceKm = summary?.totalDistanceKm ||
+                    sessionsForDay.reduce((sum, s) => sum + (s.distance || 0), 0);
+                const totalEvents = summary?.totalEvents ||
+                    sessionsForDay.reduce((sum, s) => sum + (s.events?.length || 0), 0);
+                const severity = summary?.severity || { grave: 0, moderada: 0, leve: 0 };
+                const avgSpeed = summary?.avgSpeed || (totalDistanceKm > 0 && totalDurationSeconds > 0
+                    ? (totalDistanceKm / (totalDurationSeconds / 3600)) : 0);
+                const maxSpeed = summary?.maxSpeed ||
+                    Math.max(...sessionsForDay.map(s => s.maxSpeed || 0), 0);
+
+                // Crear contexto de exportación para el día
+                const dayExportContext = {
+                    id: `day-${selectedVehicleId}-${dayInfo.date}`,
+                    vehicleId: selectedVehicleId,
+                    vehicleName: `${dayInfo.vehicleName} - ${dayInfo.displayDate}`,
+                    startTime: new Date(`${dayInfo.date}T00:00:00`).toISOString(),
+                    endTime: new Date(`${dayInfo.date}T23:59:59`).toISOString(),
+                    duration: formatDuration(totalDurationSeconds),
+                    distance: Number(totalDistanceKm.toFixed(2)),
+                    events: totalEvents,
+                    severity: severity,
+                    avgSpeed: Number(avgSpeed.toFixed(1)),
+                    maxSpeed: maxSpeed
+                };
+
+                const dayRouteData = {
+                    route: aggregatedRoute,
+                    events: aggregatedEvents,
+                    session: {
+                        id: `day-${selectedVehicleId}-${dayInfo.date}`,
+                        vehicleName: dayInfo.vehicleName,
+                        vehicleId: selectedVehicleId,
+                        startTime: new Date(`${dayInfo.date}T00:00:00`).toISOString(),
+                        endTime: new Date(`${dayInfo.date}T23:59:59`).toISOString(),
+                        sessionIds: sessionsForDay.map(s => s.id),
+                        totalSessions: sessionsForDay.length,
+                        date: dayInfo.date
+                    },
+                    stats: aggregatedStats
+                };
+
+                // Generar PDF para el día
+                try {
+                    await exportFunction(dayExportContext, dayRouteData, 'day', sessionsForDay);
+                } catch (error) {
+                    logger.error(`Error generando PDF para el día ${dayInfo.date}`, { error });
+                    // Continuar con el siguiente día aunque falle uno
+                }
+
+                // Pequeña pausa entre reportes para no sobrecargar
+                await new Promise(resolve => setTimeout(resolve, 500));
+            }
+
+            logger.info('Todos los reportes del mes generados exitosamente');
+        } catch (error) {
+            logger.error('Error generando reportes del mes', { error });
+        } finally {
+            setGeneratingAllReports(false);
+            setReportGenerationProgress(null);
+        }
+    }, [generatingAllReports, selectedVehicleId, filters.dateRange?.start, filters.dateRange?.end, dailySummaries, sessions, exportFunction, formatDuration]);
 
     if (sessionsLoading) {
         return (
@@ -1170,541 +1430,350 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     }
 
     return (
-        <Box sx={{ p: 1, height: '100vh', display: 'flex', flexDirection: 'column' }} id="sesiones-tab-content">
-            {/* Barra superior con selectores y botón exportar */}
-            <Box sx={{ mb: 1, flexShrink: 0, display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
-                <Box sx={{ display: 'flex', gap: 1 }}>
-                    <button
-                        onClick={() => {
-                            setViewMode('session');
-                            if (!selectedSessionId && sessions.length > 0) {
-                                setSelectedSessionId(sessions[0].id);
-                            }
-                        }}
-                        className={`px-3 py-1 rounded-md text-sm font-medium transition-colors ${viewMode === 'session'
-                            ? 'bg-blue-600 text-white'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                    >
-                        Modo sesión
-                    </button>
-                    <button
-                        onClick={() => {
-                            setViewMode('day');
-                            setSelectedSessionId('');
-                        }}
-                        className={`px-3 py-1 rounded-md text-sm font-medium transition-colors ${viewMode === 'day'
-                            ? 'bg-blue-600 text-white'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                    >
-                        Modo día completo
-                    </button>
-                </Box>
-                <Box
-                    sx={{
-                        flex: 1,
-                        '& .vehicle-session-selector-grid .MuiGrid-container': {
-                            margin: 0,
-                            width: 'auto',
-                            display: 'flex',
-                            flexWrap: { xs: 'wrap', md: 'nowrap' },
-                            gap: 1,
-                            alignItems: 'center'
-                        },
-                        '& .vehicle-session-selector-grid .MuiGrid-item': {
-                            paddingTop: 0,
-                            paddingBottom: 0,
-                            paddingLeft: 0,
-                            paddingRight: 0,
-                            flex: { xs: '1 1 100%', md: '0 0 auto' },
-                            minWidth: { xs: '100%', md: 220 }
-                        },
-                        '& .vehicle-session-selector-grid .MuiGrid-item .MuiFormControl-root': {
-                            minWidth: { md: 220 },
-                            '& .MuiInputBase-root': {
-                                height: 40
-                            }
-                        }
-                    }}
-                >
-                    <VehicleSessionSelector
-                        selectedVehicleId={selectedVehicleId}
-                        selectedSessionId={selectedSessionId}
-                        onVehicleChange={setSelectedVehicleId}
-                        onSessionChange={setSelectedSessionId}
-                        showSessionSelector={viewMode === 'session'}
-                        className="vehicle-session-selector-grid"
-                    />
-                </Box>
-                {selectedVehicleId && (
-                    <LocalizationProvider dateAdapter={AdapterDateFns}>
-                        <Box
-                            sx={{
-                                flexShrink: 0,
-                                border: '1px solid #E2E8F0',
-                                borderRadius: 2,
-                                bgcolor: '#FFFFFF',
-                                p: 1,
-                                maxWidth: { xs: '100%', md: 320 },
-                                boxShadow: '0 2px 6px rgba(15, 23, 42, 0.08)'
-                            }}
-                        >
-                            <Typography variant="caption" sx={{ display: 'block', fontWeight: 600, mb: 1 }}>
-                                Selecciona un día
-                            </Typography>
-                            <DateCalendar
-                                value={calendarDate}
-                                onChange={handleCalendarChange}
-                                disableFuture
-                                renderDay={renderCalendarDay}
-                                sx={{
-                                    '& .MuiDayCalendar-header': { justifyContent: 'space-between' },
-                                    '& .MuiPickersDay-root': {
-                                        fontSize: '0.85rem',
-                                        borderRadius: '8px'
-                                    }
-                                }}
-                            />
-                        </Box>
-                    </LocalizationProvider>
-                )}
-                {/* Botón Exportar PDF */}
-                {exportContext && routeData && (
-                    <button
-                        onClick={() => exportFunction(exportContext, routeData)}
-                        className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors whitespace-nowrap"
-                    >
-                        <DocumentArrowDownIcon className="h-5 w-5" />
-                        Exportar Recorrido PDF
-                    </button>
-                )}
-            </Box>
+        <div className="space-y-6 p-6" id="sesiones-tab-content">
+            {/* Barra de filtros unificada */}
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                <GlobalFiltersBar
+                    hideEndDate={true}
+                    hidePresets={true}
+                    hideParks={false}
+                    hidePDFButton={false}
+                    position="relative"
+                    singleVehicle={true}
+                    onGenerateMonthlyReports={generateMonthlyReports}
+                    generatingAllReports={generatingAllReports}
+                    reportGenerationProgress={reportGenerationProgress}
+                    selectedVehicleId={selectedVehicleId}
+                    dailySummaries={dailySummaries}
+                    sessions={sessions}
+                />
+            </div>
+
+            {/* Botones Exportar PDF - Movidos a GlobalFiltersBar */}
 
             {/* Grid: Mapa + Ranking */}
-            <Box sx={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 1 }}>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Mapa con ruta y eventos */}
-                <Box sx={{ height: '100%' }}>
-                    <Card sx={{ height: '100%', boxShadow: 1 }}>
-                        <CardContent sx={{ height: '100%', p: 0 }}>
-                            {(
-                                (viewMode === 'session' && (selectedSession || (selectedSessionId && sessions.length > 0))) ||
-                                (viewMode === 'day' && selectedVehicleId && selectedDay)
-                            ) ? (
-                                <Box sx={{ height: '100%', position: 'relative' }}>
-                                    {/* Header con título */}
-                                    <Box sx={{ p: 1, pb: 0.5 }}>
-                                        <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                            {viewMode === 'session'
-                                                ? `Ruta de ${selectedSession?.vehicleName || 'Sesión seleccionada'}`
-                                                : `Resumen diario · ${currentDailySummary?.vehicleName || ''}`}
-                                        </Typography>
-                                    </Box>
+                <div className="lg:col-span-2">
+                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                        <div className="flex items-center gap-2 mb-4">
+                            <MapIcon className="h-5 w-5 text-slate-600" />
+                            <h3 className="text-lg font-semibold text-slate-800">
+                                Resumen diario · {currentDailySummary?.vehicleName || ''}
+                            </h3>
+                        </div>
 
-                                    {/* Mapa real con datos GPS */}
-                                    <Box sx={{ height: 'calc(100vh - 150px)', position: 'relative' }}>
-                                        {loadingRoute ? (
-                                            <Box sx={{
-                                                height: '100%',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center'
-                                            }}>
-                                                <LinearProgress sx={{ width: '50%' }} />
-                                                <Typography variant="body2" sx={{ ml: 2 }}>
-                                                    {viewMode === 'session'
-                                                        ? `Cargando ruta... Sesión: ${selectedSessionId}`
-                                                        : `Cargando ruta diaria... ${currentDailySummary?.displayDate || selectedDay}`}
-                                                </Typography>
-                                            </Box>
-                                        ) : routeData ? (
-                                            <>
-                                                <RouteMapComponent
-                                                    key={`route-map-${viewMode}-${selectedSessionId || selectedDay || 'map'}`}
-                                                    center={routeData.route.length > 0 && routeData.route[0] ?
-                                                        [routeData.route[0].lat, routeData.route[0].lng] :
-                                                        [40.4168, -3.7038]
-                                                    }
-                                                    zoom={13}
-                                                    height="100%"
-                                                    route={routeData.route}
-                                                    events={routeData.events}
-                                                    vehicleName={
-                                                        viewMode === 'session'
-                                                            ? routeData.session.vehicleName
-                                                            : `${routeData.session.vehicleName} (${currentDailySummary?.displayDate || selectedDay})`
-                                                    }
-                                                />
-                                            </>
-                                        ) : (
-                                            <Box sx={{
-                                                height: '100%',
-                                                bgcolor: 'grey.100',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                position: 'relative',
-                                                overflow: 'hidden'
-                                            }}>
-                                                {/* Placeholder para el mapa */}
-                                                <Box sx={{
-                                                    display: 'flex',
-                                                    flexDirection: 'column',
-                                                    alignItems: 'center',
-                                                    gap: 2,
-                                                    color: 'text.secondary'
-                                                }}>
-                                                    <Route sx={{ fontSize: 64 }} />
-                                                    <Typography variant="h6">
-                                                        No hay datos de ruta disponibles
-                                                    </Typography>
-                                                    <Typography variant="body2" textAlign="center">
-                                                        Esta sesión no contiene datos GPS válidos<br />
-                                                        para mostrar en el mapa
-                                                    </Typography>
+                        {selectedVehicleId && selectedDay ? (
+                            <div className="relative">
+                                {/* Mapa real con datos GPS */}
+                                <div className="h-[600px] rounded-xl border border-slate-300 overflow-hidden">
+                                    {loadingRoute ? (
+                                        <div className="h-full flex items-center justify-center">
+                                            <div className="flex items-center gap-2">
+                                                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500"></div>
+                                                <span className="text-slate-600">Cargando ruta diaria... {currentDailySummary?.displayDate || selectedDay}</span>
+                                            </div>
+                                        </div>
+                                    ) : routeData ? (
+                                        <RouteMapComponent
+                                            key={`route-map-day-${selectedDay || 'map'}`}
+                                            center={routeData.route.length > 0 && routeData.route[0] ?
+                                                [routeData.route[0].lat, routeData.route[0].lng] :
+                                                [40.4168, -3.7038]
+                                            }
+                                            zoom={13}
+                                            height="100%"
+                                            route={routeData.route}
+                                            events={routeData.events}
+                                            vehicleName={`${currentDailySummary?.vehicleName || selectedSession?.vehicleName || 'Vehículo'} (${currentDailySummary?.displayDate || selectedDay})`}
+                                        />
+                                    ) : (
+                                        <div className="h-full bg-slate-100 flex items-center justify-center">
+                                            <div className="flex flex-col items-center gap-2 text-slate-600 p-3">
+                                                <Box sx={{ fontSize: 64 }}>
+                                                    <Route />
                                                 </Box>
-                                            </Box>
-                                        )}
-                                    </Box>
-
-                                    {/* Información de estadísticas */}
-                                    {routeData && (
-                                        <Box sx={{
-                                            position: 'absolute',
-                                            top: 60,
-                                            left: 16,
-                                            bgcolor: 'rgba(255,255,255,0.95)',
-                                            p: 1.5,
-                                            borderRadius: 2,
-                                            zIndex: 1000,
-                                            maxWidth: '300px',
-                                            fontSize: '0.875rem',
-                                            boxShadow: '0 2px 8px rgba(0,0,0,0.15)'
-                                        }}>
-                                            <Typography variant="subtitle2" gutterBottom sx={{ fontWeight: 'bold' }}>
-                                                📊 Estadísticas de la Ruta
-                                            </Typography>
-                                            <Typography variant="body2" color="text.secondary">
-                                                📍 Puntos GPS válidos: {routeData.stats.validRoutePoints}
-                                            </Typography>
-                                            <Typography variant="body2" color="text.secondary">
-                                                ⚠️ Eventos: {routeData.stats.validEvents}
-                                            </Typography>
-                                            {viewMode === 'day' && currentDailySummary && (
-                                                <>
-                                                    <Typography variant="body2" color="text.secondary">
-                                                        📆 Día: {currentDailySummary.displayDate}
-                                                    </Typography>
-                                                    <Typography variant="body2" color="text.secondary">
-                                                        🚘 Sesiones incluidas: {currentDailySummary.sessionIds.length}
-                                                    </Typography>
-                                                    <Typography variant="body2" color="text.secondary">
-                                                        📏 Distancia total: {currentDailySummary.totalDistanceKm.toFixed(1)} km
-                                                    </Typography>
-                                                    <Typography variant="body2" color="text.secondary">
-                                                        ⏱️ Duración acumulada: {formatDuration(currentDailySummary.totalDurationSeconds)}
-                                                    </Typography>
-                                                </>
-                                            )}
-                                            {routeData.stats.skippedJumps !== undefined && routeData.stats.skippedJumps > 0 && (
-                                                <Typography variant="body2" color="warning.main" sx={{ fontWeight: 'bold' }}>
-                                                    🚫 Saltos GPS filtrados: {routeData.stats.skippedJumps}
-                                                </Typography>
-                                            )}
-                                            {routeData.stats.maxDistanceBetweenPoints !== undefined && (
-                                                <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.75rem' }}>
-                                                    📏 Dist. máx: {routeData.stats.maxDistanceBetweenPoints}m
-                                                </Typography>
-                                            )}
-                                            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                                                🚗 {routeData.session.vehicleName}
-                                            </Typography>
-                                            <Typography variant="body2" color="text.secondary">
-                                                📅 {routeData.session.startTime ? new Date(routeData.session.startTime).toLocaleDateString() : '--'}
-                                            </Typography>
-                                            {(routeData.stats.skippedJumps ?? 0) > 0 && (
-                                                <Typography variant="caption" color="text.secondary" sx={{
-                                                    display: 'block',
-                                                    mt: 1,
-                                                    fontSize: '0.7rem',
-                                                    fontStyle: 'italic'
-                                                }}>
-                                                    ℹ️ Los puntos GPS con saltos &gt;{routeData.stats.maxDistanceBetweenPoints || 0}m fueron filtrados para mostrar una ruta realista
-                                                </Typography>
-                                            )}
-                                        </Box>
+                                                <h6 className="text-lg font-semibold">No hay datos GPS para este día</h6>
+                                                <p className="text-sm text-center">
+                                                    No se encontraron puntos GPS válidos para el día seleccionado.<br />
+                                                    {selectedVehicleId && (
+                                                        <>Vehículo: {sessions.find(s => s.vehicleId === selectedVehicleId)?.vehicleName || selectedVehicleId}<br /></>
+                                                    )}
+                                                    {selectedDay && (
+                                                        <>Fecha: {new Date(`${selectedDay}T00:00:00`).toLocaleDateString('es-ES')}<br /></>
+                                                    )}
+                                                    {sessions.filter(s => s.vehicleId === selectedVehicleId && s.dateKey === selectedDay).length > 0 && (
+                                                        <>Sesiones encontradas: {sessions.filter(s => s.vehicleId === selectedVehicleId && s.dateKey === selectedDay).length}<br /></>
+                                                    )}
+                                                </p>
+                                                {sessions.filter(s => s.vehicleId === selectedVehicleId && s.dateKey === selectedDay).length === 0 && (
+                                                    <p className="text-xs text-orange-600 mt-1">
+                                                        💡 Sugerencia: Verifica que el vehículo tenga sesiones registradas para esta fecha
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </div>
                                     )}
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="h-[600px] flex items-center justify-center flex-col gap-2 text-slate-600">
+                                <Box sx={{ fontSize: 64 }}>
+                                    <Route />
                                 </Box>
-                            ) : (
-                                <Box sx={{
-                                    height: '100%',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    flexDirection: 'column',
-                                    gap: 2,
-                                    color: 'text.secondary'
-                                }}>
-                                    <Route sx={{ fontSize: 64 }} />
-                                    <Typography variant="h6">
-                                        {viewMode === 'session'
-                                            ? (sessions.length > 0 ? 'Selecciona una sesión' : 'No hay sesiones disponibles')
-                                            : 'Selecciona un vehículo y un día'}
-                                    </Typography>
-                                    <Typography variant="body2" textAlign="center">
-                                        {viewMode === 'session'
-                                            ? (sessions.length > 0
-                                                ? 'Elige un vehículo y una sesión para ver la ruta en el mapa'
-                                                : 'No se encontraron sesiones para mostrar en el mapa')
-                                            : (selectedVehicleId
-                                                ? 'No hay datos diarios disponibles para los filtros seleccionados'
-                                                : 'Elige un vehículo para generar el resumen diario')}
-                                    </Typography>
-                                    {viewMode === 'session' && sessions.length > 0 && (
-                                        <Typography variant="caption" color="text.secondary">
-                                            {sessions.length} sesiones disponibles
-                                        </Typography>
-                                    )}
-                                </Box>
-                            )}
-                        </CardContent>
-                    </Card>
-                </Box>
-
-                {viewMode === 'day' && (
-                    <Box sx={{ gridColumn: '1 / -1', mt: 1 }}>
-                        <Card sx={{ boxShadow: 1 }}>
-                            <CardContent sx={{ p: 2, maxHeight: '30vh', overflow: 'auto' }}>
-                                <Typography variant="subtitle1" sx={{ fontWeight: 'bold', mb: 1 }}>
-                                    Informe diario
-                                </Typography>
-                                {loadingDailyReport && (
-                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                        <LinearProgress sx={{ flex: 1 }} />
-                                        <Typography variant="body2">Generando reporte...</Typography>
-                                    </Box>
-                                )}
-                                {dailyReportError && (
-                                    <Typography variant="body2" color="error">
-                                        {dailyReportError}
-                                    </Typography>
-                                )}
-                                {!loadingDailyReport && !dailyReportError && dailyMissions.length === 0 && (
-                                    <Typography variant="body2" color="text.secondary">
-                                        No se encontraron misiones para este día.
-                                    </Typography>
-                                )}
-                                {!loadingDailyReport && dailyMissions.length > 0 && (
-                                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                                        {dailyMissions.map((mission, idx) => renderMission(mission, idx))}
-                                    </Box>
-                                )}
-                            </CardContent>
-                        </Card>
-                    </Box>
-                )}
+                                <h6 className="text-lg font-semibold">Selecciona un vehículo y un día</h6>
+                                <p className="text-sm text-center">
+                                    {selectedVehicleId
+                                        ? 'No hay datos diarios disponibles para los filtros seleccionados'
+                                        : 'Elige un vehículo para generar el resumen diario'}
+                                </p>
+                            </div>
+                        )}
+                    </div>
+                </div>
 
                 {/* Panel de Ranking */}
-                <Box sx={{ height: '100%', overflow: 'auto' }}>
-                    <Card sx={{ height: '100%', boxShadow: 1, display: 'flex', flexDirection: 'column' }}>
-                        <CardContent sx={{ p: 2, flex: 1, overflow: 'auto' }}>
-                            <Typography variant="h6" sx={{ mb: 2, fontSize: '1rem', fontWeight: 'bold' }}>
-                                🏆 Ranking de {viewMode === 'session' ? 'Sesiones' : 'Días completos'}
-                            </Typography>
+                <div className="lg:col-span-1">
+                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                        <h3 className="text-lg font-semibold text-slate-800 mb-4">
+                            🏆 Ranking de Días completos
+                        </h3>
 
-                            {/* Selector de métrica */}
-                            <Box sx={{ mb: 2 }}>
-                                <Typography variant="caption" sx={{ display: 'block', mb: 1, color: 'text.secondary' }}>
-                                    Ordenar por:
-                                </Typography>
-                                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                                    {[
-                                        { value: 'events', label: 'Eventos' },
-                                        { value: 'distance', label: 'Distancia' },
-                                        { value: 'duration', label: 'Duración' },
-                                        { value: 'speed', label: 'Velocidad' }
-                                    ].map((metric) => (
-                                        <button
-                                            key={metric.value}
-                                            onClick={() => setRankingMetric(metric.value as any)}
-                                            style={{
-                                                padding: '4px 12px',
-                                                borderRadius: '6px',
-                                                fontSize: '0.75rem',
-                                                fontWeight: 500,
-                                                border: 'none',
+                        {/* Selector de métrica */}
+                        <div className="mb-4">
+                            <p className="text-xs text-slate-600 mb-2">Ordenar por:</p>
+                            <div className="flex gap-2 flex-wrap">
+                                {[
+                                    { value: 'events', label: 'Eventos' },
+                                    { value: 'distance', label: 'Distancia' },
+                                    { value: 'duration', label: 'Duración' },
+                                    { value: 'speed', label: 'Velocidad' }
+                                ].map((metric) => (
+                                    <button
+                                        key={metric.value}
+                                        onClick={() => setRankingMetric(metric.value as any)}
+                                        className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${rankingMetric === metric.value
+                                            ? 'bg-blue-500 text-white'
+                                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                            }`}
+                                    >
+                                        {metric.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Lista de ranking */}
+                        {isRankingLoading ? (
+                            <div className="flex justify-center p-3">
+                                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500"></div>
+                            </div>
+                        ) : (
+                            <div className="space-y-3 max-h-[600px] overflow-y-auto">
+                                {displayedRanking.map((session: any) => {
+                                    const isDaily = Boolean(session.isDaily);
+                                    const isSelected = isDaily && session.sessionDate === selectedDay && session.vehicleId === selectedVehicleId;
+
+                                    const distanceValue = typeof session.distance === 'number'
+                                        ? session.distance.toFixed(2)
+                                        : session.distance ?? '--';
+
+                                    const avgSpeedValue = typeof session.avgSpeed === 'number'
+                                        ? session.avgSpeed.toFixed(1)
+                                        : session.avgSpeed ?? '--';
+
+                                    return (
+                                        <Box
+                                            key={session.sessionId}
+                                            onClick={() => {
+                                                setSelectedVehicleId(session.vehicleId);
+                                                if (isDaily) {
+                                                    setSelectedDay(session.sessionDate);
+                                                    setSelectedSessionId('');
+                                                }
+                                            }}
+                                            sx={{
+                                                border: `1px solid ${theme.palette.divider}`,
+                                                borderRadius: 2,
+                                                p: 1.5,
                                                 cursor: 'pointer',
-                                                backgroundColor: rankingMetric === metric.value ? '#3B82F6' : '#F1F5F9',
-                                                color: rankingMetric === metric.value ? 'white' : '#64748B',
-                                                transition: 'all 0.2s'
+                                                transition: 'all 0.2s',
+                                                backgroundColor: isSelected
+                                                    ? `${theme.palette.primary.main}14`
+                                                    : theme.palette.background.paper,
+                                                '&:hover': {
+                                                    backgroundColor: theme.palette.action.hover,
+                                                    boxShadow: theme.shadows[2]
+                                                }
                                             }}
                                         >
-                                            {metric.label}
-                                        </button>
-                                    ))}
-                                </Box>
-                            </Box>
+                                            <Box sx={{ display: 'flex', alignItems: 'start', gap: 1.5 }}>
+                                                {/* Ranking número */}
+                                                <Typography
+                                                    sx={{
+                                                        fontSize: '1.5rem',
+                                                        fontWeight: 'bold',
+                                                        color: session.rank === 1
+                                                            ? theme.palette.warning.main :
+                                                            session.rank === 2
+                                                                ? theme.palette.text.disabled :
+                                                                session.rank === 3
+                                                                    ? theme.palette.warning.dark :
+                                                                    theme.palette.text.secondary,
+                                                        minWidth: '30px'
+                                                    }}
+                                                >
+                                                    {session.rank}
+                                                </Typography>
 
-                            {/* Lista de ranking */}
-                            {isRankingLoading ? (
-                                <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}>
-                                    <LinearProgress sx={{ width: '100%' }} />
-                                </Box>
-                            ) : (
-                                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                                    {displayedRanking.map((session: any) => {
-                                        const isDaily = Boolean(session.isDaily);
-                                        const isSelected = viewMode === 'session'
-                                            ? selectedSessionId === session.sessionId
-                                            : isDaily && session.sessionDate === selectedDay && session.vehicleId === selectedVehicleId;
-
-                                        const distanceValue = typeof session.distance === 'number'
-                                            ? session.distance.toFixed(2)
-                                            : session.distance ?? '--';
-
-                                        const avgSpeedValue = typeof session.avgSpeed === 'number'
-                                            ? session.avgSpeed.toFixed(1)
-                                            : session.avgSpeed ?? '--';
-
-                                        return (
-                                            <Box
-                                                key={session.sessionId}
-                                                onClick={() => {
-                                                    setSelectedVehicleId(session.vehicleId);
-                                                    if (isDaily) {
-                                                        setViewMode('day');
-                                                        setSelectedDay(session.sessionDate);
-                                                        setSelectedSessionId('');
-                                                    } else {
-                                                        setViewMode('session');
-                                                        setSelectedSessionId(session.sessionId);
-                                                    }
-                                                }}
-                                                sx={{
-                                                    border: '1px solid #E2E8F0',
-                                                    borderRadius: '8px',
-                                                    p: 1.5,
-                                                    cursor: 'pointer',
-                                                    transition: 'all 0.2s',
-                                                    backgroundColor: isSelected ? '#EFF6FF' : 'white',
-                                                    '&:hover': {
-                                                        backgroundColor: '#F8FAFC',
-                                                        boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-                                                    }
-                                                }}
-                                            >
-                                                <Box sx={{ display: 'flex', alignItems: 'start', gap: 1.5 }}>
-                                                    {/* Ranking número */}
-                                                    <Typography
-                                                        sx={{
-                                                            fontSize: '1.5rem',
-                                                            fontWeight: 'bold',
-                                                            color: session.rank === 1 ? '#EAB308' :
-                                                                session.rank === 2 ? '#94A3B8' :
-                                                                    session.rank === 3 ? '#D97706' :
-                                                                        '#64748B',
-                                                            minWidth: '30px'
-                                                        }}
-                                                    >
-                                                        {session.rank}
+                                                {/* Info de la sesión */}
+                                                <Box sx={{ flex: 1 }}>
+                                                    <Typography variant="subtitle2" sx={{ fontWeight: 'bold', fontSize: '0.875rem' }}>
+                                                        {session.vehicleName}
                                                     </Typography>
 
-                                                    {/* Info de la sesión */}
-                                                    <Box sx={{ flex: 1 }}>
-                                                        <Typography variant="subtitle2" sx={{ fontWeight: 'bold', fontSize: '0.875rem' }}>
-                                                            {session.vehicleName}
-                                                        </Typography>
+                                                    <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+                                                        {session.startTime ? new Date(session.startTime).toLocaleDateString('es-ES') : '--'}
+                                                    </Typography>
 
-                                                        <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
-                                                            {session.startTime ? new Date(session.startTime).toLocaleDateString('es-ES') : '--'}
-                                                        </Typography>
+                                                    {/* Métricas */}
+                                                    <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'text.secondary' }}>
+                                                        <span>{isDaily ? 'Eventos totales del día:' : 'Total eventos:'}</span>
+                                                        <span style={{ fontWeight: 'bold', color: theme.palette.text.primary }}>{session.totalEvents ?? 0}</span>
+                                                    </Box>
 
-                                                        {/* Métricas */}
+                                                    {rankingMetric === 'distance' && (
                                                         <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'text.secondary' }}>
-                                                            <span>{isDaily ? 'Eventos totales del día:' : 'Total eventos:'}</span>
-                                                            <span style={{ fontWeight: 'bold', color: '#1E293B' }}>{session.totalEvents ?? 0}</span>
+                                                            <span>Distancia:</span>
+                                                            <span style={{ fontWeight: 'bold', color: '#1E293B' }}>{distanceValue} km</span>
                                                         </Box>
+                                                    )}
 
-                                                        {rankingMetric === 'distance' && (
-                                                            <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'text.secondary' }}>
-                                                                <span>Distancia:</span>
-                                                                <span style={{ fontWeight: 'bold', color: '#1E293B' }}>{distanceValue} km</span>
-                                                            </Box>
-                                                        )}
-
-                                                        {rankingMetric === 'duration' && session.duration && (
-                                                            <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'text.secondary' }}>
-                                                                <span>Duración:</span>
-                                                                <span style={{ fontWeight: 'bold', color: '#1E293B' }}>{session.duration}</span>
-                                                            </Box>
-                                                        )}
-
-                                                        {rankingMetric === 'speed' && (
-                                                            <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'text.secondary' }}>
-                                                                <span>Vel. promedio:</span>
-                                                                <span style={{ fontWeight: 'bold', color: '#1E293B' }}>{avgSpeedValue} km/h</span>
-                                                            </Box>
-                                                        )}
-
-                                                        {/* Eventos por severidad */}
-                                                        <Box sx={{ display: 'flex', gap: 0.5, mt: 1 }}>
-                                                            {session.grave > 0 && (
-                                                                <span style={{
-                                                                    padding: '2px 6px',
-                                                                    backgroundColor: '#FEE2E2',
-                                                                    color: '#B91C1C',
-                                                                    borderRadius: '4px',
-                                                                    fontSize: '0.65rem'
-                                                                }}>
-                                                                    🔴 {session.grave}
-                                                                </span>
-                                                            )}
-                                                            {session.moderada > 0 && (
-                                                                <span style={{
-                                                                    padding: '2px 6px',
-                                                                    backgroundColor: '#FED7AA',
-                                                                    color: '#C2410C',
-                                                                    borderRadius: '4px',
-                                                                    fontSize: '0.65rem'
-                                                                }}>
-                                                                    🟠 {session.moderada}
-                                                                </span>
-                                                            )}
-                                                            {session.leve > 0 && (
-                                                                <span style={{
-                                                                    padding: '2px 6px',
-                                                                    backgroundColor: '#FEF3C7',
-                                                                    color: '#A16207',
-                                                                    borderRadius: '4px',
-                                                                    fontSize: '0.65rem'
-                                                                }}>
-                                                                    🟡 {session.leve}
-                                                                </span>
-                                                            )}
+                                                    {rankingMetric === 'duration' && session.duration && (
+                                                        <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'text.secondary' }}>
+                                                            <span>Duración:</span>
+                                                            <span style={{ fontWeight: 'bold', color: '#1E293B' }}>{session.duration}</span>
                                                         </Box>
+                                                    )}
 
-                                                        {isDaily && (
-                                                            <Box sx={{ mt: 1, fontSize: '0.7rem', color: '#64748B' }}>
-                                                                <span>{session.sessionsCount} sesiones en el día</span>
-                                                            </Box>
+                                                    {rankingMetric === 'speed' && (
+                                                        <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'text.secondary' }}>
+                                                            <span>Vel. promedio:</span>
+                                                            <span style={{ fontWeight: 'bold', color: '#1E293B' }}>{avgSpeedValue} km/h</span>
+                                                        </Box>
+                                                    )}
+
+                                                    {/* Eventos por severidad */}
+                                                    <Box sx={{ display: 'flex', gap: 0.5, mt: 1 }}>
+                                                        {session.grave > 0 && (
+                                                            <span style={{
+                                                                padding: '2px 6px',
+                                                                backgroundColor: `${theme.palette.error.main}1A`,
+                                                                color: theme.palette.error.dark,
+                                                                borderRadius: '4px',
+                                                                fontSize: '0.65rem'
+                                                            }}>
+                                                                🔴 {session.grave}
+                                                            </span>
+                                                        )}
+                                                        {session.moderada > 0 && (
+                                                            <span style={{
+                                                                padding: '2px 6px',
+                                                                backgroundColor: `${theme.palette.warning.main}1A`,
+                                                                color: theme.palette.warning.dark,
+                                                                borderRadius: '4px',
+                                                                fontSize: '0.65rem'
+                                                            }}>
+                                                                🟠 {session.moderada}
+                                                            </span>
+                                                        )}
+                                                        {session.leve > 0 && (
+                                                            <span style={{
+                                                                padding: '2px 6px',
+                                                                backgroundColor: `${theme.palette.warning.light}1A`,
+                                                                color: theme.palette.warning.dark,
+                                                                borderRadius: '4px',
+                                                                fontSize: '0.65rem'
+                                                            }}>
+                                                                🟡 {session.leve}
+                                                            </span>
                                                         )}
                                                     </Box>
+
+                                                    {isDaily && (
+                                                        <Box sx={{ mt: 1, fontSize: '0.7rem', color: theme.palette.text.secondary }}>
+                                                            <span>{session.sessionsCount} sesiones en el día</span>
+                                                        </Box>
+                                                    )}
                                                 </Box>
                                             </Box>
-                                        );
-                                    })}
+                                        </Box>
+                                    );
+                                })}
 
-                                    {displayedRanking.length === 0 && !isRankingLoading && (
-                                        <Typography variant="body2" sx={{ textAlign: 'center', color: 'text.secondary', py: 3 }}>
-                                            {viewMode === 'session'
-                                                ? 'No hay sesiones disponibles'
-                                                : 'No hay resúmenes diarios disponibles'}
-                                        </Typography>
+                                {displayedRanking.length === 0 && !isRankingLoading && (
+                                    <p className="text-center text-slate-600 py-3 text-sm">
+                                        No hay resúmenes diarios disponibles
+                                    </p>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            {/* Reporte diario debajo del mapa y ranking */}
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                <h3 className="text-lg font-semibold text-slate-800 mb-4">
+                    Informe diario
+                </h3>
+                {loadingDailyReport && (
+                    <div className="flex items-center gap-2">
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-500"></div>
+                        <span className="text-slate-600">Generando reporte...</span>
+                    </div>
+                )}
+                {dailyReportError && (
+                    <p className="text-red-600 text-sm">{dailyReportError}</p>
+                )}
+                {!loadingDailyReport && !dailyReportError && dailyMissions.length === 0 && (
+                    <p className="text-slate-600 text-sm">No se encontraron trayectos para este día.</p>
+                )}
+                {!loadingDailyReport && dailyMissions.length > 0 && (
+                    <div className="space-y-4">
+                        {dailyMissions.map((mission, idx) => renderMission(mission, idx))}
+
+                        {/* Estadísticas de la Ruta al final del reporte */}
+                        {routeData && (
+                            <div className="mt-6 p-4 border border-slate-200 rounded-lg bg-slate-50">
+                                <h4 className="text-base font-bold mb-3">📊 Estadísticas de la Ruta</h4>
+                                <div className="space-y-2 text-sm">
+                                    <p className="text-slate-600">📍 Puntos GPS válidos: {routeData.stats.validRoutePoints}</p>
+                                    <p className="text-slate-600">⚠️ Eventos: {routeData.stats.validEvents}</p>
+                                    {currentDailySummary && (
+                                        <>
+                                            <p className="text-slate-600">📆 Día: {currentDailySummary.displayDate}</p>
+                                            <p className="text-slate-600">🚘 Sesiones incluidas: {currentDailySummary.sessionIds.length}</p>
+                                            <p className="text-slate-600">📏 Distancia total: {currentDailySummary.totalDistanceKm.toFixed(1)} km</p>
+                                            <p className="text-slate-600">⏱️ Duración acumulada: {formatDuration(currentDailySummary.totalDurationSeconds)}</p>
+                                        </>
                                     )}
-                                </Box>
-                            )}
-                        </CardContent>
-                    </Card>
-                </Box>
-            </Box>
-        </Box>
+                                    {routeData.stats.skippedJumps !== undefined && routeData.stats.skippedJumps > 0 && (
+                                        <p className="text-orange-600 font-bold">🚫 Saltos GPS filtrados: {routeData.stats.skippedJumps}</p>
+                                    )}
+                                    <p className="text-slate-600 mt-2">🚗 {routeData.session.vehicleName}</p>
+                                    <p className="text-slate-600">📅 {routeData.session.startTime ? new Date(routeData.session.startTime).toLocaleDateString() : '--'}</p>
+                                    {(routeData.stats.skippedJumps ?? 0) > 0 && (
+                                        <p className="text-xs text-slate-500 mt-2 italic">
+                                            ℹ️ Los puntos GPS con saltos &gt;{routeData.stats.maxDistanceBetweenPoints || 0}m fueron filtrados para mostrar una ruta realista
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
+            </div>
+        </div>
     );
 };

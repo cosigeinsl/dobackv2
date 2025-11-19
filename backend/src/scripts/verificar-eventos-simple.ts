@@ -33,3 +33,4 @@ prisma.geofenceEvent.findMany({
 
 
 
+

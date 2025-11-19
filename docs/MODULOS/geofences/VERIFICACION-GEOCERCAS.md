@@ -240,3 +240,4 @@ console.log(segmentos);
 
 
 
+

@@ -216,22 +216,77 @@ export class UploadPostProcessor {
             }
         }
 
-        // 4. ✅ DETECCIÓN DE GEOCERCAS (HABILITADO)
+        // 4. ✅ CALCULAR DISTANCIA (matcheddistance) Y DETECCIÓN DE GEOCERCAS
+        // Obtener puntos GPS una sola vez para ambos procesos
+        const gpsPoints = await prisma.gpsMeasurement.findMany({
+            where: { sessionId },
+            select: {
+                latitude: true,
+                longitude: true,
+                timestamp: true,
+                satellites: true
+            },
+            orderBy: { timestamp: 'asc' }
+        });
+
+        // 4.1. Calcular distancia total desde GPS con los mismos filtros que el sistema
+        try {
+            logger.debug(`📏 Calculando distancia para sesión ${sessionId}`);
+
+            if (gpsPoints.length > 1) {
+                let totalDistanceKm = 0;
+                
+                // Aplicar filtros y calcular distancia punto por punto
+                for (let i = 1; i < gpsPoints.length; i++) {
+                    const prev = gpsPoints[i - 1];
+                    const curr = gpsPoints[i];
+
+                    // Filtrar puntos GPS inválidos (misma lógica que TelemetryV2Controller)
+                    if (prev.latitude === 0 && prev.longitude === 0) continue;
+                    if (curr.latitude === 0 && curr.longitude === 0) continue;
+                    if (prev.latitude < 35 || prev.latitude > 45) continue;
+                    if (curr.latitude < 35 || curr.latitude > 45) continue;
+                    if (prev.longitude < -10 || prev.longitude > 5) continue;
+                    if (curr.longitude < -10 || curr.longitude > 5) continue;
+                    
+                    // Filtrar por satélites (si está disponible)
+                    if (prev.satellites !== null && prev.satellites < 4) continue;
+                    if (curr.satellites !== null && curr.satellites < 4) continue;
+
+                    // Calcular distancia usando Haversine
+                    const distance = this.calculateHaversineDistance(
+                        prev.latitude, prev.longitude,
+                        curr.latitude, curr.longitude
+                    );
+
+                    // Filtrar saltos > 10 km entre puntos consecutivos
+                    if (distance <= 10) {
+                        totalDistanceKm += distance;
+                    }
+                }
+
+                // Actualizar sesión con distancia calculada (en metros)
+                const distanceMeters = totalDistanceKm * 1000;
+                await prisma.session.update({
+                    where: { id: sessionId },
+                    data: { matcheddistance: distanceMeters }
+                });
+
+                summary.routeDistance = totalDistanceKm;
+                logger.info(`✅ Distancia calculada para sesión ${sessionId}: ${totalDistanceKm.toFixed(2)} km`);
+            } else {
+                logger.debug(`⏭️ No hay suficientes puntos GPS para calcular distancia en sesión ${sessionId}`);
+            }
+        } catch (distanceError: any) {
+            logger.warn(`⚠️ Error calculando distancia: ${distanceError.message}`);
+            // No fallar el procesamiento completo si falla el cálculo de distancia
+        }
+
+        // 4.2. ✅ DETECCIÓN DE GEOCERCAS (HABILITADO)
         // Detecta eventos de entrada/salida de geocercas
         // NO requiere TomTom API, usa solo PostGIS + Turf.js
         try {
             logger.debug(`🗺️ Ejecutando detección de geocercas para sesión ${sessionId}`);
-
-            // Obtener puntos GPS de la sesión
-            const gpsPoints = await prisma.gpsMeasurement.findMany({
-                where: { sessionId },
-                select: {
-                    latitude: true,
-                    longitude: true,
-                    timestamp: true
-                },
-                orderBy: { timestamp: 'asc' }
-            });
 
             if (gpsPoints.length === 0) {
                 logger.debug(`⏭️ No hay puntos GPS para detectar geocercas en sesión ${sessionId}`);
@@ -303,6 +358,35 @@ export class UploadPostProcessor {
         logger.info('✅ Cache de KPIs invalidado', {
             organizationId: session.organizationId
         });
+    }
+
+    /**
+     * Calcula la distancia entre dos puntos GPS usando la fórmula de Haversine
+     * @param lat1 Latitud del primer punto
+     * @param lon1 Longitud del primer punto
+     * @param lat2 Latitud del segundo punto
+     * @param lon2 Longitud del segundo punto
+     * @returns Distancia en kilómetros
+     */
+    private static calculateHaversineDistance(
+        lat1: number,
+        lon1: number,
+        lat2: number,
+        lon2: number
+    ): number {
+        const R = 6371; // Radio de la Tierra en km
+        const toRad = (deg: number) => (deg * Math.PI) / 180;
+        
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        
+        return R * c;
     }
 }
 

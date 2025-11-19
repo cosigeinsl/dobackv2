@@ -155,6 +155,178 @@ export class TelemetryV2Controller {
     };
 
     /**
+     * GET /api/telemetry-v2/sessions/all
+     * Obtiene TODAS las sesiones sin filtros (para auditoría y transparencia total)
+     */
+    getAllSessions = async (req: Request, res: Response) => {
+        try {
+            const { from, to, vehicleId } = req.query;
+
+            // ✅ FALLBACK completo para orgId
+            const orgId = req.orgId || (req as any).user?.organizationId;
+
+            if (!orgId) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'Organization ID requerido'
+                });
+            }
+
+            // Buscar vehículo por identifier si se proporciona
+            let vehicleUuid: string | null = null;
+            if (vehicleId && typeof vehicleId === 'string') {
+                const vehicle = await prisma.vehicle.findFirst({
+                    where: {
+                        identifier: {
+                            equals: vehicleId,
+                            mode: 'insensitive'
+                        },
+                        organizationId: orgId
+                    },
+                    select: {
+                        id: true
+                    }
+                });
+                if (vehicle) {
+                    vehicleUuid = vehicle.id;
+                }
+            }
+
+            const where: any = {
+                organizationId: orgId
+            };
+
+            if (vehicleUuid) {
+                where.vehicleId = vehicleUuid;
+            }
+
+            if (from || to) {
+                where.startTime = {};
+                if (from) where.startTime.gte = new Date(from as string);
+                if (to) {
+                    const toDate = new Date(to as string);
+                    toDate.setHours(23, 59, 59, 999);
+                    where.startTime.lte = toDate;
+                }
+            }
+
+            logger.info('Consultando TODAS las sesiones sin filtros', { where });
+
+            // Obtener TODAS las sesiones sin paginación
+            const sessionsRaw = await prisma.session.findMany({
+                where,
+                include: {
+                    Vehicle: {
+                        select: {
+                            name: true,
+                            licensePlate: true,
+                            identifier: true
+                        }
+                    },
+                    GpsMeasurement: {
+                        select: {
+                            latitude: true,
+                            longitude: true,
+                            speed: true,
+                            timestamp: true
+                        },
+                        orderBy: {
+                            timestamp: 'asc'
+                        },
+                        take: 10000 // Limitar puntos GPS para rendimiento
+                    },
+                    _count: {
+                        select: {
+                            GpsMeasurement: true,
+                            RotativoMeasurement: true,
+                            StabilityMeasurement: true
+                        }
+                    }
+                },
+                orderBy: {
+                    startTime: 'desc'
+                }
+            });
+
+            const sessions = sessionsRaw as any[];
+
+            logger.info('Sesiones encontradas (sin filtros)', {
+                count: sessions.length
+            });
+
+            // Transformar sesiones con flags para identificar sesiones raras
+            const sessionsDTO: (TelemetrySessionDTO & {
+                flags?: {
+                    shortDuration: boolean;
+                    lowDistance: boolean;
+                    noMovement: boolean;
+                    gpsPoor: boolean;
+                    noEndTime: boolean;
+                };
+            })[] = sessions.map(session => {
+                // Calcular bbox de los puntos GPS
+                const bbox = this.calculateBbox(session.GpsMeasurement || []);
+
+                const sessionCounts = (session as any)._count || {};
+                const persistedViolations = sessionCounts.speedViolations ?? sessionCounts.SpeedViolation ?? 0;
+                const route = this.buildRouteSummary(session, persistedViolations);
+                const summary = this.calculateSessionSummary(session, route, persistedViolations);
+
+                // Calcular duración
+                const durationSeconds = session.endTime
+                    ? Math.floor((session.endTime.getTime() - session.startTime.getTime()) / 1000)
+                    : 0;
+
+                // Calcular velocidad máxima
+                const speeds = (session.GpsMeasurement || [])
+                    .map((m: any) => m.speed)
+                    .filter((s: any): s is number => s !== null && s !== undefined);
+                const maxSpeed = speeds.length > 0 ? Math.max(...speeds) * 3.6 : 0; // m/s a km/h
+
+                // Flags para identificar sesiones raras
+                const flags = {
+                    shortDuration: durationSeconds < 60, // Menos de 1 minuto
+                    lowDistance: (summary.km || 0) < 0.5, // Menos de 500m
+                    noMovement: maxSpeed <= 1, // Velocidad máxima <= 1 km/h
+                    gpsPoor: (sessionCounts.GpsMeasurement || 0) < 20, // Menos de 20 puntos GPS
+                    noEndTime: !session.endTime
+                };
+
+                return {
+                    id: session.id,
+                    orgId: session.organizationId,
+                    vehicleId: session.vehicleId,
+                    startedAt: session.startTime.toISOString(),
+                    endedAt: session.endTime?.toISOString() || null,
+                    pointsCount: sessionCounts.GpsMeasurement ?? sessionCounts.gpsMeasurements ?? 0,
+                    bbox,
+                    route,
+                    summary,
+                    flags
+                };
+            });
+
+            return res.json({
+                success: true,
+                data: sessionsDTO,
+                total: sessionsDTO.length
+            });
+        } catch (error: any) {
+            logger.error('Error en TelemetryV2Controller.getAllSessions', {
+                error: error.message,
+                stack: error.stack,
+                query: req.query,
+                orgId: req.orgId
+            });
+            return res.status(500).json({
+                success: false,
+                error: 'Error interno del servidor',
+                message: error.message
+            });
+        }
+    };
+
+    /**
      * GET /api/telemetry/sessions/:id
      * Obtiene una sesión específica
      */
@@ -944,6 +1116,310 @@ export class TelemetryV2Controller {
         const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         return R * c;
     }
+
+    /**
+     * GET /api/telemetry-v2/sessions/daily-summary
+     * Obtiene resúmenes diarios agregados por vehículo
+     * ✅ FASE 10: Endpoint para eliminar cálculos del frontend
+     */
+    getDailySummary = async (req: Request, res: Response) => {
+        try {
+            const { from, to, vehicleId } = req.query;
+            const orgId = req.orgId || (req as any).user?.organizationId;
+
+            if (!orgId) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'Organization ID requerido'
+                });
+            }
+
+            const where: any = {
+                organizationId: orgId
+            };
+
+            if (vehicleId) {
+                where.vehicleId = vehicleId as string;
+            }
+
+            if (from || to) {
+                where.startTime = {};
+                if (from) where.startTime.gte = new Date(from as string);
+                if (to) {
+                    const toDate = new Date(to as string);
+                    toDate.setHours(23, 59, 59, 999);
+                    where.startTime.lte = toDate;
+                }
+            }
+
+            // Obtener sesiones con sus métricas
+            const sessions = await prisma.session.findMany({
+                where,
+                include: {
+                    Vehicle: {
+                        select: {
+                            id: true,
+                            name: true,
+                            identifier: true
+                        }
+                    },
+                    _count: {
+                        select: {
+                            stability_events: true
+                        }
+                    }
+                },
+                orderBy: {
+                    startTime: 'asc'
+                }
+            });
+
+            // Agrupar por vehículo y día
+            const summaryMap = new Map<string, {
+                vehicleId: string;
+                vehicleName: string;
+                vehicleIdentifier: string;
+                date: string;
+                sessionIds: string[];
+                totalDistanceKm: number;
+                totalDurationSeconds: number;
+                totalEvents: number;
+                severity: {
+                    grave: number;
+                    moderada: number;
+                    leve: number;
+                };
+                maxSpeed: number;
+            }>();
+
+            // Inicializar mapas de resumen
+            for (const session of sessions) {
+                const dateKey = session.startTime.toISOString().split('T')[0];
+                const summaryKey = `${session.vehicleId}_${dateKey}`;
+
+                if (!summaryMap.has(summaryKey)) {
+                    summaryMap.set(summaryKey, {
+                        vehicleId: session.vehicleId,
+                        vehicleName: session.Vehicle?.name || 'Desconocido',
+                        vehicleIdentifier: session.Vehicle?.identifier || '',
+                        date: dateKey,
+                        sessionIds: [],
+                        totalDistanceKm: 0,
+                        totalDurationSeconds: 0,
+                        totalEvents: 0,
+                        severity: {
+                            grave: 0,
+                            moderada: 0,
+                            leve: 0
+                        },
+                        maxSpeed: 0
+                    });
+                }
+
+                const summary = summaryMap.get(summaryKey)!;
+                summary.sessionIds.push(session.id);
+            }
+
+            // Obtener todas las métricas en batch (optimización)
+            const sessionIds = sessions.map(s => s.id);
+
+            // Obtener distancias (priorizar matchedDistance, sino calcular desde GPS)
+            const sessionsWithDistance = await Promise.all(sessions.map(async (session) => {
+                let sessionDistanceKm = 0;
+                
+                // Priorizar matchedDistance si existe
+                if (session.matchedDistance !== null && session.matchedDistance !== undefined) {
+                    sessionDistanceKm = session.matchedDistance / 1000; // Convertir metros a km
+                } else {
+                    // Calcular desde GPS usando la misma lógica que calculateSessionSummary
+                    const gpsPoints = await prisma.gpsMeasurement.findMany({
+                        where: { sessionId: session.id },
+                        orderBy: { timestamp: 'asc' },
+                        select: {
+                            latitude: true,
+                            longitude: true
+                        },
+                        take: 10000 // Limitar para rendimiento
+                    });
+
+                    if (gpsPoints.length > 1) {
+                        for (let i = 1; i < gpsPoints.length; i++) {
+                            const prev = gpsPoints[i - 1];
+                            const curr = gpsPoints[i];
+
+                            // Filtrar puntos GPS inválidos (misma lógica que calculateSessionSummary)
+                            if (prev.latitude === 0 && prev.longitude === 0) continue;
+                            if (curr.latitude === 0 && curr.longitude === 0) continue;
+                            if (prev.latitude < 35 || prev.latitude > 45) continue;
+                            if (curr.latitude < 35 || curr.latitude > 45) continue;
+                            if (prev.longitude < -10 || prev.longitude > 5) continue;
+                            if (curr.longitude < -10 || curr.longitude > 5) continue;
+
+                            const distance = this.calculateHaversineDistance(
+                                prev.latitude, prev.longitude,
+                                curr.latitude, curr.longitude
+                            );
+
+                            // Filtrar distancias irreales (>10km entre puntos consecutivos)
+                            if (distance <= 10) {
+                                sessionDistanceKm += distance;
+                            }
+                        }
+                    }
+                }
+
+                return {
+                    sessionId: session.id,
+                    vehicleId: session.vehicleId,
+                    dateKey: session.startTime.toISOString().split('T')[0],
+                    distanceKm: Math.round(sessionDistanceKm * 100) / 100,
+                    durationSeconds: session.endTime
+                        ? Math.floor((session.endTime.getTime() - session.startTime.getTime()) / 1000)
+                        : 0
+                };
+            }));
+
+            // Obtener eventos en batch
+            const allEvents = await prisma.stability_events.findMany({
+                where: { session_id: { in: sessionIds } },
+                select: {
+                    session_id: true,
+                    severity: true,
+                    details: true
+                }
+            });
+
+            // Obtener velocidades máximas en batch
+            // Prisma no permite `not: null` en aggregate, así que usamos findMany y calculamos el máximo
+            const maxSpeeds = await Promise.all(sessionIds.map(async (sessionId) => {
+                // Obtener todos los valores de speed no nulos para esta sesión
+                const speedValues = await prisma.gpsMeasurement.findMany({
+                    where: {
+                        sessionId
+                    },
+                    select: {
+                        speed: true
+                    },
+                    take: 10000 // Limitar para rendimiento
+                });
+
+                // Filtrar nulls y calcular máximo
+                const validSpeeds = speedValues
+                    .map(m => m.speed)
+                    .filter((speed): speed is number => speed !== null && speed !== undefined);
+
+                const maxSpeed = validSpeeds.length > 0 
+                    ? Math.max(...validSpeeds)
+                    : null;
+
+                return {
+                    sessionId,
+                    maxSpeed: maxSpeed !== null
+                        ? Math.round((maxSpeed * 3.6) * 100) / 100 // m/s a km/h
+                        : 0
+                };
+            }));
+
+            // Agregar métricas a resúmenes
+            for (const sessionData of sessionsWithDistance) {
+                const summaryKey = `${sessionData.vehicleId}_${sessionData.dateKey}`;
+                const summary = summaryMap.get(summaryKey);
+                
+                if (summary) {
+                    summary.totalDistanceKm += sessionData.distanceKm;
+                    summary.totalDurationSeconds += sessionData.durationSeconds;
+
+                    // Obtener velocidad máxima
+                    const maxSpeedData = maxSpeeds.find(m => m.sessionId === sessionData.sessionId);
+                    if (maxSpeedData) {
+                        summary.maxSpeed = Math.max(summary.maxSpeed, maxSpeedData.maxSpeed);
+                    }
+                }
+            }
+
+            // Clasificar eventos por severidad
+            for (const event of allEvents) {
+                const session = sessions.find(s => s.id === event.session_id);
+                if (!session) continue;
+
+                const dateKey = session.startTime.toISOString().split('T')[0];
+                const summaryKey = `${session.vehicleId}_${dateKey}`;
+                const summary = summaryMap.get(summaryKey);
+                
+                if (!summary) continue;
+
+                summary.totalEvents++;
+
+                const severity = event.severity?.toUpperCase() || '';
+                const si = (event.details as any)?.si;
+                
+                // Si no hay severity, calcular desde SI
+                if (!severity || severity === 'NULL') {
+                    if (si !== null && si !== undefined) {
+                        if (si < 0.20) {
+                            summary.severity.grave++;
+                        } else if (si < 0.35) {
+                            summary.severity.moderada++;
+                        } else {
+                            summary.severity.leve++;
+                        }
+                    } else {
+                        summary.severity.leve++; // Default
+                    }
+                } else {
+                    if (severity === 'GRAVE' || severity === 'CRITICAL' || severity === 'HIGH') {
+                        summary.severity.grave++;
+                    } else if (severity === 'MODERADA' || severity === 'MODERATE' || severity === 'MEDIUM') {
+                        summary.severity.moderada++;
+                    } else {
+                        summary.severity.leve++;
+                    }
+                }
+            }
+
+            // Convertir a array y calcular avgSpeed correctamente
+            const summaries = Array.from(summaryMap.values()).map(summary => {
+                // ✅ FASE 10: Calcular avgSpeed correctamente: distancia total / tiempo total
+                // NO promedio de promedios (matemáticamente incorrecto)
+                const avgSpeed = summary.totalDurationSeconds > 0
+                    ? Math.round((summary.totalDistanceKm / (summary.totalDurationSeconds / 3600)) * 100) / 100
+                    : 0;
+
+                return {
+                    vehicleId: summary.vehicleId,
+                    vehicleName: summary.vehicleName,
+                    vehicleIdentifier: summary.vehicleIdentifier,
+                    date: summary.date,
+                    sessionIds: summary.sessionIds,
+                    totalDistanceKm: summary.totalDistanceKm,
+                    totalDurationSeconds: summary.totalDurationSeconds,
+                    avgSpeed, // ✅ Calculado correctamente: distancia total / tiempo total
+                    maxSpeed: summary.maxSpeed,
+                    totalEvents: summary.totalEvents,
+                    severity: summary.severity
+                };
+            });
+
+            return res.json({
+                success: true,
+                data: {
+                    summaries
+                }
+            });
+        } catch (error: any) {
+            logger.error('Error en TelemetryV2Controller.getDailySummary', {
+                error: error.message,
+                stack: error.stack,
+                query: req.query,
+                orgId: req.orgId
+            });
+            return res.status(500).json({
+                success: false,
+                error: 'Error interno del servidor',
+                message: error.message
+            });
+        }
+    };
 
     /**
      * Convierte grados a radianes

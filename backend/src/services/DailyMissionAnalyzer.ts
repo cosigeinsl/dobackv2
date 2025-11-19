@@ -18,6 +18,7 @@ interface DailyMissionConfig {
     minNarrativeDistanceMeters?: number;
     minNarrativeDurationSeconds?: number;
     maxInstantSpeedKmh?: number;
+    skipGeocoding?: boolean; // Desactivar geocodificación para mejorar velocidad
 }
 
 interface Coordinate {
@@ -88,6 +89,7 @@ export class DailyMissionAnalyzer {
             minNarrativeDistanceMeters: config.minNarrativeDistanceMeters ?? 30,
             minNarrativeDurationSeconds: config.minNarrativeDurationSeconds ?? 60,
             maxInstantSpeedKmh: config.maxInstantSpeedKmh ?? 110,
+            skipGeocoding: config.skipGeocoding ?? false,
         };
     }
 
@@ -448,6 +450,15 @@ export class DailyMissionAnalyzer {
     private async enrichSegment(segment: MissionSegment | null): Promise<MissionSegment | null> {
         if (!segment) {
             return null;
+        }
+
+        // Si la geocodificación está desactivada, usar coordenadas directamente
+        if (this.config.skipGeocoding) {
+            return {
+                ...segment,
+                startLocation: segment.startCoord ? `${segment.startCoord.lat.toFixed(4)}, ${segment.startCoord.lng.toFixed(4)}` : undefined,
+                endLocation: segment.endCoord ? `${segment.endCoord.lat.toFixed(4)}, ${segment.endCoord.lng.toFixed(4)}` : undefined,
+            };
         }
 
         const startAddress = this.shouldGeocodeLocation(segment, 'start')

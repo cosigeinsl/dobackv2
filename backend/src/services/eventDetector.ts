@@ -27,6 +27,18 @@ const UMBRALES = {
     LEVE: 0.50              // 0.35 ≤ SI < 0.50
 };
 
+/**
+ * Normaliza el SI a rango [0, 1]
+ * 
+ * ✅ REGLA CRÍTICA: El SI ya viene normalizado del parser (RobustStabilityParser)
+ * Esta función solo asegura que esté en [0, 1] y maneja casos edge.
+ * 
+ * Lógica:
+ * - Si value > 1 y <= 120: asumir porcentaje (0-100) y dividir por 100
+ * - Si value está en [0, 1]: usar directamente (ya está normalizado)
+ * - Si value < 0: retornar 0
+ * - Si value > 120: retornar 1 (valor inválido, asumir máximo)
+ */
 function normalizeMeasurementSi(rawSi: unknown): number {
     if (rawSi === null || rawSi === undefined) return 0;
     const value = Number(rawSi);
@@ -34,21 +46,28 @@ function normalizeMeasurementSi(rawSi: unknown): number {
         return 0;
     }
 
+    // Si es porcentaje (1-120), convertir a decimal
     if (value > 1 && value <= 120) {
         return Math.min(Math.max(value / 100, 0), 1);
     }
 
-    if (value > 0 && value < 0.2) {
-        const scaled = value * 100;
-        if (scaled <= 1.2) {
-            return Math.min(Math.max(scaled, 0), 1);
-        }
+    // Si es > 120, valor inválido, retornar máximo
+    if (value > 120) {
+        return 1;
     }
 
+    // Si está en [0, 1], ya está normalizado, usar directamente
+    // ✅ NO aplicar lógica de "multiplicar por 100" porque el parser ya normalizó
+    if (value >= 0 && value <= 1) {
+        return value;
+    }
+
+    // Si es negativo, retornar 0
     if (value < 0) {
         return 0;
     }
 
+    // Fallback: clamp a [0, 1]
     return Math.min(Math.max(value, 0), 1);
 }
 

@@ -821,7 +821,11 @@ model Session {
   speed_violations           speed_violations[]
   stability_events           stability_events[]
 
+  // ✅ P0 CRÍTICO: Índices para consultas frecuentes de sesiones
   @@index([vehicleId, startTime(sort: Desc)], map: "idx_session_vehicle_date")
+  @@index([organizationId, startTime(sort: Desc)], map: "idx_session_org_starttime")
+  @@index([organizationId, vehicleId, startTime(sort: Desc)], map: "idx_session_org_vehicle_starttime")
+  @@index([organizationId, status], map: "idx_session_org_status")
 }
 
 model SessionProcessingReport {

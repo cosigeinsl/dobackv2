@@ -144,20 +144,30 @@ export async function calcularKilometrosRecorridos(sessionIds: string[]): Promis
         };
     }
 
-    // Corregir filtro GPS: aceptar coordenadas válidas aunque fix no sea exactamente '1'
+    // ✅ CORRECCIÓN CRÍTICA: Rechazar GPS fuera de Madrid
+    // Solo aceptar GPS dentro de Madrid y alrededores (Comunidad de Madrid)
     const gpsValidos = gpsData.filter(g => {
-        // Verificar que tenga coordenadas válidas
-        const coordenadasValidas = g.latitude && g.longitude &&
-            g.latitude !== 0 && g.longitude !== 0 &&
-            g.latitude > 35 && g.latitude < 45 &&
-            g.longitude > -5 && g.longitude < -1;
+        const lat = Number(g.latitude);
+        const lon = Number(g.longitude);
 
-        // Verificar satélites (mínimo 4 para precisión)
-        const satelitesSuficientes = g.satellites >= CONSTANTS.MIN_GPS_SATELLITES;
+        // Rechazar coordenadas inválidas o (0,0)
+        if (!lat || !lon || lat === 0 || lon === 0 || 
+            lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+            return false;
+        }
 
-        // Aceptar si tiene coordenadas válidas y satélites suficientes
-        // No requerir fix === '1' ya que los datos pueden tener fix como null
-        return coordenadasValidas && satelitesSuficientes;
+        // ✅ SOLO GPS dentro de Madrid: Límites de Comunidad de Madrid
+        // Latitud: 40.15° a 40.80° N
+        // Longitud: -4.10° a -3.30° W
+        const dentroMadrid = lat >= 40.15 && lat <= 40.80 && lon >= -4.10 && lon <= -3.30;
+        if (!dentroMadrid) {
+            // Rechazar GPS fuera de Madrid
+            return false;
+        }
+
+        // GPS dentro de Madrid: Requerir satélites >= 4 o sin info
+        const satelites = g.satellites || 0;
+        return satelites >= CONSTANTS.MIN_GPS_SATELLITES || satelites === 0;
     });
     const gpsInvalidos = gpsData.length - gpsValidos.length;
 

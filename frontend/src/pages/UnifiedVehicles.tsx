@@ -46,6 +46,7 @@ import { Session, sessionService } from '../services/sessions';
 import { Vehicle, VehicleStatus, VehicleType, vehicleService } from '../services/vehicles';
 import { SessionStatus } from '../types/enums';
 import { logger } from '../utils/logger';
+import ErrorBoundary from '../components/ErrorBoundary';
 
 const vehicleTypes: { value: VehicleType; label: string }[] = [
     { value: 'TRUCK', label: 'Camión' },
@@ -487,33 +488,50 @@ const UnifiedVehicles = () => {
         );
     }
 
-    return (
-        <Box sx={{ p: 3 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-                <Typography variant="h4" component="h1">
-                    {t('vehiculos_5')}</Typography>
-                <Button
-                    variant="contained"
-                    startIcon={<AddIcon />}
-                    onClick={() => {
-                        setSelectedVehicle(null);
-                        resetVehicleForm();
-                        setOpenDialog(true);
-                    }}
-                >
-                    {t('nuevo_vehiculo_1')}</Button>
-            </Box>
+    const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
-            <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
-                <Tabs value={tabValue} onChange={handleTabChange} aria-label="vehicles tabs">
-                    <Tab label="Lista de Vehículos" />
-                    <Tab
-                        label="Sesiones del Vehículo"
-                        disabled={!selectedVehicle}
-                    />
-                    <Tab label="Estadísticas" />
-                </Tabs>
-            </Box>
+    return (
+        <ErrorBoundary>
+            <Box sx={{ p: { xs: 2, sm: 3 } }}>
+                <Box sx={{ 
+                    display: 'flex', 
+                    flexDirection: { xs: 'column', sm: 'row' },
+                    justifyContent: 'space-between', 
+                    alignItems: { xs: 'flex-start', sm: 'center' },
+                    gap: { xs: 2, sm: 0 },
+                    mb: 3 
+                }}>
+                    <Typography variant={isMobile ? "h5" : "h4"} component="h1">
+                        {t('vehiculos_5')}</Typography>
+                    <Button
+                        variant="contained"
+                        size={isMobile ? "small" : "medium"}
+                        startIcon={<AddIcon />}
+                        onClick={() => {
+                            setSelectedVehicle(null);
+                            resetVehicleForm();
+                            setOpenDialog(true);
+                        }}
+                    >
+                        {t('nuevo_vehiculo_1')}</Button>
+                </Box>
+
+                <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
+                    <Tabs 
+                        value={tabValue} 
+                        onChange={handleTabChange} 
+                        aria-label="vehicles tabs"
+                        variant={isMobile ? "scrollable" : "standard"}
+                        scrollButtons={isMobile ? "auto" : false}
+                    >
+                        <Tab label={isMobile ? "Lista" : "Lista de Vehículos"} />
+                        <Tab
+                            label={isMobile ? "Sesiones" : "Sesiones del Vehículo"}
+                            disabled={!selectedVehicle}
+                        />
+                        <Tab label="Estadísticas" />
+                    </Tabs>
+                </Box>
 
             <TabPanel value={tabValue} index={0}>
                 <Paper sx={{ width: '100%', overflow: 'auto' }}>
@@ -879,6 +897,7 @@ const UnifiedVehicles = () => {
                 </DialogActions>
             </Dialog>
         </Box>
+        </ErrorBoundary>
     );
 };
 

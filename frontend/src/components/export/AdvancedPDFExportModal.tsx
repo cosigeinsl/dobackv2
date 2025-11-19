@@ -1,0 +1,557 @@
+/**
+ * AdvancedPDFExportModal - Modal de Exportación Avanzada
+ * 
+ * Proporciona opciones específicas de exportación PDF para cada página del sistema.
+ * Detecta automáticamente la página actual y muestra opciones relevantes.
+ * 
+ * @version 1.0
+ */
+
+import {
+    Checkbox,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
+    FormControlLabel,
+    FormGroup,
+    Button,
+    Typography,
+    Box,
+    Divider,
+    IconButton,
+    Alert
+} from '@mui/material';
+import { Close as CloseIcon, PictureAsPdf as PDFIcon } from '@mui/icons-material';
+import React, { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { usePDFExportContext } from '../../contexts/PDFExportContext';
+import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
+import { logger } from '../../utils/logger';
+
+interface ExportOptions {
+    includeKPIs: boolean;
+    includeCharts: boolean;
+    includeMaps: boolean;
+    includeEvents: boolean;
+    includeTables: boolean;
+    includeAllEvents: boolean; // Para incluir todos los eventos, no solo top 20
+    includeOperationalKeys: boolean;
+    includeEventDetails: boolean;
+    includeFullDayMap: boolean; // Para sesiones: mapa día completo
+    includeSessionAnalysis: boolean; // Para sesiones: análisis de cada salida
+    pageSpecific?: Record<string, any>; // Opciones específicas por página
+}
+
+interface AdvancedPDFExportModalProps {
+    open: boolean;
+    onClose: () => void;
+    currentPage?: string;
+}
+
+const PAGE_NAMES: Record<string, string> = {
+    '/dashboard': 'KPIs Ejecutivos',
+    '/dashboard?tab=0': 'Estados y Tiempos',
+    '/dashboard?tab=1': 'Puntos Negros',
+    '/dashboard?tab=2': 'Velocidad',
+    '/dashboard?tab=4': 'Sesiones y Recorridos',
+    '/estados-tiempos': 'Estados y Tiempos',
+    '/puntos-negros': 'Puntos Negros',
+    '/velocidad': 'Velocidad',
+    '/sesiones': 'Sesiones y Recorridos'
+};
+
+const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
+    open,
+    onClose,
+    currentPage
+}) => {
+    const location = useLocation();
+    const navigate = useNavigate();
+    const { exportPDF, isExporting } = usePDFExportContext();
+    const { setOptions: setExportOptions } = usePDFExportOptions();
+
+    // Detectar página actual
+    const getCurrentPageName = (): string => {
+        if (currentPage) return currentPage;
+        const path = location.pathname;
+        const search = location.search;
+        const fullPath = `${path}${search}`;
+        return PAGE_NAMES[fullPath] || PAGE_NAMES[path] || 'Reporte General';
+    };
+
+    const pageName = getCurrentPageName();
+    
+    // Estado de opciones de exportación
+    const [options, setOptions] = useState<ExportOptions>({
+        includeKPIs: true,
+        includeCharts: true,
+        includeMaps: true,
+        includeEvents: true,
+        includeTables: true,
+        includeAllEvents: false, // Por defecto false, pero activado según la página
+        includeOperationalKeys: true,
+        includeEventDetails: true,
+        includeFullDayMap: false,
+        includeSessionAnalysis: false
+    });
+
+    // Actualizar opciones según la página
+    useEffect(() => {
+        const path = location.pathname;
+        const search = location.search;
+        const fullPath = `${path}${search}`;
+
+        // Configuración por defecto según la página
+        if (fullPath.includes('dashboard?tab=0') || path === '/estados-tiempos') {
+            // Estados y Tiempos
+            setOptions({
+                includeKPIs: true,
+                includeCharts: true,
+                includeMaps: false,
+                includeEvents: true,
+                includeTables: true,
+                includeAllEvents: true, // Todos los eventos
+                includeOperationalKeys: true,
+                includeEventDetails: true,
+                includeFullDayMap: false,
+                includeSessionAnalysis: false
+            });
+        } else if (fullPath.includes('dashboard?tab=1') || path === '/puntos-negros') {
+            // Puntos Negros
+            setOptions({
+                includeKPIs: true,
+                includeCharts: true,
+                includeMaps: true,
+                includeEvents: true,
+                includeTables: true,
+                includeAllEvents: true, // Ranking completo
+                includeOperationalKeys: false,
+                includeEventDetails: true,
+                includeFullDayMap: false,
+                includeSessionAnalysis: false
+            });
+        } else if (fullPath.includes('dashboard?tab=2') || path === '/velocidad') {
+            // Velocidad
+            setOptions({
+                includeKPIs: true,
+                includeCharts: true,
+                includeMaps: true,
+                includeEvents: true,
+                includeTables: true,
+                includeAllEvents: true, // Todos los excesos
+                includeOperationalKeys: false,
+                includeEventDetails: true,
+                includeFullDayMap: false,
+                includeSessionAnalysis: false
+            });
+        } else if (fullPath.includes('dashboard?tab=4') || path === '/sesiones') {
+            // Sesiones y Recorridos
+            setOptions({
+                includeKPIs: true,
+                includeCharts: true,
+                includeMaps: true,
+                includeEvents: true,
+                includeTables: true,
+                includeAllEvents: true,
+                includeOperationalKeys: false,
+                includeEventDetails: true,
+                includeFullDayMap: true, // Mapa día completo
+                includeSessionAnalysis: true // Análisis de cada salida
+            });
+        } else {
+            // KPIs Ejecutivos (por defecto)
+            setOptions({
+                includeKPIs: true,
+                includeCharts: true,
+                includeMaps: false,
+                includeEvents: true,
+                includeTables: true,
+                includeAllEvents: true, // Todos los KPIs y eventos
+                includeOperationalKeys: true,
+                includeEventDetails: true,
+                includeFullDayMap: false,
+                includeSessionAnalysis: false
+            });
+        }
+    }, [location]);
+
+    const handleOptionChange = (option: keyof ExportOptions) => {
+        setOptions(prev => ({
+            ...prev,
+            [option]: !prev[option]
+        }));
+    };
+
+    const handleExport = async () => {
+        try {
+            logger.info('Iniciando exportación PDF avanzada', { 
+                page: pageName, 
+                options 
+            });
+
+            // Guardar opciones en el contexto para que los componentes las usen
+            setExportOptions(options);
+
+            // Ejecutar la función de exportación registrada
+            // Los componentes deberían leer las opciones del contexto
+            if (exportPDF) {
+                await exportPDF();
+            }
+
+            logger.info('Exportación PDF avanzada completada');
+            onClose();
+        } catch (error) {
+            logger.error('Error en exportación PDF avanzada', { error });
+            alert('Error al exportar PDF. Por favor, inténtelo de nuevo.');
+        }
+    };
+
+    // Obtener descripción de opciones según la página
+    const getPageSpecificOptions = () => {
+        const path = location.pathname;
+        const search = location.search;
+        const fullPath = `${path}${search}`;
+
+        if (fullPath.includes('dashboard?tab=0') || path === '/estados-tiempos') {
+            return (
+                <Box sx={{ mt: 2 }}>
+                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                        <strong>Estados y Tiempos:</strong> Incluye análisis completo de estados operacionales, distribuciones temporales y gráficas detalladas.
+                    </Typography>
+                    <Alert severity="info" sx={{ mt: 1 }}>
+                        Se incluirán <strong>todos los estados</strong>, claves operacionales, eventos completos y gráficas de distribución temporal.
+                    </Alert>
+                </Box>
+            );
+        } else if (fullPath.includes('dashboard?tab=1') || path === '/puntos-negros') {
+            return (
+                <Box sx={{ mt: 2 }}>
+                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                        <strong>Puntos Negros:</strong> Ranking completo de zonas críticas con análisis detallado.
+                    </Typography>
+                    <Alert severity="info" sx={{ mt: 1 }}>
+                        Se incluirá el <strong>ranking completo</strong> de puntos negros, mapa de calor, análisis por severidad y estadísticas detalladas.
+                    </Alert>
+                </Box>
+            );
+        } else if (fullPath.includes('dashboard?tab=2') || path === '/velocidad') {
+            return (
+                <Box sx={{ mt: 2 }}>
+                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                        <strong>Velocidad:</strong> Análisis completo de excesos de velocidad con todos los detalles.
+                    </Typography>
+                    <Alert severity="info" sx={{ mt: 1 }}>
+                        Se incluirán <strong>todos los excesos de velocidad</strong>, análisis por vehículo, mapa de violaciones y estadísticas detalladas.
+                    </Alert>
+                </Box>
+            );
+        } else if (fullPath.includes('dashboard?tab=4') || path === '/sesiones') {
+            return (
+                <Box sx={{ mt: 2 }}>
+                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                        <strong>Sesiones y Recorridos:</strong> Análisis completo del día con mapa día completo y análisis de cada salida.
+                    </Typography>
+                    <Alert severity="info" sx={{ mt: 1 }}>
+                        Se incluirá el <strong>mapa del día completo</strong> con todos los tramos, análisis individual de cada salida, eventos por sesión y estadísticas detalladas.
+                    </Alert>
+                </Box>
+            );
+        } else {
+            return (
+                <Box sx={{ mt: 2 }}>
+                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                        <strong>KPIs Ejecutivos:</strong> Reporte completo con todos los KPIs, claves operacionales y eventos.
+                    </Typography>
+                    <Alert severity="info" sx={{ mt: 1 }}>
+                        Se incluirán <strong>todos los KPIs</strong>, claves operacionales completas, todos los eventos detectados, gráficas y tablas detalladas.
+                    </Alert>
+                </Box>
+            );
+        }
+    };
+
+    return (
+        <Dialog
+            open={open}
+            onClose={onClose}
+            maxWidth="md"
+            fullWidth
+            PaperProps={{
+                sx: {
+                    borderRadius: 2,
+                    boxShadow: '0 8px 32px rgba(0,0,0,0.12)'
+                }
+            }}
+        >
+            <DialogTitle
+                sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    borderBottom: '1px solid',
+                    borderColor: 'divider',
+                    pb: 2
+                }}
+            >
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                    <PDFIcon sx={{ fontSize: 28, color: 'primary.main' }} />
+                    <Box>
+                        <Typography variant="h6" component="div">
+                            Exportación Avanzada de PDF
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                            {pageName}
+                        </Typography>
+                    </Box>
+                </Box>
+                <IconButton onClick={onClose} size="small">
+                    <CloseIcon />
+                </IconButton>
+            </DialogTitle>
+
+            <DialogContent sx={{ pt: 3 }}>
+                {getPageSpecificOptions()}
+
+                <Divider sx={{ my: 3 }} />
+
+                <FormGroup>
+                    <Typography variant="subtitle1" gutterBottom sx={{ fontWeight: 600, mb: 1 }}>
+                        Opciones de Contenido
+                    </Typography>
+
+                    <FormControlLabel
+                        control={
+                            <Checkbox
+                                checked={options.includeKPIs}
+                                onChange={() => handleOptionChange('includeKPIs')}
+                            />
+                        }
+                        label={
+                            <Box>
+                                <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                    Incluir KPIs y Métricas
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    Todos los indicadores clave de rendimiento
+                                </Typography>
+                            </Box>
+                        }
+                        sx={{ mb: 1.5 }}
+                    />
+
+                    <FormControlLabel
+                        control={
+                            <Checkbox
+                                checked={options.includeCharts}
+                                onChange={() => handleOptionChange('includeCharts')}
+                            />
+                        }
+                        label={
+                            <Box>
+                                <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                    Incluir Gráficas
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    Gráficas de barras, pastel y evolución temporal
+                                </Typography>
+                            </Box>
+                        }
+                        sx={{ mb: 1.5 }}
+                    />
+
+                    <FormControlLabel
+                        control={
+                            <Checkbox
+                                checked={options.includeMaps}
+                                onChange={() => handleOptionChange('includeMaps')}
+                                disabled={pageName === 'Estados y Tiempos' || pageName === 'KPIs Ejecutivos'}
+                            />
+                        }
+                        label={
+                            <Box>
+                                <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                    Incluir Mapas
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    Visualización geográfica de datos y eventos
+                                </Typography>
+                            </Box>
+                        }
+                        sx={{ mb: 1.5 }}
+                    />
+
+                    <FormControlLabel
+                        control={
+                            <Checkbox
+                                checked={options.includeEvents}
+                                onChange={() => handleOptionChange('includeEvents')}
+                            />
+                        }
+                        label={
+                            <Box>
+                                <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                    Incluir Eventos
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    Eventos detectados y analizados
+                                </Typography>
+                            </Box>
+                        }
+                        sx={{ mb: 1.5 }}
+                    />
+
+                    <FormControlLabel
+                        control={
+                            <Checkbox
+                                checked={options.includeAllEvents}
+                                onChange={() => handleOptionChange('includeAllEvents')}
+                            />
+                        }
+                        label={
+                            <Box>
+                                <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                    Incluir TODOS los Eventos
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    Sin límite de eventos (puede ser un archivo grande)
+                                </Typography>
+                            </Box>
+                        }
+                        sx={{ mb: 1.5 }}
+                    />
+
+                    <FormControlLabel
+                        control={
+                            <Checkbox
+                                checked={options.includeTables}
+                                onChange={() => handleOptionChange('includeTables')}
+                            />
+                        }
+                        label={
+                            <Box>
+                                <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                    Incluir Tablas Detalladas
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    Tablas completas con todos los datos
+                                </Typography>
+                            </Box>
+                        }
+                        sx={{ mb: 1.5 }}
+                    />
+
+                    {(pageName === 'KPIs Ejecutivos' || pageName === 'Estados y Tiempos') && (
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={options.includeOperationalKeys}
+                                    onChange={() => handleOptionChange('includeOperationalKeys')}
+                                />
+                            }
+                            label={
+                                <Box>
+                                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                        Incluir Claves Operacionales
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary">
+                                        Análisis completo de claves 0-5
+                                    </Typography>
+                                </Box>
+                            }
+                            sx={{ mb: 1.5 }}
+                        />
+                    )}
+
+                    <FormControlLabel
+                        control={
+                            <Checkbox
+                                checked={options.includeEventDetails}
+                                onChange={() => handleOptionChange('includeEventDetails')}
+                            />
+                        }
+                        label={
+                            <Box>
+                                <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                    Incluir Detalles de Eventos
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    Información detallada de cada evento (ubicación, hora, severidad)
+                                </Typography>
+                            </Box>
+                        }
+                        sx={{ mb: 1.5 }}
+                    />
+
+                    {(pageName === 'Sesiones y Recorridos') && (
+                        <>
+                            <FormControlLabel
+                                control={
+                                    <Checkbox
+                                        checked={options.includeFullDayMap}
+                                        onChange={() => handleOptionChange('includeFullDayMap')}
+                                    />
+                                }
+                                label={
+                                    <Box>
+                                        <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                            Mapa del Día Completo
+                                        </Typography>
+                                        <Typography variant="caption" color="text.secondary">
+                                            Mapa con todos los tramos del día seleccionado
+                                        </Typography>
+                                    </Box>
+                                }
+                                sx={{ mb: 1.5 }}
+                            />
+
+                            <FormControlLabel
+                                control={
+                                    <Checkbox
+                                        checked={options.includeSessionAnalysis}
+                                        onChange={() => handleOptionChange('includeSessionAnalysis')}
+                                    />
+                                }
+                                label={
+                                    <Box>
+                                        <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                            Análisis de Cada Salida
+                                        </Typography>
+                                        <Typography variant="caption" color="text.secondary">
+                                            Análisis individual detallado de cada sesión/salida
+                                        </Typography>
+                                    </Box>
+                                }
+                                sx={{ mb: 1.5 }}
+                            />
+                        </>
+                    )}
+                </FormGroup>
+
+                <Alert severity="warning" sx={{ mt: 3 }}>
+                    <Typography variant="body2">
+                        <strong>Nota:</strong> Al incluir todas las opciones y todos los eventos, el PDF puede ser muy grande y tardar más tiempo en generarse.
+                    </Typography>
+                </Alert>
+            </DialogContent>
+
+            <DialogActions sx={{ px: 3, pb: 2.5, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
+                <Button onClick={onClose} disabled={isExporting}>
+                    Cancelar
+                </Button>
+                <Button
+                    onClick={handleExport}
+                    variant="contained"
+                    disabled={isExporting}
+                    startIcon={<PDFIcon />}
+                    sx={{ minWidth: 140 }}
+                >
+                    {isExporting ? 'Generando...' : 'Exportar PDF'}
+                </Button>
+            </DialogActions>
+        </Dialog>
+    );
+};
+
+export default AdvancedPDFExportModal;
+

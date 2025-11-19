@@ -223,7 +223,7 @@ export const DashboardReportsTab: React.FC<DashboardReportsTabProps> = ({ classN
                         <button
                             onClick={() => exportDashboard()}
                             disabled={isExporting}
-                            className="flex items-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="flex items-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             <DocumentTextIcon className="h-4 w-4" />
                             <span>{isExporting ? 'Generando...' : 'Exportar Dashboard'}</span>
@@ -231,7 +231,7 @@ export const DashboardReportsTab: React.FC<DashboardReportsTabProps> = ({ classN
                         {selectedReports.length > 0 && (
                             <button
                                 onClick={handleBulkDownload}
-                                className="flex items-center space-x-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+                                className="flex items-center space-x-2 bg-green-600 text-white px-4 py-2 rounded-lg"
                             >
                                 <ArrowDownTrayIcon className="h-4 w-4" />
                                 <span>Descargar Seleccionados ({selectedReports.length})</span>
@@ -323,26 +323,26 @@ export const DashboardReportsTab: React.FC<DashboardReportsTabProps> = ({ classN
                                         <>
                                             <button
                                                 onClick={() => previewReport(report)}
-                                                className="p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100"
+                                                className="p-2 text-gray-400 rounded-lg"
                                                 title="Previsualizar"
                                             >
                                                 <EyeIcon className="h-4 w-4" />
                                             </button>
                                             <button
                                                 onClick={() => downloadReport(report)}
-                                                className="p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100"
+                                                className="p-2 text-gray-400 rounded-lg"
                                                 title="Descargar"
                                             >
                                                 <ArrowDownTrayIcon className="h-4 w-4" />
                                             </button>
                                             <button
-                                                className="p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100"
+                                                className="p-2 text-gray-400 rounded-lg"
                                                 title="Imprimir"
                                             >
                                                 <PrinterIcon className="h-4 w-4" />
                                             </button>
                                             <button
-                                                className="p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100"
+                                                className="p-2 text-gray-400 rounded-lg"
                                                 title="Compartir"
                                             >
                                                 <ShareIcon className="h-4 w-4" />
@@ -358,7 +358,7 @@ export const DashboardReportsTab: React.FC<DashboardReportsTabProps> = ({ classN
                                     {report.status === 'error' && (
                                         <button
                                             onClick={() => generateReport(report.id)}
-                                            className="px-3 py-1 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 text-sm"
+                                            className="px-3 py-1 bg-red-100 text-red-700 rounded-lg text-sm"
                                         >
                                             Reintentar
                                         </button>
@@ -366,7 +366,7 @@ export const DashboardReportsTab: React.FC<DashboardReportsTabProps> = ({ classN
                                     {report.status === 'available' && (
                                         <button
                                             onClick={() => generateReport(report.id)}
-                                            className="px-3 py-1 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 text-sm"
+                                            className="px-3 py-1 bg-blue-100 text-blue-700 rounded-lg text-sm"
                                         >
                                             Regenerar
                                         </button>

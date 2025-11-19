@@ -514,7 +514,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
 
                         <Button
                             onClick={handleExportPDF}
-                            className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 text-sm"
+                            className="bg-red-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 text-sm"
                         >
                             <DocumentArrowDownIcon className="h-4 w-4" />
                             Exportar PDF
@@ -537,7 +537,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                             onClick={() => setActiveTab(tab.id)}
                             className={`px-6 py-3 text-sm font-semibold border-b-2 transition-all duration-200 ${activeTab === tab.id
                                 ? 'border-blue-600 text-blue-600'
-                                : 'border-transparent text-slate-500 hover:text-slate-700'
+                                : 'border-transparent text-slate-500'
                                 }`}
                         >
                             <div className="flex items-center gap-2">
@@ -811,7 +811,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                                             toast.error('Error al exportar PDF');
                                         }
                                     }}
-                                    className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm"
+                                    className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm"
                                 >
                                     📊 Exportar PDF
                                 </Button>
@@ -1227,7 +1227,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                             <div className="flex justify-end">
                                 <button
                                     onClick={handleCloseKPIDetail}
-                                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                                    className="px-4 py-2 bg-blue-600 text-white rounded-lg"
                                 >
                                     Cerrar
                                 </button>

@@ -196,9 +196,28 @@ export class KPICalculationService {
     }
 
     /**
-     * Calcula porcentaje de tiempo con rotativo activo
+     * ⚠️ DEPRECATED: Calcula porcentaje de tiempo con rotativo activo
+     * 
+     * @deprecated Este método tiene problemas conocidos:
+     * 1. No multiplica muestras por intervalo de 15 segundos
+     * 2. No filtra por segmentos fuera de parque (claves 2, 3, 5)
+     * 3. Usa porcentaje sobre tiempo total en lugar de tiempo fuera de parque
+     * 4. Incluye estimación incorrecta del 60% cuando no hay mediciones
+     * 
+     * ✅ USAR EN SU LUGAR: La lógica correcta está implementada en `/api/kpis/summary`
+     * que usa:
+     * - ROTATIVO_SAMPLE_INTERVAL = 15 segundos
+     * - Filtrado por segmentos fuera de parque
+     * - Porcentaje sobre tiempo fuera de parque: (rotativoSeconds / tiempoFueraParque) * 100
+     * 
+     * Este método se mantiene solo para compatibilidad hacia atrás, pero NO debe usarse
+     * en nuevas implementaciones. Se eliminará en una versión futura.
+     * 
+     * @see backend/src/routes/kpis.ts línea 900-945 y 1195-1198
      */
     private static calculateRotativoPercentage(sessions: any[]): number {
+        // ⚠️ ADVERTENCIA: Este método tiene una implementación incorrecta
+        // Ver documentación arriba para detalles
         let totalTimeSeconds = 0;
         let rotativoActiveSeconds = 0;
 
@@ -207,18 +226,21 @@ export class KPICalculationService {
             totalTimeSeconds += Math.floor(sessionDuration / 1000);
 
             if (session.RotativoMeasurement && session.RotativoMeasurement.length > 0) {
+                // ❌ PROBLEMA: No multiplica por intervalo de 15 segundos
                 // Contar mediciones con rotativo activo
                 const activeMeasurements = session.RotativoMeasurement.filter(
                     (measurement: any) => measurement.estado === 'ON' || measurement.estado === true
                 );
 
+                // ❌ PROBLEMA: Suma directamente, debería ser activeMeasurements.length * 15
                 rotativoActiveSeconds += activeMeasurements.length;
             } else {
-                // Estimación: 60% del tiempo con rotativo activo
+                // ❌ PROBLEMA: Estimación arbitraria del 60%
                 rotativoActiveSeconds += Math.floor(sessionDuration * 0.6 / 1000);
             }
         });
 
+        // ❌ PROBLEMA: Calcula porcentaje sobre tiempo total en lugar de tiempo fuera de parque
         return totalTimeSeconds > 0 ? Math.round((rotativoActiveSeconds / totalTimeSeconds) * 100 * 10) / 10 : 0;
     }
 
@@ -240,16 +262,56 @@ export class KPICalculationService {
                     gte: timeRange.start,
                     lte: timeRange.end
                 }
+            },
+            select: {
+                severity: true,
+                details: true
             }
         });
 
-        // Mapear tipos de eventos a severidades
+        // ✅ CORREGIDO: Usar campo severity en lugar de type
+        // Severidad se guarda como 'GRAVE', 'MODERADA', 'LEVE' (o 'G', 'M', 'L')
+        // Si no hay severity, calcular desde SI en details
         const incidents = {
             total: events.length,
-            leve: events.filter(e => e.type.includes('LEVE') || e.type.includes('LOW')).length,
-            moderada: events.filter(e => e.type.includes('MODERADA') || e.type.includes('MEDIUM')).length,
-            grave: events.filter(e => e.type.includes('GRAVE') || e.type.includes('CRITICAL') || e.type.includes('HIGH')).length
+            leve: 0,
+            moderada: 0,
+            grave: 0
         };
+
+        for (const event of events) {
+            const severity = (event.severity || '').toString().toUpperCase();
+            
+            // Si tiene severity, usarlo directamente
+            if (severity === 'GRAVE' || severity === 'G') {
+                incidents.grave++;
+            } else if (severity === 'MODERADA' || severity === 'M') {
+                incidents.moderada++;
+            } else if (severity === 'LEVE' || severity === 'L') {
+                incidents.leve++;
+            } else {
+                // Fallback: calcular desde SI en details si no hay severity
+                const details = event.details as any;
+                const si = details?.valores?.si ?? details?.si ?? details?.SI ?? null;
+                
+                if (si !== null && typeof si === 'number') {
+                    // Normalizar SI a [0, 1] si viene como porcentaje
+                    const normalizedSi = si > 1 && si <= 100 ? si / 100 : si;
+                    
+                    if (normalizedSi < 0.20) {
+                        incidents.grave++;
+                    } else if (normalizedSi >= 0.20 && normalizedSi < 0.35) {
+                        incidents.moderada++;
+                    } else if (normalizedSi >= 0.35 && normalizedSi < 0.50) {
+                        incidents.leve++;
+                    }
+                    // Si SI >= 0.50, no debería ser un evento, pero si está en la BD lo contamos como leve
+                } else {
+                    // Si no hay severity ni SI, contar como leve (default)
+                    incidents.leve++;
+                }
+            }
+        }
 
         return incidents;
     }

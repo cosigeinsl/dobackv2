@@ -1,4 +1,4 @@
-import { BookmarkBorder as BookmarkIcon, Delete as DeleteIcon, Save as SaveIcon } from '@mui/icons-material';
+import { BookmarkBorder as BookmarkIcon, Delete as DeleteIcon, Save as SaveIcon, PictureAsPdf as PdfIcon } from '@mui/icons-material';
 import {
     Box,
     Button,
@@ -22,8 +22,41 @@ import React, { useMemo, useState } from 'react';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { logger } from '../../utils/logger';
+import AdvancedPDFExportModal from '../export/AdvancedPDFExportModal';
 
-const GlobalFiltersBar: React.FC = () => {
+interface GlobalFiltersBarProps {
+    hideEndDate?: boolean;
+    hidePresets?: boolean;
+    hideParks?: boolean;
+    hidePDFButton?: boolean;
+    position?: 'fixed' | 'relative';
+    singleVehicle?: boolean; // Si es true, solo permite seleccionar un vehículo
+    onGenerateMonthlyReports?: () => Promise<void>;
+    generatingAllReports?: boolean;
+    reportGenerationProgress?: {
+        current: number;
+        total: number;
+        currentDate: string;
+    } | null;
+    selectedVehicleId?: string | null;
+    dailySummaries?: Array<{ vehicleId: string; date: string }>;
+    sessions?: Array<{ vehicleId: string; dateKey?: string }>;
+}
+
+const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
+    hideEndDate = false,
+    hidePresets = false,
+    hideParks = false,
+    hidePDFButton = false,
+    position = 'fixed',
+    singleVehicle = false,
+    onGenerateMonthlyReports,
+    generatingAllReports = false,
+    reportGenerationProgress = null,
+    selectedVehicleId,
+    dailySummaries = [],
+    sessions = []
+}) => {
     const {
         filters,
         vehicles,
@@ -44,10 +77,18 @@ const GlobalFiltersBar: React.FC = () => {
     const [showSaveDialog, setShowSaveDialog] = useState(false);
     const [presetName, setPresetName] = useState('');
     const [presetToDelete, setPresetToDelete] = useState<string | null>(null);
+    const [showAdvancedExportModal, setShowAdvancedExportModal] = useState(false);
 
     const handleVehicleChange = (event: any) => {
         const value = event.target.value;
-        updateFilters({ vehicles: typeof value === 'string' ? value.split(',') : value });
+        if (singleVehicle) {
+            // Si es selección única, tomar solo el primer valor
+            const vehicleId = typeof value === 'string' ? value : (Array.isArray(value) ? value[0] : '');
+            updateFilters({ vehicles: vehicleId ? [vehicleId] : [] });
+        } else {
+            // Selección múltiple (comportamiento original)
+            updateFilters({ vehicles: typeof value === 'string' ? value.split(',') : value });
+        }
     };
 
     const handleSavePreset = () => {
@@ -100,30 +141,34 @@ const GlobalFiltersBar: React.FC = () => {
         <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={es}>
             <Box
                 sx={{
-                    position: 'fixed',
-                    top: '60px', // Justo debajo del menú superior
-                    left: '0',
-                    width: '100%',
+                    position: position,
+                    ...(position === 'fixed' && {
+                        top: '60px', // Justo debajo del menú superior
+                        left: '0',
+                        width: '100%',
+                        zIndex: 999
+                    }),
                     height: 'auto',
-                    minHeight: '70px',
-                    maxHeight: '90px',
+                    minHeight: position === 'relative' ? '60px' : '70px',
+                    maxHeight: position === 'relative' ? '60px' : '90px',
                     backgroundColor: '#ffffff',
                     borderBottom: '1px solid #e2e8f0',
                     boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
                     display: 'flex !important',
                     alignItems: 'center !important',
-                    justifyContent: 'space-evenly !important',
-                    padding: '4px 24px !important',
+                    justifyContent: position === 'relative' ? 'flex-start' : 'space-evenly',
+                    padding: position === 'relative' ? '4px 12px' : '4px 24px',
                     boxSizing: 'border-box',
                     overflowX: 'auto',
                     overflowY: 'hidden',
-                    gap: '16px',
-                    zIndex: 999
+                    gap: position === 'relative' ? '8px' : '16px',
+                    flexWrap: position === 'relative' ? 'nowrap' : 'nowrap'
                 }}
             >
                 {/* Desplegable de Presets */}
-                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0, overflow: 'visible', gap: '4px' }}>
-                    <FormControl size="small" sx={{ minWidth: '140px !important', flexShrink: 0 }}>
+                {!hidePresets && (
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0, overflow: 'visible', gap: position === 'relative' ? '2px' : '4px' }}>
+                    <FormControl size="small" sx={{ minWidth: position === 'relative' ? '120px !important' : '140px !important', flexShrink: 0 }}>
                         <Select
                             value={activePreset || ''}
                             onChange={(e) => {
@@ -207,11 +252,13 @@ const GlobalFiltersBar: React.FC = () => {
                         Guardar
                     </Button>
                 </Box>
+                )}
 
-                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0, overflow: 'visible', gap: '4px' }}>
-
+                {/* Filtros: Parque, Vehículos, Fechas */}
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: position === 'relative' ? '8px' : '12px', flexShrink: 0 }}>
                     {/* Select Parque */}
-                    <FormControl size="small" sx={{ minWidth: '140px !important', flexShrink: 0 }}>
+                    {!hideParks && (
+                    <FormControl size="small" sx={{ minWidth: position === 'relative' ? '120px !important' : '140px !important', flexShrink: 0 }}>
                         <Select
                             value={selectedFireStation}
                             onChange={(e) => selectFireStation(e.target.value)}
@@ -241,17 +288,22 @@ const GlobalFiltersBar: React.FC = () => {
                             ))}
                         </Select>
                     </FormControl>
+                    )}
 
                     {/* Select Vehículos */}
-                    <FormControl size="small" sx={{ minWidth: '160px !important', flexShrink: 0 }}>
+                    <FormControl size="small" sx={{ minWidth: position === 'relative' ? '140px !important' : '160px !important', flexShrink: 0 }}>
                         <Select
-                            multiple
-                            value={filters.vehicles}
+                            multiple={!singleVehicle}
+                            value={singleVehicle ? (filters.vehicles.length > 0 ? filters.vehicles[0] : '') : filters.vehicles}
                             onChange={handleVehicleChange}
                             displayEmpty
                             sx={{ fontSize: '0.7rem !important', height: '32px !important' }}
                             renderValue={(selected) => {
-                                if (selected.length === 0) {
+                                const selectedArray = singleVehicle 
+                                    ? (selected ? [selected] : [])
+                                    : (Array.isArray(selected) ? selected : []);
+                                
+                                if (selectedArray.length === 0) {
                                     return (
                                         <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                                             Vehículos
@@ -262,13 +314,13 @@ const GlobalFiltersBar: React.FC = () => {
                                 // Mostrar nombre del primer vehículo seleccionado
                                 // Buscar por id O por identifier (para retrocompatibilidad)
                                 const firstVehicle = vehicles.find(v =>
-                                    v.id === selected[0] ||
-                                    v.identifier === selected[0] ||
-                                    v.dobackId === selected[0]
+                                    v.id === selectedArray[0] ||
+                                    v.identifier === selectedArray[0] ||
+                                    v.dobackId === selectedArray[0]
                                 );
-                                const label = selected.length > 1
-                                    ? `${firstVehicle?.name || selected[0]} +${selected.length - 1}`
-                                    : firstVehicle?.name || selected[0];
+                                const label = selectedArray.length > 1
+                                    ? `${firstVehicle?.name || selectedArray[0]} +${selectedArray.length - 1}`
+                                    : firstVehicle?.name || selectedArray[0];
 
                                 return (
                                     <Chip
@@ -299,20 +351,20 @@ const GlobalFiltersBar: React.FC = () => {
                                 sx: {
                                     fontSize: '0.7rem !important',
                                     height: '32px !important',
-                                    minWidth: '140px !important',
+                                    minWidth: position === 'relative' ? '120px !important' : '140px !important',
                                     flexShrink: 0,
                                     '& .MuiInputBase-root': {
                                         pointerEvents: 'auto',
                                         height: '32px !important'
                                     },
                                     '& .MuiInputBase-input': {
-                                        padding: '6px 12px !important'
+                                        padding: position === 'relative' ? '6px 8px !important' : '6px 12px !important'
                                     }
                                 }
                             },
                             popper: {
                                 sx: {
-                                    zIndex: 9999
+                                    zIndex: 9999 // Por encima de filtros (999) y navegación (1000)
                                 },
                                 placement: 'bottom-start'
                             },
@@ -345,6 +397,7 @@ const GlobalFiltersBar: React.FC = () => {
                         }}
                     />
 
+                    {!hideEndDate && (
                     <DatePicker
                         label="Fin"
                         value={endDateValue}
@@ -357,20 +410,20 @@ const GlobalFiltersBar: React.FC = () => {
                                 sx: {
                                     fontSize: '0.7rem !important',
                                     height: '32px !important',
-                                    minWidth: '140px !important',
+                                    minWidth: position === 'relative' ? '120px !important' : '140px !important',
                                     flexShrink: 0,
                                     '& .MuiInputBase-root': {
                                         pointerEvents: 'auto',
                                         height: '32px !important'
                                     },
                                     '& .MuiInputBase-input': {
-                                        padding: '6px 12px !important'
+                                        padding: position === 'relative' ? '6px 8px !important' : '6px 12px !important'
                                     }
                                 }
                             },
                             popper: {
                                 sx: {
-                                    zIndex: 9999
+                                    zIndex: 9999 // Por encima de filtros (999) y navegación (1000)
                                 },
                                 placement: 'bottom-start'
                             },
@@ -402,14 +455,17 @@ const GlobalFiltersBar: React.FC = () => {
                             }
                         }}
                     />
+                    )}
                 </Box>
 
-                {/* Botón PDF */}
-                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
+                {/* Botones PDF y Reportes del Mes */}
+                {!hidePDFButton && (
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexShrink: 0 }}>
+                    {/* Botón PDF */}
                     <Button
                         variant="outlined"
                         size="small"
-                        onClick={() => exportPDF()}
+                        onClick={() => setShowAdvancedExportModal(true)}
                         disabled={isExporting}
                         sx={{
                             fontSize: '0.7rem',
@@ -429,7 +485,72 @@ const GlobalFiltersBar: React.FC = () => {
                     >
                         {isExporting ? '...' : 'PDF'}
                     </Button>
+                    
+                    {/* Botón Reportes del Mes */}
+                    {onGenerateMonthlyReports && selectedVehicleId && (
+                        <Button
+                            variant="outlined"
+                            size="small"
+                            onClick={onGenerateMonthlyReports}
+                            disabled={generatingAllReports}
+                            startIcon={<PdfIcon sx={{ fontSize: '0.9rem' }} />}
+                            sx={{
+                                fontSize: '0.7rem',
+                                height: '32px',
+                                minWidth: 'auto',
+                                textTransform: 'none',
+                                borderColor: '#10b981',
+                                color: '#10b981',
+                                '&:hover': {
+                                    borderColor: '#059669',
+                                    backgroundColor: '#ecfdf5'
+                                },
+                                '&:disabled': {
+                                    opacity: 0.5
+                                }
+                            }}
+                        >
+                            {generatingAllReports && reportGenerationProgress
+                                ? `Generando... (${reportGenerationProgress.current}/${reportGenerationProgress.total})`
+                                : (() => {
+                                    // Calcular días del mes seleccionado
+                                    const fromDate = filters.dateRange?.start ? new Date(filters.dateRange.start) : null;
+                                    const toDate = filters.dateRange?.end ? new Date(filters.dateRange.end) : null;
+                                    
+                                    let summariesForVehicle = dailySummaries.filter(s => s.vehicleId === selectedVehicleId);
+                                    if (fromDate && toDate) {
+                                        summariesForVehicle = summariesForVehicle.filter(s => {
+                                            const date = new Date(s.date);
+                                            return date >= fromDate && date <= toDate;
+                                        });
+                                    }
+                                    
+                                    const uniqueDays = summariesForVehicle.length > 0
+                                        ? summariesForVehicle.length
+                                        : (() => {
+                                            let sessionsForVehicle = sessions.filter(s => s.vehicleId === selectedVehicleId);
+                                            if (fromDate && toDate) {
+                                                sessionsForVehicle = sessionsForVehicle.filter(s => {
+                                                    if (!s.dateKey) return false;
+                                                    const date = new Date(`${s.dateKey}T00:00:00`);
+                                                    return date >= fromDate && date <= toDate;
+                                                });
+                                            }
+                                            return new Set(sessionsForVehicle.map(s => s.dateKey).filter(Boolean)).size;
+                                        })();
+                                    
+                                    return `Reportes Mes${uniqueDays > 0 ? ` (${uniqueDays})` : ''}`;
+                                })()
+                            }
+                        </Button>
+                    )}
+                    {generatingAllReports && reportGenerationProgress && (
+                        <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'text.secondary', whiteSpace: 'nowrap' }}>
+                            {reportGenerationProgress.currentDate}
+                        </Typography>
+                    )}
                 </Box>
+                )}
             </Box>
 
             {/* Dialog para guardar preset */}
@@ -519,6 +640,12 @@ const GlobalFiltersBar: React.FC = () => {
                     </Button>
                 </DialogActions>
             </Dialog>
+
+            {/* Modal de Exportación Avanzada */}
+            <AdvancedPDFExportModal
+                open={showAdvancedExportModal}
+                onClose={() => setShowAdvancedExportModal(false)}
+            />
         </LocalizationProvider>
     );
 };

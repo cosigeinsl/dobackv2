@@ -1,0 +1,3363 @@
+{
+  "summary": {
+    "totalChecked": 140,
+    "totalValidEvents": 34,
+    "totalEventsBySeverity": {
+      "GRAVE": 0,
+      "MODERADA": 0,
+      "LEVE": 34
+    },
+    "totalEventsWithoutGPS": 25,
+    "totalEventsWithoutCoordinates": 0,
+    "sessionsWithoutEvents": 133,
+    "sessionsChecked": [
+      "543f5b1b-6ff2-48bf-876b-aeeb42fb45c4",
+      "6228792f-d92b-48c3-906e-40027c641eae",
+      "3eebe9ec-11b6-4fbb-a1e8-5ad0b09e002f",
+      "c7066b19-c1e1-4f62-bc78-43a8beb0bbdb",
+      "553be98c-18a8-4283-bf57-4184d77f56cb",
+      "66e06369-2d18-43b9-8228-e5a3301a8107",
+      "62cab161-680c-4cf3-9f37-e7b3bb248d89",
+      "92a0c03d-59fa-4fc4-8392-a0ce30809c98",
+      "683c033b-14ba-4e9c-8f86-f2fe34e131fa",
+      "c4c60a8a-88a9-4180-9494-41ead67a467d",
+      "a2f3f955-6674-4963-b328-91e1b1533832",
+      "eaaeaf28-17d9-4045-9c88-2856ccbaa2d0",
+      "01c87a27-ab8d-427f-9dae-8a9888fce415",
+      "caed37d3-50ef-48ea-b921-224370ea23a2",
+      "e88ad848-b175-4ea3-8509-e1e743907c11",
+      "6d931333-cfd0-4291-b3cf-f51f17fca4cf",
+      "dbcc9f3a-364c-4de9-8a6e-b291bf29cdff",
+      "5ec2f892-a9ca-4fbd-9b5d-f2271676de45",
+      "50f4fc8a-5809-4c10-bfe9-b97a1636820c",
+      "48a2b4e4-4820-4f83-b1c7-3dc4ea34b8a1",
+      "5bdd4fa9-2d78-4a90-a7a4-51f3e4975b77",
+      "4331c999-ff20-40b2-b010-e8b96ca8cc82",
+      "eacfd9fb-12e9-4f6f-bec4-a226bea6f40d",
+      "c3e82fdb-c7e4-457e-af39-fea7f411412e",
+      "41dc08b7-d2ce-4e2a-8a1e-f255ffc7ad7d",
+      "39fba89a-b8ac-4a35-b35a-dd2e5d2cc441",
+      "d9ce0e4c-dda5-49b0-ae50-1dc7931401f8",
+      "982e607f-a1c2-4550-85f6-46f18a5ff7bc",
+      "a4d8b1ce-accc-4c6d-be4e-360b8ae8a9ae",
+      "f3d83618-119c-4318-b5cc-0ce3dde8c633",
+      "800614cf-6cb0-438b-b8f1-e56d5e078353",
+      "ba8911d3-fee9-40c9-84e9-a61863c59238",
+      "74227cb7-de01-4ca2-927a-1fd2bf84e1d9",
+      "268edce5-d6d2-4ccf-a178-e625d5e8babe",
+      "b037958c-ae59-449a-8996-1cfbe40f233c",
+      "4cda4297-7153-422f-b14f-4d3ecc89f98d",
+      "b89d3c6a-0b3a-4f26-8015-53096c7ec5ee",
+      "a914487c-e51f-4136-94a1-4a63af7b247f",
+      "4db8a65d-ed4b-458d-bd65-1c6ea8016bdb",
+      "e99404fe-8bae-439a-a7cd-7618089e5944",
+      "4c04501e-72f0-4e06-a02b-d3fd6afc5389",
+      "7ff2b38d-c1ad-4bc9-bed6-9b9e0d12fa43",
+      "19ab7b35-f842-4d08-bfa2-5d51d1294e66",
+      "35583663-a3ec-4afe-a2f4-bcc1f31249db",
+      "1e8f3da5-694d-453a-80cd-5089de24303a",
+      "1857b984-f92d-4a91-986b-496d224449af",
+      "855c0e9a-cf13-48c8-bb50-fbf242fa7b9e",
+      "9a93306c-e78a-48fc-ae54-9bc462227764",
+      "dc84f1ba-71c5-46ea-8121-4297dced50f6",
+      "d3078198-28b9-42eb-a76c-71e8efc027b7",
+      "ee77fa4b-0d36-4eb9-9cb3-8f8b6d51f48a",
+      "141aab56-9a5c-420b-a745-890cefe24b09",
+      "7a51d4b7-e1e4-41d8-8828-4f18b4d32bd7",
+      "286ac37d-3b33-4449-a3e4-490f7d7fd478",
+      "6dbc2083-a5e9-4d28-925b-f201afb2ced7",
+      "f80b9127-aba7-4f24-ae09-81b3f9256e7b",
+      "94332361-0bf5-4110-9f7f-0b509658aa80",
+      "d01b362d-d37a-41e7-bc7c-2fbf8465779a",
+      "65839618-96a7-47bb-84d7-202888d321f6",
+      "ebecd024-1c79-4d79-9835-9c3e2b8e330f",
+      "b567604e-a354-4f2f-a884-ef243eb300e8",
+      "695a507d-3fe9-4ce8-94b7-809f2f447e03",
+      "98fd3f24-2ade-4169-aee5-2eb9ce599e0f",
+      "41f1b5ed-03cf-4f98-b782-633a04540d44",
+      "64b34e91-8d77-42e8-8e06-03914c893a91",
+      "17cb678f-58dd-4d13-8faa-9cf223a74f1d",
+      "4877d81c-1a3a-46fe-8fca-057a44568033",
+      "fd88b317-2a57-4fe7-a19c-9dc7f3f22ee0",
+      "0f9269ab-8a39-4dd7-b1a1-7f4cd8403f30",
+      "9c56a7c1-7af9-46b5-a7dc-445966acfb3c",
+      "131f8f02-2978-47d6-ade6-849d51b2f89b",
+      "3d8a269d-adc4-4556-8ae1-2c28a9d21f0d",
+      "08e7beb2-4482-4142-be3e-7ae2f0a8033b",
+      "6b7e12e6-2421-440f-ad6d-a1bd66304c7b",
+      "740cb345-0055-4966-8c99-678c4d5e237b",
+      "927926cd-16ba-43af-8f00-9867cd5cb045",
+      "c16216a8-0744-47a3-8fef-8e2d07a147e0",
+      "bdcae111-a95c-4e1c-aae7-f8709e19105e",
+      "f7d1c114-e159-4594-b05b-17aeb68856d8",
+      "8c388f03-5c20-408c-95ed-572a5856e294",
+      "37204e99-46ed-47e5-938c-e179ae368d88",
+      "2f7acba0-a696-4c94-bcce-d376e52c1a39",
+      "0845ab11-121f-4d22-a26d-6d93b7f655e8",
+      "6bbc7567-007d-4157-b9e2-427c2996ab83",
+      "c548da4d-080f-4500-8a34-53b1bfa7b71c",
+      "382d35b4-60ed-48de-81d0-9d4ba7ea62b6",
+      "7eee4e28-37b9-41cc-be40-e2db50b3410a",
+      "d7b4c63b-388f-4d56-b267-542b6ec86b42",
+      "941b673f-793e-4235-abe1-57a89b44eacb",
+      "21ca3a6b-c574-4327-9319-c69254ddaaaf",
+      "e9258054-c76f-46a2-9019-7ee605eec123",
+      "2ba26a67-fc9b-49d5-9b74-34babebd7fb2",
+      "e0e464f2-4571-40c7-9478-8fc9fed46495",
+      "d3e0d302-0b8c-4cfb-9480-c2befa7eeb3a",
+      "97f9c326-2f8f-4caa-a1b3-3cffdd8aa138",
+      "0b65700e-37ea-490c-972f-a0f1f481bc3e",
+      "ad5a6e0f-c20f-4527-ae6b-baf105b60cfd",
+      "37483a00-f244-49dd-a9f6-c4d0ab06fc88",
+      "a24e1e8c-02c6-48e1-9881-3ed33907756b",
+      "5cb44431-e845-47fc-9189-9ed4349d8832",
+      "10ec4a69-4c1f-4ce3-9a03-b2b70914da49",
+      "830f7c0b-cfbd-4b53-a989-a908d5202a69",
+      "e9ac7cd2-e334-4998-92f5-64e0e6608510",
+      "eea74569-a0f9-4715-a2c5-0d50f16c6f5b",
+      "580235c3-0e33-47e9-bb86-4233b6a42671",
+      "a2fbcc84-60f9-40f0-a86f-1a04c6e18053",
+      "41f2decb-a2eb-41ef-be99-e2df1697041d",
+      "78a34f5e-160a-4fcd-bc5f-257d161f706e",
+      "9d6b0ea6-94e6-4f16-b135-fa4b890eba00",
+      "1758ad90-1cdd-4abd-8a95-a8df5c26b718",
+      "f125f6e0-ea42-49e7-8da9-8387658eaeea",
+      "3671a0ff-36fd-4bb9-8824-c0a4d2911b8d",
+      "e0dd9d56-2287-4768-ae10-ac2a7b9736e2",
+      "fe9f8b03-9cc3-4e4e-aa95-8e028f1421c5",
+      "26af1016-6a4f-4fcb-9a7c-e430570f0988",
+      "b9599eed-f947-4d87-9cf0-21387efcc916",
+      "ae6772ef-c9fb-4a44-b3e3-2d8be48de44e",
+      "7feb9860-c1b6-487d-bb55-796eddfe6861",
+      "51d38efd-68f8-4c97-a2b2-dd0a0cd61bce",
+      "c5c6464b-2d07-4363-a200-c711455aa666",
+      "2e01e04b-9911-4eb9-830a-331aef692260",
+      "b9c5eaa1-bae2-4253-b482-4a5496511c7d",
+      "1f32163a-6539-42d4-9b0a-dac911ca3576",
+      "61f615a2-df6e-4bd1-9165-0de56f17314d",
+      "05cac1cb-bce7-4c87-98fd-8f569ad3b9ec",
+      "5dffef5f-a837-4924-83bc-f4cc4a7b68cb",
+      "b34c1dc7-5a68-4025-999b-82e3254111ee",
+      "0158f8bc-e3c1-4a53-89b0-0426c0b92435",
+      "852966eb-f9bc-4e8e-8032-a7574f22671d",
+      "596ca76d-8346-4eb4-bf03-09829ab90b2e",
+      "3a01c963-b117-4fda-95da-efd45c50a9c5",
+      "3a4f7cf9-5207-4a52-900d-1411a038ce1d",
+      "5ddeed1d-a9de-4292-a621-d5d855673b6e",
+      "d24c8603-ce9b-44d7-930b-ccaf0b472ef7",
+      "9aa6fc44-d149-4c2d-a1f3-2707daa8e615",
+      "7d9ed283-0648-45f2-8499-10420246deac",
+      "4467e9ae-aea2-429f-83df-068e85b6dc68",
+      "aff6b751-759e-4541-97e8-69c087c67921",
+      "46e62ea1-af6e-42ab-b8d4-a3a1c6a83c55",
+      "1bfd6957-08b8-4731-8fd7-7ffb5a7cde0e"
+    ]
+  },
+  "sessions": [
+    {
+      "sessionId": "543f5b1b-6ff2-48bf-876b-aeeb42fb45c4",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-01T08:14:53.000Z",
+      "endTime": "2025-10-01T08:41:14.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 14147,
+        "duracionMinutos": 23.643333333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "6228792f-d92b-48c3-906e-40027c641eae",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-01T12:08:29.000Z",
+      "endTime": "2025-10-01T12:47:03.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 19210,
+        "duracionMinutos": 35.861666666666665,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "3eebe9ec-11b6-4fbb-a1e8-5ad0b09e002f",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-01T20:46:14.000Z",
+      "endTime": "2025-10-01T21:40:36.800Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 27144,
+        "duracionMinutos": 51.64666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "c7066b19-c1e1-4f62-bc78-43a8beb0bbdb",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-02T08:41:26.000Z",
+      "endTime": "2025-10-02T09:29:35.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 27137,
+        "duracionMinutos": 45.376666666666665,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "553be98c-18a8-4283-bf57-4184d77f56cb",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-02T11:00:31.000Z",
+      "endTime": "2025-10-02T11:56:26.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 28815,
+        "duracionMinutos": 51.16166666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "66e06369-2d18-43b9-8228-e5a3301a8107",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T07:14:48.000Z",
+      "endTime": "2025-10-03T08:04:26.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 16975,
+        "duracionMinutos": 45.38,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "62cab161-680c-4cf3-9f37-e7b3bb248d89",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T08:04:26.000Z",
+      "endTime": "2025-10-03T08:33:10.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 2227,
+        "duracionMinutos": 3.71,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "92a0c03d-59fa-4fc4-8392-a0ce30809c98",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T08:33:10.600Z",
+      "endTime": "2025-10-03T08:43:06.800Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 2240,
+        "duracionMinutos": 9.936666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "683c033b-14ba-4e9c-8f86-f2fe34e131fa",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T10:41:10.000Z",
+      "endTime": "2025-10-03T11:09:07.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 1349,
+        "duracionMinutos": 27.563333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "c4c60a8a-88a9-4180-9494-41ead67a467d",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T17:07:00.000Z",
+      "endTime": "2025-10-03T17:17:05.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 4407,
+        "duracionMinutos": 7.3933333333333335,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "a2f3f955-6674-4963-b328-91e1b1533832",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T19:00:36.000Z",
+      "endTime": "2025-10-03T19:08:53.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 4920,
+        "duracionMinutos": 8.231666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "eaaeaf28-17d9-4045-9c88-2856ccbaa2d0",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-04T07:32:50.000Z",
+      "endTime": "2025-10-04T07:44:10.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 6759,
+        "duracionMinutos": 11.296666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "01c87a27-ab8d-427f-9dae-8a9888fce415",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-04T07:44:10.000Z",
+      "endTime": "2025-10-04T08:21:21.800Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 4319,
+        "duracionMinutos": 7.246666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "caed37d3-50ef-48ea-b921-224370ea23a2",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-04T12:08:40.000Z",
+      "endTime": "2025-10-04T12:41:15.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 16355,
+        "duracionMinutos": 29.843333333333334,
+        "razon": null
+      },
+      "events": [
+        {
+          "eventId": "98636849-1928-4a54-a050-bf3faa3f0448",
+          "timestamp": "2025-10-04T12:33:18.700Z",
+          "si": 0.4699999999999999,
+          "severity": "LEVE",
+          "lat": 40.51277865,
+          "lon": -3.9148792,
+          "speedKmh": 76.26599999999999,
+          "gpsCorrelation": {
+            "found": true,
+            "lat": 40.51277865,
+            "lon": -3.9148792,
+            "speedKmh": 76.26599999999999,
+            "distanceSeconds": 0.3,
+            "reason": null
+          }
+        },
+        {
+          "eventId": "e3766e9d-4111-418e-b16b-d48b8edc44be",
+          "timestamp": "2025-10-04T12:33:18.700Z",
+          "si": 0.4699999999999999,
+          "severity": "LEVE",
+          "lat": 40.51277865,
+          "lon": -3.9148792,
+          "speedKmh": 76.26599999999999,
+          "gpsCorrelation": {
+            "found": true,
+            "lat": 40.51277865,
+            "lon": -3.9148792,
+            "speedKmh": 76.26599999999999,
+            "distanceSeconds": 0.3,
+            "reason": null
+          }
+        },
+        {
+          "eventId": "014a8975-bf9f-445a-9756-64b97e403258",
+          "timestamp": "2025-10-04T12:33:18.700Z",
+          "si": 0.4699999999999999,
+          "severity": "LEVE",
+          "lat": 40.51277865,
+          "lon": -3.9148792,
+          "speedKmh": 76.26599999999999,
+          "gpsCorrelation": {
+            "found": true,
+            "lat": 40.51277865,
+            "lon": -3.9148792,
+            "speedKmh": 76.26599999999999,
+            "distanceSeconds": 0.3,
+            "reason": null
+          }
+        },
+        {
+          "eventId": "0af9952f-05fd-444c-b848-554bd3d59d94",
+          "timestamp": "2025-10-04T12:33:18.800Z",
+          "si": 0.44,
+          "severity": "LEVE",
+          "lat": 40.51277865,
+          "lon": -3.9148792,
+          "speedKmh": 76.26599999999999,
+          "gpsCorrelation": {
+            "found": true,
+            "lat": 40.51277865,
+            "lon": -3.9148792,
+            "speedKmh": 76.26599999999999,
+            "distanceSeconds": 0.2,
+            "reason": null
+          }
+        },
+        {
+          "eventId": "d55dd394-269e-44b7-8b9d-e4b0e81e0317",
+          "timestamp": "2025-10-04T12:33:18.800Z",
+          "si": 0.44,
+          "severity": "LEVE",
+          "lat": 40.51277865,
+          "lon": -3.9148792,
+          "speedKmh": 76.26599999999999,
+          "gpsCorrelation": {
+            "found": true,
+            "lat": 40.51277865,
+            "lon": -3.9148792,
+            "speedKmh": 76.26599999999999,
+            "distanceSeconds": 0.2,
+            "reason": null
+          }
+        },
+        {
+          "eventId": "f7d8c23d-6b62-4ff6-b80f-26e1c12aa6bf",
+          "timestamp": "2025-10-04T12:33:18.800Z",
+          "si": 0.44,
+          "severity": "LEVE",
+          "lat": 40.51277865,
+          "lon": -3.9148792,
+          "speedKmh": 76.26599999999999,
+          "gpsCorrelation": {
+            "found": true,
+            "lat": 40.51277865,
+            "lon": -3.9148792,
+            "speedKmh": 76.26599999999999,
+            "distanceSeconds": 0.2,
+            "reason": null
+          }
+        },
+        {
+          "eventId": "8a562217-7d6f-4bdf-8a1a-a13256196611",
+          "timestamp": "2025-10-04T12:33:18.900Z",
+          "si": 0.4699999999999999,
+          "severity": "LEVE",
+          "lat": 40.51277865,
+          "lon": -3.9148792,
+          "speedKmh": 76.26599999999999,
+          "gpsCorrelation": {
+            "found": true,
+            "lat": 40.51277865,
+            "lon": -3.9148792,
+            "speedKmh": 76.26599999999999,
+            "distanceSeconds": 0.1,
+            "reason": null
+          }
+        },
+        {
+          "eventId": "2946ca56-1117-4494-a2ac-5d2e16a26a62",
+          "timestamp": "2025-10-04T12:33:18.900Z",
+          "si": 0.4699999999999999,
+          "severity": "LEVE",
+          "lat": 40.51277865,
+          "lon": -3.9148792,
+          "speedKmh": 76.26599999999999,
+          "gpsCorrelation": {
+            "found": true,
+            "lat": 40.51277865,
+            "lon": -3.9148792,
+            "speedKmh": 76.26599999999999,
+            "distanceSeconds": 0.1,
+            "reason": null
+          }
+        },
+        {
+          "eventId": "e3d99058-4c24-4c4b-baec-c791f0aa656d",
+          "timestamp": "2025-10-04T12:33:18.900Z",
+          "si": 0.4699999999999999,
+          "severity": "LEVE",
+          "lat": 40.51277865,
+          "lon": -3.9148792,
+          "speedKmh": 76.26599999999999,
+          "gpsCorrelation": {
+            "found": true,
+            "lat": 40.51277865,
+            "lon": -3.9148792,
+            "speedKmh": 76.26599999999999,
+            "distanceSeconds": 0.1,
+            "reason": null
+          }
+        }
+      ],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "e88ad848-b175-4ea3-8509-e1e743907c11",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-05T02:15:19.000Z",
+      "endTime": "2025-10-05T02:20:27.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 1427,
+        "duracionMinutos": 2.4266666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "6d931333-cfd0-4291-b3cf-f51f17fca4cf",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-05T06:05:40.000Z",
+      "endTime": "2025-10-05T06:34:09.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 9712,
+        "duracionMinutos": 21.246666666666666,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "dbcc9f3a-364c-4de9-8a6e-b291bf29cdff",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-05T07:34:42.000Z",
+      "endTime": "2025-10-05T08:31:13.800Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 31076,
+        "duracionMinutos": 53.78,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "5ec2f892-a9ca-4fbd-9b5d-f2271676de45",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-05T19:38:12.000Z",
+      "endTime": "2025-10-05T19:51:44.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 5776,
+        "duracionMinutos": 12.295,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "50f4fc8a-5809-4c10-bfe9-b97a1636820c",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-05T20:28:47.000Z",
+      "endTime": "2025-10-05T20:48:27.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 6008,
+        "duracionMinutos": 19.41,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "48a2b4e4-4820-4f83-b1c7-3dc4ea34b8a1",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-06T03:36:57.000Z",
+      "endTime": "2025-10-06T05:34:48.300Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 30160,
+        "duracionMinutos": 115.08833333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "5bdd4fa9-2d78-4a90-a7a4-51f3e4975b77",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-06T08:25:09.000Z",
+      "endTime": "2025-10-06T09:35:52.300Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 36989,
+        "duracionMinutos": 68.02166666666666,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "4331c999-ff20-40b2-b010-e8b96ca8cc82",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-06T15:01:00.000Z",
+      "endTime": "2025-10-06T15:25:10.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 10556,
+        "duracionMinutos": 21.395,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "eacfd9fb-12e9-4f6f-bec4-a226bea6f40d",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T06:59:14.000Z",
+      "endTime": "2025-10-07T08:02:36.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 24558,
+        "duracionMinutos": 60.61666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "c3e82fdb-c7e4-457e-af39-fea7f411412e",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T08:02:36.000Z",
+      "endTime": "2025-10-07T08:09:10.800Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 747,
+        "duracionMinutos": 6.58,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "41dc08b7-d2ce-4e2a-8a1e-f255ffc7ad7d",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T08:09:10.800Z",
+      "endTime": "2025-10-07T08:23:11.800Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 140,
+        "duracionMinutos": 14.016666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "39fba89a-b8ac-4a35-b35a-dd2e5d2cc441",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T09:05:33.000Z",
+      "endTime": "2025-10-07T09:22:06.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 8197,
+        "duracionMinutos": 13.843333333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "d9ce0e4c-dda5-49b0-ae50-1dc7931401f8",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T10:24:41.000Z",
+      "endTime": "2025-10-07T10:46:05.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 10467,
+        "duracionMinutos": 17.61,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "982e607f-a1c2-4550-85f6-46f18a5ff7bc",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T11:34:34.000Z",
+      "endTime": "2025-10-07T12:24:56.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 27033,
+        "duracionMinutos": 47.64333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "a4d8b1ce-accc-4c6d-be4e-360b8ae8a9ae",
+      "sessionNumber": 8,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T14:37:07.000Z",
+      "endTime": "2025-10-07T15:26:28.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 26503,
+        "duracionMinutos": 46.645,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "f3d83618-119c-4318-b5cc-0ce3dde8c633",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T22:32:47.000Z",
+      "endTime": "2025-10-07T23:02:50.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 13289,
+        "duracionMinutos": 29.48,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "800614cf-6cb0-438b-b8f1-e56d5e078353",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T02:02:39.000Z",
+      "endTime": "2025-10-08T04:38:26.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 62768,
+        "duracionMinutos": 155.73,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "ba8911d3-fee9-40c9-84e9-a61863c59238",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T04:38:26.000Z",
+      "endTime": "2025-10-08T06:16:46.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 41616,
+        "duracionMinutos": 78.445,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "74227cb7-de01-4ca2-927a-1fd2bf84e1d9",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T07:18:51.000Z",
+      "endTime": "2025-10-08T07:32:47.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 6738,
+        "duracionMinutos": 11.228333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "268edce5-d6d2-4ccf-a178-e625d5e8babe",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T10:52:13.000Z",
+      "endTime": "2025-10-08T11:43:22.800Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 30599,
+        "duracionMinutos": 51.11333333333334,
+        "razon": null
+      },
+      "events": [
+        {
+          "eventId": "b320065b-e136-4029-8606-ffd28ce0d0df",
+          "timestamp": "2025-10-08T10:53:16.300Z",
+          "si": 0.49,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "87ca4689-424f-4979-8539-496e53c04f7c",
+          "timestamp": "2025-10-08T10:53:16.300Z",
+          "si": 0.49,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "e3e017b5-fafc-4ae2-a0e7-02e3861d1a30",
+          "timestamp": "2025-10-08T10:53:16.400Z",
+          "si": 0.48,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "44592aac-0981-4485-8728-f8ff9c452170",
+          "timestamp": "2025-10-08T10:53:16.400Z",
+          "si": 0.48,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "91a4f46a-9626-4e82-b975-a757507a1306",
+          "timestamp": "2025-10-08T10:53:16.500Z",
+          "si": 0.48,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "ed932076-3231-46b5-b2cf-00f8557dde4b",
+          "timestamp": "2025-10-08T10:53:16.500Z",
+          "si": 0.48,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        }
+      ],
+      "diagnostics": {
+        "eventsWithoutGPS": 6,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "b037958c-ae59-449a-8996-1cfbe40f233c",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T15:59:57.000Z",
+      "endTime": "2025-10-08T16:26:29.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 10514,
+        "duracionMinutos": 23.76,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "4cda4297-7153-422f-b14f-4d3ecc89f98d",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T21:07:01.000Z",
+      "endTime": "2025-10-08T21:36:25.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 15887,
+        "duracionMinutos": 26.526666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "b89d3c6a-0b3a-4f26-8015-53096c7ec5ee",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-09T07:10:59.000Z",
+      "endTime": "2025-10-09T07:14:11.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 1088,
+        "duracionMinutos": 1.8616666666666666,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "a914487c-e51f-4136-94a1-4a63af7b247f",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-09T13:52:56.000Z",
+      "endTime": "2025-10-09T14:28:50.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 16862,
+        "duracionMinutos": 33.178333333333335,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "4db8a65d-ed4b-458d-bd65-1c6ea8016bdb",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T07:18:51.000Z",
+      "endTime": "2025-10-11T08:01:29.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 25400,
+        "duracionMinutos": 42.44833333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "e99404fe-8bae-439a-a7cd-7618089e5944",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T08:01:29.000Z",
+      "endTime": "2025-10-11T09:49:25.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 20576,
+        "duracionMinutos": 83.65,
+        "razon": null
+      },
+      "events": [
+        {
+          "eventId": "e7550a24-ccb7-417c-b901-14f4b1069a87",
+          "timestamp": "2025-10-11T09:37:49.700Z",
+          "si": 0.49,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "9c41c5c7-060f-4b1b-abef-95ed6cb51b7b",
+          "timestamp": "2025-10-11T09:37:49.700Z",
+          "si": 0.49,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "3eea4219-07e4-4770-85ac-bf53288e470b",
+          "timestamp": "2025-10-11T09:37:49.800Z",
+          "si": 0.4699999999999999,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "51ca4234-b9c5-455e-95bd-866a078f41a7",
+          "timestamp": "2025-10-11T09:37:49.800Z",
+          "si": 0.4699999999999999,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        }
+      ],
+      "diagnostics": {
+        "eventsWithoutGPS": 4,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "4c04501e-72f0-4e06-a02b-d3fd6afc5389",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T15:07:03.000Z",
+      "endTime": "2025-10-11T15:41:11.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 18792,
+        "duracionMinutos": 32.86,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "7ff2b38d-c1ad-4bc9-bed6-9b9e0d12fa43",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T16:52:05.000Z",
+      "endTime": "2025-10-11T17:55:26.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 29674,
+        "duracionMinutos": 63.32833333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "19ab7b35-f842-4d08-bfa2-5d51d1294e66",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T17:55:26.700Z",
+      "endTime": "2025-10-11T18:04:34.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 1980,
+        "duracionMinutos": 9.118333333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "35583663-a3ec-4afe-a2f4-bcc1f31249db",
+      "sessionNumber": 8,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T21:45:17.000Z",
+      "endTime": "2025-10-11T21:59:59.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 6397,
+        "duracionMinutos": 11.993333333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "1e8f3da5-694d-453a-80cd-5089de24303a",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T21:59:59.600Z",
+      "endTime": "2025-10-11T22:12:09.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 7280,
+        "duracionMinutos": 12.148333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "1857b984-f92d-4a91-986b-496d224449af",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T22:42:33.000Z",
+      "endTime": "2025-10-11T23:14:36.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 15623,
+        "duracionMinutos": 29.378333333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "855c0e9a-cf13-48c8-bb50-fbf242fa7b9e",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-12T07:14:49.000Z",
+      "endTime": "2025-10-12T07:52:39.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 21077,
+        "duracionMinutos": 35.126666666666665,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "9a93306c-e78a-48fc-ae54-9bc462227764",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T05:54:33.000Z",
+      "endTime": "2025-10-13T06:34:40.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 20010,
+        "duracionMinutos": 37.39333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "dc84f1ba-71c5-46ea-8121-4297dced50f6",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T07:16:37.000Z",
+      "endTime": "2025-10-13T07:25:23.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 5189,
+        "duracionMinutos": 8.713333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "d3078198-28b9-42eb-a76c-71e8efc027b7",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T07:25:23.000Z",
+      "endTime": "2025-10-13T07:41:44.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 467,
+        "duracionMinutos": 0.7766666666666666,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "ee77fa4b-0d36-4eb9-9cb3-8f8b6d51f48a",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T09:55:09.000Z",
+      "endTime": "2025-10-13T09:59:33.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 967,
+        "duracionMinutos": 4.395,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "141aab56-9a5c-420b-a745-890cefe24b09",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T09:59:33.000Z",
+      "endTime": "2025-10-13T10:50:01.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 22425,
+        "duracionMinutos": 44.01166666666666,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "7a51d4b7-e1e4-41d8-8828-4f18b4d32bd7",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T10:50:01.700Z",
+      "endTime": "2025-10-13T11:20:15.800Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 470,
+        "duracionMinutos": 30.235,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "286ac37d-3b33-4449-a3e4-490f7d7fd478",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T13:58:45.000Z",
+      "endTime": "2025-10-13T13:59:09.800Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 199,
+        "duracionMinutos": 0.36333333333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "6dbc2083-a5e9-4d28-925b-f201afb2ced7",
+      "sessionNumber": 8,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T15:13:19.000Z",
+      "endTime": "2025-10-13T15:48:24.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 17984,
+        "duracionMinutos": 35.06,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "f80b9127-aba7-4f24-ae09-81b3f9256e7b",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T06:58:23.000Z",
+      "endTime": "2025-10-14T07:00:08.800Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 1019,
+        "duracionMinutos": 1.73,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "94332361-0bf5-4110-9f7f-0b509658aa80",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T07:00:08.800Z",
+      "endTime": "2025-10-14T07:30:07.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 2120,
+        "duracionMinutos": 29.966666666666665,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "d01b362d-d37a-41e7-bc7c-2fbf8465779a",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T09:33:14.000Z",
+      "endTime": "2025-10-14T09:36:07.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 316,
+        "duracionMinutos": 1.81,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "65839618-96a7-47bb-84d7-202888d321f6",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T09:36:07.000Z",
+      "endTime": "2025-10-14T10:14:10.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 14972,
+        "duracionMinutos": 27.66,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "ebecd024-1c79-4d79-9835-9c3e2b8e330f",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T10:14:10.000Z",
+      "endTime": "2025-10-14T11:18:00.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 23570,
+        "duracionMinutos": 43.195,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "b567604e-a354-4f2f-a884-ef243eb300e8",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T11:18:00.000Z",
+      "endTime": "2025-10-14T11:51:33.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 7776,
+        "duracionMinutos": 19.148333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "695a507d-3fe9-4ce8-94b7-809f2f447e03",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T16:08:20.000Z",
+      "endTime": "2025-10-14T16:58:39.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 22382,
+        "duracionMinutos": 46.58,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "98fd3f24-2ade-4169-aee5-2eb9ce599e0f",
+      "sessionNumber": 9,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T16:58:39.000Z",
+      "endTime": "2025-10-14T17:50:33.400Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 15105,
+        "duracionMinutos": 25.206666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "41f1b5ed-03cf-4f98-b782-633a04540d44",
+      "sessionNumber": 10,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T17:50:33.400Z",
+      "endTime": "2025-10-14T18:04:13.800Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 2690,
+        "duracionMinutos": 13.673333333333334,
+        "razon": null
+      },
+      "events": [
+        {
+          "eventId": "de320cb6-f6e9-4b66-8668-3adb995e9ae5",
+          "timestamp": "2025-10-14T18:01:59.200Z",
+          "si": 0.36,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "a4673c3c-1b3a-499d-8cae-93ba6fbf2708",
+          "timestamp": "2025-10-14T18:01:59.200Z",
+          "si": 0.36,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "49be0d3b-22c3-4782-a635-14321aed0836",
+          "timestamp": "2025-10-14T18:01:59.200Z",
+          "si": 0.36,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "47729afb-2c22-43e1-ba34-804c0daec860",
+          "timestamp": "2025-10-14T18:02:00.100Z",
+          "si": 0.45999999999999996,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "46a58cb0-be46-422d-9b02-52f02419f1a7",
+          "timestamp": "2025-10-14T18:02:00.100Z",
+          "si": 0.45999999999999996,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "6286c616-9131-4b0e-a9f0-3130bb6eb1e8",
+          "timestamp": "2025-10-14T18:02:00.200Z",
+          "si": 0.45999999999999996,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "a039e53a-512b-4b4b-a09a-620ac2c1724e",
+          "timestamp": "2025-10-14T18:02:00.200Z",
+          "si": 0.45999999999999996,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "0a731d30-788a-4215-9b20-386e3fa25d81",
+          "timestamp": "2025-10-14T18:02:00.300Z",
+          "si": 0.4699999999999999,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "00da2588-8e22-498c-9774-93283c9857c4",
+          "timestamp": "2025-10-14T18:02:00.300Z",
+          "si": 0.4699999999999999,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "5bcd014b-1507-4eaa-9097-e9b9004e58a6",
+          "timestamp": "2025-10-14T18:02:00.400Z",
+          "si": 0.45999999999999996,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "d7c8c783-a2c1-4397-82ca-47947e6d0645",
+          "timestamp": "2025-10-14T18:02:00.400Z",
+          "si": 0.45999999999999996,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "46936626-3222-4f38-a9b4-fe3a83bc6085",
+          "timestamp": "2025-10-14T18:02:00.500Z",
+          "si": 0.44,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "06b5c638-203e-42d5-9e82-33cd50a2fed9",
+          "timestamp": "2025-10-14T18:02:00.500Z",
+          "si": 0.44,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "a7213b2f-6485-4e0d-88ef-2d81cb0144d3",
+          "timestamp": "2025-10-14T18:02:00.600Z",
+          "si": 0.49,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        },
+        {
+          "eventId": "da5cfdf8-329b-41e1-bdbf-fd63995526f3",
+          "timestamp": "2025-10-14T18:02:00.600Z",
+          "si": 0.49,
+          "severity": "LEVE",
+          "lat": null,
+          "lon": null,
+          "speedKmh": null,
+          "gpsCorrelation": {
+            "found": false,
+            "lat": null,
+            "lon": null,
+            "speedKmh": null,
+            "distanceSeconds": null,
+            "reason": "EVENTO_SIN_GPS"
+          }
+        }
+      ],
+      "diagnostics": {
+        "eventsWithoutGPS": 15,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "64b34e91-8d77-42e8-8e06-03914c893a91",
+      "sessionNumber": 11,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T18:04:13.800Z",
+      "endTime": "2025-10-14T18:12:57.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 255,
+        "duracionMinutos": 8.708333333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "17cb678f-58dd-4d13-8faa-9cf223a74f1d",
+      "sessionNumber": 12,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T19:20:40.000Z",
+      "endTime": "2025-10-14T19:21:30.800Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 469,
+        "duracionMinutos": 0.8133333333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "4877d81c-1a3a-46fe-8fca-057a44568033",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-15T02:12:36.000Z",
+      "endTime": "2025-10-15T02:49:31.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 18068,
+        "duracionMinutos": 36.26166666666666,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "0f9269ab-8a39-4dd7-b1a1-7f4cd8403f30",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-15T07:51:04.000Z",
+      "endTime": "2025-10-15T08:33:03.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 21368,
+        "duracionMinutos": 40.626666666666665,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "9c56a7c1-7af9-46b5-a7dc-445966acfb3c",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-15T08:33:03.000Z",
+      "endTime": "2025-10-15T09:06:48.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 12216,
+        "duracionMinutos": 23.578333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "131f8f02-2978-47d6-ade6-849d51b2f89b",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-15T15:59:46.000Z",
+      "endTime": "2025-10-15T17:57:05.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 29652,
+        "duracionMinutos": 117.09,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "3d8a269d-adc4-4556-8ae1-2c28a9d21f0d",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-16T08:17:05.000Z",
+      "endTime": "2025-10-16T08:27:30.400Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 4585,
+        "duracionMinutos": 7.673333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "08e7beb2-4482-4142-be3e-7ae2f0a8033b",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-16T09:06:25.000Z",
+      "endTime": "2025-10-16T10:32:21.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 46056,
+        "duracionMinutos": 83.24333333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "6b7e12e6-2421-440f-ad6d-a1bd66304c7b",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-16T12:05:24.000Z",
+      "endTime": "2025-10-16T12:15:16.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 4088,
+        "duracionMinutos": 6.861666666666666,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "740cb345-0055-4966-8c99-678c4d5e237b",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-16T12:15:16.000Z",
+      "endTime": "2025-10-16T12:30:20.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 2958,
+        "duracionMinutos": 4.9783333333333335,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "927926cd-16ba-43af-8f00-9867cd5cb045",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-16T13:07:58.000Z",
+      "endTime": "2025-10-16T13:47:26.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 21255,
+        "duracionMinutos": 36.76166666666666,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "c16216a8-0744-47a3-8fef-8e2d07a147e0",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-17T08:23:20.000Z",
+      "endTime": "2025-10-17T08:32:59.200Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 4873,
+        "duracionMinutos": 8.203333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "bdcae111-a95c-4e1c-aae7-f8709e19105e",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-17T17:58:27.000Z",
+      "endTime": "2025-10-17T18:34:18.800Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 21439,
+        "duracionMinutos": 35.81333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "f7d1c114-e159-4594-b05b-17aeb68856d8",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-17T21:01:55.000Z",
+      "endTime": "2025-10-17T21:53:06.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 26695,
+        "duracionMinutos": 50.98166666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "8c388f03-5c20-408c-95ed-572a5856e294",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-18T07:15:46.000Z",
+      "endTime": "2025-10-18T08:17:51.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 35546,
+        "duracionMinutos": 59.39333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "2f7acba0-a696-4c94-bcce-d376e52c1a39",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-18T19:15:56.000Z",
+      "endTime": "2025-10-18T19:52:45.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 590,
+        "duracionMinutos": 32.14833333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "0845ab11-121f-4d22-a26d-6d93b7f655e8",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-18T21:40:32.000Z",
+      "endTime": "2025-10-18T21:59:59.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 10007,
+        "duracionMinutos": 16.726666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "6bbc7567-007d-4157-b9e2-427c2996ab83",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-18T21:59:59.600Z",
+      "endTime": "2025-10-18T22:54:49.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 32870,
+        "duracionMinutos": 54.815,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "c548da4d-080f-4500-8a34-53b1bfa7b71c",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-19T15:07:42.000Z",
+      "endTime": "2025-10-19T16:46:38.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 16414,
+        "duracionMinutos": 95.44833333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "382d35b4-60ed-48de-81d0-9d4ba7ea62b6",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-19T17:51:44.000Z",
+      "endTime": "2025-10-19T17:52:15.800Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 289,
+        "duracionMinutos": 0.5133333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "7eee4e28-37b9-41cc-be40-e2db50b3410a",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-19T19:55:02.000Z",
+      "endTime": "2025-10-19T20:06:51.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 3864,
+        "duracionMinutos": 9.043333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "d7b4c63b-388f-4d56-b267-542b6ec86b42",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-19T20:06:51.000Z",
+      "endTime": "2025-10-19T20:38:36.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 6004,
+        "duracionMinutos": 11.293333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "941b673f-793e-4235-abe1-57a89b44eacb",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-20T08:03:08.000Z",
+      "endTime": "2025-10-20T08:43:24.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 18381,
+        "duracionMinutos": 36.61833333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "21ca3a6b-c574-4327-9319-c69254ddaaaf",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-20T10:08:24.000Z",
+      "endTime": "2025-10-20T11:59:47.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 61408,
+        "duracionMinutos": 111.36166666666666,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "e9258054-c76f-46a2-9019-7ee605eec123",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-20T11:59:47.700Z",
+      "endTime": "2025-10-20T13:35:38.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 15516,
+        "duracionMinutos": 94.90333333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "2ba26a67-fc9b-49d5-9b74-34babebd7fb2",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-21T07:12:39.000Z",
+      "endTime": "2025-10-21T07:54:06.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 23088,
+        "duracionMinutos": 38.711666666666666,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "e0e464f2-4571-40c7-9478-8fc9fed46495",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-21T18:37:23.000Z",
+      "endTime": "2025-10-21T21:59:59.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 113720,
+        "duracionMinutos": 199.87666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "97f9c326-2f8f-4caa-a1b3-3cffdd8aa138",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-22T14:13:12.000Z",
+      "endTime": "2025-10-22T14:42:16.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 380,
+        "duracionMinutos": 25.698333333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "0b65700e-37ea-490c-972f-a0f1f481bc3e",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-22T16:48:07.000Z",
+      "endTime": "2025-10-22T16:59:12.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 2578,
+        "duracionMinutos": 8.345,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "ad5a6e0f-c20f-4527-ae6b-baf105b60cfd",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T07:35:00.000Z",
+      "endTime": "2025-10-23T08:09:31.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 12728,
+        "duracionMinutos": 31.345,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "37483a00-f244-49dd-a9f6-c4d0ab06fc88",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T08:09:31.000Z",
+      "endTime": "2025-10-23T08:21:07.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 2131,
+        "duracionMinutos": 3.566666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "a24e1e8c-02c6-48e1-9881-3ed33907756b",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T11:13:33.000Z",
+      "endTime": "2025-10-23T11:38:11.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 12236,
+        "duracionMinutos": 21.911666666666665,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "5cb44431-e845-47fc-9189-9ed4349d8832",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T11:38:11.000Z",
+      "endTime": "2025-10-23T12:30:31.100Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 18992,
+        "duracionMinutos": 31.718333333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "10ec4a69-4c1f-4ce3-9a03-b2b70914da49",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T12:30:31.100Z",
+      "endTime": "2025-10-23T12:39:33.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 652,
+        "duracionMinutos": 9.025,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "830f7c0b-cfbd-4b53-a989-a908d5202a69",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T19:33:36.000Z",
+      "endTime": "2025-10-23T21:16:34.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 54129,
+        "duracionMinutos": 100.26166666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "e9ac7cd2-e334-4998-92f5-64e0e6608510",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T05:58:00.000Z",
+      "endTime": "2025-10-24T06:26:24.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 2397,
+        "duracionMinutos": 24.981666666666666,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "eea74569-a0f9-4715-a2c5-0d50f16c6f5b",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T07:15:05.000Z",
+      "endTime": "2025-10-24T07:35:04.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 5687,
+        "duracionMinutos": 17.226666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "580235c3-0e33-47e9-bb86-4233b6a42671",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T07:35:04.000Z",
+      "endTime": "2025-10-24T08:04:05.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 2357,
+        "duracionMinutos": 5.3116666666666665,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "a2fbcc84-60f9-40f0-a86f-1a04c6e18053",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T09:31:30.000Z",
+      "endTime": "2025-10-24T09:42:55.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 2867,
+        "duracionMinutos": 8.276666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "41f2decb-a2eb-41ef-be99-e2df1697041d",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T09:42:55.000Z",
+      "endTime": "2025-10-24T09:50:58.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 1829,
+        "duracionMinutos": 3.0966666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "78a34f5e-160a-4fcd-bc5f-257d161f706e",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T11:04:51.000Z",
+      "endTime": "2025-10-24T11:27:06.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 2839,
+        "duracionMinutos": 18.063333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "9d6b0ea6-94e6-4f16-b135-fa4b890eba00",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T17:45:26.000Z",
+      "endTime": "2025-10-24T18:40:37.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 1339,
+        "duracionMinutos": 51.781666666666666,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "1758ad90-1cdd-4abd-8a95-a8df5c26b718",
+      "sessionNumber": 8,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T20:12:25.000Z",
+      "endTime": "2025-10-24T21:53:47.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 45889,
+        "duracionMinutos": 98.64333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "f125f6e0-ea42-49e7-8da9-8387658eaeea",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-25T07:11:04.000Z",
+      "endTime": "2025-10-25T07:23:48.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 5398,
+        "duracionMinutos": 9.911666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "3671a0ff-36fd-4bb9-8824-c0a4d2911b8d",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-25T09:26:50.000Z",
+      "endTime": "2025-10-25T10:13:05.800Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 8147,
+        "duracionMinutos": 46.23,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "e0dd9d56-2287-4768-ae10-ac2a7b9736e2",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-25T10:13:05.800Z",
+      "endTime": "2025-10-25T11:16:39.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 14191,
+        "duracionMinutos": 63.55,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "fe9f8b03-9cc3-4e4e-aa95-8e028f1421c5",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-25T13:24:42.000Z",
+      "endTime": "2025-10-25T14:08:40.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 17808,
+        "duracionMinutos": 41.22833333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "26af1016-6a4f-4fcb-9a7c-e430570f0988",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-26T08:53:39.000Z",
+      "endTime": "2025-10-26T09:22:07.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 6495,
+        "duracionMinutos": 26.626666666666665,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "b9599eed-f947-4d87-9cf0-21387efcc916",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-26T10:58:59.000Z",
+      "endTime": "2025-10-26T11:55:52.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 32408,
+        "duracionMinutos": 54.211666666666666,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "ae6772ef-c9fb-4a44-b3e3-2d8be48de44e",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-27T02:16:17.000Z",
+      "endTime": "2025-10-27T04:12:38.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 14495,
+        "duracionMinutos": 116.18333333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "7feb9860-c1b6-487d-bb55-796eddfe6861",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-27T08:57:02.000Z",
+      "endTime": "2025-10-27T09:40:38.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 17324,
+        "duracionMinutos": 40.86,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "51d38efd-68f8-4c97-a2b2-dd0a0cd61bce",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-27T09:40:38.000Z",
+      "endTime": "2025-10-27T10:16:13.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 15395,
+        "duracionMinutos": 27.026666666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "c5c6464b-2d07-4363-a200-c711455aa666",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-27T11:38:10.000Z",
+      "endTime": "2025-10-27T11:38:44.800Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 319,
+        "duracionMinutos": 0.5466666666666666,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "2e01e04b-9911-4eb9-830a-331aef692260",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-27T18:18:29.000Z",
+      "endTime": "2025-10-27T19:41:02.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 40326,
+        "duracionMinutos": 82.51166666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "b9c5eaa1-bae2-4253-b482-4a5496511c7d",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-28T07:07:59.000Z",
+      "endTime": "2025-10-28T08:14:14.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 36943,
+        "duracionMinutos": 64.46166666666667,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "1f32163a-6539-42d4-9b0a-dac911ca3576",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-28T08:14:14.700Z",
+      "endTime": "2025-10-28T08:53:46.700Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 15706,
+        "duracionMinutos": 39.53333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "61f615a2-df6e-4bd1-9165-0de56f17314d",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-28T19:31:21.000Z",
+      "endTime": "2025-10-28T20:20:30.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 24081,
+        "duracionMinutos": 49.126666666666665,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "05cac1cb-bce7-4c87-98fd-8f569ad3b9ec",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-28T20:20:30.600Z",
+      "endTime": "2025-10-28T20:38:49.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 6168,
+        "duracionMinutos": 18.3,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "5dffef5f-a837-4924-83bc-f4cc4a7b68cb",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-29T08:19:00.000Z",
+      "endTime": "2025-10-29T08:48:51.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 15325,
+        "duracionMinutos": 28.293333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "b34c1dc7-5a68-4025-999b-82e3254111ee",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-29T09:40:03.000Z",
+      "endTime": "2025-10-29T09:40:27.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 201,
+        "duracionMinutos": 0.36666666666666664,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "0158f8bc-e3c1-4a53-89b0-0426c0b92435",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-29T11:20:00.000Z",
+      "endTime": "2025-10-29T11:55:08.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 18798,
+        "duracionMinutos": 31.361666666666668,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "852966eb-f9bc-4e8e-8032-a7574f22671d",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-29T13:43:13.000Z",
+      "endTime": "2025-10-29T14:16:13.800Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 14157,
+        "duracionMinutos": 30.263333333333332,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "596ca76d-8346-4eb4-bf03-09829ab90b2e",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-29T19:53:55.000Z",
+      "endTime": "2025-10-29T20:46:46.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 25098,
+        "duracionMinutos": 50.08,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "3a01c963-b117-4fda-95da-efd45c50a9c5",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-30T07:42:08.000Z",
+      "endTime": "2025-10-30T07:49:38.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 928,
+        "duracionMinutos": 3.5283333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "3a4f7cf9-5207-4a52-900d-1411a038ce1d",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-30T07:49:38.000Z",
+      "endTime": "2025-10-30T08:37:38.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 2548,
+        "duracionMinutos": 21.945,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "5ddeed1d-a9de-4292-a621-d5d855673b6e",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-30T09:16:30.000Z",
+      "endTime": "2025-10-30T09:49:08.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 16966,
+        "duracionMinutos": 29.645,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "d24c8603-ce9b-44d7-930b-ccaf0b472ef7",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-30T11:21:25.000Z",
+      "endTime": "2025-10-30T12:42:40.100Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 44804,
+        "duracionMinutos": 78.55166666666666,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "9aa6fc44-d149-4c2d-a1f3-2707daa8e615",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T06:48:03.000Z",
+      "endTime": "2025-10-31T07:09:39.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 11434,
+        "duracionMinutos": 21.593333333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "7d9ed283-0648-45f2-8499-10420246deac",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T08:20:08.000Z",
+      "endTime": "2025-10-31T08:38:47.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 8794,
+        "duracionMinutos": 15.943333333333333,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "4467e9ae-aea2-429f-83df-068e85b6dc68",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T08:38:47.000Z",
+      "endTime": "2025-10-31T09:00:14.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 557,
+        "duracionMinutos": 0.96,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "aff6b751-759e-4541-97e8-69c087c67921",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T11:35:07.000Z",
+      "endTime": "2025-10-31T12:29:33.600Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 32567,
+        "duracionMinutos": 54.276666666666664,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "46e62ea1-af6e-42ab-b8d4-a3a1c6a83c55",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T18:19:58.000Z",
+      "endTime": "2025-10-31T19:20:45.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 24109,
+        "duracionMinutos": 58.093333333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    },
+    {
+      "sessionId": "1bfd6957-08b8-4731-8fd7-7ffb5a7cde0e",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T22:06:39.000Z",
+      "endTime": "2025-10-31T22:34:28.000Z",
+      "siDensity": {
+        "valida": true,
+        "muestras": 15017,
+        "duracionMinutos": 25.093333333333334,
+        "razon": null
+      },
+      "events": [],
+      "diagnostics": {
+        "eventsWithoutGPS": 0,
+        "eventsWithoutCoordinates": 0,
+        "impossibleEvents": 0
+      }
+    }
+  ],
+  "patterns": {
+    "byVehicle": {
+      "DOBACK028": {
+        "totalEvents": 34,
+        "eventsBySeverity": {
+          "GRAVE": 0,
+          "MODERADA": 0,
+          "LEVE": 34
+        },
+        "sessions": 137
+      }
+    },
+    "impossibleEvents": []
+  },
+  "metadata": {
+    "fechaEjecucion": "2025-11-18T03:06:11.025Z",
+    "version": "2.1",
+    "ambito": "vehiculos: DOBACK023,DOBACK027,DOBACK028 | periodo: 2025-10-01 a 2025-10-31",
+    "notaImportante": "⚠️ Esta auditoría deja la capa de eventos lista para usar en riesgo y puntos negros. Usa cimientos de FASES 4-7 (distancia limpia, tiempo real, rotativo real)."
+  }
+}
