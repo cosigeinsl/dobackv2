@@ -1,7 +1,9 @@
 import {
     DocumentArrowDownIcon,
     FunnelIcon,
-    MapIcon
+    MapIcon,
+    ArrowsPointingOutIcon,
+    ArrowsPointingInIcon
 } from '@heroicons/react/24/outline';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -12,25 +14,29 @@ import {
     MapContainer,
     Popup,
     TileLayer,
-    useMap
+    ZoomControl
 } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
+import { Box, Card, CardContent, Grid, Typography } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import { HOTSPOT_ENDPOINTS, MAP_CONFIG } from '../../config/api';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
+import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
 import { usePDFExport } from '../../hooks/usePDFExport';
+import { useGlobalFilters } from '../../hooks/useGlobalFilters';
+import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
-import { EnhancedKPIData, EnhancedTabExportData } from '../../services/enhancedPDFExportService';
+import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData } from '../../services/enhancedPDFExportService';
 import { logger } from '../../utils/logger';
+import { Bar } from 'react-chartjs-2';
 import ClusterPopup from '../ClusterPopup';
 import EventDetailsErrorBoundary from '../EventDetailsErrorBoundary';
 import EventDetailsModal from '../EventDetailsModal';
 import LocationDisplay from '../LocationDisplay';
+import { MapUpdater } from '../maps/MapUpdater';
+import { MapControls } from '../maps/MapControls';
 
 interface BlackSpotsTabProps {
-    organizationId: string;
-    vehicleIds?: string[];
-    startDate?: string;
-    endDate?: string;
     onDataLoaded?: (data: { clusters: any[]; ranking: any[] }) => void; // Callback para compartir datos
 }
 
@@ -58,26 +64,19 @@ function useDebouncedValue<T>(value: T, delay: number): T {
     return debouncedValue;
 }
 
-// Componente para actualizar el mapa
-const MapUpdater: React.FC<{ center: [number, number]; zoom: number }> = ({ center, zoom }) => {
-    const map = useMap();
-    useEffect(() => {
-        // Verificar que las coordenadas son válidas antes de actualizar
-        if (center && center[0] !== undefined && center[1] !== undefined) {
-            map.setView(center, zoom);
-        }
-    }, [center, zoom, map]);
-    return null;
-};
-
 const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
-    organizationId,
-    vehicleIds,
-    startDate,
-    endDate,
     onDataLoaded
 }) => {
-    // Estados de filtros
+    // ✅ P0 CRÍTICO: Usar useGlobalFilters() en lugar de recibir props
+    const { user } = useAuth();
+    const { filters, vehicles, filterVersion, updateTrigger } = useGlobalFilters();
+    
+    const organizationId = user?.organizationId || '';
+    const vehicleIds = filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : undefined;
+    const startDate = filters.dateRange?.start;
+    const endDate = filters.dateRange?.end;
+
+    // Estados de filtros locales (específicos de Puntos Negros)
     const [severityFilter, setSeverityFilter] = useState<'all' | 'grave' | 'moderada' | 'leve'>('all');
     const [minFrequency, setMinFrequency] = useState(2);
     const [rotativoFilter, setRotativoFilter] = useState<'all' | 'on' | 'off'>('all');
@@ -94,8 +93,13 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     // Estados del mapa
     const [mapCenter, setMapCenter] = useState<[number, number]>([40.5149, -3.7578]);
     const [mapZoom, setMapZoom] = useState(12);
+    const [initialCenter] = useState<[number, number]>([40.5149, -3.7578]);
+    const [initialZoom] = useState(12);
     const mapRef = useRef<L.Map | null>(null);
+    const mapContainerRef = useRef<HTMLDivElement | null>(null);
+    const clustersRef = useRef<any[]>([]);
     const [expandedClusterId, setExpandedClusterId] = useState<string | null>(null);
+    const [isFullscreen, setIsFullscreen] = useState(false);
 
     // Estados para modal de detalles
     const [selectedCluster, setSelectedCluster] = useState<any | null>(null);
@@ -107,8 +111,10 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     const [showIncidentsModal, setShowIncidentsModal] = useState(false);
 
     // Hook para exportación PDF
-    const { exportEnhancedTabToPDF, isExporting } = usePDFExport();
+    const { exportEnhancedTabToPDF, isExporting, captureElementEnhanced } = usePDFExport();
     const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
+    const { options: exportOptions } = usePDFExportOptions();
+    const theme = useTheme();
 
     const filtersState = useMemo<FiltersSnapshot>(() => ({
         severity: severityFilter,
@@ -166,12 +172,26 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
             logger.info(`URL completa: ${HOTSPOT_ENDPOINTS.CRITICAL_POINTS}?${params.toString()}`);
 
+            const rankingParams = new URLSearchParams({
+                organizationId,
+                limit: '15',
+                severity: severityFilter,
+                rotativoOn: rotativoFilter
+            });
+            if (vehicleIds && vehicleIds.length > 0) {
+                rankingParams.append('vehicleIds', vehicleIds.join(','));
+            }
+            if (startDate) rankingParams.append('startDate', startDate);
+            if (endDate) rankingParams.append('endDate', endDate);
+
+            logger.info(`URL ranking: ${HOTSPOT_ENDPOINTS.RANKING}?${rankingParams.toString()}`);
+
             const [clustersResponse, rankingResponse] = await Promise.all([
                 apiService.get<{ clusters: any[]; total_events?: number; totalClusters?: number; totalEvents?: number }>(
                     `${HOTSPOT_ENDPOINTS.CRITICAL_POINTS}?${params.toString()}`
                 ),
                 apiService.get<{ ranking: any[]; total: number }>(
-                    `${HOTSPOT_ENDPOINTS.RANKING}?${params.toString()}`
+                    `${HOTSPOT_ENDPOINTS.RANKING}?${rankingParams.toString()}`
                 )
             ]);
 
@@ -183,6 +203,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
                 clustersList = Array.isArray(dataAny?.clusters) ? dataAny.clusters : [];
                 setClusters(clustersList);
+                clustersRef.current = clustersList;
 
                 const te = typeof dataAny?.total_events === 'number'
                     ? dataAny.total_events
@@ -199,14 +220,46 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 }
             } else {
                 setClusters([]);
+                clustersRef.current = [];
                 setApiTotals(null);
             }
 
             let rankingData: any[] = [];
+            logger.info('Respuesta ranking completa:', {
+                success: rankingResponse.success,
+                hasData: !!rankingResponse.data,
+                dataType: typeof rankingResponse.data,
+                dataKeys: rankingResponse.data ? Object.keys(rankingResponse.data) : [],
+                rawData: rankingResponse.data
+            });
+            
             if (rankingResponse.success && rankingResponse.data) {
                 const rootRank: any = rankingResponse as any;
                 const dataRank: any = (rootRank.data && rootRank.data.data) ? rootRank.data.data : rankingResponse.data;
+                
+                logger.info('Parseando ranking:', {
+                    hasRootData: !!rootRank.data,
+                    hasDataRank: !!dataRank,
+                    dataRankKeys: dataRank ? Object.keys(dataRank) : [],
+                    hasRanking: !!dataRank?.ranking,
+                    rankingType: typeof dataRank?.ranking,
+                    isArray: Array.isArray(dataRank?.ranking),
+                    rankingLength: Array.isArray(dataRank?.ranking) ? dataRank.ranking.length : 'N/A'
+                });
+                
                 rankingData = Array.isArray(dataRank?.ranking) ? dataRank.ranking : [];
+                
+                logger.info(`Ranking cargado: ${rankingData.length} zonas`, {
+                    firstZone: rankingData[0],
+                    allZones: rankingData.slice(0, 3)
+                });
+            } else {
+                logger.warn('No se pudo cargar ranking', {
+                    success: rankingResponse.success,
+                    hasData: !!rankingResponse.data,
+                    error: rankingResponse.error,
+                    fullResponse: rankingResponse
+                });
             }
             setRanking(rankingData);
 
@@ -235,11 +288,15 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         } finally {
             setLoading(false);
         }
-    }, [organizationId, vehicleIds, startDate, endDate, onDataLoaded]);
+        // ✅ P0 CRÍTICO: Actualizar dependencias para reaccionar a cambios en filtros globales
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [filterVersion, updateTrigger, organizationId, vehicleIds, startDate, endDate, onDataLoaded]);
 
     useEffect(() => {
         loadData(debouncedFilters);
-    }, [loadData, debouncedFilters]);
+        // ✅ P0 CRÍTICO: Reaccionar a cambios en filtros globales además de filtros locales
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [loadData, debouncedFilters, filterVersion, updateTrigger]);
 
     // Resetear cluster expandido cuando el zoom es muy bajo
     useEffect(() => {
@@ -248,19 +305,6 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         }
     }, [mapZoom, expandedClusterId]);
 
-    // Obtener color según severidad
-    const getSeverityColor = (severity: string): string => {
-        switch (severity) {
-            case 'grave':
-                return '#EF4444'; // Rojo
-            case 'moderada':
-                return '#F59E0B'; // Naranja
-            case 'leve':
-                return '#FBBF24'; // Amarillo
-            default:
-                return '#9CA3AF'; // Gris
-        }
-    };
 
     // Manejar click en ranking
     const handleRankingClick = (location: any) => {
@@ -283,13 +327,18 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
     // Manejar click en cluster para hacer zoom y expandir
     const handleClusterClick = useCallback((cluster: any) => {
-        if (cluster.lat && cluster.lng) {
-            const clusterId = cluster.id || `cluster-${cluster.lat}-${cluster.lng}`;
-            setMapCenter([cluster.lat, cluster.lng]);
-            setMapZoom(15);
-            // Expandir este cluster para mostrar eventos individuales
-            setExpandedClusterId(clusterId);
-            logger.info('Cluster expandido', { clusterId, lat: cluster.lat, lng: cluster.lng });
+        if (cluster && cluster.lat && cluster.lng) {
+            try {
+                const clusterId = cluster.id || `cluster-${cluster.lat}-${cluster.lng}`;
+                // Hacer zoom hacia el cluster
+                setMapCenter([cluster.lat, cluster.lng]);
+                setMapZoom(15);
+                // Expandir este cluster para mostrar eventos individuales
+                setExpandedClusterId(clusterId);
+                logger.info('Cluster expandido', { clusterId, lat: cluster.lat, lng: cluster.lng });
+            } catch (error) {
+                logger.error('Error en handleClusterClick', error);
+            }
         }
     }, []);
     
@@ -301,13 +350,83 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     }, []);
 
     // Manejar click en evento individual
-    const handleEventClick = useCallback((event: any) => {
+    const handleEventClick = useCallback((event: any, e?: L.LeafletMouseEvent) => {
+        if (e) {
+            e.originalEvent.stopPropagation();
+        }
         setSelectedEvent(event);
         // Si el evento tiene un cluster asociado, mostrar los detalles del cluster
         if (event.cluster) {
             setSelectedCluster(event.cluster);
             setShowEventDetails(true);
+        } else {
+            // Si no tiene cluster pero tiene datos, crear un cluster temporal para mostrar detalles
+            setSelectedCluster({
+                id: `event-${event.id || Date.now()}`,
+                lat: event.lat,
+                lng: event.lng,
+                events: [event],
+                frequency: 1,
+                dominantSeverity: event.severity || 'leve'
+            });
+            setShowEventDetails(true);
         }
+        logger.info('Evento clickeado', { eventId: event.id, lat: event.lat, lng: event.lng });
+    }, []);
+
+    // Manejar pantalla completa
+    const handleFullscreen = useCallback(() => {
+        if (!mapContainerRef.current) return;
+
+        if (!document.fullscreenElement) {
+            mapContainerRef.current.requestFullscreen().then(() => {
+                setIsFullscreen(true);
+                // Redimensionar mapa después de entrar en pantalla completa
+                setTimeout(() => {
+                    if (mapRef.current) {
+                        mapRef.current.invalidateSize();
+                    }
+                }, 100);
+            }).catch((err) => {
+                logger.error('Error entrando en pantalla completa:', err);
+            });
+        } else {
+            document.exitFullscreen().then(() => {
+                setIsFullscreen(false);
+                // Redimensionar mapa después de salir de pantalla completa
+                setTimeout(() => {
+                    if (mapRef.current) {
+                        mapRef.current.invalidateSize();
+                    }
+                }, 100);
+            }).catch((err) => {
+                logger.error('Error saliendo de pantalla completa:', err);
+            });
+        }
+    }, []);
+
+    // Manejar reset de vista
+    const handleResetView = useCallback(() => {
+        setMapCenter(initialCenter);
+        setMapZoom(initialZoom);
+        setExpandedClusterId(null);
+    }, [initialCenter, initialZoom]);
+
+    // Detectar cambios en fullscreen
+    useEffect(() => {
+        const handleFullscreenChange = () => {
+            setIsFullscreen(!!document.fullscreenElement);
+            if (mapRef.current) {
+                setTimeout(() => {
+                    mapRef.current?.invalidateSize();
+                }, 100);
+            }
+        };
+
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        return () => {
+            document.removeEventListener('fullscreenchange', handleFullscreenChange);
+        };
     }, []);
 
     // Manejar click en categoría de incidencias
@@ -339,6 +458,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     // Exportar reporte detallado a PDF
     const handleExportPDF = useCallback(async () => {
         try {
+            
             const totalEvents = ranking.reduce((sum, spot) => sum + (spot.totalEvents || 0), 0);
             const graveSpots = ranking.filter(spot => spot.grave > 0).length;
 
@@ -369,7 +489,12 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 }
             ];
 
-            const blackSpotsDetails = ranking.slice(0, 15).map(spot => ({
+            // Incluir todos los puntos negros si se solicita, sino top 50
+            const spotsToInclude = exportOptions?.includeAllEvents 
+                ? ranking 
+                : ranking.slice(0, 50);
+            
+            const blackSpotsDetails = spotsToInclude.map(spot => ({
                 rank: spot.rank,
                 location: spot.location || `${spot.lat?.toFixed(4)}, ${spot.lng?.toFixed(4)}`,
                 totalEvents: spot.totalEvents,
@@ -381,6 +506,83 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 coordinates: { lat: spot.lat, lng: spot.lng }
             }));
 
+            // Tablas detalladas
+            const tables: EnhancedTableData[] = [];
+            
+            // Tabla de ranking de puntos negros
+            if (spotsToInclude.length > 0) {
+                const rankingRows = spotsToInclude.map(spot => [
+                    spot.rank?.toString() || '-',
+                    spot.location || `${spot.lat?.toFixed(4)}, ${spot.lng?.toFixed(4)}`,
+                    spot.totalEvents?.toString() || '0',
+                    (spot.grave || 0).toString(),
+                    (spot.moderada || 0).toString(),
+                    (spot.leve || 0).toString(),
+                    spot.dominantSeverity || 'leve'
+                ]);
+                
+                tables.push({
+                    title: `Ranking de Puntos Negros${exportOptions?.includeAllEvents ? ` (${spotsToInclude.length} zonas)` : ` (Top ${spotsToInclude.length})`}`,
+                    subtitle: 'Zonas críticas ordenadas por frecuencia de eventos',
+                    headers: ['Rank', 'Ubicación', 'Total Eventos', 'Graves', 'Moderadas', 'Leves', 'Severidad Dominante'],
+                    rows: rankingRows,
+                    columnWidths: [8, 35, 12, 12, 12, 12, 9]
+                });
+            }
+
+            // Capturar gráficas si se solicitan
+            const charts: any[] = [];
+            if (exportOptions?.includeCharts && captureElementEnhanced) {
+                try {
+                    // Capturar gráfica de distribución por severidad
+                    const severityChartImage = await captureElementEnhanced('blackspots-severity-chart-canvas', 2);
+                    if (severityChartImage) {
+                        charts.push({
+                            type: 'bar',
+                            title: 'Distribución por Severidad',
+                            subtitle: 'Número de zonas críticas según severidad dominante',
+                            image: severityChartImage
+                        });
+                    }
+
+                    // Capturar gráfica de top 10 puntos negros
+                    const rankingChartImage = await captureElementEnhanced('blackspots-ranking-chart-canvas', 2);
+                    if (rankingChartImage) {
+                        charts.push({
+                            type: 'bar',
+                            title: 'Top 10 Puntos Negros',
+                            subtitle: 'Zonas con mayor frecuencia de eventos',
+                            image: rankingChartImage
+                        });
+                    }
+                } catch (error) {
+                    logger.warn('Error capturando gráficas para PDF de puntos negros', { error });
+                }
+            }
+
+            // Capturar mapa si se solicita
+            let mapImage: string | null = null;
+            if (exportOptions?.includeMaps) {
+                try {
+                    const mapElement = document.querySelector('.leaflet-container');
+                    if (mapElement) {
+                        const html2canvas = (await import('html2canvas')).default;
+                        await new Promise(resolve => setTimeout(resolve, 2000)); // Esperar renderizado completo
+                        const canvas = await html2canvas(mapElement as HTMLElement, {
+                            scale: 2,
+                            useCORS: true,
+                            allowTaint: true,
+                            backgroundColor: '#ffffff',
+                            logging: false
+                        });
+                        mapImage = canvas.toDataURL('image/png');
+                        logger.info('Mapa de puntos negros capturado exitosamente');
+                    }
+                } catch (error) {
+                    logger.warn('Error capturando mapa para PDF de puntos negros', { error });
+                }
+            }
+
             const exportData: EnhancedTabExportData = {
                 tabName: 'Puntos Negros - Zonas Críticas',
                 tabIndex: 1,
@@ -388,6 +590,17 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 description: 'Identificación y análisis de zonas con alta concentración de eventos de inestabilidad. Estos puntos negros representan áreas de riesgo que requieren atención especial para prevención de accidentes.',
                 kpis,
                 blackSpots: blackSpotsDetails,
+                tables,
+                charts,
+                mapData: mapImage ? {
+                    type: 'hotspots' as const,
+                    center: ranking.length > 0 && ranking[0].lat && ranking[0].lng 
+                        ? [ranking[0].lat, ranking[0].lng] as [number, number]
+                        : [40.5149, -3.7578] as [number, number],
+                    zoom: 12,
+                    points: totalEvents,
+                    image: mapImage
+                } : undefined,
                 sections: [
                     {
                         title: 'Metodologia de Deteccion',
@@ -417,7 +630,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             logger.error('Error exportando PDF de puntos negros', { error });
             alert('Error al exportar PDF. Por favor, inténtelo de nuevo.');
         }
-    }, [ranking, exportEnhancedTabToPDF]);
+    }, [ranking, exportEnhancedTabToPDF, exportOptions, captureElementEnhanced]);
 
     useEffect(() => {
         const exportHandler = async () => {
@@ -437,8 +650,9 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
     // Estadísticas
     const stats = useMemo(() => {
+        // Usar apiTotals si está disponible, sino calcular desde ranking (más completo que clusters)
         const totalClusters = apiTotals?.totalClusters ?? clusters.length;
-        const totalEvents = apiTotals?.totalEvents ?? clusters.reduce((sum, c) => sum + c.frequency, 0);
+        const totalEvents = apiTotals?.totalEvents ?? ranking.reduce((sum, spot) => sum + (spot.totalEvents || 0), 0) ?? clusters.reduce((sum, c) => sum + c.frequency, 0);
         const graveCount = clusters.filter(c => c.dominantSeverity === 'grave').length;
         const moderadaCount = clusters.filter(c => c.dominantSeverity === 'moderada').length;
         const leveCount = clusters.filter(c => c.dominantSeverity === 'leve').length;
@@ -450,7 +664,260 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             moderadaCount,
             leveCount
         };
-    }, [clusters, apiTotals]);
+    }, [clusters, apiTotals, ranking]);
+
+    // Obtener color según severidad (memoizado)
+    const getSeverityColor = useCallback((severity: string): string => {
+        switch (severity) {
+            case 'grave':
+                return '#EF4444'; // Rojo
+            case 'moderada':
+                return '#F97316'; // Naranja
+            case 'leve':
+                return '#F59E0B'; // Amarillo
+            default:
+                return '#9CA3AF'; // Gris
+        }
+    }, []);
+
+    // Calcular marcadores para el mapa (igual que velocidad)
+    const mapMarkers = useMemo(() => {
+        const filteredClusters = clusters.filter(cluster => cluster.lat && cluster.lng);
+        
+        if (filteredClusters.length > 0 && filteredClusters[0].events) {
+            const firstClusterEvents = Array.isArray(filteredClusters[0].events) 
+                ? filteredClusters[0].events 
+                : (typeof filteredClusters[0].events === 'string' 
+                    ? JSON.parse(filteredClusters[0].events) 
+                    : []);
+            console.log('🔵 Primer cluster tiene', firstClusterEvents.length, 'eventos', {
+                firstEvent: firstClusterEvents[0],
+                hasLatLng: firstClusterEvents[0]?.lat && (firstClusterEvents[0]?.lng || firstClusterEvents[0]?.lon)
+            });
+        }
+        
+        const allMarkers = filteredClusters.flatMap((cluster, clusterIndex) => {
+            // Parsear eventos si vienen como string JSON
+            let clusterEvents: any[] = [];
+            if (cluster.events) {
+                if (typeof cluster.events === 'string') {
+                    try {
+                        clusterEvents = JSON.parse(cluster.events);
+                    } catch (e) {
+                        clusterEvents = [];
+                    }
+                } else if (Array.isArray(cluster.events)) {
+                    clusterEvents = cluster.events;
+                }
+            }
+            
+            // Si no hay eventos individuales, crear un marcador para el cluster
+            if (clusterEvents.length === 0) {
+                return [(
+                    <CircleMarker
+                        key={`cluster-${cluster.id || clusterIndex}`}
+                        center={[cluster.lat, cluster.lng]}
+                        radius={Math.max(8, Math.min(cluster.frequency * 2, 30))}
+                        pathOptions={{
+                            color: getSeverityColor(cluster.dominantSeverity),
+                            fillColor: getSeverityColor(cluster.dominantSeverity),
+                            fillOpacity: 0.7,
+                            weight: 2
+                        }}
+                        eventHandlers={{
+                            click: (e) => {
+                                handleClusterClick(cluster);
+                            }
+                        }}
+                    >
+                        <Popup maxWidth={400} className="custom-popup" autoPan={true}>
+                            <ClusterPopup
+                                cluster={cluster}
+                                onShowDetails={handleShowEventDetails}
+                            />
+                        </Popup>
+                        <LeafletTooltip>
+                            {cluster.location} - {cluster.frequency} eventos
+                        </LeafletTooltip>
+                    </CircleMarker>
+                )];
+            }
+            
+            // Crear un marcador para cada evento individual (igual que velocidad)
+            return clusterEvents
+                .filter((event: any) => event.lat && (event.lng || event.lon))
+                .map((event: any, eventIndex: number) => {
+                    const eventLng = event.lng || event.lon || cluster.lng;
+                    const eventLat = event.lat || cluster.lat;
+                    return (
+                        <CircleMarker
+                            key={`event-${clusterIndex}-${eventIndex}-${event.id || eventIndex}`}
+                            center={[eventLat, eventLng]}
+                            radius={8}
+                            pathOptions={{
+                                color: getSeverityColor(event.severity || cluster.dominantSeverity),
+                                fillColor: getSeverityColor(event.severity || cluster.dominantSeverity),
+                                fillOpacity: 0.7,
+                                weight: 2
+                            }}
+                            eventHandlers={{
+                                click: (e) => {
+                                    const marker = e.target as any;
+                                    if (marker && typeof marker.openPopup === 'function') {
+                                        marker.openPopup();
+                                    }
+                                    handleEventClick({ ...event, cluster }, e);
+                                }
+                            }}
+                        >
+                            <Popup maxWidth={300} autoPan={true}>
+                                <div style={{ padding: '8px' }}>
+                                    <div style={{ fontWeight: 'bold', marginBottom: '8px' }}>
+                                        Evento Individual
+                                    </div>
+                                    <div style={{ fontSize: '12px', marginBottom: '4px' }}>
+                                        <strong>Severidad:</strong> {event.severity || cluster.dominantSeverity}
+                                    </div>
+                                    {event.timestamp && (
+                                        <div style={{ fontSize: '12px', marginBottom: '4px' }}>
+                                            <strong>Fecha:</strong> {new Date(event.timestamp).toLocaleString('es-ES')}
+                                        </div>
+                                    )}
+                                    {event.vehicleName && (
+                                        <div style={{ fontSize: '12px', marginBottom: '4px' }}>
+                                            <strong>Vehículo:</strong> {event.vehicleName}
+                                        </div>
+                                    )}
+                                    <button
+                                        onClick={() => {
+                                            handleShowEventDetails(cluster);
+                                        }}
+                                        style={{
+                                            marginTop: '8px',
+                                            padding: '6px 12px',
+                                            background: '#3b82f6',
+                                            color: 'white',
+                                            border: 'none',
+                                            borderRadius: '4px',
+                                            cursor: 'pointer',
+                                            fontSize: '12px',
+                                            width: '100%'
+                                        }}
+                                    >
+                                        Ver todos los eventos del cluster
+                                    </button>
+                                </div>
+                            </Popup>
+                            <LeafletTooltip>
+                                {event.vehicleName || 'Evento'} - {event.severity || cluster.dominantSeverity}
+                            </LeafletTooltip>
+                        </CircleMarker>
+                    );
+                });
+        });
+        
+        return allMarkers;
+    }, [clusters, getSeverityColor, handleClusterClick, handleShowEventDetails, handleEventClick]);
+
+    // Datos para gráficas
+    const severityChartData = useMemo(() => ({
+        labels: ['Graves', 'Moderadas', 'Leves'],
+        datasets: [{
+            label: 'Número de Zonas',
+            data: [
+                stats.graveCount,
+                stats.moderadaCount,
+                stats.leveCount
+            ],
+            backgroundColor: [
+                `${theme.palette.error.main}CC`,
+                `${theme.palette.warning.main}CC`,
+                `${theme.palette.success.main}CC`
+            ],
+            borderColor: [
+                theme.palette.error.main,
+                theme.palette.warning.main,
+                theme.palette.success.main
+            ],
+            borderWidth: 2
+        }]
+    }), [stats, theme]);
+
+    const severityChartOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true,
+                title: {
+                    display: true,
+                    text: 'Número de Zonas'
+                }
+            }
+        },
+        plugins: {
+            legend: {
+                display: false
+            },
+            tooltip: {
+                callbacks: {
+                    label: function (context: any) {
+                        return `Zonas: ${context.parsed.y}`;
+                    }
+                }
+            }
+        }
+    };
+
+    const rankingChartData = useMemo(() => {
+        const top10 = ranking.slice(0, 10);
+        return {
+            labels: top10.map((spot, idx) => `#${spot.rank || idx + 1}`),
+            datasets: [{
+                label: 'Eventos',
+                data: top10.map(spot => spot.totalEvents || 0),
+                backgroundColor: top10.map(spot => {
+                    if (spot.dominantSeverity === 'grave') return `${theme.palette.error.main}CC`;
+                    if (spot.dominantSeverity === 'moderada') return `${theme.palette.warning.main}CC`;
+                    return `${theme.palette.success.main}CC`;
+                }),
+                borderColor: top10.map(spot => {
+                    if (spot.dominantSeverity === 'grave') return theme.palette.error.main;
+                    if (spot.dominantSeverity === 'moderada') return theme.palette.warning.main;
+                    return theme.palette.success.main;
+                }),
+                borderWidth: 2
+            }]
+        };
+    }, [ranking, theme]);
+
+    const rankingChartOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true,
+                title: {
+                    display: true,
+                    text: 'Número de Eventos'
+                }
+            }
+        },
+        plugins: {
+            legend: {
+                display: false
+            },
+            tooltip: {
+                callbacks: {
+                    label: function (context: any) {
+                        const idx = context.dataIndex;
+                        const spot = ranking[idx];
+                        return `Eventos: ${context.parsed.y} (${spot?.location || 'N/A'})`;
+                    }
+                }
+            }
+        }
+    };
 
     if (loading) {
         return (
@@ -471,65 +938,39 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         );
     }
 
-    // ✅ Mensaje si no hay datos
-    if (!loading && clusters.length === 0) {
-        return (
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
-                <div className="flex items-center gap-3 text-blue-700">
-                    <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <div>
-                        <h3 className="font-semibold text-lg">No hay suficientes datos de puntos negros</h3>
-                        <p className="text-sm mt-1">
-                            No se encontraron clusters de eventos de estabilidad con los filtros actuales.
-                            Pruebe a:
-                        </p>
-                        <ul className="text-sm mt-2 ml-4 list-disc">
-                            <li>Reducir la frecuencia mínima (actualmente: {minFrequency})</li>
-                            <li>Cambiar el filtro de severidad a "Todos"</li>
-                            <li>Ampliar el rango de fechas</li>
-                            <li>Subir más archivos de sesiones</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
     return (
-        <div className="space-y-6 p-6">
-            {/* Filtros */}
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-                <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2">
-                        <FunnelIcon className="h-5 w-5 text-slate-600" />
-                        <h3 className="text-lg font-semibold text-slate-800">Filtros de Análisis</h3>
+        <div className="space-y-2 p-4">
+            {/* Filtros - Compactos */}
+            <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-2">
+                <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-1">
+                        <FunnelIcon className="h-4 w-4 text-slate-600" />
+                        <h3 className="text-sm font-semibold text-slate-800">Filtros</h3>
                     </div>
                     <button
                         onClick={handleExportPDF}
                         disabled={isExporting || ranking.length === 0}
-                        className="flex items-center gap-2 px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors text-sm font-medium"
+                        className="flex items-center gap-1 px-2 py-1 bg-orange-600 text-white rounded disabled:bg-slate-300 disabled:cursor-not-allowed text-xs font-medium"
                     >
-                        <DocumentArrowDownIcon className="h-5 w-5" />
-                        {isExporting ? 'Generando...' : 'Exportar Reporte Detallado'}
+                        <DocumentArrowDownIcon className="h-3 w-3" />
+                        {isExporting ? 'Generando...' : 'Exportar PDF'}
                     </button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
                     {/* Filtro de severidad */}
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
                             Gravedad
                         </label>
-                        <div className="flex gap-2">
+                        <div className="flex gap-1">
                             {(['all', 'grave', 'moderada', 'leve'] as const).map((filter) => (
                                 <button
                                     key={filter}
                                     onClick={() => setSeverityFilter(filter)}
-                                    className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors flex-1 ${severityFilter === filter
+                                    className={`px-2 py-0.5 rounded text-xs font-medium transition-colors flex-1 ${severityFilter === filter
                                         ? 'bg-blue-500 text-white'
-                                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                        : 'bg-slate-100 text-slate-600'
                                         }`}
                                 >
                                     {filter === 'all' ? 'Todos' : filter.charAt(0).toUpperCase() + filter.slice(1)}
@@ -540,17 +981,17 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
                     {/* Filtro de rotativo */}
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
                             Rotativo
                         </label>
-                        <div className="flex gap-2">
+                        <div className="flex gap-1">
                             {(['all', 'on', 'off'] as const).map((filter) => (
                                 <button
                                     key={filter}
                                     onClick={() => setRotativoFilter(filter)}
-                                    className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors flex-1 ${rotativoFilter === filter
+                                    className={`px-2 py-0.5 rounded text-xs font-medium transition-colors flex-1 ${rotativoFilter === filter
                                         ? 'bg-blue-500 text-white'
-                                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                        : 'bg-slate-100 text-slate-600'
                                         }`}
                                 >
                                     {filter === 'all' ? 'Todos' : filter === 'on' ? 'ON' : 'OFF'}
@@ -561,8 +1002,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
                     {/* Frecuencia mínima */}
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-2">
-                            Frecuencia Mínima: {minFrequency}
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                            Frec. Mín: {minFrequency}
                         </label>
                         <input
                             type="range"
@@ -570,14 +1011,14 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                             max="20"
                             value={minFrequency}
                             onChange={(e) => setMinFrequency(parseInt(e.target.value))}
-                            className="w-full"
+                            className="w-full h-1"
                         />
                     </div>
 
                     {/* Radio de cluster */}
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-2">
-                            Radio Cluster: {clusterRadius}m
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                            Radio: {clusterRadius}m
                         </label>
                         <input
                             type="range"
@@ -586,98 +1027,149 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                             step="5"
                             value={clusterRadius}
                             onChange={(e) => setClusterRadius(parseInt(e.target.value))}
-                            className="w-full"
+                            className="w-full h-1"
                         />
                     </div>
 
                     {/* Modo eventos individuales */}
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-2">
-                            Modo de visualización
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                            Modo
                         </label>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1">
                             <button
                                 onClick={() => setIndividualMode(false)}
-                                className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors ${!individualMode ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                                className={`px-2 py-0.5 rounded text-xs font-medium flex-1 ${!individualMode ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-600'}`}
                             >
-                                Agrupar (clusters)
+                                Clusters
                             </button>
                             <button
                                 onClick={() => setIndividualMode(true)}
-                                className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors ${individualMode ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                                className={`px-2 py-0.5 rounded text-xs font-medium flex-1 ${individualMode ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-600'}`}
                             >
-                                Eventos individuales
+                                Individuales
                             </button>
                         </div>
                     </div>
                 </div>
             </div>
 
-            {/* Estadísticas */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-                    <div className="text-sm font-medium text-slate-700 mb-1">Total Clusters</div>
-                    <div className="text-2xl font-bold text-slate-800">{stats.totalClusters}</div>
+            {/* Mensaje si no hay datos - Compacto */}
+            {!loading && clusters.length === 0 && (
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-2">
+                    <div className="flex items-center gap-2 text-blue-700">
+                        <svg className="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <p className="text-xs">
+                            No se encontraron clusters. Elige un vehículo y un rango de fechas para ver datos.
+                        </p>
+                    </div>
+                </div>
+            )}
+
+            {/* GRÁFICAS - Solo se muestran si hay datos */}
+            {ranking.length > 0 && (
+                <Grid container spacing={2} sx={{ mt: 2 }}>
+                    {/* Gráfica de distribución por severidad */}
+                    <Grid item xs={12} md={6}>
+                        <Card sx={{ height: 400, minHeight: 400 }}>
+                            <CardContent>
+                                <Typography variant="h6" gutterBottom className="text-slate-700 font-semibold">
+                                    Distribución por Severidad
+                                </Typography>
+                                <Box sx={{ height: 340 }}>
+                                    <div id="blackspots-severity-chart-canvas">
+                                        <Bar data={severityChartData} options={severityChartOptions} />
+                                    </div>
+                                </Box>
+                            </CardContent>
+                        </Card>
+                    </Grid>
+
+                    {/* Gráfica de top 10 puntos negros */}
+                    <Grid item xs={12} md={6}>
+                        <Card sx={{ height: 400, minHeight: 400 }}>
+                            <CardContent>
+                                <Typography variant="h6" gutterBottom className="text-slate-700 font-semibold">
+                                    Top 10 Puntos Negros
+                                </Typography>
+                                <Box sx={{ height: 340 }}>
+                                    <div id="blackspots-ranking-chart-canvas">
+                                        <Bar data={rankingChartData} options={rankingChartOptions} />
+                                    </div>
+                                </Box>
+                            </CardContent>
+                        </Card>
+                    </Grid>
+                </Grid>
+            )}
+
+            {/* Estadísticas - Compactas */}
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+                <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-2">
+                    <div className="text-xs font-medium text-slate-700 mb-0.5">Total Clusters</div>
+                    <div className="text-lg font-bold text-slate-800">{stats.totalClusters}</div>
                 </div>
 
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-                    <div className="text-sm font-medium text-slate-700 mb-1">Total Eventos</div>
-                    <div className="text-2xl font-bold text-slate-800">{stats.totalEvents}</div>
+                <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-2">
+                    <div className="text-xs font-medium text-slate-700 mb-0.5">Total Eventos</div>
+                    <div className="text-lg font-bold text-slate-800">{stats.totalEvents}</div>
                 </div>
 
                 <div
-                    className="bg-red-50 rounded-xl shadow-sm border border-red-200 p-4 cursor-pointer hover:bg-red-100 hover:shadow-md transition-all"
+                    className="bg-red-50 rounded-lg shadow-sm border border-red-200 p-2 cursor-pointer hover:bg-red-100 hover:shadow-md transition-all"
                     onClick={() => stats.graveCount > 0 && handleCategoryClick('grave')}
                 >
-                    <div className="flex items-center justify-between mb-1">
-                        <div className="text-sm font-medium text-red-700">Graves</div>
+                    <div className="flex items-center justify-between mb-0.5">
+                        <div className="text-xs font-medium text-red-700">Graves</div>
                         {stats.graveCount > 0 && (
-                            <div className="text-xs text-red-600">👁️ Ver detalles</div>
+                            <div className="text-xs text-red-600">👁️</div>
                         )}
                     </div>
-                    <div className="text-2xl font-bold text-red-600">{stats.graveCount}</div>
+                    <div className="text-lg font-bold text-red-600">{stats.graveCount}</div>
                 </div>
 
                 <div
-                    className="bg-orange-50 rounded-xl shadow-sm border border-orange-200 p-4 cursor-pointer hover:bg-orange-100 hover:shadow-md transition-all"
+                    className="bg-orange-50 rounded-lg shadow-sm border border-orange-200 p-2 cursor-pointer hover:bg-orange-100 hover:shadow-md transition-all"
                     onClick={() => stats.moderadaCount > 0 && handleCategoryClick('moderada')}
                 >
-                    <div className="flex items-center justify-between mb-1">
-                        <div className="text-sm font-medium text-orange-700">Moderadas</div>
+                    <div className="flex items-center justify-between mb-0.5">
+                        <div className="text-xs font-medium text-orange-700">Moderadas</div>
                         {stats.moderadaCount > 0 && (
-                            <div className="text-xs text-orange-600">👁️ Ver detalles</div>
+                            <div className="text-xs text-orange-600">👁️</div>
                         )}
                     </div>
-                    <div className="text-2xl font-bold text-orange-600">{stats.moderadaCount}</div>
+                    <div className="text-lg font-bold text-orange-600">{stats.moderadaCount}</div>
                 </div>
 
                 <div
-                    className="bg-yellow-50 rounded-xl shadow-sm border border-yellow-200 p-4 cursor-pointer hover:bg-yellow-100 hover:shadow-md transition-all"
+                    className="bg-yellow-50 rounded-lg shadow-sm border border-yellow-200 p-2 cursor-pointer hover:bg-yellow-100 hover:shadow-md transition-all"
                     onClick={() => stats.leveCount > 0 && handleCategoryClick('leve')}
                 >
-                    <div className="flex items-center justify-between mb-1">
-                        <div className="text-sm font-medium text-yellow-700">Leves</div>
+                    <div className="flex items-center justify-between mb-0.5">
+                        <div className="text-xs font-medium text-yellow-700">Leves</div>
                         {stats.leveCount > 0 && (
-                            <div className="text-xs text-yellow-600">👁️ Ver detalles</div>
+                            <div className="text-xs text-yellow-600">👁️</div>
                         )}
                     </div>
-                    <div className="text-2xl font-bold text-yellow-600">{stats.leveCount}</div>
+                    <div className="text-lg font-bold text-yellow-600">{stats.leveCount}</div>
                 </div>
             </div>
 
             {/* Grid de mapa y ranking */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
                 {/* Mapa de calor con clustering */}
                 <div className="lg:col-span-2">
-                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                        <div className="flex items-center gap-2 mb-4">
-                            <MapIcon className="h-5 w-5 text-slate-600" />
-                            <h3 className="text-lg font-semibold text-slate-800">
+                    <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-3">
+                        <div className="flex items-center gap-2 mb-2">
+                            <MapIcon className="h-4 w-4 text-slate-600" />
+                            <h3 className="text-sm font-semibold text-slate-800">
                                 Mapa de Calor - Puntos Negros
                             </h3>
                         </div>
 
-                        <div className="mb-4 flex gap-4 text-sm">
+                        <div className="mb-2 flex gap-3 text-xs">
                             <div className="flex items-center gap-2">
                                 <div className="w-3 h-3 bg-red-500 rounded-full"></div>
                                 <span>Graves</span>
@@ -692,12 +1184,17 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                             </div>
                         </div>
 
-                        <div className="h-[600px] rounded-xl border border-slate-300 overflow-hidden">
+                        <div 
+                            ref={mapContainerRef}
+                            className={`${isFullscreen ? 'fixed inset-0 z-[9999]' : 'h-[500px]'} rounded-lg border border-slate-300 overflow-hidden`}
+                            style={isFullscreen ? { height: '100vh', width: '100vw' } : {}}
+                        >
                             <MapContainer
                                 center={mapCenter}
                                 zoom={mapZoom}
                                 className="h-full w-full"
                                 style={{ height: '100%', width: '100%' }}
+                                zoomControl={false}
                                 ref={mapRef}
                             >
                                 <TileLayer
@@ -706,129 +1203,21 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 />
 
                                 <MapUpdater center={mapCenter} zoom={mapZoom} />
+                                <MapControls 
+                                    onFullscreen={handleFullscreen}
+                                    isFullscreen={isFullscreen}
+                                    onResetView={handleResetView}
+                                />
 
-                                {/* Clusters con MarkerClusterGroup */}
+                                {/* Eventos individuales con MarkerClusterGroup - Igual que velocidad */}
                                 <MarkerClusterGroup
                                     chunkedLoading
-                                    zoomToBoundsOnClick={true}
+                                    zoomToBoundsOnClick={false}
                                     spiderfyOnMaxZoom={true}
                                     maxClusterRadius={80}
                                 >
-                                    {clusters.filter(cluster => cluster.lat && cluster.lng).map((cluster, index) => (
-                                        <CircleMarker
-                                            key={`cluster-${cluster.id || index}`}
-                                            center={[cluster.lat, cluster.lng]}
-                                            radius={Math.max(8, Math.min(cluster.frequency * 2, 30))}
-                                            pathOptions={{
-                                                color: getSeverityColor(cluster.dominantSeverity),
-                                                fillColor: getSeverityColor(cluster.dominantSeverity),
-                                                fillOpacity: 0.7,
-                                                weight: 2
-                                            }}
-                                            eventHandlers={{
-                                                click: () => handleClusterClick(cluster)
-                                            }}
-                                        >
-                                            <Popup 
-                                                maxWidth={400} 
-                                                className="custom-popup"
-                                                eventHandlers={{
-                                                    add: () => handleClusterPopupOpen(cluster)
-                                                }}
-                                            >
-                                                <ClusterPopup
-                                                    cluster={cluster}
-                                                    onShowDetails={handleShowEventDetails}
-                                                />
-                                            </Popup>
-                                            <LeafletTooltip>
-                                                {cluster.location} - {cluster.frequency} eventos
-                                            </LeafletTooltip>
-                                        </CircleMarker>
-                                    ))}
+                                    {mapMarkers}
                                 </MarkerClusterGroup>
-                                
-                                {/* Eventos individuales fuera del cluster (solo cuando se expande) */}
-                                {expandedClusterId && clusters
-                                    .filter(cluster => {
-                                        const clusterId = cluster.id || `cluster-${cluster.lat}-${cluster.lng}`;
-                                        return clusterId === expandedClusterId && cluster.lat && cluster.lng;
-                                    })
-                                    .map((cluster, clusterIndex) => {
-                                        // Parsear eventos si vienen como string JSON
-                                        let clusterEvents: any[] = [];
-                                        if (cluster.events) {
-                                            if (typeof cluster.events === 'string') {
-                                                try {
-                                                    clusterEvents = JSON.parse(cluster.events);
-                                                } catch (e) {
-                                                    clusterEvents = [];
-                                                }
-                                            } else if (Array.isArray(cluster.events)) {
-                                                clusterEvents = cluster.events;
-                                            }
-                                        }
-                                        
-                                        return clusterEvents
-                                            .filter((event: any) => event.lat && event.lng)
-                                            .map((event: any, eventIndex: number) => (
-                                                <CircleMarker
-                                                    key={`expanded-event-${clusterIndex}-${eventIndex}`}
-                                                    center={[event.lat, event.lng]}
-                                                    radius={6}
-                                                    pathOptions={{
-                                                        color: getSeverityColor(event.severity || cluster.dominantSeverity),
-                                                        fillColor: getSeverityColor(event.severity || cluster.dominantSeverity),
-                                                        fillOpacity: 0.8,
-                                                        weight: 2
-                                                    }}
-                                                    eventHandlers={{
-                                                        click: () => {
-                                                            handleEventClick({ ...event, cluster });
-                                                        }
-                                                    }}
-                                                >
-                                                    <Popup maxWidth={300}>
-                                                        <div style={{ padding: '8px' }}>
-                                                            <div style={{ fontWeight: 'bold', marginBottom: '8px' }}>
-                                                                Evento Individual
-                                                            </div>
-                                                            <div style={{ fontSize: '12px', marginBottom: '4px' }}>
-                                                                <strong>Severidad:</strong> {event.severity || cluster.dominantSeverity}
-                                                            </div>
-                                                            {event.timestamp && (
-                                                                <div style={{ fontSize: '12px', marginBottom: '4px' }}>
-                                                                    <strong>Fecha:</strong> {new Date(event.timestamp).toLocaleString('es-ES')}
-                                                                </div>
-                                                            )}
-                                                            {event.vehicleName && (
-                                                                <div style={{ fontSize: '12px', marginBottom: '4px' }}>
-                                                                    <strong>Vehículo:</strong> {event.vehicleName}
-                                                                </div>
-                                                            )}
-                                                            <button
-                                                                onClick={() => handleShowEventDetails(cluster)}
-                                                                style={{
-                                                                    marginTop: '8px',
-                                                                    padding: '6px 12px',
-                                                                    background: '#3b82f6',
-                                                                    color: 'white',
-                                                                    border: 'none',
-                                                                    borderRadius: '4px',
-                                                                    cursor: 'pointer',
-                                                                    fontSize: '12px'
-                                                                }}
-                                                            >
-                                                                Ver todos los eventos del cluster
-                                                            </button>
-                                                        </div>
-                                                    </Popup>
-                                                    <LeafletTooltip>
-                                                        {event.vehicleName || 'Evento'} - {event.severity || cluster.dominantSeverity}
-                                                    </LeafletTooltip>
-                                                </CircleMarker>
-                                            ));
-                                    })}
                             </MapContainer>
                         </div>
                     </div>
@@ -836,13 +1225,19 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
                 {/* Ranking de zonas críticas */}
                 <div className="lg:col-span-1">
-                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                        <h3 className="text-lg font-semibold text-slate-800 mb-4">
+                    <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-3">
+                        <h3 className="text-sm font-semibold text-slate-800 mb-2">
                             🏆 Ranking de Zonas Críticas
                         </h3>
 
                         <div className="space-y-3">
-                            {ranking.map((zone, idx) => (
+                            {ranking.length === 0 ? (
+                                <div className="text-center py-8 text-slate-500">
+                                    <p>No hay zonas críticas para mostrar</p>
+                                    <p className="text-sm mt-2">Ajusta los filtros para ver más resultados</p>
+                                </div>
+                            ) : (
+                                ranking.map((zone, idx) => (
                                 <div
                                     key={`zone-${zone.rank || idx}`}
                                     className="border border-slate-200 rounded-lg p-4 cursor-pointer hover:bg-slate-50 hover:shadow-md transition-all"
@@ -887,7 +1282,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                         </div>
                                     </div>
                                 </div>
-                            ))}
+                            ))
+                            )}
                         </div>
                     </div>
                 </div>

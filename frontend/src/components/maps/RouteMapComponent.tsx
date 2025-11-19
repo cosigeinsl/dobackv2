@@ -1,7 +1,7 @@
 import { Box } from '@mui/material';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useMemo } from 'react';
 import { logger } from '../../utils/logger';
 
 // Extender la interfaz Window para incluir propiedades globales
@@ -287,6 +287,16 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
     const mapContainerRef = useRef<HTMLDivElement | null>(null);
     const isInitializingRef = useRef<boolean>(false);
     const initTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const lastRouteHashRef = useRef<string>('');
+
+    // Crear un hash de los datos para detectar cambios reales
+    const routeHash = useMemo(() => {
+        if (!route || route.length === 0) return '';
+        // Usar longitud + primer punto + último punto como hash
+        const first = route[0];
+        const last = route[route.length - 1];
+        return `${route.length}-${first?.lat}-${first?.lng}-${last?.lat}-${last?.lng}-${events?.length || 0}`;
+    }, [route, events]);
 
     // Log de debugging
     logger.info('RouteMapComponent renderizado', {
@@ -294,7 +304,8 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
         zoom,
         routeLength: route?.length,
         eventsLength: events?.length,
-        vehicleName
+        vehicleName,
+        routeHash
     });
 
     useEffect(() => {
@@ -302,26 +313,60 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
             hasRoute: !!route,
             routeLength: route?.length,
             hasMapContainer: !!mapContainerRef.current,
-            isInitializing: isInitializingRef.current
+            isInitializing: isInitializingRef.current,
+            routeHash,
+            lastRouteHash: lastRouteHashRef.current
         });
 
         // Solo inicializar si tenemos datos de ruta
         if (!route || route.length === 0) {
             logger.warn('RouteMapComponent: No hay datos de ruta, saltando inicialización');
+            // Limpiar mapa si había datos antes
+            if (mapRef.current) {
+                try {
+                    mapRef.current.remove();
+                } catch (e) {
+                    logger.warn('Error removing map:', e);
+                }
+                mapRef.current = null;
+            }
+            lastRouteHashRef.current = '';
             return;
         }
 
-        if (!mapContainerRef.current || isInitializingRef.current) {
-            logger.warn('RouteMapComponent: No se puede inicializar', {
-                hasContainer: !!mapContainerRef.current,
-                isInitializing: isInitializingRef.current
-            });
+        // Si el hash no cambió, no hacer nada (evitar re-inicializaciones innecesarias)
+        if (routeHash === lastRouteHashRef.current && mapRef.current) {
+            logger.info('RouteMapComponent: Datos no han cambiado, saltando re-inicialización');
+            return;
+        }
+
+        if (!mapContainerRef.current) {
+            logger.warn('RouteMapComponent: No hay contenedor del mapa');
+            return;
+        }
+
+        // Si está inicializando, esperar a que termine
+        if (isInitializingRef.current) {
+            logger.info('RouteMapComponent: Esperando a que termine la inicialización anterior');
+            // Cancelar timeout anterior y esperar un poco más
+            if (initTimeoutRef.current) {
+                clearTimeout(initTimeoutRef.current);
+            }
+            initTimeoutRef.current = setTimeout(() => {
+                // Reintentar después de un delay
+                if (routeHash !== lastRouteHashRef.current) {
+                    logger.info('RouteMapComponent: Reintentando después de esperar');
+                    // Forzar re-ejecución del efecto
+                    lastRouteHashRef.current = '';
+                }
+            }, 500);
             return;
         }
 
         logger.info('RouteMapComponent: Iniciando creación del mapa');
-        // Marcar como inicializando
+        // Marcar como inicializando y actualizar hash
         isInitializingRef.current = true;
+        lastRouteHashRef.current = routeHash;
 
         // Cancelar cualquier timeout pendiente
         if (initTimeoutRef.current) {
@@ -382,54 +427,58 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
 
                 logger.info('RouteMapComponent: Capa de tiles añadida al mapa');
 
-                // Identificar segmentos (trayectos) dentro de la ruta
-                const routeSegments = buildRouteSegments(route);
-
-                routeSegments.forEach((segment, index) => {
-                    const sequenceLabel = `${index + 1}`;
-                    const startIcon = createCustomIcon(index === 0 ? '#16a34a' : '#22c55e', 'start', sequenceLabel);
-                    const endIcon = createCustomIcon(index === routeSegments.length - 1 ? '#dc2626' : '#ef4444', 'end', sequenceLabel);
-
-                    const formattedStartTime = segment.startTime.toLocaleString('es-ES', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit'
-                    });
-                    const formattedEndTime = segment.endTime.toLocaleString('es-ES', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit'
-                    });
-
-                    const distanceText = formatDistance(segment.distanceMeters);
-                    const durationText = formatDuration(segment.durationMs);
-
-                    if (mapRef.current && segment.startPoint.lat && segment.startPoint.lng) {
-                        L.marker([segment.startPoint.lat, segment.startPoint.lng], { icon: startIcon })
+                // Marcar inicio y fin de la ruta completa (no de cada segmento)
+                if (route.length > 0) {
+                    const firstPoint = route[0];
+                    const lastPoint = route[route.length - 1];
+                    
+                    // Marcar inicio de la ruta (primer punto)
+                    if (firstPoint && firstPoint.lat && firstPoint.lng && mapRef.current) {
+                        const startTime = toDate(firstPoint.timestamp);
+                        const formattedStartTime = startTime 
+                            ? startTime.toLocaleString('es-ES', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                second: '2-digit'
+                            })
+                            : '--';
+                        
+                        const startIcon = createCustomIcon('#16a34a', 'start', '1');
+                        L.marker([firstPoint.lat, firstPoint.lng], { icon: startIcon })
                             .addTo(mapRef.current)
                             .bindPopup(`
                                 <div>
-                                    <h4>🟢 Inicio tramo ${index + 1}</h4>
-                                    <p><strong>Vehículo:</strong> ${vehicleName}</p>
+                                    <h4>🟢 Inicio del trayecto</h4>
+                                    <p><strong>Vehículo:</strong> ${vehicleName || 'N/A'}</p>
                                     <p><strong>Hora:</strong> ${formattedStartTime}</p>
-                                    <p><strong>Distancia tramo:</strong> ${distanceText}</p>
                                 </div>
                             `);
                     }
-
-                    if (mapRef.current && segment.endPoint.lat && segment.endPoint.lng) {
-                        L.marker([segment.endPoint.lat, segment.endPoint.lng], { icon: endIcon })
+                    
+                    // Marcar fin de la ruta (último punto)
+                    if (lastPoint && lastPoint.lat && lastPoint.lng && mapRef.current && 
+                        (lastPoint.lat !== firstPoint.lat || lastPoint.lng !== firstPoint.lng)) {
+                        const endTime = toDate(lastPoint.timestamp);
+                        const formattedEndTime = endTime 
+                            ? endTime.toLocaleString('es-ES', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                second: '2-digit'
+                            })
+                            : '--';
+                        
+                        const endIcon = createCustomIcon('#dc2626', 'end', '1');
+                        L.marker([lastPoint.lat, lastPoint.lng], { icon: endIcon })
                             .addTo(mapRef.current)
                             .bindPopup(`
                                 <div>
-                                    <h4>🔴 Fin tramo ${index + 1}</h4>
-                                    <p><strong>Vehículo:</strong> ${vehicleName}</p>
+                                    <h4>🔴 Fin del trayecto</h4>
+                                    <p><strong>Vehículo:</strong> ${vehicleName || 'N/A'}</p>
                                     <p><strong>Hora:</strong> ${formattedEndTime}</p>
-                                    <p><strong>Duración tramo:</strong> ${durationText}</p>
                                 </div>
                             `);
                     }
-                });
+                }
 
                 // Agregar línea de ruta coloreada por sesión
                 if (route.length > 1) {
@@ -855,7 +904,7 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
             // Resetear el flag de inicialización para permitir re-inicialización
             isInitializingRef.current = false;
         };
-    }, []); // Solo inicializar una vez, sin dependencias que causen re-renders
+    }, [routeHash, center, zoom, vehicleName]); // ✅ CORRECCIÓN: Usar hash en lugar de arrays para evitar re-renders innecesarios
 
     return (
         <Box

@@ -7,14 +7,16 @@ import {
 import {
     Alert,
     Box,
+    CircularProgress,
     Paper,
     Tab,
     Tabs,
     Typography
 } from '@mui/material';
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ErrorBoundary from '../components/ErrorBoundary';
+import { OptimizedLoadingSpinner } from '../components/ui/OptimizedLoadingSpinner';
 import { GeofenceAnalytics } from '../components/geofences/GeofenceAnalytics';
 import { GeofenceMapManager } from '../components/geofences/GeofenceMapManager';
 import { GeofenceRulesManager } from '../components/geofences/GeofenceRulesManager';
@@ -146,19 +148,25 @@ const UnifiedGeofences: React.FC = () => {
 
                     {/* Contenido de las pestañas */}
                     <TabPanel value={currentTab} index={0}>
-                        <GeofenceRulesManager
-                            onRuleCreated={handleRuleCreated}
-                            onRuleUpdated={handleRuleUpdated}
-                            onRuleDeleted={handleRuleDeleted}
-                        />
+                        <Suspense fallback={<OptimizedLoadingSpinner message="Cargando reglas de geocercas..." variant="skeleton" />}>
+                            <GeofenceRulesManager
+                                onRuleCreated={handleRuleCreated}
+                                onRuleUpdated={handleRuleUpdated}
+                                onRuleDeleted={handleRuleDeleted}
+                            />
+                        </Suspense>
                     </TabPanel>
 
                     <TabPanel value={currentTab} index={1}>
-                        <GeofenceMapManager />
+                        <Suspense fallback={<OptimizedLoadingSpinner message="Cargando mapa de geocercas..." variant="skeleton" />}>
+                            <GeofenceMapManager />
+                        </Suspense>
                     </TabPanel>
 
                     <TabPanel value={currentTab} index={2}>
-                        <GeofenceAnalytics />
+                        <Suspense fallback={<OptimizedLoadingSpinner message="Cargando analíticas..." variant="skeleton" />}>
+                            <GeofenceAnalytics />
+                        </Suspense>
                     </TabPanel>
 
                     <TabPanel value={currentTab} index={3}>

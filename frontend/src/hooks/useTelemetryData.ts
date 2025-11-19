@@ -9,7 +9,7 @@ import {
 export const useTelemetryData = (sessionId?: string) => {
     const queryClient = useQueryClient();
 
-    // Query para sesiones
+    // Query para sesiones (con paginación y filtros)
     const useSessions = (params: TelemetrySessionParams = {}) => {
         // Permitir cargar sesiones sin vehicleId específico para mostrar todas las sesiones
         return useQuery({
@@ -18,6 +18,23 @@ export const useTelemetryData = (sessionId?: string) => {
                 return await TelemetryAPI.getSessions(params);
             },
             enabled: true, // Siempre habilitado para cargar todas las sesiones
+            staleTime: 5 * 60 * 1000, // 5 minutos
+            retry: 2
+        });
+    };
+
+    // Query para TODAS las sesiones sin filtros (para auditoría y transparencia total)
+    const useAllSessions = (params: {
+        from?: string;
+        to?: string;
+        vehicleId?: string;
+    } = {}) => {
+        return useQuery({
+            queryKey: ['telemetry', 'sessions', 'all', params],
+            queryFn: async () => {
+                return await TelemetryAPI.getAllSessions(params);
+            },
+            enabled: true,
             staleTime: 5 * 60 * 1000, // 5 minutos
             retry: 2
         });
@@ -57,6 +74,7 @@ export const useTelemetryData = (sessionId?: string) => {
 
     return {
         useSessions,
+        useAllSessions,
         useSessionPoints,
         useEvents,
         useGeofences

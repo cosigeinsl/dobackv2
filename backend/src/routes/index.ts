@@ -30,9 +30,9 @@ import hotspotsRoutes from './hotspots';
 import kpiCalculationRoutes from './kpiCalculation';
 import kpiRoutes from './kpiRoutes';
 // import advancedKPIRoutes from './advancedKPI';
+import cacheRoutes from './cache';
 import kpisOperationalRoutes from './kpis';
 import kpisTempRoutes from './kpis-temp';
-import cacheRoutes from './cache';
 import mantenimientosRouter from './mantenimientos';
 import observabilityRoutes from './observability';
 import operationsRoutes from './operations';
@@ -65,9 +65,9 @@ import stabilityEventsRoutes from './stabilityEvents';
 
 // Rutas de módulos de emergencia - Bomberos Madrid
 import { TelemetryV2Controller } from '../controllers/TelemetryV2Controller';
-import { logger } from '../utils/logger';
-import { haversineDistance } from '../services/parsers/gpsUtils';
 import { DailyMissionAnalyzer } from '../services/DailyMissionAnalyzer';
+import { haversineDistance } from '../services/parsers/gpsUtils';
+import { logger } from '../utils/logger';
 import alertEscalationRoutes from './alertEscalation';
 import emergencyDashboardRoutes from './emergencyDashboard';
 import emergencyReportsRoutes from './emergencyReports';
@@ -212,8 +212,66 @@ router.get('/sessions/ranking', authenticate, attachOrg, async (req, res) => {
             } : null
         });
 
-        // Procesar sesiones con métricas
-        const sessionsWithMetrics = await Promise.all(sessions.map(async (session) => {
+        if (sessions.length === 0) {
+            return res.json({
+                success: true,
+                ranking: [],
+                total: 0
+            });
+        }
+
+        const sessionIds = sessions.map(s => s.id);
+
+        // ✅ P0 CRÍTICO: Cargar todos los datos en batch para evitar N+1 queries
+        logger.info(`Cargando datos GPS y eventos para ${sessionIds.length} sesiones en batch...`);
+        
+        // Cargar todos los GPS points de todas las sesiones en una sola query
+        const allGpsPoints = await prisma.gpsMeasurement.findMany({
+            where: { sessionId: { in: sessionIds } },
+            select: {
+                sessionId: true,
+                latitude: true,
+                longitude: true,
+                speed: true,
+                timestamp: true
+            },
+            orderBy: { timestamp: 'asc' }
+        });
+
+        // Cargar todos los eventos de todas las sesiones en una sola query
+        const allEvents = await prisma.stability_events.findMany({
+            where: { session_id: { in: sessionIds } },
+            select: {
+                session_id: true,
+                type: true
+            }
+        });
+
+        // Agrupar GPS points por sessionId
+        const gpsPointsBySession = new Map<string, typeof allGpsPoints>();
+        for (const point of allGpsPoints) {
+            if (!gpsPointsBySession.has(point.sessionId)) {
+                gpsPointsBySession.set(point.sessionId, []);
+            }
+            gpsPointsBySession.get(point.sessionId)!.push(point);
+        }
+
+        // Agrupar eventos por sessionId
+        const eventsBySession = new Map<string, typeof allEvents>();
+        const eventCountsBySession = new Map<string, number>();
+        for (const event of allEvents) {
+            if (!eventsBySession.has(event.session_id)) {
+                eventsBySession.set(event.session_id, []);
+                eventCountsBySession.set(event.session_id, 0);
+            }
+            eventsBySession.get(event.session_id)!.push(event);
+            eventCountsBySession.set(event.session_id, (eventCountsBySession.get(event.session_id) || 0) + 1);
+        }
+
+        logger.info(`Datos cargados: ${allGpsPoints.length} GPS points, ${allEvents.length} eventos`);
+
+        // Procesar sesiones con métricas usando datos ya cargados
+        const sessionsWithMetrics = sessions.map((session) => {
             const duration = session.endTime && session.startTime
                 ? Math.round((session.endTime.getTime() - session.startTime.getTime()) / 1000)
                 : 0;
@@ -221,17 +279,8 @@ router.get('/sessions/ranking', authenticate, attachOrg, async (req, res) => {
             const durationHours = duration / 3600;
             const durationFormatted = formatDuration(duration);
 
-            // Calcular distancia, velocidad promedio y máxima desde GPS
-            const gpsPoints = await prisma.gpsMeasurement.findMany({
-                where: { sessionId: session.id },
-                select: {
-                    latitude: true,
-                    longitude: true,
-                    speed: true,
-                    timestamp: true
-                },
-                orderBy: { timestamp: 'asc' }
-            });
+            // ✅ P0 CRÍTICO: Obtener GPS points desde datos ya cargados (sin query adicional)
+            const gpsPoints = gpsPointsBySession.get(session.id) || [];
 
             type ValidGpsPoint = {
                 latitude: number;
@@ -286,20 +335,21 @@ router.get('/sessions/ranking', authenticate, attachOrg, async (req, res) => {
                 ? Math.max(...speedSamples)
                 : 0;
 
-            const avgSpeedFromSamples = speedSamples.length > 0
-                ? speedSamples.reduce((sum, value) => sum + value, 0) / speedSamples.length
-                : 0;
-
-            const avgSpeedFromDistance = durationHours > 0
+            // ✅ P0 CRÍTICO: Estandarizar cálculo de velocidad promedio como distance / time_movement
+            // Priorizar distancia/tiempo sobre promedio de muestras para mayor precisión
+            const avgSpeedFromDistance = durationHours > 0 && distanceKmRaw > 0
                 ? distanceKmRaw / durationHours
                 : 0;
 
-            const avgSpeed = avgSpeedFromSamples > 0 ? avgSpeedFromSamples : avgSpeedFromDistance;
+            // Fallback a promedio de muestras solo si no hay distancia calculada
+            const avgSpeedFromSamples = speedSamples.length > 0 && avgSpeedFromDistance === 0
+                ? speedSamples.reduce((sum, value) => sum + value, 0) / speedSamples.length
+                : 0;
 
-            // Obtener eventos de estabilidad para esta sesión
-            const eventCount = await prisma.stability_events.count({
-                where: { session_id: session.id }
-            });
+            const avgSpeed = avgSpeedFromDistance > 0 ? avgSpeedFromDistance : avgSpeedFromSamples;
+
+            // ✅ P0 CRÍTICO: Obtener conteo de eventos desde datos ya cargados (sin query adicional)
+            const eventCount = eventCountsBySession.get(session.id) || 0;
 
             return {
                 id: session.id,
@@ -315,7 +365,7 @@ router.get('/sessions/ranking', authenticate, attachOrg, async (req, res) => {
                 totalEvents: eventCount,
                 status: session.status
             };
-        }));
+        });
 
         // Ordenar según métrica
         let sortedSessions = [...sessionsWithMetrics];
@@ -340,47 +390,42 @@ router.get('/sessions/ranking', authenticate, attachOrg, async (req, res) => {
         // Obtener detalles de eventos para el top ranking
         const topSessions = sortedSessions.slice(0, limit);
 
-        // ✅ Try-catch mejorado para prevenir errores 500
-        const ranking = await Promise.all(topSessions.map(async (session, index) => {
+        // ✅ P0 CRÍTICO: Procesar ranking usando eventos ya cargados (sin queries adicionales)
+        const ranking = topSessions.map((session, index) => {
             try {
-            // Obtener eventos de esta sesión para clasificarlos
-                const events = await prisma.stability_events.findMany({
-                    where: { session_id: session.id },
-                select: {
-                    type: true
-                }
-                }).catch(() => []); // Fallback si falla la query
+                // ✅ Obtener eventos desde datos ya cargados (sin query adicional)
+                const events = eventsBySession.get(session.id) || [];
 
-            // Clasificar eventos por severidad
-            const mapSeverity = (eventType: string): string => {
-                const criticalEvents = ['CURVA_PELIGROSA', 'FRENADA_BRUSCA', 'ACELERACION_BRUSCA', 'VUELCO'];
-                const moderateEvents = ['CURVA_RAPIDA', 'FRENADO_MODERADO'];
+                // Clasificar eventos por severidad
+                const mapSeverity = (eventType: string): string => {
+                    const criticalEvents = ['CURVA_PELIGROSA', 'FRENADA_BRUSCA', 'ACELERACION_BRUSCA', 'VUELCO'];
+                    const moderateEvents = ['CURVA_RAPIDA', 'FRENADO_MODERADO'];
 
-                if (criticalEvents.includes(eventType)) return 'grave';
-                if (moderateEvents.includes(eventType)) return 'moderada';
-                return 'leve';
-            };
+                    if (criticalEvents.includes(eventType)) return 'grave';
+                    if (moderateEvents.includes(eventType)) return 'moderada';
+                    return 'leve';
+                };
 
-            const grave = events.filter(e => mapSeverity(e.type) === 'grave').length;
-            const moderada = events.filter(e => mapSeverity(e.type) === 'moderada').length;
-            const leve = events.filter(e => mapSeverity(e.type) === 'leve').length;
+                const grave = events.filter(e => mapSeverity(e.type) === 'grave').length;
+                const moderada = events.filter(e => mapSeverity(e.type) === 'moderada').length;
+                const leve = events.filter(e => mapSeverity(e.type) === 'leve').length;
 
-            return {
-                rank: index + 1,
-                sessionId: session.id,
-                vehicleName: session.vehicleName,
-                vehicleId: session.vehicleId,
-                startTime: session.startTime,
-                duration: session.durationFormatted,
-                distance: Math.round(session.distance * 10) / 10,
-                avgSpeed: Math.round(session.avgSpeed * 10) / 10,
-                maxSpeed: Math.round(session.maxSpeed * 10) / 10,
-                totalEvents: session.totalEvents,
-                grave,
-                moderada,
-                leve,
-                status: session.status
-            };
+                return {
+                    rank: index + 1,
+                    sessionId: session.id,
+                    vehicleName: session.vehicleName,
+                    vehicleId: session.vehicleId,
+                    startTime: session.startTime,
+                    duration: session.durationFormatted,
+                    distance: Math.round(session.distance * 10) / 10,
+                    avgSpeed: Math.round(session.avgSpeed * 10) / 10,
+                    maxSpeed: Math.round(session.maxSpeed * 10) / 10,
+                    totalEvents: session.totalEvents,
+                    grave,
+                    moderada,
+                    leve,
+                    status: session.status
+                };
             } catch (error: any) {
                 // Fallback si falla el procesamiento de una sesión individual
                 logger.warn(`⚠️ Error procesando sesión en ranking: ${error.message}`);
@@ -401,7 +446,7 @@ router.get('/sessions/ranking', authenticate, attachOrg, async (req, res) => {
                     status: session.status
                 };
             }
-        }));
+        });
 
         logger.info(`Ranking generado: ${ranking.length} sesiones`);
 
@@ -455,7 +500,12 @@ router.get('/sessions/daily-report', authenticate, attachOrg, async (req, res) =
             organizationId: orgId,
         });
 
-        const analyzer = new DailyMissionAnalyzer();
+        // Optimización: desactivar geocodificación para mejorar velocidad
+        // La geocodificación puede ser muy lenta con muchas sesiones
+        const analyzer = new DailyMissionAnalyzer({
+            skipGeocoding: true, // Desactivar geocodificación para mejorar velocidad
+        });
+
         const missions = await analyzer.analyzeDay(vehicleId, parsedDate, orgId);
 
         res.json({ success: true, data: { missions } });
@@ -585,34 +635,11 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
         logger.info(`🔍 Velocidades irrealistas filtradas: ${skippedSpeed}`);
         logger.info(`🔍 Errores GPS masivos filtrados: ${skippedMassiveErrors}`);
 
-        // Si no hay suficientes puntos para una ruta válida, devolver error
-        if (filteredRoutePoints.length < MIN_POINTS_FOR_VALID_ROUTE) {
-            logger.warn(`❌ Ruta inválida: solo ${filteredRoutePoints.length} puntos (mínimo: ${MIN_POINTS_FOR_VALID_ROUTE})`);
-            return res.json({
-                success: true,
-                data: {
-                    route: [],
-                    events: [],
-                    session: {
-                        vehicleName: session.Vehicle?.name || 'Vehículo',  // ✅ Mayúscula
-                        startTime: session.startTime,
-                        endTime: session.endTime
-                    },
-                    stats: {
-                        validRoutePoints: 0,
-                        validEvents: 0,
-                        totalGpsPoints: gpsPoints.length,
-                        cleanedGpsPoints: cleanedGpsPoints.length,
-                        totalEvents: stabilityEvents.length,
-                        skippedJumps: skippedJumps,
-                        skippedSpeed: skippedSpeed,
-                        skippedMassiveErrors: skippedMassiveErrors,
-                        hasValidRoute: false,
-                        maxDistanceBetweenPoints: MAX_DISTANCE_BETWEEN_POINTS,
-                        minPointsRequired: MIN_POINTS_FOR_VALID_ROUTE
-                    }
-                }
-            });
+        // ✅ CORRECCIÓN: Devolver puntos GPS aunque sean pocos (antes se devolvía array vacío)
+        // Si hay menos de MIN_POINTS_FOR_VALID_ROUTE, aún devolvemos los puntos pero marcamos la ruta como "limitada"
+        const hasValidRoute = filteredRoutePoints.length >= MIN_POINTS_FOR_VALID_ROUTE;
+        if (!hasValidRoute && filteredRoutePoints.length > 0) {
+            logger.warn(`⚠️ Ruta con pocos puntos: ${filteredRoutePoints.length} puntos (recomendado: ${MIN_POINTS_FOR_VALID_ROUTE}), pero se devuelven para visualización`);
         }
 
         // Formatear respuesta completa
@@ -674,7 +701,8 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
                 skippedJumps: skippedJumps,
                 skippedSpeed: skippedSpeed,
                 skippedMassiveErrors: skippedMassiveErrors,
-                hasValidRoute: filteredRoutePoints.length > 0,
+                hasValidRoute: hasValidRoute, // ✅ Usar variable definida (true si >= 5 puntos, false si < 5 pero > 0)
+                hasLimitedRoute: !hasValidRoute && filteredRoutePoints.length > 0, // ✅ Nueva: ruta con pocos puntos pero visible
                 maxDistanceBetweenPoints: MAX_DISTANCE_BETWEEN_POINTS,
                 minPointsRequired: MIN_POINTS_FOR_VALID_ROUTE
             }
@@ -1068,9 +1096,9 @@ router.post('/clean-all-sessions', authenticate, async (req, res) => {
         // Verificar que el usuario es ADMIN o MANAGER
         if (req.user?.role !== 'ADMIN' && req.user?.role !== 'MANAGER') {
             logger.warn(`⚠️ Intento de limpieza de BD por usuario no autorizado: ${req.user?.id} (rol: ${req.user?.role})`);
-            return res.status(403).json({ 
+            return res.status(403).json({
                 success: false,
-                error: 'Solo usuarios ADMIN o MANAGER pueden ejecutar esta acción' 
+                error: 'Solo usuarios ADMIN o MANAGER pueden ejecutar esta acción'
             });
         }
 

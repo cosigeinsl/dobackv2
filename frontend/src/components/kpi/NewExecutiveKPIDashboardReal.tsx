@@ -313,7 +313,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                     <p className="text-gray-600 mb-4">{error}</p>
                     <button
                         onClick={() => window.location.reload()}
-                        className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+                        className="bg-blue-600 text-white px-4 py-2 rounded-lg"
                     >
                         Reintentar
                     </button>
@@ -409,7 +409,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                             <button
                                 onClick={handleGenerateReport}
                                 disabled={isGeneratingReport}
-                                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center space-x-2"
+                                className="bg-blue-600 text-white px-4 py-2 rounded-lg disabled:opacity-50 flex items-center space-x-2"
                             >
                                 <PrinterIcon className="h-4 w-4" />
                                 <span>{isGeneratingReport ? 'Generando...' : 'Generar PDF'}</span>
@@ -427,7 +427,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                 onClick={() => setActiveTab(index)}
                                 className={`py-4 px-1 border-b-2 font-medium text-sm ${activeTab === index
                                     ? 'border-blue-500 text-blue-600'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                                    : 'border-transparent text-gray-500'
                                     }`}
                             >
                                 <div className="flex items-center space-x-2">
@@ -483,7 +483,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                             <h3 className="text-lg font-semibold">{selectedKPICard.title}</h3>
                             <button
                                 onClick={() => setShowKPIDetail(false)}
-                                className="text-gray-400 hover:text-gray-600"
+                                className="text-gray-400"
                             >
                                 <XMarkIcon className="h-6 w-6" />
                             </button>

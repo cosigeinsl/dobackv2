@@ -1,0 +1,142 @@
+{
+  "timestamp": "2025-11-18T00:11:38.768Z",
+  "kpis": [
+    {
+      "kpiName": "Distancia Total (km)",
+      "status": "OK",
+      "rawData": {
+        "sessions": 140,
+        "gpsPoints": 164640,
+        "validSegments": 157116,
+        "invalidSegments": 7523
+      },
+      "calculatedValue": 45213.71,
+      "expectedValue": null,
+      "formula": "Haversine: d = 2*R*atan2(√a, √(1-a)) donde a = sin²(Δlat/2) + cos(lat1)*cos(lat2)*sin²(Δlon/2)",
+      "discrepancies": [],
+      "recommendations": []
+    },
+    {
+      "kpiName": "Tiempo en Parque (Clave 1)",
+      "status": "OK",
+      "rawData": {
+        "sessions": 140,
+        "segments": 1196
+      },
+      "calculatedValue": {
+        "totalSeconds": 48065,
+        "formatted": "13:21:05",
+        "hours": 13,
+        "minutes": 21,
+        "seconds": 5
+      },
+      "expectedValue": null,
+      "formula": "SUM(durationSeconds) FROM operational_state_segments WHERE clave = 1",
+      "discrepancies": [],
+      "recommendations": []
+    },
+    {
+      "kpiName": "Tiempo en Taller (Clave 0)",
+      "status": "OK",
+      "rawData": {
+        "segments": 0
+      },
+      "calculatedValue": {
+        "totalSeconds": 0,
+        "formatted": "0:00",
+        "hours": 0,
+        "minutes": 0
+      },
+      "expectedValue": null,
+      "formula": "SUM(durationSeconds) FROM operational_state_segments WHERE clave = 0",
+      "discrepancies": [],
+      "recommendations": []
+    },
+    {
+      "kpiName": "Eventos de Estabilidad",
+      "status": "OK",
+      "rawData": {
+        "totalEvents": 34
+      },
+      "calculatedValue": {
+        "graves": 0,
+        "moderadas": 0,
+        "leves": 34,
+        "total": 34,
+        "sinSeverity": 0,
+        "sinSI": 0
+      },
+      "expectedValue": null,
+      "formula": "COUNT(*) FROM stability_events WHERE severity = X (GRAVE: SI<0.20, MODERADA: 0.20≤SI<0.35, LEVE: 0.35≤SI<0.50)",
+      "discrepancies": [],
+      "recommendations": []
+    },
+    {
+      "kpiName": "Porcentaje Rotativo",
+      "status": "OK",
+      "rawData": {
+        "sessions": 140
+      },
+      "calculatedValue": {
+        "percentage": 41.5,
+        "rotativoOn": 8052,
+        "total": 19386
+      },
+      "expectedValue": null,
+      "formula": "(mediciones_rotativo_ON / total_mediciones) * 100",
+      "discrepancies": [],
+      "recommendations": []
+    }
+  ],
+  "flows": [
+    {
+      "flowName": "Flujo de Subida de Datos",
+      "status": "WARNING",
+      "steps": [
+        {
+          "step": "Sesión existe",
+          "status": "OK",
+          "details": "Sesión 41dc08b7-d2ce-4e2a-8a1e-f255ffc7ad7d encontrada"
+        },
+        {
+          "step": "GPS persistido",
+          "status": "OK",
+          "details": "2 puntos GPS"
+        },
+        {
+          "step": "Estabilidad persistida",
+          "status": "OK",
+          "details": "140 mediciones de estabilidad"
+        },
+        {
+          "step": "Rotativo persistido",
+          "status": "OK",
+          "details": "2 mediciones de rotativo"
+        },
+        {
+          "step": "Segmentos operacionales generados",
+          "status": "WARNING",
+          "details": "0 segmentos"
+        },
+        {
+          "step": "Eventos de estabilidad generados",
+          "status": "OK",
+          "details": "0 eventos"
+        }
+      ],
+      "discrepancies": [
+        "Hay GPS pero no hay segmentos operacionales generados"
+      ]
+    }
+  ],
+  "summary": {
+    "totalKPIs": 5,
+    "okKPIs": 5,
+    "warningKPIs": 0,
+    "errorKPIs": 0,
+    "totalFlows": 1,
+    "okFlows": 0,
+    "warningFlows": 1,
+    "errorFlows": 0
+  }
+}

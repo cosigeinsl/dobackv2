@@ -6,6 +6,17 @@ interface SpeedViolationPopupProps {
     getRoadTypeText: (roadType: string) => string;
 }
 
+// Formatear duración en segundos a formato legible
+const formatDuration = (seconds: number): string => {
+    if (seconds < 60) return `${seconds}s`;
+    const minutes = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    if (minutes < 60) return secs > 0 ? `${minutes}m ${secs}s` : `${minutes}m`;
+    const hours = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+};
+
 const SpeedViolationPopup: React.FC<SpeedViolationPopupProps> = ({ violation, getRoadTypeText }) => {
     // Memoizar las coordenadas para evitar re-renderizados innecesarios
     const coords = useMemo(() => ({
@@ -87,7 +98,7 @@ const SpeedViolationPopup: React.FC<SpeedViolationPopupProps> = ({ violation, ge
                 📍 {displayLocation}
             </div>
 
-            {/* Hora */}
+            {/* Hora / Duración del episodio */}
             <div style={{
                 padding: '8px 20px',
                 textAlign: 'center',
@@ -96,6 +107,12 @@ const SpeedViolationPopup: React.FC<SpeedViolationPopupProps> = ({ violation, ge
                 borderBottom: '1px solid #eee'
             }}>
                 🕐 {new Date(violation.timestamp).toLocaleString('es-ES')}
+                {violation.durationSeconds && (
+                    <div style={{ marginTop: '4px', fontSize: '11px', color: '#888' }}>
+                        Duración: {formatDuration(violation.durationSeconds)}
+                        {violation.distanceKm && ` • ${violation.distanceKm.toFixed(2)} km`}
+                    </div>
+                )}
             </div>
 
             {/* Datos técnicos en grid */}
@@ -142,10 +159,17 @@ const SpeedViolationPopup: React.FC<SpeedViolationPopupProps> = ({ violation, ge
                     border: '2px solid #ff9800',
                     gridColumn: 'span 2'
                 }}>
-                    <div style={{ fontSize: '11px', color: '#666', marginBottom: '4px' }}>EXCESO</div>
-                    <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#f57c00' }}>
-                        +{(violation.speed - violation.speedLimit).toFixed(2)} km/h
+                    <div style={{ fontSize: '11px', color: '#666', marginBottom: '4px' }}>
+                        EXCESO {violation.totalViolations ? `(${violation.totalViolations} puntos)` : ''}
                     </div>
+                    <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#f57c00' }}>
+                        +{(violation.excess || (violation.speed - violation.speedLimit)).toFixed(2)} km/h
+                    </div>
+                    {violation.avgExcess && violation.avgExcess !== violation.excess && (
+                        <div style={{ fontSize: '10px', color: '#888', marginTop: '4px' }}>
+                            Promedio: +{violation.avgExcess.toFixed(1)} km/h
+                        </div>
+                    )}
                 </div>
             </div>
 

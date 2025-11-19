@@ -216,6 +216,8 @@ router.get('/debug-sessions', async (req, res) => {
 // Rutas de sesiones de telemetría - CON autenticación y validación organizationId
 // ✅ CHATGPT P0 CRÍTICO: Añadida validación de organizationId
 router.get('/sessions', authenticate, validateOrganization, attachOrg, telemetryController.getSessions);
+router.get('/sessions/all', authenticate, validateOrganization, attachOrg, telemetryController.getAllSessions);
+router.get('/sessions/daily-summary', authenticate, validateOrganization, attachOrg, telemetryController.getDailySummary);
 router.get('/sessions/:id', authenticate, validateOrganization, attachOrg, telemetryController.getSession);
 router.get('/sessions/:id/points', authenticate, validateOrganization, attachOrg, telemetryController.getSessionPoints);
 router.get('/sessions/:id/speed-violations', authenticate, validateOrganization, attachOrg, telemetryController.getSessionSpeedViolations);

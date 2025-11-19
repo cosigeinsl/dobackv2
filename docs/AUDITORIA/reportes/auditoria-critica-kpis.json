@@ -1,0 +1,24 @@
+{
+  "vehicleId": "57fb462e-129a-4d4b-b6d2-414deadc5ba6",
+  "vehicleIdentifier": "DOBACK028",
+  "from": "2025-10-01",
+  "to": "2025-10-31",
+  "rawDistanceKm": 2693,
+  "rawDrivingSeconds": 76532,
+  "rawAvgSpeedKmH": 126.68,
+  "rawMaxSpeedKmH": 159.98,
+  "rawRotativoOnSeconds": 120780,
+  "rawRotativoOnPercentage": 157.82,
+  "rawEventsTotal": 34,
+  "rawEventsGrave": 0,
+  "rawEventsModerada": 0,
+  "rawEventsLeve": 34,
+  "gpsPointsCount": 164640,
+  "gpsPointsFiltered": 157953,
+  "rotativoSamplesCount": 19386,
+  "sessionsCount": 140,
+  "issues": [
+    "⚠️ Velocidad promedio muy alta: 126.68 km/h (verificar filtros GPS)",
+    "⚠️ Porcentaje rotativo > 100%: 157.82% (error en cálculo)"
+  ]
+}
