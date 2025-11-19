@@ -1105,66 +1105,66 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 </Grid>
             )}
 
-            {/* Estadísticas - Compactas */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
-                <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-2">
-                    <div className="text-xs font-medium text-slate-700 mb-0.5">Total Clusters</div>
-                    <div className="text-lg font-bold text-slate-800">{stats.totalClusters}</div>
+            {/* Estadísticas - Unificadas */}
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                    <div className="text-sm font-medium text-slate-700 mb-1">Total Clusters</div>
+                    <div className="text-2xl font-bold text-slate-800">{stats.totalClusters}</div>
                 </div>
 
-                <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-2">
-                    <div className="text-xs font-medium text-slate-700 mb-0.5">Total Eventos</div>
-                    <div className="text-lg font-bold text-slate-800">{stats.totalEvents}</div>
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                    <div className="text-sm font-medium text-slate-700 mb-1">Total Eventos</div>
+                    <div className="text-2xl font-bold text-slate-800">{stats.totalEvents}</div>
                 </div>
 
                 <div
-                    className="bg-red-50 rounded-lg shadow-sm border border-red-200 p-2 cursor-pointer hover:bg-red-100 hover:shadow-md transition-all"
+                    className="bg-red-50 rounded-xl shadow-sm border border-red-200 p-4 cursor-pointer hover:bg-red-100 hover:shadow-md transition-all"
                     onClick={() => stats.graveCount > 0 && handleCategoryClick('grave')}
                 >
-                    <div className="flex items-center justify-between mb-0.5">
-                        <div className="text-xs font-medium text-red-700">Graves</div>
+                    <div className="flex items-center justify-between mb-1">
+                        <div className="text-sm font-medium text-red-700">Graves</div>
                         {stats.graveCount > 0 && (
                             <div className="text-xs text-red-600">👁️</div>
                         )}
                     </div>
-                    <div className="text-lg font-bold text-red-600">{stats.graveCount}</div>
+                    <div className="text-2xl font-bold text-red-600">{stats.graveCount}</div>
                 </div>
 
                 <div
-                    className="bg-orange-50 rounded-lg shadow-sm border border-orange-200 p-2 cursor-pointer hover:bg-orange-100 hover:shadow-md transition-all"
+                    className="bg-orange-50 rounded-xl shadow-sm border border-orange-200 p-4 cursor-pointer hover:bg-orange-100 hover:shadow-md transition-all"
                     onClick={() => stats.moderadaCount > 0 && handleCategoryClick('moderada')}
                 >
-                    <div className="flex items-center justify-between mb-0.5">
-                        <div className="text-xs font-medium text-orange-700">Moderadas</div>
+                    <div className="flex items-center justify-between mb-1">
+                        <div className="text-sm font-medium text-orange-700">Moderadas</div>
                         {stats.moderadaCount > 0 && (
                             <div className="text-xs text-orange-600">👁️</div>
                         )}
                     </div>
-                    <div className="text-lg font-bold text-orange-600">{stats.moderadaCount}</div>
+                    <div className="text-2xl font-bold text-orange-600">{stats.moderadaCount}</div>
                 </div>
 
                 <div
-                    className="bg-yellow-50 rounded-lg shadow-sm border border-yellow-200 p-2 cursor-pointer hover:bg-yellow-100 hover:shadow-md transition-all"
+                    className="bg-yellow-50 rounded-xl shadow-sm border border-yellow-200 p-4 cursor-pointer hover:bg-yellow-100 hover:shadow-md transition-all"
                     onClick={() => stats.leveCount > 0 && handleCategoryClick('leve')}
                 >
-                    <div className="flex items-center justify-between mb-0.5">
-                        <div className="text-xs font-medium text-yellow-700">Leves</div>
+                    <div className="flex items-center justify-between mb-1">
+                        <div className="text-sm font-medium text-yellow-700">Leves</div>
                         {stats.leveCount > 0 && (
                             <div className="text-xs text-yellow-600">👁️</div>
                         )}
                     </div>
-                    <div className="text-lg font-bold text-yellow-600">{stats.leveCount}</div>
+                    <div className="text-2xl font-bold text-yellow-600">{stats.leveCount}</div>
                 </div>
             </div>
 
             {/* Grid de mapa y ranking */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 {/* Mapa de calor con clustering */}
                 <div className="lg:col-span-2">
-                    <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-3">
-                        <div className="flex items-center gap-2 mb-2">
-                            <MapIcon className="h-4 w-4 text-slate-600" />
-                            <h3 className="text-sm font-semibold text-slate-800">
+                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                        <div className="flex items-center gap-2 mb-3">
+                            <MapIcon className="h-5 w-5 text-slate-600" />
+                            <h3 className="text-base font-semibold text-slate-800">
                                 Mapa de Calor - Puntos Negros
                             </h3>
                         </div>

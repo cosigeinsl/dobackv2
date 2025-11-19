@@ -1452,13 +1452,13 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             {/* Botones Exportar PDF - Movidos a GlobalFiltersBar */}
 
             {/* Grid: Mapa + Ranking */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 {/* Mapa con ruta y eventos */}
                 <div className="lg:col-span-2">
-                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                        <div className="flex items-center gap-2 mb-4">
+                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                        <div className="flex items-center gap-2 mb-3">
                             <MapIcon className="h-5 w-5 text-slate-600" />
-                            <h3 className="text-lg font-semibold text-slate-800">
+                            <h3 className="text-base font-semibold text-slate-800">
                                 Resumen diario · {currentDailySummary?.vehicleName || ''}
                             </h3>
                         </div>
@@ -1534,8 +1534,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
                 {/* Panel de Ranking */}
                 <div className="lg:col-span-1">
-                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                        <h3 className="text-lg font-semibold text-slate-800 mb-4">
+                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                        <h3 className="text-base font-semibold text-slate-800 mb-3">
                             🏆 Ranking de Días completos
                         </h3>
 
