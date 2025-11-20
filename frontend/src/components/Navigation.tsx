@@ -193,7 +193,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
 
     const dashboardTabs: NavItem[] = useMemo(() => [
         {
-            text: 'KPIs Ejecutivos',
+            text: 'Panel de Control',
             path: '/dashboard?tab=0',
             icon: <DashboardIcon fontSize="small" />,
             allowedRoles: [UserRole.MANAGER],

@@ -267,3 +267,4 @@ function detectarClave(gpsPoint, rotativoState, prevClave) {
 
 
 
+

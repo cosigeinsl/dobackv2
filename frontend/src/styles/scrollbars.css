@@ -144,7 +144,7 @@ body {
     min-height: 100vh !important;
 }
 
-/* Ocultar scrollbar solo en KPIs Ejecutivos */
+/* Ocultar scrollbar solo en Panel de Control */
 #kpis-tab-content {
     scrollbar-width: none !important; /* Firefox */
     -ms-overflow-style: none !important; /* IE/Edge */

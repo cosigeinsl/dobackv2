@@ -137,9 +137,23 @@ export class DailyMissionAnalyzer {
             vehicleId,
             resolvedVehicleId: vehicle.id,
             date: date.toISOString(),
+            dateString: date.toISOString().split('T')[0],
             sessionCount: sessions.length,
             organizationId,
         });
+
+        if (sessions.length === 0) {
+            logger.warn('DailyMissionAnalyzer.analyzeDay: No hay sesiones en la base de datos para esta fecha', {
+                vehicleId,
+                resolvedVehicleId: vehicle.id,
+                date: date.toISOString(),
+                dateString: date.toISOString().split('T')[0],
+                startOfDay: startOfDay.toISOString(),
+                endOfDay: endOfDay.toISOString(),
+                organizationId,
+            });
+            return [];
+        }
 
         const missions: Mission[] = [];
 
@@ -154,7 +168,11 @@ export class DailyMissionAnalyzer {
 
         logger.info('DailyMissionAnalyzer.analyzeDay result', {
             vehicleId,
+            dateString: date.toISOString().split('T')[0],
+            sessionCount: sessions.length,
             missionCount: missions.length,
+            sessionsProcessed: sessions.length,
+            missionsCreated: missions.length,
         });
 
         return missions;
@@ -173,11 +191,24 @@ export class DailyMissionAnalyzer {
 
         const cleanedGpsMeasurements = this.cleanGpsTrack(gpsMeasurements);
 
-        if (cleanedGpsMeasurements.length < 2) {
-            logger.warn('Sesión descartada tras limpiar GPS por falta de puntos útiles', {
+        // ✅ CORRECCIÓN: Aceptar sesiones con pocos puntos si tenían muchos originales
+        // Esto evita descartar sesiones válidas que tienen algunos saltos GPS grandes
+        const minPointsRequired = gpsMeasurements.length > 100
+            ? Math.max(2, Math.floor(gpsMeasurements.length * 0.01)) // Al menos 1% si hay >100 puntos
+            : 2; // Mínimo 2 puntos para sesiones pequeñas
+
+        if (cleanedGpsMeasurements.length < minPointsRequired) {
+            const discardRate = gpsMeasurements.length > 0
+                ? ((gpsMeasurements.length - cleanedGpsMeasurements.length) / gpsMeasurements.length * 100).toFixed(1)
+                : '0';
+            logger.error('Sesión descartada tras limpiar GPS por falta de puntos útiles', {
                 sessionId: session.id,
                 originalPoints: gpsMeasurements.length,
                 cleanedPoints: cleanedGpsMeasurements.length,
+                minPointsRequired,
+                discardRate: `${discardRate}%`,
+                vehicleId: session.vehicleId,
+                startTime: session.startTime,
             });
             return null;
         }
@@ -192,14 +223,23 @@ export class DailyMissionAnalyzer {
             orderBy: { timestamp: 'asc' },
         });
 
-        logger.info('DailyMissionAnalyzer.processSession', {
-            sessionId: session.id,
-            gpsPoints: gpsMeasurements.length,
-            rotativoPoints: rotativoMeasurements.length,
-            stabilityEvents: stabilityEvents.length,
-        });
+        // Logging reducido - solo para debugging si es necesario
+        // logger.info('DailyMissionAnalyzer.processSession', {
+        //     sessionId: session.id,
+        //     gpsPoints: gpsMeasurements.length,
+        //     rotativoPoints: rotativoMeasurements.length,
+        //     stabilityEvents: stabilityEvents.length,
+        // });
 
         const segments = this.detectSegments(cleanedGpsMeasurements, rotativoMeasurements);
+
+        // Logging reducido - solo si no hay segmentos (caso anómalo)
+        if (segments.length === 0) {
+            logger.warn('DailyMissionAnalyzer.processSession: No se detectaron segmentos', {
+                sessionId: session.id,
+                cleanedGpsPoints: cleanedGpsMeasurements.length
+            });
+        }
 
         const startState = this.normalizeRotativoState(rotativoMeasurements?.[0]?.state);
         const endState = this.normalizeRotativoState(rotativoMeasurements?.[rotativoMeasurements.length - 1]?.state);
@@ -232,11 +272,18 @@ export class DailyMissionAnalyzer {
 
         mission.segments = this.normalizeSegmentsForNarrative(enrichedSegments);
 
+        // Sin logging detallado aquí - solo se loggea si se descarta por falta de actividad
+
         if (!this.hasOperationalActivity(mission.segments)) {
-            logger.info('Sesión omitida por falta de actividad operativa', {
+            logger.warn('Sesión omitida por falta de actividad operativa', {
                 sessionId: session.id,
                 vehicleId: session.vehicleId,
                 segments: mission.segments.length,
+                totalDistanceMeters: mission.totalDistanceMeters,
+                totalDurationSeconds: mission.totalDurationSeconds,
+                cleanedGpsPoints: cleanedGpsMeasurements.length,
+                segmentTypes: mission.segments.map(s => s.type),
+                rotativoStates: mission.segments.map(s => s.rotativoState),
             });
             return null;
         }
@@ -349,12 +396,14 @@ export class DailyMissionAnalyzer {
         const startPoint = points[0];
         const endPoint = points[points.length - 1];
 
-        const startTime = startPoint.timestamp;
-        const endTime = endPoint.timestamp;
+        // Asegurarse de que los timestamps sean objetos Date
+        const startTime = startPoint.timestamp instanceof Date ? startPoint.timestamp : new Date(startPoint.timestamp);
+        const endTime = endPoint.timestamp instanceof Date ? endPoint.timestamp : new Date(endPoint.timestamp);
         const durationSeconds = (endTime.getTime() - startTime.getTime()) / 1000;
         const distanceMeters = this.calculateDistance(points);
 
         if (durationSeconds <= 0) {
+            // Sin logging individual para evitar spam - solo casos críticos
             return null;
         }
 
@@ -670,33 +719,53 @@ export class DailyMissionAnalyzer {
         }
 
         let total = 0;
+        let discardedCount = 0;
         for (let i = 1; i < points.length; i++) {
             const prev = points[i - 1];
             const curr = points[i];
-            const segmentDistance = this.haversine(prev.latitude, prev.longitude, curr.latitude, curr.longitude);
-            const timeDiffSeconds = (curr.timestamp.getTime() - prev.timestamp.getTime()) / 1000;
-            const instantSpeedKmh = timeDiffSeconds > 0 ? (segmentDistance / timeDiffSeconds) * 3.6 : Number.POSITIVE_INFINITY;
 
-            if (segmentDistance > this.config.maxJumpDistanceMeters || instantSpeedKmh > this.config.maxInstantSpeedKmh) {
-                logger.debug('Registro GPS descartado en cálculo de distancia', {
-                    sessionId: prev.sessionId,
-                    segmentDistance,
-                    instantSpeedKmh,
-                    prev: { lat: prev.latitude, lon: prev.longitude, ts: prev.timestamp },
-                    curr: { lat: curr.latitude, lon: curr.longitude, ts: curr.timestamp },
-                });
+            // Asegurarse de que los timestamps sean objetos Date
+            const prevTimestamp = prev.timestamp instanceof Date ? prev.timestamp : new Date(prev.timestamp);
+            const currTimestamp = curr.timestamp instanceof Date ? curr.timestamp : new Date(curr.timestamp);
+
+            const segmentDistance = this.haversine(prev.latitude, prev.longitude, curr.latitude, curr.longitude);
+            const timeDiffSeconds = (currTimestamp.getTime() - prevTimestamp.getTime()) / 1000;
+
+            // ✅ CORRECCIÓN CRÍTICA: Los puntos ya fueron limpiados por cleanGpsTrack
+            // NO debemos filtrar de nuevo aquí, solo calcular la distancia
+            // Solo descartar saltos REALMENTE extremos que pudieron pasar el primer filtro
+            // (por ejemplo, si hay un error en la limpieza o datos corruptos)
+
+            // Solo descartar si la distancia es ABSURDAMENTE grande (> 10000m = 10km)
+            // Esto es más permisivo que cleanGpsTrack porque los puntos ya fueron validados
+            // pero aún filtra saltos realmente extremos
+            if (segmentDistance > 10000) {
+                discardedCount++;
+                // Sin logging individual para evitar spam
                 continue;
             }
 
             total += segmentDistance;
         }
+
+        // Solo loggear si la distancia total es 0 y hay muchos puntos (caso anómalo)
+        if (total === 0 && points.length >= 10) {
+            logger.warn('calculateDistance: Distancia total es 0 con muchos puntos', {
+                pointsCount: points.length,
+                discardedCount
+            });
+        }
+
         return total;
     }
 
     private cleanGpsTrack(points: any[]): any[] {
         if (!points || points.length === 0) {
+            logger.warn('cleanGpsTrack: No hay puntos GPS para limpiar');
             return [];
         }
+
+        // Sin logging inicial para evitar spam - solo se loggea si hay problemas graves
 
         const cleaned: any[] = [];
         let discardedInvalid = 0;
@@ -707,58 +776,120 @@ export class DailyMissionAnalyzer {
         const maxJumpDistance = this.config.maxJumpDistanceMeters;
         const maxInstantSpeed = this.config.maxInstantSpeedKmh;
 
-        for (const point of points) {
-            const latitude = Number(point.latitude);
-            const longitude = Number(point.longitude);
+        for (let i = 0; i < points.length; i++) {
+            const point = points[i];
 
-            if (!this.isValidCoordinate(latitude, longitude)) {
+            // Manejar diferentes formatos de coordenadas (number, string, null, undefined)
+            let latitude: number;
+            let longitude: number;
+
+            if (point.latitude !== null && point.latitude !== undefined) {
+                latitude = Number(point.latitude);
+            } else if (point.lat !== null && point.lat !== undefined) {
+                latitude = Number(point.lat);
+            } else {
                 discardedInvalid++;
-                logger.warn('GPS descartado por coordenada inválida', { latitude, longitude });
                 continue;
             }
 
+            if (point.longitude !== null && point.longitude !== undefined) {
+                longitude = Number(point.longitude);
+            } else if (point.lng !== null && point.lng !== undefined) {
+                longitude = Number(point.lng);
+            } else {
+                discardedInvalid++;
+                continue;
+            }
+
+            // Validar coordenadas
+            if (!this.isValidCoordinate(latitude, longitude)) {
+                discardedInvalid++;
+                // Sin logging individual para evitar spam - solo resumen al final
+                continue;
+            }
+
+            // Normalizar coordenadas en el punto para uso posterior
+            point.latitude = latitude;
+            point.longitude = longitude;
+
+            // ✅ CORRECCIÓN CRÍTICA: El primer punto válido SIEMPRE se añade
+            // Solo los puntos siguientes se filtran por saltos o ubicación
+            if (cleaned.length === 0) {
+                // Primer punto válido - siempre se añade (sin logging para evitar spam)
+                cleaned.push(point);
+                continue;
+            }
+
+            // Para puntos siguientes, verificar saltos y ubicación
+            const previous = cleaned[cleaned.length - 1];
+
+            // Validar que los timestamps sean válidos y convertir si es necesario
+            if (!(point.timestamp instanceof Date)) {
+                point.timestamp = new Date(point.timestamp);
+            }
+            if (!(previous.timestamp instanceof Date)) {
+                previous.timestamp = new Date(previous.timestamp);
+            }
+
+            const distance = this.haversine(previous.latitude, previous.longitude, latitude, longitude);
+            const timeDiff = (point.timestamp.getTime() - previous.timestamp.getTime()) / 1000;
+
+            // ✅ CORRECCIÓN CRÍTICA: Si timeDiff <= 0, aceptar el punto (mismo timestamp o orden incorrecto)
+            // No calcular velocidad si no hay diferencia temporal válida
+            if (timeDiff <= 0) {
+                // Aceptar punto sin logging para evitar spam
+                cleaned.push(point);
+                continue;
+            }
+
+            const instantSpeed = (distance / timeDiff) * 3.6;
+
+            // ✅ CORRECCIÓN: Lógica mejorada para no descartar puntos válidos
+            // 1. Si la distancia es muy pequeña (< 50m), siempre aceptar (ruido GPS normal)
+            if (distance < 50) {
+                cleaned.push(point);
+                continue;
+            }
+
+            // 2. Si hay un salto temporal grande (> 10 min), aceptar (vehículo pudo estar parado)
+            if (timeDiff > 600) {
+                cleaned.push(point);
+                continue;
+            }
+
+            // 3. Verificar si está fuera de España (solo informativo, no descartar por esto)
             const isInSpain = this.isCoordinateInSpain(latitude, longitude);
-            if (!isInSpain && cleaned.length > 0) {
-                const previous = cleaned[cleaned.length - 1];
-                const distance = this.haversine(previous.latitude, previous.longitude, latitude, longitude);
-                const timeDiff = (point.timestamp.getTime() - previous.timestamp.getTime()) / 1000;
-                const instantSpeed = timeDiff > 0 ? (distance / timeDiff) * 3.6 : Number.POSITIVE_INFINITY;
 
-                if (distance > maxJumpDistance || instantSpeed > maxInstantSpeed) {
-                    discardedOutOfSpain++;
-                    logger.warn('⚠️ Coordenada fuera de España descartada por salto irreal', {
-                        latitude,
-                        longitude,
-                        distance,
-                        instantSpeed,
-                    });
-                    continue;
-                }
+            // 4. Filtrar saltos irrealistas pero permitir movimientos normales
+            // Lógica realista basada en tiempo y velocidad:
+            // - Si el tiempo es corto (< 60s), permitir hasta 500m (movimiento normal en ciudad, ~30 km/h)
+            // - Si el tiempo es moderado (60-300s), permitir hasta 2000m (movimiento en carretera, ~24-120 km/h)
+            // - Si el tiempo es largo (> 300s), permitir hasta 5000m (gaps temporales)
+            // - Velocidad máxima razonable: 150 km/h (autopista)
+            // - Descartar si: distancia > límite para el tiempo O velocidad > 150 km/h O salto extremo > 10km
+            const isShortTime = timeDiff < 60; // Menos de 1 minuto
+            const isModerateTime = timeDiff >= 60 && timeDiff <= 300; // 1-5 minutos
+            const isLongTime = timeDiff > 300; // Más de 5 minutos
 
-                logger.warn(`⚠️ Coordenada fuera de España pero válida: lat=${latitude}, lng=${longitude}`);
+            const maxDistanceForTime = isShortTime ? 500 : (isModerateTime ? 2000 : 5000);
+            const isUnrealisticDistance = distance > maxDistanceForTime;
+            const isUnrealisticSpeed = instantSpeed > 150; // Máximo 150 km/h (velocidad razonable en autopista)
+            const isExtremeJump = distance > 10000; // Saltos extremos > 10km siempre se descartan
+
+            // Descartar si: salto extremo O distancia irrealista O velocidad irrealista
+            if (isExtremeJump || isUnrealisticDistance || isUnrealisticSpeed) {
+                discardedJumps++;
+                // Sin logging individual para evitar spam - solo resumen al final
+                continue;
             }
 
-            if (cleaned.length > 0) {
-                const previous = cleaned[cleaned.length - 1];
-                const distance = this.haversine(previous.latitude, previous.longitude, latitude, longitude);
-                const timeDiff = (point.timestamp.getTime() - previous.timestamp.getTime()) / 1000;
-                const instantSpeed = timeDiff > 0 ? (distance / timeDiff) * 3.6 : Number.POSITIVE_INFINITY;
+            // Si está fuera de España pero el salto es razonable, aceptar igualmente
 
-                if (distance > maxJumpDistance || instantSpeed > maxInstantSpeed) {
-                    discardedJumps++;
-                    logger.warn('⚠️ Salto GPS descartado', {
-                        sessionId: previous.sessionId,
-                        distance,
-                        instantSpeed,
-                        maxJumpDistance,
-                        maxInstantSpeed,
-                    });
-                    continue;
-                }
-            }
-
+            // Punto válido - añadir
             cleaned.push(point);
         }
+
+        // Sin logging intermedio para evitar spam
 
         if (cleaned.length >= 3) {
             const spikeFiltered: any[] = [];
@@ -776,35 +907,63 @@ export class DailyMissionAnalyzer {
                 const currentToNext = this.haversine(current.latitude, current.longitude, next.latitude, next.longitude);
                 const prevToNext = this.haversine(prev.latitude, prev.longitude, next.latitude, next.longitude);
 
+                // ✅ CORRECCIÓN: Usar umbral razonable (2000m) para detectar spikes
+                // Solo descartar si hay un salto extremo en ambas direcciones Y el punto anterior y siguiente están muy cerca
+                // Esto evita descartar puntos válidos con ruido GPS normal pero filtra spikes reales
                 const isIsolatedSpike =
-                    prevToCurrent > maxJumpDistance &&
-                    currentToNext > maxJumpDistance &&
+                    prevToCurrent > 2000 && // 2km
+                    currentToNext > 2000 && // 2km
                     prevToNext < this.config.stopDistanceThresholdMeters;
 
                 if (isIsolatedSpike) {
                     discardedSpikes++;
-                    logger.warn('⚠️ Pico GPS descartado (ida y vuelta inmediata)', {
-                        prevToCurrent,
-                        currentToNext,
-                        prevToNext,
-                    });
+                    // Sin logging individual para evitar spam - solo resumen al final
                     continue;
                 }
 
                 spikeFiltered.push(current);
             }
 
+            // Sin logging intermedio para evitar spam
             cleaned.splice(0, cleaned.length, ...spikeFiltered);
         }
 
-        logger.info('Resultado de limpieza GPS', {
-            totalOriginal: points.length,
-            totalCleaned: cleaned.length,
-            discardedInvalid,
-            discardedOutOfSpain,
-            discardedJumps,
-            discardedSpikes,
-        });
+        // Loggear resumen si se descartaron puntos (para diagnóstico)
+        const discardRate = (discardedInvalid + discardedOutOfSpain + discardedJumps + discardedSpikes) / points.length;
+        const totalDiscarded = discardedInvalid + discardedOutOfSpain + discardedJumps + discardedSpikes;
+
+        // Solo loggear si hay descartes significativos (más del 10% o más de 100 puntos)
+        if (discardRate > 0.1 || totalDiscarded > 100) {
+            logger.warn('Limpieza GPS: Puntos descartados', {
+                totalOriginal: points.length,
+                totalCleaned: cleaned.length,
+                discardRate: `${(discardRate * 100).toFixed(1)}%`,
+                discardedInvalid,
+                discardedOutOfSpain,
+                discardedJumps,
+                discardedSpikes,
+            });
+        }
+
+        // Si se descartaron TODOS o casi todos los puntos, es un problema grave
+        if (cleaned.length === 0 && points.length > 0) {
+            logger.error('Limpieza GPS: TODOS los puntos fueron descartados', {
+                totalOriginal: points.length,
+                discardedInvalid,
+                discardedOutOfSpain,
+                discardedJumps,
+                discardedSpikes,
+            });
+        } else if (cleaned.length < 2 && points.length >= 10) {
+            logger.error('Limpieza GPS: Casi todos los puntos fueron descartados', {
+                totalOriginal: points.length,
+                totalCleaned: cleaned.length,
+                discardedInvalid,
+                discardedOutOfSpain,
+                discardedJumps,
+                discardedSpikes,
+            });
+        }
 
         return cleaned;
     }

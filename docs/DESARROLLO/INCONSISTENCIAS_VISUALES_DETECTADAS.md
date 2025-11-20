@@ -73,3 +73,4 @@ Todas las páginas usan:
 - Tamaño: `text-base font-semibold` (estándar)
 - Icono: `h-5 w-5` (estándar)
 
+

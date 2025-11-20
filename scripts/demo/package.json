@@ -1,0 +1,23 @@
+{
+  "name": "dobacksoft-automated-demo",
+  "version": "1.0.0",
+  "description": "Script de demostración automatizada para DobackSoft",
+  "main": "automated-demo.js",
+  "scripts": {
+    "demo": "node automated-demo.js",
+    "demo:headless": "node automated-demo.js --headless"
+  },
+  "keywords": [
+    "demo",
+    "automation",
+    "puppeteer",
+    "dobacksoft"
+  ],
+  "author": "DobackSoft",
+  "license": "MIT",
+  "dependencies": {
+    "puppeteer": "^21.0.0"
+  }
+}
+
+

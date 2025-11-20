@@ -304,7 +304,7 @@ const buildKPIsExportData = async (
     }
 
     return {
-        tabName: 'KPIs Ejecutivos',
+        tabName: 'Panel de Control',
         tabIndex: 0,
         subtitle: `Generado: ${formatDateTime(exportDate)}`,
         description: 'Visión ejecutiva con los indicadores críticos de estabilidad y desempeño operativo.',
