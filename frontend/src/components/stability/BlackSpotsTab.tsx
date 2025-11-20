@@ -1078,10 +1078,18 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     <Grid item xs={12} md={6}>
                         <Card sx={{ height: 400, minHeight: 400 }}>
                             <CardContent>
-                                <Typography variant="h6" gutterBottom className="text-slate-700 font-semibold">
+                                <Typography 
+                                    variant="h6" 
+                                    sx={{ 
+                                        fontWeight: 700,
+                                        color: '#1a1a1a',
+                                        mb: 2,
+                                        fontSize: '1rem'
+                                    }}
+                                >
                                     Distribución por Severidad
                                 </Typography>
-                                <Box sx={{ height: 340 }}>
+                                <Box sx={{ height: 320 }}>
                                     <div id="blackspots-severity-chart-canvas">
                                         <Bar data={severityChartData} options={severityChartOptions} />
                                     </div>
