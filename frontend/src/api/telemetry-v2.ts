@@ -13,7 +13,7 @@ import { logger } from '../utils/logger';
 // API v2 para Telemetría según especificación
 export class TelemetryAPI {
     /**
-     * Obtiene sesiones de telemetría con filtros
+     * Obtiene sesiones de telemetría con filtros (con paginación)
      */
     static async getSessions(params: TelemetrySessionParams = {}): Promise<TelemetrySessionDTO[]> {
         try {
@@ -34,6 +34,117 @@ export class TelemetryAPI {
             return response.data || [];
         } catch (error) {
             logger.error('Error obteniendo sesiones de telemetría', { error, params });
+            throw error;
+        }
+    }
+
+    /**
+     * Obtiene TODAS las sesiones sin filtros (para auditoría y transparencia total)
+     * Devuelve todas las sesiones reales registradas en BBDD, incluyendo sesiones cortas, nulas, extrañas o con huecos
+     */
+    static async getAllSessions(params: {
+        from?: string;
+        to?: string;
+        vehicleId?: string;
+    } = {}): Promise<(TelemetrySessionDTO & {
+        flags?: {
+            shortDuration: boolean;
+            lowDistance: boolean;
+            noMovement: boolean;
+            gpsPoor: boolean;
+            noEndTime: boolean;
+        };
+    })[]> {
+        try {
+            const response = await apiService.get<{
+                data: (TelemetrySessionDTO & {
+                    flags?: {
+                        shortDuration: boolean;
+                        lowDistance: boolean;
+                        noMovement: boolean;
+                        gpsPoor: boolean;
+                        noEndTime: boolean;
+                    };
+                })[];
+                total: number;
+            }>('/api/telemetry-v2/sessions/all', {
+                params: {
+                    from: params.from,
+                    to: params.to,
+                    vehicleId: params.vehicleId
+                }
+            });
+
+            if (!response.success) {
+                throw new Error(response.error || 'No se pudieron obtener todas las sesiones');
+            }
+
+            return response.data?.data || [];
+        } catch (error) {
+            logger.error('Error obteniendo todas las sesiones', { error, params });
+            throw error;
+        }
+    }
+
+    /**
+     * ✅ FASE 10: Obtiene resúmenes diarios agregados por vehículo
+     * Elimina la necesidad de calcular agregaciones en el frontend
+     */
+    static async getDailySummary(params: {
+        from?: string;
+        to?: string;
+        vehicleId?: string;
+    } = {}): Promise<Array<{
+        vehicleId: string;
+        vehicleName: string;
+        vehicleIdentifier: string;
+        date: string;
+        sessionIds: string[];
+        totalDistanceKm: number;
+        totalDurationSeconds: number;
+        avgSpeed: number; // ✅ Calculado correctamente: distancia total / tiempo total
+        maxSpeed: number;
+        totalEvents: number;
+        severity: {
+            grave: number;
+            moderada: number;
+            leve: number;
+        };
+    }>> {
+        try {
+            const response = await apiService.get<{
+                summaries: Array<{
+                    vehicleId: string;
+                    vehicleName: string;
+                    vehicleIdentifier: string;
+                    date: string;
+                    sessionIds: string[];
+                    totalDistanceKm: number;
+                    totalDurationSeconds: number;
+                    avgSpeed: number;
+                    maxSpeed: number;
+                    totalEvents: number;
+                    severity: {
+                        grave: number;
+                        moderada: number;
+                        leve: number;
+                    };
+                }>;
+            }>('/api/telemetry-v2/sessions/daily-summary', {
+                params: {
+                    from: params.from,
+                    to: params.to,
+                    vehicleId: params.vehicleId
+                }
+            });
+
+            if (!response.success) {
+                throw new Error(response.error || 'No se pudieron obtener los resúmenes diarios');
+            }
+
+            return response.data?.summaries || [];
+        } catch (error) {
+            logger.error('Error obteniendo resúmenes diarios', { error, params });
             throw error;
         }
     }

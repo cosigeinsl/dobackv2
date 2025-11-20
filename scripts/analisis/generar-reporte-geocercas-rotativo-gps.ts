@@ -116,6 +116,14 @@ interface VehicleReportPayload {
     vehicleName: string | null;
     rotativoMeasuredRatio: number;
     rotativoMeasuredRatioByKey: CoverageApiRatios;
+    rotativoMissingPercentage?: number;  // ✅ FASE 10.5: 0-100
+    rotativoMeasuredPercentage?: number;  // ✅ FASE 10.5: 0-100
+    rotativoMeasuredPercentageByKey?: {  // ✅ FASE 10.5: 0-100
+        '2': number;
+        '3': number;
+        otros: number;
+    };
+    totalDistanceKm?: number;  // ✅ FASE 10.5: Suma agregada de todas las sesiones
     offlineDurationMaxMin: number;
     offlineEventsCount: number;
     resumen: Array<{
@@ -240,6 +248,7 @@ interface SessionReport {
     sinClasificarRatio: number;
     rotativoMissingSamples: number;
     rotativoMissingRatio: number;
+    rotativoMissingPercentage?: number;  // ✅ FASE 10.5: 0-100
     gpsGapCount: number;
     maxGpsGapSeconds: number;
     gpsGapCriticalCount: number;
@@ -248,6 +257,9 @@ interface SessionReport {
     rotativoOnGapMaxSeconds: number;
     rotativoMeasuredRatio: number;
     rotativoMeasuredRatioByKey: Record<ClaveType, number>;
+    sessionClave2RotativoPercentage?: number | null;  // ✅ FASE 10.5: 0-100
+    sessionClave5RotativoPercentage?: number | null;  // ✅ FASE 10.5: 0-100
+    longestRotativoOnMinutes?: number;  // ✅ FASE 10.5: minutos
     clave2ToClave3DistanceRatio: number | null;
     insights: Insight[];
 }
@@ -1957,6 +1969,22 @@ function exportJson(
     gap: GapDiagnostics
 ): VehicleReportPayload {
     ensureDirectory(path.dirname(outputPath));
+    
+    // ✅ FASE 10.5: Calcular totalDistanceKm (suma de todas las sesiones)
+    const totalDistanceKm = sessions.reduce(
+        (sum, session) => sum + (session.totalDistanceKm ?? 0),
+        0
+    );
+    
+    // ✅ FASE 10.5: Calcular porcentajes de rotativo (0-100)
+    const rotativoMissingPercentage = (1 - coverage.overallRatio) * 100;
+    const rotativoMeasuredPercentage = coverage.overallRatio * 100;
+    const rotativoMeasuredPercentageByKey = {
+        '2': coverage.apiRatios['2'] * 100,
+        '3': coverage.apiRatios['3'] * 100,
+        otros: coverage.apiRatios.otros * 100
+    };
+    
     const payload: VehicleReportPayload = {
         schemaVersion: '3.0.0',
         generadoEn: formatDateTimeLocal(new Date()),
@@ -1964,6 +1992,14 @@ function exportJson(
         vehicleName: vehicleName ?? vehicleId ?? 'desconocido',
         rotativoMeasuredRatio: coverage.overallRatio,
         rotativoMeasuredRatioByKey: coverage.apiRatios,
+        rotativoMissingPercentage: Number(rotativoMissingPercentage.toFixed(2)),  // ✅ FASE 10.5
+        rotativoMeasuredPercentage: Number(rotativoMeasuredPercentage.toFixed(2)),  // ✅ FASE 10.5
+        rotativoMeasuredPercentageByKey: {  // ✅ FASE 10.5
+            '2': Number(rotativoMeasuredPercentageByKey['2'].toFixed(2)),
+            '3': Number(rotativoMeasuredPercentageByKey['3'].toFixed(2)),
+            otros: Number(rotativoMeasuredPercentageByKey.otros.toFixed(2))
+        },
+        totalDistanceKm: Number(totalDistanceKm.toFixed(3)),  // ✅ FASE 10.5
         offlineDurationMaxMin: gap.maxGapMinutes,
         offlineEventsCount: gap.criticalEvents,
         resumen: summary.map((entry) => ({
@@ -2180,7 +2216,8 @@ function getCoverageMessage(severity: InsightSeverity): string {
 
 function buildSessionReports(
     samples: SyncedSample[],
-    rotativoCoverage: Map<string, { records: number; intervals: number }>
+    rotativoCoverage: Map<string, { records: number; intervals: number }>,
+    rotativoIntervals?: RotativoInterval[]  // ✅ FASE 10.5: Para calcular longestRotativoOnMinutes
 ): SessionReport[] {
     const buckets = new Map<string, SyncedSample[]>();
 
@@ -2235,6 +2272,30 @@ function buildSessionReports(
         const rotativoMissingRatio =
             totalSamples > 0 ? metrics.rotativoMissingSamples / totalSamples : 0;
 
+        // ✅ FASE 10.5: Calcular porcentajes de rotativo por clave
+        const sessionClave2RotativoPercentage = keyMetrics.clave2.samples > 0
+            ? (keyMetrics.clave2.rotativoOnSamples / keyMetrics.clave2.samples) * 100
+            : null;
+        const sessionClave5RotativoPercentage = keyMetrics.clave5.samples > 0
+            ? (keyMetrics.clave5.rotativoOnSamples / keyMetrics.clave5.samples) * 100
+            : null;
+
+        // ✅ FASE 10.5: Calcular porcentaje de rotativo faltante
+        const rotativoMissingPercentage = rotativoMissingRatio * 100;
+
+        // ✅ FASE 10.5: Calcular tiempo máximo de rotativo ON para esta sesión
+        let longestRotativoOnMinutes = 0;
+        if (rotativoIntervals && rotativoIntervals.length > 0) {
+            const sessionIdNum = sessionId !== 'unknown' ? parseInt(sessionId, 10) : 0;
+            const sessionRotativoIntervals = rotativoIntervals.filter(
+                interval => interval.sessionId === sessionIdNum && interval.state > 0
+            );
+            if (sessionRotativoIntervals.length > 0) {
+                const maxDurationMs = Math.max(...sessionRotativoIntervals.map(i => i.durationMs));
+                longestRotativoOnMinutes = Number((maxDurationMs / 60000).toFixed(2));
+            }
+        }
+
         const clave2DistanceKm = metrics.summaryByKey.clave2.distanceKm;
         const clave3DistanceKm = metrics.summaryByKey.clave3.distanceKm;
         const clave2ToClave3DistanceRatio =
@@ -2255,6 +2316,7 @@ function buildSessionReports(
             sinClasificarRatio,
             rotativoMissingSamples: metrics.rotativoMissingSamples,
             rotativoMissingRatio,
+            rotativoMissingPercentage,  // ✅ FASE 10.5
             gpsGapCount: metrics.gapsOverFiveCount,
             gpsGapCriticalCount: metrics.offlineEventsCount,
             maxGpsGapSeconds: metrics.maxGapSeconds,
@@ -2263,6 +2325,9 @@ function buildSessionReports(
             rotativoOnGapMaxSeconds: metrics.rotativoOnGapMaxSeconds,
             rotativoMeasuredRatio: metrics.rotativoMeasuredRatio,
             rotativoMeasuredRatioByKey: metrics.rotativoMeasuredRatioByClave,
+            sessionClave2RotativoPercentage,  // ✅ FASE 10.5
+            sessionClave5RotativoPercentage,  // ✅ FASE 10.5
+            longestRotativoOnMinutes,  // ✅ FASE 10.5
             clave2ToClave3DistanceRatio,
             insights: []
         };
@@ -3130,7 +3195,7 @@ function processVehicleDirectory(vehicleDirName: string): VehicleReportPayload |
         rotativoCoverage.get(key)!.intervals += 1;
     }
 
-    const sessionReports = buildSessionReports(syncedSamples, rotativoCoverage);
+    const sessionReports = buildSessionReports(syncedSamples, rotativoCoverage, rotativoIntervals);
     const coverageSummary = calculateCoverageSummaryFromSessions(sessionReports);
     const gapDiagnostics: GapDiagnostics = {
         maxGapMinutes: overallMetrics.offlineDurationMaxMin,

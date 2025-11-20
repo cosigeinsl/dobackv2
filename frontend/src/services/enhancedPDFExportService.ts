@@ -152,14 +152,45 @@ class EnhancedPDFExportService {
                 return null;
             }
 
+            // Guardar estilos originales
+            const originalVisibility = (element as HTMLElement).style.visibility;
+            const originalPosition = (element as HTMLElement).style.position;
+            const originalLeft = (element as HTMLElement).style.left;
+            const originalTop = (element as HTMLElement).style.top;
+            const originalOpacity = (element as HTMLElement).style.opacity;
+            const originalPointerEvents = (element as HTMLElement).style.pointerEvents;
+
+            // Hacer visible temporalmente para captura
+            (element as HTMLElement).style.visibility = 'visible';
+            (element as HTMLElement).style.position = 'fixed';
+            (element as HTMLElement).style.left = '0px';
+            (element as HTMLElement).style.top = '0px';
+            (element as HTMLElement).style.opacity = '1';
+            (element as HTMLElement).style.pointerEvents = 'none';
+            (element as HTMLElement).style.zIndex = '-9999';
+
+            // Esperar a que Chart.js termine de renderizar
+            await new Promise(resolve => setTimeout(resolve, 500));
+
             const canvas = await html2canvas(element, {
                 scale,
                 useCORS: true,
                 logging: false,
                 backgroundColor: '#ffffff',
                 allowTaint: true,
-                removeContainer: true
+                removeContainer: true,
+                windowWidth: element.scrollWidth || 800,
+                windowHeight: element.scrollHeight || 600
             });
+
+            // Restaurar estilos originales
+            (element as HTMLElement).style.visibility = originalVisibility;
+            (element as HTMLElement).style.position = originalPosition;
+            (element as HTMLElement).style.left = originalLeft;
+            (element as HTMLElement).style.top = originalTop;
+            (element as HTMLElement).style.opacity = originalOpacity;
+            (element as HTMLElement).style.pointerEvents = originalPointerEvents;
+            (element as HTMLElement).style.zIndex = '';
 
             return canvas.toDataURL('image/png', 0.95);
         } catch (error) {
@@ -667,14 +698,19 @@ class EnhancedPDFExportService {
 
         yPosition += 30;
 
-        // Tabla de excesos (top 20 mejorado)
-        const topViolations = violations.slice(0, 20);
+        // Tabla de excesos - Mostrar todos si hay menos de 100, sino top 100
+        const topViolations = violations.length > 100 
+            ? violations.slice(0, 100) 
+            : violations;
 
         pdf.setFillColor(...this.colors.info);
         pdf.rect(margin, yPosition, contentWidth, 7, 'F');
         pdf.setFontSize(11);
         pdf.setTextColor(255, 255, 255);
-        pdf.text('DETALLE DE EXCESOS DE VELOCIDAD (TOP 20)', margin + 3, yPosition + 5);
+        const titleText = topViolations.length === violations.length 
+            ? `DETALLE DE EXCESOS DE VELOCIDAD (${violations.length} EXCESOS)`
+            : `DETALLE DE EXCESOS DE VELOCIDAD (TOP ${topViolations.length})`;
+        pdf.text(titleText, margin + 3, yPosition + 5);
         yPosition += 10;
 
         // Headers de tabla
@@ -741,11 +777,11 @@ class EnhancedPDFExportService {
             yPosition += 7;
         });
 
-        if (violations.length > 20) {
+        if (violations.length > topViolations.length) {
             yPosition += 3;
             pdf.setFontSize(8);
             pdf.setTextColor(...this.colors.textSecondary);
-            pdf.text(`... y ${violations.length - 20} excesos adicionales no mostrados en este reporte`, margin, yPosition);
+            pdf.text(`... y ${violations.length - topViolations.length} excesos adicionales no mostrados en este reporte`, margin, yPosition);
             yPosition += 5;
         }
 
@@ -853,16 +889,22 @@ class EnhancedPDFExportService {
 
         yPosition += 25;
 
+        // Renderizar cada punto negro - Mostrar todos si hay menos de 50, sino top 50
+        const spotsToShow = blackSpots.length > 50 
+            ? blackSpots.slice(0, 50) 
+            : blackSpots;
+
         // Título de tabla
         pdf.setFillColor(...this.colors.info);
         pdf.rect(margin, yPosition, contentWidth, 7, 'F');
         pdf.setFontSize(11);
         pdf.setTextColor(255, 255, 255);
-        pdf.text('RANKING DETALLADO DE ZONAS CRITICAS (TOP 15)', margin + 3, yPosition + 5);
+        const spotsTitle = spotsToShow.length === blackSpots.length 
+            ? `RANKING DETALLADO DE ZONAS CRITICAS (${blackSpots.length} ZONAS)`
+            : `RANKING DETALLADO DE ZONAS CRITICAS (TOP ${spotsToShow.length})`;
+        pdf.text(spotsTitle, margin + 3, yPosition + 5);
         yPosition += 10;
-
-        // Renderizar cada punto negro
-        blackSpots.slice(0, 15).forEach((spot) => {
+        spotsToShow.forEach((spot) => {
             checkPageBreak(25);
 
             // Caja del punto negro
@@ -1080,8 +1122,11 @@ class EnhancedPDFExportService {
 
         yPosition += rowHeight;
 
-        // Filas
-        const maxRows = Math.min(table.rows.length, 15);
+        // Filas - Si includeAllEvents está en las opciones, mostrar todas las filas
+        // Por ahora, aumentamos el límite a 100 filas si hay muchas
+        const maxRows = table.rows.length > 50 
+            ? (table.rows.length > 100 ? 100 : table.rows.length)
+            : Math.min(table.rows.length, 50);
         pdf.setFontSize(7);
 
         for (let r = 0; r < maxRows; r++) {
@@ -1446,6 +1491,19 @@ class EnhancedPDFExportService {
             totalEvents: number;
         };
         mapImage?: string; // Base64 image del mapa
+        dailyMode?: boolean; // Si es modo día completo
+        totalSessions?: number; // Total de sesiones del día
+        sessionAnalyses?: Array<{ // Análisis de cada sesión del día
+            sessionId: string;
+            sessionNumber: number;
+            startTime: string;
+            endTime: string;
+            duration: string;
+            distance: number;
+            avgSpeed: number;
+            maxSpeed: number;
+            eventsCount: number;
+        }>;
     }): Promise<void> {
         try {
             logger.info('Generando reporte de recorrido', { sessionId: routeData.sessionId });
@@ -1469,13 +1527,20 @@ class EnhancedPDFExportService {
 
             pdf.setFontSize(26);
             pdf.setTextColor(255, 255, 255);
-            pdf.text('REPORTE DE RECORRIDO COMPLETO', pageWidth / 2, yPosition + 15, { align: 'center' });
+            const reportTitle = routeData.dailyMode 
+                ? 'REPORTE DE DÍA COMPLETO'
+                : 'REPORTE DE RECORRIDO COMPLETO';
+            pdf.text(reportTitle, pageWidth / 2, yPosition + 15, { align: 'center' });
 
             pdf.setFontSize(16);
             pdf.text(routeData.vehicleName, pageWidth / 2, yPosition + 25, { align: 'center' });
 
             pdf.setFontSize(11);
-            pdf.text(`Session ID: ${routeData.sessionId}`, pageWidth / 2, yPosition + 32, { align: 'center' });
+            if (routeData.dailyMode && routeData.totalSessions) {
+                pdf.text(`Día: ${routeData.startTime.split('T')[0]} · ${routeData.totalSessions} sesión(es)`, pageWidth / 2, yPosition + 32, { align: 'center' });
+            } else {
+                pdf.text(`Session ID: ${routeData.sessionId}`, pageWidth / 2, yPosition + 32, { align: 'center' });
+            }
 
             yPosition += 50;
 
@@ -1713,6 +1778,124 @@ class EnhancedPDFExportService {
                 });
 
                 // Ya no necesitamos este mensaje porque mostramos todos los eventos
+            }
+
+            // ANÁLISIS DE CADA SALIDA (si es modo día completo y se solicitó)
+            if (routeData.dailyMode && routeData.sessionAnalyses && routeData.sessionAnalyses.length > 0) {
+                checkPageBreak(60);
+
+                pdf.setFillColor(...this.colors.success);
+                pdf.rect(margin, yPosition, contentWidth, 7, 'F');
+                pdf.setFontSize(14);
+                pdf.setTextColor(255, 255, 255);
+                pdf.text(`ANÁLISIS DE CADA SALIDA (${routeData.sessionAnalyses.length} sesión/es)`, margin + 3, yPosition + 5);
+                yPosition += 12;
+
+                // Resumen general
+                pdf.setFillColor(...this.colors.light);
+                pdf.roundedRect(margin, yPosition, contentWidth, 25, 2, 2, 'F');
+
+                pdf.setFontSize(10);
+                pdf.setTextColor(...this.colors.text);
+                pdf.text('RESUMEN DEL DÍA:', margin + 5, yPosition + 7);
+
+                pdf.setFontSize(9);
+                pdf.setTextColor(...this.colors.secondary);
+                pdf.text(`Total de Salidas: ${routeData.totalSessions || routeData.sessionAnalyses.length}`, margin + 5, yPosition + 13);
+                pdf.text(`Distancia Total: ${routeData.distance.toFixed(2)} km`, margin + 5, yPosition + 18);
+                pdf.text(`Duración Total: ${routeData.duration}`, margin + 5, yPosition + 23);
+
+                pdf.text(`Velocidad Promedio: ${routeData.avgSpeed.toFixed(1)} km/h`, contentWidth / 2 + margin, yPosition + 13);
+                pdf.text(`Velocidad Máxima: ${routeData.maxSpeed.toFixed(1)} km/h`, contentWidth / 2 + margin, yPosition + 18);
+                pdf.text(`Total Eventos: ${routeData.events?.length || 0}`, contentWidth / 2 + margin, yPosition + 23);
+
+                yPosition += 30;
+
+                // Tabla de análisis de cada sesión
+                pdf.setFillColor(...this.colors.primary);
+                pdf.rect(margin, yPosition, contentWidth, 7, 'F');
+                pdf.setFontSize(8);
+                pdf.setTextColor(255, 255, 255);
+
+                const colWidths = [12, 25, 25, 25, 25, 20, 20];
+                const headers = ['#', 'Inicio', 'Fin', 'Duración', 'Distancia', 'V. Prom.', 'V. Max.'];
+
+                let xPos = margin + 2;
+                headers.forEach((header, i) => {
+                    pdf.text(header, xPos, yPosition + 5);
+                    xPos += colWidths[i] || 20;
+                });
+
+                yPosition += 7;
+
+                pdf.setFontSize(7);
+                routeData.sessionAnalyses.forEach((session, idx) => {
+                    checkPageBreak(7);
+
+                    if (idx % 2 === 0) {
+                        pdf.setFillColor(...this.colors.light);
+                        pdf.rect(margin, yPosition, contentWidth, 7, 'F');
+                    }
+
+                    pdf.setTextColor(...this.colors.text);
+                    xPos = margin + 2;
+
+                    // Número de sesión
+                    pdf.text(session.sessionNumber.toString(), xPos, yPosition + 5);
+                    xPos += colWidths[0] || 12;
+
+                    // Hora inicio
+                    const startTime = new Date(session.startTime).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+                    pdf.text(startTime, xPos, yPosition + 5);
+                    xPos += colWidths[1] || 25;
+
+                    // Hora fin
+                    const endTime = new Date(session.endTime).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+                    pdf.text(endTime, xPos, yPosition + 5);
+                    xPos += colWidths[2] || 25;
+
+                    // Duración
+                    pdf.text(session.duration, xPos, yPosition + 5);
+                    xPos += colWidths[3] || 25;
+
+                    // Distancia
+                    pdf.text(`${session.distance.toFixed(2)} km`, xPos, yPosition + 5);
+                    xPos += colWidths[4] || 25;
+
+                    // Velocidad promedio
+                    pdf.text(`${session.avgSpeed.toFixed(1)} km/h`, xPos, yPosition + 5);
+                    xPos += colWidths[5] || 20;
+
+                    // Velocidad máxima
+                    pdf.text(`${session.maxSpeed.toFixed(1)} km/h`, xPos, yPosition + 5);
+
+                    yPosition += 7;
+                });
+
+                // Agregar información de eventos por sesión si está disponible
+                if (routeData.sessionAnalyses.some(s => s.eventsCount > 0)) {
+                    yPosition += 5;
+                    pdf.setFillColor(...this.colors.accent);
+                    pdf.rect(margin, yPosition, contentWidth, 7, 'F');
+                    pdf.setFontSize(8);
+                    pdf.setTextColor(255, 255, 255);
+                    pdf.text('EVENTOS POR SESIÓN', margin + 3, yPosition + 5);
+                    yPosition += 10;
+
+                    pdf.setFontSize(7);
+                    routeData.sessionAnalyses.forEach((session, idx) => {
+                        if (session.eventsCount > 0) {
+                            checkPageBreak(6);
+                            pdf.setFillColor(...this.colors.light);
+                            pdf.roundedRect(margin, yPosition, contentWidth, 5, 2, 2, 'F');
+
+                            pdf.setTextColor(...this.colors.text);
+                            pdf.text(`Sesión #${session.sessionNumber}: ${session.eventsCount} evento(s)`, margin + 3, yPosition + 3.5);
+
+                            yPosition += 6;
+                        }
+                    });
+                }
             }
 
             // PIE DE PÁGINA

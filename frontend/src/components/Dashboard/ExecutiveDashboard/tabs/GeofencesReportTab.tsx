@@ -1,4 +1,4 @@
-import { MapPinIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { DocumentArrowDownIcon, MapPinIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
     Bar,
@@ -25,6 +25,7 @@ import {
     GeofencesSessionReport,
     kpiService
 } from '../../../../services/kpiService';
+import { usePDFExport } from '../../../../hooks/usePDFExport';
 import { logger } from '../../../../utils/logger';
 
 const KEY_OPTIONS: Array<{ key: string; label: string }> = [
@@ -253,6 +254,9 @@ export const GeofencesReportTab: React.FC = () => {
     const [report, setReport] = useState<GeofencesReport | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    
+    // Hook para exportación PDF
+    const { exportEnhancedTabToPDF, isExporting } = usePDFExport();
     const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
     const [selectedSessionId, setSelectedSessionId] = useState<SessionKey>('all');
     const [activeKeys, setActiveKeys] = useState<Set<string>>(() => new Set(KEY_OPTIONS.map((option) => option.key)));
@@ -328,15 +332,13 @@ export const GeofencesReportTab: React.FC = () => {
     const rotativoIntervals = useMemo(() => selectedVehicle?.rotativoIntervals ?? [], [selectedVehicle]);
     const gpsIntervals = useMemo(() => selectedVehicle?.gpsIntervals ?? [], [selectedVehicle]);
 
+    // ✅ FASE 10.6: Usar longestRotativoOnMinutes del backend (ya no se calcula en frontend)
     const longestRotativoOnMinutes = useMemo(() => {
-        if (rotativoIntervals.length === 0) {
-            return 0;
+        if (selectedSession?.longestRotativoOnMinutes !== undefined) {
+            return selectedSession.longestRotativoOnMinutes;
         }
-        const longest = rotativoIntervals
-            .filter((interval) => interval.state > 0)
-            .reduce((max, interval) => Math.max(max, interval.durationMs), 0);
-        return longest / 60000;
-    }, [rotativoIntervals]);
+        return 0;
+    }, [selectedSession]);
 
     const maxGpsGapMinutes = useMemo(() => {
         if (gpsIntervals.length === 0) {
@@ -346,14 +348,9 @@ export const GeofencesReportTab: React.FC = () => {
         return maxGapMs / 60000;
     }, [gpsIntervals]);
 
-    const sessionClave2Metrics = selectedSession ? selectedSession.keyMetrics['clave2'] : null;
-    const sessionClave5Metrics = selectedSession ? selectedSession.keyMetrics['clave5'] : null;
-    const sessionClave2RotativoRatio = sessionClave2Metrics && sessionClave2Metrics.samples > 0
-        ? sessionClave2Metrics.rotativoOnSamples / sessionClave2Metrics.samples
-        : null;
-    const sessionClave5RotativoRatio = sessionClave5Metrics && sessionClave5Metrics.samples > 0
-        ? sessionClave5Metrics.rotativoOnSamples / sessionClave5Metrics.samples
-        : null;
+    // ✅ FASE 10.6: Usar porcentajes del backend (ya no se calculan en frontend)
+    const sessionClave2RotativoPercentage = selectedSession?.sessionClave2RotativoPercentage ?? null;
+    const sessionClave5RotativoPercentage = selectedSession?.sessionClave5RotativoPercentage ?? null;
 
     const schemaVersion = useMemo(() => {
         if (report && typeof report === 'object' && 'schemaVersion' in report) {
@@ -806,14 +803,34 @@ export const GeofencesReportTab: React.FC = () => {
     }
 
     return (
-        <div className="h-full w-full bg-white p-6 overflow-auto">
+        <div className="h-full w-full bg-white p-6 overflow-auto" id="geofences-report-tab-content">
             <div className="mb-6 flex flex-col gap-4">
-                <div>
-                    <h2 className="text-2xl font-bold text-slate-800 mb-1">Reporte Geocercas + Rotativo + GPS</h2>
-                    <p className="text-slate-600 text-sm">
-                        Generado: {new Date(report.generadoEn).toLocaleString('es-ES')}
-                        <span className="ml-2 font-semibold text-slate-500">Schema v{schemaVersion}</span>
-                    </p>
+                <div className="flex items-center justify-between">
+                    <div>
+                        <h2 className="text-2xl font-bold text-slate-800 mb-1">Reporte Geocercas + Rotativo + GPS</h2>
+                        <p className="text-slate-600 text-sm">
+                            Generado: {new Date(report.generadoEn).toLocaleString('es-ES')}
+                            <span className="ml-2 font-semibold text-slate-500">Schema v{schemaVersion}</span>
+                        </p>
+                    </div>
+                    {/* Botón Exportar PDF */}
+                    <button
+                        onClick={() => exportEnhancedTabToPDF(
+                            'geofences-report-tab-content',
+                            'Reporte_Geocercas_Rotativo_GPS',
+                            {
+                                title: 'Reporte Geocercas + Rotativo + GPS',
+                                subtitle: `Generado: ${new Date(report.generadoEn).toLocaleString('es-ES')} · Schema v${schemaVersion}`,
+                                vehicle: selectedVehicle?.vehicleName ?? selectedVehicleId ?? 'Todos',
+                                session: selectedSessionId !== 'all' ? formatSessionLabel(selectedSessionId, selectedSession) : 'Todas las sesiones'
+                            }
+                        )}
+                        disabled={isExporting || loading || !report}
+                        className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        <DocumentArrowDownIcon className="h-5 w-5" />
+                        {isExporting ? 'Generando PDF...' : 'Exportar PDF'}
+                    </button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-4">
@@ -865,7 +882,7 @@ export const GeofencesReportTab: React.FC = () => {
                                     key={option.key}
                                     type="button"
                                     onClick={() => toggleKey(option.key)}
-                                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${isActive ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                    className={`rounded-full px-3 py-1 text-xs font-medium ${isActive ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
                                         }`}
                                 >
                                     {option.label.split(' (')[0]}
@@ -875,14 +892,14 @@ export const GeofencesReportTab: React.FC = () => {
                         <button
                             type="button"
                             onClick={selectAllKeys}
-                            className="rounded-full px-3 py-1 text-xs font-medium bg-blue-50 text-blue-600 hover:bg-blue-100"
+                            className="rounded-full px-3 py-1 text-xs font-medium bg-blue-50 text-blue-600"
                         >
                             Todas
                         </button>
                         <button
                             type="button"
                             onClick={clearKeys}
-                            className="rounded-full px-3 py-1 text-xs font-medium bg-slate-50 text-slate-500 hover:bg-slate-100"
+                            className="rounded-full px-3 py-1 text-xs font-medium bg-slate-50 text-slate-500"
                         >
                             Limpiar
                         </button>
@@ -912,16 +929,24 @@ export const GeofencesReportTab: React.FC = () => {
                         <div>
                             <p className="font-semibold">Rotativo faltante</p>
                             <p>
-                                {(selectedSession.rotativoMissingRatio * 100).toFixed(1)}% ({selectedSession.rotativoMissingSamples.toLocaleString()})
+                                {/* ✅ FASE 10.6: Usar rotativoMissingPercentage del backend (ya no se calcula en frontend) */}
+                                {selectedSession.rotativoMissingPercentage !== undefined
+                                    ? `${selectedSession.rotativoMissingPercentage.toFixed(1)}%`
+                                    : selectedSession.rotativoMissingRatio !== undefined
+                                        ? `${(selectedSession.rotativoMissingRatio * 100).toFixed(1)}%` // Fallback legacy
+                                        : '0.0%'
+                                } ({selectedSession.rotativoMissingSamples.toLocaleString()})
                             </p>
                         </div>
                         <div>
                             <p className="font-semibold">Rotativo en clave 2</p>
-                            <p>{sessionClave2RotativoRatio !== null ? `${(sessionClave2RotativoRatio * 100).toFixed(1)}%` : 'N/A'}</p>
+                            {/* ✅ FASE 10.6: Usar sessionClave2RotativoPercentage del backend (ya no se calcula en frontend) */}
+                            <p>{sessionClave2RotativoPercentage !== null ? `${sessionClave2RotativoPercentage.toFixed(1)}%` : 'N/A'}</p>
                         </div>
                         <div>
                             <p className="font-semibold">Rotativo en clave 5</p>
-                            <p>{sessionClave5RotativoRatio !== null ? `${(sessionClave5RotativoRatio * 100).toFixed(1)}%` : 'N/A'}</p>
+                            {/* ✅ FASE 10.6: Usar sessionClave5RotativoPercentage del backend (ya no se calcula en frontend) */}
+                            <p>{sessionClave5RotativoPercentage !== null ? `${sessionClave5RotativoPercentage.toFixed(1)}%` : 'N/A'}</p>
                         </div>
                     </div>
                 )}
@@ -1036,7 +1061,7 @@ export const GeofencesReportTab: React.FC = () => {
                                     setActiveKeys(new Set(['sin_clasificar']));
                                     setShowOnlyUnclassified(true);
                                 }}
-                                className="rounded-full bg-slate-800 px-3 py-1 font-medium text-white shadow hover:bg-slate-700"
+                                className="rounded-full bg-slate-800 px-3 py-1 font-medium text-white shadow"
                             >
                                 Filtrar sin clasificar
                             </button>
@@ -1549,7 +1574,7 @@ export const GeofencesReportTab: React.FC = () => {
                             <button
                                 type="button"
                                 onClick={closeDetailView}
-                                className="inline-flex items-center rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                                className="inline-flex items-center rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700"
                             >
                                 Cerrar
                             </button>

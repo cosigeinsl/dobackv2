@@ -4,6 +4,7 @@ import React from 'react';
 import { Toaster } from 'react-hot-toast';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PDFExportProvider } from './contexts/PDFExportContext';
+import { PDFExportOptionsProvider } from './contexts/PDFExportOptionsContext';
 import { VehicleProvider } from './contexts/VehicleContext';
 import { AppRoutes } from './routes';
 import './styles/global.css';
@@ -17,6 +18,7 @@ const App: React.FC = () => {
     return (
         <ErrorBoundary>
             <PDFExportProvider>
+            <PDFExportOptionsProvider>
             <VehicleProvider>
                 {/* <TestLogin /> */}
                 <AppRoutes />
@@ -45,6 +47,7 @@ const App: React.FC = () => {
                     }}
                 />
             </VehicleProvider>
+            </PDFExportOptionsProvider>
             </PDFExportProvider>
         </ErrorBoundary>
     );

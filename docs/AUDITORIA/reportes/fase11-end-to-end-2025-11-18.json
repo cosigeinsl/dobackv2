@@ -1,0 +1,1859 @@
+{
+  "timestamp": "2025-11-18T09:15:17.355Z",
+  "testParams": {
+    "vehicles": [
+      "DOBACK028"
+    ],
+    "from": "2025-10-01",
+    "to": "2025-10-31"
+  },
+  "summary": {
+    "totalSessions": 140,
+    "sessionsOK": 21,
+    "sessionsWithDifferences": 113,
+    "dailySummariesOK": 14,
+    "dailySummariesWithDifferences": 16,
+    "kpisValidated": 5,
+    "kpisWithDudas": 0,
+    "kpisToReview": 0,
+    "geofencesOK": 1,
+    "geofencesWithDifferences": 0
+  },
+  "vehicles": {
+    "DOBACK028": {
+      "sessions": [
+        {
+          "sessionId": "543f5b1b-6ff2-48bf-876b-aeeb42fb45c4",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1581,
+              "endpoint": 1426.8000000000002,
+              "diff": 154.19999999999982
+            }
+          }
+        },
+        {
+          "sessionId": "6228792f-d92b-48c3-906e-40027c641eae",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2314,
+              "endpoint": 1997.9999999999998,
+              "diff": 316.0000000000002
+            }
+          }
+        },
+        {
+          "sessionId": "3eebe9ec-11b6-4fbb-a1e8-5ad0b09e002f",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 3262,
+              "endpoint": 2704.2,
+              "diff": 557.8000000000002
+            }
+          }
+        },
+        {
+          "sessionId": "c7066b19-c1e1-4f62-bc78-43a8beb0bbdb",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2889,
+              "endpoint": 1506,
+              "diff": 1383
+            }
+          }
+        },
+        {
+          "sessionId": "553be98c-18a8-4283-bf57-4184d77f56cb",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 3355,
+              "endpoint": 964.2,
+              "diff": 2390.8
+            }
+          }
+        },
+        {
+          "sessionId": "66e06369-2d18-43b9-8228-e5a3301a8107",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2978,
+              "endpoint": 2686.2000000000003,
+              "diff": 291.7999999999997
+            }
+          }
+        },
+        {
+          "sessionId": "62cab161-680c-4cf3-9f37-e7b3bb248d89",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "92a0c03d-59fa-4fc4-8392-a0ce30809c98",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 596,
+              "endpoint": 109.2,
+              "diff": 486.8
+            }
+          }
+        },
+        {
+          "sessionId": "683c033b-14ba-4e9c-8f86-f2fe34e131fa",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1677,
+              "endpoint": 369,
+              "diff": 1308
+            }
+          }
+        },
+        {
+          "sessionId": "c4c60a8a-88a9-4180-9494-41ead67a467d",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 605,
+              "endpoint": 391.2,
+              "diff": 213.8
+            }
+          }
+        },
+        {
+          "sessionId": "a2f3f955-6674-4963-b328-91e1b1533832",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 497,
+              "endpoint": 202.20000000000002,
+              "diff": 294.79999999999995
+            }
+          }
+        },
+        {
+          "sessionId": "eaaeaf28-17d9-4045-9c88-2856ccbaa2d0",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 680,
+              "endpoint": 451.2,
+              "diff": 228.8
+            }
+          }
+        },
+        {
+          "sessionId": "01c87a27-ab8d-427f-9dae-8a9888fce415",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "caed37d3-50ef-48ea-b921-224370ea23a2",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1955,
+              "endpoint": 1677,
+              "diff": 278
+            }
+          }
+        },
+        {
+          "sessionId": "e88ad848-b175-4ea3-8509-e1e743907c11",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "6d931333-cfd0-4291-b3cf-f51f17fca4cf",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1709,
+              "endpoint": 1113,
+              "diff": 596
+            }
+          }
+        },
+        {
+          "sessionId": "dbcc9f3a-364c-4de9-8a6e-b291bf29cdff",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 3391,
+              "endpoint": 3234,
+              "diff": 157
+            }
+          }
+        },
+        {
+          "sessionId": "5ec2f892-a9ca-4fbd-9b5d-f2271676de45",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 812,
+              "endpoint": 207,
+              "diff": 605
+            }
+          }
+        },
+        {
+          "sessionId": "50f4fc8a-5809-4c10-bfe9-b97a1636820c",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1180,
+              "endpoint": 921,
+              "diff": 259
+            }
+          }
+        },
+        {
+          "sessionId": "48a2b4e4-4820-4f83-b1c7-3dc4ea34b8a1",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 7071,
+              "endpoint": 6739.2,
+              "diff": 331.8000000000002
+            }
+          }
+        },
+        {
+          "sessionId": "5bdd4fa9-2d78-4a90-a7a4-51f3e4975b77",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 4243,
+              "endpoint": 4090.8,
+              "diff": 152.19999999999982
+            }
+          }
+        },
+        {
+          "sessionId": "4331c999-ff20-40b2-b010-e8b96ca8cc82",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1450,
+              "endpoint": 1291.8000000000002,
+              "diff": 158.19999999999982
+            }
+          }
+        },
+        {
+          "sessionId": "eacfd9fb-12e9-4f6f-bec4-a226bea6f40d",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 3802,
+              "endpoint": 3256.8,
+              "diff": 545.1999999999998
+            }
+          }
+        },
+        {
+          "sessionId": "c3e82fdb-c7e4-457e-af39-fea7f411412e",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "41dc08b7-d2ce-4e2a-8a1e-f255ffc7ad7d",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "39fba89a-b8ac-4a35-b35a-dd2e5d2cc441",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 993,
+              "endpoint": 778.8000000000001,
+              "diff": 214.19999999999993
+            }
+          }
+        },
+        {
+          "sessionId": "d9ce0e4c-dda5-49b0-ae50-1dc7931401f8",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1284,
+              "endpoint": 505.79999999999995,
+              "diff": 778.2
+            }
+          }
+        },
+        {
+          "sessionId": "982e607f-a1c2-4550-85f6-46f18a5ff7bc",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 3022,
+              "endpoint": 2794.2,
+              "diff": 227.80000000000018
+            }
+          }
+        },
+        {
+          "sessionId": "a4d8b1ce-accc-4c6d-be4e-360b8ae8a9ae",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2961,
+              "endpoint": 2808,
+              "diff": 153
+            }
+          }
+        },
+        {
+          "sessionId": "f3d83618-119c-4318-b5cc-0ce3dde8c633",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1803,
+              "endpoint": 1567.2,
+              "diff": 235.79999999999995
+            }
+          }
+        },
+        {
+          "sessionId": "800614cf-6cb0-438b-b8f1-e56d5e078353",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 9347,
+              "endpoint": 9015,
+              "diff": 332
+            }
+          }
+        },
+        {
+          "sessionId": "ba8911d3-fee9-40c9-84e9-a61863c59238",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 5900,
+              "endpoint": 3658.2,
+              "diff": 2241.8
+            }
+          }
+        },
+        {
+          "sessionId": "74227cb7-de01-4ca2-927a-1fd2bf84e1d9",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 836,
+              "endpoint": 681,
+              "diff": 155
+            }
+          }
+        },
+        {
+          "sessionId": "268edce5-d6d2-4ccf-a178-e625d5e8babe",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 3069,
+              "endpoint": 523.2,
+              "diff": 2545.8
+            }
+          }
+        },
+        {
+          "sessionId": "b037958c-ae59-449a-8996-1cfbe40f233c",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1592,
+              "endpoint": 1318.1999999999998,
+              "diff": 273.8000000000002
+            }
+          }
+        },
+        {
+          "sessionId": "4cda4297-7153-422f-b14f-4d3ecc89f98d",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1764,
+              "endpoint": 928.8000000000001,
+              "diff": 835.1999999999999
+            }
+          }
+        },
+        {
+          "sessionId": "b89d3c6a-0b3a-4f26-8015-53096c7ec5ee",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 192,
+              "endpoint": 16.200000000000003,
+              "diff": 175.8
+            }
+          }
+        },
+        {
+          "sessionId": "a914487c-e51f-4136-94a1-4a63af7b247f",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2154,
+              "endpoint": 1825.2,
+              "diff": 328.79999999999995
+            }
+          }
+        },
+        {
+          "sessionId": "4db8a65d-ed4b-458d-bd65-1c6ea8016bdb",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2558,
+              "endpoint": 2260.2000000000003,
+              "diff": 297.7999999999997
+            }
+          }
+        },
+        {
+          "sessionId": "e99404fe-8bae-439a-a7cd-7618089e5944",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 6476,
+              "endpoint": 5073,
+              "diff": 1403
+            }
+          }
+        },
+        {
+          "sessionId": "4c04501e-72f0-4e06-a02b-d3fd6afc5389",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2048,
+              "endpoint": 945,
+              "diff": 1103
+            }
+          }
+        },
+        {
+          "sessionId": "7ff2b38d-c1ad-4bc9-bed6-9b9e0d12fa43",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 3801,
+              "endpoint": 3391.8,
+              "diff": 409.1999999999998
+            }
+          }
+        },
+        {
+          "sessionId": "19ab7b35-f842-4d08-bfa2-5d51d1294e66",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 547,
+              "endpoint": 202.79999999999998,
+              "diff": 344.20000000000005
+            }
+          }
+        },
+        {
+          "sessionId": "35583663-a3ec-4afe-a2f4-bcc1f31249db",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 882,
+              "endpoint": 42,
+              "diff": 840
+            }
+          }
+        },
+        {
+          "sessionId": "1e8f3da5-694d-453a-80cd-5089de24303a",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 729,
+              "endpoint": 624,
+              "diff": 105
+            }
+          }
+        },
+        {
+          "sessionId": "1857b984-f92d-4a91-986b-496d224449af",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1923,
+              "endpoint": 1540.2,
+              "diff": 382.79999999999995
+            }
+          }
+        },
+        {
+          "sessionId": "855c0e9a-cf13-48c8-bb50-fbf242fa7b9e",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2270,
+              "endpoint": 2076,
+              "diff": 194
+            }
+          }
+        },
+        {
+          "sessionId": "9a93306c-e78a-48fc-ae54-9bc462227764",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2407,
+              "endpoint": 2128.7999999999997,
+              "diff": 278.2000000000003
+            }
+          }
+        },
+        {
+          "sessionId": "dc84f1ba-71c5-46ea-8121-4297dced50f6",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 526,
+              "endpoint": 273,
+              "diff": 253
+            }
+          }
+        },
+        {
+          "sessionId": "d3078198-28b9-42eb-a76c-71e8efc027b7",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "ee77fa4b-0d36-4eb9-9cb3-8f8b6d51f48a",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 264,
+              "endpoint": 111,
+              "diff": 153
+            }
+          }
+        },
+        {
+          "sessionId": "141aab56-9a5c-420b-a745-890cefe24b09",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 3028,
+              "endpoint": 1081.8000000000002,
+              "diff": 1946.1999999999998
+            }
+          }
+        },
+        {
+          "sessionId": "7a51d4b7-e1e4-41d8-8828-4f18b4d32bd7",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "286ac37d-3b33-4449-a3e4-490f7d7fd478",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "6dbc2083-a5e9-4d28-925b-f201afb2ced7",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2105,
+              "endpoint": 1170,
+              "diff": 935
+            }
+          }
+        },
+        {
+          "sessionId": "f80b9127-aba7-4f24-ae09-81b3f9256e7b",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "94332361-0bf5-4110-9f7f-0b509658aa80",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1798,
+              "endpoint": 96,
+              "diff": 1702
+            }
+          }
+        },
+        {
+          "sessionId": "d01b362d-d37a-41e7-bc7c-2fbf8465779a",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 173,
+              "endpoint": 4.2,
+              "diff": 168.8
+            }
+          }
+        },
+        {
+          "sessionId": "65839618-96a7-47bb-84d7-202888d321f6",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2283,
+              "endpoint": 669,
+              "diff": 1614
+            }
+          }
+        },
+        {
+          "sessionId": "ebecd024-1c79-4d79-9835-9c3e2b8e330f",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 3830,
+              "endpoint": 1954.8,
+              "diff": 1875.2
+            }
+          }
+        },
+        {
+          "sessionId": "b567604e-a354-4f2f-a884-ef243eb300e8",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2013,
+              "endpoint": 1149,
+              "diff": 864
+            }
+          }
+        },
+        {
+          "sessionId": "695a507d-3fe9-4ce8-94b7-809f2f447e03",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 3019,
+              "endpoint": 2635.2000000000003,
+              "diff": 383.7999999999997
+            }
+          }
+        },
+        {
+          "sessionId": "98fd3f24-2ade-4169-aee5-2eb9ce599e0f",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 3114,
+              "endpoint": 793.2,
+              "diff": 2320.8
+            }
+          }
+        },
+        {
+          "sessionId": "41f1b5ed-03cf-4f98-b782-633a04540d44",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 820,
+              "endpoint": 67.8,
+              "diff": 752.2
+            }
+          }
+        },
+        {
+          "sessionId": "64b34e91-8d77-42e8-8e06-03914c893a91",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "17cb678f-58dd-4d13-8faa-9cf223a74f1d",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "4877d81c-1a3a-46fe-8fca-057a44568033",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2215,
+              "endpoint": 1922.9999999999998,
+              "diff": 292.0000000000002
+            }
+          }
+        },
+        {
+          "sessionId": "fd88b317-2a57-4fe7-a19c-9dc7f3f22ee0",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "0f9269ab-8a39-4dd7-b1a1-7f4cd8403f30",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2519,
+              "endpoint": 2190,
+              "diff": 329
+            }
+          }
+        },
+        {
+          "sessionId": "9c56a7c1-7af9-46b5-a7dc-445966acfb3c",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2025,
+              "endpoint": 1132.8,
+              "diff": 892.2
+            }
+          }
+        },
+        {
+          "sessionId": "131f8f02-2978-47d6-ade6-849d51b2f89b",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 7039,
+              "endpoint": 6865.2,
+              "diff": 173.80000000000018
+            }
+          }
+        },
+        {
+          "sessionId": "3d8a269d-adc4-4556-8ae1-2c28a9d21f0d",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 625,
+              "endpoint": 439.20000000000005,
+              "diff": 185.79999999999995
+            }
+          }
+        },
+        {
+          "sessionId": "08e7beb2-4482-4142-be3e-7ae2f0a8033b",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 5156,
+              "endpoint": 2865,
+              "diff": 2291
+            }
+          }
+        },
+        {
+          "sessionId": "6b7e12e6-2421-440f-ad6d-a1bd66304c7b",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 592,
+              "endpoint": 328.8,
+              "diff": 263.2
+            }
+          }
+        },
+        {
+          "sessionId": "740cb345-0055-4966-8c99-678c4d5e237b",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 904,
+              "endpoint": 288,
+              "diff": 616
+            }
+          }
+        },
+        {
+          "sessionId": "927926cd-16ba-43af-8f00-9867cd5cb045",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2368,
+              "endpoint": 2185.2000000000003,
+              "diff": 182.79999999999973
+            }
+          }
+        },
+        {
+          "sessionId": "c16216a8-0744-47a3-8fef-8e2d07a147e0",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 579,
+              "endpoint": 280.79999999999995,
+              "diff": 298.20000000000005
+            }
+          }
+        },
+        {
+          "sessionId": "bdcae111-a95c-4e1c-aae7-f8709e19105e",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2151,
+              "endpoint": 1009.2,
+              "diff": 1141.8
+            }
+          }
+        },
+        {
+          "sessionId": "f7d1c114-e159-4594-b05b-17aeb68856d8",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 3071,
+              "endpoint": 2764.7999999999997,
+              "diff": 306.2000000000003
+            }
+          }
+        },
+        {
+          "sessionId": "8c388f03-5c20-408c-95ed-572a5856e294",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 3725,
+              "endpoint": 3474,
+              "diff": 251
+            }
+          }
+        },
+        {
+          "sessionId": "37204e99-46ed-47e5-938c-e179ae368d88",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "2f7acba0-a696-4c94-bcce-d376e52c1a39",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2209,
+              "endpoint": 1903.8,
+              "diff": 305.20000000000005
+            }
+          }
+        },
+        {
+          "sessionId": "0845ab11-121f-4d22-a26d-6d93b7f655e8",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1167,
+              "endpoint": 996.0000000000001,
+              "diff": 170.9999999999999
+            }
+          }
+        },
+        {
+          "sessionId": "6bbc7567-007d-4157-b9e2-427c2996ab83",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "c548da4d-080f-4500-8a34-53b1bfa7b71c",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 5936,
+              "endpoint": 5737.799999999999,
+              "diff": 198.20000000000073
+            }
+          }
+        },
+        {
+          "sessionId": "382d35b4-60ed-48de-81d0-9d4ba7ea62b6",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "7eee4e28-37b9-41cc-be40-e2db50b3410a",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 709,
+              "endpoint": 358.2,
+              "diff": 350.8
+            }
+          }
+        },
+        {
+          "sessionId": "d7b4c63b-388f-4d56-b267-542b6ec86b42",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1905,
+              "endpoint": 556.1999999999999,
+              "diff": 1348.8000000000002
+            }
+          }
+        },
+        {
+          "sessionId": "941b673f-793e-4235-abe1-57a89b44eacb",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2416,
+              "endpoint": 2188.7999999999997,
+              "diff": 227.20000000000027
+            }
+          }
+        },
+        {
+          "sessionId": "21ca3a6b-c574-4327-9319-c69254ddaaaf",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 6683,
+              "endpoint": 6555,
+              "diff": 128
+            }
+          }
+        },
+        {
+          "sessionId": "e9258054-c76f-46a2-9019-7ee605eec123",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 5750,
+              "endpoint": 2830.8,
+              "diff": 2919.2
+            }
+          }
+        },
+        {
+          "sessionId": "2ba26a67-fc9b-49d5-9b74-34babebd7fb2",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2487,
+              "endpoint": 1459.8,
+              "diff": 1027.2
+            }
+          }
+        },
+        {
+          "sessionId": "e0e464f2-4571-40c7-9478-8fc9fed46495",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 12156,
+              "endpoint": 1636.2,
+              "diff": 10519.8
+            }
+          }
+        },
+        {
+          "sessionId": "d3e0d302-0b8c-4cfb-9480-c2befa7eeb3a",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "97f9c326-2f8f-4caa-a1b3-3cffdd8aa138",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1744,
+              "endpoint": 1566,
+              "diff": 178
+            }
+          }
+        },
+        {
+          "sessionId": "0b65700e-37ea-490c-972f-a0f1f481bc3e",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 665,
+              "endpoint": 229.8,
+              "diff": 435.2
+            }
+          }
+        },
+        {
+          "sessionId": "ad5a6e0f-c20f-4527-ae6b-baf105b60cfd",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2071,
+              "endpoint": 319.8,
+              "diff": 1751.2
+            }
+          }
+        },
+        {
+          "sessionId": "37483a00-f244-49dd-a9f6-c4d0ab06fc88",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 696,
+              "endpoint": 223.20000000000002,
+              "diff": 472.79999999999995
+            }
+          }
+        },
+        {
+          "sessionId": "a24e1e8c-02c6-48e1-9881-3ed33907756b",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1478,
+              "endpoint": 1324.2,
+              "diff": 153.79999999999995
+            }
+          }
+        },
+        {
+          "sessionId": "5cb44431-e845-47fc-9189-9ed4349d8832",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "10ec4a69-4c1f-4ce3-9a03-b2b70914da49",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 541,
+              "endpoint": 226.2,
+              "diff": 314.8
+            }
+          }
+        },
+        {
+          "sessionId": "830f7c0b-cfbd-4b53-a989-a908d5202a69",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 6178,
+              "endpoint": 796.1999999999999,
+              "diff": 5381.8
+            }
+          }
+        },
+        {
+          "sessionId": "e9ac7cd2-e334-4998-92f5-64e0e6608510",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1704,
+              "endpoint": 1318.1999999999998,
+              "diff": 385.8000000000002
+            }
+          }
+        },
+        {
+          "sessionId": "eea74569-a0f9-4715-a2c5-0d50f16c6f5b",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1199,
+              "endpoint": 968.9999999999999,
+              "diff": 230.0000000000001
+            }
+          }
+        },
+        {
+          "sessionId": "580235c3-0e33-47e9-bb86-4233b6a42671",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1741,
+              "endpoint": 1737,
+              "diff": 4
+            }
+          }
+        },
+        {
+          "sessionId": "a2fbcc84-60f9-40f0-a86f-1a04c6e18053",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 685,
+              "endpoint": 505.2,
+              "diff": 179.8
+            }
+          }
+        },
+        {
+          "sessionId": "41f2decb-a2eb-41ef-be99-e2df1697041d",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "78a34f5e-160a-4fcd-bc5f-257d161f706e",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1335,
+              "endpoint": 1183.1999999999998,
+              "diff": 151.80000000000018
+            }
+          }
+        },
+        {
+          "sessionId": "9d6b0ea6-94e6-4f16-b135-fa4b890eba00",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "1758ad90-1cdd-4abd-8a95-a8df5c26b718",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 6082,
+              "endpoint": 5839.2,
+              "diff": 242.80000000000018
+            }
+          }
+        },
+        {
+          "sessionId": "f125f6e0-ea42-49e7-8da9-8387658eaeea",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 764,
+              "endpoint": 508.8,
+              "diff": 255.2
+            }
+          }
+        },
+        {
+          "sessionId": "3671a0ff-36fd-4bb9-8824-c0a4d2911b8d",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2775,
+              "endpoint": 2283,
+              "diff": 492
+            }
+          }
+        },
+        {
+          "sessionId": "e0dd9d56-2287-4768-ae10-ac2a7b9736e2",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 3813,
+              "endpoint": 2710.2000000000003,
+              "diff": 1102.7999999999997
+            }
+          }
+        },
+        {
+          "sessionId": "fe9f8b03-9cc3-4e4e-aa95-8e028f1421c5",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2638,
+              "endpoint": 1765.2,
+              "diff": 872.8
+            }
+          }
+        },
+        {
+          "sessionId": "26af1016-6a4f-4fcb-9a7c-e430570f0988",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1708,
+              "endpoint": 1504.2,
+              "diff": 203.79999999999995
+            }
+          }
+        },
+        {
+          "sessionId": "b9599eed-f947-4d87-9cf0-21387efcc916",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 3413,
+              "endpoint": 1863,
+              "diff": 1550
+            }
+          }
+        },
+        {
+          "sessionId": "ae6772ef-c9fb-4a44-b3e3-2d8be48de44e",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 6981,
+              "endpoint": 6664.8,
+              "diff": 316.1999999999998
+            }
+          }
+        },
+        {
+          "sessionId": "7feb9860-c1b6-487d-bb55-796eddfe6861",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2616,
+              "endpoint": 49.199999999999996,
+              "diff": 2566.8
+            }
+          }
+        },
+        {
+          "sessionId": "51d38efd-68f8-4c97-a2b2-dd0a0cd61bce",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2135,
+              "endpoint": 1783.8,
+              "diff": 351.20000000000005
+            }
+          }
+        },
+        {
+          "sessionId": "c5c6464b-2d07-4363-a200-c711455aa666",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "2e01e04b-9911-4eb9-830a-331aef692260",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 4953,
+              "endpoint": 4267.200000000001,
+              "diff": 685.7999999999993
+            }
+          }
+        },
+        {
+          "sessionId": "b9c5eaa1-bae2-4253-b482-4a5496511c7d",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 3975,
+              "endpoint": 3745.2000000000003,
+              "diff": 229.79999999999973
+            }
+          }
+        },
+        {
+          "sessionId": "1f32163a-6539-42d4-9b0a-dac911ca3576",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2372,
+              "endpoint": 1671,
+              "diff": 701
+            }
+          }
+        },
+        {
+          "sessionId": "61f615a2-df6e-4bd1-9165-0de56f17314d",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2949,
+              "endpoint": 2503.7999999999997,
+              "diff": 445.2000000000003
+            }
+          }
+        },
+        {
+          "sessionId": "05cac1cb-bce7-4c87-98fd-8f569ad3b9ec",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1098,
+              "endpoint": 630,
+              "diff": 468
+            }
+          }
+        },
+        {
+          "sessionId": "5dffef5f-a837-4924-83bc-f4cc4a7b68cb",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1791,
+              "endpoint": 1462.8,
+              "diff": 328.20000000000005
+            }
+          }
+        },
+        {
+          "sessionId": "b34c1dc7-5a68-4025-999b-82e3254111ee",
+          "vehicleId": "DOBACK028",
+          "status": "OK"
+        },
+        {
+          "sessionId": "0158f8bc-e3c1-4a53-89b0-0426c0b92435",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2108,
+              "endpoint": 1579.2,
+              "diff": 528.8
+            }
+          }
+        },
+        {
+          "sessionId": "852966eb-f9bc-4e8e-8032-a7574f22671d",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1980,
+              "endpoint": 633,
+              "diff": 1347
+            }
+          }
+        },
+        {
+          "sessionId": "596ca76d-8346-4eb4-bf03-09829ab90b2e",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 3171,
+              "endpoint": 2836.8,
+              "diff": 334.1999999999998
+            }
+          }
+        },
+        {
+          "sessionId": "3a01c963-b117-4fda-95da-efd45c50a9c5",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 450,
+              "endpoint": 22.8,
+              "diff": 427.2
+            }
+          }
+        },
+        {
+          "sessionId": "3a4f7cf9-5207-4a52-900d-1411a038ce1d",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 2880,
+              "endpoint": 1324.2,
+              "diff": 1555.8
+            }
+          }
+        },
+        {
+          "sessionId": "5ddeed1d-a9de-4292-a621-d5d855673b6e",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 1958,
+              "endpoint": 1789.2,
+              "diff": 168.79999999999995
+            }
+          }
+        },
+        {
+          "sessionId": "d24c8603-ce9b-44d7-930b-ccaf0b472ef7",
+          "vehicleId": "DOBACK028",
+          "status": "DIFFERENCES",
+          "differences": {
+            "duration": {
+              "db": 4875,
+              "endpoint": 4392,
+              "diff": 483
+            }
+          }
+        },
+        {
+          "sessionId": "9aa6fc44-d149-4c2d-a1f3-2707daa8e615",
+          "vehicleId": "DOBACK028",
+          "status": "MISSING_IN_ENDPOINT"
+        },
+        {
+          "sessionId": "7d9ed283-0648-45f2-8499-10420246deac",
+          "vehicleId": "DOBACK028",
+          "status": "MISSING_IN_ENDPOINT"
+        },
+        {
+          "sessionId": "4467e9ae-aea2-429f-83df-068e85b6dc68",
+          "vehicleId": "DOBACK028",
+          "status": "MISSING_IN_ENDPOINT"
+        },
+        {
+          "sessionId": "aff6b751-759e-4541-97e8-69c087c67921",
+          "vehicleId": "DOBACK028",
+          "status": "MISSING_IN_ENDPOINT"
+        },
+        {
+          "sessionId": "46e62ea1-af6e-42ab-b8d4-a3a1c6a83c55",
+          "vehicleId": "DOBACK028",
+          "status": "MISSING_IN_ENDPOINT"
+        },
+        {
+          "sessionId": "1bfd6957-08b8-4731-8fd7-7ffb5a7cde0e",
+          "vehicleId": "DOBACK028",
+          "status": "MISSING_IN_ENDPOINT"
+        }
+      ],
+      "dailySummaries": [
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-07",
+          "status": "DIFFERENCES",
+          "differences": {
+            "maxSpeed": {
+              "db": 684,
+              "endpoint": 686.74,
+              "diff": 2.740000000000009
+            }
+          }
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-08",
+          "status": "DIFFERENCES",
+          "differences": {
+            "maxSpeed": {
+              "db": 666.72,
+              "endpoint": 673.38,
+              "diff": 6.659999999999968
+            }
+          }
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-09",
+          "status": "DIFFERENCES",
+          "differences": {
+            "maxSpeed": {
+              "db": 403.96,
+              "endpoint": 418.9,
+              "diff": 14.939999999999998
+            }
+          }
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-11",
+          "status": "OK"
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-12",
+          "status": "DIFFERENCES",
+          "differences": {
+            "maxSpeed": {
+              "db": 440.03,
+              "endpoint": 533.38,
+              "diff": 93.35000000000002
+            }
+          }
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-13",
+          "status": "OK"
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-14",
+          "status": "OK"
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-15",
+          "status": "DIFFERENCES",
+          "differences": {
+            "maxSpeed": {
+              "db": 691.31,
+              "endpoint": 707.4,
+              "diff": 16.090000000000032
+            }
+          }
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-16",
+          "status": "DIFFERENCES",
+          "differences": {
+            "maxSpeed": {
+              "db": 558.95,
+              "endpoint": 682.92,
+              "diff": 123.96999999999991
+            }
+          }
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-17",
+          "status": "DIFFERENCES",
+          "differences": {
+            "maxSpeed": {
+              "db": 405.97,
+              "endpoint": 551.3,
+              "diff": 145.32999999999993
+            }
+          }
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-18",
+          "status": "OK"
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-19",
+          "status": "OK"
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-23",
+          "status": "OK"
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-24",
+          "status": "DIFFERENCES",
+          "differences": {
+            "maxSpeed": {
+              "db": 693.4,
+              "endpoint": 713.38,
+              "diff": 19.980000000000018
+            }
+          }
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-25",
+          "status": "DIFFERENCES",
+          "differences": {
+            "maxSpeed": {
+              "db": 651.71,
+              "endpoint": 666.94,
+              "diff": 15.230000000000018
+            }
+          }
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-26",
+          "status": "OK"
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-27",
+          "status": "OK"
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-28",
+          "status": "OK"
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-20",
+          "status": "OK"
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-21",
+          "status": "OK"
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-22",
+          "status": "OK"
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-29",
+          "status": "DIFFERENCES",
+          "differences": {
+            "maxSpeed": {
+              "db": 452.92,
+              "endpoint": 715.72,
+              "diff": 262.8
+            }
+          }
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-31",
+          "status": "OK"
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-01",
+          "status": "DIFFERENCES",
+          "differences": {
+            "maxSpeed": {
+              "db": 707.18,
+              "endpoint": 716.65,
+              "diff": 9.470000000000027
+            }
+          }
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-03",
+          "status": "OK"
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-04",
+          "status": "DIFFERENCES",
+          "differences": {
+            "maxSpeed": {
+              "db": 699.12,
+              "endpoint": 713.2,
+              "diff": 14.080000000000041
+            }
+          }
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-05",
+          "status": "DIFFERENCES",
+          "differences": {
+            "maxSpeed": {
+              "db": 586.73,
+              "endpoint": 680.04,
+              "diff": 93.30999999999995
+            }
+          }
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-06",
+          "status": "DIFFERENCES",
+          "differences": {
+            "maxSpeed": {
+              "db": 683.93,
+              "endpoint": 708.12,
+              "diff": 24.190000000000055
+            }
+          }
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-30",
+          "status": "DIFFERENCES",
+          "differences": {
+            "maxSpeed": {
+              "db": 661.72,
+              "endpoint": 717.05,
+              "diff": 55.32999999999993
+            }
+          }
+        },
+        {
+          "vehicleId": "DOBACK028",
+          "date": "2025-10-02",
+          "status": "DIFFERENCES",
+          "differences": {
+            "maxSpeed": {
+              "db": 540.04,
+              "endpoint": 673.38,
+              "diff": 133.34000000000003
+            }
+          }
+        }
+      ],
+      "kpis": {
+        "vehicleId": "DOBACK028",
+        "kpis": {
+          "distance": {
+            "value": 2770.5799999999986,
+            "status": "KPI_100_VALIDADO",
+            "notes": "Calculado desde matcheddistance o GPS con filtros FASE 4"
+          },
+          "drivingTime": {
+            "value": 354850,
+            "status": "KPI_100_VALIDADO",
+            "notes": "Calculado desde timestamps de sesiones"
+          },
+          "avgSpeed": {
+            "value": 28.11,
+            "status": "KPI_100_VALIDADO",
+            "notes": "Calculado como distancia total / tiempo total (FASE 5)"
+          },
+          "rotativoPercentage": {
+            "value": 41.53512844320644,
+            "status": "KPI_100_VALIDADO",
+            "notes": "Calculado desde rotativoMeasurements (FASE 7)"
+          },
+          "stabilityEvents": {
+            "value": 34,
+            "status": "KPI_100_VALIDADO",
+            "notes": "Contado desde stability_events (FASE 8)"
+          }
+        }
+      },
+      "geofences": {
+        "vehicleId": "DOBACK028",
+        "status": "OK",
+        "sessions": [
+          {
+            "sessionId": "2",
+            "status": "OK"
+          },
+          {
+            "sessionId": "3",
+            "status": "OK"
+          },
+          {
+            "sessionId": "5",
+            "status": "OK"
+          },
+          {
+            "sessionId": "8",
+            "status": "OK"
+          },
+          {
+            "sessionId": "9",
+            "status": "OK"
+          },
+          {
+            "sessionId": "10",
+            "status": "OK"
+          },
+          {
+            "sessionId": "13",
+            "status": "OK"
+          },
+          {
+            "sessionId": "14",
+            "status": "OK"
+          },
+          {
+            "sessionId": "4",
+            "status": "OK"
+          },
+          {
+            "sessionId": "7",
+            "status": "OK"
+          }
+        ]
+      }
+    }
+  }
+}
