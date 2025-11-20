@@ -1304,9 +1304,9 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             {showIncidentsModal && expandedCategory && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
                     <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden flex flex-col">
-                        <div className="p-6 border-b border-slate-200">
+                        <div className="p-4 border-b border-slate-200">
                             <div className="flex items-center justify-between">
-                                <h3 className="text-xl font-bold text-slate-800">
+                                <h3 className="text-base font-bold text-slate-800">
                                     Incidencias {expandedCategory === 'grave' ? 'Graves' : expandedCategory === 'moderada' ? 'Moderadas' : 'Leves'}
                                 </h3>
                                 <button
@@ -1320,12 +1320,12 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 Haz clic en cualquier incidencia para localizarla en el mapa
                             </p>
                         </div>
-                        <div className="flex-1 overflow-y-auto p-6">
+                        <div className="flex-1 overflow-y-auto p-4">
                             <div className="space-y-3">
                                 {getIncidentsByCategory(expandedCategory).map((incident, index) => (
                                     <div
                                         key={`incident-${index}`}
-                                        className="border border-slate-200 rounded-lg p-4 cursor-pointer hover:bg-slate-50 hover:shadow-md transition-all"
+                                        className="border border-slate-200 rounded-xl p-4 cursor-pointer hover:bg-slate-50 hover:shadow-md transition-all"
                                         onClick={() => handleIncidentClick(incident)}
                                     >
                                         <div className="flex items-start gap-3">
