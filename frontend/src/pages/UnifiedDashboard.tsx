@@ -1,4 +1,4 @@
-import { Alert, Box, Tab, Tabs } from '@mui/material';
+import { Alert, Box, Tab, Tabs, useMediaQuery, useTheme } from '@mui/material';
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { DashboardErrorBoundary } from '../components/Dashboard/DashboardErrorBoundary';
@@ -48,16 +48,13 @@ function TabPanel(props: TabPanelProps) {
 }
 
 const UnifiedDashboard: React.FC = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
     const { user, isAuthenticated } = useAuth();  // ✅ Añadido user
     const { isAdmin, isManager } = usePermissions();
     const [searchParams, setSearchParams] = useSearchParams();
-    const { filters } = useGlobalFilters();
-
-    const selectedVehicleIds = filters.vehicles && filters.vehicles.length > 0
-        ? filters.vehicles
-        : undefined;
-    const startDate = filters.dateRange?.start;
-    const endDate = filters.dateRange?.end;
+    // ✅ P0 CRÍTICO: Los componentes ahora usan useGlobalFilters() directamente, no necesitamos pasar props
+    // const { filters } = useGlobalFilters(); // Ya no necesario aquí
 
     // ✅ Leer el parámetro tab de la URL para MANAGER
     const tabFromUrl = searchParams.get('tab');
@@ -106,10 +103,16 @@ const UnifiedDashboard: React.FC = () => {
         if (tabFromUrl !== null) {
             const tabIndex = parseInt(tabFromUrl, 10);
             if (!isNaN(tabIndex) && tabIndex >= 0 && tabIndex <= 6) {
+                // ✅ Si es MANAGER y intenta acceder a tab=1 (Estados & Tiempos), redirigir a tab=0
+                if (isManager && tabIndex === 1) {
+                    setSearchParams({ tab: '0' });
+                    setActiveTab(0);
+                    return;
+                }
                 setActiveTab(tabIndex);
             }
         }
-    }, [tabFromUrl]);
+    }, [tabFromUrl, isManager, setSearchParams]);
 
     const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
         setActiveTab(newValue);
@@ -173,55 +176,56 @@ const UnifiedDashboard: React.FC = () => {
                             value={activeTab}
                             onChange={handleTabChange}
                             aria-label="dashboard tabs"
-                            variant="scrollable"
-                            scrollButtons="auto"
-                            sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}
+                            variant={isMobile ? "scrollable" : "standard"}
+                            scrollButtons={isMobile ? "auto" : false}
+                            sx={{ 
+                                borderBottom: 1, 
+                                borderColor: 'divider', 
+                                mb: 2,
+                                '& .MuiTab-root': {
+                                    minWidth: isMobile ? 120 : 'auto',
+                                    fontSize: isMobile ? '0.75rem' : '0.875rem',
+                                    padding: isMobile ? theme.spacing(1, 1.5) : theme.spacing(1.5, 2)
+                                }
+                            }}
                         >
-                            <Tab label="KPIs Ejecutivos" />
-                            <Tab label="Estados & Tiempos" />
-                            <Tab label="Puntos Negros" />
+                            <Tab label={isMobile ? "KPIs" : "Panel de Control"} />
+                            <Tab label={isMobile ? "Estados" : "Estados & Tiempos"} />
+                            <Tab label={isMobile ? "Puntos" : "Puntos Negros"} />
                             <Tab label="Velocidad" />
-                            <Tab label="Sesiones & Recorridos" />
-                            <Tab label="Documentación KPIs" />
-                            <Tab label="Geocercas + Rotativo + GPS" />
+                            <Tab label={isMobile ? "Sesiones" : "Sesiones & Recorridos"} />
+                            <Tab label={isMobile ? "Docs" : "Documentación KPIs"} />
+                            <Tab label={isMobile ? "Geocercas" : "Geocercas + Rotativo + GPS"} />
                         </Tabs>
                     )}
 
-                    {/* Panel 1: KPIs Ejecutivos (interfaz tipo Grafana) */}
+                    {/* Panel 1: Panel de Control (interfaz tipo Grafana) */}
                     <TabPanel value={activeTab} index={0}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando KPIs..." variant="skeleton" />}>
                             <KPIsTab />
                         </Suspense>
                     </TabPanel>
 
-                    {/* Panel 2: Estados & Tiempos (gráficos) */}
-                    <TabPanel value={activeTab} index={1}>
-                        <Suspense fallback={<OptimizedLoadingSpinner message="Cargando estados..." variant="skeleton" />}>
-                            <EstadosYTiemposTab />
-                        </Suspense>
-                    </TabPanel>
+                    {/* Panel 2: Estados & Tiempos (gráficos) - SOLO ADMIN */}
+                    {!isManager && (
+                        <TabPanel value={activeTab} index={1}>
+                            <Suspense fallback={<OptimizedLoadingSpinner message="Cargando estados..." variant="skeleton" />}>
+                                <EstadosYTiemposTab />
+                            </Suspense>
+                        </TabPanel>
+                    )}
 
                     {/* Panel 3: Puntos Negros */}
                     <TabPanel value={activeTab} index={2}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando puntos negros..." variant="skeleton" />}>
-                            <BlackSpotsTab
-                                organizationId={user?.organizationId || ''}
-                                vehicleIds={selectedVehicleIds}
-                                startDate={startDate}
-                                endDate={endDate}
-                            />
+                            <BlackSpotsTab />
                         </Suspense>
                     </TabPanel>
 
                     {/* Panel 4: Velocidad */}
                     <TabPanel value={activeTab} index={3}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando análisis de velocidad..." variant="skeleton" />}>
-                            <SpeedAnalysisTab
-                                organizationId={user?.organizationId || ''}
-                                vehicleIds={selectedVehicleIds}
-                                startDate={startDate}
-                                endDate={endDate}
-                            />
+                            <SpeedAnalysisTab />
                         </Suspense>
                     </TabPanel>
 

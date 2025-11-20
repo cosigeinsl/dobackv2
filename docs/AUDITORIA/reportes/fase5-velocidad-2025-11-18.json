@@ -1,0 +1,4014 @@
+{
+  "summary": {
+    "totalChecked": 140,
+    "totalDistanceKm": 2425.1825969027823,
+    "totalDrivingTimeSeconds": 63804,
+    "averageVelocityKmh": 136.83558003965294,
+    "sessionsChecked": [
+      "543f5b1b-6ff2-48bf-876b-aeeb42fb45c4",
+      "6228792f-d92b-48c3-906e-40027c641eae",
+      "3eebe9ec-11b6-4fbb-a1e8-5ad0b09e002f",
+      "c7066b19-c1e1-4f62-bc78-43a8beb0bbdb",
+      "553be98c-18a8-4283-bf57-4184d77f56cb",
+      "66e06369-2d18-43b9-8228-e5a3301a8107",
+      "62cab161-680c-4cf3-9f37-e7b3bb248d89",
+      "92a0c03d-59fa-4fc4-8392-a0ce30809c98",
+      "683c033b-14ba-4e9c-8f86-f2fe34e131fa",
+      "c4c60a8a-88a9-4180-9494-41ead67a467d",
+      "a2f3f955-6674-4963-b328-91e1b1533832",
+      "eaaeaf28-17d9-4045-9c88-2856ccbaa2d0",
+      "01c87a27-ab8d-427f-9dae-8a9888fce415",
+      "caed37d3-50ef-48ea-b921-224370ea23a2",
+      "e88ad848-b175-4ea3-8509-e1e743907c11",
+      "6d931333-cfd0-4291-b3cf-f51f17fca4cf",
+      "dbcc9f3a-364c-4de9-8a6e-b291bf29cdff",
+      "5ec2f892-a9ca-4fbd-9b5d-f2271676de45",
+      "50f4fc8a-5809-4c10-bfe9-b97a1636820c",
+      "48a2b4e4-4820-4f83-b1c7-3dc4ea34b8a1",
+      "5bdd4fa9-2d78-4a90-a7a4-51f3e4975b77",
+      "4331c999-ff20-40b2-b010-e8b96ca8cc82",
+      "eacfd9fb-12e9-4f6f-bec4-a226bea6f40d",
+      "c3e82fdb-c7e4-457e-af39-fea7f411412e",
+      "41dc08b7-d2ce-4e2a-8a1e-f255ffc7ad7d",
+      "39fba89a-b8ac-4a35-b35a-dd2e5d2cc441",
+      "d9ce0e4c-dda5-49b0-ae50-1dc7931401f8",
+      "982e607f-a1c2-4550-85f6-46f18a5ff7bc",
+      "a4d8b1ce-accc-4c6d-be4e-360b8ae8a9ae",
+      "f3d83618-119c-4318-b5cc-0ce3dde8c633",
+      "800614cf-6cb0-438b-b8f1-e56d5e078353",
+      "ba8911d3-fee9-40c9-84e9-a61863c59238",
+      "74227cb7-de01-4ca2-927a-1fd2bf84e1d9",
+      "268edce5-d6d2-4ccf-a178-e625d5e8babe",
+      "b037958c-ae59-449a-8996-1cfbe40f233c",
+      "4cda4297-7153-422f-b14f-4d3ecc89f98d",
+      "b89d3c6a-0b3a-4f26-8015-53096c7ec5ee",
+      "a914487c-e51f-4136-94a1-4a63af7b247f",
+      "4db8a65d-ed4b-458d-bd65-1c6ea8016bdb",
+      "e99404fe-8bae-439a-a7cd-7618089e5944",
+      "4c04501e-72f0-4e06-a02b-d3fd6afc5389",
+      "7ff2b38d-c1ad-4bc9-bed6-9b9e0d12fa43",
+      "19ab7b35-f842-4d08-bfa2-5d51d1294e66",
+      "35583663-a3ec-4afe-a2f4-bcc1f31249db",
+      "1e8f3da5-694d-453a-80cd-5089de24303a",
+      "1857b984-f92d-4a91-986b-496d224449af",
+      "855c0e9a-cf13-48c8-bb50-fbf242fa7b9e",
+      "9a93306c-e78a-48fc-ae54-9bc462227764",
+      "dc84f1ba-71c5-46ea-8121-4297dced50f6",
+      "d3078198-28b9-42eb-a76c-71e8efc027b7",
+      "ee77fa4b-0d36-4eb9-9cb3-8f8b6d51f48a",
+      "141aab56-9a5c-420b-a745-890cefe24b09",
+      "7a51d4b7-e1e4-41d8-8828-4f18b4d32bd7",
+      "286ac37d-3b33-4449-a3e4-490f7d7fd478",
+      "6dbc2083-a5e9-4d28-925b-f201afb2ced7",
+      "f80b9127-aba7-4f24-ae09-81b3f9256e7b",
+      "94332361-0bf5-4110-9f7f-0b509658aa80",
+      "d01b362d-d37a-41e7-bc7c-2fbf8465779a",
+      "65839618-96a7-47bb-84d7-202888d321f6",
+      "ebecd024-1c79-4d79-9835-9c3e2b8e330f",
+      "b567604e-a354-4f2f-a884-ef243eb300e8",
+      "695a507d-3fe9-4ce8-94b7-809f2f447e03",
+      "98fd3f24-2ade-4169-aee5-2eb9ce599e0f",
+      "41f1b5ed-03cf-4f98-b782-633a04540d44",
+      "64b34e91-8d77-42e8-8e06-03914c893a91",
+      "17cb678f-58dd-4d13-8faa-9cf223a74f1d",
+      "4877d81c-1a3a-46fe-8fca-057a44568033",
+      "fd88b317-2a57-4fe7-a19c-9dc7f3f22ee0",
+      "0f9269ab-8a39-4dd7-b1a1-7f4cd8403f30",
+      "9c56a7c1-7af9-46b5-a7dc-445966acfb3c",
+      "131f8f02-2978-47d6-ade6-849d51b2f89b",
+      "3d8a269d-adc4-4556-8ae1-2c28a9d21f0d",
+      "08e7beb2-4482-4142-be3e-7ae2f0a8033b",
+      "6b7e12e6-2421-440f-ad6d-a1bd66304c7b",
+      "740cb345-0055-4966-8c99-678c4d5e237b",
+      "927926cd-16ba-43af-8f00-9867cd5cb045",
+      "c16216a8-0744-47a3-8fef-8e2d07a147e0",
+      "bdcae111-a95c-4e1c-aae7-f8709e19105e",
+      "f7d1c114-e159-4594-b05b-17aeb68856d8",
+      "8c388f03-5c20-408c-95ed-572a5856e294",
+      "37204e99-46ed-47e5-938c-e179ae368d88",
+      "2f7acba0-a696-4c94-bcce-d376e52c1a39",
+      "0845ab11-121f-4d22-a26d-6d93b7f655e8",
+      "6bbc7567-007d-4157-b9e2-427c2996ab83",
+      "c548da4d-080f-4500-8a34-53b1bfa7b71c",
+      "382d35b4-60ed-48de-81d0-9d4ba7ea62b6",
+      "7eee4e28-37b9-41cc-be40-e2db50b3410a",
+      "d7b4c63b-388f-4d56-b267-542b6ec86b42",
+      "941b673f-793e-4235-abe1-57a89b44eacb",
+      "21ca3a6b-c574-4327-9319-c69254ddaaaf",
+      "e9258054-c76f-46a2-9019-7ee605eec123",
+      "2ba26a67-fc9b-49d5-9b74-34babebd7fb2",
+      "e0e464f2-4571-40c7-9478-8fc9fed46495",
+      "d3e0d302-0b8c-4cfb-9480-c2befa7eeb3a",
+      "97f9c326-2f8f-4caa-a1b3-3cffdd8aa138",
+      "0b65700e-37ea-490c-972f-a0f1f481bc3e",
+      "ad5a6e0f-c20f-4527-ae6b-baf105b60cfd",
+      "37483a00-f244-49dd-a9f6-c4d0ab06fc88",
+      "a24e1e8c-02c6-48e1-9881-3ed33907756b",
+      "5cb44431-e845-47fc-9189-9ed4349d8832",
+      "10ec4a69-4c1f-4ce3-9a03-b2b70914da49",
+      "830f7c0b-cfbd-4b53-a989-a908d5202a69",
+      "e9ac7cd2-e334-4998-92f5-64e0e6608510",
+      "eea74569-a0f9-4715-a2c5-0d50f16c6f5b",
+      "580235c3-0e33-47e9-bb86-4233b6a42671",
+      "a2fbcc84-60f9-40f0-a86f-1a04c6e18053",
+      "41f2decb-a2eb-41ef-be99-e2df1697041d",
+      "78a34f5e-160a-4fcd-bc5f-257d161f706e",
+      "9d6b0ea6-94e6-4f16-b135-fa4b890eba00",
+      "1758ad90-1cdd-4abd-8a95-a8df5c26b718",
+      "f125f6e0-ea42-49e7-8da9-8387658eaeea",
+      "3671a0ff-36fd-4bb9-8824-c0a4d2911b8d",
+      "e0dd9d56-2287-4768-ae10-ac2a7b9736e2",
+      "fe9f8b03-9cc3-4e4e-aa95-8e028f1421c5",
+      "26af1016-6a4f-4fcb-9a7c-e430570f0988",
+      "b9599eed-f947-4d87-9cf0-21387efcc916",
+      "ae6772ef-c9fb-4a44-b3e3-2d8be48de44e",
+      "7feb9860-c1b6-487d-bb55-796eddfe6861",
+      "51d38efd-68f8-4c97-a2b2-dd0a0cd61bce",
+      "c5c6464b-2d07-4363-a200-c711455aa666",
+      "2e01e04b-9911-4eb9-830a-331aef692260",
+      "b9c5eaa1-bae2-4253-b482-4a5496511c7d",
+      "1f32163a-6539-42d4-9b0a-dac911ca3576",
+      "61f615a2-df6e-4bd1-9165-0de56f17314d",
+      "05cac1cb-bce7-4c87-98fd-8f569ad3b9ec",
+      "5dffef5f-a837-4924-83bc-f4cc4a7b68cb",
+      "b34c1dc7-5a68-4025-999b-82e3254111ee",
+      "0158f8bc-e3c1-4a53-89b0-0426c0b92435",
+      "852966eb-f9bc-4e8e-8032-a7574f22671d",
+      "596ca76d-8346-4eb4-bf03-09829ab90b2e",
+      "3a01c963-b117-4fda-95da-efd45c50a9c5",
+      "3a4f7cf9-5207-4a52-900d-1411a038ce1d",
+      "5ddeed1d-a9de-4292-a621-d5d855673b6e",
+      "d24c8603-ce9b-44d7-930b-ccaf0b472ef7",
+      "9aa6fc44-d149-4c2d-a1f3-2707daa8e615",
+      "7d9ed283-0648-45f2-8499-10420246deac",
+      "4467e9ae-aea2-429f-83df-068e85b6dc68",
+      "aff6b751-759e-4541-97e8-69c087c67921",
+      "46e62ea1-af6e-42ab-b8d4-a3a1c6a83c55",
+      "1bfd6957-08b8-4731-8fd7-7ffb5a7cde0e"
+    ]
+  },
+  "sessions": [
+    {
+      "sessionId": "543f5b1b-6ff2-48bf-876b-aeeb42fb45c4",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-01T08:14:53.000Z",
+      "endTime": "2025-10-01T08:41:14.600Z",
+      "distanceKm": 17.47609081570471,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 4
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "6228792f-d92b-48c3-906e-40027c641eae",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-01T12:08:29.000Z",
+      "endTime": "2025-10-01T12:47:03.700Z",
+      "distanceKm": 34.339583265103784,
+      "drivingTimeSeconds": 1060,
+      "averageVelocityKmh": 116.624999768277,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 605
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 343,
+        "clave5Seconds": 717,
+        "clave2WithMovement": 4,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 726,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "3eebe9ec-11b6-4fbb-a1e8-5ad0b09e002f",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-01T20:46:14.000Z",
+      "endTime": "2025-10-01T21:40:36.800Z",
+      "distanceKm": 33.997884552333616,
+      "drivingTimeSeconds": 1169,
+      "averageVelocityKmh": 104.69836132455177,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 146
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 110,
+        "clave5Seconds": 1059,
+        "clave2WithMovement": 3,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 1329,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "c7066b19-c1e1-4f62-bc78-43a8beb0bbdb",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-02T08:41:26.000Z",
+      "endTime": "2025-10-02T09:29:35.600Z",
+      "distanceKm": 20.676570375050463,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 8
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "553be98c-18a8-4283-bf57-4184d77f56cb",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-02T11:00:31.000Z",
+      "endTime": "2025-10-02T11:56:26.700Z",
+      "distanceKm": 10.292381589228096,
+      "drivingTimeSeconds": 216,
+      "averageVelocityKmh": 171.5396931538016,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 38
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 216,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 6,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 601,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "66e06369-2d18-43b9-8228-e5a3301a8107",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T07:14:48.000Z",
+      "endTime": "2025-10-03T08:04:26.000Z",
+      "distanceKm": 7.365917936739134,
+      "drivingTimeSeconds": 327,
+      "averageVelocityKmh": 81.09267453290789,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 65
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 327,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 2,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "62cab161-680c-4cf3-9f37-e7b3bb248d89",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T08:04:26.000Z",
+      "endTime": "2025-10-03T08:33:10.600Z",
+      "distanceKm": 2.2874871264739616,
+      "drivingTimeSeconds": 167,
+      "averageVelocityKmh": 49.311099732372824,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 47
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 167,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "92a0c03d-59fa-4fc4-8392-a0ce30809c98",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T08:33:10.600Z",
+      "endTime": "2025-10-03T08:43:06.800Z",
+      "distanceKm": 3.7763949867007445,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 2
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "683c033b-14ba-4e9c-8f86-f2fe34e131fa",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T10:41:10.000Z",
+      "endTime": "2025-10-03T11:09:07.000Z",
+      "distanceKm": 0.732521754792549,
+      "drivingTimeSeconds": 13,
+      "averageVelocityKmh": 202.85217825024435,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 13,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 1,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 340,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "c4c60a8a-88a9-4180-9494-41ead67a467d",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T17:07:00.000Z",
+      "endTime": "2025-10-03T17:17:05.600Z",
+      "distanceKm": 7.649658812640495,
+      "drivingTimeSeconds": 391,
+      "averageVelocityKmh": 70.43164124170276,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 39
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 391,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "a2f3f955-6674-4963-b328-91e1b1533832",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-03T19:00:36.000Z",
+      "endTime": "2025-10-03T19:08:53.000Z",
+      "distanceKm": 4.469438815488014,
+      "drivingTimeSeconds": 93,
+      "averageVelocityKmh": 173.01053479308442,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 41
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 93,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "eaaeaf28-17d9-4045-9c88-2856ccbaa2d0",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-04T07:32:50.000Z",
+      "endTime": "2025-10-04T07:44:10.000Z",
+      "distanceKm": 9.385620893436302,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "01c87a27-ab8d-427f-9dae-8a9888fce415",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-04T07:44:10.000Z",
+      "endTime": "2025-10-04T08:21:21.800Z",
+      "distanceKm": 2.76338185358022,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "caed37d3-50ef-48ea-b921-224370ea23a2",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-04T12:08:40.000Z",
+      "endTime": "2025-10-04T12:41:15.600Z",
+      "distanceKm": 27.429512583650634,
+      "drivingTimeSeconds": 956,
+      "averageVelocityKmh": 103.29105157023253,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 216
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 319,
+        "clave5Seconds": 637,
+        "clave2WithMovement": 1,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 546,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "e88ad848-b175-4ea3-8509-e1e743907c11",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-05T02:15:19.000Z",
+      "endTime": "2025-10-05T02:20:27.600Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "6d931333-cfd0-4291-b3cf-f51f17fca4cf",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-05T06:05:40.000Z",
+      "endTime": "2025-10-05T06:34:09.000Z",
+      "distanceKm": 14.77803548504364,
+      "drivingTimeSeconds": 785,
+      "averageVelocityKmh": 67.77188247918102,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 211
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 128,
+        "clave5Seconds": 657,
+        "clave2WithMovement": 2,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 271,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "dbcc9f3a-364c-4de9-8a6e-b291bf29cdff",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-05T07:34:42.000Z",
+      "endTime": "2025-10-05T08:31:13.800Z",
+      "distanceKm": 60.437540362774534,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 6
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "5ec2f892-a9ca-4fbd-9b5d-f2271676de45",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-05T19:38:12.000Z",
+      "endTime": "2025-10-05T19:51:44.000Z",
+      "distanceKm": 0.4112569986479913,
+      "drivingTimeSeconds": 207,
+      "averageVelocityKmh": 7.152295628660718,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 1
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 207,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "50f4fc8a-5809-4c10-bfe9-b97a1636820c",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-05T20:28:47.000Z",
+      "endTime": "2025-10-05T20:48:27.000Z",
+      "distanceKm": 7.898048497747486,
+      "drivingTimeSeconds": 817,
+      "averageVelocityKmh": 34.801682487014624,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 43
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 817,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "48a2b4e4-4820-4f83-b1c7-3dc4ea34b8a1",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-06T03:36:57.000Z",
+      "endTime": "2025-10-06T05:34:48.300Z",
+      "distanceKm": 48.52203458992781,
+      "drivingTimeSeconds": 1769,
+      "averageVelocityKmh": 98.74467186192206,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 1084
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 682,
+        "clave5Seconds": 1087,
+        "clave2WithMovement": 5,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 4463,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "5bdd4fa9-2d78-4a90-a7a4-51f3e4975b77",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-06T08:25:09.000Z",
+      "endTime": "2025-10-06T09:35:52.300Z",
+      "distanceKm": 66.22687956287166,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 9
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "4331c999-ff20-40b2-b010-e8b96ca8cc82",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-06T15:01:00.000Z",
+      "endTime": "2025-10-06T15:25:10.000Z",
+      "distanceKm": 32.818235073155535,
+      "drivingTimeSeconds": 694,
+      "averageVelocityKmh": 170.2386833765993,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 215
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 227,
+        "clave5Seconds": 467,
+        "clave2WithMovement": 2,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 407,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "eacfd9fb-12e9-4f6f-bec4-a226bea6f40d",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T06:59:14.000Z",
+      "endTime": "2025-10-07T08:02:36.000Z",
+      "distanceKm": 41.47272141817092,
+      "drivingTimeSeconds": 2488,
+      "averageVelocityKmh": 60.00876089445953,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 939
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 764,
+        "clave5Seconds": 1724,
+        "clave2WithMovement": 9,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 293,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "c3e82fdb-c7e4-457e-af39-fea7f411412e",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T08:02:36.000Z",
+      "endTime": "2025-10-07T08:09:10.800Z",
+      "distanceKm": 0.9706281764175767,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "41dc08b7-d2ce-4e2a-8a1e-f255ffc7ad7d",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T08:09:10.800Z",
+      "endTime": "2025-10-07T08:23:11.800Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "39fba89a-b8ac-4a35-b35a-dd2e5d2cc441",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T09:05:33.000Z",
+      "endTime": "2025-10-07T09:22:06.000Z",
+      "distanceKm": 13.167315634671448,
+      "drivingTimeSeconds": 689,
+      "averageVelocityKmh": 68.79874642208594,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 49
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 132,
+        "clave5Seconds": 557,
+        "clave2WithMovement": 1,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "d9ce0e4c-dda5-49b0-ae50-1dc7931401f8",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T10:24:41.000Z",
+      "endTime": "2025-10-07T10:46:05.000Z",
+      "distanceKm": 6.155340108886519,
+      "drivingTimeSeconds": 375,
+      "averageVelocityKmh": 59.09126504531058,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 267
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 15,
+        "clave5Seconds": 360,
+        "clave2WithMovement": 1,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 88,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "982e607f-a1c2-4550-85f6-46f18a5ff7bc",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T11:34:34.000Z",
+      "endTime": "2025-10-07T12:24:56.000Z",
+      "distanceKm": 63.26327519504629,
+      "drivingTimeSeconds": 626,
+      "averageVelocityKmh": 363.8143621440362,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 238
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 137,
+        "clave5Seconds": 489,
+        "clave2WithMovement": 5,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 1391,
+        "microSegmentsExcluded": 5
+      }
+    },
+    {
+      "sessionId": "a4d8b1ce-accc-4c6d-be4e-360b8ae8a9ae",
+      "sessionNumber": 8,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T14:37:07.000Z",
+      "endTime": "2025-10-07T15:26:28.700Z",
+      "distanceKm": 48.53274648846345,
+      "drivingTimeSeconds": 936,
+      "averageVelocityKmh": 186.66440957101327,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 344
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 617,
+        "clave5Seconds": 319,
+        "clave2WithMovement": 14,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 1445,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "f3d83618-119c-4318-b5cc-0ce3dde8c633",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-07T22:32:47.000Z",
+      "endTime": "2025-10-07T23:02:50.000Z",
+      "distanceKm": 24.16604293217349,
+      "drivingTimeSeconds": 701,
+      "averageVelocityKmh": 124.10521334639738,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 25
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 277,
+        "clave5Seconds": 424,
+        "clave2WithMovement": 4,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 663,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "800614cf-6cb0-438b-b8f1-e56d5e078353",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T02:02:39.000Z",
+      "endTime": "2025-10-08T04:38:26.000Z",
+      "distanceKm": 26.46273793117813,
+      "drivingTimeSeconds": 551,
+      "averageVelocityKmh": 172.89629138337799,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 259
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 153,
+        "clave5Seconds": 398,
+        "clave2WithMovement": 2,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 1624,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "ba8911d3-fee9-40c9-84e9-a61863c59238",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T04:38:26.000Z",
+      "endTime": "2025-10-08T06:16:46.700Z",
+      "distanceKm": 35.40638413576178,
+      "drivingTimeSeconds": 841,
+      "averageVelocityKmh": 151.56121627674486,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 459
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 841,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 1,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 1247,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "74227cb7-de01-4ca2-927a-1fd2bf84e1d9",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T07:18:51.000Z",
+      "endTime": "2025-10-08T07:32:47.700Z",
+      "distanceKm": 5.010028066922634,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 1
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "268edce5-d6d2-4ccf-a178-e625d5e8babe",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T10:52:13.000Z",
+      "endTime": "2025-10-08T11:43:22.800Z",
+      "distanceKm": 3.048837320838345,
+      "drivingTimeSeconds": 228,
+      "averageVelocityKmh": 48.13953664481597,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 35
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 228,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 8,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 224,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "b037958c-ae59-449a-8996-1cfbe40f233c",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T15:59:57.000Z",
+      "endTime": "2025-10-08T16:26:29.600Z",
+      "distanceKm": 20.63474003482708,
+      "drivingTimeSeconds": 687,
+      "averageVelocityKmh": 108.12964210389735,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 142
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 97,
+        "clave5Seconds": 590,
+        "clave2WithMovement": 1,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 445,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "4cda4297-7153-422f-b14f-4d3ecc89f98d",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-08T21:07:01.000Z",
+      "endTime": "2025-10-08T21:36:25.600Z",
+      "distanceKm": 18.639862940006406,
+      "drivingTimeSeconds": 27,
+      "averageVelocityKmh": 2485.315058667521,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 3
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 27,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 2,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 787,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "b89d3c6a-0b3a-4f26-8015-53096c7ec5ee",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-09T07:10:59.000Z",
+      "endTime": "2025-10-09T07:14:11.700Z",
+      "distanceKm": 0.0031960650872202355,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "a914487c-e51f-4136-94a1-4a63af7b247f",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-09T13:52:56.000Z",
+      "endTime": "2025-10-09T14:28:50.000Z",
+      "distanceKm": 32.84978571146071,
+      "drivingTimeSeconds": 543,
+      "averageVelocityKmh": 217.7886345511207,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 163
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 305,
+        "clave5Seconds": 238,
+        "clave2WithMovement": 7,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 1005,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "4db8a65d-ed4b-458d-bd65-1c6ea8016bdb",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T07:18:51.000Z",
+      "endTime": "2025-10-11T08:01:29.000Z",
+      "distanceKm": 26.721093955933068,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 4
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "e99404fe-8bae-439a-a7cd-7618089e5944",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T08:01:29.000Z",
+      "endTime": "2025-10-11T09:49:25.000Z",
+      "distanceKm": 15.755287013892334,
+      "drivingTimeSeconds": 997,
+      "averageVelocityKmh": 56.88970235708366,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 420
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 997,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 9,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 2213,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "4c04501e-72f0-4e06-a02b-d3fd6afc5389",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T15:07:03.000Z",
+      "endTime": "2025-10-11T15:41:11.600Z",
+      "distanceKm": 8.876064291438786,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 848,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "7ff2b38d-c1ad-4bc9-bed6-9b9e0d12fa43",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T16:52:05.000Z",
+      "endTime": "2025-10-11T17:55:26.700Z",
+      "distanceKm": 31.670359386384643,
+      "drivingTimeSeconds": 792,
+      "averageVelocityKmh": 143.95617902902111,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 114
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 56,
+        "clave5Seconds": 736,
+        "clave2WithMovement": 4,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 2148,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "19ab7b35-f842-4d08-bfa2-5d51d1294e66",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T17:55:26.700Z",
+      "endTime": "2025-10-11T18:04:34.000Z",
+      "distanceKm": 2.947890829644565,
+      "drivingTimeSeconds": 103,
+      "averageVelocityKmh": 103.03307754097509,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 91
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 103,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "35583663-a3ec-4afe-a2f4-bcc1f31249db",
+      "sessionNumber": 8,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T21:45:17.000Z",
+      "endTime": "2025-10-11T21:59:59.600Z",
+      "distanceKm": 0.023648027185251067,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 37,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "1e8f3da5-694d-453a-80cd-5089de24303a",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T21:59:59.600Z",
+      "endTime": "2025-10-11T22:12:09.000Z",
+      "distanceKm": 6.981848620395664,
+      "drivingTimeSeconds": 340,
+      "averageVelocityKmh": 73.92545598065998,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 119
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 340,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 175,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "1857b984-f92d-4a91-986b-496d224449af",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-11T22:42:33.000Z",
+      "endTime": "2025-10-11T23:14:36.700Z",
+      "distanceKm": 18.61675230146707,
+      "drivingTimeSeconds": 832,
+      "averageVelocityKmh": 80.55325515057868,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 273
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 189,
+        "clave5Seconds": 643,
+        "clave2WithMovement": 4,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 552,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "855c0e9a-cf13-48c8-bb50-fbf242fa7b9e",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-12T07:14:49.000Z",
+      "endTime": "2025-10-12T07:52:39.600Z",
+      "distanceKm": 21.48795826412277,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 5
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "9a93306c-e78a-48fc-ae54-9bc462227764",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T05:54:33.000Z",
+      "endTime": "2025-10-13T06:34:40.000Z",
+      "distanceKm": 21.585910937333125,
+      "drivingTimeSeconds": 636,
+      "averageVelocityKmh": 122.18440153207429,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 361
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 240,
+        "clave5Seconds": 396,
+        "clave2WithMovement": 3,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 1244,
+        "microSegmentsExcluded": 5
+      }
+    },
+    {
+      "sessionId": "dc84f1ba-71c5-46ea-8121-4297dced50f6",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T07:16:37.000Z",
+      "endTime": "2025-10-13T07:25:23.000Z",
+      "distanceKm": 5.561897253968192,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 1
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "d3078198-28b9-42eb-a76c-71e8efc027b7",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T07:25:23.000Z",
+      "endTime": "2025-10-13T07:41:44.600Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "ee77fa4b-0d36-4eb9-9cb3-8f8b6d51f48a",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T09:55:09.000Z",
+      "endTime": "2025-10-13T09:59:33.000Z",
+      "distanceKm": 0.45659369801390937,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "141aab56-9a5c-420b-a745-890cefe24b09",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T09:59:33.000Z",
+      "endTime": "2025-10-13T10:50:01.700Z",
+      "distanceKm": 9.380025397803815,
+      "drivingTimeSeconds": 503,
+      "averageVelocityKmh": 67.13338256877482,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 347
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 503,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "7a51d4b7-e1e4-41d8-8828-4f18b4d32bd7",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T10:50:01.700Z",
+      "endTime": "2025-10-13T11:20:15.800Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "286ac37d-3b33-4449-a3e4-490f7d7fd478",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T13:58:45.000Z",
+      "endTime": "2025-10-13T13:59:09.800Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 25
+      }
+    },
+    {
+      "sessionId": "6dbc2083-a5e9-4d28-925b-f201afb2ced7",
+      "sessionNumber": 8,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-13T15:13:19.000Z",
+      "endTime": "2025-10-13T15:48:24.600Z",
+      "distanceKm": 21.006645692353235,
+      "drivingTimeSeconds": 1170,
+      "averageVelocityKmh": 64.63583289954842,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 2
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 1170,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "f80b9127-aba7-4f24-ae09-81b3f9256e7b",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T06:58:23.000Z",
+      "endTime": "2025-10-14T07:00:08.800Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 106
+      }
+    },
+    {
+      "sessionId": "94332361-0bf5-4110-9f7f-0b509658aa80",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T07:00:08.800Z",
+      "endTime": "2025-10-14T07:30:07.000Z",
+      "distanceKm": 0.05828434774852886,
+      "drivingTimeSeconds": 96,
+      "averageVelocityKmh": 2.185663040569832,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 96,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "d01b362d-d37a-41e7-bc7c-2fbf8465779a",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T09:33:14.000Z",
+      "endTime": "2025-10-14T09:36:07.000Z",
+      "distanceKm": 0.04558208952508383,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 1
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "65839618-96a7-47bb-84d7-202888d321f6",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T09:36:07.000Z",
+      "endTime": "2025-10-14T10:14:10.000Z",
+      "distanceKm": 4.229543997419226,
+      "drivingTimeSeconds": 669,
+      "averageVelocityKmh": 22.75987801301826,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 48
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 669,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "ebecd024-1c79-4d79-9835-9c3e2b8e330f",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T10:14:10.000Z",
+      "endTime": "2025-10-14T11:18:00.000Z",
+      "distanceKm": 43.29517760969477,
+      "drivingTimeSeconds": 1955,
+      "averageVelocityKmh": 79.72513524035865,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 1562
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 1955,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "b567604e-a354-4f2f-a884-ef243eb300e8",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T11:18:00.000Z",
+      "endTime": "2025-10-14T11:51:33.000Z",
+      "distanceKm": 13.90729906576222,
+      "drivingTimeSeconds": 31,
+      "averageVelocityKmh": 1615.0411818304515,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 3
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 14,
+        "clave5Seconds": 17,
+        "clave2WithMovement": 1,
+        "clave5WithMovement": 2,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "695a507d-3fe9-4ce8-94b7-809f2f447e03",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T16:08:20.000Z",
+      "endTime": "2025-10-14T16:58:39.000Z",
+      "distanceKm": 15.289643994010628,
+      "drivingTimeSeconds": 474,
+      "averageVelocityKmh": 116.12387843552376,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 181
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 14,
+        "clave5Seconds": 460,
+        "clave2WithMovement": 1,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "98fd3f24-2ade-4169-aee5-2eb9ce599e0f",
+      "sessionNumber": 9,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T16:58:39.000Z",
+      "endTime": "2025-10-14T17:50:33.400Z",
+      "distanceKm": 9.768302119665153,
+      "drivingTimeSeconds": 293,
+      "averageVelocityKmh": 120.02009430305307,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 185
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 293,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "41f1b5ed-03cf-4f98-b782-633a04540d44",
+      "sessionNumber": 10,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T17:50:33.400Z",
+      "endTime": "2025-10-14T18:04:13.800Z",
+      "distanceKm": 1.6738616245366114,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "64b34e91-8d77-42e8-8e06-03914c893a91",
+      "sessionNumber": 11,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T18:04:13.800Z",
+      "endTime": "2025-10-14T18:12:57.000Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "17cb678f-58dd-4d13-8faa-9cf223a74f1d",
+      "sessionNumber": 12,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-14T19:20:40.000Z",
+      "endTime": "2025-10-14T19:21:30.800Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "4877d81c-1a3a-46fe-8fca-057a44568033",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-15T02:12:36.000Z",
+      "endTime": "2025-10-15T02:49:31.000Z",
+      "distanceKm": 30.978995218266363,
+      "drivingTimeSeconds": 678,
+      "averageVelocityKmh": 164.49024009698954,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 427
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 191,
+        "clave5Seconds": 487,
+        "clave2WithMovement": 2,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 1048,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "fd88b317-2a57-4fe7-a19c-9dc7f3f22ee0",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-15T06:40:59.000Z",
+      "endTime": "2025-10-15T06:41:07.500Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "0f9269ab-8a39-4dd7-b1a1-7f4cd8403f30",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-15T07:51:04.000Z",
+      "endTime": "2025-10-15T08:33:03.000Z",
+      "distanceKm": 23.52046198674708,
+      "drivingTimeSeconds": 1152,
+      "averageVelocityKmh": 73.50144370858462,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 311
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 253,
+        "clave5Seconds": 899,
+        "clave2WithMovement": 7,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 765,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "9c56a7c1-7af9-46b5-a7dc-445966acfb3c",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-15T08:33:03.000Z",
+      "endTime": "2025-10-15T09:06:48.000Z",
+      "distanceKm": 8.022765294386772,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "131f8f02-2978-47d6-ade6-849d51b2f89b",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-15T15:59:46.000Z",
+      "endTime": "2025-10-15T17:57:05.000Z",
+      "distanceKm": 86.58325423433949,
+      "drivingTimeSeconds": 1956,
+      "averageVelocityKmh": 159.35568263988864,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 849
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 967,
+        "clave5Seconds": 989,
+        "clave2WithMovement": 21,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 3655,
+        "microSegmentsExcluded": 19
+      }
+    },
+    {
+      "sessionId": "3d8a269d-adc4-4556-8ae1-2c28a9d21f0d",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-16T08:17:05.000Z",
+      "endTime": "2025-10-16T08:27:30.400Z",
+      "distanceKm": 3.9304165527963373,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 1
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "08e7beb2-4482-4142-be3e-7ae2f0a8033b",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-16T09:06:25.000Z",
+      "endTime": "2025-10-16T10:32:21.600Z",
+      "distanceKm": 45.698085135484355,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 5
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "6b7e12e6-2421-440f-ad6d-a1bd66304c7b",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-16T12:05:24.000Z",
+      "endTime": "2025-10-16T12:15:16.000Z",
+      "distanceKm": 2.290744485609738,
+      "drivingTimeSeconds": 182,
+      "averageVelocityKmh": 45.31142938568712,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 48
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 182,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 7,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 112,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "740cb345-0055-4966-8c99-678c4d5e237b",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-16T12:15:16.000Z",
+      "endTime": "2025-10-16T12:30:20.700Z",
+      "distanceKm": 4.960422338477619,
+      "drivingTimeSeconds": 196,
+      "averageVelocityKmh": 91.10979805367056,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 49
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 196,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "927926cd-16ba-43af-8f00-9867cd5cb045",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-16T13:07:58.000Z",
+      "endTime": "2025-10-16T13:47:26.700Z",
+      "distanceKm": 40.995211284656634,
+      "drivingTimeSeconds": 1075,
+      "averageVelocityKmh": 137.28628895326872,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 689
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 239,
+        "clave5Seconds": 836,
+        "clave2WithMovement": 5,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 837,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "c16216a8-0744-47a3-8fef-8e2d07a147e0",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-17T08:23:20.000Z",
+      "endTime": "2025-10-17T08:32:59.200Z",
+      "distanceKm": 2.883827381084656,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "bdcae111-a95c-4e1c-aae7-f8709e19105e",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-17T17:58:27.000Z",
+      "endTime": "2025-10-17T18:34:18.800Z",
+      "distanceKm": 4.670908315803104,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "f7d1c114-e159-4594-b05b-17aeb68856d8",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-17T21:01:55.000Z",
+      "endTime": "2025-10-17T21:53:06.000Z",
+      "distanceKm": 36.07165955542656,
+      "drivingTimeSeconds": 1387,
+      "averageVelocityKmh": 93.6250716651302,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 220
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 266,
+        "clave5Seconds": 1121,
+        "clave2WithMovement": 7,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 1104,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "8c388f03-5c20-408c-95ed-572a5856e294",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-18T07:15:46.000Z",
+      "endTime": "2025-10-18T08:17:51.600Z",
+      "distanceKm": 48.20649461991105,
+      "drivingTimeSeconds": 170,
+      "averageVelocityKmh": 1020.8434154804693,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 133
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 170,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "37204e99-46ed-47e5-938c-e179ae368d88",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-18T10:54:04.000Z",
+      "endTime": "2025-10-18T10:54:08.800Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "2f7acba0-a696-4c94-bcce-d376e52c1a39",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-18T19:15:56.000Z",
+      "endTime": "2025-10-18T19:52:45.000Z",
+      "distanceKm": 39.33130355546188,
+      "drivingTimeSeconds": 1804,
+      "averageVelocityKmh": 78.48818891333858,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 179
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 129,
+        "clave5Seconds": 1675,
+        "clave2WithMovement": 1,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "0845ab11-121f-4d22-a26d-6d93b7f655e8",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-18T21:40:32.000Z",
+      "endTime": "2025-10-18T21:59:59.600Z",
+      "distanceKm": 16.42506817250998,
+      "drivingTimeSeconds": 390,
+      "averageVelocityKmh": 151.61601390009213,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 263
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 390,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 7,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 446,
+        "microSegmentsExcluded": 6
+      }
+    },
+    {
+      "sessionId": "6bbc7567-007d-4157-b9e2-427c2996ab83",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-18T21:59:59.600Z",
+      "endTime": "2025-10-18T22:54:49.000Z",
+      "distanceKm": 40.88892719535208,
+      "drivingTimeSeconds": 592,
+      "averageVelocityKmh": 248.64888159335726,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 358
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 15,
+        "clave5Seconds": 577,
+        "clave2WithMovement": 3,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 1995,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "c548da4d-080f-4500-8a34-53b1bfa7b71c",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-19T15:07:42.000Z",
+      "endTime": "2025-10-19T16:46:38.000Z",
+      "distanceKm": 45.27980028026932,
+      "drivingTimeSeconds": 1761,
+      "averageVelocityKmh": 92.56517944859145,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 743
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 701,
+        "clave5Seconds": 1060,
+        "clave2WithMovement": 12,
+        "clave5WithMovement": 2,
+        "clave3Excluded": 1774,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "382d35b4-60ed-48de-81d0-9d4ba7ea62b6",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-19T17:51:44.000Z",
+      "endTime": "2025-10-19T17:52:15.800Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "7eee4e28-37b9-41cc-be40-e2db50b3410a",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-19T19:55:02.000Z",
+      "endTime": "2025-10-19T20:06:51.000Z",
+      "distanceKm": 4.5207817225486115,
+      "drivingTimeSeconds": 358,
+      "averageVelocityKmh": 45.460374863617325,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 161
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 358,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "d7b4c63b-388f-4d56-b267-542b6ec86b42",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-19T20:06:51.000Z",
+      "endTime": "2025-10-19T20:38:36.600Z",
+      "distanceKm": 9.497825396549125,
+      "drivingTimeSeconds": 458,
+      "averageVelocityKmh": 74.65539613008046,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 374
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 458,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "941b673f-793e-4235-abe1-57a89b44eacb",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-20T08:03:08.000Z",
+      "endTime": "2025-10-20T08:43:24.000Z",
+      "distanceKm": 29.414121146143216,
+      "drivingTimeSeconds": 5,
+      "averageVelocityKmh": 21178.167225223115,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 6
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 5,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "21ca3a6b-c574-4327-9319-c69254ddaaaf",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-20T10:08:24.000Z",
+      "endTime": "2025-10-20T11:59:47.700Z",
+      "distanceKm": 9.503005735893243,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 2
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "e9258054-c76f-46a2-9019-7ee605eec123",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-20T11:59:47.700Z",
+      "endTime": "2025-10-20T13:35:38.000Z",
+      "distanceKm": 15.412813598201343,
+      "drivingTimeSeconds": 461,
+      "averageVelocityKmh": 120.36036649354627,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 280
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 461,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 5,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 2043,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "2ba26a67-fc9b-49d5-9b74-34babebd7fb2",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-21T07:12:39.000Z",
+      "endTime": "2025-10-21T07:54:06.700Z",
+      "distanceKm": 15.55016755013993,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 1
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "e0e464f2-4571-40c7-9478-8fc9fed46495",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-21T18:37:23.000Z",
+      "endTime": "2025-10-21T21:59:59.600Z",
+      "distanceKm": 18.86035953782942,
+      "drivingTimeSeconds": 1279,
+      "averageVelocityKmh": 53.086234821099225,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 510
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 67,
+        "clave5Seconds": 1212,
+        "clave2WithMovement": 3,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 48,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "d3e0d302-0b8c-4cfb-9480-c2befa7eeb3a",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-21T21:59:59.600Z",
+      "endTime": "2025-10-22T07:22:40.000Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "97f9c326-2f8f-4caa-a1b3-3cffdd8aa138",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-22T14:13:12.000Z",
+      "endTime": "2025-10-22T14:42:16.000Z",
+      "distanceKm": 28.17651714289424,
+      "drivingTimeSeconds": 1359,
+      "averageVelocityKmh": 74.63978051097813,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 910
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 487,
+        "clave5Seconds": 872,
+        "clave2WithMovement": 3,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "0b65700e-37ea-490c-972f-a0f1f481bc3e",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-22T16:48:07.000Z",
+      "endTime": "2025-10-22T16:59:12.000Z",
+      "distanceKm": 2.5840033060729914,
+      "drivingTimeSeconds": 95,
+      "averageVelocityKmh": 97.920125282766,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 75
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 95,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "ad5a6e0f-c20f-4527-ae6b-baf105b60cfd",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T07:35:00.000Z",
+      "endTime": "2025-10-23T08:09:31.000Z",
+      "distanceKm": 5.42431770326858,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "37483a00-f244-49dd-a9f6-c4d0ab06fc88",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T08:09:31.000Z",
+      "endTime": "2025-10-23T08:21:07.000Z",
+      "distanceKm": 1.6131239180924406,
+      "drivingTimeSeconds": 39,
+      "averageVelocityKmh": 148.90374628545604,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 39,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "a24e1e8c-02c6-48e1-9881-3ed33907756b",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T11:13:33.000Z",
+      "endTime": "2025-10-23T11:38:11.000Z",
+      "distanceKm": 9.441522667351002,
+      "drivingTimeSeconds": 587,
+      "averageVelocityKmh": 57.90371652889882,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 233
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 161,
+        "clave5Seconds": 426,
+        "clave2WithMovement": 3,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 559,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "5cb44431-e845-47fc-9189-9ed4349d8832",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T11:38:11.000Z",
+      "endTime": "2025-10-23T12:30:31.100Z",
+      "distanceKm": 44.089735523658085,
+      "drivingTimeSeconds": 878,
+      "averageVelocityKmh": 180.77795886693522,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 364
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 437,
+        "clave5Seconds": 441,
+        "clave2WithMovement": 7,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 846,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "10ec4a69-4c1f-4ce3-9a03-b2b70914da49",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T12:30:31.100Z",
+      "endTime": "2025-10-23T12:39:33.000Z",
+      "distanceKm": 2.5516938981304356,
+      "drivingTimeSeconds": 32,
+      "averageVelocityKmh": 287.065563539674,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 32
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 32,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "830f7c0b-cfbd-4b53-a989-a908d5202a69",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-23T19:33:36.000Z",
+      "endTime": "2025-10-23T21:16:34.700Z",
+      "distanceKm": 10.570589453926164,
+      "drivingTimeSeconds": 410,
+      "averageVelocityKmh": 92.8149317905712,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 34
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 410,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 8,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 312,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "e9ac7cd2-e334-4998-92f5-64e0e6608510",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T05:58:00.000Z",
+      "endTime": "2025-10-24T06:26:24.000Z",
+      "distanceKm": 15.486151529861091,
+      "drivingTimeSeconds": 455,
+      "averageVelocityKmh": 122.52779232417568,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 233
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 34,
+        "clave5Seconds": 421,
+        "clave2WithMovement": 2,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 589,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "eea74569-a0f9-4715-a2c5-0d50f16c6f5b",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T07:15:05.000Z",
+      "endTime": "2025-10-24T07:35:04.000Z",
+      "distanceKm": 16.582658991935624,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "580235c3-0e33-47e9-bb86-4233b6a42671",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T07:35:04.000Z",
+      "endTime": "2025-10-24T08:04:05.000Z",
+      "distanceKm": 0.028829438111589684,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "a2fbcc84-60f9-40f0-a86f-1a04c6e18053",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T09:31:30.000Z",
+      "endTime": "2025-10-24T09:42:55.000Z",
+      "distanceKm": 9.59150550251545,
+      "drivingTimeSeconds": 501,
+      "averageVelocityKmh": 68.92099762286551,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 310
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 178,
+        "clave5Seconds": 323,
+        "clave2WithMovement": 2,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "41f2decb-a2eb-41ef-be99-e2df1697041d",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T09:42:55.000Z",
+      "endTime": "2025-10-24T09:50:58.000Z",
+      "distanceKm": 1.6630830413739592,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "78a34f5e-160a-4fcd-bc5f-257d161f706e",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T11:04:51.000Z",
+      "endTime": "2025-10-24T11:27:06.000Z",
+      "distanceKm": 11.95068448816637,
+      "drivingTimeSeconds": 705,
+      "averageVelocityKmh": 61.02477185446657,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 215
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 150,
+        "clave5Seconds": 555,
+        "clave2WithMovement": 4,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 290,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "9d6b0ea6-94e6-4f16-b135-fa4b890eba00",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T17:45:26.000Z",
+      "endTime": "2025-10-24T18:40:37.000Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "1758ad90-1cdd-4abd-8a95-a8df5c26b718",
+      "sessionNumber": 8,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-24T20:12:25.000Z",
+      "endTime": "2025-10-24T21:53:47.000Z",
+      "distanceKm": 55.965453902031854,
+      "drivingTimeSeconds": 3163,
+      "averageVelocityKmh": 63.69763959763347,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 947
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 732,
+        "clave5Seconds": 2431,
+        "clave2WithMovement": 10,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 2104,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "f125f6e0-ea42-49e7-8da9-8387658eaeea",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-25T07:11:04.000Z",
+      "endTime": "2025-10-25T07:23:48.000Z",
+      "distanceKm": 6.67224956773547,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "3671a0ff-36fd-4bb9-8824-c0a4d2911b8d",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-25T09:26:50.000Z",
+      "endTime": "2025-10-25T10:13:05.800Z",
+      "distanceKm": 19.092451863761973,
+      "drivingTimeSeconds": 1640,
+      "averageVelocityKmh": 41.910260188745795,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 335
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 379,
+        "clave5Seconds": 1261,
+        "clave2WithMovement": 4,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 464,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "e0dd9d56-2287-4768-ae10-ac2a7b9736e2",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-25T10:13:05.800Z",
+      "endTime": "2025-10-25T11:16:39.000Z",
+      "distanceKm": 34.71258190244197,
+      "drivingTimeSeconds": 1302,
+      "averageVelocityKmh": 95.97948913117594,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 438
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 485,
+        "clave5Seconds": 817,
+        "clave2WithMovement": 7,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 663,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "fe9f8b03-9cc3-4e4e-aa95-8e028f1421c5",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-25T13:24:42.000Z",
+      "endTime": "2025-10-25T14:08:40.700Z",
+      "distanceKm": 32.24652412463535,
+      "drivingTimeSeconds": 230,
+      "averageVelocityKmh": 504.7282036899446,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 43
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 115,
+        "clave5Seconds": 115,
+        "clave2WithMovement": 7,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 1295,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "26af1016-6a4f-4fcb-9a7c-e430570f0988",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-26T08:53:39.000Z",
+      "endTime": "2025-10-26T09:22:07.000Z",
+      "distanceKm": 25.51765652022566,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 6
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "b9599eed-f947-4d87-9cf0-21387efcc916",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-26T10:58:59.000Z",
+      "endTime": "2025-10-26T11:55:52.700Z",
+      "distanceKm": 35.716339257768894,
+      "drivingTimeSeconds": 1863,
+      "averageVelocityKmh": 69.01708069134087,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 185
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 1863,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "ae6772ef-c9fb-4a44-b3e3-2d8be48de44e",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-27T02:16:17.000Z",
+      "endTime": "2025-10-27T04:12:38.000Z",
+      "distanceKm": 42.14415506606858,
+      "drivingTimeSeconds": 976,
+      "averageVelocityKmh": 155.4497522928759,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 464
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 559,
+        "clave5Seconds": 417,
+        "clave2WithMovement": 3,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 3296,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "7feb9860-c1b6-487d-bb55-796eddfe6861",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-27T08:57:02.000Z",
+      "endTime": "2025-10-27T09:40:38.000Z",
+      "distanceKm": 0.018075873745390755,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "51d38efd-68f8-4c97-a2b2-dd0a0cd61bce",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-27T09:40:38.000Z",
+      "endTime": "2025-10-27T10:16:13.000Z",
+      "distanceKm": 23.834833721320845,
+      "drivingTimeSeconds": 375,
+      "averageVelocityKmh": 228.8144037246801,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 56
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 150,
+        "clave5Seconds": 225,
+        "clave2WithMovement": 2,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "c5c6464b-2d07-4363-a200-c711455aa666",
+      "sessionNumber": 6,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-27T11:38:10.000Z",
+      "endTime": "2025-10-27T11:38:44.800Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "2e01e04b-9911-4eb9-830a-331aef692260",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-27T18:18:29.000Z",
+      "endTime": "2025-10-27T19:41:02.000Z",
+      "distanceKm": 30.441366314880067,
+      "drivingTimeSeconds": 680,
+      "averageVelocityKmh": 161.16017460818858,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 197
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 69,
+        "clave5Seconds": 611,
+        "clave2WithMovement": 2,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 3022,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "b9c5eaa1-bae2-4253-b482-4a5496511c7d",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-28T07:07:59.000Z",
+      "endTime": "2025-10-28T08:14:14.700Z",
+      "distanceKm": 34.37850645526073,
+      "drivingTimeSeconds": 1349,
+      "averageVelocityKmh": 91.7439757145579,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 345
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 308,
+        "clave5Seconds": 1041,
+        "clave2WithMovement": 2,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 2052,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "1f32163a-6539-42d4-9b0a-dac911ca3576",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-28T08:14:14.700Z",
+      "endTime": "2025-10-28T08:53:46.700Z",
+      "distanceKm": 26.09541348936886,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 6
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "61f615a2-df6e-4bd1-9165-0de56f17314d",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-28T19:31:21.000Z",
+      "endTime": "2025-10-28T20:20:30.600Z",
+      "distanceKm": 23.569893884313863,
+      "drivingTimeSeconds": 239,
+      "averageVelocityKmh": 355.02769030765654,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 25
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 99,
+        "clave5Seconds": 140,
+        "clave2WithMovement": 4,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 2060,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "05cac1cb-bce7-4c87-98fd-8f569ad3b9ec",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-28T20:20:30.600Z",
+      "endTime": "2025-10-28T20:38:49.000Z",
+      "distanceKm": 13.140661357395006,
+      "drivingTimeSeconds": 514,
+      "averageVelocityKmh": 92.03576047980938,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 141
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 514,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "5dffef5f-a837-4924-83bc-f4cc4a7b68cb",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-29T08:19:00.000Z",
+      "endTime": "2025-10-29T08:48:51.600Z",
+      "distanceKm": 16.937871965235544,
+      "drivingTimeSeconds": 534,
+      "averageVelocityKmh": 114.18790088922837,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 231
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 282,
+        "clave5Seconds": 252,
+        "clave2WithMovement": 8,
+        "clave5WithMovement": 2,
+        "clave3Excluded": 670,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "b34c1dc7-5a68-4025-999b-82e3254111ee",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-29T09:40:03.000Z",
+      "endTime": "2025-10-29T09:40:27.000Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "0158f8bc-e3c1-4a53-89b0-0426c0b92435",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-29T11:20:00.000Z",
+      "endTime": "2025-10-29T11:55:08.000Z",
+      "distanceKm": 28.366035490649804,
+      "drivingTimeSeconds": 486,
+      "averageVelocityKmh": 210.11878141222076,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 308
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 11,
+        "clave5Seconds": 475,
+        "clave2WithMovement": 1,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 890,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "852966eb-f9bc-4e8e-8032-a7574f22671d",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-29T13:43:13.000Z",
+      "endTime": "2025-10-29T14:16:13.800Z",
+      "distanceKm": 9.939944281310941,
+      "drivingTimeSeconds": 376,
+      "averageVelocityKmh": 95.16967928914731,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 49
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 376,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 8,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 198,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "596ca76d-8346-4eb4-bf03-09829ab90b2e",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-29T19:53:55.000Z",
+      "endTime": "2025-10-29T20:46:46.000Z",
+      "distanceKm": 27.668845474861207,
+      "drivingTimeSeconds": 1484,
+      "averageVelocityKmh": 67.1211884834908,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 297
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 208,
+        "clave5Seconds": 1276,
+        "clave2WithMovement": 4,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 974,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "3a01c963-b117-4fda-95da-efd45c50a9c5",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-30T07:42:08.000Z",
+      "endTime": "2025-10-30T07:49:38.000Z",
+      "distanceKm": 0.17400601332878785,
+      "drivingTimeSeconds": 6,
+      "averageVelocityKmh": 104.4036079972727,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 6,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "3a4f7cf9-5207-4a52-900d-1411a038ce1d",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-30T07:49:38.000Z",
+      "endTime": "2025-10-30T08:37:38.000Z",
+      "distanceKm": 14.303041048760434,
+      "drivingTimeSeconds": 623,
+      "averageVelocityKmh": 82.6499964294343,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 303
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 217,
+        "clave5Seconds": 406,
+        "clave2WithMovement": 5,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 187,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "5ddeed1d-a9de-4292-a621-d5d855673b6e",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-30T09:16:30.000Z",
+      "endTime": "2025-10-30T09:49:08.000Z",
+      "distanceKm": 51.85838789034451,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 1
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "d24c8603-ce9b-44d7-930b-ccaf0b472ef7",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-30T11:21:25.000Z",
+      "endTime": "2025-10-30T12:42:40.100Z",
+      "distanceKm": 70.87110631264008,
+      "drivingTimeSeconds": 1917,
+      "averageVelocityKmh": 133.09127946035696,
+      "issues": {
+        "velocityOver120": true,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 973
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 607,
+        "clave5Seconds": 1310,
+        "clave2WithMovement": 10,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 1963,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "9aa6fc44-d149-4c2d-a1f3-2707daa8e615",
+      "sessionNumber": 1,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T06:48:03.000Z",
+      "endTime": "2025-10-31T07:09:39.600Z",
+      "distanceKm": 16.728361273588195,
+      "drivingTimeSeconds": 835,
+      "averageVelocityKmh": 72.1222761496018,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 330
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 290,
+        "clave5Seconds": 545,
+        "clave2WithMovement": 2,
+        "clave5WithMovement": 1,
+        "clave3Excluded": 51,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "7d9ed283-0648-45f2-8499-10420246deac",
+      "sessionNumber": 2,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T08:20:08.000Z",
+      "endTime": "2025-10-31T08:38:47.000Z",
+      "distanceKm": 8.679208342559484,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": true,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "4467e9ae-aea2-429f-83df-068e85b6dc68",
+      "sessionNumber": 3,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T08:38:47.000Z",
+      "endTime": "2025-10-31T09:00:14.600Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "aff6b751-759e-4541-97e8-69c087c67921",
+      "sessionNumber": 4,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T11:35:07.000Z",
+      "endTime": "2025-10-31T12:29:33.600Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "46e62ea1-af6e-42ab-b8d4-a3a1c6a83c55",
+      "sessionNumber": 5,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T18:19:58.000Z",
+      "endTime": "2025-10-31T19:20:45.000Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    },
+    {
+      "sessionId": "1bfd6957-08b8-4731-8fd7-7ffb5a7cde0e",
+      "sessionNumber": 7,
+      "vehicleIdentifier": "DOBACK028",
+      "startTime": "2025-10-31T22:06:39.000Z",
+      "endTime": "2025-10-31T22:34:28.000Z",
+      "distanceKm": 0,
+      "drivingTimeSeconds": 0,
+      "averageVelocityKmh": null,
+      "issues": {
+        "velocityOver120": false,
+        "distanceButNoVelocity": false,
+        "velocityButNoDrivingTime": false,
+        "suspiciousVelocities": 0
+      },
+      "segmentBreakdown": {
+        "clave2Seconds": 0,
+        "clave5Seconds": 0,
+        "clave2WithMovement": 0,
+        "clave5WithMovement": 0,
+        "clave3Excluded": 0,
+        "microSegmentsExcluded": 0
+      }
+    }
+  ],
+  "patterns": {
+    "byVehicle": {
+      "DOBACK028": {
+        "totalDistance": 2425.1825969027823,
+        "totalDrivingTime": 63804,
+        "averageVelocity": 136.83558003965294,
+        "sessions": 140
+      }
+    },
+    "suspiciousSessions": [
+      {
+        "sessionId": "543f5b1b-6ff2-48bf-876b-aeeb42fb45c4",
+        "sessionNumber": 2,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 17.47609081570471
+      },
+      {
+        "sessionId": "c7066b19-c1e1-4f62-bc78-43a8beb0bbdb",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 20.676570375050463
+      },
+      {
+        "sessionId": "553be98c-18a8-4283-bf57-4184d77f56cb",
+        "sessionNumber": 2,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 171.5396931538016
+      },
+      {
+        "sessionId": "92a0c03d-59fa-4fc4-8392-a0ce30809c98",
+        "sessionNumber": 3,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 3.7763949867007445
+      },
+      {
+        "sessionId": "683c033b-14ba-4e9c-8f86-f2fe34e131fa",
+        "sessionNumber": 4,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 202.85217825024435
+      },
+      {
+        "sessionId": "a2f3f955-6674-4963-b328-91e1b1533832",
+        "sessionNumber": 6,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 173.01053479308442
+      },
+      {
+        "sessionId": "eaaeaf28-17d9-4045-9c88-2856ccbaa2d0",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 9.385620893436302
+      },
+      {
+        "sessionId": "01c87a27-ab8d-427f-9dae-8a9888fce415",
+        "sessionNumber": 2,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 2.76338185358022
+      },
+      {
+        "sessionId": "dbcc9f3a-364c-4de9-8a6e-b291bf29cdff",
+        "sessionNumber": 3,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 60.437540362774534
+      },
+      {
+        "sessionId": "5bdd4fa9-2d78-4a90-a7a4-51f3e4975b77",
+        "sessionNumber": 2,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 66.22687956287166
+      },
+      {
+        "sessionId": "4331c999-ff20-40b2-b010-e8b96ca8cc82",
+        "sessionNumber": 3,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 170.2386833765993
+      },
+      {
+        "sessionId": "c3e82fdb-c7e4-457e-af39-fea7f411412e",
+        "sessionNumber": 3,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 0.9706281764175767
+      },
+      {
+        "sessionId": "982e607f-a1c2-4550-85f6-46f18a5ff7bc",
+        "sessionNumber": 7,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 363.8143621440362
+      },
+      {
+        "sessionId": "a4d8b1ce-accc-4c6d-be4e-360b8ae8a9ae",
+        "sessionNumber": 8,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 186.66440957101327
+      },
+      {
+        "sessionId": "f3d83618-119c-4318-b5cc-0ce3dde8c633",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 124.10521334639738
+      },
+      {
+        "sessionId": "800614cf-6cb0-438b-b8f1-e56d5e078353",
+        "sessionNumber": 2,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 172.89629138337799
+      },
+      {
+        "sessionId": "ba8911d3-fee9-40c9-84e9-a61863c59238",
+        "sessionNumber": 3,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 151.56121627674486
+      },
+      {
+        "sessionId": "74227cb7-de01-4ca2-927a-1fd2bf84e1d9",
+        "sessionNumber": 4,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 5.010028066922634
+      },
+      {
+        "sessionId": "4cda4297-7153-422f-b14f-4d3ecc89f98d",
+        "sessionNumber": 7,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 2485.315058667521
+      },
+      {
+        "sessionId": "b89d3c6a-0b3a-4f26-8015-53096c7ec5ee",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 0.0031960650872202355
+      },
+      {
+        "sessionId": "a914487c-e51f-4136-94a1-4a63af7b247f",
+        "sessionNumber": 2,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 217.7886345511207
+      },
+      {
+        "sessionId": "4db8a65d-ed4b-458d-bd65-1c6ea8016bdb",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 26.721093955933068
+      },
+      {
+        "sessionId": "4c04501e-72f0-4e06-a02b-d3fd6afc5389",
+        "sessionNumber": 5,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 8.876064291438786
+      },
+      {
+        "sessionId": "7ff2b38d-c1ad-4bc9-bed6-9b9e0d12fa43",
+        "sessionNumber": 6,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 143.95617902902111
+      },
+      {
+        "sessionId": "35583663-a3ec-4afe-a2f4-bcc1f31249db",
+        "sessionNumber": 8,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 0.023648027185251067
+      },
+      {
+        "sessionId": "855c0e9a-cf13-48c8-bb50-fbf242fa7b9e",
+        "sessionNumber": 3,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 21.48795826412277
+      },
+      {
+        "sessionId": "9a93306c-e78a-48fc-ae54-9bc462227764",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 122.18440153207429
+      },
+      {
+        "sessionId": "dc84f1ba-71c5-46ea-8121-4297dced50f6",
+        "sessionNumber": 2,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 5.561897253968192
+      },
+      {
+        "sessionId": "ee77fa4b-0d36-4eb9-9cb3-8f8b6d51f48a",
+        "sessionNumber": 4,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 0.45659369801390937
+      },
+      {
+        "sessionId": "d01b362d-d37a-41e7-bc7c-2fbf8465779a",
+        "sessionNumber": 3,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 0.04558208952508383
+      },
+      {
+        "sessionId": "b567604e-a354-4f2f-a884-ef243eb300e8",
+        "sessionNumber": 6,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 1615.0411818304515
+      },
+      {
+        "sessionId": "98fd3f24-2ade-4169-aee5-2eb9ce599e0f",
+        "sessionNumber": 9,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 120.02009430305307
+      },
+      {
+        "sessionId": "41f1b5ed-03cf-4f98-b782-633a04540d44",
+        "sessionNumber": 10,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 1.6738616245366114
+      },
+      {
+        "sessionId": "4877d81c-1a3a-46fe-8fca-057a44568033",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 164.49024009698954
+      },
+      {
+        "sessionId": "9c56a7c1-7af9-46b5-a7dc-445966acfb3c",
+        "sessionNumber": 4,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 8.022765294386772
+      },
+      {
+        "sessionId": "131f8f02-2978-47d6-ade6-849d51b2f89b",
+        "sessionNumber": 5,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 159.35568263988864
+      },
+      {
+        "sessionId": "3d8a269d-adc4-4556-8ae1-2c28a9d21f0d",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 3.9304165527963373
+      },
+      {
+        "sessionId": "08e7beb2-4482-4142-be3e-7ae2f0a8033b",
+        "sessionNumber": 2,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 45.698085135484355
+      },
+      {
+        "sessionId": "927926cd-16ba-43af-8f00-9867cd5cb045",
+        "sessionNumber": 5,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 137.28628895326872
+      },
+      {
+        "sessionId": "c16216a8-0744-47a3-8fef-8e2d07a147e0",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 2.883827381084656
+      },
+      {
+        "sessionId": "bdcae111-a95c-4e1c-aae7-f8709e19105e",
+        "sessionNumber": 2,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 4.670908315803104
+      },
+      {
+        "sessionId": "8c388f03-5c20-408c-95ed-572a5856e294",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 1020.8434154804693
+      },
+      {
+        "sessionId": "0845ab11-121f-4d22-a26d-6d93b7f655e8",
+        "sessionNumber": 4,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 151.61601390009213
+      },
+      {
+        "sessionId": "6bbc7567-007d-4157-b9e2-427c2996ab83",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 248.64888159335726
+      },
+      {
+        "sessionId": "941b673f-793e-4235-abe1-57a89b44eacb",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 21178.167225223115
+      },
+      {
+        "sessionId": "21ca3a6b-c574-4327-9319-c69254ddaaaf",
+        "sessionNumber": 3,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 9.503005735893243
+      },
+      {
+        "sessionId": "e9258054-c76f-46a2-9019-7ee605eec123",
+        "sessionNumber": 4,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 120.36036649354627
+      },
+      {
+        "sessionId": "2ba26a67-fc9b-49d5-9b74-34babebd7fb2",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 15.55016755013993
+      },
+      {
+        "sessionId": "ad5a6e0f-c20f-4527-ae6b-baf105b60cfd",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 5.42431770326858
+      },
+      {
+        "sessionId": "37483a00-f244-49dd-a9f6-c4d0ab06fc88",
+        "sessionNumber": 2,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 148.90374628545604
+      },
+      {
+        "sessionId": "5cb44431-e845-47fc-9189-9ed4349d8832",
+        "sessionNumber": 4,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 180.77795886693522
+      },
+      {
+        "sessionId": "10ec4a69-4c1f-4ce3-9a03-b2b70914da49",
+        "sessionNumber": 5,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 287.065563539674
+      },
+      {
+        "sessionId": "e9ac7cd2-e334-4998-92f5-64e0e6608510",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 122.52779232417568
+      },
+      {
+        "sessionId": "eea74569-a0f9-4715-a2c5-0d50f16c6f5b",
+        "sessionNumber": 2,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 16.582658991935624
+      },
+      {
+        "sessionId": "580235c3-0e33-47e9-bb86-4233b6a42671",
+        "sessionNumber": 3,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 0.028829438111589684
+      },
+      {
+        "sessionId": "41f2decb-a2eb-41ef-be99-e2df1697041d",
+        "sessionNumber": 5,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 1.6630830413739592
+      },
+      {
+        "sessionId": "f125f6e0-ea42-49e7-8da9-8387658eaeea",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 6.67224956773547
+      },
+      {
+        "sessionId": "fe9f8b03-9cc3-4e4e-aa95-8e028f1421c5",
+        "sessionNumber": 4,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 504.7282036899446
+      },
+      {
+        "sessionId": "26af1016-6a4f-4fcb-9a7c-e430570f0988",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 25.51765652022566
+      },
+      {
+        "sessionId": "ae6772ef-c9fb-4a44-b3e3-2d8be48de44e",
+        "sessionNumber": 1,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 155.4497522928759
+      },
+      {
+        "sessionId": "7feb9860-c1b6-487d-bb55-796eddfe6861",
+        "sessionNumber": 4,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 0.018075873745390755
+      },
+      {
+        "sessionId": "51d38efd-68f8-4c97-a2b2-dd0a0cd61bce",
+        "sessionNumber": 5,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 228.8144037246801
+      },
+      {
+        "sessionId": "2e01e04b-9911-4eb9-830a-331aef692260",
+        "sessionNumber": 7,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 161.16017460818858
+      },
+      {
+        "sessionId": "1f32163a-6539-42d4-9b0a-dac911ca3576",
+        "sessionNumber": 2,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 26.09541348936886
+      },
+      {
+        "sessionId": "61f615a2-df6e-4bd1-9165-0de56f17314d",
+        "sessionNumber": 3,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 355.02769030765654
+      },
+      {
+        "sessionId": "0158f8bc-e3c1-4a53-89b0-0426c0b92435",
+        "sessionNumber": 3,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 210.11878141222076
+      },
+      {
+        "sessionId": "5ddeed1d-a9de-4292-a621-d5d855673b6e",
+        "sessionNumber": 3,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 51.85838789034451
+      },
+      {
+        "sessionId": "d24c8603-ce9b-44d7-930b-ccaf0b472ef7",
+        "sessionNumber": 4,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Velocidad media > 120 km/h",
+        "value": 133.09127946035696
+      },
+      {
+        "sessionId": "7d9ed283-0648-45f2-8499-10420246deac",
+        "sessionNumber": 2,
+        "vehicleIdentifier": "DOBACK028",
+        "reason": "Distancia > 0 pero velocidad = null",
+        "value": 8.679208342559484
+      }
+    ]
+  },
+  "metadata": {
+    "fechaEjecucion": "2025-11-18T01:52:33.754Z",
+    "version": "2.1",
+    "ambito": "vehiculos: DOBACK023,DOBACK027,DOBACK028 | periodo: 2025-10-01 a 2025-10-31",
+    "notaImportante": "⚠️ Esta auditoría NO usa cálculos previos de velocidad. Usa distancia de FASE 4 y tiempo de conducción real (solo claves 2 y 5 con movimiento > 10m). Resultado es diagnóstico, no oficial.",
+    "fase4ReportPath": "docs\\AUDITORIA\\reportes\\fase4-distancia-2025-11-18.json"
+  }
+}

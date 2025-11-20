@@ -7,14 +7,16 @@ import {
 import {
     Alert,
     Box,
+    CircularProgress,
     Paper,
     Tab,
     Tabs,
     Typography
 } from '@mui/material';
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ErrorBoundary from '../components/ErrorBoundary';
+import { OptimizedLoadingSpinner } from '../components/ui/OptimizedLoadingSpinner';
 import { GeofenceAnalytics } from '../components/geofences/GeofenceAnalytics';
 import { GeofenceMapManager } from '../components/geofences/GeofenceMapManager';
 import { GeofenceRulesManager } from '../components/geofences/GeofenceRulesManager';
@@ -98,8 +100,8 @@ const UnifiedGeofences: React.FC = () => {
         <ErrorBoundary>
             <Box sx={{ width: '100%', minHeight: '100vh', bgcolor: 'background.default' }}>
                 {/* Header */}
-                <Paper elevation={1} sx={{ p: 3, mb: 2 }}>
-                    <Typography variant="h4" component="h1" gutterBottom>
+                <Paper elevation={1} sx={{ p: 3, mb: 2, borderRadius: 2 }}>
+                    <Typography variant="h5" component="h1" gutterBottom sx={{ fontWeight: 700 }}>
                         Gestión de Geocercas
                     </Typography>
                     <Typography variant="body1" color="text.secondary">
@@ -108,7 +110,7 @@ const UnifiedGeofences: React.FC = () => {
                 </Paper>
 
                 {/* Tabs */}
-                <Paper elevation={1} sx={{ mb: 2 }}>
+                <Paper elevation={1} sx={{ mb: 2, borderRadius: 2 }}>
                     <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
                         <Tabs
                             value={currentTab}
@@ -146,23 +148,35 @@ const UnifiedGeofences: React.FC = () => {
 
                     {/* Contenido de las pestañas */}
                     <TabPanel value={currentTab} index={0}>
-                        <GeofenceRulesManager
-                            onRuleCreated={handleRuleCreated}
-                            onRuleUpdated={handleRuleUpdated}
-                            onRuleDeleted={handleRuleDeleted}
-                        />
+                        <Box sx={{ p: 3 }}>
+                            <Suspense fallback={<OptimizedLoadingSpinner message="Cargando reglas de geocercas..." variant="skeleton" />}>
+                                <GeofenceRulesManager
+                                    onRuleCreated={handleRuleCreated}
+                                    onRuleUpdated={handleRuleUpdated}
+                                    onRuleDeleted={handleRuleDeleted}
+                                />
+                            </Suspense>
+                        </Box>
                     </TabPanel>
 
                     <TabPanel value={currentTab} index={1}>
-                        <GeofenceMapManager />
+                        <Box sx={{ p: 3 }}>
+                            <Suspense fallback={<OptimizedLoadingSpinner message="Cargando mapa de geocercas..." variant="skeleton" />}>
+                                <GeofenceMapManager />
+                            </Suspense>
+                        </Box>
                     </TabPanel>
 
                     <TabPanel value={currentTab} index={2}>
-                        <GeofenceAnalytics />
+                        <Box sx={{ p: 3 }}>
+                            <Suspense fallback={<OptimizedLoadingSpinner message="Cargando analíticas..." variant="skeleton" />}>
+                                <GeofenceAnalytics />
+                            </Suspense>
+                        </Box>
                     </TabPanel>
 
                     <TabPanel value={currentTab} index={3}>
-                        <Box sx={{ textAlign: 'center', py: 4 }}>
+                        <Box sx={{ p: 3, textAlign: 'center', py: 4 }}>
                             <Typography variant="h6" color="text.secondary" gutterBottom>
                                 Configuración del Sistema
                             </Typography>

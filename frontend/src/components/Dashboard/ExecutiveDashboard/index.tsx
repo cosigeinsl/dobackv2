@@ -185,7 +185,11 @@ export const ExecutiveDashboard: React.FC = () => {
 
             {/* Contenido de tabs */}
             <div className="flex-1 overflow-hidden">
-                {activeTab === 0 && <KPIsTab />}
+                {activeTab === 0 && (
+                    <div style={{ overflow: 'hidden', height: '100%' }}>
+                        <KPIsTab />
+                    </div>
+                )}
 
                 {activeTab === 1 && (
                     <div className="h-full w-full bg-white overflow-auto">

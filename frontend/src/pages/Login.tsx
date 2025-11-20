@@ -1,20 +1,27 @@
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import EmailIcon from '@mui/icons-material/Email';
+import InfoIcon from '@mui/icons-material/Info';
+import LocalFireDepartmentIcon from '@mui/icons-material/LocalFireDepartment';
 import LockIcon from '@mui/icons-material/Lock';
+import StarIcon from '@mui/icons-material/Star';
+import VisibilityIcon from '@mui/icons-material/Visibility';
+import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import {
     Alert,
     Box,
     Button,
+    Checkbox,
     CircularProgress,
     Container,
+    FormControlLabel,
     Grid,
+    IconButton,
     InputAdornment,
-    Paper,
     TextField,
     Typography
 } from '@mui/material';
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import BackButton from '../components/BackButton';
 import { useAuth } from '../contexts/AuthContext';
 import { useSafeTranslation } from '../hooks/useTranslationReady';
 import { logger } from '../utils/logger';
@@ -24,6 +31,11 @@ export const Login: React.FC = () => {
     const { t, isReady, isLoading: translationsLoading } = useSafeTranslation();
     const navigate = useNavigate();
     const location = useLocation();
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
 
     useEffect(() => {
         if (isAuthenticated) {
@@ -38,7 +50,7 @@ export const Login: React.FC = () => {
             <Box
                 sx={{
                     minHeight: '100vh',
-                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                    background: '#f8f9fa',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -46,9 +58,9 @@ export const Login: React.FC = () => {
                     gap: 2
                 }}
             >
-                <CircularProgress size={60} sx={{ color: 'white' }} />
-                <Typography variant="h6" sx={{ color: 'white' }}>
-                    Cargando traducciones...
+                <CircularProgress size={60} sx={{ color: '#2563eb' }} />
+                <Typography variant="h6" sx={{ color: '#333' }}>
+                    Cargando...
                 </Typography>
             </Box>
         );
@@ -57,311 +69,328 @@ export const Login: React.FC = () => {
     return (
         <Box
             sx={{
-                minHeight: '100vh',
-                background: 'linear-gradient(135deg, #0d47a1 0%, #1976d2 100%)',
-                position: 'relative',
-                overflow: 'hidden'
+                width: '100vw',
+                height: '100vh',
+                background: 'linear-gradient(135deg, #f0f4f8 0%, #ffffff 100%)',
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                overflow: 'hidden',
+                display: 'flex',
+                alignItems: 'center'
             }}
         >
-            {/* Elementos decorativos de fondo */}
-            <Box
+            <Container
+                maxWidth={false}
                 sx={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    background: 'radial-gradient(circle at 20% 20%, rgba(255,255,255,0.1) 0%, transparent 50%)',
-                    pointerEvents: 'none'
+                    p: 0,
+                    m: 0,
+                    pt: 4,
+                    width: '100%',
+                    height: '100%',
+                    position: 'relative',
+                    zIndex: 1,
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    paddingTop: '60px'
                 }}
-            />
-            <Box
-                sx={{
-                    position: 'absolute',
-                    top: '50%',
-                    right: '10%',
-                    width: '300px',
-                    height: '300px',
-                    background: 'radial-gradient(circle at center, rgba(255,255,255,0.1) 0%, transparent 70%)',
-                    transform: 'translateY(-50%)',
-                    pointerEvents: 'none'
-                }}
-            />
-
-            <Container maxWidth="xl" sx={{ py: 1 }}>
-                <BackButton sx={{ mb: 0.5 }} />
-
-                <Grid container spacing={1.5} sx={{ minHeight: 'calc(100vh - 60px)' }}>
+            >
+                <Grid
+                    container
+                    spacing={0}
+                    sx={{
+                        height: '100%',
+                        m: 0,
+                        width: '100%',
+                        maxWidth: '100%'
+                    }}
+                >
                     {/* Panel de Información - Columna Izquierda */}
-                    <Grid item xs={12} md={6} sx={{ display: { xs: 'none', md: 'block' } }}>
-                        <Paper
-                            elevation={6}
-                            sx={{
-                                height: '100%',
-                                borderRadius: 3,
-                                background: 'rgba(255, 255, 255, 0.95)',
-                                p: 1.5,
-                                position: 'relative',
-                                overflow: 'hidden',
-                                display: 'flex',
-                                flexDirection: 'column'
-                            }}
-                        >
-                            {/* Elemento decorativo */}
-                            <Box
+                    <Grid
+                        item
+                        xs={12}
+                        md={6}
+                        sx={{
+                            display: { xs: 'none', md: 'flex' },
+                            flexDirection: 'column',
+                            justifyContent: 'flex-start',
+                            alignItems: 'flex-start',
+                            height: '100%',
+                            px: 4,
+                            py: 3,
+                            pt: 4,
+                            width: '50%',
+                            flex: '0 0 50%',
+                            maxWidth: '50%',
+                            position: 'relative',
+                            '&::after': {
+                                content: '""',
+                                position: 'absolute',
+                                right: 0,
+                                top: '10%',
+                                bottom: '10%',
+                                width: '1px',
+                                background: 'linear-gradient(to bottom, transparent, rgba(37, 99, 235, 0.2), transparent)'
+                            },
+                            opacity: mounted ? 1 : 0,
+                            transform: mounted ? 'translateX(0)' : 'translateX(-30px)',
+                            transition: 'opacity 0.6s ease, transform 0.6s ease'
+                        }}
+                    >
+                        <Box sx={{ color: '#1a1a1a', width: '100%', mt: 2 }}>
+                            {/* Título */}
+                            <Typography
+                                component="h1"
                                 sx={{
-                                    position: 'absolute',
-                                    top: -50,
-                                    right: -50,
-                                    width: '200px',
-                                    height: '200px',
-                                    background: 'radial-gradient(circle at center, rgba(25, 118, 210, 0.1) 0%, transparent 70%)',
-                                    borderRadius: '50%',
-                                    pointerEvents: 'none'
+                                    fontSize: '2.8rem',
+                                    fontWeight: 900,
+                                    mb: 2,
+                                    lineHeight: 1.1,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: '12px',
+                                    flexWrap: 'nowrap',
+                                    background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
+                                    backgroundClip: 'text',
+                                    WebkitBackgroundClip: 'text',
+                                    WebkitTextFillColor: 'transparent',
+                                    textShadow: '0 4px 8px rgba(239, 68, 68, 0.15)',
+                                    filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))'
                                 }}
-                            />
+                            >
+                                <LocalFireDepartmentIcon
+                                    sx={{
+                                        fontSize: '3rem',
+                                        color: '#ef4444',
+                                        filter: 'drop-shadow(0 2px 4px rgba(239, 68, 68, 0.3))',
+                                        animation: 'moveLeft 2s ease-in-out infinite',
+                                        '@keyframes moveLeft': {
+                                            '0%, 100%': {
+                                                transform: 'translateX(0)'
+                                            },
+                                            '50%': {
+                                                transform: 'translateX(-8px)'
+                                            }
+                                        }
+                                    }}
+                                />
+                                <span>Doback Soft V2</span>
+                                <LocalFireDepartmentIcon
+                                    sx={{
+                                        fontSize: '3rem',
+                                        color: '#ef4444',
+                                        filter: 'drop-shadow(0 2px 4px rgba(239, 68, 68, 0.3))',
+                                        animation: 'moveRight 2s ease-in-out infinite',
+                                        '@keyframes moveRight': {
+                                            '0%, 100%': {
+                                                transform: 'translateX(0)'
+                                            },
+                                            '50%': {
+                                                transform: 'translateX(8px)'
+                                            }
+                                        }
+                                    }}
+                                />
+                            </Typography>
 
-                            <Box sx={{
-                                flex: 1,
-                                display: 'flex',
-                                flexDirection: 'column',
-                                justifyContent: 'flex-start',
-                                overflow: 'auto',
-                                '& *': { margin: 0, padding: 0 }
-                            }}>
-                                <Box>
-                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px !important' }}>
-                                        <span style={{ fontSize: '1.8rem' }}>🚒</span>
-                                        <Typography component="h1" sx={{
-                                            margin: '0 !important',
-                                            padding: '0 !important',
-                                            fontWeight: 700,
-                                            color: '#1565c0',
-                                            fontSize: '2rem',
-                                            lineHeight: '1.1 !important'
-                                        }}>
-                                            Doback Soft V2
-                                        </Typography>
-                                    </Box>
-                                    <Typography sx={{
-                                        margin: '0 !important',
-                                        padding: '0 !important',
-                                        color: '#666',
-                                        fontSize: '1rem',
-                                        lineHeight: '1.2 !important',
-                                        marginBottom: '8px !important'
-                                    }}>
-                                        {String(t('login_marketing_product'))}
-                                    </Typography>
-                                    <Box sx={{ height: '2px', bgcolor: '#e0e0e0', marginBottom: '8px !important', marginTop: '6px !important' }} />
+                            {/* Descripción */}
+                            <Typography
+                                sx={{
+                                    fontSize: '1.05rem',
+                                    mb: 3,
+                                    color: '#4a5568',
+                                    lineHeight: 1.6,
+                                    fontWeight: 900,
+                                    textAlign: 'center'
+                                }}
+                            >
+                                {String(t('login_marketing_product'))}
+                            </Typography>
 
-                                    {/* Características */}
-                                    <Box sx={{ marginBottom: '8px !important' }}>
-                                        <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px !important', flexWrap: 'nowrap' }}>
-                                            <span style={{ fontSize: '1.1rem', flexShrink: 0 }}>ⓘ</span>
-                                            <Typography sx={{
-                                                margin: '0 !important',
-                                                padding: '0 !important',
-                                                color: '#333',
-                                                fontSize: '1.1rem',
-                                                fontWeight: 600,
-                                                lineHeight: '1.1 !important'
-                                            }}>
-                                                {String(t('login_feature_heading'))}
-                                            </Typography>
-                                        </Box>
-                                        <Box component="ul" sx={{
-                                            margin: '0 !important',
-                                            padding: '0 !important',
-                                            paddingLeft: '16px !important',
-                                            listStyle: 'none',
-                                            '& li': { margin: '0 !important', marginBottom: '4px !important', padding: '0 !important' }
-                                        }}>
-                                            <Box component="li" sx={{
-                                                margin: '0 !important',
-                                                marginBottom: '4px !important',
-                                                padding: '0 !important',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '8px',
-                                                flexWrap: 'nowrap'
-                                            }}>
-                                                <span style={{ fontSize: '1rem', flexShrink: 0 }}>📍</span>
-                                                <span style={{ color: '#444', fontSize: '1rem', lineHeight: 1.2 }}>
-                                                    {String(t('login_feat_monitor'))}
-                                                </span>
-                                            </Box>
-                                            <Box component="li" sx={{
-                                                margin: '0 !important',
-                                                marginBottom: '4px !important',
-                                                padding: '0 !important',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '8px',
-                                                flexWrap: 'nowrap'
-                                            }}>
-                                                <span style={{ fontSize: '1rem', flexShrink: 0 }}>🔔</span>
-                                                <span style={{ color: '#444', fontSize: '1rem', lineHeight: 1.2 }}>
-                                                    {String(t('login_feat_alerts'))}
-                                                </span>
-                                            </Box>
-                                            <Box component="li" sx={{
-                                                margin: '0 !important',
-                                                marginBottom: '4px !important',
-                                                padding: '0 !important',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '8px',
-                                                flexWrap: 'nowrap'
-                                            }}>
-                                                <span style={{ fontSize: '1rem', flexShrink: 0 }}>📊</span>
-                                                <span style={{ color: '#444', fontSize: '1rem', lineHeight: 1.2 }}>
-                                                    {String(t('login_feat_reports'))}
-                                                </span>
-                                            </Box>
-                                            <Box component="li" sx={{
-                                                margin: '0 !important',
-                                                marginBottom: '4px !important',
-                                                padding: '0 !important',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '8px',
-                                                flexWrap: 'nowrap'
-                                            }}>
-                                                <span style={{ fontSize: '1rem', flexShrink: 0 }}>⚡</span>
-                                                <span style={{ color: '#444', fontSize: '1rem', lineHeight: 1.2 }}>
-                                                    {String(t('login_feat_security'))}
-                                                </span>
-                                            </Box>
-                                            <Box component="li" sx={{
-                                                margin: '0 !important',
-                                                marginBottom: '4px !important',
-                                                padding: '0 !important',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '8px',
-                                                flexWrap: 'nowrap'
-                                            }}>
-                                                <span style={{ fontSize: '1rem', flexShrink: 0 }}>🔐</span>
-                                                <span style={{ color: '#444', fontSize: '1rem', lineHeight: 1.2 }}>
-                                                    {String(t('login_feat_access'))}
-                                                </span>
-                                            </Box>
-                                        </Box>
-                                    </Box>
-
-                                </Box>
-
-                                <Box sx={{ marginTop: 'auto', paddingTop: '8px !important' }}>
-                                    <Typography sx={{
-                                        margin: '0 !important',
-                                        padding: '0 !important',
-                                        color: '#666',
-                                        textAlign: 'center',
-                                        fontSize: '0.85rem',
-                                        lineHeight: '1.2 !important',
+                            {/* Características */}
+                            <Box sx={{ mb: 2 }}>
+                                <Typography
+                                    sx={{
+                                        fontSize: '1.4rem',
+                                        fontWeight: 900,
+                                        mb: 2,
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'center',
-                                        gap: '6px'
-                                    }}>
-                                        <span style={{ fontSize: '0.9rem' }}>🚗</span>
-                                        <span>{String(t('login_footer_text'))}</span>
-                                    </Typography>
+                                        gap: '10px',
+                                        color: '#ef4444',
+                                        letterSpacing: '-0.5px'
+                                    }}
+                                >
+                                    <InfoIcon sx={{ fontSize: '1.5rem', color: '#ef4444' }} />
+                                    <span style={{ fontWeight: 900 }}>{String(t('login_feature_heading'))}</span>
+                                </Typography>
+                                <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none' }}>
+                                    {[
+                                        { icon: '📊', text: t('login_feat_monitor'), boldPrefix: 'Panel de control:' },
+                                        { icon: '📍', text: t('login_feat_alerts'), boldPrefix: 'Puntos Negros:' },
+                                        { icon: '⚡', text: t('login_feat_reports'), boldPrefix: 'Control de Velocidad:' },
+                                        { icon: '🚗', text: t('login_feat_security'), boldPrefix: 'Sesiones y Recorridos:' },
+                                        { icon: '🔐', text: t('login_feat_access') }
+                                    ].map((item, index) => {
+                                        const text = String(item.text);
+                                        const hasBoldPrefix = item.boldPrefix && text.startsWith(item.boldPrefix);
+                                        const restOfText = hasBoldPrefix ? text.substring(item.boldPrefix.length).trim() : text;
+
+                                        return (
+                                            <Box
+                                                key={index}
+                                                component="li"
+                                                sx={{
+                                                    mb: 1.2,
+                                                    fontSize: '0.95rem',
+                                                    lineHeight: 1.6,
+                                                    display: 'flex',
+                                                    alignItems: 'flex-start',
+                                                    gap: '10px',
+                                                    color: '#2d3748',
+                                                    padding: '10px 14px',
+                                                    borderRadius: '10px',
+                                                    background: 'rgba(37, 99, 235, 0.04)',
+                                                    borderLeft: '3px solid #2563eb',
+                                                    transition: 'all 0.2s ease',
+                                                    opacity: mounted ? 1 : 0,
+                                                    transform: mounted ? 'translateX(0)' : 'translateX(-20px)',
+                                                    animation: mounted ? `fadeInSlide 0.5s ease ${index * 0.1}s both` : 'none',
+                                                    '&:hover': {
+                                                        background: 'rgba(37, 99, 235, 0.08)',
+                                                        transform: 'translateX(4px)',
+                                                        boxShadow: '0 2px 8px rgba(37, 99, 235, 0.1)'
+                                                    },
+                                                    '@keyframes fadeInSlide': {
+                                                        '0%': {
+                                                            opacity: 0,
+                                                            transform: 'translateX(-20px)'
+                                                        },
+                                                        '100%': {
+                                                            opacity: 1,
+                                                            transform: 'translateX(0)'
+                                                        }
+                                                    }
+                                                }}
+                                            >
+                                                <span style={{ flexShrink: 0, fontSize: '1.2rem', lineHeight: 1.2 }}>{item.icon}</span>
+                                                <span style={{ fontWeight: 500 }}>
+                                                    {hasBoldPrefix ? (
+                                                        <>
+                                                            <span style={{ fontWeight: 900 }}>{item.boldPrefix}</span> {restOfText}
+                                                        </>
+                                                    ) : (
+                                                        text
+                                                    )}
+                                                </span>
+                                            </Box>
+                                        );
+                                    })}
                                 </Box>
                             </Box>
-                        </Paper>
+                        </Box>
                     </Grid>
 
                     {/* Panel de Login - Columna Derecha */}
-                    <Grid item xs={12} md={6} sx={{ display: 'flex', alignItems: 'stretch' }}>
-                        <Box sx={{
-                            width: '100%',
+                    <Grid
+                        item
+                        xs={12}
+                        md={6}
+                        sx={{
                             display: 'flex',
                             flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 2
-                        }}>
-                            <LoginForm />
+                            justifyContent: 'flex-start',
+                            alignItems: 'flex-start',
+                            height: '100%',
+                            px: 4,
+                            py: 3,
+                            pt: 4,
+                            width: '50%',
+                            flex: '0 0 50%',
+                            maxWidth: '50%',
+                            opacity: mounted ? 1 : 0,
+                            transform: mounted ? 'translateX(0)' : 'translateX(30px)',
+                            transition: 'opacity 0.6s ease 0.2s, transform 0.6s ease 0.2s'
+                        }}
+                    >
+                        <Box sx={{ width: '100%', mt: 2 }}>
+                            <LoginForm mounted={mounted} />
 
-                            {/* Beneficios movidos aquí */}
-                            <Paper
-                                elevation={4}
-                                sx={{
-                                    width: '100%',
-                                    maxWidth: '500px',
-                                    borderRadius: 3,
-                                    background: 'rgba(255, 255, 255, 0.95)',
-                                    p: 2.5,
-                                    display: 'flex',
-                                    flexDirection: 'column'
-                                }}
-                            >
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px !important', flexWrap: 'nowrap' }}>
-                                    <span style={{ fontSize: '1.1rem', flexShrink: 0 }}>✨</span>
-                                    <Typography sx={{
-                                        margin: '0 !important',
-                                        padding: '0 !important',
-                                        color: '#333',
-                                        fontSize: '1.1rem',
-                                        fontWeight: 600,
-                                        lineHeight: '1.1 !important'
-                                    }}>
-                                        {String(t('login_benefit_heading'))}
-                                    </Typography>
+                            {/* Beneficios */}
+                            <Box sx={{
+                                mt: 1,
+                                color: '#1a1a1a',
+                                width: '100%',
+                                opacity: mounted ? 1 : 0,
+                                transform: mounted ? 'translateY(0)' : 'translateY(20px)',
+                                transition: 'opacity 0.6s ease 0.4s, transform 0.6s ease 0.4s'
+                            }}>
+                                <Typography
+                                    sx={{
+                                        fontSize: '1.4rem',
+                                        fontWeight: 900,
+                                        mb: 2,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: '10px',
+                                        color: '#ef4444',
+                                        letterSpacing: '-0.5px'
+                                    }}
+                                >
+                                    <StarIcon sx={{ fontSize: '1.5rem', color: '#ef4444' }} />
+                                    <span style={{ fontWeight: 900 }}>{String(t('login_benefit_heading'))}</span>
+                                </Typography>
+                                <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none' }}>
+                                    {[
+                                        { icon: '📈', text: t('login_benefit_efficiency') },
+                                        { icon: '💰', text: t('login_benefit_cost') },
+                                        { icon: '🛡️', text: t('login_benefit_security') }
+                                    ].map((item, index) => (
+                                        <Box
+                                            key={index}
+                                            component="li"
+                                            sx={{
+                                                mb: 1.2,
+                                                fontSize: '0.95rem',
+                                                lineHeight: 1.6,
+                                                display: 'flex',
+                                                alignItems: 'flex-start',
+                                                gap: '10px',
+                                                color: '#2d3748',
+                                                padding: '10px 14px',
+                                                borderRadius: '10px',
+                                                background: 'rgba(16, 185, 129, 0.04)',
+                                                borderLeft: '3px solid #10b981',
+                                                transition: 'all 0.2s ease',
+                                                opacity: mounted ? 1 : 0,
+                                                transform: mounted ? 'translateX(0)' : 'translateX(-20px)',
+                                                animation: mounted ? `fadeInSlide 0.5s ease ${(index + 5) * 0.1}s both` : 'none',
+                                                '&:hover': {
+                                                    background: 'rgba(16, 185, 129, 0.08)',
+                                                    transform: 'translateX(4px)',
+                                                    boxShadow: '0 2px 8px rgba(16, 185, 129, 0.1)'
+                                                },
+                                                '@keyframes fadeInSlide': {
+                                                    '0%': {
+                                                        opacity: 0,
+                                                        transform: 'translateX(-20px)'
+                                                    },
+                                                    '100%': {
+                                                        opacity: 1,
+                                                        transform: 'translateX(0)'
+                                                    }
+                                                }
+                                            }}
+                                        >
+                                            <span style={{ flexShrink: 0, fontSize: '1.2rem', lineHeight: 1.2 }}>{item.icon}</span>
+                                            <span style={{ fontWeight: 500 }}>{String(item.text)}</span>
+                                        </Box>
+                                    ))}
                                 </Box>
-                                <Box component="ul" sx={{
-                                    margin: '0 !important',
-                                    padding: '0 !important',
-                                    paddingLeft: '16px !important',
-                                    listStyle: 'none',
-                                    '& li': { margin: '0 !important', marginBottom: '4px !important', padding: '0 !important' }
-                                }}>
-                                    <Box component="li" sx={{
-                                        margin: '0 !important',
-                                        marginBottom: '4px !important',
-                                        padding: '0 !important',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '8px',
-                                        flexWrap: 'nowrap'
-                                    }}>
-                                        <span style={{ fontSize: '1rem', flexShrink: 0 }}>📈</span>
-                                        <span style={{ color: '#444', fontSize: '1rem', lineHeight: 1.2 }}>
-                                            {String(t('login_benefit_efficiency'))}
-                                        </span>
-                                    </Box>
-                                    <Box component="li" sx={{
-                                        margin: '0 !important',
-                                        marginBottom: '4px !important',
-                                        padding: '0 !important',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '8px',
-                                        flexWrap: 'nowrap'
-                                    }}>
-                                        <span style={{ fontSize: '1rem', flexShrink: 0 }}>💰</span>
-                                        <span style={{ color: '#444', fontSize: '1rem', lineHeight: 1.2 }}>
-                                            {String(t('login_benefit_cost'))}
-                                        </span>
-                                    </Box>
-                                    <Box component="li" sx={{
-                                        margin: '0 !important',
-                                        marginBottom: '4px !important',
-                                        padding: '0 !important',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '8px',
-                                        flexWrap: 'nowrap'
-                                    }}>
-                                        <span style={{ fontSize: '1rem', flexShrink: 0 }}>🛡️</span>
-                                        <span style={{ color: '#444', fontSize: '1rem', lineHeight: 1.2 }}>
-                                            {String(t('login_benefit_security'))}
-                                        </span>
-                                    </Box>
-                                </Box>
-                            </Paper>
+                            </Box>
                         </Box>
                     </Grid>
                 </Grid>
@@ -370,67 +399,209 @@ export const Login: React.FC = () => {
     );
 };
 
-// Componente interno de Login simplificado
-const LoginForm: React.FC = () => {
+// Componente interno de Login mejorado
+interface LoginFormProps {
+    mounted: boolean;
+}
+
+const LoginForm: React.FC<LoginFormProps> = ({ mounted }) => {
     const [error, setError] = useState<string | null>(null);
+    const [showPassword, setShowPassword] = useState(false);
+    const [rememberMe, setRememberMe] = useState(false);
+    const [emailError, setEmailError] = useState<string | null>(null);
+    const [passwordError, setPasswordError] = useState<string | null>(null);
     const { login, isLoading } = useAuth();
     const { t } = useSafeTranslation();
 
-    // Estados para Login
     const [loginData, setLoginData] = useState({
         email: 'admin@cosigein.com',
         password: 'admin123'
     });
 
+    // Validación de email en tiempo real
+    const validateEmail = (email: string): boolean => {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        return emailRegex.test(email);
+    };
+
+    const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const value = e.target.value;
+        setLoginData({ ...loginData, email: value });
+
+        if (value && !validateEmail(value)) {
+            setEmailError('Email inválido');
+        } else {
+            setEmailError(null);
+        }
+    };
+
+    const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const value = e.target.value;
+        setLoginData({ ...loginData, password: value });
+
+        if (value && value.length < 6) {
+            setPasswordError('Mínimo 6 caracteres');
+        } else {
+            setPasswordError(null);
+        }
+    };
+
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
         setError(null);
+        setEmailError(null);
+        setPasswordError(null);
+
+        // Validaciones
+        if (!loginData.email) {
+            setEmailError('Email requerido');
+            return;
+        }
+        if (!validateEmail(loginData.email)) {
+            setEmailError('Email inválido');
+            return;
+        }
+        if (!loginData.password) {
+            setPasswordError('Contraseña requerida');
+            return;
+        }
+        if (loginData.password.length < 6) {
+            setPasswordError('Mínimo 6 caracteres');
+            return;
+        }
 
         try {
             await login(loginData.email, loginData.password);
             logger.info('Login exitoso');
+
+            if (rememberMe) {
+                localStorage.setItem('rememberedEmail', loginData.email);
+            } else {
+                localStorage.removeItem('rememberedEmail');
+            }
         } catch (err: any) {
             logger.error('Error en login:', err);
-            setError('Credenciales incorrectas. Por favor, verifica tu email y contraseña.');
+            setError('Credenciales incorrectas');
         }
     };
 
+    // Cargar email recordado
+    useEffect(() => {
+        const rememberedEmail = localStorage.getItem('rememberedEmail');
+        if (rememberedEmail) {
+            setLoginData(prev => ({ ...prev, email: rememberedEmail }));
+            setRememberMe(true);
+        }
+    }, []);
+
     return (
-        <Paper
-            elevation={6}
+        <Box
             sx={{
                 width: '100%',
-                maxWidth: '500px',
-                borderRadius: 3,
-                background: 'rgba(255, 255, 255, 0.95)',
-                p: 3,
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'center'
+                opacity: mounted ? 1 : 0,
+                transform: mounted ? 'translateY(0)' : 'translateY(20px)',
+                transition: 'opacity 0.6s ease 0.3s, transform 0.6s ease 0.3s'
             }}
         >
             <Typography
-                variant="h5"
+                component="h2"
                 sx={{
-                    fontWeight: 600,
-                    color: '#1565c0',
-                    m: 0,
-                    mb: 2,
+                    fontWeight: 900,
+                    mb: 3,
                     textAlign: 'center',
-                    lineHeight: 1.1,
-                    fontSize: '1.5rem'
+                    fontSize: '2.2rem',
+                    letterSpacing: '-0.02em',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '12px',
+                    flexWrap: 'nowrap',
+                    whiteSpace: 'nowrap'
                 }}
             >
-                Iniciar Sesión
+                <Box
+                    component="span"
+                    sx={{
+                        fontSize: '2.5rem',
+                        lineHeight: 1,
+                        display: 'inline-block',
+                        transform: 'scaleX(-1)',
+                        color: '#ef4444',
+                        filter: 'drop-shadow(0 2px 4px rgba(239, 68, 68, 0.3))',
+                        animation: 'moveLeft 2s ease-in-out infinite',
+                        '@keyframes moveLeft': {
+                            '0%, 100%': {
+                                transform: 'scaleX(-1) translateX(0)'
+                            },
+                            '50%': {
+                                transform: 'scaleX(-1) translateX(-8px)'
+                            }
+                        }
+                    }}
+                >
+                    🚒
+                </Box>
+                <Box
+                    component="span"
+                    sx={{
+                        fontWeight: 900,
+                        background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
+                        backgroundClip: 'text',
+                        WebkitBackgroundClip: 'text',
+                        WebkitTextFillColor: 'transparent',
+                        fontSize: '2.2rem',
+                        letterSpacing: '-0.02em',
+                        filter: 'drop-shadow(0 2px 4px rgba(239, 68, 68, 0.2))',
+                        lineHeight: 1.2
+                    }}
+                >
+                    Iniciar Sesión
+                </Box>
+                <Box
+                    component="span"
+                    sx={{
+                        fontSize: '2.5rem',
+                        lineHeight: 1,
+                        display: 'inline-block',
+                        color: '#ef4444',
+                        filter: 'drop-shadow(0 2px 4px rgba(239, 68, 68, 0.3))',
+                        animation: 'moveRight 2s ease-in-out infinite',
+                        '@keyframes moveRight': {
+                            '0%, 100%': {
+                                transform: 'translateX(0)'
+                            },
+                            '50%': {
+                                transform: 'translateX(8px)'
+                            }
+                        }
+                    }}
+                >
+                    🚒
+                </Box>
             </Typography>
 
             {error && (
-                <Alert severity="error" sx={{ mb: 1, py: 0.5, fontSize: '0.75rem' }}>
+                <Alert
+                    severity="error"
+                    sx={{
+                        mb: 2,
+                        fontSize: '0.9rem',
+                        borderRadius: '10px',
+                        animation: 'shake 0.5s ease',
+                        '@keyframes shake': {
+                            '0%, 100%': { transform: 'translateX(0)' },
+                            '10%, 30%, 50%, 70%, 90%': { transform: 'translateX(-5px)' },
+                            '20%, 40%, 60%, 80%': { transform: 'translateX(5px)' }
+                        }
+                    }}
+                    role="alert"
+                    aria-live="assertive"
+                >
                     {error}
                 </Alert>
             )}
 
-            <Box component="form" onSubmit={handleLogin}>
+            <Box component="form" onSubmit={handleLogin} noValidate>
                 <TextField
                     margin="none"
                     required
@@ -439,55 +610,223 @@ const LoginForm: React.FC = () => {
                     autoComplete="email"
                     autoFocus
                     value={loginData.email}
-                    onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
+                    onChange={handleEmailChange}
+                    error={!!emailError}
+                    helperText={emailError}
+                    disabled={isLoading}
                     InputProps={{
                         startAdornment: (
                             <InputAdornment position="start">
-                                <EmailIcon color="primary" sx={{ fontSize: 20 }} />
+                                <EmailIcon sx={{ fontSize: 22, color: emailError ? '#ef4444' : '#2563eb' }} />
                             </InputAdornment>
                         ),
+                        endAdornment: loginData.email && validateEmail(loginData.email) && !emailError ? (
+                            <InputAdornment position="end">
+                                <CheckCircleIcon sx={{ fontSize: 20, color: '#10b981' }} />
+                            </InputAdornment>
+                        ) : null
                     }}
-                    disabled={isLoading}
                     sx={{
-                        mb: 1.5,
-                        '& .MuiInputBase-root': { fontSize: '1rem', py: 1 },
-                        '& .MuiInputLabel-root': { fontSize: '1rem' }
+                        mb: emailError ? 1 : 2.5,
+                        '& .MuiInputBase-root': {
+                            background: '#f8f9fa',
+                            fontSize: '1rem',
+                            borderRadius: '12px',
+                            transition: 'all 0.3s ease',
+                            '&:hover': {
+                                background: '#ffffff',
+                                boxShadow: '0 2px 8px rgba(37, 99, 235, 0.1)'
+                            },
+                            '&.Mui-focused': {
+                                background: '#ffffff',
+                                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.15)'
+                            }
+                        },
+                        '& .MuiInputLabel-root': {
+                            fontSize: '0.95rem',
+                            fontWeight: 500,
+                            color: '#4a5568'
+                        },
+                        '& .MuiOutlinedInput-root': {
+                            '& fieldset': {
+                                borderColor: emailError ? '#ef4444' : '#e2e8f0',
+                                borderWidth: '2px'
+                            },
+                            '&:hover fieldset': {
+                                borderColor: emailError ? '#ef4444' : '#2563eb'
+                            },
+                            '&.Mui-focused fieldset': {
+                                borderColor: emailError ? '#ef4444' : '#2563eb',
+                                borderWidth: '2px'
+                            }
+                        },
+                        '& .MuiFormHelperText-root': {
+                            marginLeft: '4px',
+                            fontSize: '0.85rem'
+                        }
                     }}
+                    aria-label="Campo de email"
+                    aria-describedby={emailError ? 'email-error' : undefined}
+                    aria-invalid={!!emailError}
                 />
                 <TextField
                     margin="normal"
                     required
                     fullWidth
                     label={String(t('login_password'))}
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
                     value={loginData.password}
-                    onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
+                    onChange={handlePasswordChange}
+                    error={!!passwordError}
+                    helperText={passwordError}
+                    disabled={isLoading}
                     InputProps={{
                         startAdornment: (
                             <InputAdornment position="start">
-                                <LockIcon color="primary" sx={{ fontSize: 20 }} />
+                                <LockIcon sx={{ fontSize: 22, color: passwordError ? '#ef4444' : '#2563eb' }} />
                             </InputAdornment>
                         ),
+                        endAdornment: (
+                            <InputAdornment position="end">
+                                <IconButton
+                                    aria-label="toggle password visibility"
+                                    onClick={() => setShowPassword(!showPassword)}
+                                    edge="end"
+                                    sx={{ color: '#4a5568' }}
+                                >
+                                    {showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                                </IconButton>
+                            </InputAdornment>
+                        )
                     }}
-                    disabled={isLoading}
                     sx={{
-                        mb: 2,
-                        '& .MuiInputBase-root': { fontSize: '1rem', py: 1 },
-                        '& .MuiInputLabel-root': { fontSize: '1rem' }
+                        mb: passwordError ? 1 : 2,
+                        '& .MuiInputBase-root': {
+                            background: '#f8f9fa',
+                            fontSize: '1rem',
+                            borderRadius: '12px',
+                            transition: 'all 0.3s ease',
+                            '&:hover': {
+                                background: '#ffffff',
+                                boxShadow: '0 2px 8px rgba(37, 99, 235, 0.1)'
+                            },
+                            '&.Mui-focused': {
+                                background: '#ffffff',
+                                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.15)'
+                            }
+                        },
+                        '& .MuiInputLabel-root': {
+                            fontSize: '0.95rem',
+                            fontWeight: 500,
+                            color: '#4a5568'
+                        },
+                        '& .MuiOutlinedInput-root': {
+                            '& fieldset': {
+                                borderColor: passwordError ? '#ef4444' : '#e2e8f0',
+                                borderWidth: '2px'
+                            },
+                            '&:hover fieldset': {
+                                borderColor: passwordError ? '#ef4444' : '#2563eb'
+                            },
+                            '&.Mui-focused fieldset': {
+                                borderColor: passwordError ? '#ef4444' : '#2563eb',
+                                borderWidth: '2px'
+                            }
+                        },
+                        '& .MuiFormHelperText-root': {
+                            marginLeft: '4px',
+                            fontSize: '0.85rem'
+                        }
                     }}
+                    aria-label="Campo de contraseña"
+                    aria-describedby={passwordError ? 'password-error' : undefined}
+                    aria-invalid={!!passwordError}
                 />
-                <Button
-                    type="submit"
-                    fullWidth
-                    variant="contained"
-                    disabled={isLoading}
-                    sx={{ py: 1.5, fontSize: '1rem', fontWeight: 600, mt: 1 }}
-                >
-                    {isLoading ? <CircularProgress size={24} /> : String(t('login_button'))}
-                </Button>
+
+                <Grid container spacing={2} sx={{ mt: 2, mb: 0, alignItems: 'center' }}>
+                    <Grid item xs>
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={rememberMe}
+                                    onChange={(e) => setRememberMe(e.target.checked)}
+                                    sx={{
+                                        color: '#2563eb',
+                                        '&.Mui-checked': {
+                                            color: '#2563eb'
+                                        }
+                                    }}
+                                />
+                            }
+                            label={
+                                <Typography sx={{ fontSize: '0.9rem', color: '#4a5568', whiteSpace: 'nowrap' }}>
+                                    Recordar
+                                </Typography>
+                            }
+                            sx={{ m: 0 }}
+                        />
+                    </Grid>
+                    <Grid item xs="auto">
+                        <Button
+                            type="submit"
+                            variant="contained"
+                            disabled={isLoading || !!emailError || !!passwordError}
+                            sx={{
+                                py: 1.75,
+                                px: 4,
+                                fontSize: '1.05rem',
+                                fontWeight: 700,
+                                borderRadius: '12px',
+                                background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important',
+                                color: 'white !important',
+                                textTransform: 'none',
+                                letterSpacing: '0.5px',
+                                boxShadow: '0 6px 20px rgba(37, 99, 235, 0.3), 0 2px 6px rgba(0, 0, 0, 0.1)',
+                                transition: 'all 0.3s ease',
+                                position: 'relative',
+                                overflow: 'hidden',
+                                minWidth: '140px',
+                                '&::before': {
+                                    content: '""',
+                                    position: 'absolute',
+                                    top: 0,
+                                    left: '-100%',
+                                    width: '100%',
+                                    height: '100%',
+                                    background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent)',
+                                    transition: 'left 0.5s ease'
+                                },
+                                '&:hover': {
+                                    background: 'linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%) !important',
+                                    transform: 'translateY(-2px)',
+                                    boxShadow: '0 8px 25px rgba(37, 99, 235, 0.4), 0 4px 8px rgba(0, 0, 0, 0.12)',
+                                    '&::before': {
+                                        left: '100%'
+                                    }
+                                },
+                                '&:active': {
+                                    transform: 'translateY(0)'
+                                },
+                                '&.Mui-disabled': {
+                                    background: '#e2e8f0 !important',
+                                    color: '#94a3b8 !important',
+                                    boxShadow: 'none',
+                                    cursor: 'not-allowed'
+                                }
+                            }}
+                            aria-label="Iniciar sesión"
+                        >
+                            {isLoading ? (
+                                <CircularProgress size={24} sx={{ color: 'white' }} />
+                            ) : (
+                                String(t('login_button'))
+                            )}
+                        </Button>
+                    </Grid>
+                </Grid>
             </Box>
-        </Paper>
+        </Box>
     );
 };
 

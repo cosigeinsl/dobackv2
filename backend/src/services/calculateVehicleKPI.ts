@@ -34,10 +34,11 @@ export class KPIService {
             }
 
             // 3. Obtener datos de la sesión
-            const sessionData = await this.getSessionData(sessions.map(s => s.id));
+            const sessionIds = sessions.map(s => s.id);
+            const sessionData = await this.getSessionData(sessionIds);
 
-            // 4. Calcular KPIs
-            const kpiResult = await this.calculateKPIs(sessionData, zones);
+            // 4. Calcular KPIs desde segmentos operacionales
+            const kpiResult = await this.calculateKPIs(sessionData, zones, sessionIds);
 
             // 5. Guardar resultado
             await this.saveVehicleKPI(vehicleId, date, kpiResult);
@@ -110,26 +111,74 @@ export class KPIService {
     }
 
     /**
-     * Calcula los KPIs basándose en los datos de la sesión
+     * Calcula los KPIs basándose en segmentos operacionales (CORREGIDO)
+     * ✅ Ahora usa operational_state_segments en lugar de calcular desde GPS
      */
-    private async calculateKPIs(sessionData: any, zones: any[]): Promise<KPICalculationResult> {
-        const { gpsPoints, rotativoEvents, stabilityEvents } = sessionData;
+    private async calculateKPIs(sessionData: any, zones: any[], sessionIds: string[]): Promise<KPICalculationResult> {
+        const { stabilityEvents } = sessionData;
 
-        let tiempoEnParque = 0, tiempoEnTaller = 0, tiempoFueraParque = 0;
-        let clave2Minutes = 0, clave5Minutes = 0;
+        // ✅ CORREGIDO: Calcular desde segmentos operacionales
+        let tiempoEnParque = 0; // Clave 1
+        let tiempoEnTaller = 0; // Clave 0
+        let clave2Minutes = 0; // Clave 2
+        let clave5Minutes = 0; // Clave 5
+        let tiempoFueraParque = 0; // Clave 2 + Clave 5
 
-        // Calcular tiempos por ubicación
+        try {
+            // Obtener segmentos operacionales de las sesiones
+            const segments = await prisma.$queryRaw<Array<{
+                clave: number;
+                durationSeconds: number;
+            }>>`
+                SELECT clave, SUM("durationSeconds") as "durationSeconds"
+                FROM operational_state_segments
+                WHERE "sessionId"::text = ANY(${sessionIds}::text[])
+                GROUP BY clave
+            `;
+
+            // Calcular tiempos por clave
+            for (const segment of segments) {
+                const minutes = segment.durationSeconds / 60;
+                switch (segment.clave) {
+                    case 0:
+                        tiempoEnTaller += minutes;
+                        break;
+                    case 1:
+                        tiempoEnParque += minutes;
+                        break;
+                    case 2:
+                        clave2Minutes += minutes;
+                        tiempoFueraParque += minutes;
+                        break;
+                    case 5:
+                        clave5Minutes += minutes;
+                        tiempoFueraParque += minutes;
+                        break;
+                }
+            }
+
+            logger.info(`[KPI] Segmentos operacionales procesados:`, {
+                segmentos: segments.length,
+                tiempoEnParque: Math.round(tiempoEnParque),
+                tiempoEnTaller: Math.round(tiempoEnTaller),
+                clave2: Math.round(clave2Minutes),
+                clave5: Math.round(clave5Minutes)
+            });
+        } catch (error) {
+            logger.warn(`[KPI] Error obteniendo segmentos operacionales, usando cálculo fallback desde GPS:`, error);
+
+            // Fallback: calcular desde GPS si no hay segmentos (compatibilidad)
+            const { gpsPoints, rotativoEvents } = sessionData;
         if (gpsPoints.length > 1) {
             for (let i = 0; i < gpsPoints.length - 1; i++) {
                 const p1 = gpsPoints[i];
                 const p2 = gpsPoints[i + 1];
-                const intervalo = (p2.timestamp.getTime() - p1.timestamp.getTime()) / 60000; // minutos
+                    const intervalo = (p2.timestamp.getTime() - p1.timestamp.getTime()) / 60000;
 
                 const zona = this.getZoneForPoint(p1.latitude, p1.longitude, zones);
                 const rotativo = this.getRotativoState(p1.timestamp, rotativoEvents);
                 const fueraDelParque = !zona || (zona.type !== 'parque' && zona.type !== 'taller');
 
-                // Acumular tiempos por zona
                 if (zona?.type === 'taller') {
                     tiempoEnTaller += intervalo;
                 } else if (zona?.type === 'parque') {
@@ -138,11 +187,11 @@ export class KPIService {
                     tiempoFueraParque += intervalo;
                 }
 
-                // Calcular claves
                 if (rotativo === 'ON' && fueraDelParque) {
                     clave2Minutes += intervalo;
                 } else if (rotativo === 'OFF' && fueraDelParque) {
                     clave5Minutes += intervalo;
+                    }
                 }
             }
         }
@@ -159,7 +208,7 @@ export class KPIService {
             eventsModerate
         };
 
-        logger.info(`[KPI] Resultados calculados:`, result);
+        logger.info(`[KPI] Resultados calculados desde segmentos:`, result);
         return result;
     }
 
