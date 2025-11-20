@@ -710,7 +710,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
         // ✅ CORRECCIÓN CRÍTICA: Si no se encontraron sesiones pero hay sessionIds en el resumen, usar esos IDs directamente
         if (sessionsForDay.length === 0 && summary && summary.sessionIds && summary.sessionIds.length > 0) {
-            logger.warn('⚠️ No se encontraron sesiones en el array, pero hay sessionIds en el resumen. Usando sessionIds directamente', {
+            // ✅ Cambiado a debug para reducir ruido en consola - el fallback funciona correctamente
+            logger.debug('No se encontraron sesiones en el array, pero hay sessionIds en el resumen. Usando sessionIds directamente', {
                 selectedDay,
                 selectedVehicleId,
                 summarySessionIds: summary.sessionIds,
@@ -1466,7 +1467,10 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         {selectedVehicleId && selectedDay ? (
                             <div className="relative">
                                 {/* Mapa real con datos GPS */}
-                                <div className="h-[600px] rounded-xl border border-slate-300 overflow-hidden">
+                                <div 
+                                    className="h-[600px] rounded-xl border border-slate-300 overflow-hidden"
+                                    style={{ position: 'relative' }}
+                                >
                                     {loadingRoute ? (
                                         <div className="h-full flex items-center justify-center">
                                             <div className="flex items-center gap-2">
@@ -1586,10 +1590,37 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                         <Box
                                             key={session.sessionId}
                                             onClick={() => {
+                                                logger.info('Clic en sesión del ranking', {
+                                                    sessionId: session.sessionId,
+                                                    vehicleId: session.vehicleId,
+                                                    sessionDate: session.sessionDate,
+                                                    isDaily
+                                                });
+                                                
+                                                // Actualizar estados locales
                                                 setSelectedVehicleId(session.vehicleId);
                                                 if (isDaily) {
                                                     setSelectedDay(session.sessionDate);
                                                     setSelectedSessionId('');
+                                                    
+                                                    // ✅ CORRECCIÓN: Actualizar filtros globales para que se reflejen en GlobalFiltersBar
+                                                    updateFilters({
+                                                        vehicles: [session.vehicleId],
+                                                        dateRange: {
+                                                            start: session.sessionDate,
+                                                            end: session.sessionDate
+                                                        }
+                                                    });
+                                                    
+                                                    logger.info('Filtros globales actualizados', {
+                                                        vehicleId: session.vehicleId,
+                                                        date: session.sessionDate
+                                                    });
+                                                } else {
+                                                    // Si no es diario, también actualizar filtros
+                                                    updateFilters({
+                                                        vehicles: [session.vehicleId]
+                                                    });
                                                 }
                                             }}
                                             sx={{

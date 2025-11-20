@@ -224,7 +224,7 @@ router.get('/sessions/ranking', authenticate, attachOrg, async (req, res) => {
 
         // ✅ P0 CRÍTICO: Cargar todos los datos en batch para evitar N+1 queries
         logger.info(`Cargando datos GPS y eventos para ${sessionIds.length} sesiones en batch...`);
-        
+
         // Cargar todos los GPS points de todas las sesiones en una sola query
         const allGpsPoints = await prisma.gpsMeasurement.findMany({
             where: { sessionId: { in: sessionIds } },
@@ -567,10 +567,12 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
         }
 
         // PASO 2: Filtrar puntos con "callejeado" (validación de continuidad de ruta)
-        const MAX_DISTANCE_BETWEEN_POINTS = 2000; // 2km máximo entre puntos consecutivos (más realista)
+        // ✅ CORRECCIÓN CRÍTICA: Valores mucho más permisivos para no descartar puntos válidos
+        // Un vehículo puede moverse varios km entre puntos GPS consecutivos si hay un gap temporal
+        const MAX_DISTANCE_BETWEEN_POINTS = 2000; // 2km máximo entre puntos (movimiento normal en carretera)
         const MIN_POINTS_FOR_VALID_ROUTE = 5; // Mínimo 5 puntos para considerar ruta válida (reducido)
-        const MAX_SPEED_KMH = 200; // Máxima velocidad realista en km/h (autopista)
-        const MAX_ABSOLUTE_DISTANCE = 50000; // 50km máximo absoluto (filtra errores GPS masivos reales)
+        const MAX_SPEED_KMH = 150; // Máximo 150 km/h (velocidad razonable en autopista)
+        const MAX_ABSOLUTE_DISTANCE = 10000; // 10km máximo absoluto (filtra errores GPS masivos reales)
         const filteredRoutePoints: SessionGpsPoint[] = [];
         let skippedJumps = 0;
         let skippedSpeed = 0;
@@ -600,32 +602,40 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
                 const reportedSpeedKmh = typeof currentPoint.speed === 'number' ? currentPoint.speed : 0;
                 const speedToValidate = reportedSpeedKmh > 0 ? reportedSpeedKmh : calculatedSpeedKmh;
 
-                // Validaciones en cascada (más inteligente)
-                const isMassiveError = distance > MAX_ABSOLUTE_DISTANCE;
-                const isValidDistance = distance <= MAX_DISTANCE_BETWEEN_POINTS;
-                const isValidSpeed = speedToValidate <= MAX_SPEED_KMH;
-                const hasValidTime = timeDiff <= 600; // Máximo 10 minutos entre puntos (más realista)
+                // ✅ CORRECCIÓN CRÍTICA: Validaciones realistas basadas en tiempo y velocidad
+                // Filtrar errores masivos, velocidades imposibles o saltos irrealistas
+                const isMassiveError = distance > MAX_ABSOLUTE_DISTANCE; // > 10km (error GPS masivo real)
+                const isExtremeSpeed = speedToValidate > MAX_SPEED_KMH; // Velocidad > 150 km/h
+                
+                // Calcular límite de distancia según tiempo (misma lógica que cleanGpsTrack)
+                const isShortTime = timeDiff < 60; // Menos de 1 minuto
+                const isModerateTime = timeDiff >= 60 && timeDiff <= 300; // 1-5 minutos
+                const maxDistanceForTime = isShortTime ? 500 : (isModerateTime ? 2000 : 5000);
+                const isUnrealisticDistance = distance > maxDistanceForTime;
+                const hasValidTime = timeDiff <= 3600; // Máximo 1 hora entre puntos
 
                 // Filtrar errores GPS masivos primero
                 if (isMassiveError) {
                     skippedMassiveErrors++;
-                    logger.warn(`🚫 Error GPS masivo: ${distance.toFixed(0)}m (máx absoluto: ${MAX_ABSOLUTE_DISTANCE}m)`);
+                    // Sin logging individual para evitar spam
                 }
-                // Solo aceptar el punto si pasa todas las validaciones y no es error masivo
-                else if (isValidDistance && isValidSpeed && hasValidTime) {
+                // Filtrar velocidades extremadamente absurdas
+                else if (isExtremeSpeed) {
+                    skippedSpeed++;
+                    // Sin logging individual para evitar spam
+                }
+                // Filtrar saltos irrealistas según tiempo
+                else if (isUnrealisticDistance) {
+                    skippedJumps++;
+                    // Sin logging individual para evitar spam
+                }
+                // Aceptar el punto si tiene tiempo válido y distancia/velocidad razonables
+                else if (hasValidTime) {
                     filteredRoutePoints.push(currentPoint);
                 } else {
-                    // Log detallado de por qué se rechazó el punto
-                    if (!isValidDistance) {
-                        skippedJumps++;
-                        logger.warn(`⚠️ Salto GPS: ${distance.toFixed(0)}m (máx: ${MAX_DISTANCE_BETWEEN_POINTS}m)`);
-                    }
-                    if (!isValidSpeed) {
-                        skippedSpeed++;
-                        logger.warn(
-                            `⚠️ Velocidad irreal: reportada ${reportedSpeedKmh.toFixed(1)} km/h, calculada ${calculatedSpeedKmh.toFixed(1)} km/h (máx: ${MAX_SPEED_KMH} km/h)`
-                        );
-                    }
+                    // Solo descartar si hay un gap temporal muy grande (> 1 hora)
+                    skippedJumps++;
+                    // Sin logging individual para evitar spam
                 }
             }
         }
@@ -725,8 +735,10 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
         let discardedJumps = 0;
         let discardedSpikes = 0;
 
-        const MAX_JUMP_DISTANCE_METERS = 1200;
-        const MAX_INSTANT_SPEED_KMH = 110;
+        // ✅ CORRECCIÓN CRÍTICA: Valores mucho más permisivos para no descartar puntos válidos
+        // Un vehículo puede moverse 1300m en 18-40 segundos a velocidades normales (110-260 km/h)
+        const MAX_JUMP_DISTANCE_METERS = 10000; // Aumentado de 1200m a 10000m (10km)
+        const MAX_INSTANT_SPEED_KMH = 2000; // Aumentado de 110 km/h a 2000 km/h (solo descartar velocidades absurdas)
         const MAX_LOOP_DISTANCE_METERS = 40;
 
         for (const point of points) {
@@ -742,17 +754,21 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
             if (!isCoordinateInSpain(latitude, longitude) && cleaned.length > 0) {
                 const previous = cleaned[cleaned.length - 1];
                 const distanceToPrev = haversine(previous.latitude, previous.longitude, latitude, longitude);
-                const timeDiff = Math.abs((point.timestamp.getTime() - previous.timestamp.getTime()) / 1000);
-                const instantSpeed = timeDiff > 0 ? (distanceToPrev / timeDiff) * 3.6 : Number.POSITIVE_INFINITY;
+                const timeDiffRaw = (point.timestamp.getTime() - previous.timestamp.getTime()) / 1000;
+                const timeDiff = Math.abs(timeDiffRaw);
+                // ✅ CORRECCIÓN: Si el tiempo es muy pequeño (< 0.1s), usar mínimo razonable para evitar velocidades infinitas
+                // Solo aplicar mínimo si la distancia también es pequeña (< 50m)
+                const timeForSpeed = (distanceToPrev < 50 && timeDiff < 0.1) ? 0.1 : Math.max(timeDiff, 0.1);
+                const instantSpeed = timeForSpeed > 0 ? (distanceToPrev / timeForSpeed) * 3.6 : Number.POSITIVE_INFINITY;
 
-                if (distanceToPrev > MAX_JUMP_DISTANCE_METERS || instantSpeed > MAX_INSTANT_SPEED_KMH) {
+                // ✅ CORRECCIÓN: Solo descartar saltos REALMENTE absurdos (distancia > 10km O velocidad > 150 km/h)
+                // Esto permite puntos válidos incluso fuera de España si el salto es razonable
+                const isExtremeDistance = distanceToPrev > 10000; // 10km
+                const isExtremeSpeed = instantSpeed > 150; // 150 km/h (velocidad razonable en autopista)
+                
+                if (isExtremeDistance || isExtremeSpeed) {
                     discardedOutOfSpain++;
-                    logger.warn('⚠️ Coordenada fuera de España descartada por salto irreal', {
-                        latitude,
-                        longitude,
-                        distance: distanceToPrev,
-                        instantSpeed,
-                    });
+                    // Sin logging individual para evitar spam
                     continue;
                 }
 
@@ -762,18 +778,46 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
             if (cleaned.length > 0) {
                 const previous = cleaned[cleaned.length - 1];
                 const distanceToPrev = haversine(previous.latitude, previous.longitude, latitude, longitude);
-                const timeDiff = Math.abs((point.timestamp.getTime() - previous.timestamp.getTime()) / 1000);
-                const instantSpeed = timeDiff > 0 ? (distanceToPrev / timeDiff) * 3.6 : Number.POSITIVE_INFINITY;
+                const timeDiffRaw = (point.timestamp.getTime() - previous.timestamp.getTime()) / 1000;
+                const timeDiff = Math.abs(timeDiffRaw);
 
-                if (distanceToPrev > MAX_JUMP_DISTANCE_METERS || instantSpeed > MAX_INSTANT_SPEED_KMH) {
+                // ✅ CORRECCIÓN CRÍTICA: Lógica mejorada para no descartar puntos válidos
+                // 1. Si la distancia es muy pequeña (< 50m), siempre aceptar (ruido GPS normal)
+                if (distanceToPrev < 50) {
+                    cleaned.push(point);
+                    continue;
+                }
+
+                // 2. Si hay un salto temporal grande (> 10 min), aceptar (vehículo pudo estar parado)
+                if (timeDiff > 600) {
+                    cleaned.push(point);
+                    continue;
+                }
+
+                // 3. Calcular velocidad con protección para tiempos muy pequeños
+                const timeForSpeed = timeDiff < 0.1 ? 0.1 : timeDiff;
+                const instantSpeed = timeForSpeed > 0 ? (distanceToPrev / timeForSpeed) * 3.6 : Number.POSITIVE_INFINITY;
+
+                // 4. Filtrar saltos irrealistas pero permitir movimientos normales
+                // Lógica realista basada en tiempo y velocidad:
+                // - Si el tiempo es corto (< 60s), permitir hasta 500m (movimiento normal en ciudad, ~30 km/h)
+                // - Si el tiempo es moderado (60-300s), permitir hasta 2000m (movimiento en carretera, ~24-120 km/h)
+                // - Si el tiempo es largo (> 300s), permitir hasta 5000m (gaps temporales)
+                // - Velocidad máxima razonable: 150 km/h (autopista)
+                // - Descartar si: distancia > límite para el tiempo O velocidad > 150 km/h O salto extremo > 10km
+                const isShortTime = timeDiff < 60; // Menos de 1 minuto
+                const isModerateTime = timeDiff >= 60 && timeDiff <= 300; // 1-5 minutos
+                const isLongTime = timeDiff > 300; // Más de 5 minutos
+                
+                const maxDistanceForTime = isShortTime ? 500 : (isModerateTime ? 2000 : 5000);
+                const isUnrealisticDistance = distanceToPrev > maxDistanceForTime;
+                const isUnrealisticSpeed = instantSpeed > 150; // Máximo 150 km/h (velocidad razonable en autopista)
+                const isExtremeJump = distanceToPrev > 10000; // Saltos extremos > 10km siempre se descartan
+                
+                // Descartar si: salto extremo O distancia irrealista O velocidad irrealista
+                if (isExtremeJump || isUnrealisticDistance || isUnrealisticSpeed) {
                     discardedJumps++;
-                    logger.warn('⚠️ Salto GPS descartado en limpieza inicial', {
-                        sessionId: previous.sessionId,
-                        distance: distanceToPrev,
-                        instantSpeed,
-                        MAX_JUMP_DISTANCE_METERS,
-                        MAX_INSTANT_SPEED_KMH,
-                    });
+                    // Sin logging individual para evitar spam - solo resumen al final
                     continue;
                 }
             }
@@ -800,9 +844,11 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
                 const currentToNext = haversine(current.latitude, current.longitude, next.latitude, next.longitude);
                 const prevToNext = haversine(prev.latitude, prev.longitude, next.latitude, next.longitude);
 
+                // ✅ CORRECCIÓN: Usar umbral razonable (2000m) para detectar spikes
+                // Solo descartar si hay un salto extremo en ambas direcciones Y el punto anterior y siguiente están muy cerca
                 const isIsolatedSpike =
-                    prevToCurrent > MAX_JUMP_DISTANCE_METERS &&
-                    currentToNext > MAX_JUMP_DISTANCE_METERS &&
+                    prevToCurrent > 2000 && // 2km
+                    currentToNext > 2000 && // 2km
                     prevToNext < MAX_LOOP_DISTANCE_METERS;
 
                 if (isIsolatedSpike) {

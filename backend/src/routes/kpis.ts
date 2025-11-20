@@ -291,7 +291,7 @@ async function calculateDailySummariesForKPIs(params: {
     sessionIds: string[];
 }): Promise<Array<{ totalDistanceKm: number; totalDurationSeconds: number }>> {
     const { organizationId, vehicleIds, dateFrom, dateToExclusive, sessionIds } = params;
-    
+
     if (sessionIds.length === 0) {
         return [];
     }
@@ -312,8 +312,7 @@ async function calculateDailySummariesForKPIs(params: {
             id: true,
             vehicleId: true,
             startTime: true,
-            endTime: true,
-            matchedDistance: true
+            endTime: true
         },
         orderBy: {
             startTime: 'asc'
@@ -328,27 +327,27 @@ async function calculateDailySummariesForKPIs(params: {
     const sessionsWithMetrics = await Promise.all(sessions.map(async (session) => {
         let sessionDistanceKm = 0;
         let drivingSeconds = 0; // ✅ CRÍTICO: Tiempo de conducción real desde GPS
-        
+
         // ✅ CRÍTICO: Siempre calcular drivingSeconds desde GPS (tiempo real de conducción)
-        // Incluso si usamos matchedDistance para la distancia, necesitamos GPS para el tiempo
+        // ✅ La distancia también se calcula desde GPS con smoothing (no se usa matchedDistance)
         const gpsPoints = await withPrismaReconnect(() => prisma.gpsMeasurement.findMany({
-                where: { sessionId: session.id },
-                orderBy: { timestamp: 'asc' },
-                select: {
-                    latitude: true,
-                    longitude: true,
-                    timestamp: true,
-                    speed: true,
-                    satellites: true,
-                    sessionId: true
-                },
-                take: 10000 // Limitar para rendimiento
-            }));
+            where: { sessionId: session.id },
+            orderBy: { timestamp: 'asc' },
+            select: {
+                latitude: true,
+                longitude: true,
+                timestamp: true,
+                speed: true,
+                satellites: true,
+                sessionId: true
+            },
+            take: 10000 // Limitar para rendimiento
+        }));
 
         // ✅ MEJORA: Eliminar matchedDistance, usar siempre cálculo desde GPS con smoothing
         if (gpsPoints.length > 1) {
             const { calculateDistanceFromGPS } = await import('../utils/distanceCalculator');
-            
+
             // ✅ AJUSTE: Alpha 0.6 para reducir menos (alpha 0.3 era demasiado agresivo, -46%)
             const distanceResult = calculateDistanceFromGPS(gpsPoints, {
                 enableSmoothing: true,
@@ -370,9 +369,9 @@ async function calculateDailySummariesForKPIs(params: {
                 }
 
                 // Aplicar mismos filtros que distancia
-                const coordsValid = point.latitude >= 40.15 && point.latitude <= 40.80 && 
-                                   point.longitude >= -4.10 && point.longitude <= -3.30 &&
-                                   point.latitude !== 0 && point.longitude !== 0;
+                const coordsValid = point.latitude >= 40.15 && point.latitude <= 40.80 &&
+                    point.longitude >= -4.10 && point.longitude <= -3.30 &&
+                    point.latitude !== 0 && point.longitude !== 0;
                 const satellitesCount = typeof point.satellites === 'number' ? point.satellites : null;
                 const satellitesValid = satellitesCount === null || satellitesCount >= 4;
                 const speedValid = !point.speed || point.speed <= MAX_REASONABLE_SPEED_KMH;
@@ -399,7 +398,7 @@ async function calculateDailySummariesForKPIs(params: {
                             const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
                             return R * c;
                         };
-                        
+
                         const segmentKm = haversineKm(
                             previousPoint.latitude, previousPoint.longitude,
                             point.latitude, point.longitude
@@ -433,9 +432,9 @@ async function calculateDailySummariesForKPIs(params: {
         }
 
         // ✅ CRÍTICO: Usar tiempo de conducción real desde GPS, NO duración total de sesión
-        const finalDrivingSeconds = drivingSeconds > 0 
-            ? drivingSeconds 
-            : (session.endTime 
+        const finalDrivingSeconds = drivingSeconds > 0
+            ? drivingSeconds
+            : (session.endTime
                 ? Math.floor((session.endTime.getTime() - session.startTime.getTime()) / 1000)
                 : 0);
 
@@ -450,7 +449,7 @@ async function calculateDailySummariesForKPIs(params: {
 
     // Agrupar por día y sumar
     const dailyMap = new Map<string, { totalDistanceKm: number; totalDurationSeconds: number }>();
-    
+
     for (const sessionData of sessionsWithMetrics) {
         if (!dailyMap.has(sessionData.dateKey)) {
             dailyMap.set(sessionData.dateKey, {
@@ -458,7 +457,7 @@ async function calculateDailySummariesForKPIs(params: {
                 totalDurationSeconds: 0
             });
         }
-        
+
         const daily = dailyMap.get(sessionData.dateKey)!;
         daily.totalDistanceKm += sessionData.distanceKm;
         daily.totalDurationSeconds += sessionData.durationSeconds;
@@ -835,7 +834,7 @@ router.get('/summary',
                     }
 
                     timeOutside = durations[2] + durations[3] + durations[5];
-                    
+
                     // ✅ MEJORA: Contar salidas de emergencia por transición (clave ≠2 → 2)
                     // En lugar de solo contar segmentos con clave 2
                     try {
@@ -879,7 +878,7 @@ router.get('/summary',
                         emergencyDepartures = counts[2];
                         logger.warn('⚠️ Error calculando salidas por transición, usando counts[2]', { error: transitionError?.message });
                     }
-                    
+
                     // ✅ CORRECCIÓN CRÍTICA: Calcular tiempo rotativo desde muestras reales SOLO durante tiempo fuera de parque
                     // Los segmentos pueden tener rotativo OFF en Clave 3, así que usamos las muestras reales
                     // IMPORTANTE: Solo contar muestras rotativo durante tiempo fuera de parque (claves 2, 3, 5)
@@ -896,23 +895,23 @@ router.get('/summary',
                                 endTime: true
                             }
                         }));
-                        
+
                         // Obtener todas las muestras rotativo
                         const rotativoData = await withPrismaReconnect(() => prisma.rotativoMeasurement.findMany({
                             where: { sessionId: { in: sessionIds } },
                             orderBy: { timestamp: 'asc' }
                         }));
-                        
+
                         // Filtrar muestras rotativo que están dentro de segmentos fuera de parque
                         let muestrasONFueraParque = 0;
                         const ROTATIVO_SAMPLE_INTERVAL = 15; // segundos por muestra
-                        
+
                         for (const muestra of rotativoData) {
                             // Solo contar si está ON
                             if (muestra.state !== '1' && muestra.state !== '2') {
                                 continue;
                             }
-                            
+
                             // Verificar si la muestra está dentro de algún segmento fuera de parque
                             const estaFueraParque = segmentosFueraParque.some(seg => {
                                 if (seg.sessionId !== muestra.sessionId) {
@@ -923,15 +922,15 @@ router.get('/summary',
                                 const segEnd = seg.endTime ? seg.endTime.getTime() : segStart;
                                 return muestraTime >= segStart && muestraTime <= segEnd;
                             });
-                            
+
                             if (estaFueraParque) {
                                 muestrasONFueraParque++;
                             }
                         }
-                        
+
                         // Calcular tiempo rotativo desde muestras reales (solo fuera de parque)
                         rotativoSeconds = muestrasONFueraParque * ROTATIVO_SAMPLE_INTERVAL;
-                        
+
                         logger.info('✅ Tiempo rotativo calculado desde muestras reales (solo fuera de parque)', {
                             muestrasONFueraParque,
                             rotativoSeconds,
@@ -1000,7 +999,7 @@ router.get('/summary',
                     // ✅ CORRECCIÓN CRÍTICA: NO usar drivingSeconds desde GPS (solo movimiento)
                     // Usaremos timeOutside (tiempo fuera de parque) como tiempo de operación
                     let drivingSeconds = 0;
-                    
+
                     try {
                         // Obtener resúmenes diarios usando la misma lógica que getDailySummary
                         const dailySummaries = await calculateDailySummariesForKPIs({
@@ -1010,19 +1009,19 @@ router.get('/summary',
                             dateToExclusive,
                             sessionIds
                         });
-                        
+
                         // Agregar distancias de todos los días (la distancia desde GPS está correcta)
                         kmTotal = dailySummaries.reduce((sum, d) => sum + (d.totalDistanceKm || 0), 0);
                         // ⚠️ NO usar totalDurationSeconds aquí - es solo tiempo en movimiento
                         // Usaremos timeOutside (claves 2+3+5) como tiempo de operación
-                        
+
                         logger.info('✅ Distancia desde daily-summary validado', {
                             kmTotal: Math.round(kmTotal * 10) / 10,
                             daysCount: dailySummaries.length
                         });
                     } catch (dailySummaryError: any) {
-                        logger.warn('⚠️ Error obteniendo daily-summary, usando fallback GPS', { 
-                            error: dailySummaryError?.message 
+                        logger.warn('⚠️ Error obteniendo daily-summary, usando fallback GPS', {
+                            error: dailySummaryError?.message
                         });
                         // Fallback: calcular desde GPS (misma lógica que antes)
                         kmTotal = 0;
@@ -1034,7 +1033,7 @@ router.get('/summary',
                     // Esto incluye: conducción, emergencia parado, regreso
                     // timeOutside ya está calculado arriba: durations[2] + durations[3] + durations[5]
                     drivingSeconds = timeOutside;
-                    
+
                     logger.info('✅ Tiempo de operación (fuera de parque) usado para KPIs', {
                         drivingSeconds,
                         timeOutside,
@@ -1047,142 +1046,142 @@ router.get('/summary',
 
                     // ✅ MEJORA: Eliminar matchedDistance completamente, usar siempre cálculo desde GPS con smoothing
                     if (kmTotal <= 0 || drivingSeconds <= 0) {
-                                try {
-                                    const gpsWhere: any = {
-                                        sessionId: { in: sessionIds },
-                                        Session: { organizationId }
-                                    };
+                        try {
+                            const gpsWhere: any = {
+                                sessionId: { in: sessionIds },
+                                Session: { organizationId }
+                            };
 
-                                    if (dateFrom && dateToExclusive) {
-                                        gpsWhere.timestamp = {
-                                            gte: dateFrom,
-                                            lt: dateToExclusive
-                                        };
+                            if (dateFrom && dateToExclusive) {
+                                gpsWhere.timestamp = {
+                                    gte: dateFrom,
+                                    lt: dateToExclusive
+                                };
+                            }
+
+                            const gpsPoints = await withPrismaReconnect(() => prisma.gpsMeasurement.findMany({
+                                where: gpsWhere,
+                                select: {
+                                    sessionId: true,
+                                    timestamp: true,
+                                    latitude: true,
+                                    longitude: true,
+                                    speed: true,
+                                    satellites: true
+                                },
+                                orderBy: [
+                                    { sessionId: 'asc' },
+                                    { timestamp: 'asc' }
+                                ]
+                            }));
+
+                            const MAX_POINTS_ALLOWED = 200_000;
+                            if (gpsPoints.length > MAX_POINTS_ALLOWED) {
+                                logger.warn('Cálculo GPS abortado: demasiados puntos a procesar', {
+                                    puntos: gpsPoints.length,
+                                    limite: MAX_POINTS_ALLOWED,
+                                    rango: { from, to }
+                                });
+                            } else {
+                                // ✅ MEJORA: Usar calculadora de distancia con smoothing
+                                const { calculateDistanceFromGPS } = await import('../utils/distanceCalculator');
+
+                                // ✅ AJUSTE: Alpha 0.6 para reducir menos (alpha 0.3 era demasiado agresivo, -46%)
+                                const distanceResult = calculateDistanceFromGPS(gpsPoints, {
+                                    enableSmoothing: true,
+                                    smoothingAlpha: 0.6
+                                });
+
+                                const fallbackKm = distanceResult.totalDistanceKm;
+
+                                // Calcular tiempo de conducción desde GPS (tiempo en movimiento)
+                                const MOVING_THRESHOLD_KMH = 2;
+                                const MAX_REASONABLE_SPEED_KMH = 160;
+                                const MAX_POINT_GAP_SECONDS = 90;
+
+                                let fallbackDrivingSeconds = 0;
+                                let previousPoint: typeof gpsPoints[number] | null = null;
+
+                                for (const point of gpsPoints) {
+                                    if (!point || typeof point.latitude !== 'number' || typeof point.longitude !== 'number') {
+                                        continue;
                                     }
 
-                                    const gpsPoints = await withPrismaReconnect(() => prisma.gpsMeasurement.findMany({
-                                        where: gpsWhere,
-                                        select: {
-                                            sessionId: true,
-                                            timestamp: true,
-                                            latitude: true,
-                                            longitude: true,
-                                            speed: true,
-                                            satellites: true
-                                        },
-                                        orderBy: [
-                                            { sessionId: 'asc' },
-                                            { timestamp: 'asc' }
-                                        ]
-                                    }));
+                                    // Aplicar mismos filtros que distancia
+                                    const coordsValid = point.latitude >= 40.15 && point.latitude <= 40.80 &&
+                                        point.longitude >= -4.10 && point.longitude <= -3.30 &&
+                                        point.latitude !== 0 && point.longitude !== 0;
+                                    const satellitesCount = typeof point.satellites === 'number' ? point.satellites : null;
+                                    const satellitesValid = satellitesCount === null || satellitesCount >= 4;
+                                    const speedValid = !point.speed || point.speed <= MAX_REASONABLE_SPEED_KMH;
 
-                                    const MAX_POINTS_ALLOWED = 200_000;
-                                    if (gpsPoints.length > MAX_POINTS_ALLOWED) {
-                                        logger.warn('Cálculo GPS abortado: demasiados puntos a procesar', {
-                                            puntos: gpsPoints.length,
-                                            limite: MAX_POINTS_ALLOWED,
-                                            rango: { from, to }
-                                        });
-                                    } else {
-                                        // ✅ MEJORA: Usar calculadora de distancia con smoothing
-                                        const { calculateDistanceFromGPS } = await import('../utils/distanceCalculator');
-                                        
-                                        // ✅ AJUSTE: Alpha 0.6 para reducir menos (alpha 0.3 era demasiado agresivo, -46%)
-                                        const distanceResult = calculateDistanceFromGPS(gpsPoints, {
-                                            enableSmoothing: true,
-                                            smoothingAlpha: 0.6
-                                        });
+                                    if (!coordsValid || !satellitesValid || !speedValid) {
+                                        continue;
+                                    }
 
-                                        const fallbackKm = distanceResult.totalDistanceKm;
-                                        
-                                        // Calcular tiempo de conducción desde GPS (tiempo en movimiento)
-                                        const MOVING_THRESHOLD_KMH = 2;
-                                        const MAX_REASONABLE_SPEED_KMH = 160;
-                                        const MAX_POINT_GAP_SECONDS = 90;
-                                        
-                                        let fallbackDrivingSeconds = 0;
-                                        let previousPoint: typeof gpsPoints[number] | null = null;
-                                        
-                                        for (const point of gpsPoints) {
-                                            if (!point || typeof point.latitude !== 'number' || typeof point.longitude !== 'number') {
-                                                continue;
-                                            }
-                                            
-                                            // Aplicar mismos filtros que distancia
-                                            const coordsValid = point.latitude >= 40.15 && point.latitude <= 40.80 && 
-                                                               point.longitude >= -4.10 && point.longitude <= -3.30 &&
-                                                               point.latitude !== 0 && point.longitude !== 0;
-                                            const satellitesCount = typeof point.satellites === 'number' ? point.satellites : null;
-                                            const satellitesValid = satellitesCount === null || satellitesCount >= 4;
-                                            const speedValid = !point.speed || point.speed <= MAX_REASONABLE_SPEED_KMH;
+                                    if (previousPoint && previousPoint.sessionId !== point.sessionId) {
+                                        previousPoint = point;
+                                        continue;
+                                    }
 
-                                            if (!coordsValid || !satellitesValid || !speedValid) {
-                                                continue;
-                                            }
+                                    if (previousPoint) {
+                                        const deltaSeconds = Math.min(
+                                            MAX_POINT_GAP_SECONDS,
+                                            Math.max(0, Math.floor((point.timestamp.getTime() - previousPoint.timestamp.getTime()) / 1000))
+                                        );
 
-                                            if (previousPoint && previousPoint.sessionId !== point.sessionId) {
-                                                previousPoint = point;
-                                                continue;
-                                            }
+                                        if (deltaSeconds > 0) {
+                                            const toRad = (deg: number) => (deg * Math.PI) / 180;
+                                            const haversineKm = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
+                                                const R = 6371;
+                                                const dLat = toRad(lat2 - lat1);
+                                                const dLon = toRad(lon2 - lon1);
+                                                const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                                                    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                                                    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+                                                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+                                                return R * c;
+                                            };
 
-                                            if (previousPoint) {
-                                                const deltaSeconds = Math.min(
-                                                    MAX_POINT_GAP_SECONDS,
-                                                    Math.max(0, Math.floor((point.timestamp.getTime() - previousPoint.timestamp.getTime()) / 1000))
-                                                );
+                                            const segmentKm = haversineKm(previousPoint.latitude, previousPoint.longitude, point.latitude, point.longitude);
 
-                                                if (deltaSeconds > 0) {
-                                                    const toRad = (deg: number) => (deg * Math.PI) / 180;
-                                                    const haversineKm = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
-                                                        const R = 6371;
-                                                        const dLat = toRad(lat2 - lat1);
-                                                        const dLon = toRad(lon2 - lon1);
-                                                        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                                                            Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-                                                            Math.sin(dLon / 2) * Math.sin(dLon / 2);
-                                                        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-                                                        return R * c;
-                                                    };
-                                                    
-                                                    const segmentKm = haversineKm(previousPoint.latitude, previousPoint.longitude, point.latitude, point.longitude);
-                                                    
-                                                    if (segmentKm <= 10) {
-                                                        const segmentSpeed = deltaSeconds > 0 ? (segmentKm / (deltaSeconds / 3600)) : 0;
-                                                        if (Number.isFinite(segmentSpeed) && segmentSpeed > 0) {
-                                                            const clampedSpeed = Math.min(MAX_REASONABLE_SPEED_KMH, Math.max(0, segmentSpeed));
-                                                            if (clampedSpeed >= MOVING_THRESHOLD_KMH) {
-                                                                fallbackDrivingSeconds += deltaSeconds;
-                                                            }
-                                                        }
+                                            if (segmentKm <= 10) {
+                                                const segmentSpeed = deltaSeconds > 0 ? (segmentKm / (deltaSeconds / 3600)) : 0;
+                                                if (Number.isFinite(segmentSpeed) && segmentSpeed > 0) {
+                                                    const clampedSpeed = Math.min(MAX_REASONABLE_SPEED_KMH, Math.max(0, segmentSpeed));
+                                                    if (clampedSpeed >= MOVING_THRESHOLD_KMH) {
+                                                        fallbackDrivingSeconds += deltaSeconds;
                                                     }
                                                 }
                                             }
-
-                                            previousPoint = point;
-                                        }
-
-                                        // ✅ MEJORA: Usar SIEMPRE cálculo desde GPS (eliminado matchedDistance)
-                                        kmTotal = fallbackKm;
-                                        logger.info('✅ Usando distancia calculada desde GPS con smoothing', {
-                                            kmTotal: Math.round(kmTotal * 10) / 10,
-                                            stats: distanceResult.stats
-                                        });
-
-                                        if (drivingSeconds <= 0 && fallbackDrivingSeconds > 0) {
-                                            drivingSeconds = fallbackDrivingSeconds;
-                                        }
-
-                                        if (fallbackKm > 0 || fallbackDrivingSeconds > 0) {
-                                            logger.info('Actividad calculada usando GPS con smoothing', {
-                                                kmTotalFinal: Math.round(kmTotal * 10) / 10,
-                                                drivingSecondsFinal: drivingSeconds
-                                            });
                                         }
                                     }
-                                } catch (gpsError: any) {
-                                    logger.warn('No se pudo calcular distancia desde GPS', { error: gpsError?.message });
+
+                                    previousPoint = point;
+                                }
+
+                                // ✅ MEJORA: Usar SIEMPRE cálculo desde GPS (eliminado matchedDistance)
+                                kmTotal = fallbackKm;
+                                logger.info('✅ Usando distancia calculada desde GPS con smoothing', {
+                                    kmTotal: Math.round(kmTotal * 10) / 10,
+                                    stats: distanceResult.stats
+                                });
+
+                                if (drivingSeconds <= 0 && fallbackDrivingSeconds > 0) {
+                                    drivingSeconds = fallbackDrivingSeconds;
+                                }
+
+                                if (fallbackKm > 0 || fallbackDrivingSeconds > 0) {
+                                    logger.info('Actividad calculada usando GPS con smoothing', {
+                                        kmTotalFinal: Math.round(kmTotal * 10) / 10,
+                                        drivingSecondsFinal: drivingSeconds
+                                    });
                                 }
                             }
+                        } catch (gpsError: any) {
+                            logger.warn('No se pudo calcular distancia desde GPS', { error: gpsError?.message });
+                        }
+                    }
 
                     // ✅ CORRECCIÓN CRÍTICA: Velocidad promedio sobre tiempo fuera de parque
                     // NO sobre tiempo de movimiento (que subestima el tiempo real)
@@ -2002,12 +2001,12 @@ function buildDailyTimelineForVehicle(params: {
                 inferred: true,
                 gap: fillDecision.isGap
             });
-        if (fillDecision.isGap) {
-            currentKey = null;
-            observedAt = null;
-        } else {
-            currentKey = fillDecision.key;
-        }
+            if (fillDecision.isGap) {
+                currentKey = null;
+                observedAt = null;
+            } else {
+                currentKey = fillDecision.key;
+            }
             cursor = start;
         }
 

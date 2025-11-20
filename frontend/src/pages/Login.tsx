@@ -60,7 +60,7 @@ export const Login: React.FC = () => {
             >
                 <CircularProgress size={60} sx={{ color: '#2563eb' }} />
                 <Typography variant="h6" sx={{ color: '#333' }}>
-                    Cargando traducciones...
+                    Cargando...
                 </Typography>
             </Box>
         );
@@ -429,7 +429,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ mounted }) => {
         setLoginData({ ...loginData, email: value });
 
         if (value && !validateEmail(value)) {
-            setEmailError('Por favor, ingresa un email válido');
+            setEmailError('Email inválido');
         } else {
             setEmailError(null);
         }
@@ -440,7 +440,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ mounted }) => {
         setLoginData({ ...loginData, password: value });
 
         if (value && value.length < 6) {
-            setPasswordError('La contraseña debe tener al menos 6 caracteres');
+            setPasswordError('Mínimo 6 caracteres');
         } else {
             setPasswordError(null);
         }
@@ -454,19 +454,19 @@ const LoginForm: React.FC<LoginFormProps> = ({ mounted }) => {
 
         // Validaciones
         if (!loginData.email) {
-            setEmailError('El email es requerido');
+            setEmailError('Email requerido');
             return;
         }
         if (!validateEmail(loginData.email)) {
-            setEmailError('Por favor, ingresa un email válido');
+            setEmailError('Email inválido');
             return;
         }
         if (!loginData.password) {
-            setPasswordError('La contraseña es requerida');
+            setPasswordError('Contraseña requerida');
             return;
         }
         if (loginData.password.length < 6) {
-            setPasswordError('La contraseña debe tener al menos 6 caracteres');
+            setPasswordError('Mínimo 6 caracteres');
             return;
         }
 
@@ -481,7 +481,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ mounted }) => {
             }
         } catch (err: any) {
             logger.error('Error en login:', err);
-            setError('Credenciales incorrectas. Por favor, verifica tu email y contraseña.');
+            setError('Credenciales incorrectas');
         }
     };
 
@@ -761,7 +761,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ mounted }) => {
                             }
                             label={
                                 <Typography sx={{ fontSize: '0.9rem', color: '#4a5568', whiteSpace: 'nowrap' }}>
-                                    Recordar sesión
+                                    Recordar
                                 </Typography>
                             }
                             sx={{ m: 0 }}

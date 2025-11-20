@@ -189,7 +189,7 @@ const UnifiedDashboard: React.FC = () => {
                                 }
                             }}
                         >
-                            <Tab label={isMobile ? "KPIs" : "KPIs Ejecutivos"} />
+                            <Tab label={isMobile ? "KPIs" : "Panel de Control"} />
                             <Tab label={isMobile ? "Estados" : "Estados & Tiempos"} />
                             <Tab label={isMobile ? "Puntos" : "Puntos Negros"} />
                             <Tab label="Velocidad" />
@@ -199,7 +199,7 @@ const UnifiedDashboard: React.FC = () => {
                         </Tabs>
                     )}
 
-                    {/* Panel 1: KPIs Ejecutivos (interfaz tipo Grafana) */}
+                    {/* Panel 1: Panel de Control (interfaz tipo Grafana) */}
                     <TabPanel value={activeTab} index={0}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando KPIs..." variant="skeleton" />}>
                             <KPIsTab />
