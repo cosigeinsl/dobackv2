@@ -122,3 +122,4 @@ Todas las páginas principales (KPIs, Puntos Negros, Velocidad, Sesiones) ahora 
 - ✅ Sin cambios estructurales
 - ✅ Consistencia en todos los elementos visuales
 
+

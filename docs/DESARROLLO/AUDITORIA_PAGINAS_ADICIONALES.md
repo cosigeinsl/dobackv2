@@ -177,3 +177,4 @@
 5. **Unificar estados de loading:** Usar componente custom o especificar tamaños
 6. **Unificar mensajes de error:** Estilo consistente
 
+

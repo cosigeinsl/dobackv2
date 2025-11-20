@@ -17,8 +17,6 @@ import {
     ZoomControl
 } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
-import { Box, Card, CardContent, Grid, Typography } from '@mui/material';
-import { useTheme } from '@mui/material/styles';
 import { HOTSPOT_ENDPOINTS, MAP_CONFIG } from '../../config/api';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
@@ -28,7 +26,6 @@ import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
 import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData } from '../../services/enhancedPDFExportService';
 import { logger } from '../../utils/logger';
-import { Bar } from 'react-chartjs-2';
 import ClusterPopup from '../ClusterPopup';
 import EventDetailsErrorBoundary from '../EventDetailsErrorBoundary';
 import EventDetailsModal from '../EventDetailsModal';
@@ -114,7 +111,6 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     const { exportEnhancedTabToPDF, isExporting, captureElementEnhanced } = usePDFExport();
     const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
     const { options: exportOptions } = usePDFExportOptions();
-    const theme = useTheme();
 
     const filtersState = useMemo<FiltersSnapshot>(() => ({
         severity: severityFilter,
@@ -532,33 +528,6 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
             // Capturar gráficas si se solicitan
             const charts: any[] = [];
-            if (exportOptions?.includeCharts && captureElementEnhanced) {
-                try {
-                    // Capturar gráfica de distribución por severidad
-                    const severityChartImage = await captureElementEnhanced('blackspots-severity-chart-canvas', 2);
-                    if (severityChartImage) {
-                        charts.push({
-                            type: 'bar',
-                            title: 'Distribución por Severidad',
-                            subtitle: 'Número de zonas críticas según severidad dominante',
-                            image: severityChartImage
-                        });
-                    }
-
-                    // Capturar gráfica de top 10 puntos negros
-                    const rankingChartImage = await captureElementEnhanced('blackspots-ranking-chart-canvas', 2);
-                    if (rankingChartImage) {
-                        charts.push({
-                            type: 'bar',
-                            title: 'Top 10 Puntos Negros',
-                            subtitle: 'Zonas con mayor frecuencia de eventos',
-                            image: rankingChartImage
-                        });
-                    }
-                } catch (error) {
-                    logger.warn('Error capturando gráficas para PDF de puntos negros', { error });
-                }
-            }
 
             // Capturar mapa si se solicita
             let mapImage: string | null = null;
@@ -819,105 +788,6 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         return allMarkers;
     }, [clusters, getSeverityColor, handleClusterClick, handleShowEventDetails, handleEventClick]);
 
-    // Datos para gráficas
-    const severityChartData = useMemo(() => ({
-        labels: ['Graves', 'Moderadas', 'Leves'],
-        datasets: [{
-            label: 'Número de Zonas',
-            data: [
-                stats.graveCount,
-                stats.moderadaCount,
-                stats.leveCount
-            ],
-            backgroundColor: [
-                `${theme.palette.error.main}CC`,
-                `${theme.palette.warning.main}CC`,
-                `${theme.palette.success.main}CC`
-            ],
-            borderColor: [
-                theme.palette.error.main,
-                theme.palette.warning.main,
-                theme.palette.success.main
-            ],
-            borderWidth: 2
-        }]
-    }), [stats, theme]);
-
-    const severityChartOptions = {
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: {
-            y: {
-                beginAtZero: true,
-                title: {
-                    display: true,
-                    text: 'Número de Zonas'
-                }
-            }
-        },
-        plugins: {
-            legend: {
-                display: false
-            },
-            tooltip: {
-                callbacks: {
-                    label: function (context: any) {
-                        return `Zonas: ${context.parsed.y}`;
-                    }
-                }
-            }
-        }
-    };
-
-    const rankingChartData = useMemo(() => {
-        const top10 = ranking.slice(0, 10);
-        return {
-            labels: top10.map((spot, idx) => `#${spot.rank || idx + 1}`),
-            datasets: [{
-                label: 'Eventos',
-                data: top10.map(spot => spot.totalEvents || 0),
-                backgroundColor: top10.map(spot => {
-                    if (spot.dominantSeverity === 'grave') return `${theme.palette.error.main}CC`;
-                    if (spot.dominantSeverity === 'moderada') return `${theme.palette.warning.main}CC`;
-                    return `${theme.palette.success.main}CC`;
-                }),
-                borderColor: top10.map(spot => {
-                    if (spot.dominantSeverity === 'grave') return theme.palette.error.main;
-                    if (spot.dominantSeverity === 'moderada') return theme.palette.warning.main;
-                    return theme.palette.success.main;
-                }),
-                borderWidth: 2
-            }]
-        };
-    }, [ranking, theme]);
-
-    const rankingChartOptions = {
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: {
-            y: {
-                beginAtZero: true,
-                title: {
-                    display: true,
-                    text: 'Número de Eventos'
-                }
-            }
-        },
-        plugins: {
-            legend: {
-                display: false
-            },
-            tooltip: {
-                callbacks: {
-                    label: function (context: any) {
-                        const idx = context.dataIndex;
-                        const spot = ranking[idx];
-                        return `Eventos: ${context.parsed.y} (${spot?.location || 'N/A'})`;
-                    }
-                }
-            }
-        }
-    };
 
     if (loading) {
         return (
@@ -1071,58 +941,6 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 </div>
             )}
 
-            {/* GRÁFICAS - Solo se muestran si hay datos */}
-            {ranking.length > 0 && (
-                <Grid container spacing={2} sx={{ mt: 2 }}>
-                    {/* Gráfica de distribución por severidad */}
-                    <Grid item xs={12} md={6}>
-                        <Card sx={{ height: 400, minHeight: 400 }}>
-                            <CardContent>
-                                <Typography 
-                                    variant="h6" 
-                                    sx={{ 
-                                        fontWeight: 700,
-                                        color: '#1a1a1a',
-                                        mb: 2,
-                                        fontSize: '1rem'
-                                    }}
-                                >
-                                    Distribución por Severidad
-                                </Typography>
-                                <Box sx={{ height: 320 }}>
-                                    <div id="blackspots-severity-chart-canvas">
-                                        <Bar data={severityChartData} options={severityChartOptions} />
-                                    </div>
-                                </Box>
-                            </CardContent>
-                        </Card>
-                    </Grid>
-
-                    {/* Gráfica de top 10 puntos negros */}
-                    <Grid item xs={12} md={6}>
-                        <Card sx={{ height: 400, minHeight: 400 }}>
-                            <CardContent>
-                                <Typography 
-                                    variant="h6" 
-                                    sx={{ 
-                                        fontWeight: 700,
-                                        color: '#1a1a1a',
-                                        mb: 2,
-                                        fontSize: '1rem'
-                                    }}
-                                >
-                                    Top 10 Puntos Negros
-                                </Typography>
-                                <Box sx={{ height: 320 }}>
-                                    <div id="blackspots-ranking-chart-canvas">
-                                        <Bar data={rankingChartData} options={rankingChartOptions} />
-                                    </div>
-                                </Box>
-                            </CardContent>
-                        </Card>
-                    </Grid>
-                </Grid>
-            )}
 
             {/* Estadísticas - Unificadas */}
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">

@@ -50,7 +50,7 @@ interface AdvancedPDFExportModalProps {
 }
 
 const PAGE_NAMES: Record<string, string> = {
-    '/dashboard': 'KPIs Ejecutivos',
+    '/dashboard': 'Panel de Control',
     '/dashboard?tab=0': 'Estados y Tiempos',
     '/dashboard?tab=1': 'Puntos Negros',
     '/dashboard?tab=2': 'Velocidad',
@@ -160,7 +160,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 includeSessionAnalysis: true // Análisis de cada salida
             });
         } else {
-            // KPIs Ejecutivos (por defecto)
+            // Panel de Control (por defecto)
             setOptions({
                 includeKPIs: true,
                 includeCharts: true,
@@ -261,7 +261,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
             return (
                 <Box sx={{ mt: 2 }}>
                     <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                        <strong>KPIs Ejecutivos:</strong> Reporte completo con todos los KPIs, claves operacionales y eventos.
+                        <strong>Panel de Control:</strong> Reporte completo con todos los KPIs, claves operacionales y eventos.
                     </Typography>
                     <Alert severity="info" sx={{ mt: 1 }}>
                         Se incluirán <strong>todos los KPIs</strong>, claves operacionales completas, todos los eventos detectados, gráficas y tablas detalladas.
@@ -365,7 +365,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                             <Checkbox
                                 checked={options.includeMaps}
                                 onChange={() => handleOptionChange('includeMaps')}
-                                disabled={pageName === 'Estados y Tiempos' || pageName === 'KPIs Ejecutivos'}
+                                disabled={pageName === 'Estados y Tiempos' || pageName === 'Panel de Control'}
                             />
                         }
                         label={
@@ -441,7 +441,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                         sx={{ mb: 1.5 }}
                     />
 
-                    {(pageName === 'KPIs Ejecutivos' || pageName === 'Estados y Tiempos') && (
+                    {(pageName === 'Panel de Control' || pageName === 'Estados y Tiempos') && (
                         <FormControlLabel
                             control={
                                 <Checkbox

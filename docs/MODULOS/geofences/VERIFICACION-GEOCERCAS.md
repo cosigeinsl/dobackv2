@@ -241,3 +241,4 @@ console.log(segmentos);
 
 
 
+

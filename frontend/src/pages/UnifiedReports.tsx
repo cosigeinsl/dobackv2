@@ -152,7 +152,7 @@ const UnifiedReports: React.FC = () => {
         // Reportes de Estados & Tiempos (Pestaña 0 del Dashboard)
         {
             id: 'estados-tiempos-kpis',
-            name: 'Reporte de Estados & Tiempos - KPIs Ejecutivos',
+            name: 'Reporte de Estados & Tiempos - Panel de Control',
             description: 'Análisis completo de KPIs de disponibilidad, tiempos de operación, eficiencia y rendimiento general',
             icon: <AssessmentIcon />,
             category: 'operational',
@@ -308,7 +308,7 @@ const UnifiedReports: React.FC = () => {
     const mockReports: GeneratedReport[] = [
         {
             id: '1',
-            name: 'Estados & Tiempos - KPIs Ejecutivos Diciembre 2024',
+            name: 'Estados & Tiempos - Panel de Control Diciembre 2024',
             type: 'estados-tiempos-kpis',
             status: 'READY',
             createdAt: '2024-12-20T10:30:00Z',

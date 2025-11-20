@@ -1,7 +1,11 @@
+import {
+    ArrowsPointingInIcon,
+    ArrowsPointingOutIcon
+} from '@heroicons/react/24/outline';
 import { Box } from '@mui/material';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import React, { useEffect, useRef, useMemo } from 'react';
+import React, { useEffect, useRef, useMemo, useState, useCallback } from 'react';
 import { logger } from '../../utils/logger';
 
 // Extender la interfaz Window para incluir propiedades globales
@@ -288,6 +292,9 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
     const isInitializingRef = useRef<boolean>(false);
     const initTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const lastRouteHashRef = useRef<string>('');
+    const [isFullscreen, setIsFullscreen] = useState(false);
+    const initialCenterRef = useRef<[number, number]>(center);
+    const initialZoomRef = useRef<number>(zoom);
 
     // Crear un hash de los datos para detectar cambios reales
     const routeHash = useMemo(() => {
@@ -297,6 +304,70 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
         const last = route[route.length - 1];
         return `${route.length}-${first?.lat}-${first?.lng}-${last?.lat}-${last?.lng}-${events?.length || 0}`;
     }, [route, events]);
+
+    // Actualizar referencias de centro y zoom iniciales
+    useEffect(() => {
+        initialCenterRef.current = center;
+        initialZoomRef.current = zoom;
+    }, [center, zoom]);
+
+    // Manejar pantalla completa
+    const handleFullscreen = useCallback(() => {
+        if (!mapContainerRef.current) return;
+
+        if (!document.fullscreenElement) {
+            mapContainerRef.current.requestFullscreen().then(() => {
+                setIsFullscreen(true);
+                // Redimensionar mapa después de entrar en pantalla completa
+                setTimeout(() => {
+                    if (mapRef.current) {
+                        mapRef.current.invalidateSize();
+                    }
+                }, 100);
+            }).catch((err) => {
+                logger.error('Error entrando en pantalla completa:', err);
+            });
+        } else {
+            document.exitFullscreen().then(() => {
+                setIsFullscreen(false);
+                // Redimensionar mapa después de salir de pantalla completa
+                setTimeout(() => {
+                    if (mapRef.current) {
+                        mapRef.current.invalidateSize();
+                    }
+                }, 100);
+            }).catch((err) => {
+                logger.error('Error saliendo de pantalla completa:', err);
+            });
+        }
+    }, []);
+
+    // Manejar reset de vista
+    const handleResetView = useCallback(() => {
+        if (mapRef.current) {
+            mapRef.current.setView(initialCenterRef.current, initialZoomRef.current, {
+                animate: true,
+                duration: 0.5
+            });
+        }
+    }, []);
+
+    // Detectar cambios en fullscreen
+    useEffect(() => {
+        const handleFullscreenChange = () => {
+            setIsFullscreen(!!document.fullscreenElement);
+            if (mapRef.current) {
+                setTimeout(() => {
+                    mapRef.current?.invalidateSize();
+                }, 100);
+            }
+        };
+
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        return () => {
+            document.removeEventListener('fullscreenchange', handleFullscreenChange);
+        };
+    }, []);
 
     // Log de debugging
     logger.info('RouteMapComponent renderizado', {
@@ -427,57 +498,164 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
 
                 logger.info('RouteMapComponent: Capa de tiles añadida al mapa');
 
-                // Marcar inicio y fin de la ruta completa (no de cada segmento)
+                // Agregar controles personalizados (zoom, reset, fullscreen)
+                const createControlButton = (onClick: () => void, title: string, icon: string) => {
+                    const button = L.DomUtil.create('button', 'leaflet-control-button');
+                    button.innerHTML = icon;
+                    button.title = title;
+                    button.style.cssText = `
+                        width: 40px;
+                        height: 40px;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        background: white;
+                        border: 1px solid #e2e8f0;
+                        cursor: pointer;
+                        transition: background-color 0.2s;
+                    `;
+                    button.onmouseover = () => { button.style.backgroundColor = '#f1f5f9'; };
+                    button.onmouseout = () => { button.style.backgroundColor = 'white'; };
+                    L.DomEvent.on(button, 'click', (e) => {
+                        L.DomEvent.stopPropagation(e);
+                        L.DomEvent.preventDefault(e);
+                        onClick();
+                    });
+                    L.DomEvent.disableClickPropagation(button);
+                    return button;
+                };
+
+                const controlsContainer = L.DomUtil.create('div', 'leaflet-top leaflet-right');
+                controlsContainer.style.cssText = 'z-index: 1000;';
+                const controlsBar = L.DomUtil.create('div', 'leaflet-control leaflet-bar');
+                controlsBar.style.cssText = 'background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); border: 1px solid #e2e8f0; overflow: hidden;';
+
+                // Botón Zoom In
+                const zoomInButton = createControlButton(
+                    () => mapRef.current?.zoomIn(),
+                    'Acercar',
+                    '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>'
+                );
+                controlsBar.appendChild(zoomInButton);
+
+                // Botón Zoom Out
+                const zoomOutButton = createControlButton(
+                    () => mapRef.current?.zoomOut(),
+                    'Alejar',
+                    '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" /></svg>'
+                );
+                zoomOutButton.style.borderTop = '1px solid #e2e8f0';
+                controlsBar.appendChild(zoomOutButton);
+
+                // Botón Reset View
+                const resetButton = createControlButton(
+                    handleResetView,
+                    'Restablecer vista',
+                    '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>'
+                );
+                resetButton.style.borderTop = '1px solid #e2e8f0';
+                controlsBar.appendChild(resetButton);
+
+                // Botón Fullscreen
+                const fullscreenButton = createControlButton(
+                    () => {
+                        handleFullscreen();
+                    },
+                    isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa',
+                    isFullscreen 
+                        ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" /></svg>'
+                        : '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" /></svg>'
+                );
+                fullscreenButton.style.borderTop = '1px solid #e2e8f0';
+                controlsBar.appendChild(fullscreenButton);
+
+                controlsContainer.appendChild(controlsBar);
+                mapRef.current.getContainer().appendChild(controlsContainer);
+
+                // Función para actualizar el icono del botón fullscreen
+                const updateFullscreenButton = () => {
+                    const currentFullscreen = !!document.fullscreenElement;
+                    const fullscreenIcon = currentFullscreen 
+                        ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" /></svg>'
+                        : '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" /></svg>';
+                    fullscreenButton.innerHTML = fullscreenIcon;
+                    fullscreenButton.title = currentFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa';
+                };
+
+                // Actualizar botón fullscreen cuando cambie el estado del documento
+                const handleFullscreenChange = () => {
+                    updateFullscreenButton();
+                };
+                
+                document.addEventListener('fullscreenchange', handleFullscreenChange);
+
+                // Marcar inicio y fin de CADA segmento/trayecto
                 if (route.length > 0) {
-                    const firstPoint = route[0];
-                    const lastPoint = route[route.length - 1];
-                    
-                    // Marcar inicio de la ruta (primer punto)
-                    if (firstPoint && firstPoint.lat && firstPoint.lng && mapRef.current) {
-                        const startTime = toDate(firstPoint.timestamp);
-                        const formattedStartTime = startTime 
-                            ? startTime.toLocaleString('es-ES', {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                                second: '2-digit'
-                            })
-                            : '--';
+                    const segments = buildRouteSegments(route);
+                    logger.info('RouteMapComponent: Segmentos detectados', {
+                        segmentCount: segments.length,
+                        totalPoints: route.length
+                    });
+
+                    // Marcar inicio y fin de cada segmento
+                    segments.forEach((segment, index) => {
+                        const segmentNumber = index + 1;
                         
-                        const startIcon = createCustomIcon('#16a34a', 'start', '1');
-                        L.marker([firstPoint.lat, firstPoint.lng], { icon: startIcon })
-                            .addTo(mapRef.current)
-                            .bindPopup(`
-                                <div>
-                                    <h4>🟢 Inicio del trayecto</h4>
-                                    <p><strong>Vehículo:</strong> ${vehicleName || 'N/A'}</p>
-                                    <p><strong>Hora:</strong> ${formattedStartTime}</p>
-                                </div>
-                            `);
-                    }
-                    
-                    // Marcar fin de la ruta (último punto)
-                    if (lastPoint && lastPoint.lat && lastPoint.lng && mapRef.current && 
-                        (lastPoint.lat !== firstPoint.lat || lastPoint.lng !== firstPoint.lng)) {
-                        const endTime = toDate(lastPoint.timestamp);
-                        const formattedEndTime = endTime 
-                            ? endTime.toLocaleString('es-ES', {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                                second: '2-digit'
-                            })
-                            : '--';
+                        // Marcar inicio del segmento
+                        if (segment.startPoint && segment.startPoint.lat && segment.startPoint.lng && mapRef.current) {
+                            const startTime = toDate(segment.startPoint.timestamp);
+                            const formattedStartTime = startTime 
+                                ? startTime.toLocaleString('es-ES', {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                    second: '2-digit'
+                                })
+                                : '--';
+                            
+                            const startIcon = createCustomIcon('#16a34a', 'start', segmentNumber.toString());
+                            L.marker([segment.startPoint.lat, segment.startPoint.lng], { icon: startIcon })
+                                .addTo(mapRef.current)
+                                .bindPopup(`
+                                    <div>
+                                        <h4>🟢 Inicio del trayecto ${segmentNumber}</h4>
+                                        <p><strong>Vehículo:</strong> ${vehicleName || 'N/A'}</p>
+                                        <p><strong>Hora:</strong> ${formattedStartTime}</p>
+                                        <p><strong>Duración:</strong> ${formatDuration(segment.durationMs)}</p>
+                                        <p><strong>Distancia:</strong> ${formatDistance(segment.distanceMeters)}</p>
+                                    </div>
+                                `);
+                        }
                         
-                        const endIcon = createCustomIcon('#dc2626', 'end', '1');
-                        L.marker([lastPoint.lat, lastPoint.lng], { icon: endIcon })
-                            .addTo(mapRef.current)
-                            .bindPopup(`
-                                <div>
-                                    <h4>🔴 Fin del trayecto</h4>
-                                    <p><strong>Vehículo:</strong> ${vehicleName || 'N/A'}</p>
-                                    <p><strong>Hora:</strong> ${formattedEndTime}</p>
-                                </div>
-                            `);
-                    }
+                        // Marcar fin del segmento (solo si es diferente del inicio)
+                        if (segment.endPoint && segment.endPoint.lat && segment.endPoint.lng && mapRef.current) {
+                            const isSamePoint = segment.startPoint.lat === segment.endPoint.lat && 
+                                                segment.startPoint.lng === segment.endPoint.lng;
+                            
+                            if (!isSamePoint) {
+                                const endTime = toDate(segment.endPoint.timestamp);
+                                const formattedEndTime = endTime 
+                                    ? endTime.toLocaleString('es-ES', {
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                        second: '2-digit'
+                                    })
+                                    : '--';
+                                
+                                const endIcon = createCustomIcon('#dc2626', 'end', segmentNumber.toString());
+                                L.marker([segment.endPoint.lat, segment.endPoint.lng], { icon: endIcon })
+                                    .addTo(mapRef.current)
+                                    .bindPopup(`
+                                        <div>
+                                            <h4>🔴 Fin del trayecto ${segmentNumber}</h4>
+                                            <p><strong>Vehículo:</strong> ${vehicleName || 'N/A'}</p>
+                                            <p><strong>Hora:</strong> ${formattedEndTime}</p>
+                                            <p><strong>Duración:</strong> ${formatDuration(segment.durationMs)}</p>
+                                            <p><strong>Distancia:</strong> ${formatDistance(segment.distanceMeters)}</p>
+                                        </div>
+                                    `);
+                            }
+                        }
+                    });
                 }
 
                 // Agregar línea de ruta coloreada por sesión
@@ -891,6 +1069,11 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                 initTimeoutRef.current = null;
             }
 
+            // Limpiar listener de fullscreen si existe
+            if (mapRef.current && (mapRef.current as any).__fullscreenHandler) {
+                document.removeEventListener('fullscreenchange', (mapRef.current as any).__fullscreenHandler);
+            }
+
             // Limpiar mapa
             if (mapRef.current) {
                 try {
@@ -904,15 +1087,21 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
             // Resetear el flag de inicialización para permitir re-inicialización
             isInitializingRef.current = false;
         };
-    }, [routeHash, center, zoom, vehicleName]); // ✅ CORRECCIÓN: Usar hash en lugar de arrays para evitar re-renders innecesarios
+    }, [routeHash, center, zoom, vehicleName, isFullscreen, handleFullscreen, handleResetView]); // ✅ CORRECCIÓN: Usar hash en lugar de arrays para evitar re-renders innecesarios
 
     return (
-        <Box
+        <div
             ref={mapContainerRef}
-            sx={{
+            className={isFullscreen ? 'fixed inset-0 z-[9999]' : ''}
+            style={{
                 width: '100%',
                 height: height,
-                position: 'relative'
+                position: 'relative',
+                ...(isFullscreen ? {
+                    height: '100vh',
+                    width: '100vw',
+                    backgroundColor: 'white'
+                } : {})
             }}
         />
     );
