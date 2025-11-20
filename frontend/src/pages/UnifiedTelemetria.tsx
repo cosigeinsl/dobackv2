@@ -74,7 +74,7 @@ const HeaderSection = styled(Box)(({ theme }) => ({
     gap: theme.spacing(2),
     padding: theme.spacing(3),
     backgroundColor: theme.palette.background.paper,
-    borderRadius: theme.shape.borderRadius,
+    borderRadius: theme.shape.borderRadius * 2, // 16px (borderRadius: 2)
     boxShadow: theme.shadows[1],
     width: '100%',
     marginBottom: theme.spacing(2)
@@ -520,7 +520,7 @@ const UnifiedTelemetria: React.FC = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1 }}>
                         <Memory color="primary" />
                         <Box>
-                            <Typography variant="h4" gutterBottom>
+                            <Typography variant="h5" gutterBottom sx={{ fontWeight: 700 }}>
                                 Telemetría Unificada
                             </Typography>
                             <Typography variant="subtitle1" color="text.secondary">

@@ -71,7 +71,7 @@ const UnifiedOperations: React.FC = () => {
             }}>
                 {/* Header */}
                 <Box sx={{ mb: 3 }}>
-                    <Typography variant={isMobile ? "h5" : "h4"} fontWeight="bold" gutterBottom>
+                    <Typography variant="h5" fontWeight="bold" gutterBottom>
                         Operaciones
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
@@ -80,7 +80,7 @@ const UnifiedOperations: React.FC = () => {
                 </Box>
 
                 {/* Tabs Navigation */}
-                <Card sx={{ mb: 2 }}>
+                <Card sx={{ mb: 2, borderRadius: 2 }}>
                     <Tabs
                         value={currentTab}
                         onChange={handleTabChange}
@@ -126,21 +126,27 @@ const UnifiedOperations: React.FC = () => {
                 {/* Tab Content */}
                 <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
                     <TabPanel value={currentTab} index={0}>
-                        <Suspense fallback={<OptimizedLoadingSpinner />}>
-                            <GestorEventos />
-                        </Suspense>
+                        <Box sx={{ p: 3 }}>
+                            <Suspense fallback={<OptimizedLoadingSpinner />}>
+                                <GestorEventos />
+                            </Suspense>
+                        </Box>
                     </TabPanel>
 
                     <TabPanel value={currentTab} index={1}>
-                        <Suspense fallback={<OptimizedLoadingSpinner />}>
-                            <AlertsManager />
-                        </Suspense>
+                        <Box sx={{ p: 3 }}>
+                            <Suspense fallback={<OptimizedLoadingSpinner />}>
+                                <AlertsManager />
+                            </Suspense>
+                        </Box>
                     </TabPanel>
 
                     <TabPanel value={currentTab} index={2}>
-                        <Suspense fallback={<OptimizedLoadingSpinner />}>
-                            <MaintenanceManager />
-                        </Suspense>
+                        <Box sx={{ p: 3 }}>
+                            <Suspense fallback={<OptimizedLoadingSpinner />}>
+                                <MaintenanceManager />
+                            </Suspense>
+                        </Box>
                     </TabPanel>
                 </Box>
             </Box>
