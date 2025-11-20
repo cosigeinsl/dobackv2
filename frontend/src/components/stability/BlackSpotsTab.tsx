@@ -922,8 +922,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     if (loading) {
         return (
             <div className="flex items-center justify-center p-8">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
-                <span className="ml-2 text-slate-600">Cargando análisis de puntos negros...</span>
+                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-500"></div>
+                <span className="ml-2 text-sm text-slate-600">Cargando análisis de puntos negros...</span>
             </div>
         );
     }
@@ -1094,10 +1094,18 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     <Grid item xs={12} md={6}>
                         <Card sx={{ height: 400, minHeight: 400 }}>
                             <CardContent>
-                                <Typography variant="h6" gutterBottom className="text-slate-700 font-semibold">
+                                <Typography 
+                                    variant="h6" 
+                                    sx={{ 
+                                        fontWeight: 700,
+                                        color: '#1a1a1a',
+                                        mb: 2,
+                                        fontSize: '1rem'
+                                    }}
+                                >
                                     Top 10 Puntos Negros
                                 </Typography>
-                                <Box sx={{ height: 340 }}>
+                                <Box sx={{ height: 320 }}>
                                     <div id="blackspots-ranking-chart-canvas">
                                         <Bar data={rankingChartData} options={rankingChartOptions} />
                                     </div>
@@ -1271,13 +1279,13 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                                 </div>
 
                                                 <div className="flex gap-2 mt-2">
-                                                    <span className="px-2 py-0.5 bg-red-100 text-red-700 rounded text-xs">
+                                                    <span className="px-2 py-0.5 bg-red-100 text-red-700 rounded-lg text-xs font-medium">
                                                         🔴 {zone.grave}
                                                     </span>
-                                                    <span className="px-2 py-0.5 bg-orange-100 text-orange-700 rounded text-xs">
+                                                    <span className="px-2 py-0.5 bg-orange-100 text-orange-700 rounded-lg text-xs font-medium">
                                                         🟠 {zone.moderada}
                                                     </span>
-                                                    <span className="px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded text-xs">
+                                                    <span className="px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded-lg text-xs font-medium">
                                                         🟡 {zone.leve}
                                                     </span>
                                                 </div>

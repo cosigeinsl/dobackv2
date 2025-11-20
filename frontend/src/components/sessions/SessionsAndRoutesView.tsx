@@ -1666,35 +1666,17 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                                     {/* Eventos por severidad */}
                                                     <Box sx={{ display: 'flex', gap: 0.5, mt: 1 }}>
                                                         {session.grave > 0 && (
-                                                            <span style={{
-                                                                padding: '2px 6px',
-                                                                backgroundColor: `${theme.palette.error.main}1A`,
-                                                                color: theme.palette.error.dark,
-                                                                borderRadius: '4px',
-                                                                fontSize: '0.65rem'
-                                                            }}>
+                                                            <span className="px-2 py-0.5 bg-red-100 text-red-700 rounded-lg text-xs font-medium">
                                                                 🔴 {session.grave}
                                                             </span>
                                                         )}
                                                         {session.moderada > 0 && (
-                                                            <span style={{
-                                                                padding: '2px 6px',
-                                                                backgroundColor: `${theme.palette.warning.main}1A`,
-                                                                color: theme.palette.warning.dark,
-                                                                borderRadius: '4px',
-                                                                fontSize: '0.65rem'
-                                                            }}>
+                                                            <span className="px-2 py-0.5 bg-orange-100 text-orange-700 rounded-lg text-xs font-medium">
                                                                 🟠 {session.moderada}
                                                             </span>
                                                         )}
                                                         {session.leve > 0 && (
-                                                            <span style={{
-                                                                padding: '2px 6px',
-                                                                backgroundColor: `${theme.palette.warning.light}1A`,
-                                                                color: theme.palette.warning.dark,
-                                                                borderRadius: '4px',
-                                                                fontSize: '0.65rem'
-                                                            }}>
+                                                            <span className="px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded-lg text-xs font-medium">
                                                                 🟡 {session.leve}
                                                             </span>
                                                         )}
@@ -1723,8 +1705,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             </div>
 
             {/* Reporte diario debajo del mapa y ranking */}
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                <h3 className="text-lg font-semibold text-slate-800 mb-4">
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                <h3 className="text-base font-semibold text-slate-800 mb-3">
                     Informe diario
                 </h3>
                 {loadingDailyReport && (
