@@ -1,30 +1,30 @@
 /**
  * EstadosYTiemposTab - Dashboard de Estados Operacionales para Bomberos
  * 
- * Muestra métricas específicas para operaciones de bomberos:
- * - Emergencias atendidas (IDA → INCIDENCIA → VUELTA)
- * - Tiempo promedio en incidencia
- * - Distancia IDA vs VUELTA
- * - Distribución por estado (claves 0-5)
+ * Muestra gráficas y tablas de estados operacionales (claves 0-5):
+ * - Gráfico de pastel: Distribución por estado
+ * - Gráfico de barras: Evolución temporal
+ * - Tabla: Resumen de estados con tiempos y porcentajes
  * 
  * Layout modular sin scroll obligatorio (reglas DobackSoft V3)
  * 
- * @version 2.0
+ * @version 2.1
  * @date 2025-11-05
  */
 
 import {
     ClockIcon,
-    DocumentArrowDownIcon,
-    FireIcon,
-    MapPinIcon,
-    TruckIcon
+    DocumentArrowDownIcon
 } from '@heroicons/react/24/outline';
-import { Box, Card, CardContent, CircularProgress, Grid, Tab, Tabs, Typography } from '@mui/material';
-import React, { useEffect, useState } from 'react';
+import { Box, Card, CardContent, CircularProgress, Grid, Tab, Tabs, Typography, useTheme } from '@mui/material';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Bar, Pie } from 'react-chartjs-2';
 import { useAuth } from '../../contexts/AuthContext';
+import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
+import { usePDFExportContext } from '../../contexts/PDFExportContext';
+import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { usePDFExport } from '../../hooks/usePDFExport';
+import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData, PDFSection } from '../../services/enhancedPDFExportService';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import { normalizeKPI } from '../../utils/normalizeKPIs';
@@ -77,32 +77,72 @@ interface EstadosData {
 }
 
 const EstadosYTiemposTab: React.FC = () => {
+    const theme = useTheme();
     const { user } = useAuth();
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [data, setData] = useState<EstadosData | null>(null);
     const [activeTab, setActiveTab] = useState(0);
     
+    // Hook para filtros globales
+    const { filters, updateTrigger, vehicles, selectedFireStation } = useGlobalFilters();
+    
     // Hook para exportación PDF
-    const { exportEnhancedTabToPDF, isExporting } = usePDFExport();
+    const { exportEnhancedTabToPDF, isExporting, captureElementEnhanced } = usePDFExport();
+    
+    // Hook para opciones de exportación (el hook ya tiene fallback si no está disponible)
+    const { options: exportOptions } = usePDFExportOptions();
+    
+    const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
 
-    useEffect(() => {
-        fetchEstadosData();
-    }, [user?.organizationId]);
-
-    const fetchEstadosData = async () => {
+    // Función para obtener datos con filtros
+    const fetchEstadosData = useCallback(async () => {
         try {
             setLoading(true);
             setError(null);
 
+            // Construir parámetros con filtros
+            const params: any = {
+                organizationId: user?.organizationId
+            };
+
+            // Agregar filtro de fechas
+            if (filters.dateRange?.start) {
+                params.from = filters.dateRange.start;
+            }
+            if (filters.dateRange?.end) {
+                params.to = filters.dateRange.end;
+            }
+
+            // Agregar filtro de vehículos
+            // Si hay vehículos seleccionados explícitamente, usar esos
+            // Si no hay vehículos seleccionados pero sí hay un parque, usar los vehículos del parque
+            let vehicleIdsToUse: string[] | undefined;
+            if (filters.vehicles && filters.vehicles.length > 0) {
+                vehicleIdsToUse = filters.vehicles;
+            } else if (selectedFireStation && vehicles.length > 0) {
+                // Si hay un parque seleccionado pero no vehículos explícitos, usar los vehículos filtrados del parque
+                vehicleIdsToUse = vehicles.map((v: any) => v.id);
+            }
+
+            if (vehicleIdsToUse && vehicleIdsToUse.length > 0) {
+                params['vehicleIds[]'] = vehicleIdsToUse;
+            }
+
+            logger.info('📊 Cargando estados y tiempos con filtros:', {
+                ...params,
+                selectedFireStation,
+                vehiclesCount: vehicles.length,
+                filtersVehiclesCount: filters.vehicles?.length || 0
+            });
+
             const response = await apiService.get('/api/operational-keys/estados-summary', {
-                params: {
-                    organizationId: user?.organizationId
-                }
+                params
             });
 
             if (response.success) {
                 setData(response.data as EstadosData);
+                logger.info('✅ Datos de estados y tiempos cargados correctamente');
             } else {
                 throw new Error(response.error || 'Error cargando datos');
             }
@@ -112,7 +152,12 @@ const EstadosYTiemposTab: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [user?.organizationId, filters.dateRange?.start, filters.dateRange?.end, filters.vehicles, selectedFireStation, vehicles]);
+
+    // Recargar datos cuando cambien los filtros o el usuario
+    useEffect(() => {
+        fetchEstadosData();
+    }, [fetchEstadosData, updateTrigger]);
 
     const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
         setActiveTab(newValue);
@@ -142,66 +187,93 @@ const EstadosYTiemposTab: React.FC = () => {
         );
     }
 
-    // Preparar datos para gráfico de pastel
+    // Preparar datos para gráfico de pastel con colores correctos por estado
+    const stateColorMap: { [key: string]: { bg: string; border: string } } = {
+        'PARQUE': { bg: `${theme.palette.info.main}CC`, border: theme.palette.info.main },
+        'TALLER': { bg: `${theme.palette.warning.main}CC`, border: theme.palette.warning.main },
+        'EMERGENCIA': { bg: `${theme.palette.error.main}CC`, border: theme.palette.error.main },
+        'INCENDIO': { bg: `${theme.palette.warning.dark}CC`, border: theme.palette.warning.dark },
+        'REGRESO': { bg: `${theme.palette.success.main}CC`, border: theme.palette.success.main },
+        'SIN_DATOS': { bg: `${theme.palette.grey?.[400] || '#9E9E9E'}CC`, border: theme.palette.grey?.[400] || '#9E9E9E' },
+        'OTRO': { bg: `${theme.palette.grey?.[500] || '#757575'}CC`, border: theme.palette.grey?.[500] || '#757575' }
+    };
+
+    const stateNames: { [key: string]: string } = {
+        'PARQUE': 'Clave 1 (Parque)',
+        'TALLER': 'Clave 0 (Taller)',
+        'EMERGENCIA': 'Clave 2 (Emergencia)',
+        'INCENDIO': 'Clave 3 (Siniestro)',
+        'REGRESO': 'Clave 5 (Fuera Parque sin Rotativo)',
+        'SIN_DATOS': 'Sin Datos',
+        'OTRO': 'Otro'
+    };
+
+    // Ordenar estados por clave lógica (Clave 0, 1, 2, 3, 5)
+    const orderedStates = ['TALLER', 'PARQUE', 'EMERGENCIA', 'INCENDIO', 'REGRESO', 'SIN_DATOS', 'OTRO'];
+    const statesInData = Object.keys(data.summary.byState).sort((a, b) => {
+        const indexA = orderedStates.indexOf(a);
+        const indexB = orderedStates.indexOf(b);
+        if (indexA === -1 && indexB === -1) return a.localeCompare(b);
+        if (indexA === -1) return 1;
+        if (indexB === -1) return -1;
+        return indexA - indexB;
+    });
+
     const pieData = {
-        labels: Object.keys(data.summary.byState).map(state => {
-            const stateNames: { [key: string]: string } = {
-                'PARQUE': 'En Parque',
-                'TALLER': 'En Taller',
-                'EMERGENCIA': 'Emergencia',
-                'INCENDIO': 'Incendio',
-                'REGRESO': 'Fuera de Parque sin Rotativo'
-            };
-            return stateNames[state] || state;
-        }),
+        labels: statesInData.map(state => stateNames[state] || state),
         datasets: [{
-            data: Object.values(data.summary.byState).map(s => s.percentage),
-            backgroundColor: [
-                'rgba(54, 162, 235, 0.8)',   // Parque - Azul
-                'rgba(255, 206, 86, 0.8)',   // Taller - Amarillo
-                'rgba(255, 99, 132, 0.8)',   // Emergencia - Rojo
-                'rgba(255, 159, 64, 0.8)',   // Incendio - Naranja
-                'rgba(75, 192, 192, 0.8)',   // Fuera de parque sin rotativo - Verde
-            ],
-            borderColor: [
-                'rgba(54, 162, 235, 1)',
-                'rgba(255, 206, 86, 1)',
-                'rgba(255, 99, 132, 1)',
-                'rgba(255, 159, 64, 1)',
-                'rgba(75, 192, 192, 1)',
-            ],
+            data: statesInData.map(state => data.summary.byState[state]?.percentage || 0),
+            backgroundColor: statesInData.map(state => 
+                stateColorMap[state]?.bg || `${theme.palette.grey?.[400] || '#9E9E9E'}CC`
+            ),
+            borderColor: statesInData.map(state => 
+                stateColorMap[state]?.border || theme.palette.grey?.[400] || '#9E9E9E'
+            ),
             borderWidth: 2,
         }]
     };
 
     // Preparar datos para gráfico de barras (distribución temporal)
+    // Validar que timeDistribution exista y tenga datos
+    const hasTimeDistribution = data.timeDistribution && Array.isArray(data.timeDistribution) && data.timeDistribution.length > 0;
+    
     const barData = {
-        labels: data.timeDistribution.map(d => d.date),
+        labels: hasTimeDistribution 
+            ? data.timeDistribution.map(d => {
+                // Formatear fecha para mostrar solo día/mes
+                try {
+                    const date = new Date(d.date);
+                    return date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
+                } catch {
+                    return d.date;
+                }
+            })
+            : [],
         datasets: [
             {
                 label: 'Parque',
-                data: data.timeDistribution.map(d => d.parque),
-                backgroundColor: 'rgba(54, 162, 235, 0.8)',
+                data: hasTimeDistribution ? data.timeDistribution.map(d => d.parque || 0) : [],
+                backgroundColor: `${theme.palette.info.main}CC`,
             },
             {
                 label: 'Taller',
-                data: data.timeDistribution.map(d => d.taller),
-                backgroundColor: 'rgba(255, 206, 86, 0.8)',
+                data: hasTimeDistribution ? data.timeDistribution.map(d => d.taller || 0) : [],
+                backgroundColor: `${theme.palette.warning.main}CC`,
             },
             {
                 label: 'Emergencia',
-                data: data.timeDistribution.map(d => d.emergencia),
-                backgroundColor: 'rgba(255, 99, 132, 0.8)',
+                data: hasTimeDistribution ? data.timeDistribution.map(d => d.emergencia || 0) : [],
+                backgroundColor: `${theme.palette.error.main}CC`,
             },
             {
                 label: 'Incendio',
-                data: data.timeDistribution.map(d => d.incendio),
-                backgroundColor: 'rgba(255, 159, 64, 0.8)',
+                data: hasTimeDistribution ? data.timeDistribution.map(d => d.incendio || 0) : [],
+                backgroundColor: `${theme.palette.warning.dark}CC`,
             },
             {
                 label: 'Fuera Parque sin Rotativo',
-                data: data.timeDistribution.map(d => d.regreso),
-                backgroundColor: 'rgba(75, 192, 192, 0.8)',
+                data: hasTimeDistribution ? data.timeDistribution.map(d => d.regreso || 0) : [],
+                backgroundColor: `${theme.palette.success.main}CC`,
             },
         ]
     };
@@ -254,18 +326,216 @@ const EstadosYTiemposTab: React.FC = () => {
             tooltip: {
                 callbacks: {
                     label: function (context: any) {
-                        return context.label + ': ' + context.parsed.toFixed(2) + '%';
+                        const label = context.label || '';
+                        const value = context.parsed || 0;
+                        const stateData = Object.values(data.summary.byState)[context.dataIndex];
+                        const hours = stateData ? (stateData.duration / 3600).toFixed(2) : '0';
+                        return `${label}: ${value.toFixed(2)}% (${hours}h)`;
                     }
                 }
             }
         }
     };
 
-    // Calcular métricas específicas para bomberos
-    const numEmergencias = data?.summary?.numEmergencias || 0;
-    const tiempoPromedioIncidencia = data?.summary?.tiempoPromedioIncidencia || 0;
-    const distanciaIda = data?.summary?.distanciaIda || 0;
-    const distanciaVuelta = data?.summary?.distanciaVuelta || 0;
+    // Calcular métricas específicas para bomberos desde los datos disponibles
+    const emergenciasState = data?.summary?.byState?.['EMERGENCIA'];
+    const numEmergencias = emergenciasState?.count || 0;
+    
+    // Calcular tiempo promedio de incidencia (en segundos) desde emergencias
+    const tiempoTotalEmergencias = emergenciasState?.duration || 0;
+    const tiempoPromedioIncidencia = numEmergencias > 0 
+        ? tiempoTotalEmergencias / numEmergencias 
+        : 0;
+
+    // Función para construir datos de exportación mejorada
+    const buildEstadosTiemposExportData = useCallback(async (): Promise<EnhancedTabExportData> => {
+        // Asegurar que exportOptions tenga valores válidos
+        const options = exportOptions || {
+            includeKPIs: true,
+            includeCharts: true,
+            includeMaps: true,
+            includeEvents: true,
+            includeTables: true,
+            includeAllEvents: true,
+            includeOperationalKeys: true,
+            includeEventDetails: true
+        };
+
+        const formatTime = (seconds: number): string => {
+            const hours = Math.floor(seconds / 3600);
+            const minutes = Math.floor((seconds % 3600) / 60);
+            return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:00`;
+        };
+
+        const formatPercent = (value: number): string => {
+            return `${value.toFixed(1)}%`;
+        };
+
+        // KPIs principales
+        const kpis: EnhancedKPIData[] = [
+            {
+                title: 'Emergencias Atendidas',
+                value: numEmergencias,
+                category: numEmergencias > 0 ? 'danger' : 'success',
+                description: `Total de emergencias atendidas. Tiempo total acumulado: ${formatTime(tiempoTotalEmergencias)}`,
+                icon: '🔥',
+                subtitle: `${formatTime(tiempoTotalEmergencias)} total`
+            },
+            {
+                title: 'Tiempo Promedio en Incidencia',
+                value: numEmergencias > 0 ? formatTime(tiempoPromedioIncidencia) : '00:00:00',
+                category: 'warning',
+                description: `Tiempo promedio que se tarda en atender cada emergencia. Calculado desde ${numEmergencias} emergencia(s).`,
+                icon: '⏱️',
+                subtitle: `Promedio de ${numEmergencias} emergencia(s)`
+            },
+            {
+                title: 'Total de Sesiones',
+                value: data?.summary?.totalSessions || 0,
+                category: 'info',
+                description: 'Número total de sesiones operativas registradas en el período seleccionado.',
+                icon: '📊',
+                subtitle: `${formatTime(data?.summary?.totalDuration || 0)} total`
+            },
+            {
+                title: 'Duración Total',
+                value: formatTime(data?.summary?.totalDuration || 0),
+                category: 'info',
+                description: 'Tiempo total acumulado de todas las sesiones operativas.',
+                icon: '🕐',
+                subtitle: `${data?.summary?.totalSessions || 0} sesión(es)`
+            }
+        ];
+
+        // Tabla de distribución por estado (TODOS los estados)
+        const stateRows = statesInData.map(state => {
+            const stats = data.summary.byState[state];
+            if (!stats) return null;
+            return [
+                stateNames[state] || state,
+                formatTime(stats.duration),
+                formatPercent(stats.percentage),
+                stats.count.toString()
+            ];
+        }).filter(row => row !== null) as string[][];
+
+        const tables: EnhancedTableData[] = [];
+        
+        if (stateRows.length > 0) {
+            tables.push({
+                title: 'Distribución Completa por Estado',
+                subtitle: 'Todos los estados operacionales registrados',
+                headers: ['Estado', 'Duración Total', '% del Tiempo', 'Número de Eventos'],
+                rows: stateRows, // Siempre incluir todos los estados
+                columnWidths: [35, 25, 20, 20]
+            });
+        }
+
+        // Tabla de distribución temporal (si hay datos)
+        if (hasTimeDistribution && data.timeDistribution && options.includeCharts) {
+            const timeDistributionRows = data.timeDistribution.map(d => {
+                const date = new Date(d.date);
+                const dateStr = date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                return [
+                    dateStr,
+                    d.parque ? formatTime(d.parque * 3600) : '00:00:00',
+                    d.taller ? formatTime(d.taller * 3600) : '00:00:00',
+                    d.emergencia ? formatTime(d.emergencia * 3600) : '00:00:00',
+                    d.incendio ? formatTime(d.incendio * 3600) : '00:00:00',
+                    d.regreso ? formatTime(d.regreso * 3600) : '00:00:00'
+                ];
+            });
+
+            tables.push({
+                title: 'Evolución Temporal de Estados',
+                subtitle: 'Distribución diaria de tiempos por estado',
+                headers: ['Fecha', 'Parque', 'Taller', 'Emergencia', 'Incendio', 'Fuera Parque'],
+                rows: timeDistributionRows,
+                columnWidths: [20, 16, 16, 16, 16, 16]
+            });
+        }
+
+        // Capturar gráficas si se solicitan
+        const charts: any[] = [];
+        if (options.includeCharts) {
+            try {
+                // Capturar gráfica de pastel
+                const pieChartImage = await captureElementEnhanced('estados-pie-chart-canvas', 2);
+                if (pieChartImage) {
+                    charts.push({
+                        type: 'pie',
+                        title: 'Distribución por Estado',
+                        subtitle: 'Porcentaje de tiempo en cada estado operacional',
+                        image: pieChartImage
+                    });
+                }
+
+                // Capturar gráfica de barras
+                const barChartImage = await captureElementEnhanced('estados-bar-chart-canvas', 2);
+                if (barChartImage) {
+                    charts.push({
+                        type: 'bar',
+                        title: 'Evolución Temporal',
+                        subtitle: 'Distribución temporal de estados por día',
+                        image: barChartImage
+                    });
+                }
+            } catch (error) {
+                logger.warn('Error capturando gráficas para PDF', { error });
+            }
+        }
+
+        // Secciones de análisis
+        const sections: PDFSection[] = [
+            {
+                title: 'Resumen Ejecutivo',
+                type: 'analysis',
+                content: `El sistema registró ${data?.summary?.totalSessions || 0} sesiones operativas con una duración total de ${formatTime(data?.summary?.totalDuration || 0)}. Se atendieron ${numEmergencias} emergencias con un tiempo promedio de ${formatTime(tiempoPromedioIncidencia)} por incidencia.`
+            },
+            {
+                title: 'Distribución de Estados',
+                type: 'list',
+                content: statesInData.map(state => {
+                    const stats = data.summary.byState[state];
+                    if (!stats) return '';
+                    return `${stateNames[state]}: ${formatTime(stats.duration)} (${formatPercent(stats.percentage)}) - ${stats.count} evento(s)`;
+                }).filter(item => item !== '')
+            }
+        ];
+
+        return {
+            tabName: 'Estados y Tiempos',
+            tabIndex: 0,
+            subtitle: `Generado: ${new Date().toLocaleString('es-ES')}`,
+            description: 'Análisis completo de estados operacionales y tiempos de la flota. Incluye distribución por estados, evolución temporal y métricas de emergencias.',
+            kpis,
+            sections,
+            tables,
+            charts
+        };
+    }, [data, numEmergencias, tiempoTotalEmergencias, tiempoPromedioIncidencia, statesInData, stateNames, hasTimeDistribution, exportOptions, captureElementEnhanced, emergenciasState]);
+
+    // Registrar función de exportación en el contexto
+    useEffect(() => {
+        const handleExport = async () => {
+            setContextExporting(true);
+            try {
+                const exportData = await buildEstadosTiemposExportData();
+                await exportEnhancedTabToPDF(exportData);
+                logger.info('PDF de estados y tiempos exportado exitosamente');
+            } catch (error) {
+                logger.error('Error exportando PDF de estados y tiempos', { error });
+                alert('Error al exportar PDF. Por favor, inténtelo de nuevo.');
+            } finally {
+                setContextExporting(false);
+            }
+        };
+
+        registerExportFunction(handleExport);
+        return () => {
+            unregisterExportFunction();
+        };
+    }, [buildEstadosTiemposExportData, exportEnhancedTabToPDF, registerExportFunction, unregisterExportFunction, setContextExporting]);
 
     return (
         <Box sx={{ 
@@ -274,92 +544,47 @@ const EstadosYTiemposTab: React.FC = () => {
             height: '100%', 
             overflow: 'auto' 
         }} id="estados-tiempos-tab-content">
-            {/* Botón Exportar PDF */}
+            {/* Botón Exportar PDF - Ahora usa la función registrada en el contexto */}
             <div className="mb-4 flex justify-end">
                 <button
-                    onClick={() => exportEnhancedTabToPDF(
-                        'estados-tiempos-tab-content',
-                        'Reporte_Estados_Tiempos_Bomberos',
-                        {
-                            title: 'Estados & Tiempos - Dashboard Bomberos',
-                            subtitle: `Generado: ${new Date().toLocaleString('es-ES')}`,
-                            kpis: {
-                                emergencias: numEmergencias,
-                                tiempoIncidencia: tiempoPromedioIncidencia,
-                                distanciaIda: distanciaIda,
-                                distanciaVuelta: distanciaVuelta,
-                                totalSesiones: data?.summary?.totalSessions || 0,
-                                duracionTotal: data?.summary?.totalDuration || 0
-                            }
+                    onClick={async () => {
+                        setContextExporting(true);
+                        try {
+                            const exportData = await buildEstadosTiemposExportData();
+                            await exportEnhancedTabToPDF(exportData);
+                            logger.info('PDF de estados y tiempos exportado exitosamente');
+                        } catch (error) {
+                            logger.error('Error exportando PDF de estados y tiempos', { error });
+                            alert('Error al exportar PDF. Por favor, inténtelo de nuevo.');
+                        } finally {
+                            setContextExporting(false);
                         }
-                    )}
+                    }}
                     disabled={isExporting}
-                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                    className="flex items-center gap-2 rounded-lg transition-colors"
+                    style={{
+                        padding: theme.spacing(1, 2),
+                        backgroundColor: theme.palette.primary.main,
+                        color: theme.palette.primary.contrastText,
+                        opacity: isExporting ? 0.5 : 1,
+                    }}
+                    onMouseEnter={(e) => {
+                        if (!isExporting) {
+                            e.currentTarget.style.backgroundColor = theme.palette.primary.dark;
+                        }
+                    }}
+                    onMouseLeave={(e) => {
+                        if (!isExporting) {
+                            e.currentTarget.style.backgroundColor = theme.palette.primary.main;
+                        }
+                    }}
                 >
                     <DocumentArrowDownIcon className="h-5 w-5" />
                     {isExporting ? 'Generando PDF...' : 'Exportar Reporte PDF'}
                 </button>
             </div>
 
-            {/* FILA 1: KPIs Principales para Bomberos - Layout Modular Sin Scroll */}
-            <Grid container spacing={2} sx={{ mb: 2 }}>
-                <Grid item xs={12} md={3}>
-                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 hover:shadow-md transition-shadow">
-                        <div className="flex items-center gap-3">
-                            <div className="p-3 bg-red-100 rounded-lg">
-                                <FireIcon className="h-6 w-6 text-red-600" />
-                            </div>
-                            <div>
-                                <div className="text-sm font-medium text-slate-500">Emergencias Atendidas</div>
-                                <div className="text-2xl font-bold text-red-600">{normalizeKPI(numEmergencias)}</div>
-                            </div>
-                        </div>
-                    </div>
-                </Grid>
-                <Grid item xs={12} md={3}>
-                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 hover:shadow-md transition-shadow">
-                        <div className="flex items-center gap-3">
-                            <div className="p-3 bg-orange-100 rounded-lg">
-                                <ClockIcon className="h-6 w-6 text-orange-600" />
-                            </div>
-                            <div>
-                                <div className="text-sm font-medium text-slate-500">Tiempo Prom. Incidencia</div>
-                                <div className="text-2xl font-bold text-orange-600">
-                                    {Math.floor(tiempoPromedioIncidencia / 60)}:{(tiempoPromedioIncidencia % 60).toString().padStart(2, '0')} min
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </Grid>
-                <Grid item xs={12} md={3}>
-                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 hover:shadow-md transition-shadow">
-                        <div className="flex items-center gap-3">
-                            <div className="p-3 bg-blue-100 rounded-lg">
-                                <TruckIcon className="h-6 w-6 text-blue-600" />
-                            </div>
-                            <div>
-                                <div className="text-sm font-medium text-slate-500">Distancia IDA</div>
-                                <div className="text-2xl font-bold text-blue-600">{normalizeKPI(distanciaIda)} km</div>
-                            </div>
-                        </div>
-                    </div>
-                </Grid>
-                <Grid item xs={12} md={3}>
-                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 hover:shadow-md transition-shadow">
-                        <div className="flex items-center gap-3">
-                            <div className="p-3 bg-green-100 rounded-lg">
-                                <MapPinIcon className="h-6 w-6 text-green-600" />
-                            </div>
-                            <div>
-                                <div className="text-sm font-medium text-slate-500">Distancia VUELTA</div>
-                                <div className="text-2xl font-bold text-green-600">{normalizeKPI(distanciaVuelta)} km</div>
-                            </div>
-                        </div>
-                    </div>
-                </Grid>
-            </Grid>
-
-            {/* FILA 2: Gráficos con altura fija - Layout Modular */}
+            {/* FILA 1: Gráficos con altura fija - Layout Modular */}
             <Grid container spacing={2}>
                 <Grid item xs={12} md={6}>
                     <Card sx={{ height: 400, minHeight: 400 }}>
@@ -368,7 +593,17 @@ const EstadosYTiemposTab: React.FC = () => {
                                 Distribución por Estado
                             </Typography>
                             <Box sx={{ height: 340 }}>
-                                <Pie key="estados-pie-chart" data={pieData} options={pieOptions} />
+                                {statesInData.length > 0 ? (
+                                    <div id="estados-pie-chart-canvas">
+                                        <Pie key="estados-pie-chart" data={pieData} options={pieOptions} />
+                                    </div>
+                                ) : (
+                                    <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                        <Typography variant="body2" color="text.secondary">
+                                            No hay datos de estados disponibles
+                                        </Typography>
+                                    </Box>
+                                )}
                             </Box>
                         </CardContent>
                     </Card>
@@ -380,14 +615,24 @@ const EstadosYTiemposTab: React.FC = () => {
                                 Evolución Temporal
                             </Typography>
                             <Box sx={{ height: 340, overflow: 'auto' }}>
-                                <Bar key="estados-bar-chart" data={barData} options={barOptions} />
+                                {hasTimeDistribution ? (
+                                    <div id="estados-bar-chart-canvas">
+                                        <Bar key="estados-bar-chart" data={barData} options={barOptions} />
+                                    </div>
+                                ) : (
+                                    <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                        <Typography variant="body2" color="text.secondary">
+                                            No hay datos de distribución temporal disponibles
+                                        </Typography>
+                                    </Box>
+                                )}
                             </Box>
                         </CardContent>
                     </Card>
                 </Grid>
             </Grid>
 
-            {/* FILA 3: Timeline de Claves Operacionales (Opcional - Con Scroll) */}
+            {/* Timeline de Claves Operacionales (Con Scroll) */}
             <Card sx={{ mt: 2 }}>
                 <Tabs value={activeTab} onChange={handleTabChange} aria-label="estados tabs">
                     <Tab label="Resumen Estados" />
@@ -397,25 +642,43 @@ const EstadosYTiemposTab: React.FC = () => {
                 {/* Panel 1: Resumen de estados */}
                 <TabPanel value={activeTab} index={0}>
                     <Box sx={{ height: 300, overflow: 'auto' }}>
-                        <Grid container spacing={2}>
-                {Object.entries(data.summary.byState).map(([state, stats]) => (
-                                <Grid item xs={12} md={4} key={state}>
-                                    <Card variant="outlined">
-                            <CardContent>
-                                            <Typography variant="subtitle1" color="textSecondary" gutterBottom>
-                                    {state.charAt(0) + state.slice(1).toLowerCase()}
+                        {statesInData.length > 0 ? (
+                            <Grid container spacing={2}>
+                                {statesInData.map((state) => {
+                                    const stats = data.summary.byState[state];
+                                    if (!stats) return null;
+                                    
+                                    const colorInfo = stateColorMap[state] || { border: theme.palette.primary.main };
+                                    
+                                    return (
+                                        <Grid item xs={12} md={4} key={state}>
+                                            <Card variant="outlined" sx={{ borderLeft: `4px solid ${colorInfo.border}` }}>
+                                                <CardContent>
+                                                    <Typography variant="subtitle1" color="textSecondary" gutterBottom>
+                                                        {stateNames[state] || state.charAt(0) + state.slice(1).toLowerCase()}
+                                                    </Typography>
+                                                    <Typography variant="h5" sx={{ color: colorInfo.border }} fontWeight="bold">
+                                                        {(stats.duration / 3600).toFixed(1)} h
+                                                    </Typography>
+                                                    <Typography variant="body2" color="textSecondary">
+                                                        {stats.percentage.toFixed(1)}% del tiempo total
+                                                    </Typography>
+                                                    <Typography variant="caption" color="textSecondary" display="block" sx={{ mt: 1 }}>
+                                                        {stats.count} evento(s)
+                                                    </Typography>
+                                                </CardContent>
+                                            </Card>
+                                        </Grid>
+                                    );
+                                })}
+                            </Grid>
+                        ) : (
+                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
+                                <Typography variant="body2" color="text.secondary">
+                                    No hay datos de estados disponibles
                                 </Typography>
-                                            <Typography variant="h5" color="primary">
-                                    {(stats.duration / 3600).toFixed(1)} h
-                                </Typography>
-                                <Typography variant="body2" color="textSecondary">
-                                                {stats.percentage.toFixed(1)}% del tiempo total
-                                </Typography>
-                            </CardContent>
-                        </Card>
-                    </Grid>
-                ))}
-            </Grid>
+                            </Box>
+                        )}
                     </Box>
                 </TabPanel>
 

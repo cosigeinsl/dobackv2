@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
-import { speedAnalyzer } from '../services/speedAnalyzer';
+import { authenticate } from '../middleware/auth';
+import { validateOrganization } from '../middleware/validateOrganization';
+import { speedAnalyzer, agruparPorEpisodios, type EpisodioExceso } from '../services/speedAnalyzer';
 import { tomtomSpeedLimitsService } from '../services/TomTomSpeedLimitsService';
 import { logger } from '../utils/logger';
 
@@ -200,10 +202,22 @@ function isInPark(lat: number, lng: number): boolean {
  * GET /api/speed/violations
  * Obtiene violaciones de velocidad con clasificación DGT
  * ACTUALIZADO: Usa speedAnalyzer con límites correctos para camiones
+ * ✅ CHATGPT P0 CRÍTICO: Validar organizationId antes de procesar
  */
-router.get('/violations', async (req, res) => {
+router.get('/violations', 
+    authenticate,
+    validateOrganization,
+    async (req, res) => {
     try {
-        const organizationId = req.query.organizationId as string || 'default-org';
+        const organizationId = (req as any).user?.organizationId;
+        
+        if (!organizationId) {
+            logger.error('❌ Organization ID not found in speed violations endpoint');
+            return res.status(400).json({
+                success: false,
+                error: 'Organization ID required'
+            });
+        }
         // Aceptar ambos formatos: from/to y startDate/endDate
         const from = (req.query.from as string) || (req.query.startDate as string);
         const to = (req.query.to as string) || (req.query.endDate as string);
@@ -283,9 +297,68 @@ router.get('/violations', async (req, res) => {
                 excess: v.excess
             }));
 
-            const filteredViolations = applyViolationFilters(baseViolations, filters);
+            // ✅ Aplicar agrupación por episodios también a violaciones cacheadas
+            logger.info(`Agrupando ${baseViolations.length} violaciones cacheadas en episodios...`);
+            
+            // Convertir SpeedViolation a ExcesoVelocidad para poder agrupar
+            const excesosFromStored = baseViolations
+                .filter(v => {
+                    // Validar que tenga timestamp válido
+                    const ts = new Date(v.timestamp);
+                    return !isNaN(ts.getTime());
+                })
+                .map(v => {
+                    const timestamp = new Date(v.timestamp);
+                    return {
+                        lat: v.lat,
+                        lon: v.lng,
+                        velocidad: v.speed,
+                        limite: v.speedLimit,
+                        exceso: v.excess,
+                        porcentajeExceso: (v.excess / v.speedLimit) * 100,
+                        tipoVia: v.roadType as any,
+                        rotativoOn: v.rotativoOn,
+                        justificado: false,
+                        severidad: v.violationType === 'grave' ? 'GRAVE' as const : 
+                                  v.violationType === 'moderada' ? 'MODERADA' as const : 'LEVE' as const,
+                        timestamp: timestamp,
+                        vehicleId: v.vehicleId,
+                        sessionId: v.sessionId || ''
+                    };
+                });
+            
+            logger.debug(`Convertidos ${excesosFromStored.length} violaciones a excesos (de ${baseViolations.length} totales)`);
+
+            const episodiosFromStored = agruparPorEpisodios(excesosFromStored);
+            logger.info(`Episodios generados desde cache: ${episodiosFromStored.length} (reducción de ${baseViolations.length} a ${episodiosFromStored.length})`);
+
+            // Convertir episodios de vuelta a SpeedViolation para compatibilidad
+            const violationsFromEpisodios: SpeedViolation[] = episodiosFromStored.map(episodio => ({
+                id: episodio.id,
+                sessionId: episodio.sessionId,
+                vehicleId: episodio.vehicleId,
+                vehicleName: vehicleNameMap.get(episodio.vehicleId) || episodio.vehicleId,
+                timestamp: episodio.startTime.toISOString(),
+                lat: episodio.lat,
+                lng: episodio.lon,
+                speed: episodio.maxSpeed,
+                speedLimit: episodio.speedLimit,
+                violationType: episodio.violationType,
+                rotativoOn: episodio.rotativoOn,
+                inPark: isInPark(episodio.lat, episodio.lon),
+                roadType: isRoadTypeCode(episodio.tipoVia) ? episodio.tipoVia : 'RESTO_VIAS_FUERA_POBLADO',
+                excess: episodio.maxExcess,
+                // Información adicional del episodio
+                durationSeconds: episodio.durationSeconds,
+                distanceKm: episodio.distanceKm,
+                totalViolations: episodio.totalViolations,
+                avgExcess: episodio.avgExcess,
+                avgSpeed: episodio.avgSpeed
+            } as any));
+
+            const filteredViolations = applyViolationFilters(violationsFromEpisodios, filters);
             const statsFromStored = buildStats(filteredViolations);
-            const summaryFromStored = buildSummary(baseViolations, filteredViolations);
+            const summaryFromStored = buildSummary(violationsFromEpisodios, filteredViolations);
 
             return res.json({
                 success: true,
@@ -360,6 +433,11 @@ router.get('/violations', async (req, res) => {
             return ts >= dateFrom && ts < (dateToExclusive as Date);
         });
 
+        // ✅ NUEVO: Agrupar excesos por episodios (reduce 275 violaciones a ~10-20 episodios)
+        logger.info(`Agrupando ${excesosFiltrados.length} excesos en episodios...`);
+        const episodios = agruparPorEpisodios(excesosFiltrados);
+        logger.info(`Episodios generados: ${episodios.length} (reducción de ${excesosFiltrados.length} a ${episodios.length})`);
+
         // Obtener nombres de vehículos
         const vehiculos = await prisma.vehicle.findMany({
             where: { organizationId },
@@ -371,7 +449,7 @@ router.get('/violations', async (req, res) => {
         const isValidSpeed = (s: number) => Number.isFinite(s) && s >= 0 && s <= 160;
         const clampExcess = (speed: number, limit: number) => Math.max(0, speed - limit);
 
-        // Convertir excesos a formato SpeedViolation
+        // Convertir episodios a formato SpeedViolation (usando el punto de máximo exceso)
         const isWithinMadridBounds = (lat: number, lon: number) =>
             Number.isFinite(lat) &&
             Number.isFinite(lon) &&
@@ -380,41 +458,36 @@ router.get('/violations', async (req, res) => {
             lon >= minLonMadrid &&
             lon <= maxLonMadrid;
 
-        const speedViolations: SpeedViolation[] = excesosFiltrados
-            .filter(exceso => {
-                return isWithinMadridBounds(exceso.lat, exceso.lon);
+        const speedViolations: SpeedViolation[] = episodios
+            .filter(episodio => {
+                return isWithinMadridBounds(episodio.lat, episodio.lon);
             })
-            .map(exceso => {
-                const inPark = isInPark(exceso.lat, exceso.lon);
-
-                // Mapear severidad a violationType
-                const violationType: 'grave' | 'moderada' | 'leve' | 'correcto' =
-                    exceso.severidad === 'GRAVE' ? 'grave' :
-                        exceso.severidad === 'MODERADA' ? 'moderada' :
-                            exceso.severidad === 'LEVE' ? 'leve' :
-                                'correcto';
-
-                const speed = isValidSpeed(exceso.velocidad) ? exceso.velocidad : 0;
-                const speedLimit = isValidSpeed(exceso.limite) ? exceso.limite : 0;
-                const excess = clampExcess(speed, speedLimit);
-                const roadType = isRoadTypeCode(exceso.tipoVia) ? exceso.tipoVia : 'RESTO_VIAS_FUERA_POBLADO';
+            .map(episodio => {
+                const inPark = isInPark(episodio.lat, episodio.lon);
+                const roadType = isRoadTypeCode(episodio.tipoVia) ? episodio.tipoVia : 'RESTO_VIAS_FUERA_POBLADO';
 
                 return {
-                    id: `${exceso.sessionId}_${exceso.timestamp.getTime()}`,
-                    sessionId: exceso.sessionId,
-                    vehicleId: exceso.vehicleId,
-                    vehicleName: vehiculosMap.get(exceso.vehicleId) || exceso.vehicleId,
-                    timestamp: exceso.timestamp.toISOString(),
-                    lat: exceso.lat,
-                    lng: exceso.lon,
-                    speed,
-                    speedLimit,
-                    violationType,
-                    rotativoOn: exceso.rotativoOn,
+                    id: episodio.id,
+                    sessionId: episodio.sessionId,
+                    vehicleId: episodio.vehicleId,
+                    vehicleName: vehiculosMap.get(episodio.vehicleId) || episodio.vehicleId,
+                    timestamp: episodio.startTime.toISOString(), // Usar startTime del episodio
+                    lat: episodio.lat, // Ubicación del máximo exceso
+                    lng: episodio.lon,
+                    speed: episodio.maxSpeed, // Velocidad máxima del episodio
+                    speedLimit: episodio.speedLimit,
+                    violationType: episodio.violationType,
+                    rotativoOn: episodio.rotativoOn,
                     inPark,
                     roadType,
-                    excess
-                };
+                    excess: episodio.maxExcess, // Máximo exceso del episodio
+                    // Información adicional del episodio
+                    durationSeconds: episodio.durationSeconds,
+                    distanceKm: episodio.distanceKm,
+                    totalViolations: episodio.totalViolations,
+                    avgExcess: episodio.avgExcess,
+                    avgSpeed: episodio.avgSpeed
+                } as any; // Usar 'as any' para incluir campos adicionales
             });
 
         logger.info(`Excesos convertidos (filtrados por rango): ${speedViolations.length}`);
@@ -676,10 +749,22 @@ router.get('/statistics', async (req, res) => {
 /**
  * GET /api/speed/critical-zones
  * Obtiene ranking de tramos con más excesos de velocidad
+ * ✅ CHATGPT P0 CRÍTICO: Validar organizationId antes de procesar
  */
-router.get('/critical-zones', async (req, res) => {
+router.get('/critical-zones',
+    authenticate,
+    validateOrganization,
+    async (req, res) => {
     try {
-        const organizationId = req.query.organizationId as string || 'default-org';
+        const organizationId = (req as any).user?.organizationId;
+        
+        if (!organizationId) {
+            logger.error('❌ Organization ID not found in speed critical-zones endpoint');
+            return res.status(400).json({
+                success: false,
+                error: 'Organization ID required'
+            });
+        }
         const limit = parseInt(req.query.limit as string) || 10;
         const rotativoFilter = req.query.rotativoOn as string || 'all';
         const violationFilter = req.query.violationType as string || 'all';

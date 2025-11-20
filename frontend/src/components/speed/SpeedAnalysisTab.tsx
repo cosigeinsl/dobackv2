@@ -2,53 +2,108 @@ import {
     DocumentArrowDownIcon,
     ExclamationTriangleIcon,
     FunnelIcon,
-    MapIcon
+    MapIcon,
+    ArrowsPointingOutIcon,
+    ArrowsPointingInIcon
 } from '@heroicons/react/24/outline';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { useTheme } from '@mui/material/styles';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     CircleMarker,
     Tooltip as LeafletTooltip,
     MapContainer,
     Popup,
-    TileLayer,
-    useMap
+    TileLayer
 } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
 import { MAP_CONFIG, SPEED_ENDPOINTS } from '../../config/api';
 import { getOrganizationId } from '../../config/organization';
 import { usePDFExport } from '../../hooks/usePDFExport';
+import { useGlobalFilters } from '../../hooks/useGlobalFilters';
+import { useAuth } from '../../contexts/AuthContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
+import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
 import { apiService } from '../../services/api';
-import { EnhancedKPIData, EnhancedTabExportData } from '../../services/enhancedPDFExportService';
+import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData } from '../../services/enhancedPDFExportService';
 import { SpeedViolation, SpeedViolationRoadType } from '../../types/deviceControl';
 import { logger } from '../../utils/logger';
 import LocationDisplay from '../LocationDisplay';
 import SpeedViolationPopup from '../SpeedViolationPopup';
+// ✅ P0 CRÍTICO: Usar componentes compartidos en lugar de duplicados locales
+import { MapUpdater } from '../maps/MapUpdater';
+import { MapControls } from '../maps/MapControls';
 
 interface SpeedAnalysisTabProps {
-    organizationId: string;
-    vehicleIds?: string[];
-    startDate?: string;
-    endDate?: string;
+    // ✅ P0 CRÍTICO: Props eliminadas, ahora usa useGlobalFilters()
 }
 
-// Componente para actualizar el mapa
-const MapUpdater: React.FC<{ center: [number, number]; zoom: number }> = ({ center, zoom }) => {
-    const map = useMap();
-    useEffect(() => {
-        map.setView(center, zoom);
-    }, [center, zoom, map]);
-    return null;
-};
+// ✅ P0 CRÍTICO: MapUpdater movido a componente compartido en components/maps/MapUpdater.tsx
 
-const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
-    organizationId,
-    vehicleIds,
-    startDate,
-    endDate
-}) => {
+// Componente memoizado para marcadores de violación
+const ViolationMarker: React.FC<{
+    violation: SpeedViolation;
+    getViolationColor: (type: string) => string;
+    getRoadTypeText: (roadType: string) => string;
+}> = React.memo(({ violation, getViolationColor, getRoadTypeText }) => {
+    const violationColor = getViolationColor(violation.violationType);
+    const pathOptions = useMemo(() => ({
+        color: violationColor,
+        fillColor: violationColor,
+        fillOpacity: 0.7,
+        weight: 2
+    }), [violationColor]);
+
+    return (
+        <CircleMarker
+            center={[violation.lat, violation.lng]}
+            radius={8}
+            pathOptions={pathOptions}
+        >
+            <Popup 
+                maxWidth={400} 
+                className="speed-event-popup" 
+                autoPan={true}
+                autoPanPadding={[50, 50]}
+                closeOnClick={false}
+                autoClose={true}
+            >
+                <SpeedViolationPopup
+                    violation={violation}
+                    getRoadTypeText={getRoadTypeText}
+                />
+            </Popup>
+            <LeafletTooltip>
+                {violation.vehicleName} - {violation.speed} km/h
+            </LeafletTooltip>
+        </CircleMarker>
+    );
+}, (prevProps, nextProps) => {
+    // Comparación personalizada para evitar re-renders innecesarios
+    return (
+        prevProps.violation.id === nextProps.violation.id &&
+        prevProps.violation.lat === nextProps.violation.lat &&
+        prevProps.violation.lng === nextProps.violation.lng &&
+        prevProps.violation.violationType === nextProps.violation.violationType
+    );
+});
+
+ViolationMarker.displayName = 'ViolationMarker';
+
+// ✅ P0 CRÍTICO: MapControls movido a componente compartido en components/maps/MapControls.tsx
+
+const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
+    // ✅ P0 CRÍTICO: Usar useGlobalFilters() en lugar de recibir props
+    const { user } = useAuth();
+    const { filters, vehicles, filterVersion, updateTrigger } = useGlobalFilters();
+    
+    const organizationId = user?.organizationId || '';
+    const vehicleIds = filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : undefined;
+    const startDate = filters.dateRange?.start;
+    const endDate = filters.dateRange?.end;
+
+    const theme = useTheme();
     const ROAD_TYPE_LABELS: Record<SpeedViolationRoadType, string> = {
         AUTOPISTA_AUTOVIA: 'Autovía',
         AUTOPISTA_URBANA: 'Autopista Urbana',
@@ -95,15 +150,20 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
     // Estados del mapa
     const [mapCenter, setMapCenter] = useState<[number, number]>([40.5149, -3.7578]);
     const [mapZoom, setMapZoom] = useState(12);
+    const [initialCenter] = useState<[number, number]>([40.5149, -3.7578]);
+    const [initialZoom] = useState(12);
     const mapRef = useRef<L.Map | null>(null);
+    const mapContainerRef = useRef<HTMLDivElement | null>(null);
+    const [isFullscreen, setIsFullscreen] = useState(false);
 
     // Estados para desglose de incidencias
     const [expandedCategory, setExpandedCategory] = useState<'grave' | 'moderado' | 'leve' | null>(null);
     const [showIncidentsModal, setShowIncidentsModal] = useState(false);
 
     // Hook para exportación PDF
-    const { exportEnhancedTabToPDF, isExporting } = usePDFExport();
+    const { exportEnhancedTabToPDF, isExporting, captureElementEnhanced } = usePDFExport();
     const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
+    const { options: exportOptions } = usePDFExportOptions();
 
     // Cargar datos
     const loadData = useCallback(async () => {
@@ -168,25 +228,27 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
         } finally {
             setLoading(false);
         }
-    }, [organizationId, vehicleIds, startDate, endDate, rotativoFilter, violationFilter, roadTypeFilter]);
+        // ✅ P0 CRÍTICO: Actualizar dependencias para reaccionar a cambios en filtros globales
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [filterVersion, updateTrigger, organizationId, vehicleIds, startDate, endDate, rotativoFilter, violationFilter, roadTypeFilter]);
 
     useEffect(() => {
         loadData();
     }, [loadData]);
 
-    // Obtener color según tipo de violación
-    const getViolationColor = (violationType: string): string => {
+    // Obtener color según tipo de violación usando theme (memoizado)
+    const getViolationColor = useCallback((violationType: string): string => {
         switch (violationType) {
             case 'grave':
-                return '#EF4444'; // Rojo
+                return theme.palette.error.main; // Rojo
             case 'moderado':
-                return '#F97316'; // Naranja
+                return theme.palette.warning.dark; // Naranja
             case 'leve':
-                return '#F59E0B'; // Amarillo
+                return theme.palette.warning.main; // Amarillo
             default:
-                return '#9CA3AF'; // Gris
+                return theme.palette.text.disabled; // Gris
         }
-    };
+    }, [theme]);
 
     // Obtener texto del tipo de vía
     const getRoadTypeText = (roadType: string): string => {
@@ -201,6 +263,60 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
         setMapCenter([zone.lat, zone.lng]);
         setMapZoom(15);
     };
+
+    // Manejar pantalla completa
+    const handleFullscreen = useCallback(() => {
+        if (!mapContainerRef.current) return;
+
+        if (!document.fullscreenElement) {
+            mapContainerRef.current.requestFullscreen().then(() => {
+                setIsFullscreen(true);
+                // Redimensionar mapa después de entrar en pantalla completa
+                setTimeout(() => {
+                    if (mapRef.current) {
+                        mapRef.current.invalidateSize();
+                    }
+                }, 100);
+            }).catch((err) => {
+                logger.error('Error entrando en pantalla completa:', err);
+            });
+        } else {
+            document.exitFullscreen().then(() => {
+                setIsFullscreen(false);
+                // Redimensionar mapa después de salir de pantalla completa
+                setTimeout(() => {
+                    if (mapRef.current) {
+                        mapRef.current.invalidateSize();
+                    }
+                }, 100);
+            }).catch((err) => {
+                logger.error('Error saliendo de pantalla completa:', err);
+            });
+        }
+    }, []);
+
+    // Manejar reset de vista
+    const handleResetView = useCallback(() => {
+        setMapCenter(initialCenter);
+        setMapZoom(initialZoom);
+    }, [initialCenter, initialZoom]);
+
+    // Detectar cambios en fullscreen
+    useEffect(() => {
+        const handleFullscreenChange = () => {
+            setIsFullscreen(!!document.fullscreenElement);
+            if (mapRef.current) {
+                setTimeout(() => {
+                    mapRef.current?.invalidateSize();
+                }, 100);
+            }
+        };
+
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        return () => {
+            document.removeEventListener('fullscreenchange', handleFullscreenChange);
+        };
+    }, []);
 
     // Manejar click en categoría de incidencias
     const handleCategoryClick = (category: 'grave' | 'moderado' | 'leve') => {
@@ -278,7 +394,12 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
                 }
             ];
 
-            const violationsData = violations.slice(0, 30).map(v => ({
+            // Incluir todos los excesos si se solicita, sino top 100
+            const violationsToInclude = exportOptions?.includeAllEvents 
+                ? (violations.length > 100 ? violations.slice(0, 100) : violations)
+                : violations.slice(0, 100);
+            
+            const violationsData = violationsToInclude.map(v => ({
                 timestamp: new Date(v.timestamp).toLocaleString('es-ES', {
                     day: '2-digit',
                     month: '2-digit',
@@ -296,6 +417,122 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
                 coordinates: { lat: v.lat, lng: v.lng }
             }));
 
+            // Tablas detalladas
+            const tables: EnhancedTableData[] = [];
+            
+            // Tabla de violaciones detalladas
+            if (violationsToInclude.length > 0) {
+                const violationRows = violationsToInclude.map(v => [
+                    v.vehicleName || 'N/A',
+                    v.violationType || 'N/A',
+                    `${v.speed} km/h`,
+                    `${v.speedLimit} km/h`,
+                    `${(v.speed - v.speedLimit).toFixed(1)} km/h`,
+                    v.rotativoOn ? 'Sí' : 'No',
+                    new Date(v.timestamp).toLocaleString('es-ES', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    })
+                ]);
+                
+                tables.push({
+                    title: `Violaciones Detalladas${exportOptions?.includeAllEvents ? ` (${violationsToInclude.length} violaciones)` : ` (Top ${violationsToInclude.length})`}`,
+                    subtitle: 'Excesos de velocidad detectados ordenados por fecha',
+                    headers: ['Vehículo', 'Tipo', 'Velocidad', 'Límite', 'Exceso', 'Rotativo', 'Fecha/Hora'],
+                    rows: violationRows,
+                    columnWidths: [20, 15, 12, 12, 12, 12, 17]
+                });
+            }
+
+            // Tabla de análisis por vehículo
+            const vehicleStats = violations.reduce((acc, v) => {
+                const vehicle = v.vehicleName || 'Desconocido';
+                if (!acc[vehicle]) {
+                    acc[vehicle] = { total: 0, grave: 0, moderado: 0, leve: 0 };
+                }
+                acc[vehicle].total++;
+                if (v.violationType === 'grave') acc[vehicle].grave++;
+                else if (v.violationType === 'moderado') acc[vehicle].moderado++;
+                else if (v.violationType === 'leve') acc[vehicle].leve++;
+                return acc;
+            }, {} as Record<string, { total: number; grave: number; moderado: number; leve: number }>);
+
+            if (Object.keys(vehicleStats).length > 0) {
+                const vehicleRows = Object.entries(vehicleStats)
+                    .sort((a, b) => b[1].total - a[1].total)
+                    .map(([vehicle, stats]) => [
+                        vehicle,
+                        stats.total.toString(),
+                        stats.grave.toString(),
+                        stats.moderado.toString(),
+                        stats.leve.toString()
+                    ]);
+                
+                tables.push({
+                    title: 'Análisis por Vehículo',
+                    subtitle: 'Distribución de violaciones según vehículo',
+                    headers: ['Vehículo', 'Total', 'Graves', 'Moderadas', 'Leves'],
+                    rows: vehicleRows,
+                    columnWidths: [40, 15, 15, 15, 15]
+                });
+            }
+
+            // Capturar gráficas si se solicitan
+            const charts: any[] = [];
+            if (exportOptions?.includeCharts && captureElementEnhanced) {
+                try {
+                    // Capturar gráfica de distribución por tipo
+                    const typeChartImage = await captureElementEnhanced('speed-type-chart-canvas', 2);
+                    if (typeChartImage) {
+                        charts.push({
+                            type: 'bar',
+                            title: 'Distribución por Tipo de Violación',
+                            subtitle: 'Número de excesos según severidad',
+                            image: typeChartImage
+                        });
+                    }
+
+                    // Capturar gráfica de análisis por vehículo
+                    const vehicleChartImage = await captureElementEnhanced('speed-vehicle-chart-canvas', 2);
+                    if (vehicleChartImage) {
+                        charts.push({
+                            type: 'bar',
+                            title: 'Análisis por Vehículo',
+                            subtitle: 'Violaciones por vehículo',
+                            image: vehicleChartImage
+                        });
+                    }
+                } catch (error) {
+                    logger.warn('Error capturando gráficas para PDF de velocidad', { error });
+                }
+            }
+
+            // Capturar mapa si se solicita
+            let mapImage: string | null = null;
+            if (exportOptions?.includeMaps) {
+                try {
+                    const mapElement = document.querySelector('.leaflet-container');
+                    if (mapElement) {
+                        const html2canvas = (await import('html2canvas')).default;
+                        await new Promise(resolve => setTimeout(resolve, 1000)); // Esperar renderizado
+                        const canvas = await html2canvas(mapElement as HTMLElement, {
+                            scale: 2,
+                            useCORS: true,
+                            allowTaint: true,
+                            backgroundColor: '#ffffff',
+                            logging: false
+                        });
+                        mapImage = canvas.toDataURL('image/png');
+                        logger.info('Mapa de velocidad capturado exitosamente');
+                    }
+                } catch (error) {
+                    logger.warn('Error capturando mapa para PDF de velocidad', { error });
+                }
+            }
+
             const exportData: EnhancedTabExportData = {
                 tabName: 'Análisis de Velocidad',
                 tabIndex: 2,
@@ -303,6 +540,15 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
                 description: 'Análisis detallado de excesos de velocidad detectados en la flota, clasificados según normativa DGT para vehículos de emergencia. Incluye límites diferenciados por tipo de vía y estado del rotativo.',
                 kpis,
                 speedViolations: violationsData,
+                tables,
+                charts,
+                mapData: mapImage ? {
+                    type: 'speed' as const,
+                    center: [40.5149, -3.7578] as [number, number],
+                    zoom: 12,
+                    points: violations.length,
+                    image: mapImage
+                } : undefined,
                 sections: [
                     {
                         title: 'Limites de Velocidad Aplicados',
@@ -337,7 +583,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
             logger.error('Error exportando PDF de velocidad', { error });
             alert('Error al exportar PDF. Por favor, inténtelo de nuevo.');
         }
-    }, [violations, exportEnhancedTabToPDF]);
+    }, [violations, exportEnhancedTabToPDF, exportOptions, captureElementEnhanced]);
 
     useEffect(() => {
         const exportHandler = async () => {
@@ -379,6 +625,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
         };
     }, [violations]);
 
+
     if (loading) {
         return (
             <div className="flex items-center justify-center p-8">
@@ -390,17 +637,17 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
 
     if (error) {
         return (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-6">
-                <div className="flex items-center gap-3 text-red-700">
-                    <svg className="h-6 w-6 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                <div className="flex items-center gap-2 text-red-700">
+                    <svg className="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                     </svg>
                     <div>
-                        <h3 className="font-semibold text-lg">Error al cargar datos de velocidad</h3>
+                        <h3 className="font-semibold text-base">Error al cargar datos de velocidad</h3>
                         <p className="text-sm mt-1">{error}</p>
                         <button
                             onClick={loadData}
-                            className="mt-3 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium"
+                            className="mt-3 px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium"
                         >
                             Reintentar
                         </button>
@@ -417,12 +664,12 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
                 <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2">
                         <FunnelIcon className="h-5 w-5 text-slate-600" />
-                        <h3 className="text-lg font-semibold text-slate-800">Filtros de Análisis de Velocidad</h3>
+                        <h3 className="text-base font-semibold text-slate-800">Filtros de Análisis de Velocidad</h3>
                     </div>
                     <button
                         onClick={handleExportPDF}
                         disabled={isExporting || violations.length === 0}
-                        className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors text-sm font-medium"
+                        className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg disabled:bg-slate-300 disabled:cursor-not-allowed text-sm font-medium"
                     >
                         <DocumentArrowDownIcon className="h-5 w-5" />
                         {isExporting ? 'Generando...' : 'Exportar Reporte Detallado'}
@@ -440,9 +687,9 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
                                 <button
                                     key={filter}
                                     onClick={() => setRotativoFilter(filter)}
-                                    className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors flex-1 ${rotativoFilter === filter
+                                    className={`px-3 py-1 rounded-lg text-sm font-medium flex-1 ${rotativoFilter === filter
                                         ? 'bg-blue-500 text-white'
-                                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                        : 'bg-slate-100 text-slate-600'
                                         }`}
                                 >
                                     {filter === 'all' ? 'Todos' : filter === 'on' ? 'ON' : 'OFF'}
@@ -461,9 +708,9 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
                                 <button
                                     key={filter}
                                     onClick={() => setViolationFilter(filter)}
-                                    className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors flex-1 ${violationFilter === filter
+                                    className={`px-3 py-1 rounded-lg text-sm font-medium flex-1 ${violationFilter === filter
                                         ? 'bg-blue-500 text-white'
-                                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                        : 'bg-slate-100 text-slate-600'
                                         }`}
                                 >
                                     {filter === 'all' ? 'Todos' : filter.charAt(0).toUpperCase() + filter.slice(1)}
@@ -591,12 +838,17 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
                             </div>
                         </div>
 
-                        <div className="h-[600px] rounded-xl border border-slate-300 overflow-hidden">
+                        <div 
+                            ref={mapContainerRef}
+                            className={`${isFullscreen ? 'fixed inset-0 z-[9999]' : 'h-[600px]'} rounded-xl border border-slate-300 overflow-hidden`}
+                            style={isFullscreen ? { height: '100vh', width: '100vw' } : {}}
+                        >
                             <MapContainer
                                 center={mapCenter}
                                 zoom={mapZoom}
                                 className="h-full w-full"
                                 style={{ height: '100%', width: '100%' }}
+                                zoomControl={false}
                                 ref={mapRef}
                             >
                                 <TileLayer
@@ -605,37 +857,27 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
                                 />
 
                                 <MapUpdater center={mapCenter} zoom={mapZoom} />
+                                <MapControls 
+                                    onFullscreen={handleFullscreen}
+                                    isFullscreen={isFullscreen}
+                                    onResetView={handleResetView}
+                                />
 
                                 {/* Violaciones con clustering */}
                                 <MarkerClusterGroup
                                     chunkedLoading
-                                    zoomToBoundsOnClick={true}
+                                    zoomToBoundsOnClick={false}
                                     spiderfyOnMaxZoom={true}
                                     maxClusterRadius={80}
                                 >
-                                    {violations.map((violation, index) => (
-                                        <CircleMarker
-                                            key={`violation-${violation.id || index}`}
-                                            center={[violation.lat, violation.lng]}
-                                            radius={8}
-                                            pathOptions={{
-                                                color: getViolationColor(violation.violationType),
-                                                fillColor: getViolationColor(violation.violationType),
-                                                fillOpacity: 0.7,
-                                                weight: 2
-                                            }}
-                                        >
-                                            <Popup maxWidth={400} className="speed-event-popup" autoPan={true}>
-                                                <SpeedViolationPopup
-                                                    violation={violation}
-                                                    getRoadTypeText={getRoadTypeText}
-                                                />
-                                            </Popup>
-                                            <LeafletTooltip>
-                                                {violation.vehicleName} - {violation.speed} km/h
-                                            </LeafletTooltip>
-                                        </CircleMarker>
-                                    ))}
+                                    {violations.map((violation) => (
+                                    <ViolationMarker
+                                        key={`violation-${violation.id}`}
+                                        violation={violation}
+                                        getViolationColor={getViolationColor}
+                                        getRoadTypeText={getRoadTypeText}
+                                    />
+                                ))}
                                 </MarkerClusterGroup>
                             </MapContainer>
                         </div>
@@ -653,7 +895,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
                             {criticalZones.map((zone) => (
                                 <div
                                     key={zone.rank}
-                                    className="border border-slate-200 rounded-lg p-4 cursor-pointer hover:bg-slate-50 hover:shadow-md transition-all"
+                                    className="border border-slate-200 rounded-xl p-4 cursor-pointer hover:bg-slate-50 hover:shadow-md transition-all"
                                     onClick={() => handleZoneClick(zone)}
                                 >
                                     <div className="flex items-start gap-3">
@@ -686,13 +928,13 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
                                                 </div>
 
                                                 <div className="flex gap-2 mt-2">
-                                                    <span className="px-2 py-0.5 bg-red-100 text-red-700 rounded text-xs">
+                                                    <span className="px-2 py-0.5 bg-red-100 text-red-700 rounded-lg text-xs font-medium">
                                                         🔴 {zone.grave}
                                                     </span>
-                                                    <span className="px-2 py-0.5 bg-orange-100 text-orange-700 rounded text-xs">
+                                                    <span className="px-2 py-0.5 bg-orange-100 text-orange-700 rounded-lg text-xs font-medium">
                                                         🟠 {zone.moderado || 0}
                                                     </span>
-                                                    <span className="px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded text-xs">
+                                                    <span className="px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded-lg text-xs font-medium">
                                                         🟡 {zone.leve}
                                                     </span>
                                                 </div>
@@ -730,9 +972,9 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
             {showIncidentsModal && expandedCategory && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
                     <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden flex flex-col">
-                        <div className="p-6 border-b border-slate-200">
+                        <div className="p-4 border-b border-slate-200">
                             <div className="flex items-center justify-between">
-                                <h3 className="text-xl font-bold text-slate-800">
+                                <h3 className="text-base font-bold text-slate-800">
                                     Excesos {expandedCategory === 'grave' ? 'Graves' : expandedCategory === 'moderado' ? 'Moderados' : 'Leves'}
                                 </h3>
                                 <button
@@ -746,7 +988,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({
                                 Haz clic en cualquier exceso para localizarlo en el mapa
                             </p>
                         </div>
-                        <div className="flex-1 overflow-y-auto p-6">
+                        <div className="flex-1 overflow-y-auto p-4">
                             <div className="space-y-3">
                                 {getIncidentsByCategory(expandedCategory).map((incident, index) => (
                                     <div

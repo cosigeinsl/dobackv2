@@ -82,10 +82,56 @@ router.get('/estados-summary', authenticate, async (req: Request, res: Response)
             });
         }
 
+        // ✅ P0 CRÍTICO: Convertir 'to' a exclusivo para recorte de segmentos
+        const dateFrom = from ? new Date(from) : undefined;
+        const dateToExclusive = to ? (() => {
+            const d = new Date(to);
+            d.setDate(d.getDate() + 1);
+            return d;
+        })() : undefined;
+
         // ✅ Obtener claves de esas sesiones (usando operational_state_segments, NO OperationalKey)
-        const claves = await prisma.operational_state_segments.findMany({
-            where: { sessionId: { in: sessionIds } }
+        // ✅ P0 CRÍTICO: Filtrar segmentos que se solapan con el rango de fechas
+        const clavesRaw = await prisma.operational_state_segments.findMany({
+            where: { 
+                sessionId: { in: sessionIds },
+                ...(dateFrom && dateToExclusive ? {
+                    AND: [
+                        { startTime: { lt: dateToExclusive } },
+                        { endTime: { gt: dateFrom } }
+                    ]
+                } : {})
+            }
         });
+
+        // ✅ P0 CRÍTICO: Función para recortar segmento al rango de fechas
+        const clipSegmentToRange = (segment: any, rangeStart: Date, rangeEnd: Date): number => {
+            const segStart = segment.startTime > rangeStart ? segment.startTime : rangeStart;
+            const segEndRaw = segment.endTime || segment.startTime;
+            const segEnd = segEndRaw < rangeEnd ? segEndRaw : rangeEnd;
+            
+            if (segEnd <= segStart) {
+                return 0; // Segmento fuera del rango
+            }
+            
+            return Math.floor((segEnd.getTime() - segStart.getTime()) / 1000); // Duración en segundos
+        };
+
+        // ✅ P0 CRÍTICO: Recortar segmentos al rango de fechas si está definido
+        const claves = dateFrom && dateToExclusive
+            ? clavesRaw.map(clave => {
+                const clippedDuration = clipSegmentToRange(clave, dateFrom, dateToExclusive);
+                return {
+                    ...clave,
+                    durationSeconds: clippedDuration,
+                    // Ajustar startTime y endTime para el segmento recortado
+                    startTime: clave.startTime > dateFrom ? clave.startTime : dateFrom,
+                    endTime: clave.endTime && clave.endTime < dateToExclusive 
+                        ? clave.endTime 
+                        : dateToExclusive
+                };
+            }).filter(clave => clave.durationSeconds > 0) // Filtrar segmentos vacíos después del recorte
+            : clavesRaw;
 
         // Mapeo de clave a estado
         const claveToState: Record<number, string> = {

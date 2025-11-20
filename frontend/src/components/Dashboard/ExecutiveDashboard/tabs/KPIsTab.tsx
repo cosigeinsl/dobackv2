@@ -5,14 +5,22 @@ import {
     KeyIcon,
     TruckIcon
 } from '@heroicons/react/24/outline';
-import React, { useEffect, useState } from 'react';
+import { Alert, Box, Button, Card, CardContent, Grid, Typography } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Bar, Pie } from 'react-chartjs-2';
+import { useAuth } from '../../../../contexts/AuthContext';
 import { usePDFExportContext } from '../../../../contexts/PDFExportContext';
+import { usePDFExportOptions } from '../../../../contexts/PDFExportOptionsContext';
+import { useGlobalFilters } from '../../../../hooks/useGlobalFilters';
 import { useKPIs } from '../../../../hooks/useKPIs';
 import { usePDFExport } from '../../../../hooks/usePDFExport';
+import { apiService } from '../../../../services/api';
 import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData, PDFSection } from '../../../../services/enhancedPDFExportService';
 import { ActivityMetrics, EventDetail, StatesSummary } from '../../../../services/kpiService';
 import { NormalizedStabilityMetrics, normalizeStabilityMetrics } from '../../../../utils/normalizeKPIs';
 import { KPICard } from '../components/KPICard';
+import { logger } from '../../../../utils/logger';
 
 const OPERATIONAL_KEY_DETAILS: Record<number, { label: string; description: string }> = {
     0: { label: 'Clave 0 · Taller', description: 'Vehículo fuera de servicio por mantenimiento o reparación programada.' },
@@ -62,12 +70,14 @@ const formatDateTime = (value: Date | string): string => {
     });
 };
 
-const buildKPIsExportData = (
+const buildKPIsExportData = async (
     activity: ActivityMetrics | undefined,
     avgSpeed: number,
     states: StatesSummary | undefined,
-    stability: NormalizedStabilityMetrics
-): EnhancedTabExportData => {
+    stability: NormalizedStabilityMetrics,
+    exportOptions?: { includeAllEvents?: boolean; includeOperationalKeys?: boolean; includeCharts?: boolean },
+    captureElementEnhanced?: (elementId: string, scale?: number) => Promise<string | null>
+): Promise<EnhancedTabExportData> => {
     const exportDate = new Date();
     const stateIntervals = states?.states ?? [];
 
@@ -165,30 +175,143 @@ const buildKPIsExportData = (
     ];
 
     const tables: EnhancedTableData[] = [];
-    if (keyRows.length > 0) {
+    
+    // Tabla de claves operacionales (si está habilitada)
+    if (keyRows.length > 0 && (exportOptions?.includeOperationalKeys !== false)) {
         tables.push({
-            title: 'Distribución por clave operacional',
-            headers: ['Clave', 'Descripción', 'Duración acumulada', 'Ocurrencias'],
-            rows: keyRows
+            title: 'Distribución por Clave Operacional',
+            subtitle: 'Todos los estados operacionales registrados',
+            headers: ['Clave', 'Descripción', 'Duración Acumulada', 'Ocurrencias'],
+            rows: keyRows,
+            columnWidths: [25, 45, 15, 15]
         });
     }
+    
+    // Tabla de incidencias por tipo
     if (incidentRows.length > 0) {
         tables.push({
-            title: 'Incidencias por tipo de evento',
-            headers: ['Tipo de evento', 'Total'],
-            rows: incidentRows,
-            footerText: `Total incidencias: ${formatNumber(totalIncidents)}`
+            title: 'Incidencias por Tipo de Evento',
+            subtitle: 'Desglose de incidencias según tipo',
+            headers: ['Tipo de Evento', 'Total'],
+            rows: exportOptions?.includeAllEvents ? incidentRows : incidentRows, // Ya incluye todos
+            footerText: `Total incidencias: ${formatNumber(totalIncidents)}`,
+            columnWidths: [70, 30]
         });
     }
 
+    // Tabla detallada de eventos críticos (si se solicitan todos los eventos)
+    if (exportOptions?.includeAllEvents && stability.eventos_detallados) {
+        // Eventos críticos
+        const criticalEvents = stability.eventos_detallados.critical || [];
+        if (criticalEvents.length > 0) {
+            const criticalRows = criticalEvents.map((event: EventDetail) => [
+                event.vehicle_identifier || 'N/A',
+                event.tipo || 'N/A',
+                event.si ? event.si.toFixed(3) : 'N/A',
+                event.timestamp ? formatDateTime(event.timestamp) : 'N/A',
+                event.session_date ? formatDateTime(event.session_date) : 'N/A'
+            ]);
+            
+            tables.push({
+                title: `Eventos Críticos Detallados (${criticalEvents.length} eventos)`,
+                subtitle: 'Todos los eventos con SI < 0.20 (severidad grave)',
+                headers: ['Vehículo', 'Tipo', 'Índice SI', 'Hora Evento', 'Fecha Sesión'],
+                rows: criticalRows,
+                columnWidths: [20, 25, 15, 20, 20]
+            });
+        }
+
+        // Eventos moderados
+        const moderateEvents = stability.eventos_detallados.moderate || [];
+        if (moderateEvents.length > 0) {
+            const moderateRows = moderateEvents.map((event: EventDetail) => [
+                event.vehicle_identifier || 'N/A',
+                event.tipo || 'N/A',
+                event.si ? event.si.toFixed(3) : 'N/A',
+                event.timestamp ? formatDateTime(event.timestamp) : 'N/A',
+                event.session_date ? formatDateTime(event.session_date) : 'N/A'
+            ]);
+            
+            tables.push({
+                title: `Eventos Moderados Detallados (${moderateEvents.length} eventos)`,
+                subtitle: 'Todos los eventos con 0.20 ≤ SI < 0.35 (severidad moderada)',
+                headers: ['Vehículo', 'Tipo', 'Índice SI', 'Hora Evento', 'Fecha Sesión'],
+                rows: moderateRows,
+                columnWidths: [20, 25, 15, 20, 20]
+            });
+        }
+
+        // Eventos leves
+        const lightEvents = stability.eventos_detallados.light || [];
+        if (lightEvents.length > 0) {
+            const lightRows = lightEvents.map((event: EventDetail) => [
+                event.vehicle_identifier || 'N/A',
+                event.tipo || 'N/A',
+                event.si ? event.si.toFixed(3) : 'N/A',
+                event.timestamp ? formatDateTime(event.timestamp) : 'N/A',
+                event.session_date ? formatDateTime(event.session_date) : 'N/A'
+            ]);
+            
+            tables.push({
+                title: `Eventos Leves Detallados (${lightEvents.length} eventos)`,
+                subtitle: 'Todos los eventos con 0.35 ≤ SI < 0.50 (severidad leve)',
+                headers: ['Vehículo', 'Tipo', 'Índice SI', 'Hora Evento', 'Fecha Sesión'],
+                rows: lightRows,
+                columnWidths: [20, 25, 15, 20, 20]
+            });
+        }
+    }
+
+    // Capturar gráficas si se solicitan
+    const charts: any[] = [];
+    if (exportOptions?.includeCharts && captureElementEnhanced) {
+        try {
+            // Capturar gráfica de pastel de claves operacionales
+            const pieChartImage = await captureElementEnhanced('kpis-pie-chart-canvas', 2);
+            if (pieChartImage) {
+                charts.push({
+                    type: 'pie',
+                    title: 'Distribución por Clave Operacional',
+                    subtitle: 'Porcentaje de tiempo en cada estado operacional',
+                    image: pieChartImage
+                });
+            }
+
+                    // Capturar gráfica de barras de eventos por severidad
+                    const barChartImage = await captureElementEnhanced('kpis-bar-chart-canvas', 2);
+                    if (barChartImage) {
+                        charts.push({
+                            type: 'bar',
+                            title: 'Eventos por Severidad',
+                            subtitle: 'Distribución de eventos de estabilidad según severidad',
+                            image: barChartImage
+                        });
+                    }
+
+                    // Capturar gráfica de barras temporal de distribución por día
+                    const temporalBarChartImage = await captureElementEnhanced('kpis-temporal-bar-chart-canvas', 2);
+                    if (temporalBarChartImage) {
+                        charts.push({
+                            type: 'bar',
+                            title: 'Evolución Temporal de Estados',
+                            subtitle: 'Distribución temporal de claves operacionales por día',
+                            image: temporalBarChartImage
+                        });
+                    }
+        } catch (error) {
+            logger.warn('Error capturando gráficas para PDF de KPIs', { error });
+        }
+    }
+
     return {
-        tabName: 'KPIs Ejecutivos',
+        tabName: 'Panel de Control',
         tabIndex: 0,
         subtitle: `Generado: ${formatDateTime(exportDate)}`,
         description: 'Visión ejecutiva con los indicadores críticos de estabilidad y desempeño operativo.',
         kpis,
         sections,
-        tables
+        tables,
+        charts
     };
 };
 
@@ -197,12 +320,18 @@ const buildKPIsExportData = (
  * Muestra métricas generales, claves operacionales e incidencias
  */
 export const KPIsTab: React.FC = () => {
+    const theme = useTheme();
+    const { user } = useAuth();
+    const { filters, updateTrigger, vehicles, selectedFireStation } = useGlobalFilters();
     const {
         loading,
+        error,
+        reload,
         getStateDuration,
         states,
         activity,
-        stability
+        stability,
+        kpis
     } = useKPIs();
 
     // ✅ Normalizar métricas de estabilidad
@@ -211,29 +340,305 @@ export const KPIsTab: React.FC = () => {
     // Estado para modal de eventos detallados
     const [selectedSeverity, setSelectedSeverity] = useState<'critical' | 'moderate' | 'light' | null>(null);
     const [showEventsModal, setShowEventsModal] = useState(false);
+    
+    // Estado para distribución temporal
+    const [timeDistribution, setTimeDistribution] = useState<any[]>([]);
 
     // Hook para exportación PDF
-    const { exportEnhancedTabToPDF } = usePDFExport();
+    const { exportEnhancedTabToPDF, captureElementEnhanced } = usePDFExport();
     const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
+    const { options: exportOptions } = usePDFExportOptions();
 
     // Usar velocidad promedio del backend (ya calculada correctamente)
     const avgSpeed = (activity as any)?.average_speed || 0;
 
+    // Preparar datos para gráficas
+    const stateIntervals = (states as StatesSummary | undefined)?.states ?? [];
+
+    // Función para obtener distribución temporal
+    const fetchTimeDistribution = useCallback(async () => {
+        try {
+            const params: any = {
+                organizationId: user?.organizationId
+            };
+
+            // Agregar filtro de fechas
+            if (filters.dateRange?.start) {
+                params.from = filters.dateRange.start;
+            }
+            if (filters.dateRange?.end) {
+                params.to = filters.dateRange.end;
+            }
+
+            // Agregar filtro de vehículos
+            let vehicleIdsToUse: string[] | undefined;
+            if (filters.vehicles && filters.vehicles.length > 0) {
+                vehicleIdsToUse = filters.vehicles;
+            } else if (selectedFireStation && vehicles.length > 0) {
+                vehicleIdsToUse = vehicles.map((v: any) => v.id);
+            }
+
+            if (vehicleIdsToUse && vehicleIdsToUse.length > 0) {
+                params['vehicleIds[]'] = vehicleIdsToUse;
+            }
+
+            const response = await apiService.get('/api/operational-keys/estados-summary', {
+                params
+            });
+
+            if (response.success && response.data?.timeDistribution) {
+                setTimeDistribution(response.data.timeDistribution || []);
+            }
+        } catch (error) {
+            logger.warn('Error cargando distribución temporal para KPIs', { error });
+            setTimeDistribution([]);
+        }
+    }, [user?.organizationId, filters.dateRange?.start, filters.dateRange?.end, filters.vehicles, selectedFireStation, vehicles]);
+
+    // Cargar distribución temporal
+    useEffect(() => {
+        fetchTimeDistribution();
+    }, [fetchTimeDistribution, updateTrigger]);
+    
+    // Datos para gráfica de pastel de claves operacionales
+    const { pieData, pieDataMap } = useMemo(() => {
+        const orderedKeys = [0, 1, 2, 3, 5];
+        const keyColorMap: { [key: number]: { bg: string; border: string } } = {
+            0: { bg: `${theme.palette.error.main}CC`, border: theme.palette.error.main },
+            1: { bg: `${theme.palette.info.main}CC`, border: theme.palette.info.main },
+            2: { bg: `${theme.palette.error.main}CC`, border: theme.palette.error.main },
+            3: { bg: `${theme.palette.warning.main}CC`, border: theme.palette.warning.main },
+            5: { bg: `${theme.palette.success.main}CC`, border: theme.palette.success.main }
+        };
+
+        const labels: string[] = [];
+        const data: number[] = [];
+        const bgColors: string[] = [];
+        const borderColors: string[] = [];
+        const dataMap: { [index: number]: typeof stateIntervals[number] } = {};
+        let totalDuration = 0;
+        let index = 0;
+
+        orderedKeys.forEach(key => {
+            const interval = stateIntervals.find(s => s.key === key);
+            if (interval && interval.duration_seconds > 0) {
+                const detail = getOperationalKeyDetail(key);
+                labels.push(detail.label);
+                data.push(interval.duration_seconds);
+                totalDuration += interval.duration_seconds;
+                const colors = keyColorMap[key] || { bg: `${theme.palette.grey?.[400] || '#9E9E9E'}CC`, border: theme.palette.grey?.[400] || '#9E9E9E' };
+                bgColors.push(colors.bg);
+                borderColors.push(colors.border);
+                dataMap[index] = interval;
+                index++;
+            }
+        });
+
+        // Convertir a porcentajes
+        const percentages = data.map(d => totalDuration > 0 ? (d / totalDuration) * 100 : 0);
+
+        return {
+            pieData: {
+                labels,
+                datasets: [{
+                    data: percentages,
+                    backgroundColor: bgColors,
+                    borderColor: borderColors,
+                    borderWidth: 2
+                }]
+            },
+            pieDataMap: dataMap
+        };
+    }, [stateIntervals, theme]);
+
+    const pieOptions = useMemo(() => ({
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'right' as const
+            },
+            tooltip: {
+                callbacks: {
+                    label: function (context: any) {
+                        const label = context.label || '';
+                        const value = context.parsed || 0;
+                        const index = context.dataIndex;
+                        const interval = pieDataMap[index];
+                        const hours = interval ? (interval.duration_seconds / 3600).toFixed(2) : '0';
+                        return `${label}: ${value.toFixed(2)}% (${hours}h)`;
+                    }
+                }
+            }
+        }
+    }), [pieDataMap]);
+
+    // Datos para gráfica de barras de eventos por severidad
+    const barData = useMemo(() => ({
+        labels: ['Críticos', 'Moderados', 'Leves'],
+        datasets: [{
+            label: 'Número de Eventos',
+            data: [
+                stabilityNormalized.critical || 0,
+                stabilityNormalized.moderate || 0,
+                stabilityNormalized.light || 0
+            ],
+            backgroundColor: [
+                `${theme.palette.error.main}CC`,
+                `${theme.palette.warning.main}CC`,
+                `${theme.palette.success.main}CC`
+            ],
+            borderColor: [
+                theme.palette.error.main,
+                theme.palette.warning.main,
+                theme.palette.success.main
+            ],
+            borderWidth: 2
+        }]
+    }), [stabilityNormalized, theme]);
+
+    const barOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true,
+                title: {
+                    display: true,
+                    text: 'Número de Eventos'
+                }
+            }
+        },
+        plugins: {
+            legend: {
+                display: false
+            },
+            tooltip: {
+                callbacks: {
+                    label: function (context: any) {
+                        return `Eventos: ${context.parsed.y}`;
+                    }
+                }
+            }
+        }
+    };
+
+    // Datos para gráfica de barras temporal (distribución por día)
+    const hasTimeDistribution = timeDistribution && Array.isArray(timeDistribution) && timeDistribution.length > 0;
+    
+    const temporalBarData = useMemo(() => {
+        if (!hasTimeDistribution) {
+            return {
+                labels: [],
+                datasets: []
+            };
+        }
+
+        return {
+            labels: timeDistribution.map(d => {
+                try {
+                    const date = new Date(d.date);
+                    return date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
+                } catch {
+                    return d.date;
+                }
+            }),
+            datasets: [
+                {
+                    label: 'Parque',
+                    data: timeDistribution.map(d => d.parque || 0),
+                    backgroundColor: `${theme.palette.info.main}CC`,
+                },
+                {
+                    label: 'Taller',
+                    data: timeDistribution.map(d => d.taller || 0),
+                    backgroundColor: `${theme.palette.warning.main}CC`,
+                },
+                {
+                    label: 'Emergencia',
+                    data: timeDistribution.map(d => d.emergencia || 0),
+                    backgroundColor: `${theme.palette.error.main}CC`,
+                },
+                {
+                    label: 'Incendio',
+                    data: timeDistribution.map(d => d.incendio || 0),
+                    backgroundColor: `${theme.palette.warning.dark}CC`,
+                },
+                {
+                    label: 'Fuera Parque sin Rotativo',
+                    data: timeDistribution.map(d => d.regreso || 0),
+                    backgroundColor: `${theme.palette.success.main}CC`,
+                },
+            ]
+        };
+    }, [timeDistribution, hasTimeDistribution, theme]);
+
+    const temporalBarOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            x: {
+                stacked: true,
+                title: {
+                    display: true,
+                    text: 'Fecha'
+                }
+            },
+            y: {
+                stacked: true,
+                title: {
+                    display: true,
+                    text: 'Horas'
+                },
+                ticks: {
+                    callback: function (value: any) {
+                        return value + ' h';
+                    }
+                }
+            }
+        },
+        plugins: {
+            legend: {
+                position: 'top' as const,
+            },
+            tooltip: {
+                callbacks: {
+                    label: function (context: any) {
+                        return context.dataset.label + ': ' + context.parsed.y.toFixed(2) + ' horas';
+                    }
+                }
+            }
+        }
+    };
+
     // Registrar función de exportar en el contexto
     useEffect(() => {
-        const handleExport = () => {
+        const handleExport = async () => {
             setContextExporting(true);
-            const exportData = buildKPIsExportData(activity as ActivityMetrics | undefined, avgSpeed, states as StatesSummary | undefined, stabilityNormalized);
-            exportEnhancedTabToPDF(exportData).finally(() => {
+            try {
+                const exportData = await buildKPIsExportData(
+                    activity as ActivityMetrics | undefined, 
+                    avgSpeed, 
+                    states as StatesSummary | undefined, 
+                    stabilityNormalized,
+                    exportOptions,
+                    captureElementEnhanced
+                );
+                await exportEnhancedTabToPDF(exportData);
+                logger.info('PDF de KPIs ejecutivos exportado exitosamente');
+            } catch (error) {
+                logger.error('Error exportando PDF de KPIs ejecutivos', { error });
+                alert('Error al exportar PDF. Por favor, inténtelo de nuevo.');
+            } finally {
                 setContextExporting(false);
-            });
+            }
         };
 
         registerExportFunction(handleExport);
         return () => {
             unregisterExportFunction();
         };
-    }, [activity, states, stabilityNormalized, avgSpeed, exportEnhancedTabToPDF, registerExportFunction, unregisterExportFunction, setContextExporting]);
+    }, [activity, states, stabilityNormalized, avgSpeed, exportOptions, exportEnhancedTabToPDF, captureElementEnhanced, registerExportFunction, unregisterExportFunction, setContextExporting]);
 
     // Función para manejar clic en incidencias
     const handleIncidentClick = (severity: 'critical' | 'moderate' | 'light') => {
@@ -247,44 +652,184 @@ export const KPIsTab: React.FC = () => {
         return stabilityNormalized.eventos_detallados[selectedSeverity] || [];
     };
 
-    // ✅ Función para calcular tiempo con rotativo fuera del parque (Clave 2 + Clave 3)
-    const getRotativoOutsideTime = (): string => {
-        const state2 = states?.states?.find(s => s.key === 2);
-        const state3 = states?.states?.find(s => s.key === 3);
+    // ✅ P0 CRÍTICO: Función de validación de límites para KPIs
+    const validateKPIValue = (value: number | null | undefined, type: 'percentage' | 'speed' | 'distance'): {
+        isValid: boolean;
+        warning?: string;
+        clampedValue: number;
+    } => {
+        const safeValue = value ?? 0;
 
-        const seconds2 = state2?.duration_seconds || 0;
-        const seconds3 = state3?.duration_seconds || 0;
-        const totalSeconds = seconds2 + seconds3;
+        switch (type) {
+            case 'percentage':
+                if (safeValue < 0 || safeValue > 100) {
+                    return {
+                        isValid: false,
+                        warning: `Porcentaje fuera de rango (0-100%): ${safeValue.toFixed(1)}%`,
+                        clampedValue: Math.max(0, Math.min(100, safeValue))
+                    };
+                }
+                return { isValid: true, clampedValue: safeValue };
 
-        if (totalSeconds === 0) return '00:00:00';
+            case 'speed':
+                if (safeValue < 0 || safeValue > 160) {
+                    return {
+                        isValid: false,
+                        warning: `Velocidad fuera de rango esperado (0-160 km/h): ${safeValue.toFixed(1)} km/h`,
+                        clampedValue: Math.max(0, Math.min(160, safeValue))
+                    };
+                }
+                return { isValid: true, clampedValue: safeValue };
 
-        // Formato: d:h:m (días:horas:minutos) si hay días, o h:m:s si es menos de un día
-        const days = Math.floor(totalSeconds / 86400);
-        const hours = Math.floor((totalSeconds % 86400) / 3600);
-        const minutes = Math.floor((totalSeconds % 3600) / 60);
-        const seconds = totalSeconds % 60;
+            case 'distance':
+                if (safeValue < 0) {
+                    return {
+                        isValid: false,
+                        warning: `Distancia negativa detectada: ${safeValue.toFixed(1)} km`,
+                        clampedValue: Math.max(0, safeValue)
+                    };
+                }
+                return { isValid: true, clampedValue: safeValue };
 
-        if (days > 0) {
-            return `${days}d:${String(hours).padStart(2, '0')}h:${String(minutes).padStart(2, '0')}m`;
-        } else {
-            return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            default:
+                return { isValid: true, clampedValue: safeValue };
         }
     };
 
+    // ✅ Función para obtener porcentaje de tiempo con rotativo encendido con validación
+    const getRotativoPercentage = (): { value: string; warning?: string } => {
+        const percentage = activity?.rotativo_on_percentage ?? 0;
+        const validation = validateKPIValue(percentage, 'percentage');
+        return {
+            value: formatPercent(validation.clampedValue),
+            warning: validation.isValid ? undefined : validation.warning
+        };
+    };
+
+    // ✅ Función para obtener velocidad promedio con validación
+    const getAverageSpeed = (): { value: number; warning?: string } => {
+        const speed = avgSpeed || 0;
+        const validation = validateKPIValue(speed, 'speed');
+        return {
+            value: validation.clampedValue,
+            warning: validation.isValid ? undefined : validation.warning
+        };
+    };
+
+    // ✅ Función para obtener distancia total con validación
+    const getTotalDistance = (): { value: number; warning?: string } => {
+        const distance = activity?.km_total ?? 0;
+        const validation = validateKPIValue(distance, 'distance');
+        return {
+            value: validation.clampedValue,
+            warning: validation.isValid ? undefined : validation.warning
+        };
+    };
+
     return (
-        <div className="relative flex w-full px-5 pt-4 pb-0 bg-white" id="kpis-tab-content" style={{ minHeight: 'auto', height: 'auto' }}>
+        <div 
+            className="relative flex flex-col w-full pb-0" 
+            id="kpis-tab-content" 
+            style={{ 
+                minHeight: 'auto', 
+                height: 'auto',
+                padding: theme.spacing(2, 3, 0),
+                backgroundColor: theme.palette.background.paper,
+                overflow: 'auto',
+                scrollbarWidth: 'none', // Firefox
+                msOverflowStyle: 'none' // IE/Edge
+            }}
+        >
             {loading && (
-                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm">
-                    <div className="h-16 w-16 rounded-full border-4 border-blue-200 border-t-blue-500 animate-spin" />
-                    <p className="mt-4 text-sm font-semibold text-slate-600 uppercase tracking-wide">
+                <div 
+                    className="absolute inset-0 z-10 flex flex-col items-center justify-center backdrop-blur-sm"
+                    style={{ backgroundColor: `${theme.palette.background.paper}CC` }}
+                >
+                    <div 
+                        className="h-16 w-16 rounded-full border-4 animate-spin"
+                        style={{
+                            borderColor: `${theme.palette.primary.light}80`,
+                            borderTopColor: theme.palette.primary.main
+                        }}
+                    />
+                    <p 
+                        className="mt-4 text-sm font-semibold uppercase tracking-wide"
+                        style={{ color: theme.palette.text.secondary }}
+                    >
                         Cargando KPIs…
                     </p>
                 </div>
             )}
-            <div className={`grid w-full grid-cols-1 xl:grid-cols-3 gap-5 transition-opacity ${loading ? 'opacity-40 pointer-events-none' : 'opacity-100'}`} id="kpis-main-grid">
+
+            {/* ✅ Manejo de errores */}
+            {error && !loading && (
+                <Alert 
+                    severity="error" 
+                    sx={{ 
+                        mb: 3,
+                        '& .MuiAlert-message': {
+                            width: '100%'
+                        }
+                    }}
+                    action={
+                        <Button 
+                            color="inherit" 
+                            size="small" 
+                            onClick={() => {
+                                logger.info('Reintentando cargar KPIs después de error');
+                                reload();
+                            }}
+                        >
+                            Reintentar
+                        </Button>
+                    }
+                >
+                    <Typography variant="body1" fontWeight="medium" gutterBottom>
+                        Error al cargar KPIs
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                        {error}
+                    </Typography>
+                </Alert>
+            )}
+
+            {/* ✅ Mensaje compacto exactamente como en Puntos Negros */}
+            {!loading && !error && kpis && (
+                ((!activity || (activity.km_total === 0 && activity.driving_hours === 0)) && 
+                 (!states || states.states.length === 0) && 
+                 (!stability || stability.total_incidents === 0)) ? (
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <div className="flex items-center gap-2 text-blue-700">
+                            <svg className="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <p className="text-sm">
+                                No hay datos disponibles. No se encontraron datos para el rango de fechas y filtros seleccionados. Intenta cambiar los filtros o seleccionar un rango de fechas diferente.
+                            </p>
+                        </div>
+                    </div>
+                ) : null
+            )}
+
+            {/* Grid de cajas de KPIs */}
+            <div 
+                className={`grid w-full grid-cols-1 xl:grid-cols-3 transition-opacity ${loading ? 'opacity-40 pointer-events-none' : 'opacity-100'}`} 
+                id="kpis-main-grid"
+                style={{ gap: theme.spacing(2.5) }}
+            >
                 {/* COLUMNA 1: MÉTRICAS GENERALES */}
-                <div className="bg-slate-50/50 rounded-lg p-3 border-l-4 border-blue-500 shadow-sm overflow-hidden flex flex-col">
-                    <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-3 flex items-center gap-2 flex-shrink-0">
+                <div 
+                    className="rounded-lg shadow-sm overflow-hidden flex flex-col"
+                    style={{
+                        backgroundColor: `${theme.palette.background.default}80`,
+                        padding: theme.spacing(1.5),
+                        borderLeft: `4px solid ${theme.palette.primary.main}`
+                    }}
+                >
+                    <h3 
+                        className="text-sm font-semibold uppercase tracking-wide mb-3 flex items-center gap-2 flex-shrink-0"
+                        style={{ color: theme.palette.text.secondary }}
+                    >
                         <ChartBarIcon className="h-5 w-5" />
                         Métricas Generales
                     </h3>
@@ -296,26 +841,60 @@ export const KPIsTab: React.FC = () => {
                             colorClass="text-blue-600"
                             subtitle="Tiempo total de conducción"
                         />
-                        <KPICard
-                            title="Kilómetros Recorridos"
-                            value={`${activity?.km_total || 0} km`}
-                            icon={<TruckIcon className="h-5 w-5" />}
-                            colorClass="text-green-600"
-                            subtitle="Distancia total recorrida"
-                        />
-                        <KPICard
-                            title="Velocidad Promedio"
-                            value={`${avgSpeed} km/h`}
-                            icon={<ChartBarIcon className="h-5 w-5" />}
-                            colorClass="text-blue-600"
-                            subtitle="Velocidad media de la flota"
-                        />
+                        {(() => {
+                            const distanceData = getTotalDistance();
+                            return (
+                                <>
+                                    {distanceData.warning && (
+                                        <Alert severity="warning" sx={{ mb: 1 }}>
+                                            <Typography variant="caption">{distanceData.warning}</Typography>
+                                        </Alert>
+                                    )}
+                                    <KPICard
+                                        title="Kilómetros Recorridos"
+                                        value={`${distanceData.value.toFixed(1)} km`}
+                                        icon={<TruckIcon className="h-5 w-5" />}
+                                        colorClass="text-green-600"
+                                        subtitle="Distancia total recorrida"
+                                    />
+                                </>
+                            );
+                        })()}
+                        {(() => {
+                            const speedData = getAverageSpeed();
+                            return (
+                                <>
+                                    {speedData.warning && (
+                                        <Alert severity="warning" sx={{ mb: 1 }}>
+                                            <Typography variant="caption">{speedData.warning}</Typography>
+                                        </Alert>
+                                    )}
+                                    <KPICard
+                                        title="Velocidad Promedio"
+                                        value={`${speedData.value.toFixed(1)} km/h`}
+                                        icon={<ChartBarIcon className="h-5 w-5" />}
+                                        colorClass="text-blue-600"
+                                        subtitle="Velocidad media de la flota"
+                                    />
+                                </>
+                            );
+                        })()}
                     </div>
                 </div>
 
                 {/* COLUMNA 2: CLAVES OPERACIONALES */}
-                <div className="bg-slate-50/50 rounded-lg p-3 border-l-4 border-orange-500 shadow-sm overflow-hidden flex flex-col">
-                    <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-3 flex items-center gap-2 flex-shrink-0">
+                <div 
+                    className="rounded-lg shadow-sm overflow-hidden flex flex-col"
+                    style={{
+                        backgroundColor: `${theme.palette.background.default}80`,
+                        padding: theme.spacing(1.5),
+                        borderLeft: `4px solid ${theme.palette.warning.main}`
+                    }}
+                >
+                    <h3 
+                        className="text-sm font-semibold uppercase tracking-wide mb-3 flex items-center gap-2 flex-shrink-0"
+                        style={{ color: theme.palette.text.secondary }}
+                    >
                         <KeyIcon className="h-5 w-5" />
                         Claves Operacionales
                     </h3>
@@ -355,19 +934,41 @@ export const KPIsTab: React.FC = () => {
                             colorClass="text-green-600"
                             subtitle="Fuera de parque sin rotativo"
                         />
-                        <KPICard
-                            title="Tiempo con Rotativo Fuera del Parque"
-                            value={getRotativoOutsideTime()}
-                            icon={<ClockIcon className="h-5 w-5" />}
-                            colorClass="text-slate-600"
-                            subtitle="Clave 2 + Clave 3"
-                        />
+                        {(() => {
+                            const rotativoData = getRotativoPercentage();
+                            return (
+                                <>
+                                    {rotativoData.warning && (
+                                        <Alert severity="warning" sx={{ mb: 1 }}>
+                                            <Typography variant="caption">{rotativoData.warning}</Typography>
+                                        </Alert>
+                                    )}
+                                    <KPICard
+                                        title="% Tiempo rotativo encendido"
+                                        value={rotativoData.value}
+                                        icon={<ClockIcon className="h-5 w-5" />}
+                                        colorClass="text-slate-600"
+                                        subtitle="Porcentaje del tiempo total"
+                                    />
+                                </>
+                            );
+                        })()}
                     </div>
                 </div>
 
                 {/* COLUMNA 3: INCIDENCIAS */}
-                <div className="bg-slate-50/50 rounded-lg p-3 border-l-4 border-red-500 shadow-sm overflow-hidden flex flex-col">
-                    <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-3 flex items-center gap-2 flex-shrink-0">
+                <div 
+                    className="rounded-lg shadow-sm overflow-hidden flex flex-col"
+                    style={{
+                        backgroundColor: `${theme.palette.background.default}80`,
+                        padding: theme.spacing(1.5),
+                        borderLeft: `4px solid ${theme.palette.error.main}`
+                    }}
+                >
+                    <h3 
+                        className="text-sm font-semibold uppercase tracking-wide mb-3 flex items-center gap-2 flex-shrink-0"
+                        style={{ color: theme.palette.text.secondary }}
+                    >
                         <ExclamationTriangleIcon className="h-5 w-5" />
                         Incidencias de Estabilidad
                     </h3>
@@ -399,6 +1000,38 @@ export const KPIsTab: React.FC = () => {
                     </div>
                 </div>
             </div>
+
+            {/* GRÁFICAS OCULTAS - Solo para exportación PDF */}
+            {(stateIntervals.length > 0 || stabilityNormalized.total_incidents > 0) && (
+                <div style={{ position: 'absolute', left: '-9999px', top: '-9999px', visibility: 'hidden', pointerEvents: 'none', opacity: 0 }}>
+                    {/* Gráfica de pastel: Claves Operacionales */}
+                    {stateIntervals.length > 0 && (
+                        <div style={{ width: '800px', height: '600px', backgroundColor: '#ffffff' }}>
+                            <div id="kpis-pie-chart-canvas" style={{ width: '100%', height: '100%' }}>
+                                <Pie data={pieData} options={pieOptions} />
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Gráfica de barras: Eventos por Severidad */}
+                    {stabilityNormalized.total_incidents > 0 && (
+                        <div style={{ width: '800px', height: '600px', backgroundColor: '#ffffff' }}>
+                            <div id="kpis-bar-chart-canvas" style={{ width: '100%', height: '100%' }}>
+                                <Bar data={barData} options={barOptions} />
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Gráfica de barras temporal: Evolución por día */}
+                    {hasTimeDistribution && (
+                        <div style={{ width: '1200px', height: '600px', backgroundColor: '#ffffff' }}>
+                            <div id="kpis-temporal-bar-chart-canvas" style={{ width: '100%', height: '100%' }}>
+                                <Bar data={temporalBarData} options={temporalBarOptions} />
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* Modal de eventos detallados */}
             {showEventsModal && (

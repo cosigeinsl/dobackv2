@@ -207,7 +207,10 @@ export function parseEstabilidadRobust(buffer: Buffer, fechaSesion?: Date): Stab
                 usciclo3: valores[12],
                 usciclo4: valores[13],
                 usciclo5: valores[14],
-                si: valores[15] / 100,  // ✅ CORRECCIÓN: SI viene en % (0-100), convertir a decimal (0-1)
+                // ✅ CORREGIDO: SI puede venir en decimal (0-1) o porcentaje (0-100)
+                // Detectar automáticamente: si > 1, asumir porcentaje y dividir por 100
+                // Si <= 1, ya está en decimal, usar directamente
+                si: valores[15] > 1 ? valores[15] / 100 : Math.max(0, Math.min(1, valores[15])),
                 accmag: valores[16] / SCALE_FACTOR,  // mg → m/s²
                 microsds: valores[17],
                 k3: valores[18]

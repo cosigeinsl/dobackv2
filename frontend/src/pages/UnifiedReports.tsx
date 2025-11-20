@@ -60,7 +60,10 @@ import {
     Typography
 } from '@mui/material';
 import React, { useEffect, useMemo, useState } from 'react';
+import ErrorBoundary from '../components/ErrorBoundary';
 import { logger } from '../utils/logger';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 
 // Interfaces
 interface TabPanelProps {
@@ -120,6 +123,8 @@ function TabPanel(props: TabPanelProps) {
 }
 
 const UnifiedReports: React.FC = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
     const [activeTab, setActiveTab] = useState(0);
     const [reports, setReports] = useState<GeneratedReport[]>([]);
     const [page, setPage] = useState(0);
@@ -147,7 +152,7 @@ const UnifiedReports: React.FC = () => {
         // Reportes de Estados & Tiempos (Pestaña 0 del Dashboard)
         {
             id: 'estados-tiempos-kpis',
-            name: 'Reporte de Estados & Tiempos - KPIs Ejecutivos',
+            name: 'Reporte de Estados & Tiempos - Panel de Control',
             description: 'Análisis completo de KPIs de disponibilidad, tiempos de operación, eficiencia y rendimiento general',
             icon: <AssessmentIcon />,
             category: 'operational',
@@ -303,7 +308,7 @@ const UnifiedReports: React.FC = () => {
     const mockReports: GeneratedReport[] = [
         {
             id: '1',
-            name: 'Estados & Tiempos - KPIs Ejecutivos Diciembre 2024',
+            name: 'Estados & Tiempos - Panel de Control Diciembre 2024',
             type: 'estados-tiempos-kpis',
             status: 'READY',
             createdAt: '2024-12-20T10:30:00Z',
@@ -511,24 +516,33 @@ const UnifiedReports: React.FC = () => {
     };
 
     return (
-        <Container maxWidth="xl" sx={{ py: 4 }}>
-            {/* Header */}
-            <Box sx={{ mb: 4 }}>
-                <Typography variant="h4" component="h1" gutterBottom sx={{ display: 'flex', alignItems: 'center' }}>
-                    <ReportIcon sx={{ mr: 2, fontSize: 40 }} />
-                    Centro de Reportes Personalizados
-                </Typography>
-                <Typography variant="h6" color="text.secondary">
-                    Genera reportes especializados basados en las pestañas del dashboard ejecutivo
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                    Estados & Tiempos • Puntos Negros • Velocidad • Sesiones & Recorridos
-                </Typography>
-            </Box>
+        <ErrorBoundary>
+            <Container maxWidth="xl" sx={{ py: { xs: 2, sm: 4 } }}>
+                {/* Header */}
+                <Box sx={{ mb: { xs: 2, sm: 4 } }}>
+                    <Typography variant={isMobile ? "h5" : "h4"} component="h1" gutterBottom sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <ReportIcon sx={{ mr: { xs: 1, sm: 2 }, fontSize: { xs: 30, sm: 40 } }} />
+                        {isMobile ? "Reportes" : "Centro de Reportes Personalizados"}
+                    </Typography>
+                    <Typography variant={isMobile ? "body1" : "h6"} color="text.secondary">
+                        {isMobile ? "Genera reportes especializados" : "Genera reportes especializados basados en las pestañas del dashboard ejecutivo"}
+                    </Typography>
+                    {!isMobile && (
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                            Estados & Tiempos • Puntos Negros • Velocidad • Sesiones & Recorridos
+                        </Typography>
+                    )}
+                </Box>
 
             <Paper elevation={2}>
                 <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-                    <Tabs value={activeTab} onChange={handleTabChange} aria-label="reportes tabs">
+                    <Tabs 
+                        value={activeTab} 
+                        onChange={handleTabChange} 
+                        aria-label="reportes tabs"
+                        variant={isMobile ? "scrollable" : "standard"}
+                        scrollButtons={isMobile ? "auto" : false}
+                    >
                         <Tab
                             icon={<AddIcon />}
                             label="Generar Reportes"
@@ -977,6 +991,7 @@ const UnifiedReports: React.FC = () => {
                 </Paper>
             </Box>
         </Container>
+        </ErrorBoundary>
     );
 };
 
