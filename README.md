@@ -4,6 +4,25 @@ Sistema profesional de análisis de estabilidad vehicular para flotas profesiona
 
 ---
 
+## 📦 INSTALACIÓN Y CONFIGURACIÓN
+
+### **¿Primera vez instalando DobackSoft?**
+
+👉 **Lee la [GUÍA COMPLETA DE INSTALACIÓN Y CONFIGURACIÓN](./README-INSTALACION.md)**
+
+Esta guía incluye:
+- ✅ Instalación paso a paso desde cero
+- ✅ Configuración de PostgreSQL y base de datos
+- ✅ Variables de entorno necesarias
+- ✅ Solución de problemas comunes
+- ✅ Checklist completo de verificación
+
+### **Rama: optimizacion-companeros**
+
+Si estás trabajando desde la rama `optimizacion-companeros`, sigue la guía de instalación para configurar tu entorno correctamente.
+
+---
+
 ## 🚀 INICIO RÁPIDO
 
 ### **Iniciar Sistema Completo**
