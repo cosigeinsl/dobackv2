@@ -18,11 +18,12 @@ import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { es } from 'date-fns/locale';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useCallback } from 'react';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { logger } from '../../utils/logger';
 import AdvancedPDFExportModal from '../export/AdvancedPDFExportModal';
+import '../../styles/global-filters-override.css';
 
 interface GlobalFiltersBarProps {
     hideEndDate?: boolean;
@@ -140,19 +141,21 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     return (
         <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={es}>
             <Box
+                className="global-filters-bar"
                 sx={{
                     position: position,
                     ...(position === 'fixed' && {
-                        top: '60px', // Justo debajo del menú superior
+                        top: '80px', // Separación del menú superior
                         left: '0',
                         width: '100%',
                         zIndex: 999
                     }),
-                    height: 'auto',
-                    minHeight: position === 'relative' ? '60px' : '70px',
-                    maxHeight: position === 'relative' ? '60px' : '90px',
-                    backgroundColor: '#ffffff',
-                    borderBottom: '1px solid #e2e8f0',
+                    height: '60px',
+                    minHeight: '60px',
+                    overflow: 'visible',
+                    maxHeight: '60px',
+                    backgroundColor: '#dbeafe',
+                    borderBottom: '1px solid rgba(14, 165, 233, 0.2)',
                     boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
                     display: 'flex !important',
                     alignItems: 'center !important',
@@ -162,13 +165,90 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     overflowX: 'auto',
                     overflowY: 'hidden',
                     gap: position === 'relative' ? '8px' : '16px',
-                    flexWrap: position === 'relative' ? 'nowrap' : 'nowrap'
+                    flexWrap: position === 'relative' ? 'nowrap' : 'nowrap',
+                    '& .MuiFormControl-root': {
+                        marginBottom: '0 !important',
+                        paddingBottom: '0 !important'
+                    },
+                    '& .MuiOutlinedInput-root': {
+                        marginBottom: '0 !important',
+                        paddingBottom: '0 !important',
+                        height: '32px !important'
+                    },
+                    '& .MuiInputLabel-root': {
+                        transform: 'translate(14px, 10px) scale(0.75) !important',
+                        top: '-1px !important',
+                        backgroundColor: 'white !important',
+                        padding: '0 4px !important',
+                        '&.MuiInputLabel-shrink': {
+                            transform: 'translate(14px, -9px) scale(0.75) !important',
+                            top: '0px !important'
+                        }
+                    },
+                    '& .MuiOutlinedInput-input': {
+                        padding: '4px 8px !important'
+                    }
                 }}
             >
                 {/* Desplegable de Presets */}
                 {!hidePresets && (
-                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0, overflow: 'visible', gap: position === 'relative' ? '2px' : '4px' }}>
-                    <FormControl size="small" sx={{ minWidth: position === 'relative' ? '120px !important' : '140px !important', flexShrink: 0 }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0, overflow: 'visible', gap: 0, marginBottom: 0, paddingBottom: 0, lineHeight: 1 }}>
+                    <FormControl size="small" sx={{ 
+                        minWidth: position === 'relative' ? '120px !important' : '140px !important', 
+                        flexShrink: 0, 
+                        backgroundColor: '#dbeafe !important', 
+                        borderRadius: '4px',
+                        margin: 0,
+                        padding: 0,
+                        marginBottom: 0,
+                        paddingBottom: 0,
+                        lineHeight: 1,
+                        '& .MuiFormControl-root': {
+                            marginBottom: 0,
+                            paddingBottom: 0,
+                            backgroundColor: '#dbeafe !important',
+                            lineHeight: 1
+                        },
+                        '& .MuiInputBase-root': {
+                            backgroundColor: '#dbeafe !important',
+                            borderRadius: '4px',
+                            margin: 0,
+                            padding: 0,
+                            marginBottom: 0,
+                            paddingBottom: 0,
+                            height: '32px !important',
+                            lineHeight: 1,
+                            '&::after': {
+                                display: 'none'
+                            }
+                        },
+                        '& .MuiOutlinedInput-notchedOutline': {
+                            borderColor: 'rgba(30, 58, 138, 0.3)',
+                            backgroundColor: '#dbeafe !important',
+                            marginBottom: 0,
+                            paddingBottom: 0,
+                            height: '32px !important'
+                        },
+                        '& .MuiOutlinedInput-root': {
+                            marginBottom: 0,
+                            paddingBottom: 0,
+                            height: '32px !important',
+                            backgroundColor: '#dbeafe !important',
+                            '& fieldset': {
+                                marginBottom: 0,
+                                paddingBottom: 0,
+                                height: '32px !important',
+                                backgroundColor: '#dbeafe !important'
+                            }
+                        },
+                        '&:hover .MuiOutlinedInput-notchedOutline': {
+                            borderColor: 'rgba(30, 58, 138, 0.6)'
+                        },
+                        '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                            borderColor: '#1e3a8a',
+                            borderWidth: '2px'
+                        }
+                    }}>
                         <Select
                             value={activePreset || ''}
                             onChange={(e) => {
@@ -178,25 +258,113 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 }
                             }}
                             displayEmpty
-                            sx={{ fontSize: '0.7rem !important', height: '32px !important' }}
+                            inputProps={{ 'aria-label': 'Presets' }}
+                            MenuProps={{
+                                PaperProps: {
+                                    sx: {
+                                        '& .MuiMenuItem-root': {
+                                            color: '#000000'
+                                        }
+                                    }
+                                }
+                            }}
                             renderValue={(selected) => {
-                                if (!selected) {
-                                    return (
-                                        <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                            <BookmarkIcon sx={{ fontSize: '0.875rem' }} />
-                                            Presets
-                                        </Typography>
-                                    );
+                                if (!selected || selected === '') {
+                                    return 'Presets';
                                 }
                                 const preset = presets.find(p => p.id === selected);
-                                return (
-                                    <Typography sx={{ fontSize: '0.75rem', color: 'text.primary' }}>
-                                        {preset?.name || selected}
-                                    </Typography>
-                                );
+                                return preset?.name || selected;
+                            }}
+                            sx={{ 
+                                fontSize: '0.7rem !important', 
+                                height: '32px !important',
+                                backgroundColor: '#dbeafe !important',
+                                borderRadius: '4px',
+                                margin: 0,
+                                padding: 0,
+                                marginBottom: 0,
+                                paddingBottom: 0,
+                                '& .MuiSelect-select': {
+                                    padding: '4px 8px !important',
+                                    paddingRight: '32px !important',
+                                    backgroundColor: '#dbeafe !important',
+                                    color: '#000000 !important',
+                                    fontWeight: 700,
+                                    lineHeight: 1,
+                                    display: 'flex !important',
+                                    alignItems: 'center',
+                                    opacity: '1 !important',
+                                    visibility: 'visible !important',
+                                    position: 'relative !important',
+                                    zIndex: 10
+                                },
+                                '& .MuiSelect-nativeInput': {
+                                    zIndex: 0
+                                },
+                                '& .MuiOutlinedInput-notchedOutline': {
+                                    zIndex: 1,
+                                    marginBottom: 0,
+                                    paddingBottom: 0,
+                                    backgroundColor: '#dbeafe !important',
+                                    height: '32px !important',
+                                    borderColor: 'rgba(30, 58, 138, 0.3) !important',
+                                    borderWidth: '1px !important',
+                                    borderStyle: 'solid !important',
+                                    boxSizing: 'border-box !important',
+                                    overflow: 'visible !important'
+                                },
+                                '& .MuiSelect-icon': {
+                                    color: '#000000 !important',
+                                    right: '8px',
+                                    zIndex: 11
+                                },
+                                '& .MuiOutlinedInput-root': {
+                                    marginBottom: 0,
+                                    paddingBottom: 0,
+                                    height: '32px !important',
+                                    backgroundColor: '#dbeafe !important',
+                                    overflow: 'visible !important',
+                                    '& fieldset': {
+                                        marginBottom: 0,
+                                        paddingBottom: 0,
+                                        height: '32px !important',
+                                        backgroundColor: '#dbeafe !important',
+                                        borderColor: 'rgba(30, 58, 138, 0.3) !important',
+                                        borderWidth: '1px !important',
+                                        borderStyle: 'solid !important',
+                                        boxSizing: 'border-box !important',
+                                        overflow: 'visible !important'
+                                    }
+                                },
+                                '&:hover .MuiOutlinedInput-notchedOutline': {
+                                    borderColor: 'rgba(30, 58, 138, 0.6) !important'
+                                },
+                                '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                                    borderColor: '#1e3a8a !important',
+                                    borderWidth: '2px !important'
+                                },
+                                '& .MuiInputBase-input': {
+                                    backgroundColor: '#dbeafe !important',
+                                    color: '#000000 !important',
+                                    lineHeight: 1,
+                                    fontWeight: 700,
+                                    opacity: '1 !important',
+                                    visibility: 'visible !important',
+                                    WebkitTextFillColor: '#000000 !important'
+                                },
+                                '& input': {
+                                    color: '#000000 !important',
+                                    WebkitTextFillColor: '#000000 !important'
+                                },
+                                '& *': {
+                                    color: '#000000 !important'
+                                },
+                                '&::after': {
+                                    display: 'none'
+                                }
                             }}
                         >
-                            <MenuItem value="" sx={{ fontSize: '0.75rem' }}>Seleccionar preset...</MenuItem>
+                            <MenuItem value="" sx={{ fontSize: '0.75rem', display: 'none' }}>Seleccionar preset...</MenuItem>
                             {presets.map((preset) => (
                                 <MenuItem
                                     key={preset.id}
@@ -255,32 +423,163 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                 )}
 
                 {/* Filtros: Parque, Vehículos, Fechas */}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: position === 'relative' ? '8px' : '12px', flexShrink: 0 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: position === 'relative' ? '8px' : '12px', flexShrink: 0, lineHeight: 1 }}>
                     {/* Select Parque */}
                     {!hideParks && (
-                    <FormControl size="small" sx={{ minWidth: position === 'relative' ? '120px !important' : '140px !important', flexShrink: 0 }}>
+                    <FormControl size="small" sx={{ 
+                        minWidth: position === 'relative' ? '120px !important' : '140px !important', 
+                        flexShrink: 0, 
+                        backgroundColor: 'white !important', 
+                        borderRadius: '4px',
+                        margin: 0,
+                        padding: 0,
+                        marginBottom: 0,
+                        paddingBottom: 0,
+                        lineHeight: 1,
+                        '& .MuiFormControl-root': {
+                            marginBottom: 0,
+                            paddingBottom: 0,
+                            backgroundColor: '#dbeafe !important',
+                            lineHeight: 1
+                        },
+                        '& .MuiInputBase-root': {
+                            backgroundColor: '#dbeafe !important',
+                            borderRadius: '4px',
+                            margin: 0,
+                            padding: 0,
+                            marginBottom: 0,
+                            paddingBottom: 0,
+                            height: '32px !important',
+                            lineHeight: 1,
+                            '&::after': {
+                                display: 'none'
+                            }
+                        },
+                        '& .MuiOutlinedInput-notchedOutline': {
+                            borderColor: 'rgba(30, 58, 138, 0.3)',
+                            backgroundColor: '#dbeafe !important',
+                            marginBottom: 0,
+                            paddingBottom: 0
+                        },
+                        '&:hover .MuiOutlinedInput-notchedOutline': {
+                            borderColor: 'rgba(30, 58, 138, 0.6)'
+                        },
+                        '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                            borderColor: '#1e3a8a',
+                            borderWidth: '2px'
+                        }
+                    }}>
                         <Select
                             value={selectedFireStation}
                             onChange={(e) => selectFireStation(e.target.value)}
                             displayEmpty
-                            sx={{ fontSize: '0.7rem !important', height: '32px !important' }}
+                            inputProps={{ 'aria-label': 'Parque' }}
+                            MenuProps={{
+                                PaperProps: {
+                                    sx: {
+                                        '& .MuiMenuItem-root': {
+                                            color: '#000000'
+                                        }
+                                    }
+                                }
+                            }}
                             renderValue={(selected) => {
-                                if (!selected) {
-                                    return (
-                                        <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
-                                            Parque
-                                        </Typography>
-                                    );
+                                if (!selected || selected === '') {
+                                    return 'Parque';
                                 }
                                 const station = fireStations.find((s: any) => s.id === selected);
-                                return (
-                                    <Typography sx={{ fontSize: '0.75rem', color: 'text.primary' }}>
-                                        {station?.name || selected}
-                                    </Typography>
-                                );
+                                return station?.name || selected;
+                            }}
+                            sx={{ 
+                                fontSize: '0.7rem !important', 
+                                height: '32px !important',
+                                backgroundColor: '#dbeafe !important',
+                                borderRadius: '4px',
+                                margin: 0,
+                                padding: 0,
+                                marginBottom: 0,
+                                paddingBottom: 0,
+                                '& .MuiSelect-select': {
+                                    padding: '4px 8px !important',
+                                    paddingRight: '32px !important',
+                                    backgroundColor: '#dbeafe !important',
+                                    color: '#000000 !important',
+                                    fontWeight: 700,
+                                    lineHeight: 1,
+                                    display: 'flex !important',
+                                    alignItems: 'center',
+                                    opacity: '1 !important',
+                                    visibility: 'visible !important',
+                                    position: 'relative !important',
+                                    zIndex: 10
+                                },
+                                '& .MuiSelect-nativeInput': {
+                                    zIndex: 0
+                                },
+                                '& .MuiOutlinedInput-notchedOutline': {
+                                    zIndex: 1,
+                                    marginBottom: 0,
+                                    paddingBottom: 0,
+                                    backgroundColor: '#dbeafe !important',
+                                    height: '32px !important',
+                                    borderColor: 'rgba(30, 58, 138, 0.3) !important',
+                                    borderWidth: '1px !important',
+                                    borderStyle: 'solid !important',
+                                    boxSizing: 'border-box !important',
+                                    overflow: 'visible !important'
+                                },
+                                '& .MuiSelect-icon': {
+                                    color: '#000000 !important',
+                                    right: '8px',
+                                    zIndex: 11
+                                },
+                                '& .MuiOutlinedInput-root': {
+                                    marginBottom: 0,
+                                    paddingBottom: 0,
+                                    height: '32px !important',
+                                    backgroundColor: '#dbeafe !important',
+                                    overflow: 'visible !important',
+                                    '& fieldset': {
+                                        marginBottom: 0,
+                                        paddingBottom: 0,
+                                        height: '32px !important',
+                                        backgroundColor: '#dbeafe !important',
+                                        borderColor: 'rgba(30, 58, 138, 0.3) !important',
+                                        borderWidth: '1px !important',
+                                        borderStyle: 'solid !important',
+                                        boxSizing: 'border-box !important',
+                                        overflow: 'visible !important'
+                                    }
+                                },
+                                '&:hover .MuiOutlinedInput-notchedOutline': {
+                                    borderColor: 'rgba(30, 58, 138, 0.6) !important'
+                                },
+                                '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                                    borderColor: '#1e3a8a !important',
+                                    borderWidth: '2px !important'
+                                },
+                                '& .MuiInputBase-input': {
+                                    backgroundColor: '#dbeafe !important',
+                                    color: '#000000 !important',
+                                    lineHeight: 1,
+                                    fontWeight: 700,
+                                    opacity: '1 !important',
+                                    visibility: 'visible !important',
+                                    WebkitTextFillColor: '#000000 !important'
+                                },
+                                '& input': {
+                                    color: '#000000 !important',
+                                    WebkitTextFillColor: '#000000 !important'
+                                },
+                                '& *': {
+                                    color: '#000000 !important'
+                                },
+                                '&::after': {
+                                    display: 'none'
+                                }
                             }}
                         >
-                            <MenuItem value="" sx={{ fontSize: '0.75rem' }}>Todos los Parques</MenuItem>
+                            <MenuItem value="" sx={{ fontSize: '0.75rem', display: 'none' }}>Todos los Parques</MenuItem>
                             {fireStations.map((station: any) => (
                                 <MenuItem key={station.id} value={station.id} sx={{ fontSize: '0.75rem' }}>
                                     {station.name}
@@ -291,28 +590,81 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     )}
 
                     {/* Select Vehículos */}
-                    <FormControl size="small" sx={{ minWidth: position === 'relative' ? '140px !important' : '160px !important', flexShrink: 0 }}>
+                    <FormControl size="small" sx={{ 
+                        minWidth: position === 'relative' ? '140px !important' : '160px !important', 
+                        flexShrink: 0, 
+                        backgroundColor: 'white !important', 
+                        borderRadius: '4px',
+                        margin: 0,
+                        padding: 0,
+                        marginBottom: 0,
+                        paddingBottom: 0,
+                        '& .MuiFormControl-root': {
+                            marginBottom: 0,
+                            paddingBottom: 0,
+                            backgroundColor: '#dbeafe !important'
+                        },
+                        '& .MuiInputBase-root': {
+                            backgroundColor: '#dbeafe !important',
+                            borderRadius: '4px',
+                            margin: 0,
+                            padding: 0,
+                            marginBottom: 0,
+                            paddingBottom: 0,
+                            height: '32px !important'
+                        },
+                        '& .MuiOutlinedInput-notchedOutline': {
+                            borderColor: 'rgba(30, 58, 138, 0.3)',
+                            backgroundColor: '#dbeafe !important',
+                            marginBottom: 0,
+                            paddingBottom: 0,
+                            height: '32px !important'
+                        },
+                        '& .MuiOutlinedInput-root': {
+                            marginBottom: 0,
+                            paddingBottom: 0,
+                            height: '32px !important',
+                            backgroundColor: '#dbeafe !important',
+                            '& fieldset': {
+                                marginBottom: 0,
+                                paddingBottom: 0,
+                                height: '32px !important',
+                                backgroundColor: '#dbeafe !important',
+                                borderColor: 'rgba(30, 58, 138, 0.3) !important'
+                            }
+                        },
+                        '&:hover .MuiOutlinedInput-notchedOutline': {
+                            borderColor: 'rgba(30, 58, 138, 0.6)'
+                        },
+                        '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                            borderColor: '#1e3a8a',
+                            borderWidth: '2px'
+                        }
+                    }}>
                         <Select
                             multiple={!singleVehicle}
                             value={singleVehicle ? (filters.vehicles.length > 0 ? filters.vehicles[0] : '') : filters.vehicles}
                             onChange={handleVehicleChange}
                             displayEmpty
-                            sx={{ fontSize: '0.7rem !important', height: '32px !important' }}
+                            inputProps={{ 'aria-label': 'Vehículos' }}
+                            MenuProps={{
+                                PaperProps: {
+                                    sx: {
+                                        '& .MuiMenuItem-root': {
+                                            color: '#000000'
+                                        }
+                                    }
+                                }
+                            }}
                             renderValue={(selected) => {
                                 const selectedArray = singleVehicle 
                                     ? (selected ? [selected] : [])
                                     : (Array.isArray(selected) ? selected : []);
                                 
                                 if (selectedArray.length === 0) {
-                                    return (
-                                        <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
-                                            Vehículos
-                                        </Typography>
-                                    );
+                                    return 'Vehículos';
                                 }
 
-                                // Mostrar nombre del primer vehículo seleccionado
-                                // Buscar por id O por identifier (para retrocompatibilidad)
                                 const firstVehicle = vehicles.find(v =>
                                     v.id === selectedArray[0] ||
                                     v.identifier === selectedArray[0] ||
@@ -322,13 +674,89 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     ? `${firstVehicle?.name || selectedArray[0]} +${selectedArray.length - 1}`
                                     : firstVehicle?.name || selectedArray[0];
 
-                                return (
-                                    <Chip
-                                        label={label}
-                                        size="small"
-                                        sx={{ fontSize: '0.7rem', height: '26px' }}
-                                    />
-                                );
+                                return label;
+                            }}
+                            sx={{ 
+                                fontSize: '0.7rem !important', 
+                                height: '32px !important',
+                                backgroundColor: '#dbeafe !important',
+                                borderRadius: '4px',
+                                margin: 0,
+                                padding: 0,
+                                marginBottom: 0,
+                                paddingBottom: 0,
+                                '& .MuiSelect-select': {
+                                    padding: '4px 8px !important',
+                                    paddingRight: '32px !important',
+                                    backgroundColor: '#dbeafe !important',
+                                    color: '#000000 !important',
+                                    fontWeight: 700,
+                                    lineHeight: 1,
+                                    display: 'flex !important',
+                                    alignItems: 'center',
+                                    opacity: '1 !important',
+                                    visibility: 'visible !important',
+                                    position: 'relative !important',
+                                    zIndex: 10
+                                },
+                                '& .MuiSelect-nativeInput': {
+                                    zIndex: 0
+                                },
+                                '& .MuiOutlinedInput-notchedOutline': {
+                                    zIndex: 1,
+                                    marginBottom: 0,
+                                    paddingBottom: 0,
+                                    backgroundColor: '#dbeafe !important',
+                                    height: '32px !important',
+                                    borderColor: 'rgba(30, 58, 138, 0.3) !important',
+                                    borderWidth: '1px !important',
+                                    borderStyle: 'solid !important',
+                                    boxSizing: 'border-box !important',
+                                    overflow: 'visible !important'
+                                },
+                                '& .MuiSelect-icon': {
+                                    color: '#000000 !important',
+                                    right: '8px',
+                                    zIndex: 11
+                                },
+                                '& .MuiOutlinedInput-root': {
+                                    marginBottom: 0,
+                                    paddingBottom: 0,
+                                    height: '32px !important',
+                                    backgroundColor: '#dbeafe !important',
+                                    '& fieldset': {
+                                        marginBottom: 0,
+                                        paddingBottom: 0,
+                                        height: '32px !important',
+                                        backgroundColor: '#dbeafe !important',
+                                        borderColor: 'rgba(30, 58, 138, 0.3) !important'
+                                    }
+                                },
+                                '&:hover .MuiOutlinedInput-notchedOutline': {
+                                    borderColor: 'rgba(30, 58, 138, 0.6) !important'
+                                },
+                                '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                                    borderColor: '#1e3a8a !important',
+                                    borderWidth: '2px !important'
+                                },
+                                '& .MuiInputBase-input': {
+                                    backgroundColor: '#dbeafe !important',
+                                    color: '#000000 !important',
+                                    fontWeight: 700,
+                                    opacity: '1 !important',
+                                    visibility: 'visible !important',
+                                    WebkitTextFillColor: '#000000 !important'
+                                },
+                                '& input': {
+                                    color: '#000000 !important',
+                                    WebkitTextFillColor: '#000000 !important'
+                                },
+                                '& *': {
+                                    color: '#000000 !important'
+                                },
+                                '&::after': {
+                                    display: 'none'
+                                }
                             }}
                         >
                             {vehicles.map((vehicle) => (
@@ -353,12 +781,81 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     height: '32px !important',
                                     minWidth: position === 'relative' ? '120px !important' : '140px !important',
                                     flexShrink: 0,
+                                    backgroundColor: '#dbeafe !important',
+                                    borderRadius: '4px',
+                                    margin: 0,
+                                    padding: 0,
+                                    marginBottom: 0,
+                                    paddingBottom: 0,
+                                    color: '#1e3a8a !important',
                                     '& .MuiInputBase-root': {
                                         pointerEvents: 'auto',
-                                        height: '32px !important'
+                                        height: '32px !important',
+                                        backgroundColor: '#dbeafe !important',
+                                        borderRadius: '4px',
+                                        margin: 0,
+                                        padding: 0,
+                                        marginBottom: 0,
+                                        paddingBottom: 0,
+                                        color: '#1e3a8a !important',
+                                        '& .MuiOutlinedInput-notchedOutline': {
+                                            borderColor: 'rgba(30, 58, 138, 0.3)',
+                                            backgroundColor: '#dbeafe !important',
+                                            marginBottom: 0,
+                                            paddingBottom: 0,
+                                            height: '32px !important'
+                                        },
+                                        '& .MuiOutlinedInput-root': {
+                                            marginBottom: 0,
+                                            paddingBottom: 0,
+                                            height: '32px !important',
+                                            backgroundColor: '#dbeafe !important',
+                                            '& fieldset': {
+                                                marginBottom: 0,
+                                                paddingBottom: 0,
+                                                height: '32px !important',
+                                                backgroundColor: '#dbeafe !important',
+                                                borderColor: 'rgba(30, 58, 138, 0.3) !important'
+                                            }
+                                        },
+                                        '&:hover .MuiOutlinedInput-notchedOutline': {
+                                            borderColor: 'rgba(30, 58, 138, 0.6)'
+                                        },
+                                        '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                                            borderColor: '#1e3a8a',
+                                            borderWidth: '2px'
+                                        }
                                     },
                                     '& .MuiInputBase-input': {
-                                        padding: position === 'relative' ? '6px 8px !important' : '6px 12px !important'
+                                        padding: position === 'relative' ? '4px 8px !important' : '4px 12px !important',
+                                        height: '32px !important',
+                                        backgroundColor: '#dbeafe !important',
+                                        color: '#1e3a8a !important',
+                                        lineHeight: 1,
+                                        fontWeight: 600
+                                    },
+                                    '& .MuiInputLabel-root': {
+                                        lineHeight: 1,
+                                        color: '#1e3a8a !important',
+                                        transform: 'translate(14px, 10px) scale(0.75)',
+                                        backgroundColor: '#dbeafe !important',
+                                        padding: '0 4px',
+                                        top: '-1px',
+                                        fontWeight: 600,
+                                        '&.MuiInputLabel-shrink': {
+                                            transform: 'translate(14px, -9px) scale(0.75)',
+                                            backgroundColor: '#dbeafe !important',
+                                            top: '0px'
+                                        }
+                                    },
+                                    '& .MuiInputLabel-formControl': {
+                                        top: '-1px',
+                                        left: 0,
+                                        lineHeight: 1,
+                                        backgroundColor: '#dbeafe !important'
+                                    },
+                                    '& *': {
+                                        color: '#1e3a8a !important'
                                     }
                                 }
                             },
@@ -412,12 +909,81 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     height: '32px !important',
                                     minWidth: position === 'relative' ? '120px !important' : '140px !important',
                                     flexShrink: 0,
+                                    backgroundColor: '#dbeafe !important',
+                                    borderRadius: '4px',
+                                    margin: 0,
+                                    padding: 0,
+                                    marginBottom: 0,
+                                    paddingBottom: 0,
+                                    color: '#1e3a8a !important',
                                     '& .MuiInputBase-root': {
                                         pointerEvents: 'auto',
-                                        height: '32px !important'
+                                        height: '32px !important',
+                                        backgroundColor: '#dbeafe !important',
+                                        borderRadius: '4px',
+                                        margin: 0,
+                                        padding: 0,
+                                        marginBottom: 0,
+                                        paddingBottom: 0,
+                                        color: '#1e3a8a !important',
+                                        '& .MuiOutlinedInput-notchedOutline': {
+                                            borderColor: 'rgba(30, 58, 138, 0.3)',
+                                            backgroundColor: '#dbeafe !important',
+                                            marginBottom: 0,
+                                            paddingBottom: 0,
+                                            height: '32px !important'
+                                        },
+                                        '& .MuiOutlinedInput-root': {
+                                            marginBottom: 0,
+                                            paddingBottom: 0,
+                                            height: '32px !important',
+                                            backgroundColor: '#dbeafe !important',
+                                            '& fieldset': {
+                                                marginBottom: 0,
+                                                paddingBottom: 0,
+                                                height: '32px !important',
+                                                backgroundColor: '#dbeafe !important',
+                                                borderColor: 'rgba(30, 58, 138, 0.3) !important'
+                                            }
+                                        },
+                                        '&:hover .MuiOutlinedInput-notchedOutline': {
+                                            borderColor: 'rgba(30, 58, 138, 0.6)'
+                                        },
+                                        '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                                            borderColor: '#1e3a8a',
+                                            borderWidth: '2px'
+                                        }
                                     },
                                     '& .MuiInputBase-input': {
-                                        padding: position === 'relative' ? '6px 8px !important' : '6px 12px !important'
+                                        padding: position === 'relative' ? '4px 8px !important' : '4px 12px !important',
+                                        height: '32px !important',
+                                        backgroundColor: '#dbeafe !important',
+                                        color: '#1e3a8a !important',
+                                        lineHeight: 1,
+                                        fontWeight: 600
+                                    },
+                                    '& .MuiInputLabel-root': {
+                                        lineHeight: 1,
+                                        color: '#1e3a8a !important',
+                                        transform: 'translate(14px, 10px) scale(0.75)',
+                                        backgroundColor: '#dbeafe !important',
+                                        padding: '0 4px',
+                                        top: '-1px',
+                                        fontWeight: 600,
+                                        '&.MuiInputLabel-shrink': {
+                                            transform: 'translate(14px, -9px) scale(0.75)',
+                                            backgroundColor: '#dbeafe !important',
+                                            top: '0px'
+                                        }
+                                    },
+                                    '& .MuiInputLabel-formControl': {
+                                        top: '-1px',
+                                        left: 0,
+                                        lineHeight: 1,
+                                        backgroundColor: '#dbeafe !important'
+                                    },
+                                    '& *': {
+                                        color: '#1e3a8a !important'
                                     }
                                 }
                             },
@@ -465,7 +1031,13 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     <Button
                         variant="outlined"
                         size="small"
-                        onClick={() => setShowAdvancedExportModal(true)}
+                        onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            console.log('🔵 BOTÓN PDF CLICKEADO - Abriendo modal');
+                            logger.info('🔵 Botón PDF clickeado, abriendo modal de exportación');
+                            setShowAdvancedExportModal(true);
+                        }}
                         disabled={isExporting}
                         sx={{
                             fontSize: '0.7rem',
@@ -491,7 +1063,22 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                         <Button
                             variant="outlined"
                             size="small"
-                            onClick={onGenerateMonthlyReports}
+                            onClick={async (e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                console.log('🔵 BOTÓN REPORTES MENSUALES CLICKEADO', {
+                                    selectedVehicleId,
+                                    hasFunction: !!onGenerateMonthlyReports,
+                                    generatingAllReports
+                                });
+                                logger.info('🔵 Iniciando generación de reportes mensuales - CLICK');
+                                try {
+                                    await onGenerateMonthlyReports();
+                                } catch (error) {
+                                    console.error('❌ Error en generateMonthlyReports:', error);
+                                    logger.error('❌ Error en generateMonthlyReports', { error });
+                                }
+                            }}
                             disabled={generatingAllReports}
                             startIcon={<PdfIcon sx={{ fontSize: '0.9rem' }} />}
                             sx={{

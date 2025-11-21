@@ -27,9 +27,40 @@ export const KPICard: React.FC<KPICardProps> = ({
     const getBackgroundClass = (color: string): string => {
         if (color.includes('red')) return 'bg-red-50 text-red-600';
         if (color.includes('green')) return 'bg-green-50 text-green-600';
+        if (color.includes('purple')) return 'bg-purple-50 text-purple-600';
+        if (color.includes('sky')) return 'bg-sky-50 text-sky-600';
+        if (color.includes('cyan')) return 'bg-cyan-50 text-cyan-600';
+        if (color.includes('indigo')) return 'bg-indigo-50 text-indigo-600';
         if (color.includes('blue')) return 'bg-blue-50 text-blue-600';
         if (color.includes('orange')) return 'bg-orange-50 text-orange-600';
         return 'bg-slate-50 text-slate-600';
+    };
+
+    // ✅ Función para obtener el fondo pastel de la tarjeta según el color (más marcado)
+    const getCardBackgroundClass = (color: string): string => {
+        if (color.includes('red')) return 'bg-red-100';
+        if (color.includes('green')) return 'bg-green-100';
+        if (color.includes('purple')) return 'bg-purple-100';
+        if (color.includes('sky')) return 'bg-sky-100';
+        if (color.includes('cyan')) return 'bg-cyan-100';
+        if (color.includes('indigo')) return 'bg-indigo-100';
+        if (color.includes('blue')) return 'bg-blue-100';
+        if (color.includes('orange')) return 'bg-orange-100';
+        if (color.includes('slate')) return 'bg-slate-100';
+        return 'bg-slate-100';
+    };
+
+    // ✅ Función para obtener el color del borde según el color del icono
+    const getBorderColor = (color: string): string => {
+        if (color.includes('red')) return 'rgba(220, 38, 38, 0.3)';
+        if (color.includes('green')) return 'rgba(34, 197, 94, 0.3)';
+        if (color.includes('purple')) return 'rgba(139, 92, 246, 0.3)';
+        if (color.includes('sky')) return 'rgba(14, 165, 233, 0.3)';
+        if (color.includes('cyan')) return 'rgba(6, 182, 212, 0.3)';
+        if (color.includes('indigo')) return 'rgba(99, 102, 241, 0.3)';
+        if (color.includes('blue')) return 'rgba(37, 99, 235, 0.3)';
+        if (color.includes('orange')) return 'rgba(249, 115, 22, 0.3)';
+        return 'rgba(100, 116, 139, 0.3)';
     };
 
     // ✅ Función para obtener estilos de borde 3D según el color del icono
@@ -39,6 +70,18 @@ export const KPICard: React.FC<KPICardProps> = ({
         }
         if (color.includes('green')) {
             return 'border-[3px] border-t-green-300 border-r-green-600 border-b-green-800 border-l-green-500 shadow-[inset_0_2px_4px_rgba(34,197,94,0.1),0_4px_8px_rgba(34,197,94,0.3)]';
+        }
+        if (color.includes('purple')) {
+            return 'border-[3px] border-t-purple-300 border-r-purple-600 border-b-purple-800 border-l-purple-500 shadow-[inset_0_2px_4px_rgba(139,92,246,0.1),0_4px_8px_rgba(139,92,246,0.3)]';
+        }
+        if (color.includes('sky')) {
+            return 'border-[3px] border-t-sky-300 border-r-sky-600 border-b-sky-800 border-l-sky-500 shadow-[inset_0_2px_4px_rgba(14,165,233,0.1),0_4px_8px_rgba(14,165,233,0.3)]';
+        }
+        if (color.includes('cyan')) {
+            return 'border-[3px] border-t-cyan-300 border-r-cyan-600 border-b-cyan-800 border-l-cyan-500 shadow-[inset_0_2px_4px_rgba(6,182,212,0.1),0_4px_8px_rgba(6,182,212,0.3)]';
+        }
+        if (color.includes('indigo')) {
+            return 'border-[3px] border-t-indigo-300 border-r-indigo-600 border-b-indigo-800 border-l-indigo-500 shadow-[inset_0_2px_4px_rgba(99,102,241,0.1),0_4px_8px_rgba(99,102,241,0.3)]';
         }
         if (color.includes('blue')) {
             return 'border-[3px] border-t-blue-300 border-r-blue-600 border-b-blue-800 border-l-blue-500 shadow-[inset_0_2px_4px_rgba(37,99,235,0.1),0_4px_8px_rgba(37,99,235,0.3)]';
@@ -51,7 +94,10 @@ export const KPICard: React.FC<KPICardProps> = ({
 
     return (
         <div
-            className={`bg-white p-3 rounded-xl ${getBorder3DStyles(colorClass)} hover:shadow-xl transition-all duration-200 min-h-[140px] flex flex-col justify-between ${onClick ? 'cursor-pointer' : ''}`}
+            className={`${getCardBackgroundClass(colorClass)} p-3 rounded-xl ${getBorder3DStyles(colorClass)} hover:shadow-xl transition-all duration-200 min-h-[140px] flex flex-col justify-between ${onClick ? 'cursor-pointer' : ''} shadow-lg`}
+            style={{
+                border: `2px solid ${getBorderColor(colorClass)}`
+            }}
             onClick={onClick}
         >
             <div className="flex items-center justify-between mb-3">

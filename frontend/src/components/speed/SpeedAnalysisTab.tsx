@@ -658,38 +658,23 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
     }
 
     return (
-        <div className="space-y-6 p-6">
+        <div style={{ padding: '24px 0', backgroundColor: '#dbeafe' }}>
             {/* Filtros */}
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-                <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2">
-                        <FunnelIcon className="h-5 w-5 text-slate-600" />
-                        <h3 className="text-base font-semibold text-slate-800">Filtros de Análisis de Velocidad</h3>
-                    </div>
-                    <button
-                        onClick={handleExportPDF}
-                        disabled={isExporting || violations.length === 0}
-                        className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg disabled:bg-slate-300 disabled:cursor-not-allowed text-sm font-medium"
-                    >
-                        <DocumentArrowDownIcon className="h-5 w-5" />
-                        {isExporting ? 'Generando...' : 'Exportar Reporte Detallado'}
-                    </button>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="rounded-xl shadow-sm border border-blue-300 p-2" style={{ margin: '4px 24px 0 24px', backgroundColor: '#dbeafe' }}>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                     {/* Filtro de rotativo */}
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
                             Rotativo
                         </label>
-                        <div className="flex gap-2">
+                        <div className="flex gap-1.5">
                             {(['all', 'on', 'off'] as const).map((filter) => (
                                 <button
                                     key={filter}
                                     onClick={() => setRotativoFilter(filter)}
-                                    className={`px-3 py-1 rounded-lg text-sm font-medium flex-1 ${rotativoFilter === filter
-                                        ? 'bg-blue-500 text-white'
-                                        : 'bg-slate-100 text-slate-600'
+                                    className={`px-2 py-1 rounded-lg text-xs font-medium flex-1 ${rotativoFilter === filter
+                                        ? 'bg-blue-600 text-white'
+                                        : 'bg-white text-slate-700 border border-slate-300'
                                         }`}
                                 >
                                     {filter === 'all' ? 'Todos' : filter === 'on' ? 'ON' : 'OFF'}
@@ -700,17 +685,17 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
 
                     {/* Filtro de tipo de violación */}
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
                             Clasificación
                         </label>
-                        <div className="flex gap-2">
+                        <div className="flex gap-1.5">
                             {(['all', 'grave', 'moderado', 'leve'] as const).map((filter) => (
                                 <button
                                     key={filter}
                                     onClick={() => setViolationFilter(filter)}
-                                    className={`px-3 py-1 rounded-lg text-sm font-medium flex-1 ${violationFilter === filter
-                                        ? 'bg-blue-500 text-white'
-                                        : 'bg-slate-100 text-slate-600'
+                                    className={`px-2 py-1 rounded-lg text-xs font-medium flex-1 ${violationFilter === filter
+                                        ? 'bg-blue-600 text-white'
+                                        : 'bg-white text-slate-700 border border-slate-300'
                                         }`}
                                 >
                                     {filter === 'all' ? 'Todos' : filter.charAt(0).toUpperCase() + filter.slice(1)}
@@ -721,17 +706,18 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
 
                     {/* Filtro de tipo de vía */}
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
                             Tipo de Vía
                         </label>
                         <select
                             value={roadTypeFilter}
                             onChange={(e) => setRoadTypeFilter(e.target.value === 'all' ? 'all' : (e.target.value as SpeedViolationRoadType))}
-                            className="w-full px-3 py-1 rounded-lg border border-slate-300 text-sm"
+                            className="w-full px-2 py-1 rounded-lg border border-slate-300 text-xs"
+                            style={{ backgroundColor: 'white', color: '#000000', height: '28px' }}
                         >
-                            <option value="all">Todas</option>
+                            <option value="all" style={{ backgroundColor: 'white', color: '#000000' }}>Todas</option>
                             {ROAD_TYPE_OPTIONS.map(option => (
-                                <option key={option.value} value={option.value}>
+                                <option key={option.value} value={option.value} style={{ backgroundColor: 'white', color: '#000000' }}>
                                     {option.label}
                                 </option>
                             ))}
@@ -741,14 +727,15 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
             </div>
 
             {/* Estadísticas */}
-            <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-4" style={{ margin: '0 24px' }}>
+                <div className="bg-slate-100 rounded-xl shadow-sm border-2 border-slate-300 p-4" style={{ borderColor: 'rgba(100, 116, 139, 0.3)' }}>
                     <div className="text-sm font-medium text-slate-700 mb-1">Total</div>
                     <div className="text-2xl font-bold text-slate-800">{stats.total}</div>
                 </div>
 
                 <div
-                    className="bg-red-50 rounded-xl shadow-sm border border-red-200 p-4 cursor-pointer hover:bg-red-100 hover:shadow-md transition-all"
+                    className="bg-red-100 rounded-xl shadow-sm border-2 border-red-300 p-4 cursor-pointer hover:bg-red-200 hover:shadow-md transition-all"
+                    style={{ borderColor: 'rgba(220, 38, 38, 0.3)' }}
                     onClick={() => stats.grave > 0 && handleCategoryClick('grave')}
                 >
                     <div className="flex items-center justify-between mb-1">
@@ -765,7 +752,8 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                 </div>
 
                 <div
-                    className="bg-orange-50 rounded-xl shadow-sm border border-orange-200 p-4 cursor-pointer hover:bg-orange-100 hover:shadow-md transition-all"
+                    className="bg-orange-100 rounded-xl shadow-sm border-2 border-orange-300 p-4 cursor-pointer hover:bg-orange-200 hover:shadow-md transition-all"
+                    style={{ borderColor: 'rgba(249, 115, 22, 0.3)' }}
                     onClick={() => stats.moderado > 0 && handleCategoryClick('moderado')}
                 >
                     <div className="flex items-center justify-between mb-1">
@@ -782,7 +770,8 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                 </div>
 
                 <div
-                    className="bg-yellow-50 rounded-xl shadow-sm border border-yellow-200 p-4 cursor-pointer hover:bg-yellow-100 hover:shadow-md transition-all"
+                    className="bg-yellow-100 rounded-xl shadow-sm border-2 border-yellow-300 p-4 cursor-pointer hover:bg-yellow-200 hover:shadow-md transition-all"
+                    style={{ borderColor: 'rgba(234, 179, 8, 0.3)' }}
                     onClick={() => stats.leve > 0 && handleCategoryClick('leve')}
                 >
                     <div className="flex items-center justify-between mb-1">
@@ -798,27 +787,27 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                     <div className="text-xs text-yellow-500 mt-1">Exceso 1-10 km/h</div>
                 </div>
 
-                <div className="bg-slate-50 rounded-xl shadow-sm border border-slate-200 p-4">
-                    <div className="text-sm font-medium text-slate-700 mb-1">Con Rotativo</div>
-                    <div className="text-2xl font-bold text-red-600">{stats.withRotativo}</div>
-                    <div className="text-xs text-slate-500 mt-1">Emergencias</div>
+                <div className="bg-blue-100 rounded-xl shadow-sm border-2 border-blue-300 p-4" style={{ borderColor: 'rgba(37, 99, 235, 0.3)' }}>
+                    <div className="text-sm font-medium text-blue-700 mb-1">Con Rotativo</div>
+                    <div className="text-2xl font-bold text-blue-600">{stats.withRotativo}</div>
+                    <div className="text-xs text-blue-500 mt-1">Emergencias</div>
                 </div>
 
-                <div className="bg-slate-50 rounded-xl shadow-sm border border-slate-200 p-4">
-                    <div className="text-sm font-medium text-slate-700 mb-1">Exceso Promedio</div>
-                    <div className="text-2xl font-bold text-orange-600">{stats.avgExcess}</div>
-                    <div className="text-xs text-slate-500 mt-1">km/h</div>
+                <div className="bg-cyan-100 rounded-xl shadow-sm border-2 border-cyan-300 p-4" style={{ borderColor: 'rgba(6, 182, 212, 0.3)' }}>
+                    <div className="text-sm font-medium text-cyan-700 mb-1">Exceso Promedio</div>
+                    <div className="text-2xl font-bold text-cyan-600">{stats.avgExcess}</div>
+                    <div className="text-xs text-cyan-500 mt-1">km/h</div>
                 </div>
             </div>
 
             {/* Grid de mapa y ranking */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" style={{ margin: '0 24px' }}>
                 {/* Mapa de calor con clustering */}
                 <div className="lg:col-span-2">
-                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                        <div className="flex items-center gap-2 mb-4">
-                            <MapIcon className="h-5 w-5 text-slate-600" />
-                            <h3 className="text-lg font-semibold text-slate-800">
+                    <div className="rounded-xl shadow-sm border border-slate-200 p-6" style={{ backgroundColor: '#dbeafe' }}>
+                        <div className="flex items-center gap-2 mb-4" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px' }}>
+                            <MapIcon className="h-5 w-5 text-white" />
+                            <h3 className="text-lg font-semibold text-white">
                                 Mapa de Velocidad - Clasificación DGT
                             </h3>
                         </div>
@@ -886,16 +875,19 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
 
                 {/* Ranking de tramos con excesos */}
                 <div className="lg:col-span-1">
-                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                        <h3 className="text-lg font-semibold text-slate-800 mb-4">
+                    <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#dbeafe' }}>
+                        <h3 className="text-base font-semibold text-white mb-3" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px', marginBottom: '12px' }}>
                             🏁 Ranking de Tramos con Excesos
                         </h3>
 
-                        <div className="space-y-3">
+                        <div className="space-y-3" style={{ backgroundColor: '#dbeafe' }}>
                             {criticalZones.map((zone) => (
                                 <div
                                     key={zone.rank}
-                                    className="border border-slate-200 rounded-xl p-4 cursor-pointer hover:bg-slate-50 hover:shadow-md transition-all"
+                                    className="border border-slate-200 rounded-xl p-4 cursor-pointer hover:shadow-md transition-all"
+                                    style={{ backgroundColor: '#dbeafe' }}
+                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#bfdbfe'}
+                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#dbeafe'}
                                     onClick={() => handleZoneClick(zone)}
                                 >
                                     <div className="flex items-start gap-3">
@@ -949,7 +941,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
             </div>
 
             {/* Información DGT */}
-            <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+            <div className="border border-blue-200 rounded-xl p-4" style={{ backgroundColor: '#dbeafe', margin: '0 24px' }}>
                 <div className="flex items-start gap-3">
                     <div className="text-blue-600 text-xl">ℹ️</div>
                     <div className="flex-1">
@@ -971,7 +963,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
             {/* Modal de desglose de incidencias */}
             {showIncidentsModal && expandedCategory && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden flex flex-col">
+                    <div className="rounded-xl shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden flex flex-col" style={{ backgroundColor: '#dbeafe' }}>
                         <div className="p-4 border-b border-slate-200">
                             <div className="flex items-center justify-between">
                                 <h3 className="text-base font-bold text-slate-800">
@@ -993,7 +985,10 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                 {getIncidentsByCategory(expandedCategory).map((incident, index) => (
                                     <div
                                         key={`incident-${index}`}
-                                        className="border border-slate-200 rounded-lg p-4 cursor-pointer hover:bg-slate-50 hover:shadow-md transition-all"
+                                        className="border border-slate-200 rounded-lg p-4 cursor-pointer hover:shadow-md transition-all"
+                                        style={{ backgroundColor: '#dbeafe' }}
+                                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#bfdbfe'}
+                                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#dbeafe'}
                                         onClick={() => handleIncidentClick(incident)}
                                     >
                                         <div className="flex items-start gap-3">

@@ -731,10 +731,12 @@ export const KPIsTab: React.FC = () => {
             className="relative flex flex-col w-full pb-0" 
             id="kpis-tab-content" 
             style={{ 
-                minHeight: 'auto', 
-                height: 'auto',
-                padding: theme.spacing(2, 3, 0),
-                backgroundColor: theme.palette.background.paper,
+                minHeight: '100%', 
+                height: '100%',
+                padding: 0,
+                margin: 0,
+                width: '100%',
+                backgroundColor: '#dbeafe',
                 overflow: 'auto',
                 scrollbarWidth: 'none', // Firefox
                 msOverflowStyle: 'none' // IE/Edge
@@ -743,7 +745,7 @@ export const KPIsTab: React.FC = () => {
             {loading && (
                 <div 
                     className="absolute inset-0 z-10 flex flex-col items-center justify-center backdrop-blur-sm"
-                    style={{ backgroundColor: `${theme.palette.background.paper}CC` }}
+                    style={{ backgroundColor: 'rgba(219, 234, 254, 0.8)' }}
                 >
                     <div 
                         className="h-16 w-16 rounded-full border-4 animate-spin"
@@ -767,6 +769,7 @@ export const KPIsTab: React.FC = () => {
                     severity="error" 
                     sx={{ 
                         mb: 3,
+                        backgroundColor: '#dbeafe',
                         '& .MuiAlert-message': {
                             width: '100%'
                         }
@@ -798,7 +801,7 @@ export const KPIsTab: React.FC = () => {
                 ((!activity || (activity.km_total === 0 && activity.driving_hours === 0)) && 
                  (!states || states.states.length === 0) && 
                  (!stability || stability.total_incidents === 0)) ? (
-                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <div className="border border-blue-200 rounded-lg p-4" style={{ backgroundColor: '#dbeafe' }}>
                         <div className="flex items-center gap-2 text-blue-700">
                             <svg className="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -815,30 +818,36 @@ export const KPIsTab: React.FC = () => {
             <div 
                 className={`grid w-full grid-cols-1 xl:grid-cols-3 transition-opacity ${loading ? 'opacity-40 pointer-events-none' : 'opacity-100'}`} 
                 id="kpis-main-grid"
-                style={{ gap: theme.spacing(2.5) }}
+                style={{ gap: theme.spacing(2.5), padding: `${theme.spacing(2)} ${theme.spacing(2)} 0 ${theme.spacing(2)}` }}
             >
                 {/* COLUMNA 1: MÉTRICAS GENERALES */}
                 <div 
-                    className="rounded-lg shadow-sm overflow-hidden flex flex-col"
+                    className="rounded-lg shadow-md overflow-hidden flex flex-col"
                     style={{
-                        backgroundColor: `${theme.palette.background.default}80`,
-                        padding: theme.spacing(1.5),
-                        borderLeft: `4px solid ${theme.palette.primary.main}`
+                        backgroundColor: 'rgba(186, 230, 253, 0.4)',
+                        border: '1px solid rgba(14, 165, 233, 0.3)'
                     }}
                 >
-                    <h3 
-                        className="text-sm font-semibold uppercase tracking-wide mb-3 flex items-center gap-2 flex-shrink-0"
-                        style={{ color: theme.palette.text.secondary }}
+                    <div 
+                        className="px-4 py-3 flex items-center gap-2 flex-shrink-0"
+                        style={{
+                            backgroundColor: '#1e3a8a',
+                            color: '#ffffff'
+                        }}
                     >
                         <ChartBarIcon className="h-5 w-5" />
+                        <h3 className="text-sm font-semibold uppercase tracking-wide text-white">
                         Métricas Generales
                     </h3>
-                    <div className="grid grid-cols-1 gap-3 flex-1 overflow-hidden">
+                    </div>
+                    <div 
+                        className="grid grid-cols-1 gap-3 flex-1 overflow-hidden p-4"
+                    >
                         <KPICard
                             title="Horas de Conducción"
                             value={activity?.driving_hours_formatted || '00:00:00'}
                             icon={<ClockIcon className="h-5 w-5" />}
-                            colorClass="text-blue-600"
+                            colorClass="text-sky-600"
                             subtitle="Tiempo total de conducción"
                         />
                         {(() => {
@@ -846,7 +855,7 @@ export const KPIsTab: React.FC = () => {
                             return (
                                 <>
                                     {distanceData.warning && (
-                                        <Alert severity="warning" sx={{ mb: 1 }}>
+                                        <Alert severity="warning" sx={{ mb: 1, backgroundColor: '#dbeafe' }}>
                                             <Typography variant="caption">{distanceData.warning}</Typography>
                                         </Alert>
                                     )}
@@ -854,7 +863,7 @@ export const KPIsTab: React.FC = () => {
                                         title="Kilómetros Recorridos"
                                         value={`${distanceData.value.toFixed(1)} km`}
                                         icon={<TruckIcon className="h-5 w-5" />}
-                                        colorClass="text-green-600"
+                                        colorClass="text-sky-600"
                                         subtitle="Distancia total recorrida"
                                     />
                                 </>
@@ -865,7 +874,7 @@ export const KPIsTab: React.FC = () => {
                             return (
                                 <>
                                     {speedData.warning && (
-                                        <Alert severity="warning" sx={{ mb: 1 }}>
+                                        <Alert severity="warning" sx={{ mb: 1, backgroundColor: '#dbeafe' }}>
                                             <Typography variant="caption">{speedData.warning}</Typography>
                                         </Alert>
                                     )}
@@ -873,7 +882,7 @@ export const KPIsTab: React.FC = () => {
                                         title="Velocidad Promedio"
                                         value={`${speedData.value.toFixed(1)} km/h`}
                                         icon={<ChartBarIcon className="h-5 w-5" />}
-                                        colorClass="text-blue-600"
+                                        colorClass="text-sky-600"
                                         subtitle="Velocidad media de la flota"
                                     />
                                 </>
@@ -884,54 +893,60 @@ export const KPIsTab: React.FC = () => {
 
                 {/* COLUMNA 2: CLAVES OPERACIONALES */}
                 <div 
-                    className="rounded-lg shadow-sm overflow-hidden flex flex-col"
+                    className="rounded-lg shadow-md overflow-hidden flex flex-col"
                     style={{
-                        backgroundColor: `${theme.palette.background.default}80`,
-                        padding: theme.spacing(1.5),
-                        borderLeft: `4px solid ${theme.palette.warning.main}`
+                        backgroundColor: 'rgba(186, 230, 253, 0.4)',
+                        border: '1px solid rgba(14, 165, 233, 0.3)'
                     }}
                 >
-                    <h3 
-                        className="text-sm font-semibold uppercase tracking-wide mb-3 flex items-center gap-2 flex-shrink-0"
-                        style={{ color: theme.palette.text.secondary }}
+                    <div 
+                        className="px-4 py-3 flex items-center gap-2 flex-shrink-0"
+                        style={{
+                            backgroundColor: '#1e3a8a',
+                            color: '#ffffff'
+                        }}
                     >
                         <KeyIcon className="h-5 w-5" />
+                        <h3 className="text-sm font-semibold uppercase tracking-wide text-white">
                         Claves Operacionales
                     </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 overflow-hidden">
+                    </div>
+                    <div 
+                        className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 overflow-hidden p-4"
+                    >
                         <KPICard
                             title="Clave 0"
                             value={getStateDuration(0)}
                             icon={<ExclamationTriangleIcon className="h-5 w-5" />}
-                            colorClass="text-red-600"
+                            colorClass="text-sky-600"
                             subtitle="Taller"
                         />
                         <KPICard
                             title="Clave 1"
                             value={getStateDuration(1)}
                             icon={<ClockIcon className="h-5 w-5" />}
-                            colorClass="text-blue-600"
+                            colorClass="text-sky-600"
                             subtitle="Parque"
                         />
                         <KPICard
                             title="Clave 2"
                             value={getStateDuration(2)}
                             icon={<ExclamationTriangleIcon className="h-5 w-5" />}
-                            colorClass="text-red-600"
+                            colorClass="text-sky-600"
                             subtitle="Emergencia en movimiento"
                         />
                         <KPICard
                             title="Clave 3"
                             value={getStateDuration(3)}
                             icon={<ExclamationTriangleIcon className="h-5 w-5" />}
-                            colorClass="text-orange-600"
+                            colorClass="text-sky-600"
                             subtitle="Emergencia parado"
                         />
                         <KPICard
                             title="Clave 5"
                             value={getStateDuration(5)}
                             icon={<ClockIcon className="h-5 w-5" />}
-                            colorClass="text-green-600"
+                            colorClass="text-sky-600"
                             subtitle="Fuera de parque sin rotativo"
                         />
                         {(() => {
@@ -939,7 +954,7 @@ export const KPIsTab: React.FC = () => {
                             return (
                                 <>
                                     {rotativoData.warning && (
-                                        <Alert severity="warning" sx={{ mb: 1 }}>
+                                        <Alert severity="warning" sx={{ mb: 1, backgroundColor: '#dbeafe' }}>
                                             <Typography variant="caption">{rotativoData.warning}</Typography>
                                         </Alert>
                                     )}
@@ -947,7 +962,7 @@ export const KPIsTab: React.FC = () => {
                                         title="% Tiempo rotativo encendido"
                                         value={rotativoData.value}
                                         icon={<ClockIcon className="h-5 w-5" />}
-                                        colorClass="text-slate-600"
+                                        colorClass="text-sky-600"
                                         subtitle="Porcentaje del tiempo total"
                                     />
                                 </>
@@ -958,26 +973,32 @@ export const KPIsTab: React.FC = () => {
 
                 {/* COLUMNA 3: INCIDENCIAS */}
                 <div 
-                    className="rounded-lg shadow-sm overflow-hidden flex flex-col"
+                    className="rounded-lg shadow-md overflow-hidden flex flex-col"
                     style={{
-                        backgroundColor: `${theme.palette.background.default}80`,
-                        padding: theme.spacing(1.5),
-                        borderLeft: `4px solid ${theme.palette.error.main}`
+                        backgroundColor: 'rgba(186, 230, 253, 0.4)',
+                        border: '1px solid rgba(14, 165, 233, 0.3)'
                     }}
                 >
-                    <h3 
-                        className="text-sm font-semibold uppercase tracking-wide mb-3 flex items-center gap-2 flex-shrink-0"
-                        style={{ color: theme.palette.text.secondary }}
+                    <div 
+                        className="px-4 py-3 flex items-center gap-2 flex-shrink-0"
+                        style={{
+                            backgroundColor: '#1e3a8a',
+                            color: '#ffffff'
+                        }}
                     >
                         <ExclamationTriangleIcon className="h-5 w-5" />
+                        <h3 className="text-sm font-semibold uppercase tracking-wide text-white">
                         Incidencias de Estabilidad
                     </h3>
-                    <div className="grid grid-cols-1 gap-3 flex-1 overflow-hidden">
+                    </div>
+                    <div 
+                        className="grid grid-cols-1 gap-3 flex-1 overflow-hidden p-4"
+                    >
                         <KPICard
                             title="Graves (SI < 0.20)"
                             value={stabilityNormalized.critical}
                             icon={<ExclamationTriangleIcon className="h-5 w-5" />}
-                            colorClass="text-red-600"
+                            colorClass="text-sky-600"
                             subtitle="Alta severidad (clic para ver)"
                             onClick={() => handleIncidentClick('critical')}
                         />
@@ -985,7 +1006,7 @@ export const KPIsTab: React.FC = () => {
                             title="Moderadas (0.20-0.35)"
                             value={stabilityNormalized.moderate}
                             icon={<ExclamationTriangleIcon className="h-5 w-5" />}
-                            colorClass="text-orange-600"
+                            colorClass="text-sky-600"
                             subtitle="Severidad media (clic para ver)"
                             onClick={() => handleIncidentClick('moderate')}
                         />
@@ -993,7 +1014,7 @@ export const KPIsTab: React.FC = () => {
                             title="Leves (0.35-0.50)"
                             value={stabilityNormalized.light}
                             icon={<ExclamationTriangleIcon className="h-5 w-5" />}
-                            colorClass="text-green-600"
+                            colorClass="text-sky-600"
                             subtitle="Baja severidad (clic para ver)"
                             onClick={() => handleIncidentClick('light')}
                         />
@@ -1036,8 +1057,8 @@ export const KPIsTab: React.FC = () => {
             {/* Modal de eventos detallados */}
             {showEventsModal && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => setShowEventsModal(false)}>
-                    <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[80vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
-                        <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                    <div className="rounded-lg shadow-xl max-w-4xl w-full max-h-[80vh] overflow-hidden" style={{ backgroundColor: '#dbeafe' }} onClick={(e) => e.stopPropagation()}>
+                        <div className="p-4 border-b border-slate-200 flex justify-between items-center" style={{ backgroundColor: '#dbeafe' }}>
                             <h3 className="text-lg font-semibold text-slate-800 flex items-center gap-2">
                                 <ExclamationTriangleIcon className="h-6 w-6" />
                                 Eventos {selectedSeverity === 'critical' ? 'Críticos' : selectedSeverity === 'moderate' ? 'Moderados' : 'Leves'}
@@ -1072,7 +1093,7 @@ export const KPIsTab: React.FC = () => {
                                             </th>
                                         </tr>
                                     </thead>
-                                    <tbody className="bg-white divide-y divide-slate-200">
+                                    <tbody className="divide-y divide-slate-200" style={{ backgroundColor: '#dbeafe' }}>
                                         {getSelectedEvents().map((evento, idx) => (
                                             <tr key={idx} className="hover:bg-slate-50">
                                                 <td className="px-4 py-3 whitespace-nowrap text-sm font-semibold text-slate-900">

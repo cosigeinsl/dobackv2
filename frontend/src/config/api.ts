@@ -49,6 +49,7 @@ export const HOTSPOT_ENDPOINTS = {
 // Endpoints de sesiones
 export const SESSION_ENDPOINTS = {
     RANKING: `${API_BASE_URL}/api/sessions/ranking`,
+    EVENTS_SUMMARY: `${API_BASE_URL}/api/sessions/events-summary`,
 } as const;
 
 // Endpoints de IA

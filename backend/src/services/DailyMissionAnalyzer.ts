@@ -94,8 +94,36 @@ export class DailyMissionAnalyzer {
     }
 
     async analyzeDay(vehicleId: string, date: Date, organizationId?: string | null): Promise<Mission[]> {
-        const startOfDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 0, 0, 0));
-        const endOfDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 23, 59, 59));
+        // ✅ CORRECCIÓN: Usar UTC para las fechas ya que las sesiones están almacenadas en UTC
+        // Pero primero normalizar la fecha de entrada a UTC
+        const dateUTC = new Date(Date.UTC(
+            date.getUTCFullYear() || date.getFullYear(),
+            date.getUTCMonth() || date.getMonth(),
+            date.getUTCDate() || date.getDate(),
+            0, 0, 0, 0
+        ));
+
+        const startOfDay = new Date(Date.UTC(
+            dateUTC.getUTCFullYear(),
+            dateUTC.getUTCMonth(),
+            dateUTC.getUTCDate(),
+            0, 0, 0, 0
+        ));
+        const endOfDay = new Date(Date.UTC(
+            dateUTC.getUTCFullYear(),
+            dateUTC.getUTCMonth(),
+            dateUTC.getUTCDate(),
+            23, 59, 59, 999
+        ));
+
+        logger.info('Rango de fechas para análisis diario', {
+            vehicleId,
+            inputDate: date.toISOString(),
+            dateUTC: dateUTC.toISOString(),
+            startOfDay: startOfDay.toISOString(),
+            endOfDay: endOfDay.toISOString(),
+            organizationId
+        });
 
         const vehicle = await prisma.vehicle.findFirst({
             where: {
@@ -244,10 +272,16 @@ export class DailyMissionAnalyzer {
         const startState = this.normalizeRotativoState(rotativoMeasurements?.[0]?.state);
         const endState = this.normalizeRotativoState(rotativoMeasurements?.[rotativoMeasurements.length - 1]?.state);
 
+        // ✅ CORRECCIÓN: Asegurar que vehicleName siempre tenga un valor legible (licensePlate, name o identifier)
+        const vehicleName = session.Vehicle?.licensePlate ||
+            session.Vehicle?.name ||
+            session.Vehicle?.identifier ||
+            session.vehicleId; // Último fallback al ID
+
         const mission: Mission = {
             sessionId: session.id,
             vehicleId: session.vehicleId,
-            vehicleName: session.Vehicle?.name,
+            vehicleName,
             startTime: session.startTime,
             endTime: session.endTime,
             rotativoStateAtStart: startState,
@@ -297,8 +331,16 @@ export class DailyMissionAnalyzer {
             mission.rotativoStateAtEnd = this.findRotativoStateAt(rotativoMeasurements, mission.endTime);
         }
 
+        // ✅ CORRECCIÓN: Calcular distancia total de todos los segmentos operativos
+        // Incluir todos los segmentos que representan movimiento real (departure, transfer, arrival, return)
         mission.totalDistanceMeters = mission.segments
-            .filter(seg => seg.rotativoState === 1 || seg.type === 'transfer' || seg.type === 'arrival')
+            .filter(seg =>
+                seg.type === 'departure' ||
+                seg.type === 'transfer' ||
+                seg.type === 'arrival' ||
+                seg.type === 'return' ||
+                (seg.rotativoState === 1 && seg.distanceMeters > 0)
+            )
             .reduce((acc, seg) => acc + seg.distanceMeters, 0);
 
         this.attachEventsToSegments(mission.segments, stabilityEvents);
@@ -503,6 +545,7 @@ export class DailyMissionAnalyzer {
 
         // Si la geocodificación está desactivada, usar coordenadas directamente
         if (this.config.skipGeocoding) {
+            logger.debug('Geocodificación desactivada, usando coordenadas', { segmentType: segment.type });
             return {
                 ...segment,
                 startLocation: segment.startCoord ? `${segment.startCoord.lat.toFixed(4)}, ${segment.startCoord.lng.toFixed(4)}` : undefined,
@@ -510,12 +553,29 @@ export class DailyMissionAnalyzer {
             };
         }
 
-        const startAddress = this.shouldGeocodeLocation(segment, 'start')
+        const shouldGeocodeStart = this.shouldGeocodeLocation(segment, 'start');
+        const shouldGeocodeEnd = this.shouldGeocodeLocation(segment, 'end');
+
+        logger.debug('Enriqueciendo segmento con geocodificación', {
+            segmentType: segment.type,
+            shouldGeocodeStart,
+            shouldGeocodeEnd,
+            hasStartCoord: !!segment.startCoord,
+            hasEndCoord: !!segment.endCoord,
+        });
+
+        const startAddress = shouldGeocodeStart && segment.startCoord
             ? await this.lookupAddress(segment.startCoord)
             : undefined;
-        const endAddress = this.shouldGeocodeLocation(segment, 'end')
+        const endAddress = shouldGeocodeEnd && segment.endCoord
             ? await this.lookupAddress(segment.endCoord)
             : undefined;
+
+        logger.debug('Geocodificación completada para segmento', {
+            segmentType: segment.type,
+            startLocation: startAddress || 'no geocodificado',
+            endLocation: endAddress || 'no geocodificado',
+        });
 
         return {
             ...segment,
@@ -1027,6 +1087,17 @@ export class DailyMissionAnalyzer {
             const address = data?.address ?? {};
             const result = this.composeStreetAddress(address, data?.display_name, coord);
 
+            // Solo loggear si el resultado es una coordenada (fallback) para detectar problemas
+            if (result.includes(',') && result.match(/^-?\d+\.\d+, -?\d+\.\d+$/)) {
+                logger.debug('Geocodificación devolvió coordenadas (fallback)', {
+                    coord,
+                    addressKeys: Object.keys(address),
+                    displayName: data?.display_name
+                });
+            } else {
+                logger.debug('Geocodificación exitosa', { coord, result });
+            }
+
             this.geocodeCache.set(cacheKey, {
                 address: result,
                 expiresAt: Date.now() + this.config.geocodeCacheTtlMs,
@@ -1035,7 +1106,11 @@ export class DailyMissionAnalyzer {
             return result;
         } catch (error) {
             const isAbort = error instanceof Error && error.name === 'AbortError';
-            logger.warn('Error al geocodificar punto', { coord, error: isAbort ? 'timeout' : error });
+            logger.warn('Error al geocodificar punto', {
+                coord,
+                error: isAbort ? 'timeout' : (error instanceof Error ? error.message : String(error)),
+                timeout: this.config.geocodeTimeoutMs
+            });
             return `${coord.lat.toFixed(4)}, ${coord.lng.toFixed(4)}`;
         } finally {
             clearTimeout(timeout);
@@ -1051,38 +1126,38 @@ export class DailyMissionAnalyzer {
     }
 
     private shouldGeocodeLocation(segment: MissionSegment, position: 'start' | 'end'): boolean {
+        // ✅ Siempre geocodificar puntos de inicio y final de segmentos importantes para el informe
         if (segment.type === 'departure') {
-            return position === 'start';
+            return position === 'start' || position === 'end';
         }
 
         if (segment.type === 'arrival') {
-            return position === 'end';
+            return position === 'start' || position === 'end';
         }
 
         if (segment.type === 'return') {
-            if (position === 'start') {
-                return true;
-            }
-            if (position === 'end') {
-                return segment.durationSeconds >= this.config.minReturnGeocodeDurationSeconds || segment.distanceMeters >= this.config.minTransferGeocodeDistanceMeters;
-            }
-            return false;
+            // Siempre geocodificar inicio y final de regreso
+            return true;
         }
 
         if (segment.type === 'transfer') {
-            if (segment.rotativoState === 1 && position === 'end') {
-                const longDistance = segment.distanceMeters >= this.config.minTransferGeocodeDistanceMeters;
-                const longDuration = segment.durationSeconds >= this.config.minTransferGeocodeDurationSeconds;
-                return longDistance || longDuration;
+            // Geocodificar si es operativo (rotativo encendido) o si es un trayecto largo
+            if (segment.rotativoState === 1) {
+                return true;
             }
-            return false;
+            const longDistance = segment.distanceMeters >= this.config.minTransferGeocodeDistanceMeters;
+            const longDuration = segment.durationSeconds >= this.config.minTransferGeocodeDurationSeconds;
+            return longDistance || longDuration;
         }
 
         if (segment.type === 'idle') {
-            return segment.rotativoState === 1 && position === 'start';
+            // Geocodificar si el rotativo está encendido (intervención)
+            return segment.rotativoState === 1;
         }
 
-        return false;
+        // Para otros tipos, geocodificar si es un trayecto significativo
+        return segment.distanceMeters >= this.config.minTransferGeocodeDistanceMeters ||
+            segment.durationSeconds >= this.config.minTransferGeocodeDurationSeconds;
     }
 
     private hasParkReturn(mission: Mission): boolean {
@@ -1170,7 +1245,8 @@ export class DailyMissionAnalyzer {
         });
 
         const missionDate = dateFormatter.format(mission.startTime);
-        const vehicleLabel = mission.vehicleName ?? mission.vehicleId;
+        // ✅ CORRECCIÓN: vehicleName ya debería tener un valor legible siempre
+        const vehicleLabel = mission.vehicleName || 'Vehículo desconocido';
 
         if (index === 0) {
             lines.push(`🚒 Informe Operativo – ${vehicleLabel} — ${missionDate}`, '');
@@ -1228,9 +1304,8 @@ export class DailyMissionAnalyzer {
             const missionEndGap = mission.endTime.getTime() - lastSegment.endTime.getTime();
             if (missionEndGap > 90 * 1000) {
                 lines.push(`${timeFormatter.format(lastSegment.endTime)} – Se corta el GPS. Último dato del rotativo a las ${timeFormatter.format(mission.endTime)}.`);
-            } else if (!this.hasParkReturn(mission)) {
-                lines.push(`${timeFormatter.format(lastSegment.endTime)} – No queda constancia clara de regreso al parque.`);
             }
+            // ✅ Eliminado: No mostrar mensaje de "No queda constancia clara de regreso al parque"
         }
 
         return lines;
@@ -1293,7 +1368,8 @@ export class DailyMissionAnalyzer {
             const location = intervention.location && intervention.location.trim().length > 0
                 ? intervention.location
                 : 'ubicación pendiente';
-            const vehicleLabel = intervention.vehicleName ?? intervention.vehicleId;
+            // ✅ CORRECCIÓN: vehicleName ya debería tener un valor legible siempre
+            const vehicleLabel = intervention.vehicleName || 'Vehículo desconocido';
             lines.push(`• Intervención ${index + 1} (${vehicleLabel}): ${start} – ${end} en ${location} (${this.formatDurationHuman(intervention.durationSeconds)}).`);
         });
 
