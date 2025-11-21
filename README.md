@@ -39,8 +39,8 @@ Este script único:
 
 ### **Acceso**
 - **URL:** http://localhost:5174
-- **Usuario Admin:** admin@dobacksoft.com
-- **Password:** Admin123!
+- **Usuario:** antoniohermoso92@manager.com
+- **Password:** password123
 
 ---
 

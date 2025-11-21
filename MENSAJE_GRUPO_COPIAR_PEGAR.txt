@@ -1,0 +1,24 @@
+Buenos días compañeros 👋,
+
+Os paso el vídeo de presentación de la aplicación y el cronograma para que les echéis un vistazo.
+
+Si veis algo que queréis cambiar, añadir o mejorar, decidme sin problema.
+
+🎨 INVITACIÓN ESPECIAL - HOY ÚNICO DÍA
+
+Por hoy, y solo por hoy, os animo a que propongáis ideas libremente y modifiquéis el frontend de la aplicación. Si hay algo que queréis mejorar visualmente o añadir, ¡adelante! 
+
+Estoy puliendo la aplicación y preparando la subida al servidor este finde, así que es el momento perfecto. Todo lo que queráis ajustar, lo hacemos sin problema. 😓
+
+📦 ACCESO AL CÓDIGO
+
+El código está en GitHub en la rama `optimizacion-companeros`:
+🔗 https://github.com/hermoso92/dobackv2/tree/optimizacion-companeros
+
+Encontraréis el `README-INSTALACION.md` en la raíz con la guía completa (incluye credenciales). Para empezar rápido, podéis usar la base de datos completa en `database/Dobacksoft_CMadrid_Octubre.sql`.
+
+¡Animaos a proponer y modificar! 🚀
+
+Quedo a vuestra disposición para cualquier duda.
+
+Saludos!

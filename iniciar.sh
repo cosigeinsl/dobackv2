@@ -1,222 +1,334 @@
 #!/bin/bash
+# Script único de inicio para DobackSoft V3
+# Método oficial para iniciar todo el sistema (Linux/Mac)
 
-# Configurar el directorio de trabajo
-SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-cd "$SCRIPT_DIR"
+# Colores para output
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+RED='\033[0;31m'
+CYAN='\033[0;36m'
+WHITE='\033[1;37m'
+GRAY='\033[0;37m'
+NC='\033[0m' # No Color
 
-# Función para manejar errores
-handle_error() {
-    echo -e "\e[31mError: $1\e[0m"
-    exit 1
-}
+echo ""
+echo "========================================"
+echo -e "${CYAN}  DOBACKSOFT V3 - INICIO COMPLETO${NC}"
+echo "========================================"
+echo ""
 
-# Función para verificar si un comando existe
-check_command() {
-    if ! command -v $1 &> /dev/null; then
-        handle_error "El comando '$1' no está instalado"
-    fi
-}
+# Directorio raíz del proyecto
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BACKEND_DIR="$PROJECT_ROOT/backend"
+FRONTEND_DIR="$PROJECT_ROOT/frontend"
 
-# Establecer variables de entorno
-export NODE_ENV='production'
-export HOST='31.97.54.148'
+# 🆕 LIMPIEZA DE PROCESOS ANTERIORES
+echo -e "${YELLOW}[0] Limpiando procesos anteriores...${NC}"
 
-echo -e "\e[32mIniciando script de automatización de DobackSoft...\e[0m"
-echo -e "\e[36mDirectorio de trabajo: $SCRIPT_DIR\e[0m"
-echo -e "\e[36mIP Pública: $HOST\e[0m"
-
-# Verificar que existe el archivo .env
-if [ ! -f "backend/.env" ]; then
-    handle_error "No se encontró el archivo .env en el directorio backend"
-fi
-
-# Verificar comandos necesarios
-check_command "npm"
-check_command "node"
-
-# Instalar dependencias globales si es necesario
-if ! command -v typescript &> /dev/null || ! command -v husky &> /dev/null; then
-    echo -e "\e[33mInstalando dependencias globales...\e[0m"
-    # Instalar sin sudo, usando el directorio de usuario
-    if ! npm install -g typescript husky --prefix ~/.npm-global; then
-        handle_error "Error al instalar dependencias globales"
-    fi
-    # Agregar al PATH si no está ya
-    if [[ ":$PATH:" != *":$HOME/.npm-global/bin:"* ]]; then
-        echo 'export PATH=~/.npm-global/bin:$PATH' >> ~/.bashrc
-        export PATH=~/.npm-global/bin:$PATH
-    fi
-fi
-
-# Función para verificar si un proceso está en ejecución
-is_process_running() {
-    local pid=$1
-    if ps -p $pid > /dev/null 2>&1; then
-        return 0
-    else
-        return 1
-    fi
-}
-
-# Función para detener un proceso de manera segura
-stop_process() {
-    local pid=$1
-    local name=$2
-    
-    if is_process_running $pid; then
-        echo -e "\e[33mDeteniendo proceso $name (PID: $pid)...\e[0m"
-        kill -15 $pid 2>/dev/null || true
-        sleep 2
-        
-        if is_process_running $pid; then
-            echo -e "\e[33mForzando terminación del proceso $name (PID: $pid)...\e[0m"
-            kill -9 $pid 2>/dev/null || true
-            sleep 1
-        fi
-    fi
-}
-
-# Función para forzar el cierre de conexiones TCP
-force_close_tcp_connections() {
-    local port=$1
-    echo -e "\e[33mVerificando conexiones TCP en el puerto ${port}...\e[0m"
-    
-    # Obtener todas las conexiones TCP
-    local connections=$(netstat -tulpn 2>/dev/null | grep ":$port" || true)
-    if [ ! -z "$connections" ]; then
-        echo -e "\e[33mEncontradas conexiones en el puerto ${port}:\e[0m"
-        echo "$connections"
-    fi
-
-    # Obtener y detener procesos de manera segura
-    local pids=$(lsof -ti:$port 2>/dev/null || true)
-    for pid in $pids; do
-        if [ ! -z "$pid" ]; then
-            stop_process $pid "en puerto $port"
-        fi
-    done
-
-    # Esperar a que se apliquen los cambios
+# Limpiar procesos Node.js antiguos
+NODE_PROCESSES=$(pgrep -f node 2>/dev/null | wc -l)
+if [ "$NODE_PROCESSES" -gt 0 ]; then
+    echo -e "${GRAY}   Encontrados $NODE_PROCESSES procesos Node.js${NC}"
+    echo -e "${GRAY}   Cerrando procesos anteriores...${NC}"
+    pkill -f node 2>/dev/null || true
     sleep 2
-
-    # Verificar que el puerto esté libre
-    if lsof -ti:$port >/dev/null 2>&1; then
-        echo -e "\e[31mAdvertencia: Todavía hay conexiones en el puerto ${port}\e[0m"
-        return 1
-    fi
-    return 0
-}
-
-# Función para detener procesos Node.js
-stop_node_processes() {
-    echo -e "\e[33mDeteniendo procesos Node.js existentes...\e[0m"
-    
-    # Obtener PIDs de procesos Node.js del usuario actual
-    local node_pids=$(pgrep -f -u $USER node || true)
-    
-    for pid in $node_pids; do
-        stop_process $pid "Node.js"
-    done
-    
-    # Detener procesos que usan los puertos específicos
-    local ports=(9998 5174)
-    for port in "${ports[@]}"; do
-        echo -e "\e[33mBuscando procesos que usan el puerto ${port}...\e[0m"
-        force_close_tcp_connections $port
-    done
-
-    # Esperar un momento para asegurar que los procesos se han detenido
-    sleep 2
-}
-
-# Función para verificar si un puerto está en uso
-test_port_in_use() {
-    local port=$1
-    lsof -ti:$port >/dev/null 2>&1
-    return $?
-}
-
-# Función para esperar a que un puerto esté disponible
-wait_for_port() {
-    local port=$1
-    local timeout=${2:-30}
-    local start_time=$(date +%s)
-    local attempts=0
-    
-    while [ $(($(date +%s) - start_time)) -lt $timeout ]; do
-        if ! test_port_in_use $port; then
-            return 0
-        fi
-        attempts=$((attempts + 1))
-        echo -e "\e[33mEsperando a que el puerto $port esté disponible... (Intento $attempts)\e[0m"
-        if [ $((attempts % 3)) -eq 0 ]; then
-            echo -e "\e[33mReintentando liberar el puerto $port...\e[0m"
-            force_close_tcp_connections $port
-        fi
-        sleep 1
-    done
-    return 1
-}
-
-# Detener todos los procesos existentes
-stop_node_processes
-
-# Liberar puertos con múltiples intentos
-max_attempts=3
-attempt=0
-while [ $attempt -lt $max_attempts ]; do
-    attempt=$((attempt + 1))
-    echo -e "\n\e[33mIntento $attempt de liberar puertos...\e[0m"
-    
-    # Liberar puertos
-    if force_close_tcp_connections 9998 && force_close_tcp_connections 5174; then
-        echo -e "\e[32mPuertos liberados exitosamente\e[0m"
-        break
-    else
-        echo -e "\e[33mNo se pudieron liberar los puertos en el intento $attempt\e[0m"
-        if [ $attempt -lt $max_attempts ]; then
-            echo -e "\e[33mReintentando en 5 segundos...\e[0m"
-            sleep 5
-        fi
-    fi
-done
-
-# Verificar si los puertos están libres
-if test_port_in_use 9998 || test_port_in_use 5174; then
-    handle_error "No se pudieron liberar los puertos después de $max_attempts intentos"
-fi
-
-# Preparar comandos
-BACKEND_CMD="cd $SCRIPT_DIR/backend && npm install --no-save && npm run build && NODE_ENV=production npm run start"
-FRONTEND_CMD="cd $SCRIPT_DIR/frontend && npm install --no-save && npm run build && NODE_ENV=production npm run preview -- --host $HOST --port 5174"
-
-# Verificar terminal disponible
-if command -v gnome-terminal &> /dev/null; then
-    TERMINAL="gnome-terminal"
-elif command -v xterm &> /dev/null; then
-    TERMINAL="xterm"
-elif command -v konsole &> /dev/null; then
-    TERMINAL="konsole"
+    echo -e "${GREEN}   [OK] Procesos Node.js limpiados${NC}"
 else
-    handle_error "No se encontró un terminal compatible. Por favor, instale gnome-terminal, xterm o konsole."
+    echo -e "${GREEN}   [OK] No hay procesos Node.js previos${NC}"
 fi
 
-# Abrir terminales
-case $TERMINAL in
-    "gnome-terminal")
-        gnome-terminal -- bash -c "$BACKEND_CMD; exec bash" &
-        gnome-terminal -- bash -c "$FRONTEND_CMD; exec bash" &
-        ;;
-    "xterm")
-        xterm -e "bash -c '$BACKEND_CMD; exec bash'" &
-        xterm -e "bash -c '$FRONTEND_CMD; exec bash'" &
-        ;;
-    "konsole")
-        konsole -e "bash -c '$BACKEND_CMD; exec bash'" &
-        konsole -e "bash -c '$FRONTEND_CMD; exec bash'" &
-        ;;
-esac
+# Liberar puertos si están en uso
+BACKEND_PORT=9998
+FRONTEND_PORT=5174
 
-echo -e "\e[32mServicios iniciados en terminales separadas\e[0m"
-echo -e "\e[36mBackend URL: http://$HOST:9998\e[0m"
-echo -e "\e[36mFrontend URL: http://$HOST:5174\e[0m" 
+BACKEND_PID=$(lsof -ti:$BACKEND_PORT 2>/dev/null)
+if [ ! -z "$BACKEND_PID" ]; then
+    echo -e "${GRAY}   Liberando puerto $BACKEND_PORT...${NC}"
+    kill -9 $BACKEND_PID 2>/dev/null || true
+    sleep 1
+    echo -e "${GREEN}   [OK] Puerto $BACKEND_PORT liberado${NC}"
+fi
+
+FRONTEND_PID=$(lsof -ti:$FRONTEND_PORT 2>/dev/null)
+if [ ! -z "$FRONTEND_PID" ]; then
+    echo -e "${GRAY}   Liberando puerto $FRONTEND_PORT...${NC}"
+    kill -9 $FRONTEND_PID 2>/dev/null || true
+    sleep 1
+    echo -e "${GREEN}   [OK] Puerto $FRONTEND_PORT liberado${NC}"
+fi
+
+echo ""
+
+# Verificar que los directorios existen
+if [ ! -d "$BACKEND_DIR" ]; then
+    echo -e "${RED}[ERROR] Directorio backend no encontrado: $BACKEND_DIR${NC}"
+    exit 1
+fi
+
+if [ ! -d "$FRONTEND_DIR" ]; then
+    echo -e "${RED}[ERROR] Directorio frontend no encontrado: $FRONTEND_DIR${NC}"
+    exit 1
+fi
+
+echo -e "${YELLOW}[1] Verificando estructura del proyecto...${NC}"
+echo -e "${GREEN}   [OK] Backend: $BACKEND_DIR${NC}"
+echo -e "${GREEN}   [OK] Frontend: $FRONTEND_DIR${NC}"
+echo ""
+
+# Verificar Node.js
+echo -e "${YELLOW}[2] Verificando Node.js...${NC}"
+if command -v node &> /dev/null; then
+    NODE_VERSION=$(node --version)
+    echo -e "${GREEN}   [OK] Node.js $NODE_VERSION disponible${NC}"
+else
+    echo -e "${RED}   [ERROR] Node.js no está instalado${NC}"
+    echo -e "${YELLOW}   Instala Node.js desde: https://nodejs.org/${NC}"
+    exit 1
+fi
+
+# Verificar npm
+echo -e "${YELLOW}[3] Verificando npm...${NC}"
+if command -v npm &> /dev/null; then
+    NPM_VERSION=$(npm --version)
+    echo -e "${GREEN}   [OK] npm $NPM_VERSION disponible${NC}"
+else
+    echo -e "${RED}   [ERROR] npm no está instalado${NC}"
+    exit 1
+fi
+echo ""
+
+# Verificar puertos (ya deberían estar libres)
+echo -e "${YELLOW}[4] Verificando puertos...${NC}"
+
+BACKEND_CHECK=$(lsof -ti:$BACKEND_PORT 2>/dev/null)
+if [ ! -z "$BACKEND_CHECK" ]; then
+    echo -e "${RED}   [ERROR] Puerto $BACKEND_PORT AÚN en uso después de limpieza${NC}"
+    echo -e "${GRAY}   PID: $BACKEND_CHECK${NC}"
+    echo -e "${YELLOW}   Intentando liberar nuevamente...${NC}"
+    kill -9 $BACKEND_CHECK 2>/dev/null || true
+    sleep 2
+else
+    echo -e "${GREEN}   [OK] Puerto $BACKEND_PORT disponible${NC}"
+fi
+
+FRONTEND_CHECK=$(lsof -ti:$FRONTEND_PORT 2>/dev/null)
+if [ ! -z "$FRONTEND_CHECK" ]; then
+    echo -e "${RED}   [ERROR] Puerto $FRONTEND_PORT AÚN en uso después de limpieza${NC}"
+    echo -e "${GRAY}   PID: $FRONTEND_CHECK${NC}"
+    echo -e "${YELLOW}   Intentando liberar nuevamente...${NC}"
+    kill -9 $FRONTEND_CHECK 2>/dev/null || true
+    sleep 2
+else
+    echo -e "${GREEN}   [OK] Puerto $FRONTEND_PORT disponible${NC}"
+fi
+echo ""
+
+# Verificar .env en backend
+echo -e "${YELLOW}[5] Verificando configuración del backend...${NC}"
+BACKEND_ENV="$BACKEND_DIR/.env"
+if [ ! -f "$BACKEND_ENV" ]; then
+    echo -e "${YELLOW}   [WARNING] Archivo .env no encontrado en backend${NC}"
+    echo -e "${GRAY}   Algunas variables de entorno pueden faltar${NC}"
+else
+    echo -e "${GREEN}   [OK] Archivo .env encontrado${NC}"
+    
+    # Verificar variables críticas
+    if ! grep -q "JWT_SECRET" "$BACKEND_ENV"; then
+        echo -e "${YELLOW}   [WARNING] JWT_SECRET no encontrado en .env${NC}"
+    fi
+    if ! grep -q "JWT_REFRESH_SECRET" "$BACKEND_ENV"; then
+        echo -e "${YELLOW}   [WARNING] JWT_REFRESH_SECRET no encontrado en .env${NC}"
+    fi
+    if ! grep -q "DATABASE_URL" "$BACKEND_ENV"; then
+        echo -e "${YELLOW}   [WARNING] DATABASE_URL no encontrado en .env${NC}"
+    fi
+fi
+echo ""
+
+# Verificar node_modules
+echo -e "${YELLOW}[6] Verificando dependencias...${NC}"
+BACKEND_NODE_MODULES="$BACKEND_DIR/node_modules"
+FRONTEND_NODE_MODULES="$FRONTEND_DIR/node_modules"
+
+if [ ! -d "$BACKEND_NODE_MODULES" ]; then
+    echo -e "${YELLOW}   [WARNING] node_modules del backend no encontrado${NC}"
+    echo -e "${GRAY}   Instalando dependencias del backend...${NC}"
+    cd "$BACKEND_DIR"
+    npm install
+    cd "$PROJECT_ROOT"
+else
+    echo -e "${GREEN}   [OK] Dependencias del backend instaladas${NC}"
+fi
+
+if [ ! -d "$FRONTEND_NODE_MODULES" ]; then
+    echo -e "${YELLOW}   [WARNING] node_modules del frontend no encontrado${NC}"
+    echo -e "${GRAY}   Instalando dependencias del frontend...${NC}"
+    cd "$FRONTEND_DIR"
+    npm install --legacy-peer-deps
+    cd "$PROJECT_ROOT"
+else
+    echo -e "${GREEN}   [OK] Dependencias del frontend instaladas${NC}"
+fi
+echo ""
+
+# Preparar logs
+echo -e "${YELLOW}[7] Preparando directorio de logs...${NC}"
+LOGS_DIR="$PROJECT_ROOT/logs"
+mkdir -p "$LOGS_DIR"
+TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
+BACKEND_LOG_FILE="$LOGS_DIR/backend_$TIMESTAMP.log"
+FRONTEND_LOG_FILE="$LOGS_DIR/frontend_$TIMESTAMP.log"
+echo -e "${GREEN}   [OK] Directorio de logs preparado: $LOGS_DIR${NC}"
+echo ""
+
+# Función para detectar el sistema operativo
+detect_os() {
+    if [[ "$OSTYPE" == "linux-gnu"* ]]; then
+        echo "linux"
+    elif [[ "$OSTYPE" == "darwin"* ]]; then
+        echo "macos"
+    else
+        echo "unknown"
+    fi
+}
+
+OS=$(detect_os)
+
+# Función para abrir URL en navegador
+open_browser() {
+    if [[ "$OS" == "linux" ]]; then
+        xdg-open "$1" 2>/dev/null || sensible-browser "$1" 2>/dev/null || echo "Abre manualmente: $1"
+    elif [[ "$OS" == "macos" ]]; then
+        open "$1" 2>/dev/null || echo "Abre manualmente: $1"
+    else
+        echo "Abre manualmente: $1"
+    fi
+}
+
+# Iniciar Backend
+echo -e "${YELLOW}[8] Iniciando Backend...${NC}"
+echo -e "${GRAY}   Puerto: $BACKEND_PORT${NC}"
+echo -e "${GRAY}   Directorio: $BACKEND_DIR${NC}"
+
+# Crear script temporal para backend
+BACKEND_SCRIPT=$(mktemp /tmp/dobacksoft_backend_XXXXXX.sh)
+cat > "$BACKEND_SCRIPT" << EOF
+#!/bin/bash
+cd "$BACKEND_DIR"
+echo "========================================"
+echo -e "${CYAN}  DOBACKSOFT BACKEND - LOGS${NC}"
+echo "========================================"
+echo ""
+echo -e "${YELLOW}Puerto: http://localhost:$BACKEND_PORT${NC}"
+echo -e "${GRAY}Log guardado en: $BACKEND_LOG_FILE${NC}"
+echo ""
+echo -e "${GRAY}Presiona Ctrl+C para detener${NC}"
+echo ""
+npm run dev 2>&1 | tee "$BACKEND_LOG_FILE"
+EOF
+
+chmod +x "$BACKEND_SCRIPT"
+
+# Iniciar en nueva terminal (dependiendo del OS)
+if [[ "$OS" == "linux" ]]; then
+    gnome-terminal -- bash -c "$BACKEND_SCRIPT; exec bash" 2>/dev/null || \
+    xterm -e "bash $BACKEND_SCRIPT; exec bash" 2>/dev/null || \
+    x-terminal-emulator -e "bash $BACKEND_SCRIPT; exec bash" 2>/dev/null || \
+    bash "$BACKEND_SCRIPT" &
+elif [[ "$OS" == "macos" ]]; then
+    osascript -e "tell app \"Terminal\" to do script \"bash $BACKEND_SCRIPT\"" 2>/dev/null || \
+    bash "$BACKEND_SCRIPT" &
+else
+    bash "$BACKEND_SCRIPT" &
+fi
+
+sleep 3
+echo -e "${GREEN}   [OK] Backend iniciado${NC}"
+echo ""
+
+# Iniciar Frontend
+echo -e "${YELLOW}[9] Iniciando Frontend...${NC}"
+echo -e "${GRAY}   Puerto: $FRONTEND_PORT${NC}"
+echo -e "${GRAY}   Directorio: $FRONTEND_DIR${NC}"
+
+# Crear script temporal para frontend
+FRONTEND_SCRIPT=$(mktemp /tmp/dobacksoft_frontend_XXXXXX.sh)
+cat > "$FRONTEND_SCRIPT" << EOF
+#!/bin/bash
+cd "$FRONTEND_DIR"
+echo "========================================"
+echo -e "${CYAN}  DOBACKSOFT FRONTEND - LOGS${NC}"
+echo "========================================"
+echo ""
+echo -e "${YELLOW}Puerto: http://localhost:$FRONTEND_PORT${NC}"
+echo -e "${GRAY}Log guardado en: $FRONTEND_LOG_FILE${NC}"
+echo ""
+echo -e "${GRAY}Presiona Ctrl+C para detener${NC}"
+echo ""
+npm run dev 2>&1 | tee "$FRONTEND_LOG_FILE"
+EOF
+
+chmod +x "$FRONTEND_SCRIPT"
+
+# Iniciar en nueva terminal (dependiendo del OS)
+if [[ "$OS" == "linux" ]]; then
+    gnome-terminal -- bash -c "$FRONTEND_SCRIPT; exec bash" 2>/dev/null || \
+    xterm -e "bash $FRONTEND_SCRIPT; exec bash" 2>/dev/null || \
+    x-terminal-emulator -e "bash $FRONTEND_SCRIPT; exec bash" 2>/dev/null || \
+    bash "$FRONTEND_SCRIPT" &
+elif [[ "$OS" == "macos" ]]; then
+    osascript -e "tell app \"Terminal\" to do script \"bash $FRONTEND_SCRIPT\"" 2>/dev/null || \
+    bash "$FRONTEND_SCRIPT" &
+else
+    bash "$FRONTEND_SCRIPT" &
+fi
+
+sleep 3
+echo -e "${GREEN}   [OK] Frontend iniciado${NC}"
+echo ""
+
+# Esperar y verificar
+echo -e "${YELLOW}[10] Esperando a que los servicios inicien...${NC}"
+sleep 8
+
+echo -e "${YELLOW}[11] Verificando conectividad...${NC}"
+if curl -s -f "http://localhost:$BACKEND_PORT/health" > /dev/null 2>&1; then
+    echo -e "${GREEN}   [OK] Backend respondiendo${NC}"
+else
+    echo -e "${YELLOW}   [WARNING] Backend aún iniciando...${NC}"
+fi
+
+if curl -s -f "http://localhost:$FRONTEND_PORT" > /dev/null 2>&1; then
+    echo -e "${GREEN}   [OK] Frontend respondiendo${NC}"
+else
+    echo -e "${YELLOW}   [WARNING] Frontend aún iniciando...${NC}"
+fi
+echo ""
+
+# Abrir navegador
+echo -e "${YELLOW}[12] Abriendo navegador...${NC}"
+sleep 2
+open_browser "http://localhost:$FRONTEND_PORT"
+echo -e "${GREEN}   [OK] Navegador abierto${NC}"
+echo ""
+
+# Resumen
+echo ""
+echo "========================================"
+echo -e "${GREEN}  SISTEMA INICIADO EXITOSAMENTE${NC}"
+echo "========================================"
+echo ""
+echo -e "${YELLOW}URLs disponibles:${NC}"
+echo -e "${WHITE}  Frontend: http://localhost:$FRONTEND_PORT${NC}"
+echo -e "${WHITE}  Backend API: http://localhost:$BACKEND_PORT${NC}"
+echo ""
+echo -e "${YELLOW}Logs guardados en:${NC}"
+echo -e "${GRAY}  Backend: $BACKEND_LOG_FILE${NC}"
+echo -e "${GRAY}  Frontend: $FRONTEND_LOG_FILE${NC}"
+echo ""
+echo -e "${YELLOW}COMANDOS UTILES:${NC}"
+echo -e "${GRAY}  Detener servicios: pkill -f 'npm run dev'${NC}"
+echo -e "${GRAY}  Ver logs: tail -f $LOGS_DIR/*.log${NC}"
+echo ""
+echo -e "${GREEN}Listo para usar!${NC}"
+echo ""
