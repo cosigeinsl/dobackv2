@@ -329,6 +329,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
     // Navegación para escritorio
     const desktopNavigation = (
         <AppBar position="fixed" color="default" elevation={0} sx={{
+            backgroundColor: '#1e3a8a',
             borderBottom: 1,
             borderColor: 'divider',
             height: 60,
@@ -358,6 +359,11 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                         flexGrow: 1,
                         minHeight: 60,
                         width: '100%',
+                        display: 'flex',
+                        justifyContent: 'center',
+                        '& .MuiTabs-flexContainer': {
+                            justifyContent: 'center',
+                        },
                         '& .MuiTab-root': {
                             minWidth: 'auto',
                             px: { xs: 1, md: 2 },
@@ -386,12 +392,15 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                                 }}
                                 sx={{
                                     color: isActive
-                                        ? theme.palette.primary.main
-                                        : theme.palette.text.primary,
+                                        ? '#fbbf24'
+                                        : '#ffffff',
                                     fontWeight: isActive ? 600 : 500,
                                     cursor: 'pointer',
                                     '&.Mui-selected': {
-                                        color: theme.palette.primary.main,
+                                        color: '#fbbf24',
+                                    },
+                                    '& .MuiTab-iconWrapper': {
+                                        color: isActive ? '#fbbf24' : '#ffffff',
                                     },
                                 }}
                             />

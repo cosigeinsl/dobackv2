@@ -215,14 +215,22 @@ export async function buildReportPdf(report: Report): Promise<BuildResult> {
             logger.info('PDF iniciado', { reportId: report.id });
 
             // Portada
-            doc.fontSize(20).text(`Informe de sesión #${session.sessionNumber ?? ''}`, {
+            // ✅ CORRECCIÓN: Mostrar información legible en lugar de solo sessionNumber
+            const vehicleLabel = session.vehicle?.licensePlate || session.vehicle?.name || session.vehicle?.identifier || 'Vehículo desconocido';
+            const sessionDate = session.startTime.toLocaleDateString('es-ES', { 
+                day: '2-digit', 
+                month: '2-digit', 
+                year: 'numeric' 
+            });
+            doc.fontSize(20).text(`Informe de Sesión - ${vehicleLabel}`, {
                 align: 'center'
             });
             doc.moveDown();
             doc.fontSize(12);
-            doc.text(`Vehículo: ${session.vehicle?.licensePlate ?? ''}`);
-            doc.text(`Inicio: ${session.startTime.toLocaleString('es-ES')}`);
-            doc.text(`Fin: ${session.endTime?.toLocaleString('es-ES')}`);
+            doc.text(`Vehículo: ${vehicleLabel}`);
+            doc.text(`Fecha: ${sessionDate}`);
+            doc.text(`Inicio: ${session.startTime.toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit' })}`);
+            doc.text(`Fin: ${session.endTime?.toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit' }) ?? 'N/A'}`);
             doc.text(
                 `Duración: ${(
                     (session.endTime!.getTime() - session.startTime.getTime()) /

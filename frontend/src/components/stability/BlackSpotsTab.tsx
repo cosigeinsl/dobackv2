@@ -304,8 +304,34 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
     // Manejar click en ranking
     const handleRankingClick = (location: any) => {
-        setMapCenter([location.lat, location.lng]);
+        // Verificar que las coordenadas existan
+        if (!location || (location.lat === undefined || location.lat === null) || (location.lng === undefined || location.lng === null)) {
+            logger.warn('Coordenadas inválidas en ranking click', { location });
+            return;
+        }
+
+        const lat = typeof location.lat === 'number' ? location.lat : parseFloat(location.lat);
+        const lng = typeof location.lng === 'number' ? location.lng : parseFloat(location.lng);
+
+        // Verificar que las coordenadas sean números válidos
+        if (isNaN(lat) || isNaN(lng)) {
+            logger.warn('Coordenadas no numéricas en ranking click', { lat, lng });
+            return;
+        }
+
+        // Actualizar estado
+        setMapCenter([lat, lng]);
         setMapZoom(15);
+
+        // Forzar movimiento del mapa directamente con animación
+        if (mapRef.current) {
+            try {
+                mapRef.current.setView([lat, lng], 15, { animate: true, duration: 0.5 });
+                logger.info('Mapa centrado en ranking', { lat, lng });
+            } catch (error) {
+                logger.error('Error moviendo mapa desde ranking', { error, lat, lng });
+            }
+        }
     };
 
     // Manejar mostrar detalles de eventos
@@ -812,38 +838,23 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     }
 
     return (
-        <div className="space-y-6 p-6">
+        <div style={{ padding: '24px 0', backgroundColor: '#dbeafe' }}>
             {/* Filtros - Unificados */}
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-                <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-2">
-                        <FunnelIcon className="h-5 w-5 text-slate-600" />
-                        <h3 className="text-base font-semibold text-slate-800">Filtros</h3>
-                    </div>
-                    <button
-                        onClick={handleExportPDF}
-                        disabled={isExporting || ranking.length === 0}
-                        className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg disabled:bg-slate-300 disabled:cursor-not-allowed text-sm font-medium"
-                    >
-                        <DocumentArrowDownIcon className="h-5 w-5" />
-                        {isExporting ? 'Generando...' : 'Exportar PDF'}
-                    </button>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="rounded-xl shadow-sm border border-blue-300 p-2" style={{ margin: '4px 24px 0 24px', backgroundColor: '#dbeafe' }}>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                     {/* Filtro de severidad */}
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
                             Gravedad
                         </label>
-                        <div className="flex gap-2">
+                        <div className="flex gap-1.5">
                             {(['all', 'grave', 'moderada', 'leve'] as const).map((filter) => (
                                 <button
                                     key={filter}
                                     onClick={() => setSeverityFilter(filter)}
-                                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex-1 ${severityFilter === filter
-                                        ? 'bg-blue-500 text-white'
-                                        : 'bg-slate-100 text-slate-600'
+                                    className={`px-2 py-1 rounded-lg text-xs font-medium transition-colors flex-1 ${severityFilter === filter
+                                        ? 'bg-blue-600 text-white'
+                                        : 'bg-white text-slate-700 border border-slate-300'
                                         }`}
                                 >
                                     {filter === 'all' ? 'Todos' : filter.charAt(0).toUpperCase() + filter.slice(1)}
@@ -854,17 +865,17 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
                     {/* Filtro de rotativo */}
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
                             Rotativo
                         </label>
-                        <div className="flex gap-2">
+                        <div className="flex gap-1.5">
                             {(['all', 'on', 'off'] as const).map((filter) => (
                                 <button
                                     key={filter}
                                     onClick={() => setRotativoFilter(filter)}
-                                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex-1 ${rotativoFilter === filter
-                                        ? 'bg-blue-500 text-white'
-                                        : 'bg-slate-100 text-slate-600'
+                                    className={`px-2 py-1 rounded-lg text-xs font-medium transition-colors flex-1 ${rotativoFilter === filter
+                                        ? 'bg-blue-600 text-white'
+                                        : 'bg-white text-slate-700 border border-slate-300'
                                         }`}
                                 >
                                     {filter === 'all' ? 'Todos' : filter === 'on' ? 'ON' : 'OFF'}
@@ -875,7 +886,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
                     {/* Frecuencia mínima */}
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
                             Frec. Mín: {minFrequency}
                         </label>
                         <input
@@ -884,13 +895,14 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                             max="20"
                             value={minFrequency}
                             onChange={(e) => setMinFrequency(parseInt(e.target.value))}
-                            className="w-full h-2"
+                            className="w-full h-1.5"
+                            style={{ accentColor: '#3b82f6' }}
                         />
                     </div>
 
                     {/* Radio de cluster */}
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
                             Radio: {clusterRadius}m
                         </label>
                         <input
@@ -900,25 +912,26 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                             step="5"
                             value={clusterRadius}
                             onChange={(e) => setClusterRadius(parseInt(e.target.value))}
-                            className="w-full h-2"
+                            className="w-full h-1.5"
+                            style={{ accentColor: '#3b82f6' }}
                         />
                     </div>
 
                     {/* Modo eventos individuales */}
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
                             Modo
                         </label>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5">
                             <button
                                 onClick={() => setIndividualMode(false)}
-                                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex-1 ${!individualMode ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-600'}`}
+                                className={`px-2 py-1 rounded-lg text-xs font-medium transition-colors flex-1 ${!individualMode ? 'bg-blue-600 text-white' : 'bg-white text-slate-700 border border-slate-300'}`}
                             >
                                 Clusters
                             </button>
                             <button
                                 onClick={() => setIndividualMode(true)}
-                                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex-1 ${individualMode ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-600'}`}
+                                className={`px-2 py-1 rounded-lg text-xs font-medium transition-colors flex-1 ${individualMode ? 'bg-blue-600 text-white' : 'bg-white text-slate-700 border border-slate-300'}`}
                             >
                                 Individuales
                             </button>
@@ -929,7 +942,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
             {/* Mensaje si no hay datos - Unificado */}
             {!loading && clusters.length === 0 && (
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <div className="border border-blue-200 rounded-lg p-4" style={{ backgroundColor: '#dbeafe', margin: '0 24px' }}>
                     <div className="flex items-center gap-2 text-blue-700">
                         <svg className="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -943,19 +956,20 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
 
             {/* Estadísticas - Unificadas */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4" style={{ margin: '0 24px' }}>
+                <div className="bg-slate-100 rounded-xl shadow-sm border-2 border-slate-300 p-4" style={{ borderColor: 'rgba(100, 116, 139, 0.3)' }}>
                     <div className="text-sm font-medium text-slate-700 mb-1">Total Clusters</div>
                     <div className="text-2xl font-bold text-slate-800">{stats.totalClusters}</div>
                 </div>
 
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-                    <div className="text-sm font-medium text-slate-700 mb-1">Total Eventos</div>
-                    <div className="text-2xl font-bold text-slate-800">{stats.totalEvents}</div>
+                <div className="bg-sky-100 rounded-xl shadow-sm border-2 border-sky-300 p-4" style={{ borderColor: 'rgba(14, 165, 233, 0.3)' }}>
+                    <div className="text-sm font-medium text-sky-700 mb-1">Total Eventos</div>
+                    <div className="text-2xl font-bold text-sky-600">{stats.totalEvents}</div>
                 </div>
 
                 <div
-                    className="bg-red-50 rounded-xl shadow-sm border border-red-200 p-4 cursor-pointer hover:bg-red-100 hover:shadow-md transition-all"
+                    className="bg-red-100 rounded-xl shadow-sm border-2 border-red-300 p-4 cursor-pointer hover:bg-red-200 hover:shadow-md transition-all"
+                    style={{ borderColor: 'rgba(220, 38, 38, 0.3)' }}
                     onClick={() => stats.graveCount > 0 && handleCategoryClick('grave')}
                 >
                     <div className="flex items-center justify-between mb-1">
@@ -968,7 +982,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 </div>
 
                 <div
-                    className="bg-orange-50 rounded-xl shadow-sm border border-orange-200 p-4 cursor-pointer hover:bg-orange-100 hover:shadow-md transition-all"
+                    className="bg-orange-100 rounded-xl shadow-sm border-2 border-orange-300 p-4 cursor-pointer hover:bg-orange-200 hover:shadow-md transition-all"
+                    style={{ borderColor: 'rgba(249, 115, 22, 0.3)' }}
                     onClick={() => stats.moderadaCount > 0 && handleCategoryClick('moderada')}
                 >
                     <div className="flex items-center justify-between mb-1">
@@ -981,7 +996,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 </div>
 
                 <div
-                    className="bg-yellow-50 rounded-xl shadow-sm border border-yellow-200 p-4 cursor-pointer hover:bg-yellow-100 hover:shadow-md transition-all"
+                    className="bg-yellow-100 rounded-xl shadow-sm border-2 border-yellow-300 p-4 cursor-pointer hover:bg-yellow-200 hover:shadow-md transition-all"
+                    style={{ borderColor: 'rgba(234, 179, 8, 0.3)' }}
                     onClick={() => stats.leveCount > 0 && handleCategoryClick('leve')}
                 >
                     <div className="flex items-center justify-between mb-1">
@@ -995,13 +1011,13 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             </div>
 
             {/* Grid de mapa y ranking */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" style={{ margin: '0 24px' }}>
                 {/* Mapa de calor con clustering */}
                 <div className="lg:col-span-2">
-                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-                        <div className="flex items-center gap-2 mb-3">
-                            <MapIcon className="h-5 w-5 text-slate-600" />
-                            <h3 className="text-base font-semibold text-slate-800">
+                    <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#dbeafe' }}>
+                        <div className="flex items-center gap-2 mb-3" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px' }}>
+                            <MapIcon className="h-5 w-5 text-white" />
+                            <h3 className="text-base font-semibold text-white">
                                 Mapa de Calor - Puntos Negros
                             </h3>
                         </div>
@@ -1062,14 +1078,14 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
                 {/* Ranking de zonas críticas */}
                 <div className="lg:col-span-1">
-                    <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-3">
-                        <h3 className="text-sm font-semibold text-slate-800 mb-2">
+                    <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#dbeafe' }}>
+                        <h3 className="text-sm font-semibold text-white mb-2" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px', marginBottom: '12px' }}>
                             🏆 Ranking de Zonas Críticas
                         </h3>
 
-                        <div className="space-y-3">
+                        <div className="space-y-3" style={{ backgroundColor: '#dbeafe' }}>
                             {ranking.length === 0 ? (
-                                <div className="text-center py-8 text-slate-500">
+                                <div className="text-center py-8 text-slate-500" style={{ backgroundColor: '#dbeafe' }}>
                                     <p>No hay zonas críticas para mostrar</p>
                                     <p className="text-sm mt-2">Ajusta los filtros para ver más resultados</p>
                                 </div>
@@ -1077,7 +1093,10 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 ranking.map((zone, idx) => (
                                 <div
                                     key={`zone-${zone.rank || idx}`}
-                                    className="border border-slate-200 rounded-lg p-4 cursor-pointer hover:bg-slate-50 hover:shadow-md transition-all"
+                                    className="border border-slate-200 rounded-lg p-4 cursor-pointer hover:shadow-md transition-all"
+                                    style={{ backgroundColor: '#dbeafe' }}
+                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#bfdbfe'}
+                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#dbeafe'}
                                     onClick={() => handleRankingClick(zone)}
                                 >
                                     <div className="flex items-start gap-3">
@@ -1129,7 +1148,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             {/* Modal de desglose de incidencias */}
             {showIncidentsModal && expandedCategory && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden flex flex-col">
+                    <div className="rounded-xl shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden flex flex-col" style={{ backgroundColor: '#dbeafe' }}>
                         <div className="p-4 border-b border-slate-200">
                             <div className="flex items-center justify-between">
                                 <h3 className="text-base font-bold text-slate-800">
@@ -1151,7 +1170,10 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 {getIncidentsByCategory(expandedCategory).map((incident, index) => (
                                     <div
                                         key={`incident-${index}`}
-                                        className="border border-slate-200 rounded-xl p-4 cursor-pointer hover:bg-slate-50 hover:shadow-md transition-all"
+                                        className="border border-slate-200 rounded-xl p-4 cursor-pointer hover:shadow-md transition-all"
+                                        style={{ backgroundColor: '#dbeafe' }}
+                                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#bfdbfe'}
+                                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#dbeafe'}
                                         onClick={() => handleIncidentClick(incident)}
                                     >
                                         <div className="flex items-start gap-3">

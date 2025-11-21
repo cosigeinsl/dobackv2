@@ -1,0 +1,218 @@
+/* Override global styles specifically for GlobalFiltersBar */
+.global-filters-bar {
+    overflow: visible !important;
+}
+
+.global-filters-bar .MuiFormControl-root,
+.global-filters-bar .MuiOutlinedInput-root,
+.global-filters-bar .MuiInputBase-root {
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+    margin-top: 0 !important;
+    background-color: #dbeafe !important;
+    overflow: visible !important;
+}
+
+.global-filters-bar .MuiOutlinedInput-root {
+    height: 32px !important;
+    background-color: #dbeafe !important;
+}
+
+.global-filters-bar .MuiOutlinedInput-input {
+    padding: 4px 8px !important;
+    height: 32px !important;
+    line-height: 1 !important;
+    background-color: #dbeafe !important;
+    color: #000000 !important;
+    font-weight: 700 !important;
+}
+
+.global-filters-bar .MuiInputLabel-root {
+    transform: translate(14px, 10px) scale(0.75) !important;
+    top: -1px !important;
+    background-color: #dbeafe !important;
+    padding: 0 4px !important;
+    color: #1e3a8a !important;
+    font-weight: 600 !important;
+}
+
+.global-filters-bar .MuiInputLabel-root.MuiInputLabel-shrink {
+    transform: translate(14px, -9px) scale(0.75) !important;
+    top: 0px !important;
+    background-color: #dbeafe !important;
+}
+
+/* FORZAR COLOR DEL TEXTO EN SELECT - MÁXIMA PRIORIDAD */
+.global-filters-bar .MuiSelect-select,
+.global-filters-bar .MuiSelect-select.MuiInputBase-input,
+.global-filters-bar .MuiSelect-select.MuiOutlinedInput-input,
+.global-filters-bar .MuiSelect-select.MuiInputBase-inputSizeSmall,
+.global-filters-bar .MuiSelect-select.MuiSelect-outlined,
+.global-filters-bar .MuiSelect-select.MuiSelect-multiple,
+.global-filters-bar .MuiSelect-select.MuiSelect-outlined.MuiSelect-multiple,
+.global-filters-bar div.MuiSelect-select,
+.global-filters-bar div[role="combobox"],
+.global-filters-bar div[role="combobox"].MuiSelect-select,
+.global-filters-bar div[role="combobox"].MuiSelect-select.MuiSelect-multiple,
+.global-filters-bar .MuiSelect-select.MuiSelect-outlined.MuiInputBase-input,
+.global-filters-bar .MuiSelect-select.MuiSelect-outlined.MuiSelect-multiple.MuiInputBase-input {
+    color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
+    font-weight: 700 !important;
+    padding: 4px 8px !important;
+    padding-right: 32px !important;
+    display: flex !important;
+    align-items: center !important;
+    background-color: #dbeafe !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    min-height: 24px !important;
+    height: auto !important;
+    line-height: 1.5 !important;
+    position: relative !important;
+    z-index: 10 !important;
+}
+
+/* Selector ultra específico para el texto directo dentro del Select */
+.global-filters-bar .MuiSelect-select:not(:has(> *)) {
+    color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
+}
+
+.global-filters-bar .MuiSelect-select > * {
+    display: inline-block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    color: #000000 !important;
+    font-weight: 700 !important;
+    font-size: 0.75rem !important;
+}
+
+.global-filters-bar .MuiSelect-select > div,
+.global-filters-bar .MuiSelect-select > span {
+    display: inline-block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    color: #000000 !important;
+    font-weight: 700 !important;
+    font-size: 0.75rem !important;
+    width: 100% !important;
+    min-height: 20px !important;
+    line-height: 20px !important;
+}
+
+.global-filters-bar .MuiSelect-select {
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+}
+
+.global-filters-bar .MuiSelect-icon {
+    color: #1e3a8a !important;
+    right: 8px !important;
+}
+
+.global-filters-bar .MuiOutlinedInput-notchedOutline {
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+    height: 32px !important;
+    background-color: #dbeafe !important;
+    border-color: rgba(30, 58, 138, 0.3) !important;
+    border-width: 1px !important;
+    border-style: solid !important;
+    z-index: 1 !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+}
+
+.global-filters-bar .MuiOutlinedInput-root {
+    overflow: visible !important;
+}
+
+.global-filters-bar .MuiFormControl-root {
+    overflow: visible !important;
+}
+
+.global-filters-bar .MuiFormControl-root:hover .MuiOutlinedInput-notchedOutline {
+    border-color: rgba(30, 58, 138, 0.6) !important;
+}
+
+.global-filters-bar .MuiFormControl-root.Mui-focused .MuiOutlinedInput-notchedOutline,
+.global-filters-bar .MuiFormControl-root:has(.Mui-focused) .MuiOutlinedInput-notchedOutline {
+    border-color: #1e3a8a !important;
+    border-width: 2px !important;
+}
+
+/* Asegurar que el input nativo no cubra el texto */
+.global-filters-bar .MuiSelect-nativeInput {
+    z-index: 0 !important;
+    pointer-events: auto !important;
+}
+
+.global-filters-bar .MuiOutlinedInput-root fieldset {
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+    height: 32px !important;
+    background-color: #dbeafe !important;
+    border-color: rgba(30, 58, 138, 0.3) !important;
+    border-width: 1px !important;
+    border-style: solid !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+}
+
+.global-filters-bar .MuiInputBase-input {
+    color: #000000 !important;
+    font-weight: 700 !important;
+    background-color: #dbeafe !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    -webkit-text-fill-color: #000000 !important;
+}
+
+/* Asegurar que el texto dentro del input sea visible */
+.global-filters-bar .MuiInputBase-input::placeholder {
+    color: #000000 !important;
+    opacity: 1 !important;
+}
+
+.global-filters-bar .MuiFormControl-root {
+    background-color: #dbeafe !important;
+}
+
+.global-filters-bar .MuiInputBase-root {
+    background-color: #dbeafe !important;
+}
+
+/* Selectores específicos para el texto del Select */
+.global-filters-bar .MuiSelect-select,
+.global-filters-bar .MuiInputBase-input {
+    color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
+}
+
+.global-filters-bar .MuiTypography-root {
+    color: #1e3a8a !important;
+    font-weight: 600 !important;
+}
+
+.global-filters-bar .MuiSelect-root .MuiTypography-root,
+.global-filters-bar .MuiOutlinedInput-root .MuiTypography-root,
+.global-filters-bar .MuiInputBase-root .MuiTypography-root,
+.global-filters-bar .MuiSelect-select .MuiTypography-root {
+    color: #0f172a !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    display: block !important;
+}
+
+.global-filters-bar svg {
+    color: #1e3a8a !important;
+    fill: #1e3a8a !important;
+}
+
+.global-filters-bar .MuiSvgIcon-root {
+    color: #1e3a8a !important;
+    fill: #1e3a8a !important;
+}

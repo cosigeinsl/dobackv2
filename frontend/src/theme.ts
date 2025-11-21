@@ -35,8 +35,8 @@ const theme = createTheme({
             dark: '#388e3c',
         },
         background: {
-            default: '#f5f5f5',
-            paper: '#ffffff',
+            default: '#dbeafe',
+            paper: '#dbeafe',
         },
     },
     components: {

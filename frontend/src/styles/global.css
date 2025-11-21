@@ -5,7 +5,17 @@
     padding: 0;
 }
 
-html,
+html {
+    min-height: 100vh;
+    width: 100vw;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow-x: hidden;
+    overflow-y: auto;
+    position: relative;
+    background-color: #dbeafe;
+}
+
 body {
     min-height: 100vh;
     width: 100vw;
@@ -14,6 +24,7 @@ body {
     overflow-x: hidden;
     overflow-y: auto;
     position: relative;
+    background-color: #dbeafe;
 }
 
 #root {
@@ -24,6 +35,7 @@ body {
     overflow-x: hidden;
     overflow-y: auto;
     position: relative;
+    background-color: #dbeafe;
 }
 
 /* Layout fijo optimizado - Sin espacios */
@@ -38,6 +50,7 @@ body {
     margin: 0 !important;
     padding: 0 !important;
     gap: 0 !important;
+    background-color: #dbeafe;
 }
 
 /* Navegación fija - Sin espacios */
@@ -65,7 +78,9 @@ body {
     flex-direction: column;
     overflow-x: hidden;
     overflow-y: auto;
-    padding-top: 0;
+    padding: 0 !important;
+    margin: 0 !important;
+    background-color: #dbeafe;
 }
 
 /* Filtros globales - Sin fondo, elementos bajados */

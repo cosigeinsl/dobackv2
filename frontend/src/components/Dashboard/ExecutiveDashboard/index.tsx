@@ -142,9 +142,9 @@ export const ExecutiveDashboard: React.FC = () => {
     ];
 
     return (
-        <div className="h-full flex flex-col bg-slate-100">
+        <div className="h-full flex flex-col" style={{ backgroundColor: '#dbeafe', margin: 0, padding: 0, width: '100%' }}>
             {/* Header con tabs y botón exportar */}
-            <div className="bg-white border-b border-slate-200 px-4 py-2">
+            <div className="border-b border-slate-200 px-4 py-2" style={{ margin: 0, backgroundColor: '#dbeafe' }}>
                 <div className="flex items-center justify-between">
                     {/* Tabs */}
                     <div className="flex gap-2">
@@ -177,22 +177,22 @@ export const ExecutiveDashboard: React.FC = () => {
                 </div>
 
                 {exportError && (
-                    <div className="mt-2 p-2 bg-red-50 text-red-600 text-sm rounded">
+                    <div className="mt-2 p-2 text-red-600 text-sm rounded" style={{ backgroundColor: '#dbeafe' }}>
                         {exportError}
                     </div>
                 )}
             </div>
 
             {/* Contenido de tabs */}
-            <div className="flex-1 overflow-hidden">
+            <div className="flex-1 overflow-hidden" style={{ margin: 0, padding: 0, width: '100%', backgroundColor: '#dbeafe' }}>
                 {activeTab === 0 && (
-                    <div style={{ overflow: 'hidden', height: '100%' }}>
+                    <div style={{ overflow: 'hidden', height: '100%', margin: 0, padding: 0, width: '100%' }}>
                         <KPIsTab />
                     </div>
                 )}
 
                 {activeTab === 1 && (
-                    <div className="h-full w-full bg-white overflow-auto">
+                    <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#dbeafe' }}>
                         <BlackSpotsTab
                             organizationId={getOrganizationId(user?.organizationId)}
                             vehicleIds={filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : undefined}
@@ -203,7 +203,7 @@ export const ExecutiveDashboard: React.FC = () => {
                 )}
 
                 {activeTab === 2 && (
-                    <div className="h-full w-full bg-white overflow-auto">
+                    <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#dbeafe' }}>
                         <SpeedAnalysisTab
                             organizationId={getOrganizationId(user?.organizationId)}
                             vehicleIds={filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : undefined}
@@ -214,7 +214,7 @@ export const ExecutiveDashboard: React.FC = () => {
                 )}
 
                 {activeTab === 3 && (
-                    <div className="h-full w-full bg-white overflow-auto">
+                    <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#dbeafe' }}>
                         <OperationalKeysTab
                             organizationId={getOrganizationId(user?.organizationId)}
                             vehicleIds={filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : undefined}
@@ -225,7 +225,7 @@ export const ExecutiveDashboard: React.FC = () => {
                 )}
 
                 {activeTab === 4 && (
-                    <div className="h-full w-full bg-white overflow-auto">
+                    <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#dbeafe' }}>
                         <SessionsAndRoutesView
                             onSessionDataChange={(session, routeData) => {
                                 setSelectedSessionData({ session, routeData });
@@ -235,7 +235,7 @@ export const ExecutiveDashboard: React.FC = () => {
                 )}
 
                 {activeTab === 5 && (
-                    <div className="h-full w-full bg-white overflow-auto">
+                    <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#dbeafe' }}>
                         <GeofencesReportTab />
                     </div>
                 )}

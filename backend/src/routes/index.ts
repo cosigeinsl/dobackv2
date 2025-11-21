@@ -489,33 +489,530 @@ router.get('/sessions/daily-report', authenticate, attachOrg, async (req, res) =
             return res.status(400).json({ success: false, error: 'date requerido (ISO)' });
         }
 
-        const parsedDate = new Date(date);
+        // ✅ Mejorar parsing de fecha - aceptar formato YYYY-MM-DD o ISO completo
+        let parsedDate: Date;
+        if (date.match(/^\d{4}-\d{2}-\d{2}$/)) {
+            // Formato YYYY-MM-DD - usar UTC para evitar problemas de zona horaria
+            parsedDate = new Date(`${date}T00:00:00Z`);
+        } else {
+            parsedDate = new Date(date);
+        }
+
         if (isNaN(parsedDate.getTime())) {
+            logger.warn('Fecha inválida recibida', { date, vehicleId, orgId });
             return res.status(400).json({ success: false, error: 'date inválido' });
         }
 
         logger.info('Generando reporte diario de misiones', {
             vehicleId,
             date,
+            parsedDate: parsedDate.toISOString(),
+            parsedDateLocal: parsedDate.toLocaleString('es-ES'),
             organizationId: orgId,
         });
 
-        // Optimización: desactivar geocodificación para mejorar velocidad
-        // La geocodificación puede ser muy lenta con muchas sesiones
-        const analyzer = new DailyMissionAnalyzer({
-            skipGeocoding: true, // Desactivar geocodificación para mejorar velocidad
-        });
+        try {
+            // ✅ Geocodificación activada para mostrar nombres de lugares en lugar de coordenadas
+            // Usar timeout más corto para geocodificación para evitar bloqueos largos
+            const analyzer = new DailyMissionAnalyzer({
+                skipGeocoding: false, // Activar geocodificación para mostrar direcciones
+                geocodeTimeoutMs: 8000, // Timeout de 8 segundos
+                geocodePauseMs: 1200, // Pausa de 1.2 segundos entre requests para respetar límites de Nominatim
+            });
 
-        const missions = await analyzer.analyzeDay(vehicleId, parsedDate, orgId);
+            logger.info('Iniciando análisis del día', {
+                vehicleId,
+                parsedDate: parsedDate.toISOString(),
+                orgId
+            });
 
-        res.json({ success: true, data: { missions } });
+            const missions = await analyzer.analyzeDay(vehicleId, parsedDate, orgId);
+
+            logger.info('Reporte diario generado exitosamente', {
+                vehicleId,
+                date,
+                missionsCount: missions.length,
+                missionsWithTimeline: missions.filter(m => m.timeline && m.timeline.length > 0).length,
+                organizationId: orgId,
+            });
+
+            if (missions.length === 0) {
+                logger.warn('No se generaron misiones para el reporte diario', {
+                    vehicleId,
+                    date,
+                    parsedDate: parsedDate.toISOString(),
+                    orgId
+                });
+            }
+
+            res.json({ success: true, data: { missions } });
+        } catch (analyzerError) {
+            logger.error('Error en analyzer.analyzeDay', {
+                error: analyzerError instanceof Error ? analyzerError.message : String(analyzerError),
+                stack: analyzerError instanceof Error ? analyzerError.stack : undefined,
+                vehicleId,
+                date,
+                parsedDate: parsedDate.toISOString(),
+                orgId
+            });
+            throw analyzerError; // Re-lanzar para que se maneje en el catch general
+        }
     } catch (error) {
-        logger.error('Error generando reporte diario', { error });
-        res.status(500).json({ success: false, error: 'Error generando reporte diario' });
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        logger.error('Error generando reporte diario', { 
+            error: errorMessage,
+            stack: error instanceof Error ? error.stack : undefined,
+            vehicleId: req.query.vehicleId,
+            date: req.query.date,
+            organizationId: (req as any).orgId
+        });
+        res.status(500).json({ 
+            success: false, 
+            error: 'Error generando reporte diario',
+            details: process.env.NODE_ENV === 'development' ? errorMessage : undefined
+        });
     }
 });
+// ✅ IMPORTANTE: /sessions/events-summary debe ir ANTES de /sessions/:id para evitar conflictos
+router.get('/sessions/events-summary', authenticate, attachOrg, async (req, res) => {
+    try {
+        const orgId = (req as any).orgId;
+        const { sessionId, clusterRadius = '30', timeWindow = '60' } = req.query;
+        
+        if (!sessionId) {
+            return res.status(400).json({ success: false, error: 'sessionId es requerido' });
+        }
+
+        let sessionIds: string[] = [];
+        const sessionIdStr = sessionId as string;
+
+        // ✅ Manejar sesiones virtuales (días completos): day-{vehicleId}-{date}
+        if (sessionIdStr.startsWith('day-')) {
+            // Formato: day-{vehicleId}-{YYYY-MM-DD}
+            // ✅ CORRECCIÓN: Buscar el patrón de fecha al final (YYYY-MM-DD tiene 2 guiones)
+            // El patrón de fecha siempre tiene formato YYYY-MM-DD (10 caracteres con 2 guiones)
+            const datePattern = /-(\d{4}-\d{2}-\d{2})$/;
+            const dateMatch = sessionIdStr.match(datePattern);
+            
+            if (dateMatch) {
+                const date = dateMatch[1]; // YYYY-MM-DD
+                // El vehicleId está entre "day-" y el inicio del patrón de fecha
+                const vehicleId = sessionIdStr.substring(4, dateMatch.index);
+                
+                logger.info('Procesando sesión virtual (día completo)', { vehicleId, date, sessionIdStr });
+                
+                // Obtener todas las sesiones del día para ese vehículo
+                const startOfDay = new Date(`${date}T00:00:00`);
+                const endOfDay = new Date(`${date}T23:59:59`);
+                
+                const sessions = await prisma.session.findMany({
+                    where: {
+                        vehicleId,
+                        organizationId: orgId,
+                        startTime: {
+                            gte: startOfDay,
+                            lte: endOfDay
+                        }
+                    },
+                    select: { id: true }
+                });
+                
+                sessionIds = sessions.map(s => s.id);
+                logger.info('Sesiones encontradas para día completo', { count: sessionIds.length, date, vehicleId });
+            } else {
+                logger.warn('Formato de fecha inválido en sesión virtual', { sessionIdStr });
+            }
+        } else {
+            // ID de sesión real
+            sessionIds = [sessionIdStr];
+        }
+
+        if (sessionIds.length === 0) {
+            return res.json({
+                success: true,
+                data: {
+                    clusters: [],
+                    totalEvents: 0,
+                    stats: {
+                        grave: 0,
+                        moderada: 0,
+                        leve: 0
+                    }
+                }
+            });
+        }
+
+        // Obtener eventos de todas las sesiones
+        let stabilityEvents: any[] = [];
+        if (sessionIds.length > 0) {
+            stabilityEvents = await prisma.stability_events.findMany({
+                where: {
+                    session_id: { in: sessionIds }
+                },
+                select: {
+                    id: true,
+                    session_id: true,
+                    timestamp: true,
+                    lat: true,
+                    lon: true,
+                    type: true,
+                    severity: true,
+                    speed: true,
+                    rotativoState: true,
+                    details: true,
+                    keyType: true
+                },
+                orderBy: {
+                    timestamp: 'asc'
+                }
+            }).catch((err) => {
+                logger.error('Error obteniendo eventos', { error: err, sessionIds });
+                return [];
+            });
+        }
+
+        if (stabilityEvents.length === 0) {
+            return res.json({
+                success: true,
+                data: {
+                    clusters: [],
+                    totalEvents: 0,
+                    stats: {
+                        grave: 0,
+                        moderada: 0,
+                        leve: 0
+                    }
+                }
+            });
+        }
+
+        // ✅ CORRECCIÓN CRÍTICA: Obtener mediciones de estabilidad para correlacionar valores faltantes
+        const stabilityMeasurements = await prisma.stabilityMeasurement.findMany({
+            where: { sessionId: { in: sessionIds } },
+            select: {
+                sessionId: true,
+                timestamp: true,
+                ax: true,
+                ay: true,
+                az: true,
+                gx: true,
+                gy: true,
+                gz: true,
+                roll: true,
+                pitch: true,
+                yaw: true,
+                si: true
+            },
+            orderBy: { timestamp: 'asc' }
+        });
+        
+        logger.info(`📊 Encontradas ${stabilityMeasurements.length} mediciones de estabilidad para correlación en events-summary`);
+        
+        // ✅ CORRECCIÓN CRÍTICA: Correlacionar eventos con mediciones de estabilidad para obtener valores faltantes
+        for (const event of stabilityEvents) {
+            const eventTime = new Date(event.timestamp).getTime();
+            let closestMeasurement: any = null;
+            let minTimeDiff = Infinity;
+            
+            // Buscar medición más cercana en ventana de ±5 segundos (mismo sessionId)
+            for (const measurement of stabilityMeasurements) {
+                if (measurement.sessionId !== event.session_id) continue;
+                
+                const measurementTime = new Date(measurement.timestamp).getTime();
+                const timeDiff = Math.abs(measurementTime - eventTime);
+                
+                if (timeDiff <= 5000 && timeDiff < minTimeDiff) { // 5 segundos máximo
+                    minTimeDiff = timeDiff;
+                    closestMeasurement = measurement;
+                }
+            }
+            
+            if (closestMeasurement) {
+                // Si el evento no tiene estos valores en details, agregarlos desde la medición
+                let details: any = {};
+                if (event.details) {
+                    if (typeof event.details === 'string') {
+                        try {
+                            details = JSON.parse(event.details);
+                        } catch {
+                            details = {};
+                        }
+                    } else if (typeof event.details === 'object') {
+                        details = event.details;
+                    }
+                }
+                
+                // ✅ Agregar valores faltantes desde la medición
+                if (!details.roll && closestMeasurement.roll !== null) details.roll = closestMeasurement.roll;
+                if (!details.ay && closestMeasurement.ay !== null) details.ay = closestMeasurement.ay;
+                if (!details.ax && closestMeasurement.ax !== null) details.ax = closestMeasurement.ax;
+                if (!details.az && closestMeasurement.az !== null) details.az = closestMeasurement.az;
+                if (!details.gx && closestMeasurement.gx !== null) details.gx = closestMeasurement.gx;
+                if (!details.gy && closestMeasurement.gy !== null) details.gy = closestMeasurement.gy;
+                if (!details.gz && closestMeasurement.gz !== null) details.gz = closestMeasurement.gz;
+                if (!details.si && closestMeasurement.si !== null) details.si = closestMeasurement.si;
+                
+                // Actualizar el evento con los details enriquecidos
+                event.details = details;
+            }
+        }
+
+        // ✅ CORRECCIÓN CRÍTICA: Intentar correlacionar eventos sin coordenadas con GPS disponible
+        const eventsWithoutCoords = stabilityEvents.filter((e: any) => 
+            !e.lat || !e.lon || e.lat === 0 || e.lon === 0
+        );
+        
+        if (eventsWithoutCoords.length > 0) {
+            logger.info(`🔄 Intentando correlacionar ${eventsWithoutCoords.length} eventos sin coordenadas para clustering`);
+            
+            // Obtener puntos GPS de todas las sesiones
+            const allGpsPoints = await prisma.gpsMeasurement.findMany({
+                where: {
+                    sessionId: { in: sessionIds }
+                },
+                select: {
+                    timestamp: true,
+                    latitude: true,
+                    longitude: true
+                },
+                orderBy: { timestamp: 'asc' }
+            });
+            
+            if (allGpsPoints.length > 0) {
+                for (const event of eventsWithoutCoords) {
+                    const eventTime = new Date(event.timestamp).getTime();
+                    let closestGPS: any = null;
+                    let minTimeDiff = Infinity;
+                    
+                    // Buscar GPS más cercano en ventana de ±60 segundos
+                    for (const gps of allGpsPoints) {
+                        const gpsTime = new Date(gps.timestamp).getTime();
+                        const timeDiff = Math.abs(gpsTime - eventTime);
+                        
+                        if (timeDiff <= 60000 && timeDiff < minTimeDiff) { // 60 segundos máximo
+                            minTimeDiff = timeDiff;
+                            closestGPS = gps;
+                        }
+                    }
+                    
+                    if (closestGPS) {
+                        event.lat = closestGPS.latitude;
+                        event.lon = closestGPS.longitude;
+                    }
+                }
+                
+                const correlatedCount = eventsWithoutCoords.filter((e: any) => 
+                    e.lat && e.lon && e.lat !== 0 && e.lon !== 0
+                ).length;
+                logger.info(`✅ ${correlatedCount} de ${eventsWithoutCoords.length} eventos correlacionados con GPS`);
+            }
+        }
+
+        // Parsear y normalizar eventos
+        logger.info(`Procesando ${stabilityEvents.length} eventos para clustering`, {
+            sessionIds: sessionIds.length,
+            sampleEvent: stabilityEvents[0] ? {
+                id: stabilityEvents[0].id,
+                lat: stabilityEvents[0].lat,
+                lon: stabilityEvents[0].lon,
+                hasDetails: !!stabilityEvents[0].details
+            } : null
+        });
+        
+        const normalizedEvents = stabilityEvents.map((e: any) => {
+            // Parsear details
+            let details: any = {};
+            if (e.details) {
+                if (typeof e.details === 'string') {
+                    try {
+                        details = JSON.parse(e.details);
+                    } catch (parseError) {
+                        logger.warn('Error parseando details JSON en events-summary', { 
+                            eventId: e.id, 
+                            error: parseError 
+                        });
+                        details = {};
+                    }
+                } else if (typeof e.details === 'object') {
+                    details = e.details;
+                }
+            }
+
+            const valores = details.valores || {};
+            const si = details.si ?? valores.si ?? 0;
+            const roll = details.roll ?? valores.roll ?? 0;
+            let ay = details.ay ?? valores.ay ?? 0;
+            const gx = details.gx ?? valores.gx ?? 0;
+            
+            // Convertir ay si es necesario
+            if (ay !== 0 && Math.abs(ay) < 1000) {
+                ay = ay * 1000;
+            }
+
+            const speed = e.speed ?? valores.velocity ?? valores.speed ?? 0;
+            const canData = details.can || {};
+            const rotativoState = e.rotativoState ?? (canData.rotativo ? 1 : 0);
+
+            // Determinar severidad
+            let severity = 'leve';
+            if (si < 0.20) severity = 'grave';
+            else if (si < 0.35) severity = 'moderada';
+
+            // Validar coordenadas
+            const lat = e.lat;
+            const lon = e.lon;
+            const hasValidCoordinates = lat !== null && lat !== undefined && 
+                                        lon !== null && lon !== undefined &&
+                                        lat !== 0 && lon !== 0 &&
+                                        !isNaN(Number(lat)) && !isNaN(Number(lon)) &&
+                                        Number(lat) >= -90 && Number(lat) <= 90 &&
+                                        Number(lon) >= -180 && Number(lon) <= 180;
+
+            return {
+                id: e.id,
+                lat: hasValidCoordinates ? Number(lat) : null,
+                lng: hasValidCoordinates ? Number(lon) : null,
+                timestamp: e.timestamp,
+                type: e.type || 'unknown',
+                severity: severity,
+                speed: speed,
+                rotativoState: rotativoState,
+                si: si,
+                roll: roll,
+                ay: ay,
+                gx: gx,
+                ax: details.ax ?? valores.ax ?? 0,
+                az: details.az ?? valores.az ?? 0,
+                gy: details.gy ?? valores.gy ?? 0,
+                gz: details.gz ?? valores.gz ?? 0,
+                hasValidCoordinates
+            };
+        }).filter((e: any) => e.hasValidCoordinates).map((e: any) => {
+            const { hasValidCoordinates, ...event } = e;
+            return event;
+        });
+        
+        logger.info(`Eventos normalizados: ${normalizedEvents.length} con coordenadas válidas de ${stabilityEvents.length} totales`);
+
+        // Agrupar por cluster espacial
+        const radiusMeters = parseInt(clusterRadius as string) || 30;
+        const timeWindowSeconds = parseInt(timeWindow as string) || 60;
+        
+        const clusters = clusterEventsSpatialTemporal(normalizedEvents, radiusMeters, timeWindowSeconds);
+
+        // Calcular estadísticas
+        const stats = {
+            grave: normalizedEvents.filter(e => e.severity === 'grave').length,
+            moderada: normalizedEvents.filter(e => e.severity === 'moderada').length,
+            leve: normalizedEvents.filter(e => e.severity === 'leve').length
+        };
+
+        res.json({
+            success: true,
+            data: {
+                clusters,
+                totalEvents: normalizedEvents.length,
+                stats
+            }
+        });
+    } catch (error: any) {
+        logger.error('Error en /sessions/events-summary:', {
+            error: error.message,
+            stack: error.stack,
+            sessionId: req.query.sessionId,
+            orgId: (req as any).orgId
+        });
+        res.status(500).json({ 
+            success: false, 
+            error: 'Error generando resumen de eventos',
+            details: process.env.NODE_ENV === 'development' ? error.message : undefined
+        });
+    }
+});
+
 router.get('/sessions/:id', authenticate, attachOrg, telemetryV2Controller.getSession);
 router.get('/sessions/:id/points', authenticate, attachOrg, telemetryV2Controller.getSessionPoints);
+
+// ✅ FUNCIÓN: Clustering espacial y temporal (definida antes de usarse)
+function clusterEventsSpatialTemporal(events: any[], radiusMeters: number, timeWindowSeconds: number): any[] {
+    if (events.length === 0) return [];
+
+    const clusters: any[] = [];
+    const visited = new Set<string>();
+
+    for (let i = 0; i < events.length; i++) {
+        if (visited.has(events[i].id)) continue;
+
+        const cluster: any = {
+            id: `cluster_${clusters.length + 1}`,
+            events: [],
+            lat: 0,
+            lng: 0,
+            severity_counts: { grave: 0, moderada: 0, leve: 0 },
+            timeSpan: { start: null, end: null }
+        };
+
+        const stack = [i];
+        visited.add(events[i].id);
+
+        while (stack.length > 0) {
+            const currentIdx = stack.pop()!;
+            const current = events[currentIdx];
+            
+            cluster.events.push(current);
+            cluster.lat += current.lat;
+            cluster.lng += current.lng;
+
+            // Actualizar severidad
+            if (current.severity === 'grave') cluster.severity_counts.grave++;
+            else if (current.severity === 'moderada') cluster.severity_counts.moderada++;
+            else cluster.severity_counts.leve++;
+
+            // Actualizar timeSpan
+            const currentTime = new Date(current.timestamp).getTime();
+            if (!cluster.timeSpan.start || currentTime < cluster.timeSpan.start) {
+                cluster.timeSpan.start = currentTime;
+            }
+            if (!cluster.timeSpan.end || currentTime > cluster.timeSpan.end) {
+                cluster.timeSpan.end = currentTime;
+            }
+
+            // Buscar eventos cercanos (espacial y temporal)
+            for (let j = 0; j < events.length; j++) {
+                if (visited.has(events[j].id)) continue;
+
+                const distance = haversineDistance(current.lat, current.lng, events[j].lat, events[j].lng);
+                const timeDiff = Math.abs(
+                    new Date(current.timestamp).getTime() - new Date(events[j].timestamp).getTime()
+                ) / 1000;
+
+                // Agrupar si está dentro del radio Y dentro de la ventana temporal
+                if (distance <= radiusMeters && timeDiff <= timeWindowSeconds) {
+                    visited.add(events[j].id);
+                    stack.push(j);
+                }
+            }
+        }
+
+        if (cluster.events.length > 0) {
+            cluster.lat = cluster.lat / cluster.events.length;
+            cluster.lng = cluster.lng / cluster.events.length;
+            cluster.frequency = cluster.events.length;
+            cluster.dominantSeverity = cluster.severity_counts.grave > 0 ? 'grave' :
+                cluster.severity_counts.moderada > 0 ? 'moderada' : 'leve';
+            cluster.location = `${cluster.lat.toFixed(4)}, ${cluster.lng.toFixed(4)}`;
+            cluster.durationSeconds = cluster.timeSpan.end && cluster.timeSpan.start ?
+                (cluster.timeSpan.end - cluster.timeSpan.start) / 1000 : 0;
+            
+            clusters.push(cluster);
+        }
+    }
+
+    // Ordenar por frecuencia descendente
+    return clusters.sort((a, b) => b.frequency - a.frequency);
+}
+
+// ✅ RUTA DUPLICADA ELIMINADA - La ruta está definida arriba (línea 577) antes de /sessions/:id
 
 // Endpoint completo de sesión con ruta, eventos y estadísticas (compatible con backup)
 router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
@@ -557,6 +1054,42 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
 
         logger.info(`🔍 Encontrados ${stabilityEvents.length} eventos de estabilidad para sesión ${id}`);
         logger.info(`🔍 Encontrados ${gpsPoints.length} puntos GPS para sesión ${id}`);
+        
+        // ✅ LOGGING DETALLADO: Analizar eventos sin coordenadas
+        const eventsWithoutCoordsEarly = stabilityEvents.filter((e: any) => 
+            !e.lat || !e.lon || e.lat === 0 || e.lon === 0 || 
+            isNaN(Number(e.lat)) || isNaN(Number(e.lon))
+        );
+        const eventsWithCoordsEarly = stabilityEvents.filter((e: any) => 
+            e.lat && e.lon && e.lat !== 0 && e.lon !== 0 && 
+            !isNaN(Number(e.lat)) && !isNaN(Number(e.lon))
+        );
+        
+        logger.info(`📊 Análisis de eventos para sesión ${id}`, {
+            total: stabilityEvents.length,
+            conCoordenadas: eventsWithCoordsEarly.length,
+            sinCoordenadas: eventsWithoutCoordsEarly.length,
+            sampleEventWithCoords: eventsWithCoordsEarly[0] ? {
+                id: eventsWithCoordsEarly[0].id,
+                lat: eventsWithCoordsEarly[0].lat,
+                lon: eventsWithCoordsEarly[0].lon,
+                type: eventsWithCoordsEarly[0].type
+            } : null,
+            sampleEventWithoutCoords: eventsWithoutCoordsEarly[0] ? {
+                id: eventsWithoutCoordsEarly[0].id,
+                lat: eventsWithoutCoordsEarly[0].lat,
+                lon: eventsWithoutCoordsEarly[0].lon,
+                type: eventsWithoutCoordsEarly[0].type,
+                hasDetails: !!eventsWithoutCoordsEarly[0].details
+            } : null
+        });
+        
+        if (eventsWithoutCoordsEarly.length > 0) {
+            logger.warn(`⚠️ ${eventsWithoutCoordsEarly.length} eventos sin coordenadas válidas de ${stabilityEvents.length} totales`, {
+                sessionId: id,
+                sampleEvent: eventsWithoutCoordsEarly[0]
+            });
+        }
 
         const cleanedGpsPoints = cleanGpsTrack(gpsPoints);
         logger.info(`🔍 Puntos GPS tras limpieza continua: ${cleanedGpsPoints.length} de ${gpsPoints.length}`);
@@ -652,15 +1185,141 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
             logger.warn(`⚠️ Ruta con pocos puntos: ${filteredRoutePoints.length} puntos (recomendado: ${MIN_POINTS_FOR_VALID_ROUTE}), pero se devuelven para visualización`);
         }
 
-        // Formatear respuesta completa
-        const routeData = {
-            route: filteredRoutePoints.map((p: any) => ({
-                lat: p.latitude,
-                lng: p.longitude,
-                speed: p.speed || 0,
-                timestamp: p.timestamp
-            })),
-            events: stabilityEvents.map((e: any) => {
+        // ✅ CORRECCIÓN CRÍTICA: Obtener mediciones de estabilidad para correlacionar valores faltantes
+        const stabilityMeasurements = await prisma.stabilityMeasurement.findMany({
+            where: { sessionId: id },
+            select: {
+                timestamp: true,
+                ax: true,
+                ay: true,
+                az: true,
+                gx: true,
+                gy: true,
+                gz: true,
+                roll: true,
+                pitch: true,
+                yaw: true,
+                si: true
+            },
+            orderBy: { timestamp: 'asc' }
+        });
+        
+        logger.info(`📊 Encontradas ${stabilityMeasurements.length} mediciones de estabilidad para correlación`);
+        
+        // ✅ CORRECCIÓN CRÍTICA: Correlacionar eventos con mediciones de estabilidad para obtener valores faltantes
+        for (const event of stabilityEvents) {
+            const eventTime = new Date(event.timestamp).getTime();
+            let closestMeasurement: any = null;
+            let minTimeDiff = Infinity;
+            
+            // Buscar medición más cercana en ventana de ±5 segundos
+            for (const measurement of stabilityMeasurements) {
+                const measurementTime = new Date(measurement.timestamp).getTime();
+                const timeDiff = Math.abs(measurementTime - eventTime);
+                
+                if (timeDiff <= 5000 && timeDiff < minTimeDiff) { // 5 segundos máximo
+                    minTimeDiff = timeDiff;
+                    closestMeasurement = measurement;
+                }
+            }
+            
+            if (closestMeasurement) {
+                // Si el evento no tiene estos valores en details, agregarlos desde la medición
+                let details: any = {};
+                if (event.details) {
+                    if (typeof event.details === 'string') {
+                        try {
+                            details = JSON.parse(event.details);
+                        } catch {
+                            details = {};
+                        }
+                    } else if (typeof event.details === 'object') {
+                        details = event.details;
+                    }
+                }
+                
+                // ✅ Agregar valores faltantes desde la medición
+                if (!details.roll && closestMeasurement.roll !== null) details.roll = closestMeasurement.roll;
+                if (!details.ay && closestMeasurement.ay !== null) details.ay = closestMeasurement.ay;
+                if (!details.ax && closestMeasurement.ax !== null) details.ax = closestMeasurement.ax;
+                if (!details.az && closestMeasurement.az !== null) details.az = closestMeasurement.az;
+                if (!details.gx && closestMeasurement.gx !== null) details.gx = closestMeasurement.gx;
+                if (!details.gy && closestMeasurement.gy !== null) details.gy = closestMeasurement.gy;
+                if (!details.gz && closestMeasurement.gz !== null) details.gz = closestMeasurement.gz;
+                if (!details.si && closestMeasurement.si !== null) details.si = closestMeasurement.si;
+                
+                // Actualizar el evento con los details enriquecidos
+                event.details = details;
+            }
+        }
+        
+        // ✅ CORRECCIÓN CRÍTICA: Intentar correlacionar eventos sin coordenadas con GPS disponible
+        // Algunos eventos se guardaron sin GPS, pero podemos intentar correlacionarlos ahora
+        const eventsWithoutCoordsForCorrelation = stabilityEvents.filter((e: any) => 
+            !e.lat || !e.lon || e.lat === 0 || e.lon === 0
+        );
+        
+        if (eventsWithoutCoordsForCorrelation.length > 0 && cleanedGpsPoints.length > 0) {
+            logger.info(`🔄 Intentando correlacionar ${eventsWithoutCoordsForCorrelation.length} eventos sin coordenadas con ${cleanedGpsPoints.length} puntos GPS disponibles`);
+            
+            let correlatedCount = 0;
+            const correlationWindow = 120000; // ✅ Aumentado a 120 segundos (2 minutos) para mayor flexibilidad
+            
+            // ✅ Log de rango temporal para diagnóstico
+            if (eventsWithoutCoordsForCorrelation.length > 0 && cleanedGpsPoints.length > 0) {
+                const firstEventTime = new Date(eventsWithoutCoordsForCorrelation[0].timestamp);
+                const lastEventTime = new Date(eventsWithoutCoordsForCorrelation[eventsWithoutCoordsForCorrelation.length - 1].timestamp);
+                const firstGpsTime = new Date(cleanedGpsPoints[0].timestamp);
+                const lastGpsTime = new Date(cleanedGpsPoints[cleanedGpsPoints.length - 1].timestamp);
+                
+                logger.info(`📅 Rango temporal - Eventos: ${firstEventTime.toISOString()} a ${lastEventTime.toISOString()}, GPS: ${firstGpsTime.toISOString()} a ${lastGpsTime.toISOString()}`);
+            }
+            
+            for (const event of eventsWithoutCoordsForCorrelation) {
+                const eventTime = new Date(event.timestamp).getTime();
+                let closestGPS: any = null;
+                let minTimeDiff = Infinity;
+                
+                // Buscar GPS más cercano en ventana ampliada
+                for (const gps of cleanedGpsPoints) {
+                    const gpsTime = new Date(gps.timestamp).getTime();
+                    const timeDiff = Math.abs(gpsTime - eventTime);
+                    
+                    // ✅ Validar que el GPS tenga coordenadas válidas
+                    const hasValidGpsCoords = gps.latitude && gps.longitude && 
+                                             gps.latitude !== 0 && gps.longitude !== 0 &&
+                                             !isNaN(Number(gps.latitude)) && !isNaN(Number(gps.longitude));
+                    
+                    if (hasValidGpsCoords && timeDiff <= correlationWindow && timeDiff < minTimeDiff) {
+                        minTimeDiff = timeDiff;
+                        closestGPS = gps;
+                    }
+                }
+                
+                if (closestGPS) {
+                    event.lat = closestGPS.latitude;
+                    event.lon = closestGPS.longitude;
+                    // ✅ CORRECCIÓN: También obtener velocidad del GPS correlacionado
+                    if (closestGPS.speed && !event.speed) {
+                        // Convertir de m/s a km/h si es necesario
+                        const speedKmh = closestGPS.speed > 0 && closestGPS.speed < 300 
+                            ? closestGPS.speed * 3.6  // m/s → km/h
+                            : closestGPS.speed; // Ya está en km/h
+                        event.speed = speedKmh;
+                    }
+                    correlatedCount++;
+                    logger.debug(`✅ Evento ${event.id} correlacionado con GPS (diferencia: ${(minTimeDiff / 1000).toFixed(1)}s, velocidad: ${event.speed || 'N/A'} km/h)`);
+                } else {
+                    logger.debug(`❌ Evento ${event.id} no pudo ser correlacionado (timestamp: ${event.timestamp})`);
+                }
+            }
+            
+            logger.info(`📊 Correlación completada: ${correlatedCount} de ${eventsWithoutCoordsForCorrelation.length} eventos correlacionados`);
+        }
+        
+        // ✅ Procesar eventos: mapear, filtrar y limpiar
+        const mappedEvents = stabilityEvents
+            .map((e: any) => {
                 // Determinar severidad según tipo
                 let severity = 'medium';
                 if (e.type === 'rollover_imminent' || e.type === 'rollover_risk') {
@@ -671,32 +1330,223 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
                     severity = 'high';
                 }
 
-                return {
+                // ✅ CORRECCIÓN CRÍTICA: Parsear details si viene como string (desde $queryRaw)
+                let details: any = {};
+                if (e.details) {
+                    if (typeof e.details === 'string') {
+                        try {
+                            details = JSON.parse(e.details);
+                        } catch (parseError) {
+                            logger.warn('Error parseando details JSON', { eventId: e.id, error: parseError });
+                            details = {};
+                        }
+                    } else if (typeof e.details === 'object') {
+                        details = e.details;
+                    }
+                }
+                
+                // ✅ LOGGING: Ver estructura de details para diagnóstico
+                if (e.id === stabilityEvents[0]?.id) {
+                    logger.info('🔍 Estructura de details del primer evento', {
+                        eventId: e.id,
+                        detailsType: typeof e.details,
+                        detailsKeys: details ? Object.keys(details) : [],
+                        detailsSample: details ? {
+                            si: details.si,
+                            roll: details.roll,
+                            ay: details.ay,
+                            gx: details.gx,
+                            hasValores: !!details.valores,
+                            valoresKeys: details.valores ? Object.keys(details.valores) : []
+                        } : null
+                    });
+                }
+                
+                // ✅ CORRECCIÓN CRÍTICA: Buscar valores en ambas estructuras (directa y anidada)
+                // Algunos eventos tienen details.si, otros tienen details.valores.si
+                const valores = details.valores || {};
+                
+                // Buscar valores primero en estructura directa, luego en valores anidados
+                // ✅ CORRECCIÓN: Si si está como decimal (0.36 = 36%), mantenerlo así para el frontend
+                const si = details.si ?? valores.si ?? 0;
+                const roll = details.roll ?? valores.roll ?? 0;
+                let ay = details.ay ?? valores.ay ?? 0;
+                const ax = details.ax ?? valores.ax ?? 0;
+                const az = details.az ?? valores.az ?? 0;
+                const gx = details.gx ?? valores.gx ?? 0;
+                const gy = details.gy ?? valores.gy ?? 0;
+                const gz = details.gz ?? valores.gz ?? 0;
+                
+                // ✅ CORRECCIÓN: Convertir ay de m/s² a mm/s² si es necesario
+                if (ay !== 0 && Math.abs(ay) < 1000) {
+                    ay = ay * 1000; // Convertir de m/s² a mm/s²
+                }
+                
+                // Velocidad: puede estar en speed del evento, details.velocity, o valores.velocity
+                // ✅ CORRECCIÓN: Si no hay velocidad en el evento, intentar obtenerla del GPS correlacionado
+                let speed = e.speed ?? details.velocity ?? valores.velocity ?? valores.speed ?? 0;
+                
+                // Si la velocidad es 0 o null, buscar en el GPS correlacionado más cercano
+                if (!speed || speed === 0) {
+                    const eventTime = new Date(e.timestamp).getTime();
+                    let closestGPSForSpeed: any = null;
+                    let minTimeDiffForSpeed = Infinity;
+                    const speedCorrelationWindow = 120000; // ±120 segundos
+                    
+                    for (const gps of cleanedGpsPoints) {
+                        const gpsTime = new Date(gps.timestamp).getTime();
+                        const timeDiff = Math.abs(gpsTime - eventTime);
+                        
+                        if (gps.speed && gps.speed > 0 && timeDiff <= speedCorrelationWindow && timeDiff < minTimeDiffForSpeed) {
+                            minTimeDiffForSpeed = timeDiff;
+                            closestGPSForSpeed = gps;
+                        }
+                    }
+                    
+                    if (closestGPSForSpeed && closestGPSForSpeed.speed) {
+                        // La velocidad en GPS puede estar en m/s (< 100) o km/h (>= 100)
+                        // Si es < 100, asumimos m/s y convertimos a km/h
+                        speed = closestGPSForSpeed.speed < 100 
+                            ? closestGPSForSpeed.speed * 3.6  // m/s → km/h
+                            : closestGPSForSpeed.speed; // Ya está en km/h
+                        logger.debug(`✅ Velocidad obtenida de GPS correlacionado: ${speed.toFixed(1)} km/h (diferencia: ${(minTimeDiffForSpeed / 1000).toFixed(1)}s)`);
+                    }
+                }
+                
+                // Rotativo: puede estar en rotativoState del evento, details.rotativo, o can.rotativo
+                const canData = details.can || {};
+                const rotativoState = e.rotativoState ?? (details.rotativo ? 1 : 0) ?? (canData.rotativo ? 1 : 0);
+                
+                // ✅ LOGGING: Ver valores extraídos para diagnóstico
+                if (e.id === stabilityEvents[0]?.id) {
+                    logger.info('🔍 Valores extraídos del primer evento', {
+                        eventId: e.id,
+                        si,
+                        roll,
+                        ay,
+                        gx,
+                        speed,
+                        rotativoState,
+                        eSpeed: e.speed,
+                        eRotativoState: e.rotativoState
+                    });
+                }
+
+                // ✅ CORRECCIÓN CRÍTICA: Validar coordenadas (no null, no undefined, no 0, dentro de rango válido)
+                const lat = e.lat;
+                const lon = e.lon;
+                const hasValidCoordinates = lat !== null && lat !== undefined && 
+                                            lon !== null && lon !== undefined &&
+                                            lat !== 0 && lon !== 0 &&
+                                            !isNaN(Number(lat)) && !isNaN(Number(lon)) &&
+                                            Number(lat) >= -90 && Number(lat) <= 90 &&
+                                            Number(lon) >= -180 && Number(lon) <= 180;
+
+                // ✅ Construir objeto de evento con todos los valores
+                // IMPORTANTE: Hacer spread de details PRIMERO, luego sobrescribir con valores extraídos
+                const { si: _, roll: __, ay: ___, ax: ____, az: _____, gx: ______, gy: _______, gz: ________, velocity: _________, rotativo: __________, ...otherDetails } = details;
+                
+                const eventData: any = {
                     id: e.id,
-                    lat: e.lat || 0,
-                    lng: e.lon || 0,
+                    lat: hasValidCoordinates ? Number(lat) : null,
+                    lng: hasValidCoordinates ? Number(lon) : null,
                     type: e.type || 'unknown',
                     severity: severity,
                     timestamp: e.timestamp,
-                    speed: e.speed || 0,
-                    rotativoState: e.rotativoState || 0,
-                    // Detalles del evento desde el JSON
-                    ...e.details,
+                    // Detalles del evento desde el JSON (sin los valores que vamos a sobrescribir)
+                    ...otherDetails,
+                    // ✅ Valores extraídos correctamente (PRIORITARIOS - van después para sobrescribir)
+                    si: si, // SI como decimal (0.36 = 36%)
+                    roll: roll,
+                    ay: ay, // Ya convertido a mm/s² si era necesario
+                    ax: ax,
+                    az: az,
+                    gx: gx,
+                    gy: gy,
+                    gz: gz,
+                    speed: speed,
+                    rotativoState: rotativoState,
                     // Para compatibilidad con frontend (mapeo de nombres nuevos a antiguos)
-                    isLTRCritical: e.details?.isRiesgoVuelco || false,
-                    isDRSHigh: e.details?.isDerivaPeligrosa || false,
-                    isLateralGForceHigh: e.details?.isManobraBrusca || false,
-                    ax: e.details?.ax,
-                    ay: e.details?.ay,
-                    az: e.details?.az,
-                    gx: e.details?.gx,
-                    gy: e.details?.gy,
-                    gz: e.details?.gz,
-                    roll: e.details?.roll,
-                    si: e.details?.si,
-                    gpsTimeDiff: e.details?.gpsTimeDiff
+                    isLTRCritical: details.isRiesgoVuelco || false,
+                    isDRSHigh: details.isDerivaPeligrosa || false,
+                    isLateralGForceHigh: details.isManobraBrusca || false,
+                    gpsTimeDiff: details.gpsTimeDiff,
+                    // ✅ Flag para indicar si tiene coordenadas válidas
+                    hasValidCoordinates
                 };
-            }),
+                
+                return eventData;
+            })
+            .filter((e: any) => e.hasValidCoordinates) // ✅ Solo eventos con coordenadas válidas
+            .map((e: any) => {
+                // Eliminar el flag antes de enviar
+                const { hasValidCoordinates, ...event } = e;
+                return event;
+            });
+    
+        // ✅ LOGGING: Estadísticas de eventos
+        const eventsWithValidCoords = mappedEvents.length;
+        const eventsWithoutCoords = stabilityEvents.length - eventsWithValidCoords;
+        
+        // ✅ LOGGING CRÍTICO: Ver qué valores tiene el primer evento mapeado
+        if (mappedEvents.length > 0) {
+            const firstMapped = mappedEvents[0];
+            logger.info(`📊 VALORES DEL PRIMER EVENTO MAPEADO (lo que se envía al frontend)`, {
+                eventId: firstMapped.id,
+                si: firstMapped.si,
+                roll: firstMapped.roll,
+                ay: firstMapped.ay,
+                gx: firstMapped.gx,
+                speed: firstMapped.speed,
+                rotativoState: firstMapped.rotativoState,
+                hasSi: 'si' in firstMapped,
+                hasRoll: 'roll' in firstMapped,
+                hasAy: 'ay' in firstMapped,
+                hasGx: 'gx' in firstMapped,
+                allKeys: Object.keys(firstMapped).slice(0, 20) // Primeros 20 campos
+            });
+        }
+        
+        logger.info(`📊 Eventos procesados: ${eventsWithValidCoords} con coordenadas válidas de ${stabilityEvents.length} totales`, {
+            sessionId: id,
+            eventsWithCoords: eventsWithValidCoords,
+            eventsWithoutCoords: eventsWithoutCoords,
+            sampleMappedEvent: mappedEvents[0] ? {
+                id: mappedEvents[0].id,
+                lat: mappedEvents[0].lat,
+                lng: mappedEvents[0].lng,
+                type: mappedEvents[0].type,
+                severity: mappedEvents[0].severity,
+                si: mappedEvents[0].si,
+                roll: mappedEvents[0].roll,
+                ay: mappedEvents[0].ay,
+                gx: mappedEvents[0].gx
+            } : null
+        });
+        
+        if (eventsWithValidCoords === 0 && stabilityEvents.length > 0) {
+            logger.error(`🚨 PROBLEMA CRÍTICO: ${stabilityEvents.length} eventos encontrados pero NINGUNO tiene coordenadas válidas`, {
+                sessionId: id,
+                sampleRawEvent: stabilityEvents[0] ? {
+                    id: stabilityEvents[0].id,
+                    lat: stabilityEvents[0].lat,
+                    lon: stabilityEvents[0].lon,
+                    type: stabilityEvents[0].type,
+                    hasDetails: !!stabilityEvents[0].details,
+                    detailsType: typeof stabilityEvents[0].details
+                } : null
+            });
+        }
+        
+        // Formatear respuesta completa
+        const routeData = {
+            route: filteredRoutePoints.map((p: any) => ({
+                lat: p.latitude,
+                lng: p.longitude,
+                speed: p.speed || 0,
+                timestamp: p.timestamp
+            })),
+            events: mappedEvents,
             session: {
                 vehicleName: session.Vehicle?.name || 'Vehículo',  // ✅ Mayúscula
                 startTime: session.startTime,
@@ -704,10 +1554,12 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
             },
             stats: {
                 validRoutePoints: filteredRoutePoints.length,
-                validEvents: stabilityEvents.length,
+                validEvents: eventsWithValidCoords, // ✅ Eventos con coordenadas válidas
                 totalGpsPoints: gpsPoints.length,
                 cleanedGpsPoints: cleanedGpsPoints.length,
-                totalEvents: stabilityEvents.length,
+                totalEvents: stabilityEvents.length, // Total de eventos en BD
+                eventsWithValidCoords: eventsWithValidCoords, // Eventos con coordenadas válidas
+                eventsWithoutCoords: eventsWithoutCoords, // Eventos sin coordenadas
                 skippedJumps: skippedJumps,
                 skippedSpeed: skippedSpeed,
                 skippedMassiveErrors: skippedMassiveErrors,

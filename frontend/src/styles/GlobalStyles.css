@@ -69,7 +69,7 @@ select,
     font-size: 0.875rem !important;
     border: 1px solid var(--border-color) !important;
     border-radius: 4px !important;
-    background-color: #fff !important;
+    background-color: #dbeafe !important;
 }
 
 /* Compactar tablas */
@@ -97,7 +97,7 @@ button,
 
 /* Gráficos mejorados */
 .chart-container {
-    background: linear-gradient(to bottom, #ffffff, #f5f7fa) !important;
+    background: linear-gradient(to bottom, #dbeafe, #dbeafe) !important;
     border: 1px solid var(--border-color) !important;
     border-radius: 4px !important;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05) !important;
