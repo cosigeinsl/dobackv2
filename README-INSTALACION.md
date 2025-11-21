@@ -4,6 +4,26 @@ Esta guía te permitirá instalar y configurar DobackSoft V3 desde cero en tu eq
 
 ---
 
+## 🔐 CREDENCIALES DEL SISTEMA (RESUMEN RÁPIDO)
+
+**Antes de comenzar, aquí están las credenciales que necesitarás:**
+
+### **Base de Datos PostgreSQL:**
+- **Usuario:** `postgres`
+- **Contraseña:** `cosigein`
+- **Puerto:** `5432`
+- **Host:** `localhost`
+- **Base de datos:** `dobacksoft`
+
+### **Aplicación (Login):**
+- **Email:** `antoniohermoso92@manager.com`
+- **Password:** `password123`
+- **Rol:** `MANAGER` (o según configuración)
+
+**💡 NOTA:** Estas son las credenciales por defecto del proyecto. Si cambias alguna durante la instalación, asegúrate de actualizarla en el archivo `.env` del backend.
+
+---
+
 ## 🎯 PREREQUISITOS
 
 Antes de comenzar, asegúrate de tener instalado:
@@ -60,16 +80,44 @@ Si no tienes PostgreSQL instalado:
 3. **Durante la instalación:**
    - Puerto: `5432` (mantener por defecto)
    - Usuario: `postgres`
-   - Contraseña: **Anota esta contraseña, la necesitarás**
+   - Contraseña: **Usa la contraseña por defecto del proyecto: `cosigein`**
+   
+   **💡 IMPORTANTE:** Si usas otra contraseña, deberás actualizarla en el archivo `.env` del backend (ver PASO 3).
+
+### **🔐 CREDENCIALES DE LA BASE DE DATOS**
+
+**Credenciales por defecto del proyecto:**
+- **Usuario PostgreSQL:** `postgres`
+- **Contraseña PostgreSQL:** `cosigein`
+- **Puerto:** `5432`
+- **Host:** `localhost`
+- **Base de datos:** `dobacksoft`
+
+**⚠️ NOTA:** Si durante la instalación de PostgreSQL elegiste una contraseña diferente a `cosigein`, deberás:
+1. Cambiar la contraseña del usuario postgres a `cosigein`, O
+2. Actualizar la contraseña en el archivo `.env` del backend (PASO 3)
 
 ### **2.2. Crear Base de Datos**
 
 Abre **pgAdmin** o **psql** desde la línea de comandos:
 
+**Windows:**
 ```powershell
-# Conectar a PostgreSQL (pedirá contraseña)
+# Conectar a PostgreSQL con credenciales por defecto
+# Contraseña: cosigein
 psql -U postgres -h localhost
 ```
+
+**Linux/Mac:**
+```bash
+# Conectar a PostgreSQL con credenciales por defecto
+# Contraseña: cosigein
+psql -U postgres -h localhost
+```
+
+**Credenciales:**
+- **Usuario:** `postgres`
+- **Contraseña:** `cosigein`
 
 O usando **pgAdmin** (interfaz gráfica):
 1. Abre pgAdmin
@@ -91,6 +139,8 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 -- Verificar extensión
 SELECT PostGIS_version();
 ```
+
+**Nota:** Si vas a usar el SQL completo (`Dobacksoft_CMadrid_Octubre.sql`), la extensión PostGIS ya está incluida, así que solo necesitas crear la base de datos vacía.
 
 ### **2.3. Verificar Conexión**
 
@@ -133,8 +183,11 @@ PORT=9998
 # BASE DE DATOS (POSTGRESQL)
 # ============================================
 # Formato: postgresql://usuario:contraseña@host:puerto/nombre_bd
-# IMPORTANTE: Cambia 'tu_password' por la contraseña de tu usuario postgres
-DATABASE_URL=postgresql://postgres:tu_password@localhost:5432/dobacksoft
+# Credenciales por defecto del proyecto:
+# - Usuario: postgres
+# - Contraseña: cosigein
+# Si usas otras credenciales, actualiza esta línea
+DATABASE_URL=postgresql://postgres:cosigein@localhost:5432/dobacksoft
 
 # ============================================
 # JWT - SEGURIDAD (CRÍTICO)
@@ -216,13 +269,19 @@ node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 
 **Copia los valores generados y pégalos en tu archivo `.env`.**
 
-### **3.3. Actualizar DATABASE_URL**
+### **3.3. Verificar DATABASE_URL**
 
-En tu archivo `.env`, reemplaza `tu_password` por la contraseña real de tu usuario PostgreSQL:
+El archivo `.env` ya incluye las credenciales por defecto del proyecto. Si usas otras credenciales de PostgreSQL, actualiza la línea `DATABASE_URL`:
 
 ```env
-DATABASE_URL=postgresql://postgres:TU_PASSWORD_REAL@localhost:5432/dobacksoft
+# Si tu contraseña de postgres NO es 'cosigein', actualiza esta línea:
+DATABASE_URL=postgresql://postgres:TU_CONTRASEÑA@localhost:5432/dobacksoft
 ```
+
+**Credenciales por defecto del proyecto:**
+- Usuario: `postgres`
+- Contraseña: `cosigein`
+- Base de datos: `dobacksoft`
 
 ---
 
@@ -268,9 +327,69 @@ npm list --depth=0  # Debe mostrar todas las dependencias instaladas
 
 ---
 
-## 🗄️ PASO 5: CONFIGURACIÓN DE LA BASE DE DATOS CON PRISMA
+## 🗄️ PASO 5: CONFIGURACIÓN DE LA BASE DE DATOS
 
-### **5.1. Generar Cliente de Prisma**
+Tienes **dos opciones** para configurar la base de datos:
+
+### **OPCIÓN A: Usar Base de Datos Completa con Datos (Recomendado para Pruebas)**
+
+El proyecto incluye un archivo SQL completo con la base de datos ya configurada y con datos de ejemplo (vehículo doback028):
+
+**Windows:**
+```powershell
+# Conectar a PostgreSQL (contraseña: cosigein)
+psql -U postgres -h localhost
+
+# Crear base de datos
+CREATE DATABASE dobacksoft;
+
+# Salir de psql
+\q
+
+# Restaurar base de datos completa desde SQL
+# Contraseña cuando lo pida: cosigein
+psql -U postgres -d dobacksoft -f "database/Dobacksoft_CMadrid_Octubre.sql"
+```
+
+**Linux/Mac:**
+```bash
+# Conectar a PostgreSQL (contraseña: cosigein)
+psql -U postgres -h localhost
+
+# Crear base de datos
+CREATE DATABASE dobacksoft;
+
+# Salir de psql
+\q
+
+# Restaurar base de datos completa desde SQL
+# Contraseña cuando lo pida: cosigein
+psql -U postgres -d dobacksoft -f "database/Dobacksoft_CMadrid_Octubre.sql"
+```
+
+**Credenciales necesarias:**
+- Usuario PostgreSQL: `postgres`
+- Contraseña PostgreSQL: `cosigein`
+
+**Este método:**
+- ✅ Incluye todas las tablas creadas
+- ✅ Incluye datos de ejemplo del vehículo doback028
+- ✅ Ya tiene PostGIS configurado
+- ✅ Ya tiene usuarios y organizaciones
+- ✅ Más rápido que las migraciones
+
+**Después de restaurar, genera el cliente de Prisma:**
+
+```powershell
+cd backend
+npx prisma generate
+```
+
+### **OPCIÓN B: Crear Base de Datos desde Cero con Migraciones**
+
+Si prefieres crear la base de datos desde cero (sin datos):
+
+#### **5.1. Generar Cliente de Prisma**
 
 ```powershell
 # Asegúrate de estar en la carpeta backend
@@ -285,7 +404,7 @@ Deberías ver:
 ✔ Generated Prisma Client
 ```
 
-### **5.2. Ejecutar Migraciones**
+#### **5.2. Ejecutar Migraciones**
 
 Las migraciones crearán todas las tablas necesarias en tu base de datos:
 
@@ -302,7 +421,7 @@ npx prisma migrate dev --name init
 - ✅ Relaciones entre tablas
 - ✅ Extensiones PostGIS
 
-### **5.3. Verificar Migraciones**
+#### **5.3. Verificar Migraciones**
 
 ```powershell
 # Ver estado de migraciones
@@ -315,14 +434,20 @@ Deberías ver todas las migraciones aplicadas.
 
 Crea el usuario admin en la base de datos:
 
-```sql
--- Conectar a la base de datos
+**Windows/Linux/Mac:**
+```bash
+# Conectar a la base de datos (contraseña: cosigein)
 psql -U postgres -d dobacksoft
-
--- O desde pgAdmin, ejecutar esta query en la base de datos dobacksoft
 ```
 
-Ejecuta este SQL (ya incluido en `crear-admin.sql` en la raíz):
+O desde pgAdmin, ejecutar esta query en la base de datos dobacksoft.
+
+**Ejecuta este SQL** (ya incluido en `crear-admin.sql` en la raíz):
+
+**🔐 Credenciales del Usuario que se creará (opcional - ya está en el SQL completo):**
+- **Email:** `antoniohermoso92@manager.com`
+- **Password:** `password123`
+- **Rol:** `MANAGER` (o según configuración)
 
 ```sql
 -- Crear organización por defecto
@@ -330,16 +455,19 @@ INSERT INTO "Organization" (id, name, "createdAt", "updatedAt")
 VALUES ('org-bomberos', 'Bomberos Madrid', NOW(), NOW()) 
 ON CONFLICT (id) DO NOTHING;
 
--- Crear usuario admin
--- Password: Admin123!
--- Hash bcrypt: $2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy
+-- Crear usuario (opcional - ya está en el SQL completo)
+-- Email: antoniohermoso92@manager.com
+-- Password: password123
+-- NOTA: El hash bcrypt debe generarse con la contraseña actual
+-- Para generar el hash, usa Node.js:
+-- node -e "const bcrypt = require('bcrypt'); bcrypt.hash('password123', 10).then(h => console.log(h));"
 INSERT INTO "User" (id, name, email, password, role, "organizationId", "createdAt", "updatedAt")
 VALUES (
     gen_random_uuid(),
-    'Admin',
-    'admin@dobacksoft.com',
-    '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
-    'ADMIN',
+    'Antonio Hermoso',
+    'antoniohermoso92@manager.com',
+    '$2a$10$TU_HASH_AQUI', -- Reemplazar con hash bcrypt de 'password123'
+    'MANAGER',
     'org-bomberos',
     NOW(),
     NOW()
@@ -347,15 +475,22 @@ VALUES (
 ON CONFLICT (email) DO NOTHING;
 
 -- Verificar creación
-SELECT id, name, email, role, "organizationId" FROM "User" WHERE email = 'admin@dobacksoft.com';
+SELECT id, name, email, role, "organizationId" FROM "User" WHERE email = 'antoniohermoso92@manager.com';
 ```
 
 Si todo está bien, deberías ver:
 ```
-id                 | name  | email                  | role  | organizationId
--------------------+-------+------------------------+-------+---------------
-[uuid-generado]    | Admin | admin@dobacksoft.com   | ADMIN | org-bomberos
+id                 | name            | email                          | role    | organizationId
+-------------------+-----------------+--------------------------------+---------+---------------
+[uuid-generado]    | Antonio Hermoso | antoniohermoso92@manager.com   | MANAGER | org-bomberos
 ```
+
+**💡 NOTA:** Si usaste el SQL completo (`Dobacksoft_CMadrid_Octubre.sql`), el usuario ya está creado con estas credenciales:
+- **Email:** `antoniohermoso92@manager.com`
+- **Password:** `password123`
+- **Rol:** `MANAGER` (o según configuración)
+
+Ya puedes usar estas credenciales para hacer login en la aplicación.
 
 ---
 
@@ -363,7 +498,9 @@ id                 | name  | email                  | role  | organizationId
 
 ### **6.1. Usar el Script de Inicio Automático (Recomendado)**
 
-El proyecto incluye un script PowerShell que inicia todo automáticamente:
+El proyecto incluye scripts de inicio para diferentes sistemas operativos:
+
+#### **Windows (PowerShell):**
 
 ```powershell
 # Volver a la raíz del proyecto
@@ -373,13 +510,26 @@ cd ..
 .\iniciar.ps1
 ```
 
-**Este script hace todo automáticamente:**
+#### **Linux/Mac (Bash):**
+
+```bash
+# Volver a la raíz del proyecto
+cd ..
+
+# Dar permisos de ejecución (solo la primera vez)
+chmod +x iniciar.sh
+
+# Ejecutar script de inicio
+./iniciar.sh
+```
+
+**Estos scripts hacen todo automáticamente:**
 - ✅ Verifica que Node.js y npm estén instalados
 - ✅ Libera los puertos 9998 (backend) y 5174 (frontend)
 - ✅ Verifica que existan las dependencias instaladas
-- ✅ Inicia el backend en una ventana separada
-- ✅ Inicia el frontend en otra ventana separada
-- ✅ Abre el navegador automáticamente
+- ✅ Inicia el backend en una ventana/terminal separada
+- ✅ Inicia el frontend en otra ventana/terminal separada
+- ✅ Abre el navegador automáticamente (si es posible)
 - ✅ Muestra las credenciales de acceso
 
 ### **6.2. Iniciar Manualmente (Alternativa)**
@@ -387,13 +537,29 @@ cd ..
 Si prefieres iniciar manualmente:
 
 **Terminal 1 - Backend:**
+
+**Windows:**
 ```powershell
 cd backend
 npm run dev
 ```
 
+**Linux/Mac:**
+```bash
+cd backend
+npm run dev
+```
+
 **Terminal 2 - Frontend:**
+
+**Windows:**
 ```powershell
+cd frontend
+npm run dev
+```
+
+**Linux/Mac:**
+```bash
 cd frontend
 npm run dev
 ```
@@ -408,12 +574,24 @@ npm run dev
 - **Backend API:** http://localhost:9998
 - **Health Check Backend:** http://localhost:9998/health
 
-### **Credenciales de Acceso:**
+### **🔐 CREDENCIALES DEL SISTEMA**
 
-```
-Email: admin@dobacksoft.com
-Password: Admin123!
-```
+#### **Credenciales de la Base de Datos PostgreSQL:**
+
+- **Usuario:** `postgres`
+- **Contraseña:** `cosigein`
+- **Puerto:** `5432`
+- **Host:** `localhost`
+- **Base de datos:** `dobacksoft`
+
+#### **Credenciales de Acceso a la Aplicación:**
+
+**Usuario de la Aplicación:**
+- **Email:** `antoniohermoso92@manager.com`
+- **Password:** `password123`
+- **Rol:** `MANAGER` (o según configuración en la BD)
+
+**💡 IMPORTANTE:** Estas credenciales ya están configuradas en la base de datos si usaste el SQL completo (`Dobacksoft_CMadrid_Octubre.sql`). Si creaste la base de datos desde cero con migraciones, deberás crear el usuario manualmente (ver PASO 5.4).
 
 ### **Verificar que Todo Funciona:**
 
@@ -426,7 +604,9 @@ Password: Admin123!
    - Deberías ver la pantalla de login
 
 3. **Login exitoso:**
-   - Ingresa las credenciales
+   - Ingresa las credenciales:
+     - **Email:** `antoniohermoso92@manager.com`
+     - **Password:** `password123`
    - Deberías ver el Dashboard principal
 
 ---
@@ -449,7 +629,7 @@ Password: Admin123!
 - [ ] ✅ Backend inicia sin errores (puerto 9998)
 - [ ] ✅ Frontend inicia sin errores (puerto 5174)
 - [ ] ✅ Puedes acceder a http://localhost:5174
-- [ ] ✅ Puedes hacer login con `admin@dobacksoft.com` / `Admin123!`
+- [ ] ✅ Puedes hacer login con `antoniohermoso92@manager.com` / `password123`
 
 ---
 
@@ -542,10 +722,10 @@ SELECT PostGIS_version();
 
 ### **❌ Error: "Login fails" / "Invalid credentials"**
 
-**Verifica que el usuario admin existe:**
+**Verifica que el usuario existe:**
 
 ```sql
-SELECT email, role FROM "User" WHERE email = 'admin@dobacksoft.com';
+SELECT email, role FROM "User" WHERE email = 'antoniohermoso92@manager.com';
 ```
 
 Si no existe, ejecuta el SQL de creación del usuario (Paso 5.4).
@@ -714,7 +894,7 @@ git status
 Antes de considerar la instalación completa, verifica:
 
 - [ ] ✅ Puedes acceder a http://localhost:5174
-- [ ] ✅ Puedes hacer login con `admin@dobacksoft.com` / `Admin123!`
+- [ ] ✅ Puedes hacer login con `antoniohermoso92@manager.com` / `password123`
 - [ ] ✅ El Dashboard se carga correctamente
 - [ ] ✅ No hay errores en la consola del navegador (F12)
 - [ ] ✅ No hay errores en las ventanas de PowerShell (backend/frontend)
