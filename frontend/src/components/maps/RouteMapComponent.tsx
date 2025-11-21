@@ -589,72 +589,77 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                 
                 document.addEventListener('fullscreenchange', handleFullscreenChange);
 
-                // Marcar inicio y fin de CADA segmento/trayecto
+                // Marcar inicio y fin de CADA sesión (puntos verdaderos)
                 if (route.length > 0) {
-                    const segments = buildRouteSegments(route);
-                    logger.info('RouteMapComponent: Segmentos detectados', {
-                        segmentCount: segments.length,
-                        totalPoints: route.length
+                    // Agrupar puntos por sesión
+                    const sessionPointsMap = new Map<string, RoutePoint[]>();
+                    route.forEach(point => {
+                        const sessionId = point.sessionId || route[0].sessionId || 'default';
+                        if (!sessionPointsMap.has(sessionId)) {
+                            sessionPointsMap.set(sessionId, []);
+                        }
+                        sessionPointsMap.get(sessionId)?.push(point);
                     });
 
-                    // Marcar inicio y fin de cada segmento
-                    segments.forEach((segment, index) => {
-                        const segmentNumber = index + 1;
-                        
-                        // Marcar inicio del segmento
-                        if (segment.startPoint && segment.startPoint.lat && segment.startPoint.lng && mapRef.current) {
-                            const startTime = toDate(segment.startPoint.timestamp);
+                    // Marcar inicio y fin de cada sesión
+                    let sessionIndex = 0;
+                    sessionPointsMap.forEach((points, sessionId) => {
+                        if (!points || points.length === 0) {
+                            return;
+                        }
+
+                        sessionIndex++;
+                        const firstPoint = points[0];
+                        const lastPoint = points[points.length - 1];
+                        const isSamePoint = firstPoint.lat === lastPoint.lat && firstPoint.lng === lastPoint.lng;
+
+                        // Marcar inicio de la sesión
+                        if (firstPoint && firstPoint.lat && firstPoint.lng && mapRef.current) {
+                            const startTime = toDate(firstPoint.timestamp);
                             const formattedStartTime = startTime 
-                                ? startTime.toLocaleString('es-ES', {
+                                ? startTime.toLocaleTimeString('es-ES', {
                                     hour: '2-digit',
-                                    minute: '2-digit',
-                                    second: '2-digit'
+                                    minute: '2-digit'
                                 })
                                 : '--';
                             
-                            const startIcon = createCustomIcon('#16a34a', 'start', segmentNumber.toString());
-                            L.marker([segment.startPoint.lat, segment.startPoint.lng], { icon: startIcon })
+                            const startIcon = createCustomIcon('#16a34a', 'start', sessionIndex.toString());
+                            L.marker([firstPoint.lat, firstPoint.lng], { icon: startIcon })
                                 .addTo(mapRef.current)
                                 .bindPopup(`
                                     <div>
-                                        <h4>🟢 Inicio del trayecto ${segmentNumber}</h4>
+                                        <h4>🟢 Inicio Sesión ${sessionIndex}</h4>
                                         <p><strong>Vehículo:</strong> ${vehicleName || 'N/A'}</p>
                                         <p><strong>Hora:</strong> ${formattedStartTime}</p>
-                                        <p><strong>Duración:</strong> ${formatDuration(segment.durationMs)}</p>
-                                        <p><strong>Distancia:</strong> ${formatDistance(segment.distanceMeters)}</p>
                                     </div>
                                 `);
                         }
-                        
-                        // Marcar fin del segmento (solo si es diferente del inicio)
-                        if (segment.endPoint && segment.endPoint.lat && segment.endPoint.lng && mapRef.current) {
-                            const isSamePoint = segment.startPoint.lat === segment.endPoint.lat && 
-                                                segment.startPoint.lng === segment.endPoint.lng;
+
+                        // Marcar fin de la sesión (solo si es diferente del inicio)
+                        if (lastPoint && lastPoint.lat && lastPoint.lng && mapRef.current && !isSamePoint) {
+                            const endTime = toDate(lastPoint.timestamp);
+                            const formattedEndTime = endTime 
+                                ? endTime.toLocaleTimeString('es-ES', {
+                                    hour: '2-digit',
+                                    minute: '2-digit'
+                                })
+                                : '--';
                             
-                            if (!isSamePoint) {
-                                const endTime = toDate(segment.endPoint.timestamp);
-                                const formattedEndTime = endTime 
-                                    ? endTime.toLocaleString('es-ES', {
-                                        hour: '2-digit',
-                                        minute: '2-digit',
-                                        second: '2-digit'
-                                    })
-                                    : '--';
-                                
-                                const endIcon = createCustomIcon('#dc2626', 'end', segmentNumber.toString());
-                                L.marker([segment.endPoint.lat, segment.endPoint.lng], { icon: endIcon })
-                                    .addTo(mapRef.current)
-                                    .bindPopup(`
-                                        <div>
-                                            <h4>🔴 Fin del trayecto ${segmentNumber}</h4>
-                                            <p><strong>Vehículo:</strong> ${vehicleName || 'N/A'}</p>
-                                            <p><strong>Hora:</strong> ${formattedEndTime}</p>
-                                            <p><strong>Duración:</strong> ${formatDuration(segment.durationMs)}</p>
-                                            <p><strong>Distancia:</strong> ${formatDistance(segment.distanceMeters)}</p>
-                                        </div>
-                                    `);
-                            }
+                            const endIcon = createCustomIcon('#dc2626', 'end', sessionIndex.toString());
+                            L.marker([lastPoint.lat, lastPoint.lng], { icon: endIcon })
+                                .addTo(mapRef.current)
+                                .bindPopup(`
+                                    <div>
+                                        <h4>🔴 Fin Sesión ${sessionIndex}</h4>
+                                        <p><strong>Vehículo:</strong> ${vehicleName || 'N/A'}</p>
+                                        <p><strong>Hora:</strong> ${formattedEndTime}</p>
+                                    </div>
+                                `);
                         }
+                    });
+
+                    logger.info('RouteMapComponent: Marcadores de inicio/fin por sesión añadidos', {
+                        sessionCount: sessionPointsMap.size
                     });
                 }
 
@@ -685,6 +690,24 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                         const color = palette[colorIndex % palette.length];
                         colorIndex++;
 
+                        // Obtener hora de inicio y final del recorrido
+                        const firstPoint = points[0];
+                        const lastPoint = points[points.length - 1];
+                        const startTime = firstPoint.timestamp ? toDate(firstPoint.timestamp) : null;
+                        const endTime = lastPoint.timestamp ? toDate(lastPoint.timestamp) : null;
+                        
+                        const formatTime = (date: Date | null): string => {
+                            if (!date) return '--:--';
+                            return date.toLocaleTimeString('es-ES', {
+                                hour: '2-digit',
+                                minute: '2-digit'
+                            });
+                        };
+
+                        const tooltipText = startTime && endTime
+                            ? `${formatTime(startTime)} - ${formatTime(endTime)}`
+                            : `Recorrido ${sessionId.substring(0, 8)}...`;
+
                         const coordinates = points.map(p => [p.lat, p.lng] as [number, number]);
                         const polyline = L.polyline(coordinates, {
                             color,
@@ -695,7 +718,7 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
 
                         polyline.on('mouseover', () => polyline.setStyle({ weight: 5, opacity: 1 }));
                         polyline.on('mouseout', () => polyline.setStyle({ weight: 3, opacity: 0.9 }));
-                        polyline.bindTooltip(`Sesión ${sessionId}`, {
+                        polyline.bindTooltip(tooltipText, {
                             sticky: true,
                             direction: 'top',
                             opacity: 0.9,
@@ -887,8 +910,9 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                                             <div style="font-size: 16px; font-weight: bold; color: ${Math.abs(event.gx || 0) > 45 ? '#d32f2f' : '#666'};">
                                                 ${(() => {
                                 const gxValue = event.gx || 0;
-                                // Validar valor físicamente posible (máximo 360°/s = 1 vuelta completa por segundo)
-                                if (Math.abs(gxValue) > 360) {
+                                // ✅ CORRECCIÓN: Aumentar límite a 720°/s (2 vueltas por segundo) para casos extremos
+                                // Valores > 720°/s son físicamente imposibles para un vehículo
+                                if (Math.abs(gxValue) > 720) {
                                     return '❌ Error';
                                 }
                                 return gxValue.toFixed(1) + '°/s';

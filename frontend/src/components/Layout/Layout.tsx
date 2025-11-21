@@ -34,7 +34,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   // --- Fin de eliminación ---
 
   return (
-    <Box sx={{ display: 'flex', width: '100%', height: '100vh', maxHeight: '100vh', overflow: 'hidden', backgroundColor: '#ffffff' }}>
+    <Box sx={{ display: 'flex', width: '100%', height: '100vh', maxHeight: '100vh', overflow: 'hidden', backgroundColor: '#dbeafe' }}>
       <CssBaseline />
       <AppBar
         position="fixed"

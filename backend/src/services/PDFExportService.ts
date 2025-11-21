@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import PDFDocument from 'pdfkit';
 import { logger } from '../utils/logger';
+import { OrganizationService } from './OrganizationService';
 
 export interface PDFExportConfig {
     type: string;
@@ -72,8 +73,21 @@ export class PDFExportService {
                 logger.info('PDF del dashboard generado exitosamente');
             });
 
+            // Obtener nombre de la organización si hay organizationId
+            let organizationName = 'N/A';
+            if (config.organizationId) {
+                try {
+                    const orgService = new OrganizationService();
+                    const organization = await orgService.getOrganizationById(config.organizationId);
+                    organizationName = organization?.name || config.organizationId;
+                } catch (error) {
+                    logger.warn('Error obteniendo nombre de organización para PDF', { error, organizationId: config.organizationId });
+                    organizationName = config.organizationId; // Fallback al ID si falla
+                }
+            }
+
             // Construir contenido del PDF
-            this.buildDashboardCover(doc, config);
+            this.buildDashboardCover(doc, { ...config, organizationName });
             this.buildDashboardKPIs(doc, config);
 
             if (config.includeCharts) {
@@ -257,14 +271,15 @@ export class PDFExportService {
     /**
      * Construye la portada del dashboard
      */
-    private static buildDashboardCover(doc: PDFKit.PDFDocument, config: PDFExportConfig): void {
+    private static buildDashboardCover(doc: PDFKit.PDFDocument, config: PDFExportConfig & { organizationName?: string }): void {
         doc.fontSize(24).text('Dashboard Ejecutivo', { align: 'center' });
         doc.moveDown();
         doc.fontSize(16).text('Sistema de Gestión de Flotas DobackSoft', { align: 'center' });
         doc.moveDown();
-        doc.fontSize(12).text(`Generado el: ${new Date().toLocaleString()}`, { align: 'center' });
+        doc.fontSize(12).text(`Generado el: ${new Date().toLocaleString('es-ES')}`, { align: 'center' });
         doc.moveDown();
-        doc.fontSize(12).text(`Organización: ${config.organizationId || 'N/A'}`, { align: 'center' });
+        // ✅ CORRECCIÓN: Mostrar nombre de organización en lugar de ID
+        doc.fontSize(12).text(`Organización: ${config.organizationName || 'N/A'}`, { align: 'center' });
         doc.moveDown(2);
     }
 

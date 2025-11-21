@@ -26,7 +26,8 @@
     /* Cambiar de height: 100% a min-height: 100% para permitir scroll */
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    @apply bg-gray-100 text-gray-900;
+    background-color: #dbeafe;
+    color: #1e293b;
     overflow-x: hidden;
     overflow-y: auto;
     /* Evitar scroll horizontal pero permitir scroll vertical */

@@ -42,7 +42,7 @@ function TabPanel(props: TabPanelProps) {
             aria-labelledby={`dashboard-tab-${index}`}
             {...other}
         >
-            {value === index && <Box sx={{ py: 0 }}>{children}</Box>}
+            {value === index && <Box sx={{ py: 0, px: 0, margin: 0, padding: 0, width: '100%', backgroundColor: '#dbeafe' }}>{children}</Box>}
         </div>
     );
 }
@@ -169,7 +169,18 @@ const UnifiedDashboard: React.FC = () => {
     return (
         <FilteredPageWrapper showFilters={shouldShowFilters}>
             <DashboardErrorBoundary>
-                <Box sx={{ minHeight: 'auto', height: 'auto', pb: 0, mb: 0 }}>
+                <Box sx={{ 
+                    minHeight: 'auto', 
+                    height: 'auto', 
+                    pb: 0, 
+                    mb: 0,
+                    pt: 0,
+                    px: 0,
+                    margin: 0,
+                    padding: 0,
+                    width: '100%',
+                    backgroundColor: '#dbeafe'
+                }}>
                     {/* Pestañas solo para ADMIN (MANAGER las tiene en el menú superior) */}
                     {!isManager && (
                         <Tabs

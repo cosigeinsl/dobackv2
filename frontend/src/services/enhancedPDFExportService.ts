@@ -1506,7 +1506,14 @@ class EnhancedPDFExportService {
         }>;
     }): Promise<void> {
         try {
-            logger.info('Generando reporte de recorrido', { sessionId: routeData.sessionId });
+            logger.info('Generando reporte de recorrido', { 
+                sessionId: routeData.sessionId,
+                vehicleName: routeData.vehicleName,
+                routePoints: routeData.route?.length || 0,
+                eventsCount: routeData.events?.length || 0,
+                hasMapImage: !!routeData.mapImage,
+                dailyMode: routeData.dailyMode
+            });
 
             const pdf = new jsPDF({
                 orientation: 'portrait',
@@ -1514,6 +1521,8 @@ class EnhancedPDFExportService {
                 format: 'a4',
                 compress: true
             });
+            
+            logger.info('PDF creado, comenzando generación de contenido');
 
             const pageWidth = pdf.internal.pageSize.getWidth();
             const pageHeight = pdf.internal.pageSize.getHeight();
@@ -1537,19 +1546,44 @@ class EnhancedPDFExportService {
 
             pdf.setFontSize(11);
             if (routeData.dailyMode && routeData.totalSessions) {
-                pdf.text(`Día: ${routeData.startTime.split('T')[0]} · ${routeData.totalSessions} sesión(es)`, pageWidth / 2, yPosition + 32, { align: 'center' });
+                // ✅ Formatear fecha correctamente (extraer solo la fecha sin hora UTC)
+                const dateStr = routeData.startTime ? new Date(routeData.startTime).toLocaleDateString('es-ES', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric'
+                }) : 'N/A';
+                pdf.text(`Día: ${dateStr} · ${routeData.totalSessions} sesión(es)`, pageWidth / 2, yPosition + 32, { align: 'center' });
             } else {
                 pdf.text(`Session ID: ${routeData.sessionId}`, pageWidth / 2, yPosition + 32, { align: 'center' });
             }
 
             yPosition += 50;
 
-            // Periodo del recorrido
+            // Periodo del recorrido - ✅ Formatear fechas correctamente
             pdf.setFillColor(...this.colors.light);
             pdf.roundedRect(pageWidth / 2 - 60, yPosition, 120, 15, 3, 3, 'F');
             pdf.setFontSize(9);
             pdf.setTextColor(...this.colors.text);
-            pdf.text(`${routeData.startTime} - ${routeData.endTime}`, pageWidth / 2, yPosition + 10, { align: 'center' });
+            
+            // ✅ Formatear fechas en hora local española
+            const formatDateTime = (dateStr: string): string => {
+                try {
+                    const date = new Date(dateStr);
+                    return date.toLocaleString('es-ES', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                } catch {
+                    return dateStr;
+                }
+            };
+            
+            const startTimeFormatted = formatDateTime(routeData.startTime);
+            const endTimeFormatted = formatDateTime(routeData.endTime);
+            pdf.text(`${startTimeFormatted} - ${endTimeFormatted}`, pageWidth / 2, yPosition + 10, { align: 'center' });
 
             // Nueva página para contenido
             pdf.addPage();
@@ -1570,11 +1604,35 @@ class EnhancedPDFExportService {
             pdf.text('DATOS DEL RECORRIDO', margin, yPosition);
             yPosition += 10;
 
+            // ✅ Filtrar velocidad máxima incorrecta (valores > 200 km/h son probablemente errores GPS)
+            const calculateRealMaxSpeed = (): number => {
+                if (!routeData.route || routeData.route.length === 0) {
+                    return routeData.maxSpeed;
+                }
+                
+                // Calcular velocidad máxima real desde los puntos GPS
+                let maxSpeed = 0;
+                for (const point of routeData.route) {
+                    if (point.speed && point.speed > 0 && point.speed < 200) { // Filtrar velocidades > 200 km/h
+                        maxSpeed = Math.max(maxSpeed, point.speed);
+                    }
+                }
+                
+                // Si no encontramos velocidad válida, usar la del routeData pero limitada a 200
+                if (maxSpeed === 0) {
+                    maxSpeed = routeData.maxSpeed > 0 && routeData.maxSpeed < 200 ? routeData.maxSpeed : 0;
+                }
+                
+                return maxSpeed;
+            };
+            
+            const realMaxSpeed = calculateRealMaxSpeed();
+            
             const statsItems = [
                 { label: 'Duracion Total', value: routeData.duration },
                 { label: 'Distancia Recorrida', value: `${routeData.distance.toFixed(2)} km` },
                 { label: 'Velocidad Promedio', value: `${routeData.avgSpeed.toFixed(2)} km/h` },
-                { label: 'Velocidad Maxima', value: `${routeData.maxSpeed.toFixed(2)} km/h` },
+                { label: 'Velocidad Maxima', value: realMaxSpeed > 0 ? `${realMaxSpeed.toFixed(2)} km/h` : 'N/A' },
                 { label: 'Puntos GPS Validos', value: `${routeData.stats.validRoutePoints} / ${routeData.stats.totalGpsPoints}` },
                 { label: 'Eventos Registrados', value: `${routeData.stats.validEvents} / ${routeData.stats.totalEvents}` }
             ];
@@ -1616,9 +1674,43 @@ class EnhancedPDFExportService {
 
             if (routeData.mapImage) {
                 try {
-                    pdf.addImage(routeData.mapImage, 'PNG', margin, yPosition, mapWidth, mapHeight, undefined, 'FAST');
-                    yPosition += mapHeight + 5;
-
+                    // ✅ Calcular proporción correcta de la imagen del mapa
+                    const img = new Image();
+                    img.src = routeData.mapImage;
+                    
+                    // Esperar a que la imagen cargue para obtener sus dimensiones
+                    await new Promise<void>((resolve, reject) => {
+                        img.onload = () => {
+                            try {
+                                // Calcular dimensiones manteniendo proporción
+                                const imgAspectRatio = img.width / img.height;
+                                const targetAspectRatio = mapWidth / mapHeight;
+                                
+                                let finalWidth = mapWidth;
+                                let finalHeight = mapHeight;
+                                let xOffset = margin;
+                                let yOffset = yPosition;
+                                
+                                if (imgAspectRatio > targetAspectRatio) {
+                                    // Imagen más ancha - ajustar altura
+                                    finalHeight = mapWidth / imgAspectRatio;
+                                    yOffset = yPosition + (mapHeight - finalHeight) / 2;
+                                } else {
+                                    // Imagen más alta - ajustar ancho
+                                    finalWidth = mapHeight * imgAspectRatio;
+                                    xOffset = margin + (mapWidth - finalWidth) / 2;
+                                }
+                                
+                                pdf.addImage(routeData.mapImage, 'PNG', xOffset, yOffset, finalWidth, finalHeight, undefined, 'FAST');
+                                yPosition += mapHeight + 5;
+                                resolve();
+                            } catch (error) {
+                                reject(error);
+                            }
+                        };
+                        img.onerror = () => reject(new Error('Error cargando imagen del mapa'));
+                    });
+                    
                     pdf.setFontSize(7);
                     pdf.setTextColor(...this.colors.textSecondary);
                     pdf.text(`Ruta con ${routeData.route.length} puntos GPS`, margin, yPosition);
@@ -1910,11 +2002,31 @@ class EnhancedPDFExportService {
             const now = new Date();
             const dateStr = now.toISOString().split('T')[0];
             const fileName = `DobackSoft_Recorrido_${routeData.vehicleName}_${routeData.sessionId}_${dateStr}.pdf`;
-            pdf.save(fileName);
-
-            logger.info('PDF de recorrido generado exitosamente', { sessionId: routeData.sessionId, fileName });
+            
+            logger.info('Guardando PDF', { fileName, sessionId: routeData.sessionId });
+            
+            try {
+                pdf.save(fileName);
+                logger.info('PDF de recorrido generado y descargado exitosamente', { 
+                    sessionId: routeData.sessionId, 
+                    fileName,
+                    totalPages: pdf.getNumberOfPages()
+                });
+            } catch (saveError) {
+                logger.error('Error al guardar PDF', { 
+                    error: saveError instanceof Error ? saveError.message : String(saveError),
+                    fileName,
+                    sessionId: routeData.sessionId
+                });
+                throw saveError;
+            }
         } catch (error) {
-            logger.error('Error generando PDF de recorrido', { error });
+            logger.error('Error generando PDF de recorrido', { 
+                error: error instanceof Error ? error.message : String(error),
+                stack: error instanceof Error ? error.stack : undefined,
+                sessionId: routeData.sessionId,
+                vehicleName: routeData.vehicleName
+            });
             throw error;
         }
     }
