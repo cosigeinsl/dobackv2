@@ -1963,8 +1963,12 @@ router.use('/processing-stats', processingStatsRoutes);
 // Rutas de geocercas y reglas (con caché)
 // ⚠️ IMPORT DINÁMICO: Usar import dinámico para evitar dependencia circular
 // Se inicializa después de que el servidor esté listo
+// Esperar un poco para que la inicialización asíncrona en server.ts termine
 (async () => {
     try {
+        // Esperar un poco para que la inicialización asíncrona en server.ts termine
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        
         // Importar dinámicamente para evitar dependencia circular
         const { getGeofenceServices } = await import('../config/geofenceServices');
         const geofenceServices = getGeofenceServices();
