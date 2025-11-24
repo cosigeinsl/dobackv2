@@ -75,7 +75,6 @@ cat > /etc/apache2/sites-available/dobacksoft.conf << 'EOF'
         ProxyPassReverse http://localhost:9998/api
         
         # Headers para proxy
-        ProxySet Connection keep-alive
         RequestHeader set X-Forwarded-Proto "http"
         RequestHeader set X-Forwarded-For "%{REMOTE_ADDR}s"
         
