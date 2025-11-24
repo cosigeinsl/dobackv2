@@ -212,7 +212,10 @@ fi
 FRONTEND_EOF
 chmod +x "$FRONTEND_SCRIPT"
 
-# Detectar el emulador de terminal disponible
+# Detectar el emulador de terminal disponible y configurar DISPLAY
+export DISPLAY=${DISPLAY:-:0}
+export XAUTHORITY=${XAUTHORITY:-$HOME/.Xauthority}
+
 TERMINAL_CMD=""
 if command -v gnome-terminal &> /dev/null; then
     TERMINAL_CMD="gnome-terminal"
@@ -228,34 +231,35 @@ if [ -n "$TERMINAL_CMD" ]; then
     # Terminal 1: Logs del Backend (PM2)
     echo "   Abriendo terminal para logs del Backend..."
     if [ "$TERMINAL_CMD" == "gnome-terminal" ]; then
-        nohup gnome-terminal --title="DobackSoft - Backend Logs" -- bash -c "bash '$BACKEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+        DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid gnome-terminal --title="DobackSoft - Backend Logs" -- bash -c "bash '$BACKEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
         TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
     elif [ "$TERMINAL_CMD" == "xterm" ]; then
-        nohup xterm -title "DobackSoft - Backend Logs" -e bash -c "bash '$BACKEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+        DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid xterm -title "DobackSoft - Backend Logs" -e bash -c "bash '$BACKEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
         TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
     else
-        nohup $TERMINAL_CMD -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+        DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid $TERMINAL_CMD -e bash -c "bash '$BACKEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
         TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
     fi
     
-    sleep 2
+    sleep 3
     
     # Terminal 2: Logs del Frontend/Apache2
     echo "   Abriendo terminal para logs del Frontend/Apache2..."
     if [ "$TERMINAL_CMD" == "gnome-terminal" ]; then
-        nohup gnome-terminal --title="DobackSoft - Frontend/Apache2 Logs" -- bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+        DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid gnome-terminal --title="DobackSoft - Frontend/Apache2 Logs" -- bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
         TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
     elif [ "$TERMINAL_CMD" == "xterm" ]; then
-        nohup xterm -title "DobackSoft - Frontend/Apache2 Logs" -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+        DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid xterm -title "DobackSoft - Frontend/Apache2 Logs" -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
         TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
     else
-        nohup $TERMINAL_CMD -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+        DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid $TERMINAL_CMD -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
         TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
     fi
     
-    sleep 2
+    sleep 3
     
-    if [ $TERMINALS_OPENED -gt 0 ]; then
+    # Verificar que las terminales se abrieron
+    if ps aux | grep -E "(gnome-terminal|xterm).*DobackSoft" | grep -v grep > /dev/null 2>&1; then
         echo -e "${GREEN}✅ Terminales abiertas${NC}"
         echo ""
         echo "   Terminal 1: Logs del Backend (PM2)"
@@ -264,11 +268,11 @@ if [ -n "$TERMINAL_CMD" ]; then
         echo "   Nota: Los scripts temporales están en $TEMP_DIR"
         echo ""
         echo "✅ Proceso completado. Las terminales están abiertas."
-        echo "   Esta ventana se cerrará en 3 segundos..."
-        sleep 3
+        echo "   Esta ventana se cerrará en 2 segundos..."
+        sleep 2
     else
-        echo -e "${YELLOW}⚠️ No se pudieron abrir las terminales${NC}"
-        echo "   Los logs están disponibles con:"
+        echo -e "${YELLOW}⚠️ Las terminales pueden no haberse abierto correctamente${NC}"
+        echo "   Intenta ejecutar manualmente:"
         echo "   - Backend: pm2 logs dobacksoft-backend"
         echo "   - Apache2: tail -f /var/log/apache2/dobacksoft_access.log"
         echo ""
