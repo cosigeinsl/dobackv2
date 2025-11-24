@@ -5,8 +5,8 @@
  * para mantener compatibilidad con imports existentes.
  */
 
-// Re-exportar Prisma
-export { disconnectPrisma, prisma } from '../lib/prisma';
+// Re-exportar Prisma desde lib/prisma (implementación real)
+export { disconnectPrisma, prisma, withPrismaReconnect } from '../lib/prisma';
 
 // Re-exportar como default para compatibilidad
 export { default } from '../lib/prisma';
