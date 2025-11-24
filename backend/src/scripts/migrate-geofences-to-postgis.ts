@@ -4,7 +4,7 @@
  * Convierte las geocercas existentes con geometría JSON a PostGIS
  */
 
-import { prisma } from '../config/prisma';
+import { prisma } from '../lib/prisma';
 import { PostGISGeometryService } from '../services/PostGISGeometryService';
 import { logger } from '../utils/logger';
 

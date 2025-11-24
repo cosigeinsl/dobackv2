@@ -1,0 +1,435 @@
+/**
+ * Rutas de Ingesta Automática
+ * 
+ * Endpoints para gestionar la ingesta automática de archivos:
+ * - Resumen de ingesta
+ * - Lista de jobs
+ * - Ejecutar escaneo manual
+ * - Ejecutar procesamiento manual
+ * 
+ * @version 1.0
+ * @date 2025-01-15
+ */
+
+import { Router, Request, Response } from 'express';
+import { authenticate } from '../middleware/auth';
+import { attachOrg } from '../middleware/attachOrg';
+import { ingestionService } from '../services/IngestionService';
+import { prisma } from '../lib/prisma';
+import { logger } from '../utils/logger';
+
+const router = Router();
+
+// Todas las rutas requieren autenticación
+router.use(authenticate);
+router.use(attachOrg);
+
+/**
+ * GET /api/ingestion/summary
+ * Resumen de ingesta del día
+ */
+router.get('/summary', async (req: Request, res: Response) => {
+    try {
+        const orgId = (req as any).orgId;
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const tomorrow = new Date(today);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+
+        // Verificar si la tabla existe (si no, devolver datos vacíos)
+        try {
+            // Intentar una consulta simple para verificar si la tabla existe
+            await prisma.ingestionJob.findFirst({ take: 1 });
+        } catch (tableError: any) {
+            // Si la tabla no existe, devolver datos vacíos
+            if (tableError.message?.includes('does not exist') || 
+                tableError.message?.includes('Unknown model') ||
+                tableError.code === 'P2021') {
+                logger.warn('Tabla IngestionJob no existe aún, devolviendo datos vacíos');
+                return res.json({
+                    success: true,
+                    data: {
+                        totalDetected: 0,
+                        totalProcessed: 0,
+                        totalFailed: 0,
+                        totalPending: 0,
+                        lastProcessedAt: null,
+                        byType: {
+                            GPS: { detected: 0, processed: 0, failed: 0 },
+                            ESTABILIDAD: { detected: 0, processed: 0, failed: 0 },
+                            ROTATIVO: { detected: 0, processed: 0, failed: 0 },
+                            CAN: { detected: 0, processed: 0, failed: 0 }
+                        }
+                    }
+                });
+            }
+            throw tableError;
+        }
+
+        // Estadísticas del día
+        const [totalDetected, totalProcessed, totalFailed, totalPending] = await Promise.all([
+            prisma.ingestionJob.count({
+                where: {
+                    organizationId: orgId,
+                    detectedAt: { gte: today, lt: tomorrow }
+                }
+            }),
+            prisma.ingestionJob.count({
+                where: {
+                    organizationId: orgId,
+                    status: 'COMPLETED',
+                    detectedAt: { gte: today, lt: tomorrow }
+                }
+            }),
+            prisma.ingestionJob.count({
+                where: {
+                    organizationId: orgId,
+                    status: 'FAILED',
+                    detectedAt: { gte: today, lt: tomorrow }
+                }
+            }),
+            prisma.ingestionJob.count({
+                where: {
+                    organizationId: orgId,
+                    status: 'PENDING'
+                }
+            })
+        ]);
+
+        // Estadísticas por tipo de archivo
+        const byType = await prisma.ingestionJob.groupBy({
+            by: ['fileType'],
+            where: {
+                organizationId: orgId,
+                detectedAt: { gte: today, lt: tomorrow }
+            },
+            _count: true
+        });
+
+        const byTypeStats: Record<string, { detected: number; processed: number; failed: number }> = {};
+
+        for (const type of ['GPS', 'ESTABILIDAD', 'ROTATIVO', 'CAN'] as const) {
+            const [detected, processed, failed] = await Promise.all([
+                prisma.ingestionJob.count({
+                    where: {
+                        organizationId: orgId,
+                        fileType: type,
+                        detectedAt: { gte: today, lt: tomorrow }
+                    }
+                }),
+                prisma.ingestionJob.count({
+                    where: {
+                        organizationId: orgId,
+                        fileType: type,
+                        status: 'COMPLETED',
+                        detectedAt: { gte: today, lt: tomorrow }
+                    }
+                }),
+                prisma.ingestionJob.count({
+                    where: {
+                        organizationId: orgId,
+                        fileType: type,
+                        status: 'FAILED',
+                        detectedAt: { gte: today, lt: tomorrow }
+                    }
+                })
+            ]);
+
+            byTypeStats[type] = { detected, processed, failed };
+        }
+
+        // Último procesamiento
+        const lastProcessed = await prisma.ingestionJob.findFirst({
+            where: {
+                organizationId: orgId,
+                status: 'COMPLETED'
+            },
+            orderBy: { completedAt: 'desc' },
+            select: { completedAt: true }
+        });
+
+        res.json({
+            success: true,
+            data: {
+                totalDetected,
+                totalProcessed,
+                totalFailed,
+                totalPending,
+                lastProcessedAt: lastProcessed?.completedAt || null,
+                byType: byTypeStats
+            }
+        });
+    } catch (error: any) {
+        logger.error('Error obteniendo resumen de ingesta', {
+            error: error.message,
+            code: error.code,
+            stack: error.stack
+        });
+        
+        // Si es error de tabla no existe, devolver datos vacíos
+        if (error.message?.includes('does not exist') || 
+            error.message?.includes('Unknown model') ||
+            error.code === 'P2021' ||
+            error.code === 'P2001') {
+            return res.json({
+                success: true,
+                data: {
+                    totalDetected: 0,
+                    totalProcessed: 0,
+                    totalFailed: 0,
+                    totalPending: 0,
+                    lastProcessedAt: null,
+                    byType: {
+                        GPS: { detected: 0, processed: 0, failed: 0 },
+                        ESTABILIDAD: { detected: 0, processed: 0, failed: 0 },
+                        ROTATIVO: { detected: 0, processed: 0, failed: 0 },
+                        CAN: { detected: 0, processed: 0, failed: 0 }
+                    }
+                },
+                message: 'Tabla IngestionJob no existe. Ejecuta la migración de Prisma.'
+            });
+        }
+        
+        res.status(500).json({
+            success: false,
+            error: error.message,
+            details: process.env.NODE_ENV === 'development' ? error.stack : undefined
+        });
+    }
+});
+
+/**
+ * GET /api/ingestion/jobs
+ * Lista de jobs con filtros
+ */
+router.get('/jobs', async (req: Request, res: Response) => {
+    try {
+        const orgId = (req as any).orgId;
+        const {
+            status,
+            vehicleId,
+            limit = '50',
+            offset = '0'
+        } = req.query;
+
+        // Verificar si la tabla existe
+        try {
+            await prisma.ingestionJob.findFirst({ take: 1 });
+        } catch (tableError: any) {
+            if (tableError.message?.includes('does not exist') || 
+                tableError.message?.includes('Unknown model') ||
+                tableError.code === 'P2021') {
+                logger.warn('Tabla IngestionJob no existe aún, devolviendo lista vacía');
+                return res.json({
+                    success: true,
+                    data: {
+                        jobs: [],
+                        total: 0,
+                        limit: parseInt(limit as string, 10),
+                        offset: parseInt(offset as string, 10)
+                    }
+                });
+            }
+            throw tableError;
+        }
+
+        const where: any = {
+            organizationId: orgId
+        };
+
+        if (status) {
+            where.status = status;
+        }
+
+        if (vehicleId) {
+            where.vehicleId = vehicleId;
+        }
+
+        const [jobs, total] = await Promise.all([
+            prisma.ingestionJob.findMany({
+                where,
+                include: {
+                    Vehicle: {
+                        select: {
+                            id: true,
+                            name: true,
+                            identifier: true
+                        }
+                    },
+                    Organization: {
+                        select: {
+                            id: true,
+                            name: true
+                        }
+                    }
+                },
+                orderBy: { detectedAt: 'desc' },
+                take: parseInt(limit as string, 10),
+                skip: parseInt(offset as string, 10)
+            }),
+            prisma.ingestionJob.count({ where })
+        ]);
+
+        res.json({
+            success: true,
+            data: {
+                jobs,
+                total,
+                limit: parseInt(limit as string, 10),
+                offset: parseInt(offset as string, 10)
+            }
+        });
+    } catch (error: any) {
+        logger.error('Error obteniendo jobs', {
+            error: error.message,
+            code: error.code,
+            stack: error.stack
+        });
+        
+        // Si es error de tabla no existe, devolver lista vacía
+        if (error.message?.includes('does not exist') || 
+            error.message?.includes('Unknown model') ||
+            error.code === 'P2021' ||
+            error.code === 'P2001') {
+            return res.json({
+                success: true,
+                data: {
+                    jobs: [],
+                    total: 0,
+                    limit: parseInt((req.query.limit as string) || '50', 10),
+                    offset: parseInt((req.query.offset as string) || '0', 10)
+                },
+                message: 'Tabla IngestionJob no existe. Ejecuta la migración de Prisma.'
+            });
+        }
+        
+        res.status(500).json({
+            success: false,
+            error: error.message,
+            details: process.env.NODE_ENV === 'development' ? error.stack : undefined
+        });
+    }
+});
+
+/**
+ * POST /api/ingestion/scan
+ * Ejecuta escaneo manual (ADMIN o MANAGER con email específico)
+ */
+router.post('/scan', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        
+        // Verificar que sea ADMIN o MANAGER con email permitido
+        const isAdmin = user.role === 'ADMIN';
+        const isManager = user.role === 'MANAGER';
+        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+        
+        if (!isAdmin && !(isManager && isAllowedEmail)) {
+            return res.status(403).json({
+                success: false,
+                error: 'No tienes permisos para ejecutar escaneo manual'
+            });
+        }
+
+        const orgId = (req as any).orgId;
+        const { folderPath } = req.body;
+
+        logger.info('Ejecutando escaneo manual', { userId: user.id, orgId, folderPath });
+
+        const result = await ingestionService.scanAndEnqueue(folderPath, orgId);
+
+        res.json({
+            success: true,
+            data: result
+        });
+    } catch (error: any) {
+        logger.error('Error ejecutando escaneo manual', error);
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+});
+
+/**
+ * POST /api/ingestion/process
+ * Ejecuta procesamiento manual (ADMIN o MANAGER con email específico)
+ */
+router.post('/process', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        
+        // Verificar que sea ADMIN o MANAGER con email permitido
+        const isAdmin = user.role === 'ADMIN';
+        const isManager = user.role === 'MANAGER';
+        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+        
+        if (!isAdmin && !(isManager && isAllowedEmail)) {
+            return res.status(403).json({
+                success: false,
+                error: 'No tienes permisos para ejecutar procesamiento manual'
+            });
+        }
+
+        const { limit = 10 } = req.body;
+
+        logger.info('Ejecutando procesamiento manual', { userId: user.id, limit });
+
+        const result = await ingestionService.processPendingJobs(parseInt(limit, 10));
+
+        res.json({
+            success: true,
+            data: result
+        });
+    } catch (error: any) {
+        logger.error('Error ejecutando procesamiento manual', error);
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+});
+
+/**
+ * POST /api/ingestion/force-rescan
+ * Fuerza el reprocesamiento eliminando jobs existentes y recreándolos (ADMIN o MANAGER con email específico)
+ */
+router.post('/force-rescan', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        
+        // Verificar que sea ADMIN o MANAGER con email permitido
+        const isAdmin = user.role === 'ADMIN';
+        const isManager = user.role === 'MANAGER';
+        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+        
+        if (!isAdmin && !(isManager && isAllowedEmail)) {
+            return res.status(403).json({
+                success: false,
+                error: 'No tienes permisos para forzar reprocesamiento'
+            });
+        }
+
+        const orgId = (req as any).orgId;
+        const { folderPath } = req.body;
+
+        logger.info('Ejecutando force rescan', { userId: user.id, orgId, folderPath });
+
+        const result = await ingestionService.forceRescan(folderPath, orgId);
+
+        res.json({
+            success: true,
+            data: result,
+            message: `Force rescan completado: ${result.filesDetected} archivos detectados, ${result.jobsCreated} jobs creados`
+        });
+    } catch (error: any) {
+        logger.error('Error ejecutando force rescan', error);
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+});
+
+export default router;
+

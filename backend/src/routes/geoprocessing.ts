@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { prisma } from '../config/prisma';
+import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { requireOrganizationAccess, validateGeofenceAccess } from '../middleware/organizationAccess';
 import { osrmService } from '../services/geoprocessing/OSRMService';

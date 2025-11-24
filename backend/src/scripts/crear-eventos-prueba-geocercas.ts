@@ -4,7 +4,7 @@
  * Crea eventos de ejemplo para verificar que la visualización funciona
  */
 
-import { prisma } from '../config/prisma';
+import { prisma } from '../lib/prisma';
 
 async function crearEventosPrueba() {
     console.log('\n🧪 CREANDO EVENTOS DE PRUEBA');
