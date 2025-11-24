@@ -32,22 +32,18 @@ fi
 echo -e "${GREEN}✅ Directorio encontrado${NC}"
 echo ""
 
-# 2. Verificar y actualizar código (opcional)
-echo "2. ¿Actualizar código desde GitHub? (s/n)"
-read -t 5 -n 1 update_code
-echo ""
-if [[ $update_code == "s" || $update_code == "S" ]]; then
-    echo "   Actualizando código..."
-    cd "$PROJECT_DIR"
-    git pull origin main
+# 2. Actualizar código automáticamente (sin preguntar)
+echo "2. Actualizando código desde GitHub..."
+cd "$PROJECT_DIR"
+if git pull origin main > /dev/null 2>&1; then
     echo -e "${GREEN}✅ Código actualizado${NC}"
 else
-    echo "   Saltando actualización de código"
+    echo "   ⚠️ No se pudo actualizar (puede ser normal si no hay cambios)"
 fi
 echo ""
 
-# 3. Verificar backend con PM2
-echo "3. Verificando backend (PM2)..."
+# 3. Detener servicios existentes (reinicio completo)
+echo "3. Deteniendo servicios existentes..."
 cd "$BACKEND_DIR"
 
 # Verificar si PM2 está instalado
@@ -56,49 +52,59 @@ if ! command -v pm2 &> /dev/null; then
     exit 1
 fi
 
-# Verificar si el backend está corriendo
-pm2_status=$(pm2 list | grep dobacksoft-backend | awk '{print $10}')
+# Detener backend si está corriendo
+pm2_status=$(pm2 list | grep dobacksoft-backend | awk '{print $10}' 2>/dev/null || echo "stopped")
 
-if [ "$pm2_status" == "online" ]; then
-    echo -e "${GREEN}✅ Backend ya está corriendo${NC}"
-    echo "   PID: $(pm2 list | grep dobacksoft-backend | awk '{print $6}')"
-else
-    echo -e "${YELLOW}⚠️ Backend no está corriendo. Iniciando...${NC}"
-    
-    # Verificar que existe el archivo de inicio
-    if [ ! -f "$BACKEND_DIR/src/index.ts" ]; then
-        echo -e "${RED}❌ Error: No se encontró src/index.ts${NC}"
-        exit 1
-    fi
-    
-    # Iniciar backend con PM2
+if [ "$pm2_status" == "online" ] || [ "$pm2_status" == "restarting" ]; then
+    echo -e "${YELLOW}⚠️ Backend está corriendo. Deteniendo...${NC}"
+    pm2 stop dobacksoft-backend 2>/dev/null || true
     pm2 delete dobacksoft-backend 2>/dev/null || true
-    pm2 start ts-node --name dobacksoft-backend -- --transpile-only src/index.ts
-    pm2 save
-    
-    echo -e "${GREEN}✅ Backend iniciado${NC}"
-    sleep 3
-fi
-echo ""
-
-# 4. Verificar Apache2
-echo "4. Verificando Apache2..."
-if systemctl is-active --quiet apache2; then
-    echo -e "${GREEN}✅ Apache2 está corriendo${NC}"
+    sleep 2
+    echo -e "${GREEN}✅ Backend detenido${NC}"
 else
-    echo -e "${YELLOW}⚠️ Apache2 no está corriendo. Iniciando...${NC}"
-    systemctl start apache2
-    if systemctl is-active --quiet apache2; then
-        echo -e "${GREEN}✅ Apache2 iniciado${NC}"
-    else
-        echo -e "${RED}❌ Error al iniciar Apache2${NC}"
-        systemctl status apache2 --no-pager | head -10
-    fi
+    echo "   Backend no estaba corriendo"
 fi
 echo ""
 
-# 5. Verificar frontend
-echo "5. Verificando frontend..."
+# 4. Iniciar backend con PM2
+echo "4. Iniciando backend (PM2)..."
+cd "$BACKEND_DIR"
+
+# Verificar que existe el archivo de inicio
+if [ ! -f "$BACKEND_DIR/src/index.ts" ]; then
+    echo -e "${RED}❌ Error: No se encontró src/index.ts${NC}"
+    exit 1
+fi
+
+# Iniciar backend con PM2
+pm2 start ts-node --name dobacksoft-backend -- --transpile-only src/index.ts
+pm2 save
+
+echo -e "${GREEN}✅ Backend iniciado${NC}"
+sleep 3
+echo ""
+
+# 5. Reiniciar Apache2
+echo "5. Reiniciando Apache2..."
+if systemctl is-active --quiet apache2; then
+    echo "   Apache2 está corriendo. Reiniciando..."
+    systemctl restart apache2
+else
+    echo "   Apache2 no está corriendo. Iniciando..."
+    systemctl start apache2
+fi
+
+sleep 2
+if systemctl is-active --quiet apache2; then
+    echo -e "${GREEN}✅ Apache2 reiniciado${NC}"
+else
+    echo -e "${RED}❌ Error al reiniciar Apache2${NC}"
+    systemctl status apache2 --no-pager | head -10
+fi
+echo ""
+
+# 6. Verificar frontend
+echo "6. Verificando frontend..."
 if [ -f "/var/www/html/index.html" ]; then
     echo -e "${GREEN}✅ Frontend encontrado en /var/www/html${NC}"
 else
@@ -112,8 +118,8 @@ else
 fi
 echo ""
 
-# 6. Verificar health checks
-echo "6. Verificando servicios..."
+# 7. Verificar health checks
+echo "7. Verificando servicios..."
 sleep 2
 
 # Backend health check
@@ -131,9 +137,9 @@ else
 fi
 echo ""
 
-# 7. Mostrar estado final
+# 8. Mostrar estado final
 echo "========================================"
-echo -e "${GREEN}  SISTEMA INICIADO${NC}"
+echo -e "${GREEN}  SISTEMA REINICIADO${NC}"
 echo "========================================"
 echo ""
 echo "📊 Estado de servicios:"
@@ -151,5 +157,5 @@ echo "   Ver logs backend: pm2 logs dobacksoft-backend"
 echo "   Reiniciar backend: pm2 restart dobacksoft-backend"
 echo "   Estado Apache2: systemctl status apache2"
 echo ""
-echo "Presiona Enter para cerrar..."
-read
+echo "✅ Proceso completado. La ventana se cerrará en 5 segundos..."
+sleep 5
