@@ -1,21 +1,12 @@
 import { PrismaClient } from '@prisma/client';
 import { logger } from '../utils/logger';
 
-// Importaciones dinámicas para evitar errores durante la carga del módulo
-let GeofenceRuleController: any;
-let RealTimeGeofenceController: any;
-let createGeofenceRulesRouter: any;
-let createRealTimeGeofenceRouter: any;
-let GeofenceRuleEngine: any;
-let RealTimeGeofenceService: any;
-let WebSocketGeofenceService: any;
-
 // Instancias globales de servicios de geocercas
-let geofenceRuleEngine: GeofenceRuleEngine;
-let geofenceRuleController: GeofenceRuleController;
-let realTimeGeofenceController: RealTimeGeofenceController;
-let realTimeGeofenceService: RealTimeGeofenceService;
-let webSocketGeofenceService: WebSocketGeofenceService;
+let geofenceRuleEngine: any;
+let geofenceRuleController: any;
+let realTimeGeofenceController: any;
+let realTimeGeofenceService: any;
+let webSocketGeofenceService: any;
 let geofenceRulesRouter: any;
 let realTimeGeofenceRouter: any;
 
