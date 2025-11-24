@@ -46,12 +46,16 @@ jobs:
     - name: 📥 Checkout código
       uses: actions/checkout@v4
       
-    - name: 🟢 Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '20'
-        # Cache desactivado - package-lock.json está en frontend/
-        # cache: 'npm'
+    - name: 🟢 Instalar Node.js con nvm
+      run: |
+        curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.0/install.sh | bash
+        export NVM_DIR="$HOME/.nvm"
+        [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+        nvm install 20
+        nvm use 20
+        echo "$HOME/.nvm/versions/node/$(node --version)/bin" >> $GITHUB_PATH
+        node --version
+        npm --version
         
     - name: 📦 Instalar dependencias Frontend
       working-directory: ./frontend
