@@ -1,12 +1,14 @@
 import { PrismaClient } from '@prisma/client';
-import { GeofenceRuleController } from '../controllers/geofenceRuleController';
-import { RealTimeGeofenceController } from '../controllers/realTimeGeofenceController';
-import { createGeofenceRulesRouter } from '../routes/geofenceRules';
-import { createRealTimeGeofenceRouter } from '../routes/realTimeGeofence';
-import { GeofenceRuleEngine } from '../services/GeofenceRuleEngine';
-import { RealTimeGeofenceService } from '../services/RealTimeGeofenceService';
-import { WebSocketGeofenceService } from '../services/WebSocketGeofenceService';
 import { logger } from '../utils/logger';
+
+// Importaciones dinámicas para evitar errores durante la carga del módulo
+let GeofenceRuleController: any;
+let RealTimeGeofenceController: any;
+let createGeofenceRulesRouter: any;
+let createRealTimeGeofenceRouter: any;
+let GeofenceRuleEngine: any;
+let RealTimeGeofenceService: any;
+let WebSocketGeofenceService: any;
 
 // Instancias globales de servicios de geocercas
 let geofenceRuleEngine: GeofenceRuleEngine;
@@ -17,12 +19,39 @@ let webSocketGeofenceService: WebSocketGeofenceService;
 let geofenceRulesRouter: any;
 let realTimeGeofenceRouter: any;
 
-export const initializeGeofenceServices = (prisma: PrismaClient) => {
+export const initializeGeofenceServices = async (prisma: PrismaClient) => {
     try {
         console.log('========================================');
         console.log('INICIANDO initializeGeofenceServices');
         console.log('========================================');
         logger.info('Inicializando servicios de geocercas...');
+
+        // Cargar módulos dinámicamente para evitar errores durante la importación
+        console.log('Cargando módulos dinámicamente...');
+        logger.info('   Cargando módulos dinámicamente...');
+        
+        const [
+            GeofenceRuleControllerModule,
+            RealTimeGeofenceControllerModule,
+            geofenceRulesModule,
+            realTimeGeofenceModule,
+            RealTimeGeofenceServiceModule
+        ] = await Promise.all([
+            import('../controllers/geofenceRuleController'),
+            import('../controllers/realTimeGeofenceController'),
+            import('../routes/geofenceRules'),
+            import('../routes/realTimeGeofence'),
+            import('../services/RealTimeGeofenceService')
+        ]);
+
+        GeofenceRuleController = GeofenceRuleControllerModule.GeofenceRuleController;
+        RealTimeGeofenceController = RealTimeGeofenceControllerModule.RealTimeGeofenceController;
+        createGeofenceRulesRouter = geofenceRulesModule.createGeofenceRulesRouter;
+        createRealTimeGeofenceRouter = realTimeGeofenceModule.createRealTimeGeofenceRouter;
+        RealTimeGeofenceService = RealTimeGeofenceServiceModule.RealTimeGeofenceService;
+
+        console.log('✅ Módulos cargados');
+        logger.info('   ✅ Módulos cargados');
 
         // 1. Inicializar servicio base de geocercas
         console.log('Paso 1: Creando RealTimeGeofenceService...');
