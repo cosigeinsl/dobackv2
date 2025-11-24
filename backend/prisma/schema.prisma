@@ -497,6 +497,35 @@ model MissingFileAlert {
   @@index([vehicleId, date])
 }
 
+model IngestionJob {
+  id              String              @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId  String
+  vehicleId       String?
+  filePath        String
+  fileName        String
+  fileType        ProcessingFileType
+  fileHash        String
+  status          IngestionJobStatus @default(PENDING)
+  priority        Int                 @default(0)
+  sessionIds      String[]            @default([])
+  errorMessage    String?
+  errorDetails    Json?
+  detectedAt      DateTime            @default(now())
+  startedAt       DateTime?
+  completedAt     DateTime?
+  processedBy     String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime  @updatedAt
+  Organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Vehicle         Vehicle?            @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+
+  @@unique([fileHash, organizationId])
+  @@index([status, priority])
+  @@index([organizationId, detectedAt])
+  @@index([vehicleId])
+  @@index([status])
+}
+
 model Notification {
   id         String              @id @default(dbgenerated("gen_random_uuid()"))
   userId     String
@@ -554,6 +583,7 @@ model Organization {
   GeofenceRule          GeofenceRule[]
   GeofenceVehicleState  GeofenceVehicleState[]
   GestorDeEvento        GestorDeEvento[]
+  IngestionJob          IngestionJob[]
   MissingFileAlert      MissingFileAlert[]
   OrganizationConfig    OrganizationConfig?
   Park                  Park[]
@@ -988,6 +1018,7 @@ model Vehicle {
   GeofenceEvent         GeofenceEvent[]
   GeofenceVehicleState  GeofenceVehicleState[]
   GestorDeEventoVehicle GestorDeEventoVehicle[]
+  IngestionJob          IngestionJob[]
   InformeGenerado       InformeGenerado[]
   MaintenanceRecord     MaintenanceRecord[]
   MissingFileAlert      MissingFileAlert[]
@@ -1478,4 +1509,12 @@ enum VehicleType {
   ESCALA
   BRP
   FORESTAL
+  FIRE_TRUCK
+}
+
+enum IngestionJobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
 }

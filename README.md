@@ -102,6 +102,15 @@ Registro histórico:
 - Estados previos del sistema
 - Consolidados históricos
 
+### **📁 INFRAESTRUCTURA/**
+Configuración de servidores y despliegue:
+- **🚀 [Guía de Despliegue: Windows → Ubuntu VPS](./docs/INFRAESTRUCTURA/DESPLIEGUE_WINDOWS_A_UBUNTU_VPS.md)** ⭐
+  - GitHub Actions (CI/CD automático)
+  - SSH/SCP Manual
+  - Git Pull directo
+  - Docker Compose
+  - Scripts de despliegue listos para usar
+
 ---
 
 ## 🎯 MÓDULOS PRINCIPALES

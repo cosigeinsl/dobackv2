@@ -187,6 +187,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const hasRole = (role: UserRole): boolean => authService.hasRole(role);
   const isAdmin = (): boolean => hasRole('ADMIN');
 
+  const switchRole = async (newRole: string) => {
+    try {
+      setState((prev) => ({ ...prev, isLoading: true }));
+      logger.info('Cambiando rol temporalmente', { newRole });
+
+      const response = await authService.switchRole(newRole);
+      const updatedUser = authService.getCurrentUser();
+
+      setState((prev) => ({
+        ...prev,
+        user: updatedUser,
+        isLoading: false,
+      }));
+
+      logger.info('Rol cambiado exitosamente', { newRole });
+      return response;
+    } catch (error) {
+      logger.error('Error cambiando rol', error);
+      setState((prev) => ({
+        ...prev,
+        isLoading: false,
+        error: error instanceof Error ? error.message : 'Error cambiando rol',
+      }));
+      throw error;
+    }
+  };
+
   const value: AuthContextType = {
     ...state,
     login,
@@ -195,6 +222,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     refreshToken,
     hasRole,
     isAdmin,
+    switchRole,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

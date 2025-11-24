@@ -86,8 +86,8 @@ const createCustomIcon = (color: string, iconType: 'route' | 'alert' | 'start' |
     const iconMap = {
         route: '📍',
         alert: '⚠️',
-        start: '🟢',
-        end: '🔴'
+        start: '⚪', // Cambiado de 🟢 a ⚪ para gris claro
+        end: '⚫' // Cambiado de 🔴 a ⚫ para gris oscuro
     };
 
     return L.divIcon({
@@ -122,6 +122,7 @@ interface RoutePoint {
     lng: number;
     speed: number;
     timestamp: Date | string;
+    sessionId?: string;
 }
 
 interface EventPoint {
@@ -589,106 +590,64 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                 
                 document.addEventListener('fullscreenchange', handleFullscreenChange);
 
-                // Marcar inicio y fin de CADA sesión (puntos verdaderos)
+                // Agrupar puntos por sesión ANTES de dibujar (para usar los mismos datos)
+                const sessionPointsMap = new Map<string, RoutePoint[]>();
                 if (route.length > 0) {
-                    // Agrupar puntos por sesión
-                    const sessionPointsMap = new Map<string, RoutePoint[]>();
                     route.forEach(point => {
-                        const sessionId = point.sessionId || route[0].sessionId || 'default';
+                        const sessionId = (point as any).sessionId || (route[0] as any).sessionId || 'default';
                         if (!sessionPointsMap.has(sessionId)) {
                             sessionPointsMap.set(sessionId, []);
                         }
                         sessionPointsMap.get(sessionId)?.push(point);
                     });
 
-                    // Marcar inicio y fin de cada sesión
-                    let sessionIndex = 0;
+                    // Ordenar puntos de cada sesión por timestamp para asegurar orden correcto
                     sessionPointsMap.forEach((points, sessionId) => {
-                        if (!points || points.length === 0) {
-                            return;
-                        }
-
-                        sessionIndex++;
-                        const firstPoint = points[0];
-                        const lastPoint = points[points.length - 1];
-                        const isSamePoint = firstPoint.lat === lastPoint.lat && firstPoint.lng === lastPoint.lng;
-
-                        // Marcar inicio de la sesión
-                        if (firstPoint && firstPoint.lat && firstPoint.lng && mapRef.current) {
-                            const startTime = toDate(firstPoint.timestamp);
-                            const formattedStartTime = startTime 
-                                ? startTime.toLocaleTimeString('es-ES', {
-                                    hour: '2-digit',
-                                    minute: '2-digit'
-                                })
-                                : '--';
-                            
-                            const startIcon = createCustomIcon('#16a34a', 'start', sessionIndex.toString());
-                            L.marker([firstPoint.lat, firstPoint.lng], { icon: startIcon })
-                                .addTo(mapRef.current)
-                                .bindPopup(`
-                                    <div>
-                                        <h4>🟢 Inicio Sesión ${sessionIndex}</h4>
-                                        <p><strong>Vehículo:</strong> ${vehicleName || 'N/A'}</p>
-                                        <p><strong>Hora:</strong> ${formattedStartTime}</p>
-                                    </div>
-                                `);
-                        }
-
-                        // Marcar fin de la sesión (solo si es diferente del inicio)
-                        if (lastPoint && lastPoint.lat && lastPoint.lng && mapRef.current && !isSamePoint) {
-                            const endTime = toDate(lastPoint.timestamp);
-                            const formattedEndTime = endTime 
-                                ? endTime.toLocaleTimeString('es-ES', {
-                                    hour: '2-digit',
-                                    minute: '2-digit'
-                                })
-                                : '--';
-                            
-                            const endIcon = createCustomIcon('#dc2626', 'end', sessionIndex.toString());
-                            L.marker([lastPoint.lat, lastPoint.lng], { icon: endIcon })
-                                .addTo(mapRef.current)
-                                .bindPopup(`
-                                    <div>
-                                        <h4>🔴 Fin Sesión ${sessionIndex}</h4>
-                                        <p><strong>Vehículo:</strong> ${vehicleName || 'N/A'}</p>
-                                        <p><strong>Hora:</strong> ${formattedEndTime}</p>
-                                    </div>
-                                `);
-                        }
-                    });
-
-                    logger.info('RouteMapComponent: Marcadores de inicio/fin por sesión añadidos', {
-                        sessionCount: sessionPointsMap.size
+                        points.sort((a, b) => {
+                            const timeA = getTimestamp(a);
+                            const timeB = getTimestamp(b);
+                            if (timeA === null && timeB === null) return 0;
+                            if (timeA === null) return 1;
+                            if (timeB === null) return -1;
+                            return timeA - timeB;
+                        });
                     });
                 }
 
-                // Agregar línea de ruta coloreada por sesión
-                if (route.length > 1) {
+                // Agregar línea de ruta coloreada por sesión y marcadores de inicio/fin
+                if (route.length > 1 && sessionPointsMap.size > 0) {
+                    // Paleta de colores mejorada para asegurar que cada recorrido sea único
                     const palette = [
-                        '#1976d2', '#ef4444', '#16a34a', '#f97316',
-                        '#8b5cf6', '#06b6d4', '#d97706', '#0ea5e9',
-                        '#dc2626', '#059669', '#7c3aed', '#f43f5e'
+                        '#1976d2', // Azul
+                        '#ef4444', // Rojo
+                        '#16a34a', // Verde
+                        '#f97316', // Naranja
+                        '#8b5cf6', // Púrpura
+                        '#06b6d4', // Cian
+                        '#d97706', // Ámbar
+                        '#0ea5e9', // Azul claro
+                        '#dc2626', // Rojo oscuro
+                        '#059669', // Verde esmeralda
+                        '#7c3aed', // Violeta
+                        '#f43f5e', // Rosa
+                        '#10b981', // Verde esmeralda claro
+                        '#3b82f6', // Azul
+                        '#f59e0b', // Ámbar
+                        '#ec4899'  // Rosa
                     ];
                     const sessionPolylines: L.Polyline[] = [];
-                    const sessionPointsMap = new Map<string, RoutePoint[]>();
-
-                    route.forEach(point => {
-                        const sessionId = point.sessionId || route[0].sessionId || 'default';
-                        if (!sessionPointsMap.has(sessionId)) {
-                            sessionPointsMap.set(sessionId, []);
-                        }
-                        sessionPointsMap.get(sessionId)?.push(point);
-                    });
 
                     let colorIndex = 0;
+                    let sessionIndex = 0;
                     sessionPointsMap.forEach((points, sessionId) => {
                         if (!points || points.length < 2) {
                             return;
                         }
 
+                        // Asignar color único a cada recorrido
                         const color = palette[colorIndex % palette.length];
                         colorIndex++;
+                        sessionIndex++;
 
                         // Obtener hora de inicio y final del recorrido
                         const firstPoint = points[0];
@@ -708,6 +667,7 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                             ? `${formatTime(startTime)} - ${formatTime(endTime)}`
                             : `Recorrido ${sessionId.substring(0, 8)}...`;
 
+                        // Dibujar polyline del recorrido
                         const coordinates = points.map(p => [p.lat, p.lng] as [number, number]);
                         const polyline = L.polyline(coordinates, {
                             color,
@@ -725,9 +685,56 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                         });
 
                         sessionPolylines.push(polyline);
+
+                        // Marcar inicio de la sesión (gris claro)
+                        if (firstPoint && firstPoint.lat && firstPoint.lng && mapRef.current) {
+                            const formattedStartTime = startTime 
+                                ? startTime.toLocaleTimeString('es-ES', {
+                                    hour: '2-digit',
+                                    minute: '2-digit'
+                                })
+                                : '--';
+                            
+                            // Gris claro para inicio
+                            const startIcon = createCustomIcon('#d3d3d3', 'start', sessionIndex.toString());
+                            L.marker([firstPoint.lat, firstPoint.lng], { icon: startIcon })
+                                .addTo(mapRef.current)
+                                .bindPopup(`
+                                    <div>
+                                        <h4>⚪ Inicio Recorrido ${sessionIndex}</h4>
+                                        <p><strong>Vehículo:</strong> ${vehicleName || 'N/A'}</p>
+                                        <p><strong>Hora:</strong> ${formattedStartTime}</p>
+                                        <p><strong>Color:</strong> <span style="color: ${color};">●</span> ${color}</p>
+                                    </div>
+                                `);
+                        }
+
+                        // Marcar fin de la sesión (gris oscuro) - solo si es diferente del inicio
+                        const isSamePoint = firstPoint.lat === lastPoint.lat && firstPoint.lng === lastPoint.lng;
+                        if (lastPoint && lastPoint.lat && lastPoint.lng && mapRef.current && !isSamePoint) {
+                            const formattedEndTime = endTime 
+                                ? endTime.toLocaleTimeString('es-ES', {
+                                    hour: '2-digit',
+                                    minute: '2-digit'
+                                })
+                                : '--';
+                            
+                            // Gris oscuro para fin
+                            const endIcon = createCustomIcon('#696969', 'end', sessionIndex.toString());
+                            L.marker([lastPoint.lat, lastPoint.lng], { icon: endIcon })
+                                .addTo(mapRef.current)
+                                .bindPopup(`
+                                    <div>
+                                        <h4>⚫ Fin Recorrido ${sessionIndex}</h4>
+                                        <p><strong>Vehículo:</strong> ${vehicleName || 'N/A'}</p>
+                                        <p><strong>Hora:</strong> ${formattedEndTime}</p>
+                                        <p><strong>Color:</strong> <span style="color: ${color};">●</span> ${color}</p>
+                                    </div>
+                                `);
+                        }
                     });
 
-                    logger.info('RouteMapComponent: Rutas por sesión añadidas', {
+                    logger.info('RouteMapComponent: Rutas por sesión añadidas con marcadores', {
                         sessionCount: sessionPointsMap.size,
                         totalPoints: route.length
                     });

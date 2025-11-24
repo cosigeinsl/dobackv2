@@ -496,6 +496,14 @@ export class UnifiedFileProcessorV2 {
 
                 this.actualizarEstadoVehiculo(vehicleId, sessionConContinuidad.endTime, continuity.seconds, result.gps.lastPoint);
 
+                // ✅ POST-PROCESAMIENTO AUTOMÁTICO: Generar eventos de estabilidad y segmentos
+                try {
+                    await this.ejecutarPostProcesamiento(result.sessionId);
+                } catch (postError: any) {
+                    logger.warn(`⚠️ Error en post-procesamiento para sesión ${result.sessionId}:`, postError?.message);
+                    // No fallar la subida completa por un error en post-procesamiento
+                }
+
             } catch (error: any) {
                 logger.error(`Error guardando sesión ${session.sessionNumber}`, error);
             }
@@ -1218,10 +1226,11 @@ export class UnifiedFileProcessorV2 {
 
             // 2. ✅ SEGMENTOS DE CLAVES OPERACIONALES
             try {
-                // Importación dinámica para evitar dependencias circulares
-                const keyCalculatorModule = await import('../keyCalculatorBackup') as any;
-                const numSegmentos = await keyCalculatorModule.calcularYGuardarSegmentos(sessionId);
-                logger.info(`✅ ${numSegmentos} segmentos de claves generados para sesión ${sessionId}`);
+                // ✅ CORRECCIÓN: Usar OperationalKeyCalculator (con lógica corregida)
+                // NO keyCalculatorBackup (obsoleto)
+                const { generateOperationalSegments } = await import('../OperationalKeyCalculator');
+                const segmentos = await generateOperationalSegments(sessionId);
+                logger.info(`✅ ${segmentos.length} segmentos de claves generados para sesión ${sessionId}`);
             } catch (error: any) {
                 logger.warn(`⚠️ Error calculando segmentos de claves para sesión ${sessionId}:`, error?.message);
             }

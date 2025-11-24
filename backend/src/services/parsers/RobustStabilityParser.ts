@@ -243,8 +243,9 @@ export function parseEstabilidadRobust(buffer: Buffer, fechaSesion?: Date): Stab
         }
     }
 
+    // ✅ Asegurar que el porcentaje nunca supere 100%
     const porcentajeValido = contadores.total > 0
-        ? (contadores.validas / contadores.total) * 100
+        ? Math.min(100, Math.max(0, (contadores.validas / contadores.total) * 100))
         : 0;
 
     logger.info('ESTABILIDAD parseada', {

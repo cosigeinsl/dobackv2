@@ -303,6 +303,39 @@ class AuthService {
   getInitializationStatus(): boolean {
     return this.isInitialized;
   }
+
+  async switchRole(newRole: string): Promise<{ success: boolean; message: string; data?: any }> {
+    try {
+      logger.info('Solicitando cambio de rol temporal', { newRole });
+
+      const response = await post<{ success: boolean; message: string; data?: any }>('/api/auth/switch-role', {
+        role: newRole
+      });
+
+      if (response.success) {
+        // Actualizar el usuario almacenado en localStorage con el nuevo rol
+        const currentUser = this.getCurrentUser();
+        if (currentUser) {
+          const updatedUser = {
+            ...currentUser,
+            role: newRole,
+            tempRole: true,
+            originalRole: response.data?.originalRole || currentUser.role
+          };
+
+          this.setUser(updatedUser);
+          logger.info('Rol actualizado en localStorage', { newRole, tempRole: true });
+        }
+
+        return response;
+      } else {
+        throw new Error(response.message || 'Error al cambiar el rol');
+      }
+    } catch (error) {
+      logger.error('Error cambiando rol temporalmente', error);
+      throw error instanceof Error ? error : new Error('Error al cambiar el rol');
+    }
+  }
 }
 
 export const authService = new AuthService();

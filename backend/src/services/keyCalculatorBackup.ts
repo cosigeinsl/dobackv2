@@ -4,6 +4,7 @@
  */
 
 import { Prisma } from '@prisma/client';
+import { prisma } from '../config/prisma';
 import { createLogger } from '../utils/logger';
 import { radarIntegration } from './radarIntegration';
 
@@ -278,11 +279,11 @@ async function calcularTiemposEnTiempoReal(
         where: { id: { in: sessionIds } },
         include: {
             // cambio aquí: usar TODOS los GPS válidos, sin filtrar por fix/satélites
-            gpsMeasurements: {
+            GpsMeasurement: {
                 orderBy: { timestamp: 'asc' },
                 ...(dateFrom && dateTo ? { where: { timestamp: { gte: dateFrom, lte: dateTo } } } : {})
             },
-            rotativoMeasurements: {
+            RotativoMeasurement: {
                 orderBy: { timestamp: 'asc' },
                 ...(dateFrom && dateTo ? { where: { timestamp: { gte: dateFrom, lte: dateTo } } } : {})
             }
@@ -308,8 +309,8 @@ async function calcularTiemposEnTiempoReal(
 
     // Procesar cada sesión
     for (const session of sessions) {
-        const gps = session.gpsMeasurements;
-        const rotativo = session.rotativoMeasurements;
+        const gps = session.GpsMeasurement;
+        const rotativo = session.RotativoMeasurement;
 
         if (gps.length === 0) continue;
 
@@ -583,12 +584,12 @@ export async function calcularYGuardarSegmentos(sessionId: string): Promise<numb
         const session = await prisma.session.findUnique({
             where: { id: sessionId },
             include: {
-                gpsMeasurements: { orderBy: { timestamp: 'asc' } },
-                rotativoMeasurements: { orderBy: { timestamp: 'asc' } }
+                GpsMeasurement: { orderBy: { timestamp: 'asc' } },
+                RotativoMeasurement: { orderBy: { timestamp: 'asc' } }
             }
         });
 
-        if (!session || session.gpsMeasurements.length === 0) {
+        if (!session || session.GpsMeasurement.length === 0) {
             logger.warn(`⚠️ Sesión ${sessionId} sin datos GPS`);
             return 0;
         }
@@ -612,12 +613,12 @@ export async function calcularYGuardarSegmentos(sessionId: string): Promise<numb
 
         // Crear mapa de rotativo
         const rotativoMap = new Map<number, string>();
-        session.rotativoMeasurements.forEach(r => {
+        session.RotativoMeasurement.forEach(r => {
             rotativoMap.set(r.timestamp.getTime(), r.state);
         });
 
-        for (let i = 0; i < session.gpsMeasurements.length; i++) {
-            const gps = session.gpsMeasurements[i];
+        for (let i = 0; i < session.GpsMeasurement.length; i++) {
+            const gps = session.GpsMeasurement[i];
             const rotativoState = rotativoMap.get(gps.timestamp.getTime()) || '0';
             rotativoOn = rotativoState === '1';
 
@@ -689,7 +690,7 @@ export async function calcularYGuardarSegmentos(sessionId: string): Promise<numb
 
         // Cerrar último segmento
         if (estadoActual !== null && inicioSegmento !== null) {
-            const ultimoGPS = session.gpsMeasurements[session.gpsMeasurements.length - 1];
+            const ultimoGPS = session.GpsMeasurement[session.GpsMeasurement.length - 1];
             const duracion = Math.floor((ultimoGPS.timestamp.getTime() - inicioSegmento.getTime()) / 1000);
             if (duracion > 0) {
                 segmentos.push({

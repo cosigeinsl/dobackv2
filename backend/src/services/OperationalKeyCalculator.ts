@@ -18,6 +18,8 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { haversineDistance } from './parsers/gpsUtils';
 
+type OperationalKey = 0 | 1 | 2 | 3 | 5;
+
 const KEY_TYPE_NAMES: Record<number, string> = {
     0: 'TALLER',
     1: 'PARQUE',
@@ -96,7 +98,7 @@ const EMERGENCY_SPEED_THRESHOLD_KMH = 1;
 const INCENDIO_STOP_THRESHOLD_SECONDS = 180;
 const REGRESO_METERS_THRESHOLD = 20;
 const MISSION_GAP_MAX_SECONDS = 4 * 3600; // 4 horas
-const ROTATIVO_STATE_HOLD_MS_ON = 5 * 60 * 1000;
+const ROTATIVO_STATE_HOLD_MS_ON = 15 * 60 * 1000; // ✅ CORRECCIÓN: 15 min (antes: 5 min)
 const ROTATIVO_STATE_HOLD_MS_OFF = 12 * 60 * 60 * 1000;
 const MOVEMENT_DISTANCE_THRESHOLD_METERS = 50;
 const MAX_SEGMENT_GAP_SECONDS = 600;
@@ -179,23 +181,37 @@ function determineOperationalKeyFromContext(params: {
     movement: MovementState;
     rotativoState: number | null;
 }): OperationalKey | null {
+    // ✅ CORRECCIÓN 1: Verificar rotativo ON ANTES de parque
+    // Si el rotativo está encendido, es emergencia o incendio (clave 2 o 3)
+    // PRIORIDAD: Rotativo ON > Otras ubicaciones
+    if (params.rotativoState === 1 || params.rotativoState === 2) {
+        return params.movement === 'moving' ? 2 : 3;
+    }
+
+    // Taller tiene prioridad si está parado sin rotativo
     if (params.enTaller && params.movement === 'stationary' && params.rotativoState !== 1) {
         return 0;
     }
 
+    // Parque si está dentro y rotativo OFF o null
     if (params.enParque) {
         return 1;
     }
 
+    // ✅ CORRECCIÓN 2: Si rotativo es null, asumir clave 5
+    // (fuera de parque sin información de rotativo)
+    // Esto ocurre cuando no hay medición de rotativo reciente
     if (params.rotativoState === null) {
-        return null;
+        return 5;  // Regreso o fuera de parque sin rotativo
     }
 
-    if (params.rotativoState > 0) {
-        return params.movement === 'moving' ? 2 : 3;
+    // Si rotativo está OFF (state = 0), es clave 5
+    if (params.rotativoState === 0) {
+        return 5;
     }
 
-    return 5;
+    // Fallback (no debería llegar aquí)
+    return null;
 }
 
 function buildSegmentsFromSamples(sessionId: string, points: ClassifiedPoint[]): OperationalSegment[] {

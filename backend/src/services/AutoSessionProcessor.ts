@@ -299,9 +299,10 @@ export class AutoSessionProcessor extends EventEmitter {
         for (const fileInfo of group.files.GPS) {
             try {
                 const buffer = fs.readFileSync(fileInfo.filePath);
-                const data = parseGPSFile(buffer, descartes);
+                const result = parseGPSFile(buffer, descartes);
+                const data = result.sessions.flatMap(s => s.data);
                 gpsData.push(...data);
-                logger.info(`📍 Procesados ${data.length} puntos GPS de ${fileInfo.fileName}`);
+                logger.info(`📍 Procesados ${data.length} puntos GPS de ${fileInfo.fileName} (${result.metadata.totalSessions} sesiones)`);
             } catch (error) {
                 logger.error(`❌ Error procesando GPS ${fileInfo.fileName}:`, error);
             }
@@ -312,9 +313,10 @@ export class AutoSessionProcessor extends EventEmitter {
         for (const fileInfo of group.files.ESTABILIDAD) {
             try {
                 const buffer = fs.readFileSync(fileInfo.filePath);
-                const data = parseStabilityFile(buffer, descartes);
+                const result = parseStabilityFile(buffer, descartes);
+                const data = result.sessions.flatMap(s => s.data);
                 stabilityData.push(...data);
-                logger.info(`⚖️ Procesados ${data.length} puntos de estabilidad de ${fileInfo.fileName}`);
+                logger.info(`⚖️ Procesados ${data.length} puntos de estabilidad de ${fileInfo.fileName} (${result.metadata.totalSessions} sesiones)`);
             } catch (error) {
                 logger.error(`❌ Error procesando estabilidad ${fileInfo.fileName}:`, error);
             }
@@ -325,9 +327,10 @@ export class AutoSessionProcessor extends EventEmitter {
         for (const fileInfo of group.files.CAN) {
             try {
                 const buffer = fs.readFileSync(fileInfo.filePath);
-                const data = parseCANFile(buffer, descartes);
+                const result = parseCANFile(buffer, descartes);
+                const data = result.sessions.flatMap(s => s.data);
                 canData.push(...data);
-                logger.info(`🚗 Procesados ${data.length} frames CAN de ${fileInfo.fileName}`);
+                logger.info(`🚗 Procesados ${data.length} frames CAN de ${fileInfo.fileName} (${result.metadata.totalSessions} sesiones)`);
             } catch (error) {
                 logger.error(`❌ Error procesando CAN ${fileInfo.fileName}:`, error);
             }
@@ -338,9 +341,10 @@ export class AutoSessionProcessor extends EventEmitter {
         for (const fileInfo of group.files.ROTATIVO) {
             try {
                 const buffer = fs.readFileSync(fileInfo.filePath);
-                const data = parseRotativoFile(buffer, descartes);
+                const result = parseRotativoFile(buffer, descartes);
+                const data = result.sessions.flatMap(s => s.data);
                 rotativoData.push(...data);
-                logger.info(`🔄 Procesados ${data.length} puntos rotativo de ${fileInfo.fileName}`);
+                logger.info(`🔄 Procesados ${data.length} puntos rotativo de ${fileInfo.fileName} (${result.metadata.totalSessions} sesiones)`);
             } catch (error) {
                 logger.error(`❌ Error procesando rotativo ${fileInfo.fileName}:`, error);
             }

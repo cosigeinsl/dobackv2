@@ -33,7 +33,7 @@ import BlackSpotsTab from '../stability/BlackSpotsTab';
 import { Button } from '../ui/Button';
 import { KPIDocumentationTab } from './KPIDocumentationTab';
 
-// Componente de tarjeta KPI (estilo original)
+// Componente de tarjeta KPI (estilo original con descripción mejorada)
 const KPICard: React.FC<{
     title: string;
     value: string | number;
@@ -47,6 +47,7 @@ const KPICard: React.FC<{
     <div
         className={`bg-white p-3 rounded-lg border border-slate-200 hover:shadow-lg transition-all duration-200 ${onClick ? 'cursor-pointer' : ''}`}
         onClick={onClick}
+        title={description || subtitle} // Tooltip con descripción completa
     >
         <div className="flex items-center justify-between mb-2">
             <div className={`p-2 rounded-lg ${colorClass.includes('red') ? 'bg-red-50 text-red-600' :
@@ -65,9 +66,86 @@ const KPICard: React.FC<{
         </div>
         <h3 className="text-xs font-semibold text-slate-700">{title}</h3>
         {subtitle && <p className="text-xs text-slate-500 mt-1">{subtitle}</p>}
-        {description && <p className="text-xs text-slate-500 mt-1">{description}</p>}
+        {description && <p className="text-xs text-slate-400 mt-1 italic">{description}</p>}
     </div>
 );
+
+/**
+ * Genera comentario automático para análisis de KPIs del Panel de Control
+ */
+function generateKPIAnalysisComment(
+    drivingHours: number,
+    totalKm: number,
+    avgSpeed: number,
+    rotativoPercentage: number,
+    totalIncidents: number,
+    criticalIncidents: number
+): string {
+    const sections: string[] = [];
+
+    sections.push(
+        `**Análisis del Panel de Control**: La flota ha registrado **${(drivingHours / 3600).toFixed(1)} horas** de conducción ` +
+        `con **${totalKm.toFixed(1)} km** recorridos. ` +
+        `La velocidad promedio fue de **${avgSpeed.toFixed(1)} km/h**. ` +
+        `El **${rotativoPercentage.toFixed(1)}%** del tiempo operativo fue en emergencias con rotativo activo.\n\n`
+    );
+
+    sections.push(
+        `**Eventos de Estabilidad**: Se detectaron **${totalIncidents} evento(s)** de inestabilidad, ` +
+        `de los cuales **${criticalIncidents} fueron clasificados como graves** y requieren seguimiento inmediato.\n\n`
+    );
+
+    if (rotativoPercentage > 40) {
+        sections.push(
+            `**Interpretación**: El alto porcentaje de tiempo con rotativo activo (${rotativoPercentage.toFixed(1)}%) indica ` +
+            `una operación intensiva en emergencias. Esto es esperado en servicios de bomberos y requiere ` +
+            `monitoreo continuo de la seguridad operacional.\n\n`
+        );
+    } else if (rotativoPercentage > 20) {
+        sections.push(
+            `**Interpretación**: El porcentaje de tiempo con rotativo activo (${rotativoPercentage.toFixed(1)}%) indica ` +
+            `una operación balanceada entre emergencias y servicios regulares. La flota muestra un uso adecuado ` +
+            `de la señalización de emergencia.\n\n`
+        );
+    } else {
+        sections.push(
+            `**Interpretación**: El bajo porcentaje de tiempo con rotativo activo (${rotativoPercentage.toFixed(1)}%) indica ` +
+            `que la mayoría de la operación se realiza en servicios regulares. Esto puede indicar una flota ` +
+            `bien gestionada con buena planificación de recursos.\n\n`
+        );
+    }
+
+    if (criticalIncidents > 10) {
+        sections.push(
+            `**Atención**: El número de eventos críticos (${criticalIncidents}) es elevado. Se recomienda ` +
+            `revisar las condiciones de los vehículos, formación de conductores y rutas utilizadas.\n\n`
+        );
+    } else if (criticalIncidents > 0) {
+        sections.push(
+            `**Atención**: Se registraron ${criticalIncidents} evento(s) crítico(s). Se recomienda ` +
+            `revisar cada caso individualmente para identificar causas y medidas preventivas.\n\n`
+        );
+    }
+
+    if (avgSpeed > 80) {
+        sections.push(
+            `**Velocidad**: La velocidad promedio (${avgSpeed.toFixed(1)} km/h) es elevada. Esto puede ser ` +
+            `normal en emergencias, pero se recomienda verificar que se respeten los límites de velocidad ` +
+            `establecidos según normativa.\n\n`
+        );
+    }
+
+    sections.push(
+        `**Recomendaciones**:\n` +
+        `- Mantener monitoreo continuo de eventos de estabilidad críticos\n` +
+        `- Revisar patrones de conducción en zonas con alta concentración de incidentes\n` +
+        `- Optimizar rutas para mejorar eficiencia operacional\n` +
+        `- Formar a conductores sobre técnicas de conducción segura en emergencias\n` +
+        `- Revisar mantenimiento preventivo de vehículos para reducir eventos de inestabilidad\n`
+    );
+
+    return sections.join('');
+}
 
 // Componente principal del dashboard TV Wall
 export const NewExecutiveKPIDashboard: React.FC = () => {
@@ -617,6 +695,18 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                 title: 'Analisis de Disponibilidad',
                                 type: 'text',
                                 content: `La flota ha registrado ${activity?.driving_hours_formatted || '00:00'} horas de conduccion con ${activity?.km_total || 0} km recorridos. El ${activity?.rotativo_on_percentage || 0}% del tiempo operativo fue en emergencias con rotativo activo. Se detectaron ${stability?.total_incidents || 0} eventos de inestabilidad, de los cuales ${stability?.critical || 0} fueron clasificados como graves y requieren seguimiento.`
+                            },
+                            {
+                                title: 'Comentarios y Recomendaciones',
+                                type: 'text',
+                                content: generateKPIAnalysisComment(
+                                    activity?.driving_hours || 0,
+                                    activity?.km_total || 0,
+                                    avgSpeed,
+                                    activity?.rotativo_on_percentage || 0,
+                                    stability?.total_incidents || 0,
+                                    stability?.critical || 0
+                                )
                             }
                         ],
                         filters: {
@@ -852,8 +942,8 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
             : 0;
 
         return (
-            <div className="h-full w-full bg-white p-2 overflow-hidden" id="estados-tiempos-content">
-                <div className="grid grid-cols-3 gap-3 h-full" id="estados-tiempos-kpis">
+            <div className="h-full w-full bg-white p-2 overflow-auto" id="estados-tiempos-content">
+                <div className="grid grid-cols-3 gap-3 min-h-full" id="estados-tiempos-kpis">
                     {/* COLUMNA 1: MÉTRICAS GENERALES */}
                     <div className="bg-slate-50/50 rounded-lg p-3 border-l-4 border-blue-500 shadow-sm">
                         <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2 flex items-center gap-1">
@@ -863,10 +953,11 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                         <div className="grid grid-cols-1 gap-2">
                             <KPICard
                                 title="Horas de Conducción"
-                                value={activity?.driving_hours_formatted || '00:00:00'}
+                                value={activity?.driving_hours_formatted || '0m'}
                                 icon={<ClockIcon className="h-5 w-5" />}
                                 colorClass="text-blue-600"
                                 subtitle="Tiempo total de conducción"
+                                description="Suma del tiempo en movimiento (claves 2 y 5). Calculado desde segmentos GPS con velocidad > 1 km/h y distancia Haversine válida."
                             />
                             <KPICard
                                 title="Kilómetros Recorridos"
@@ -874,6 +965,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                 icon={<TruckIcon className="h-5 w-5" />}
                                 colorClass="text-green-600"
                                 subtitle="Distancia total recorrida"
+                                description="Distancia total calculada sumando distancias Haversine entre puntos GPS consecutivos. Filtra velocidades > 200 km/h y coordenadas fuera de España."
                             />
                             <KPICard
                                 title="Velocidad Promedio"
@@ -881,13 +973,15 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                 icon={<ChartBarIcon className="h-5 w-5" />}
                                 colorClass="text-blue-600"
                                 subtitle="Velocidad media de la flota"
+                                description="Velocidad promedio calculada como: distancia total / horas de conducción. Incluye paradas y esperas en el cálculo."
                             />
                             <KPICard
-                                title="% Rotativo Activo"
-                                value={`${activity?.rotativo_on_percentage || 0}%`}
+                                title="% Tiempo rotativo encendido"
+                                value={`${(activity?.rotativo_on_percentage || 0).toFixed(1)}%`}
                                 icon={<PowerIcon className="h-5 w-5" />}
                                 colorClass="text-orange-600"
-                                subtitle="Tiempo con rotativo encendido"
+                                subtitle="Porcentaje del tiempo total"
+                                description="Porcentaje de tiempo con rotativo encendido sobre tiempo fuera de parque. Fórmula: (Clave 2 + Clave 3) / (Clave 2 + Clave 3 + Clave 5) × 100. Clave 2 = Emergencia en movimiento, Clave 3 = Emergencia parado, Clave 5 = Fuera de parque sin rotativo."
                             />
                             <KPICard
                                 title="Índice de Estabilidad"
@@ -899,6 +993,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                             "text-red-600"
                                 }
                                 subtitle={`${quality?.calificacion || 'N/A'} ${quality?.estrellas || ''}`}
+                                description="Índice de estabilidad promedio de la flota. Calculado desde eventos de estabilidad (SI). 90%+ = Excelente, 88-90% = Buena, <88% = Regular."
                             />
                         </div>
                     </div>
@@ -911,46 +1006,52 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                         </h3>
                         <div className="grid grid-cols-1 gap-2">
                             <KPICard
-                                title="Clave 0 (Taller)"
+                                title="Clave 0"
                                 value={getStateDuration(0)}
                                 icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                                 colorClass="text-red-600"
-                                subtitle="Mantenimiento"
+                                subtitle="Taller"
+                                description="Tiempo en taller para mantenimiento preventivo o correctivo. Vehículo no disponible para servicio."
                             />
                             <KPICard
-                                title="Clave 1 (Parque)"
+                                title="Clave 1"
                                 value={getStateDuration(1)}
                                 icon={<MapIcon className="h-5 w-5" />}
                                 colorClass="text-slate-600"
-                                subtitle="En base, disponible"
+                                subtitle="Parque"
+                                description="Tiempo en parque (base). Vehículo operativo y disponible para respuesta inmediata. Rotativo apagado."
                             />
                             <KPICard
-                                title="Clave 2 (Emergencia)"
+                                title="Clave 2"
                                 value={getStateDuration(2)}
                                 icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                                 colorClass="text-red-600"
-                                subtitle="Con rotativo activo"
+                                subtitle="Emergencia en movimiento"
+                                description="Tiempo en emergencia con rotativo encendido y vehículo en movimiento. Salida prioritaria con señalización activa."
                             />
                             <KPICard
-                                title="Clave 3 (Siniestro)"
+                                title="Clave 3"
                                 value={getStateDuration(3)}
                                 icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                                 colorClass="text-orange-600"
-                                subtitle="En siniestro (parado >1min)"
+                                subtitle="Emergencia parado"
+                                description="Tiempo en intervención con vehículo parado más de 1 minuto y rotativo encendido. En siniestro o emergencia."
                             />
                             <KPICard
-                                title="Clave 5 (Fuera Parque sin Rotativo)"
+                                title="Clave 5"
                                 value={getStateDuration(5)}
                                 icon={<ClockIcon className="h-5 w-5" />}
                                 colorClass="text-orange-600"
-                                subtitle="Fuera del parque con rotativo apagado"
+                                subtitle="Fuera de parque sin rotativo"
+                                description="Tiempo fuera del parque con rotativo apagado. Incluye servicios regulares, traslados y patrullas sin señalización de emergencia."
                             />
                             <KPICard
                                 title="Tiempo Fuera Parque"
-                                value={states?.time_outside_formatted || '00:00:00'}
+                                value={states?.time_outside_formatted || '0m'}
                                 icon={<TruckIcon className="h-5 w-5" />}
                                 colorClass="text-orange-600"
                                 subtitle="Total en servicio externo"
+                                description="Suma de tiempo fuera del parque: Clave 2 + Clave 3 + Clave 5. Tiempo total en servicio externo (emergencias y servicios regulares)."
                             />
                         </div>
                     </div>
@@ -968,27 +1069,31 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                 icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                                 colorClass="text-slate-600"
                                 subtitle="Total eventos registrados"
+                                description="Total de eventos de inestabilidad detectados. Incluye aceleraciones bruscas, frenazos, giros cerrados y pérdidas de estabilidad."
                             />
                             <KPICard
-                                title="Graves (0-20%)"
+                                title="Graves (SI < 0.20)"
                                 value={stability?.critical || 0}
                                 icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                                 colorClass="text-red-600"
-                                subtitle="Alta severidad"
+                                subtitle="Alta severidad (clic para ver)"
+                                description="Eventos con índice de estabilidad (SI) entre 0% y 20%. Requieren atención inmediata: revisar condiciones del vehículo, formación del conductor y rutas utilizadas."
                             />
                             <KPICard
-                                title="Moderadas (20-35%)"
+                                title="Moderadas (0.20-0.35)"
                                 value={stability?.moderate || 0}
                                 icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                                 colorClass="text-orange-600"
-                                subtitle="Severidad media"
+                                subtitle="Severidad media (clic para ver)"
+                                description="Eventos con índice de estabilidad (SI) entre 20% y 35%. Situaciones de riesgo medio que deben monitorearse para evitar escalada a gravedad."
                             />
                             <KPICard
-                                title="Leves (35-50%)"
+                                title="Leves (0.35-0.50)"
                                 value={stability?.light || 0}
                                 icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                                 colorClass="text-green-600"
-                                subtitle="Baja severidad"
+                                subtitle="Baja severidad (clic para ver)"
+                                description="Eventos con índice de estabilidad (SI) entre 35% y 50%. Situaciones menores que forman parte de la conducción normal en emergencias."
                             />
                         </div>
                     </div>
@@ -1202,11 +1307,30 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                             size="sm"
                             className="flex items-center gap-1 text-xs px-2 py-1 ml-2"
                             onClick={activeTab === 0 || activeTab === 2 || activeTab === 1 ? handleExportEnhancedPDF :
-                                activeTab === 4 ? () => {
-                                    if (selectedSessionData?.session && selectedSessionData?.routeData) {
-                                        exportRouteFunction(selectedSessionData.session, selectedSessionData.routeData);
-                                    } else {
-                                        logger.warn('No hay sesión seleccionada para exportar');
+                                activeTab === 4 ? async () => {
+                                    try {
+                                        if (selectedSessionData?.session && selectedSessionData?.routeData) {
+                                            logger.info('Exportando sesión desde dashboard', {
+                                                sessionId: selectedSessionData.session.id,
+                                                hasRouteData: !!selectedSessionData.routeData,
+                                                routePoints: selectedSessionData.routeData?.route?.length || 0
+                                            });
+                                            await exportRouteFunction(
+                                                selectedSessionData.session, 
+                                                selectedSessionData.routeData,
+                                                'session'
+                                            );
+                                            logger.info('Sesión exportada exitosamente');
+                                        } else {
+                                            logger.warn('No hay sesión seleccionada para exportar', {
+                                                hasSession: !!selectedSessionData?.session,
+                                                hasRouteData: !!selectedSessionData?.routeData
+                                            });
+                                            alert('Por favor, selecciona una sesión o recorrido para exportar. Haz clic en una sesión del día para cargar sus datos.');
+                                        }
+                                    } catch (error) {
+                                        logger.error('Error exportando sesión desde dashboard', { error });
+                                        alert(`Error al exportar: ${error instanceof Error ? error.message : 'Error desconocido'}`);
                                     }
                                 } : handleExportPDF}
                             disabled={isExporting}

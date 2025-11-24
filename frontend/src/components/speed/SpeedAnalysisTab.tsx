@@ -29,6 +29,7 @@ import { apiService } from '../../services/api';
 import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData } from '../../services/enhancedPDFExportService';
 import { SpeedViolation, SpeedViolationRoadType } from '../../types/deviceControl';
 import { logger } from '../../utils/logger';
+import { getVehicleParkCenter } from '../../utils/mapHelpers';
 import LocationDisplay from '../LocationDisplay';
 import SpeedViolationPopup from '../SpeedViolationPopup';
 // ✅ P0 CRÍTICO: Usar componentes compartidos en lugar de duplicados locales
@@ -47,6 +48,25 @@ const ViolationMarker: React.FC<{
     getViolationColor: (type: string) => string;
     getRoadTypeText: (roadType: string) => string;
 }> = React.memo(({ violation, getViolationColor, getRoadTypeText }) => {
+    // ✅ VALIDACIÓN: Solo renderizar si las coordenadas son válidas (dentro de España)
+    const isValidCoordinate = (lat: number, lng: number): boolean => {
+        return lat && lng && 
+               !isNaN(lat) && !isNaN(lng) &&
+               lat >= 36 && lat <= 44 &&
+               lng >= -10 && lng <= 5 &&
+               lat !== 0 && lng !== 0;
+    };
+
+    // Si las coordenadas no son válidas, no renderizar el marcador
+    if (!isValidCoordinate(violation.lat, violation.lng)) {
+        logger.warn('Violación con coordenadas inválidas omitida', { 
+            violationId: violation.id, 
+            lat: violation.lat, 
+            lng: violation.lng 
+        });
+        return null;
+    }
+
     const violationColor = getViolationColor(violation.violationType);
     const pathOptions = useMemo(() => ({
         color: violationColor,
@@ -91,7 +111,87 @@ const ViolationMarker: React.FC<{
 
 ViolationMarker.displayName = 'ViolationMarker';
 
+/**
+ * Genera comentario automático para análisis de velocidad
+ */
+function generateSpeedAnalysisComment(
+    excessCount: number,
+    maxExcess: number,
+    avgSpeed: number,
+    maxSpeed: number,
+    justifiedCount: number
+): string {
+    const sections: string[] = [];
+
+    sections.push(
+        `**Análisis de Velocidad**: Se detectaron **${excessCount} exceso(s) de velocidad** ` +
+        `con un máximo de **${maxExcess.toFixed(1)} km/h** por encima del límite. ` +
+        `La velocidad promedio fue de **${avgSpeed.toFixed(1)} km/h** ` +
+        `y la máxima registrada de **${maxSpeed.toFixed(1)} km/h**.\n\n`
+    );
+
+    if (justifiedCount > 0) {
+        sections.push(
+            `**Excesos justificados**: ${justifiedCount} de ${excessCount} excesos fueron clasificados como justificados ` +
+            `(emergencias, adelantamientos seguros, etc.).\n\n`
+        );
+    }
+
+    if (excessCount > 10) {
+        sections.push(
+            `**Interpretación**: El número elevado de excesos indica un patrón de conducción que requiere atención. ` +
+            `Se recomienda revisar las zonas donde se concentran los excesos y considerar medidas correctivas.\n\n`
+        );
+    } else if (excessCount > 0) {
+        sections.push(
+            `**Interpretación**: Los excesos detectados son esporádicos. Se recomienda mantener la atención ` +
+            `en las zonas identificadas y respetar los límites de velocidad establecidos.\n\n`
+        );
+    } else {
+        sections.push(
+            `**Interpretación**: No se detectaron excesos de velocidad. La conducción se mantuvo dentro de los límites establecidos.\n\n`
+        );
+    }
+
+    sections.push(
+        `**Recomendaciones**:\n` +
+        `- Respetar siempre los límites de velocidad establecidos\n` +
+        `- Anticipar reducciones de velocidad en zonas urbanas y escolares\n` +
+        `- Considerar condiciones meteorológicas y del tráfico\n` +
+        `- En emergencias, evaluar la justificación del exceso antes de realizarlo\n`
+    );
+
+    return sections.join('');
+}
+
 // ✅ P0 CRÍTICO: MapControls movido a componente compartido en components/maps/MapControls.tsx
+
+/**
+ * Formatea un timestamp a string legible en español
+ * Maneja valores null/undefined/inválidos con fallback a 'N/A'
+ */
+const formatTimestamp = (timestamp: string | number | Date | null | undefined): string => {
+    if (!timestamp) return 'N/A';
+    
+    try {
+        const date = new Date(timestamp);
+        if (isNaN(date.getTime())) {
+            logger.warn('Timestamp inválido detectado', { timestamp });
+            return 'N/A';
+        }
+        
+        return date.toLocaleString('es-ES', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    } catch (error) {
+        logger.error('Error formateando timestamp', { timestamp, error });
+        return 'N/A';
+    }
+};
 
 const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
     // ✅ P0 CRÍTICO: Usar useGlobalFilters() en lugar de recibir props
@@ -147,10 +247,17 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    // ✅ CORRECCIÓN: Calcular centro inicial según parque del vehículo seleccionado
+    const initialCenterFromPark = useMemo(() => {
+        const { getVehicleParkCenter } = require('../../utils/mapHelpers');
+        const parkCenter = getVehicleParkCenter(vehicles, vehicleIds);
+        return parkCenter || [40.5149, -3.7578];
+    }, [vehicles, vehicleIds]);
+
     // Estados del mapa
-    const [mapCenter, setMapCenter] = useState<[number, number]>([40.5149, -3.7578]);
+    const [mapCenter, setMapCenter] = useState<[number, number]>(initialCenterFromPark);
     const [mapZoom, setMapZoom] = useState(12);
-    const [initialCenter] = useState<[number, number]>([40.5149, -3.7578]);
+    const [initialCenter] = useState<[number, number]>(initialCenterFromPark);
     const [initialZoom] = useState(12);
     const mapRef = useRef<L.Map | null>(null);
     const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -204,12 +311,31 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
             }
 
             // Cargar zonas críticas
-            const zonesResponse = await apiService.get<{ ranking: any[]; total: number }>(
+            const zonesResponse = await apiService.get<{ ranking: any[]; total: number; data?: { ranking: any[] } }>(
                 `${SPEED_ENDPOINTS.CRITICAL_ZONES}?${params.toString()}`
             );
 
             if (zonesResponse.success && zonesResponse.data) {
-                setCriticalZones(zonesResponse.data.ranking || []);
+                // ✅ CORRECCIÓN: Parsear respuesta correctamente (puede venir en data.ranking o directamente en ranking)
+                const root: any = zonesResponse as any;
+                const dataRank: any = (root.data && root.data.data) ? root.data.data : zonesResponse.data;
+                const rankingData = dataRank?.ranking || dataRank?.data?.ranking || zonesResponse.data.ranking || [];
+                
+                logger.info('Ranking de velocidad cargado', {
+                    success: zonesResponse.success,
+                    hasData: !!zonesResponse.data,
+                    rankingLength: rankingData.length,
+                    firstZone: rankingData[0]
+                });
+                
+                setCriticalZones(rankingData);
+            } else {
+                logger.warn('No se pudo cargar ranking de velocidad', {
+                    success: zonesResponse.success,
+                    hasData: !!zonesResponse.data,
+                    error: zonesResponse.error
+                });
+                setCriticalZones([]);
             }
 
             logger.info(`Datos de velocidad cargados: ${violationsResponse.data?.violations?.length || 0} violaciones`);
@@ -295,11 +421,24 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
         }
     }, []);
 
+    // ✅ CORRECCIÓN: Actualizar centro del mapa cuando cambie el vehículo seleccionado
+    useEffect(() => {
+        const parkCenter = getVehicleParkCenter(vehicles, vehicleIds);
+        if (parkCenter) {
+            setMapCenter(parkCenter);
+            logger.info('Centro del mapa actualizado según parque del vehículo', { 
+                center: parkCenter,
+                vehicleIds 
+            });
+        }
+    }, [vehicles, vehicleIds]);
+
     // Manejar reset de vista
     const handleResetView = useCallback(() => {
-        setMapCenter(initialCenter);
+        const parkCenter = getVehicleParkCenter(vehicles, vehicleIds);
+        setMapCenter(parkCenter || initialCenter);
         setMapZoom(initialZoom);
-    }, [initialCenter, initialZoom]);
+    }, [initialCenter, initialZoom, vehicles, vehicleIds]);
 
     // Detectar cambios en fullscreen
     useEffect(() => {
@@ -345,6 +484,45 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
     };
 
     // Exportar reporte detallado a PDF
+    /**
+     * Calcula el centro del mapa dinámicamente basado en las violaciones
+     * Prioridad: 1) Centro de violaciones, 2) Parque del vehículo, 3) Madrid centro
+     */
+    const calculateMapCenter = useCallback((): [number, number] => {
+        // 1. Si hay violaciones, calcular centro basado en ellas
+        if (violations.length > 0) {
+            const validViolations = violations.filter(v => v.lat && v.lng && !isNaN(v.lat) && !isNaN(v.lng));
+            if (validViolations.length > 0) {
+                const avgLat = validViolations.reduce((sum, v) => sum + v.lat, 0) / validViolations.length;
+                const avgLng = validViolations.reduce((sum, v) => sum + v.lng, 0) / validViolations.length;
+                logger.info('Centro del mapa calculado desde violaciones', { 
+                    avgLat, 
+                    avgLng, 
+                    violationsCount: validViolations.length 
+                });
+                return [avgLat, avgLng];
+            }
+        }
+        
+        // 2. ✅ CORRECCIÓN: Si el vehículo tiene parque asignado, usar sus coordenadas
+        const vehicleParkCenter = getVehicleParkCenter(vehicles, vehicleIds);
+        if (vehicleParkCenter) {
+            logger.info('Usando ubicación del parque del vehículo', { 
+                center: vehicleParkCenter,
+                vehicleIds 
+            });
+            return vehicleParkCenter;
+        }
+        // if (vehicleData?.parkLocation) {
+        //     logger.info('Usando ubicación del parque del vehículo', vehicleData.parkLocation);
+        //     return [vehicleData.parkLocation.lat, vehicleData.parkLocation.lng];
+        // }
+        
+        // 3. Fallback a Madrid centro
+        logger.warn('Usando centro por defecto (Madrid centro) - no hay violaciones disponibles');
+        return [40.5149, -3.7578];
+    }, [violations]);
+
     const handleExportPDF = useCallback(async () => {
         try {
             const graveViolations = violations.filter(v => v.violationType === 'grave');
@@ -400,12 +578,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                 : violations.slice(0, 100);
             
             const violationsData = violationsToInclude.map(v => ({
-                timestamp: new Date(v.timestamp).toLocaleString('es-ES', {
-                    day: '2-digit',
-                    month: '2-digit',
-                    hour: '2-digit',
-                    minute: '2-digit'
-                }),
+                timestamp: formatTimestamp(v.timestamp), // ✅ Usa función helper con validación
                 vehicleName: v.vehicleName || 'N/A',
                 location: `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
                 speed: v.speed,
@@ -429,13 +602,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                     `${v.speedLimit} km/h`,
                     `${(v.speed - v.speedLimit).toFixed(1)} km/h`,
                     v.rotativoOn ? 'Sí' : 'No',
-                    new Date(v.timestamp).toLocaleString('es-ES', {
-                        day: '2-digit',
-                        month: '2-digit',
-                        year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                    })
+                    formatTimestamp(v.timestamp) // ✅ Usa función helper con validación
                 ]);
                 
                 tables.push({
@@ -544,8 +711,8 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                 charts,
                 mapData: mapImage ? {
                     type: 'speed' as const,
-                    center: [40.5149, -3.7578] as [number, number],
-                    zoom: 12,
+                    center: calculateMapCenter(), // ✅ Calcula dinámicamente basado en violaciones
+                    zoom: violations.length > 0 ? 13 : 12, // ✅ Zoom más cercano si hay violaciones
                     points: violations.length,
                     image: mapImage
                 } : undefined,
@@ -573,6 +740,17 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                         title: 'Analisis de Resultados',
                         type: 'text',
                         content: `Se detectaron ${violations.length} excesos de velocidad en el periodo analizado. ${graveViolations.length} fueron clasificados como graves (>20 km/h), ${moderadoViolations.length} como moderados y ${leveViolations.length} como leves. El exceso promedio fue de ${avgExcess.toFixed(2)} km/h. ${violations.filter(v => v.rotativoOn).length} excesos ocurrieron con rotativo encendido durante emergencias.`
+                    },
+                    {
+                        title: 'Comentarios y Recomendaciones',
+                        type: 'text',
+                        content: generateSpeedAnalysisComment(
+                            violations.length,
+                            Math.max(...violations.map(v => v.speed - v.speedLimit), 0),
+                            violations.reduce((sum, v) => sum + v.speed, 0) / violations.length || 0,
+                            Math.max(...violations.map(v => v.speed), 0),
+                            violations.filter(v => v.rotativoOn).length
+                        )
                     }
                 ]
             };
@@ -859,14 +1037,31 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                     spiderfyOnMaxZoom={true}
                                     maxClusterRadius={80}
                                 >
-                                    {violations.map((violation) => (
-                                    <ViolationMarker
-                                        key={`violation-${violation.id}`}
-                                        violation={violation}
-                                        getViolationColor={getViolationColor}
-                                        getRoadTypeText={getRoadTypeText}
-                                    />
-                                ))}
+                                    {violations
+                                    .filter((violation) => {
+                                        // ✅ VALIDACIÓN: Filtrar violaciones con coordenadas válidas antes de renderizar
+                                        const isValid = violation.lat && violation.lng && 
+                                                       !isNaN(violation.lat) && !isNaN(violation.lng) &&
+                                                       violation.lat >= 36 && violation.lat <= 44 &&
+                                                       violation.lng >= -10 && violation.lng <= 5 &&
+                                                       violation.lat !== 0 && violation.lng !== 0;
+                                        if (!isValid) {
+                                            logger.warn('Violación filtrada por coordenadas inválidas', { 
+                                                violationId: violation.id, 
+                                                lat: violation.lat, 
+                                                lng: violation.lng 
+                                            });
+                                        }
+                                        return isValid;
+                                    })
+                                    .map((violation) => (
+                                        <ViolationMarker
+                                            key={`violation-${violation.id}`}
+                                            violation={violation}
+                                            getViolationColor={getViolationColor}
+                                            getRoadTypeText={getRoadTypeText}
+                                        />
+                                    ))}
                                 </MarkerClusterGroup>
                             </MapContainer>
                         </div>
@@ -881,7 +1076,21 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                         </h3>
 
                         <div className="space-y-3" style={{ backgroundColor: '#dbeafe' }}>
-                            {criticalZones.map((zone) => (
+                            {criticalZones.length === 0 ? (
+                                <div className="text-center py-8 text-slate-500" style={{ backgroundColor: '#dbeafe' }}>
+                                    <p>No hay tramos críticos para mostrar</p>
+                                    {violations.length > 0 ? (
+                                        <p className="text-sm mt-2">
+                                            Hay {violations.length} exceso(s) pero no se formaron clusters con los filtros actuales.
+                                            <br />
+                                            Intenta ajustar los filtros para ver más resultados.
+                                        </p>
+                                    ) : (
+                                        <p className="text-sm mt-2">Ajusta los filtros para ver más resultados</p>
+                                    )}
+                                </div>
+                            ) : (
+                            criticalZones.map((zone) => (
                                 <div
                                     key={zone.rank}
                                     className="border border-slate-200 rounded-xl p-4 cursor-pointer hover:shadow-md transition-all"
@@ -934,7 +1143,8 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                         </div>
                                     </div>
                                 </div>
-                            ))}
+                            ))
+                            )}
                         </div>
                     </div>
                 </div>
