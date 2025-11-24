@@ -79,10 +79,27 @@ jobs:
         chmod 600 ~/.ssh/id_ed25519
         ssh-keyscan -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
         
+        # Verificar que la clave se guardó correctamente
+        echo "🔍 Verificando configuración SSH..."
+        ls -la ~/.ssh/
+        
+        # Probar conexión SSH
+        echo "🔍 Probando conexión SSH..."
+        ssh -o ConnectTimeout=10 -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "echo 'Conexion SSH exitosa'"
+        
     - name: 📤 Copiar Backend al servidor
       run: |
         echo "📤 Copiando Backend..."
-        scp -r -o StrictHostKeyChecking=no backend/* ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/backend/
+        echo "Destino: ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/backend/"
+        
+        # Verificar que el directorio existe en el servidor
+        ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ${{ secrets.APP_DIR }}/backend"
+        
+        # Copiar archivos
+        scp -r -o StrictHostKeyChecking=no -v backend/* ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/backend/ || {
+          echo "❌ Error al copiar Backend"
+          exit 1
+        }
         
     - name: 📤 Copiar Frontend al servidor
       run: |
@@ -93,7 +110,18 @@ jobs:
     - name: 🚀 Ejecutar deploy en servidor
       run: |
         echo "🚀 Ejecutando deploy en servidor..."
-        ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "cd ${{ secrets.APP_DIR }} && chmod +x deploy.sh && ./deploy.sh"
+        echo "Directorio: ${{ secrets.APP_DIR }}"
+        
+        # Verificar que deploy.sh existe
+        ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "ls -la ${{ secrets.APP_DIR }}/deploy.sh || echo '⚠️ deploy.sh no existe'"
+        
+        # Ejecutar deploy
+        ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "cd ${{ secrets.APP_DIR }} && chmod +x deploy.sh && ./deploy.sh" || {
+          echo "❌ Error al ejecutar deploy.sh"
+          echo "Verificando logs del servidor..."
+          ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "cd ${{ secrets.APP_DIR }} && tail -50 logs/*.log 2>/dev/null || echo 'No hay logs disponibles'"
+          exit 1
+        }
         
     - name: ✅ Verificar deploy
       run: |
