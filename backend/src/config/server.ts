@@ -6,7 +6,21 @@ import { AppError } from '../middleware/error';
 import { logger } from '../utils/logger';
 import { config } from './env';
 import { configurePassport } from './passport';
-import { initializeGeofenceServices } from './geofenceServices';
+// Importar con try-catch para capturar errores durante la importación
+let initializeGeofenceServices: any;
+try {
+    const geofenceServicesModule = require('./geofenceServices');
+    initializeGeofenceServices = geofenceServicesModule.initializeGeofenceServices;
+    console.log('[SERVER] Módulo geofenceServices importado correctamente');
+} catch (error: any) {
+    console.error('[SERVER] ❌ ERROR IMPORTANDO geofenceServices:', error);
+    console.error('[SERVER] Mensaje:', error?.message);
+    console.error('[SERVER] Stack:', error?.stack);
+    initializeGeofenceServices = async () => {
+        console.error('[SERVER] initializeGeofenceServices no disponible debido a error en importación');
+        return null;
+    };
+}
 
 const app = express();
 
