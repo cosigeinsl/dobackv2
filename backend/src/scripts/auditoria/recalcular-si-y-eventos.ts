@@ -16,7 +16,7 @@
  * npx tsx src/scripts/auditoria/recalcular-si-y-eventos.ts [vehicleId] [--dry-run]
  */
 
-import { prisma } from '../../config/prisma';
+import { prisma } from '../../lib/prisma';
 import { createLogger } from '../../utils/logger';
 import { generateStabilityEventsForSession } from '../../services/eventDetector';
 

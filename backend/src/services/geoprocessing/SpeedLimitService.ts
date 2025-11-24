@@ -1,4 +1,4 @@
-import { prisma } from '../../config/prisma';
+import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
 import { googleRoadsService, GoogleSpeedLimitResult } from './GoogleRoadsService';
 import { SpeedLimitResult as TomTomSpeedLimitResult, tomTomSpeedLimitService } from './TomTomSpeedLimitService';

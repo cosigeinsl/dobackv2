@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { prisma } from '../../config/prisma';
+import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
 import { speedLimitCorrectionService } from '../SpeedLimitCorrectionService';
 

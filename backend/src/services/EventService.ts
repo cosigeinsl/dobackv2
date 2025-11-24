@@ -1,5 +1,5 @@
 import { EventStatus } from '@prisma/client';
-import { prisma } from '../config/prisma';
+import { prisma } from '../lib/prisma';
 import { CreateEventDTO } from '../types/event';
 import { logger } from '../utils/logger';
 

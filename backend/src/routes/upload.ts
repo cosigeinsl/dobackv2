@@ -23,7 +23,7 @@ import jwt from 'jsonwebtoken';
 import multer from 'multer';
 import path from 'path';
 import { config } from '../config/env';
-import { prisma } from '../config/prisma';
+import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { validateOrganization } from '../middleware/validateOrganization';
 import { kpiCacheService } from '../services/KPICacheService';

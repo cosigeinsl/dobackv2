@@ -1,4 +1,4 @@
-import { prisma } from '../config/prisma';
+import { prisma } from '../lib/prisma';
 
 prisma.geofenceEvent.findMany({ 
     include: { 
