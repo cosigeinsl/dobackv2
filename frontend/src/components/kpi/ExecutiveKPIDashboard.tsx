@@ -1,5 +1,4 @@
 import {
-import { logger } from '../../utils/logger';
     BellAlertIcon,
     BoltIcon,
     CalendarDaysIcon,
@@ -15,6 +14,7 @@ import { logger } from '../../utils/logger';
     TruckIcon,
     WrenchScrewdriverIcon
 } from '@heroicons/react/24/outline';
+import { logger } from '../../utils/logger';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { ExecutiveDashboardData } from '../../api/kpi';

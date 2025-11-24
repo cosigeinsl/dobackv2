@@ -1,6 +1,5 @@
 import InfoIcon from '@mui/icons-material/Info';
 import {
-import { logger } from '../utils/logger';
     Box,
     Checkbox,
     FormControlLabel,
@@ -13,6 +12,7 @@ import { logger } from '../utils/logger';
     Typography,
     useTheme
 } from '@mui/material';
+import { logger } from '../utils/logger';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     CartesianGrid,

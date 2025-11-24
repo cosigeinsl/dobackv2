@@ -1,5 +1,4 @@
 import {
-import { logger } from '../utils/logger';
     DirectionsCar as CarIcon,
     Dashboard as DashboardIcon,
     BugReport as DiagnosticsIcon,
@@ -11,6 +10,7 @@ import { logger } from '../utils/logger';
     Memory as TelemetryIcon,
     CloudUpload as UploadIcon
 } from '@mui/icons-material';
+import { logger } from '../utils/logger';
 import { AppBar, Box, Button, IconButton, Menu, MenuItem, Toolbar, Typography } from '@mui/material';
 import { useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';

@@ -1,6 +1,4 @@
-import { logger } from '../utils/logger';
 import {
-import { logger } from '../utils/logger';
     Analytics as AnalyticsIcon,
     Brightness4,
     Brightness7,
@@ -14,6 +12,7 @@ import { logger } from '../utils/logger';
     Memory as TelemetriaIcon,
     DirectionsCar as VehiclesIcon
 } from '@mui/icons-material';
+import { logger } from '../utils/logger';
 import {
     Box,
     Divider,

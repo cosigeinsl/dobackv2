@@ -1,6 +1,4 @@
-import { logger } from '../utils/logger';
 import {
-import { logger } from '../utils/logger';
     Download as DownloadIcon,
     Error as ErrorIcon,
     Info as InfoIcon,
@@ -14,6 +12,7 @@ import { logger } from '../utils/logger';
     Visibility as ViewIcon,
     Warning as WarningIcon
 } from '@mui/icons-material';
+import { logger } from '../utils/logger';
 import {
     Alert,
     Box,
