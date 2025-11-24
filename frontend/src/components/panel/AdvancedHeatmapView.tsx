@@ -4,7 +4,6 @@ import {
     FilterList,
     Layers
 } from '@mui/icons-material';
-import { logger } from '../../utils/logger';
 import {
     Alert,
     Box,
