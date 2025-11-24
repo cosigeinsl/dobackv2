@@ -1,17 +1,13 @@
 /**
- * 🔄 RE-EXPORT DE PRISMA
+ * ⚠️ DEPRECATED: Este archivo está deprecado.
  * 
- * Este archivo re-exporta Prisma desde lib/prisma.ts
- * para mantener compatibilidad con imports existentes.
+ * Por favor, importa directamente desde '../lib/prisma' en lugar de '../config/prisma'
  * 
- * ⚠️ IMPORTANTE: Importar directamente la instancia para evitar dependencias circulares
+ * Este archivo se mantiene temporalmente para compatibilidad, pero causa dependencias circulares.
+ * Todos los imports deberían usar: import { prisma } from '../lib/prisma';
  */
 
-// Importar directamente la instancia (no usar Proxy ni re-export para evitar ciclos)
-import { disconnectPrisma as _disconnectPrisma, prisma as _prismaInstance, withPrismaReconnect as _withPrismaReconnect } from '../lib/prisma';
-
-// Exportar directamente la instancia (no crear nuevas referencias que puedan causar ciclos)
-export const prisma = _prismaInstance;
-export const disconnectPrisma = _disconnectPrisma;
-export const withPrismaReconnect = _withPrismaReconnect;
-export default _prismaInstance;
+// Re-exportar directamente desde lib/prisma
+// NOTA: Esto puede causar dependencias circulares. Usa lib/prisma directamente.
+export { prisma, disconnectPrisma, withPrismaReconnect } from '../lib/prisma';
+export { prisma as default } from '../lib/prisma';
