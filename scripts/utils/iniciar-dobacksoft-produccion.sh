@@ -162,6 +162,56 @@ echo ""
 echo "9. Abriendo terminales para monitorear logs..."
 echo ""
 
+# Crear scripts temporales para las terminales
+TEMP_DIR="/tmp/dobacksoft_logs_$$"
+mkdir -p "$TEMP_DIR"
+
+# Script para terminal de Backend
+BACKEND_SCRIPT="$TEMP_DIR/backend_logs.sh"
+cat > "$BACKEND_SCRIPT" << 'BACKEND_EOF'
+#!/bin/bash
+clear
+echo "========================================"
+echo "  DOBACKSOFT BACKEND - LOGS"
+echo "========================================"
+echo ""
+echo "Puerto: http://localhost:9998"
+echo "Health: http://localhost:9998/health"
+echo ""
+echo "Presiona Ctrl+C para cerrar"
+echo ""
+sleep 2
+pm2 logs dobacksoft-backend --lines 50
+BACKEND_EOF
+chmod +x "$BACKEND_SCRIPT"
+
+# Script para terminal de Frontend/Apache2
+FRONTEND_SCRIPT="$TEMP_DIR/frontend_logs.sh"
+cat > "$FRONTEND_SCRIPT" << 'FRONTEND_EOF'
+#!/bin/bash
+clear
+echo "========================================"
+echo "  DOBACKSOFT FRONTEND/APACHE2 - LOGS"
+echo "========================================"
+echo ""
+echo "URL: http://31.97.54.148"
+echo "Logs de Apache2:"
+echo ""
+echo "Presiona Ctrl+C para cerrar"
+echo ""
+sleep 2
+if [ -f "/var/log/apache2/dobacksoft_access.log" ] && [ -f "/var/log/apache2/dobacksoft_error.log" ]; then
+    tail -f /var/log/apache2/dobacksoft_access.log /var/log/apache2/dobacksoft_error.log
+elif [ -f "/var/log/apache2/access.log" ] && [ -f "/var/log/apache2/error.log" ]; then
+    tail -f /var/log/apache2/access.log /var/log/apache2/error.log
+else
+    echo "No se pudieron leer los logs de Apache2"
+    echo "Ejecuta manualmente: tail -f /var/log/apache2/*.log"
+    read -p "Presiona Enter para cerrar..."
+fi
+FRONTEND_EOF
+chmod +x "$FRONTEND_SCRIPT"
+
 # Detectar el emulador de terminal disponible
 TERMINAL_CMD=""
 if command -v gnome-terminal &> /dev/null; then
@@ -176,23 +226,23 @@ if [ -n "$TERMINAL_CMD" ]; then
     # Terminal 1: Logs del Backend (PM2)
     echo "   Abriendo terminal para logs del Backend..."
     if [ "$TERMINAL_CMD" == "gnome-terminal" ]; then
-        gnome-terminal --title="DobackSoft - Backend Logs" -- bash -c "echo '========================================'; echo '  DOBACKSOFT BACKEND - LOGS'; echo '========================================'; echo ''; echo 'Puerto: http://localhost:9998'; echo 'Health: http://localhost:9998/health'; echo ''; echo 'Presiona Ctrl+C para cerrar'; echo ''; pm2 logs dobacksoft-backend --lines 50; exec bash" 2>/dev/null &
+        gnome-terminal --title="DobackSoft - Backend Logs" -- bash -c "bash '$BACKEND_SCRIPT'; exec bash" &
     elif [ "$TERMINAL_CMD" == "xterm" ]; then
-        xterm -title "DobackSoft - Backend Logs" -e bash -c "echo '========================================'; echo '  DOBACKSOFT BACKEND - LOGS'; echo '========================================'; echo ''; echo 'Puerto: http://localhost:9998'; echo 'Health: http://localhost:9998/health'; echo ''; echo 'Presiona Ctrl+C para cerrar'; echo ''; pm2 logs dobacksoft-backend --lines 50; exec bash" 2>/dev/null &
+        xterm -title "DobackSoft - Backend Logs" -e bash -c "bash '$BACKEND_SCRIPT'; exec bash" &
     else
-        $TERMINAL_CMD -e bash -c "echo '========================================'; echo '  DOBACKSOFT BACKEND - LOGS'; echo '========================================'; echo ''; echo 'Puerto: http://localhost:9998'; echo 'Health: http://localhost:9998/health'; echo ''; echo 'Presiona Ctrl+C para cerrar'; echo ''; pm2 logs dobacksoft-backend --lines 50; exec bash" 2>/dev/null &
+        $TERMINAL_CMD -e bash -c "bash '$BACKEND_SCRIPT'; exec bash" &
     fi
     
-    sleep 1
+    sleep 2
     
     # Terminal 2: Logs del Frontend/Apache2
     echo "   Abriendo terminal para logs del Frontend/Apache2..."
     if [ "$TERMINAL_CMD" == "gnome-terminal" ]; then
-        gnome-terminal --title="DobackSoft - Frontend/Apache2 Logs" -- bash -c "echo '========================================'; echo '  DOBACKSOFT FRONTEND/APACHE2 - LOGS'; echo '========================================'; echo ''; echo 'URL: http://31.97.54.148'; echo 'Logs de Apache2:'; echo ''; echo 'Presiona Ctrl+C para cerrar'; echo ''; tail -f /var/log/apache2/dobacksoft_access.log /var/log/apache2/dobacksoft_error.log 2>/dev/null || tail -f /var/log/apache2/access.log /var/log/apache2/error.log 2>/dev/null || echo 'No se pudieron leer los logs de Apache2'; exec bash" 2>/dev/null &
+        gnome-terminal --title="DobackSoft - Frontend/Apache2 Logs" -- bash -c "bash '$FRONTEND_SCRIPT'; exec bash" &
     elif [ "$TERMINAL_CMD" == "xterm" ]; then
-        xterm -title "DobackSoft - Frontend/Apache2 Logs" -e bash -c "echo '========================================'; echo '  DOBACKSOFT FRONTEND/APACHE2 - LOGS'; echo '========================================'; echo ''; echo 'URL: http://31.97.54.148'; echo 'Logs de Apache2:'; echo ''; echo 'Presiona Ctrl+C para cerrar'; echo ''; tail -f /var/log/apache2/dobacksoft_access.log /var/log/apache2/dobacksoft_error.log 2>/dev/null || tail -f /var/log/apache2/access.log /var/log/apache2/error.log 2>/dev/null || echo 'No se pudieron leer los logs de Apache2'; exec bash" 2>/dev/null &
+        xterm -title "DobackSoft - Frontend/Apache2 Logs" -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" &
     else
-        $TERMINAL_CMD -e bash -c "echo '========================================'; echo '  DOBACKSOFT FRONTEND/APACHE2 - LOGS'; echo '========================================'; echo ''; echo 'URL: http://31.97.54.148'; echo 'Logs de Apache2:'; echo ''; echo 'Presiona Ctrl+C para cerrar'; echo ''; tail -f /var/log/apache2/dobacksoft_access.log /var/log/apache2/dobacksoft_error.log 2>/dev/null || tail -f /var/log/apache2/access.log /var/log/apache2/error.log 2>/dev/null || echo 'No se pudieron leer los logs de Apache2'; exec bash" 2>/dev/null &
+        $TERMINAL_CMD -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" &
     fi
     
     echo -e "${GREEN}✅ Terminales abiertas${NC}"
@@ -200,12 +250,16 @@ if [ -n "$TERMINAL_CMD" ]; then
     echo "   Terminal 1: Logs del Backend (PM2)"
     echo "   Terminal 2: Logs del Frontend/Apache2"
     echo ""
+    echo "   Nota: Los scripts temporales están en $TEMP_DIR"
+    echo ""
 else
     echo -e "${YELLOW}⚠️ No se encontró emulador de terminal (gnome-terminal, xterm, etc.)${NC}"
     echo "   Los logs están disponibles con:"
     echo "   - Backend: pm2 logs dobacksoft-backend"
     echo "   - Apache2: tail -f /var/log/apache2/dobacksoft_access.log"
     echo ""
+    # Limpiar scripts temporales si no se usaron
+    rm -rf "$TEMP_DIR"
 fi
 
 echo "✅ Proceso completado. La ventana se cerrará en 5 segundos..."
