@@ -114,9 +114,23 @@ export const UI_CONFIG = {
 // 🔧 CONFIGURACIÓN DE API Y RED
 // ============================================================================
 
+// Función para obtener la URL base de la API
+const getApiBaseUrl = (): string => {
+    // Si hay una variable de entorno explícita, usarla
+    if (import.meta.env.VITE_API_URL) {
+        return import.meta.env.VITE_API_URL;
+    }
+    // En producción (cuando se accede desde el servidor), usar rutas relativas
+    if (import.meta.env.PROD || (typeof window !== 'undefined' && window.location.hostname !== 'localhost')) {
+        return ''; // Rutas relativas - el proxy de Apache2 manejará /api
+    }
+    // En desarrollo local, usar localhost
+    return 'http://localhost:9998';
+};
+
 export const API_CONFIG = {
     // URLs base (se pueden configurar via environment variables)
-    BASE_URL: import.meta.env.VITE_API_URL || 'http://localhost:9998', // Backend principal
+    BASE_URL: getApiBaseUrl(), // Backend principal
 
     // Configuración de timeouts
     TIMEOUTS: {
