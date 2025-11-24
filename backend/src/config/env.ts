@@ -173,6 +173,9 @@ const parseEnv = () => {
 
 const env = parseEnv();
 
+// Exportar env para uso en otros módulos
+export { env };
+
 // Configuración de la aplicación
 const appConfig = {
     name: env.APP_NAME,
