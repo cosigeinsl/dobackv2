@@ -28,8 +28,8 @@ jobs:
       uses: actions/setup-node@v4
       with:
         node-version: '20'
-        # Cache desactivado - los package-lock.json están en subdirectorios
-        # cache: 'npm'
+        # Cache explícitamente desactivado - package-lock.json está en subdirectorios
+        cache: ''
         
     - name: 📦 Instalar dependencias Backend
       working-directory: ./backend
