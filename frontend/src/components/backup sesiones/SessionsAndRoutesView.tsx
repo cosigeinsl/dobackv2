@@ -1,7 +1,6 @@
 import {
     Route
 } from '@mui/icons-material';
-import { logger } from '../../utils/logger';
 import {
     Box,
     Card,

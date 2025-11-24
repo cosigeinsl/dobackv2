@@ -8,7 +8,6 @@ import {
     Visibility,
     VisibilityOff
 } from '@mui/icons-material';
-import { logger } from '../../utils/logger';
 import {
     Alert,
     Box,
