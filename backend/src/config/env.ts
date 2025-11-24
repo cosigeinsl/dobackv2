@@ -7,8 +7,9 @@ import { logger } from '../utils/logger';
 // El archivo config.env está en la raíz del proyecto (../../config.env desde src/config/)
 dotenv.config({ path: path.join(__dirname, '../../config.env') });
 
-// También intentar cargar desde .env si existe
+// También intentar cargar desde .env si existe (en la raíz del proyecto backend o en /root/dobacksoft)
 dotenv.config({ path: path.join(__dirname, '../../.env') });
+dotenv.config({ path: '/root/dobacksoft/.env' }); // Ruta absoluta para producción
 
 const envSchema = z.object({
     // Environment
