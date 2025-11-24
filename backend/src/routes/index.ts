@@ -50,7 +50,8 @@ import speedAnalysisRoutes from './speedAnalysis';
 import stabilityFiltersRoutes from './stabilityFilters';
 // import responseTimeRoutes from './responseTime';
 // import riskZoneAnalysisRoutes from './riskZoneAnalysis';
-import { getGeofenceServices } from '../config/geofenceServices';
+// ⚠️ IMPORT DINÁMICO: getGeofenceServices se importa dinámicamente para evitar dependencia circular
+// import { getGeofenceServices } from '../config/geofenceServices';
 import csvExportRoutes from './csvExport';
 import diagnosticsRoutes from './diagnostics';
 import fireStationsRoutes from './fireStations';
@@ -1960,20 +1961,26 @@ router.use('/processing-reports', processingReportsRoutes);
 router.use('/processing-stats', processingStatsRoutes);
 
 // Rutas de geocercas y reglas (con caché)
-// ⚠️ TEMPORALMENTE DESHABILITADO - Error "Maximum call stack size exceeded"
-// TODO: Investigar y corregir dependencia circular
-try {
-    const geofenceServices = getGeofenceServices();
-    if (geofenceServices && geofenceServices.geofenceRulesRouter && geofenceServices.realTimeGeofenceRouter) {
-        router.use('/geofence-rules', mapDataCacheMiddleware, geofenceServices.geofenceRulesRouter);
-        router.use('/real-time-geofence', mapDataCacheMiddleware, geofenceServices.realTimeGeofenceRouter);
-        logger.info('✅ Rutas de geocercas activadas');
-    } else {
-        logger.warn('⚠️ Servicios de geocercas no completamente inicializados - rutas deshabilitadas');
+// ⚠️ IMPORT DINÁMICO: Usar import dinámico para evitar dependencia circular
+// Se inicializa después de que el servidor esté listo
+(async () => {
+    try {
+        // Importar dinámicamente para evitar dependencia circular
+        const { getGeofenceServices } = await import('../config/geofenceServices');
+        const geofenceServices = getGeofenceServices();
+        if (geofenceServices && geofenceServices.geofenceRulesRouter && geofenceServices.realTimeGeofenceRouter) {
+            router.use('/geofence-rules', mapDataCacheMiddleware, geofenceServices.geofenceRulesRouter);
+            router.use('/real-time-geofence', mapDataCacheMiddleware, geofenceServices.realTimeGeofenceRouter);
+            logger.info('✅ Rutas de geocercas activadas');
+        } else {
+            logger.warn('⚠️ Servicios de geocercas no completamente inicializados - rutas deshabilitadas');
+        }
+    } catch (error: any) {
+        logger.warn('⚠️ Servicios de geocercas no disponibles:', error?.message || error);
     }
-} catch (error: any) {
-    logger.warn('⚠️ Servicios de geocercas no disponibles:', error?.message || error);
-}
+})().catch((error: any) => {
+    logger.warn('⚠️ Error inicializando rutas de geocercas:', error?.message || error);
+});
 
 // Confirmación de rutas activadas
 logger.info('🚒 Módulos de Emergencias activados:');

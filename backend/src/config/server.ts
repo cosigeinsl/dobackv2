@@ -6,21 +6,8 @@ import { AppError } from '../middleware/error';
 import { logger } from '../utils/logger';
 import { config } from './env';
 import { configurePassport } from './passport';
-// Importar con try-catch para capturar errores durante la importación
-let initializeGeofenceServices: any;
-try {
-    const geofenceServicesModule = require('./geofenceServices');
-    initializeGeofenceServices = geofenceServicesModule.initializeGeofenceServices;
-    console.log('[SERVER] Módulo geofenceServices importado correctamente');
-} catch (error: any) {
-    console.error('[SERVER] ❌ ERROR IMPORTANDO geofenceServices:', error);
-    console.error('[SERVER] Mensaje:', error?.message);
-    console.error('[SERVER] Stack:', error?.stack);
-    initializeGeofenceServices = async () => {
-        console.error('[SERVER] initializeGeofenceServices no disponible debido a error en importación');
-        return null;
-    };
-}
+// ⚠️ IMPORT DINÁMICO: geofenceServices se importa dinámicamente para evitar dependencia circular
+// No importar aquí, se importará dinámicamente en el IIFE
 
 const app = express();
 
@@ -29,12 +16,17 @@ configurePassport();
 app.use(passport.initialize());
 
 // ⚡ IMPORTANTE: Inicializar servicios de geocercas ANTES de importar rutas
-// Usar IIFE async para manejar la inicialización asíncrona
+// Usar IIFE async para manejar la inicialización asíncrona con import dinámico
 // No esperar para no bloquear el inicio del servidor
 (async () => {
     try {
         console.log('[SERVER] Iniciando inicialización de geocercas...');
         logger.info('[SERVER] Iniciando inicialización de geocercas...');
+        
+        // Importar dinámicamente para evitar dependencia circular
+        const { initializeGeofenceServices } = await import('./geofenceServices');
+        console.log('[SERVER] Módulo geofenceServices importado correctamente');
+        
         const result = await initializeGeofenceServices(prisma);
         if (result) {
             console.log('[SERVER] ✅ Servicios de geocercas inicializados correctamente');
