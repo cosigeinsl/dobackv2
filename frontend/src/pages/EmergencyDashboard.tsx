@@ -3,9 +3,7 @@
  * Vista principal para monitoreo en tiempo real de vehículos de bomberos
  */
 
-import { logger } from '../utils/logger';
 import {
-import { logger } from '../utils/logger';
     Warning as AlertIcon,
     CheckCircle as AvailableIcon,
     Warning as EmergencyIcon,
@@ -16,6 +14,7 @@ import { logger } from '../utils/logger';
     Search as SearchIcon
 } from '@mui/icons-material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import { logger } from '../utils/logger';
 import {
     Accordion,
     AccordionDetails,

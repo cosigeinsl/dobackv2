@@ -1,10 +1,9 @@
-import { logger } from '../utils/logger';
 import {
-import { logger } from '../utils/logger';
     DeleteSweep as ClearIcon,
     Pause as PauseIcon,
     PlayArrow as PlayIcon
 } from '@mui/icons-material';
+import { logger } from '../utils/logger';
 import {
     Box,
     Button,

@@ -1,5 +1,4 @@
 import {
-import { logger } from '../../utils/logger';
     Add,
     Delete,
     Edit,
@@ -9,6 +8,7 @@ import { logger } from '../../utils/logger';
     Visibility,
     VisibilityOff
 } from '@mui/icons-material';
+import { logger } from '../../utils/logger';
 import {
     Alert,
     Box,

@@ -2,7 +2,6 @@ import { Box, Paper, Typography } from '@mui/material';
 import { format } from 'date-fns';
 import React, { useMemo } from 'react';
 import {
-import { logger } from '../utils/logger';
     CartesianGrid,
     Legend,
     Line,
@@ -13,6 +12,7 @@ import { logger } from '../utils/logger';
     XAxis,
     YAxis
 } from 'recharts';
+import { logger } from '../utils/logger';
 import { t } from "../i18n";
 import {
     DangerInfo,
