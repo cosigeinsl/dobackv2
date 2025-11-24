@@ -1,7 +1,6 @@
 import { logger } from '../utils/logger';
 import { apiService } from './api';
 import { ENDPOINTS } from './config';
-import { logger } from '../utils/logger';
 
 export interface LoginCredentials {
   email: string;
