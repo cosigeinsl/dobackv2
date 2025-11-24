@@ -1960,13 +1960,19 @@ router.use('/processing-reports', processingReportsRoutes);
 router.use('/processing-stats', processingStatsRoutes);
 
 // Rutas de geocercas y reglas (con caché)
+// ⚠️ TEMPORALMENTE DESHABILITADO - Error "Maximum call stack size exceeded"
+// TODO: Investigar y corregir dependencia circular
 try {
-    const { geofenceRulesRouter, realTimeGeofenceRouter } = getGeofenceServices();
-    router.use('/geofence-rules', mapDataCacheMiddleware, geofenceRulesRouter);
-    router.use('/real-time-geofence', mapDataCacheMiddleware, realTimeGeofenceRouter);
-    logger.info('✅ Rutas de geocercas activadas');
-} catch (error) {
-    logger.warn('⚠️ Servicios de geocercas no disponibles:', error);
+    const geofenceServices = getGeofenceServices();
+    if (geofenceServices && geofenceServices.geofenceRulesRouter && geofenceServices.realTimeGeofenceRouter) {
+        router.use('/geofence-rules', mapDataCacheMiddleware, geofenceServices.geofenceRulesRouter);
+        router.use('/real-time-geofence', mapDataCacheMiddleware, geofenceServices.realTimeGeofenceRouter);
+        logger.info('✅ Rutas de geocercas activadas');
+    } else {
+        logger.warn('⚠️ Servicios de geocercas no completamente inicializados - rutas deshabilitadas');
+    }
+} catch (error: any) {
+    logger.warn('⚠️ Servicios de geocercas no disponibles:', error?.message || error);
 }
 
 // Confirmación de rutas activadas
