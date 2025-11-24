@@ -141,7 +141,7 @@ async function cargarGeocercas(organizationId: string): Promise<{
     });
 
     // Cargar talleres (zonas marcadas como taller)
-    const { prisma: prisma2 } = await import('../config/prisma');
+    const { prisma: prisma2 } = await import('../lib/prisma');
     const zones = await prisma2.zone.findMany({
         where: {
             organizationId,
