@@ -19,29 +19,42 @@ let realTimeGeofenceRouter: any;
 
 export const initializeGeofenceServices = (prisma: PrismaClient) => {
     try {
+        console.log('========================================');
+        console.log('INICIANDO initializeGeofenceServices');
+        console.log('========================================');
         logger.info('Inicializando servicios de geocercas...');
 
         // 1. Inicializar servicio base de geocercas
+        console.log('Paso 1: Creando RealTimeGeofenceService...');
         logger.info('   Paso 1: Creando RealTimeGeofenceService...');
         realTimeGeofenceService = new RealTimeGeofenceService(prisma);
+        console.log('✅ RealTimeGeofenceService creado');
         logger.info('   ✅ RealTimeGeofenceService creado');
 
         // 2. Inicializar controladores (no necesitan motor de reglas para funcionar)
+        console.log('Paso 2: Creando GeofenceRuleController...');
         logger.info('   Paso 2: Creando GeofenceRuleController...');
         geofenceRuleController = new GeofenceRuleController(prisma);
+        console.log('✅ GeofenceRuleController creado');
         logger.info('   ✅ GeofenceRuleController creado');
 
+        console.log('Paso 3: Creando RealTimeGeofenceController...');
         logger.info('   Paso 3: Creando RealTimeGeofenceController...');
         realTimeGeofenceController = new RealTimeGeofenceController(prisma);
+        console.log('✅ RealTimeGeofenceController creado');
         logger.info('   ✅ RealTimeGeofenceController creado');
 
         // 3. Crear routers usando las funciones factory (evita dependencias circulares)
+        console.log('Paso 4: Creando geofenceRulesRouter...');
         logger.info('   Paso 4: Creando geofenceRulesRouter...');
         geofenceRulesRouter = createGeofenceRulesRouter(geofenceRuleController);
+        console.log('✅ geofenceRulesRouter creado');
         logger.info('   ✅ geofenceRulesRouter creado');
 
+        console.log('Paso 5: Creando realTimeGeofenceRouter...');
         logger.info('   Paso 5: Creando realTimeGeofenceRouter...');
         realTimeGeofenceRouter = createRealTimeGeofenceRouter(realTimeGeofenceController);
+        console.log('✅ realTimeGeofenceRouter creado');
         logger.info('   ✅ realTimeGeofenceRouter creado');
 
         logger.info('✅ Servicios básicos de geocercas inicializados correctamente');
