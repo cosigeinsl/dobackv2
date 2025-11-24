@@ -8,7 +8,7 @@
  */
 
 import { Router } from 'express';
-import { redisService } from '../services/RedisService';
+import { redisService } from '../services/redisService';
 import { authenticate } from '../middleware/auth';
 import { cacheHealthCheck } from '../middleware/cache';
 import { createLogger } from '../utils/logger';
