@@ -1,0 +1,177 @@
+#!/bin/bash
+# 🚀 Script de Deploy para Servidor Ubuntu
+# Copiar este archivo a tu servidor como: /home/deploy/dobacksoft/deploy.sh
+# Dar permisos: chmod +x deploy.sh
+
+set -e
+
+# Colores para output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+CYAN='\033[0;36m'
+NC='\033[0m' # No Color
+
+# Variables
+APP_DIR="/home/deploy/dobacksoft"
+BACKEND_DIR="$APP_DIR/backend"
+FRONTEND_DIR="$APP_DIR/frontend"
+LOG_DIR="$APP_DIR/logs"
+NGINX_DIR="/var/www/html"
+
+# Función para logging
+log_info() {
+    echo -e "${CYAN}ℹ️  $1${NC}"
+}
+
+log_success() {
+    echo -e "${GREEN}✅ $1${NC}"
+}
+
+log_warning() {
+    echo -e "${YELLOW}⚠️  $1${NC}"
+}
+
+log_error() {
+    echo -e "${RED}❌ $1${NC}"
+}
+
+# Inicio
+log_info "🚀 Iniciando deploy de DobackSoft..."
+echo ""
+
+# Verificar que estamos en el directorio correcto
+if [ ! -d "$BACKEND_DIR" ]; then
+    log_error "Directorio $BACKEND_DIR no existe"
+    exit 1
+fi
+
+# Crear directorios necesarios
+mkdir -p $LOG_DIR
+
+# ============================================
+# BACKEND
+# ============================================
+log_info "📦 Actualizando Backend..."
+cd $BACKEND_DIR
+
+# Instalar dependencias
+log_info "   Instalando dependencias..."
+npm ci --only=production
+
+# Generar cliente Prisma
+log_info "   Generando cliente Prisma..."
+npx prisma generate
+
+# Ejecutar migraciones
+log_info "   Ejecutando migraciones de base de datos..."
+npx prisma migrate deploy
+
+# Reiniciar con PM2
+log_info "🔄 Reiniciando Backend con PM2..."
+if pm2 list | grep -q "dobacksoft-backend"; then
+    pm2 restart dobacksoft-backend
+    log_success "Backend reiniciado"
+else
+    pm2 start npm --name "dobacksoft-backend" -- start
+    pm2 save
+    log_success "Backend iniciado por primera vez"
+fi
+
+cd $APP_DIR
+
+# ============================================
+# FRONTEND
+# ============================================
+log_info "🎨 Construyendo Frontend..."
+cd $FRONTEND_DIR
+
+# Instalar dependencias
+log_info "   Instalando dependencias..."
+npm ci
+
+# Construir aplicación
+log_info "   Construyendo aplicación..."
+npm run build
+
+# Verificar que se construyó correctamente
+if [ ! -d "dist" ]; then
+    log_error "Directorio dist/ no existe después del build"
+    exit 1
+fi
+
+cd $APP_DIR
+
+# ============================================
+# NGINX
+# ============================================
+log_info "📤 Actualizando Nginx..."
+
+# Hacer backup del directorio actual
+if [ -d "$NGINX_DIR" ] && [ "$(ls -A $NGINX_DIR)" ]; then
+    BACKUP_DIR="${NGINX_DIR}.backup.$(date +%Y%m%d_%H%M%S)"
+    log_info "   Haciendo backup a: $BACKUP_DIR"
+    sudo cp -r $NGINX_DIR $BACKUP_DIR
+fi
+
+# Copiar archivos nuevos
+log_info "   Copiando archivos a Nginx..."
+sudo rm -rf $NGINX_DIR/*
+sudo cp -r $FRONTEND_DIR/dist/* $NGINX_DIR/
+
+# Ajustar permisos
+sudo chown -R www-data:www-data $NGINX_DIR
+sudo chmod -R 755 $NGINX_DIR
+
+# Reiniciar Nginx
+log_info "   Reiniciando Nginx..."
+sudo systemctl restart nginx
+
+log_success "Frontend actualizado en Nginx"
+
+# ============================================
+# VERIFICACIÓN
+# ============================================
+echo ""
+log_info "🔍 Verificando servicios..."
+
+# Verificar PM2
+if pm2 list | grep -q "dobacksoft-backend.*online"; then
+    log_success "Backend está online"
+else
+    log_error "Backend NO está online"
+    pm2 logs dobacksoft-backend --lines 20
+    exit 1
+fi
+
+# Verificar Nginx
+if systemctl is-active --quiet nginx; then
+    log_success "Nginx está activo"
+else
+    log_error "Nginx NO está activo"
+    sudo systemctl status nginx
+    exit 1
+fi
+
+# Health check del backend
+log_info "   Verificando health check del backend..."
+sleep 3
+if curl -f http://localhost:9998/api/health > /dev/null 2>&1; then
+    log_success "Health check del backend OK"
+else
+    log_warning "Health check del backend falló (puede estar iniciando aún)"
+fi
+
+# ============================================
+# RESUMEN
+# ============================================
+echo ""
+log_success "✅ Deploy completado exitosamente!"
+echo ""
+log_info "📊 Estado de servicios:"
+pm2 list
+echo ""
+log_info "📝 Logs disponibles con:"
+echo "   pm2 logs dobacksoft-backend"
+echo "   sudo journalctl -u nginx -f"
+

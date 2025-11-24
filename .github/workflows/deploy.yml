@@ -1,0 +1,126 @@
+# 🚀 Deploy Automático a Producción - DobackSoft
+# Este workflow despliega automáticamente al hacer push a main
+
+name: Deploy to Production
+
+on:
+  push:
+    branches: [ main ]
+  # Permitir ejecución manual desde GitHub
+  workflow_dispatch:
+
+# Solo permitir un deploy a la vez
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  # ✅ Build
+  build:
+    name: 🏗️ Build
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: 📥 Checkout código
+      uses: actions/checkout@v4
+      
+    - name: 🟢 Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: 'npm'
+        
+    - name: 📦 Instalar dependencias Backend
+      working-directory: ./backend
+      run: npm ci
+      
+    - name: 📦 Instalar dependencias Frontend
+      working-directory: ./frontend
+      run: npm ci
+      
+    - name: 🏗️ Build Frontend
+      working-directory: ./frontend
+      run: npm run build
+      env:
+        # Variable de entorno para producción
+        VITE_API_URL: ${{ secrets.PRODUCTION_API_URL }}
+        
+    - name: 📦 Subir artefacto
+      uses: actions/upload-artifact@v4
+      with:
+        name: production-build
+        path: |
+          frontend/dist/
+          backend/
+        retention-days: 7
+
+  # ✅ Deploy
+  deploy:
+    name: 🚀 Deploy a Producción
+    runs-on: ubuntu-latest
+    needs: build
+    environment:
+      name: production
+      url: ${{ secrets.FRONTEND_URL }}
+    
+    steps:
+    - name: 📥 Descargar artefacto
+      uses: actions/download-artifact@v4
+      with:
+        name: production-build
+        
+    - name: 🔐 Configurar SSH
+      run: |
+        mkdir -p ~/.ssh
+        echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+        chmod 600 ~/.ssh/id_ed25519
+        ssh-keyscan -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
+        
+    - name: 📤 Copiar Backend al servidor
+      run: |
+        echo "📤 Copiando Backend..."
+        scp -r -o StrictHostKeyChecking=no backend/* ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/backend/
+        
+    - name: 📤 Copiar Frontend al servidor
+      run: |
+        echo "📤 Copiando Frontend..."
+        ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ${{ secrets.APP_DIR }}/frontend/dist"
+        scp -r -o StrictHostKeyChecking=no frontend/dist/* ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/frontend/dist/
+        
+    - name: 🚀 Ejecutar deploy en servidor
+      run: |
+        echo "🚀 Ejecutando deploy en servidor..."
+        ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "cd ${{ secrets.APP_DIR }} && chmod +x deploy.sh && ./deploy.sh"
+        
+    - name: ✅ Verificar deploy
+      run: |
+        echo "✅ Verificando servicios..."
+        sleep 10
+        
+        # Health check Backend
+        if curl -f ${{ secrets.BACKEND_URL }}/api/health > /dev/null 2>&1; then
+          echo "✅ Backend saludable"
+        else
+          echo "⚠️ Backend no responde (puede estar iniciando)"
+        fi
+        
+        # Health check Frontend
+        if curl -f ${{ secrets.FRONTEND_URL }} > /dev/null 2>&1; then
+          echo "✅ Frontend accesible"
+        else
+          echo "⚠️ Frontend no accesible"
+        fi
+        
+    - name: 📧 Notificar éxito
+      if: success()
+      run: |
+        echo "✅ Deploy completado exitosamente"
+        echo "Backend: ${{ secrets.BACKEND_URL }}"
+        echo "Frontend: ${{ secrets.FRONTEND_URL }}"
+        
+    - name: 📧 Notificar error
+      if: failure()
+      run: |
+        echo "❌ Deploy falló - revisar logs"
+        exit 1
+
