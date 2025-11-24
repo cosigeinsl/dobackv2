@@ -55,47 +55,50 @@ export const initializeGeofenceServices = (prisma: PrismaClient) => {
             realTimeGeofenceRouter
         };
     } catch (error: any) {
-        logger.error('❌ Error inicializando servicios de geocercas');
+        // Usar console.error directamente para asegurar que se vea
+        console.error('========================================');
+        console.error('❌ ERROR INICIALIZANDO SERVICIOS DE GEOCERCAS');
+        console.error('========================================');
         
-        // Log completo del error usando console.error también para asegurar que se vea
-        const errorMessage = error?.message || String(error);
-        const errorName = error?.name || error?.constructor?.name || typeof error;
-        const errorStack = error?.stack || 'No stack trace disponible';
-        
-        logger.error(`   Mensaje: ${errorMessage}`);
-        logger.error(`   Nombre: ${errorName}`);
-        logger.error(`   Stack trace completo:`);
-        
-        // También usar console.error para asegurar que se vea
-        console.error('❌ ERROR EN GEOCERCAS:', errorMessage);
-        console.error('Stack:', errorStack);
-        
-        // Log stack trace línea por línea
-        if (errorStack && errorStack !== 'No stack trace disponible') {
-            const stackLines = errorStack.split('\n');
-            stackLines.slice(0, 15).forEach((line: string) => {
-                logger.error(`      ${line}`);
-            });
-        }
-        
-        // Log adicional de propiedades
-        if (error?.code) {
-            logger.error(`   Código: ${error.code}`);
-        }
-        if (error?.errno) {
-            logger.error(`   Errno: ${error.errno}`);
-        }
-        if (error?.syscall) {
-            logger.error(`   Syscall: ${error.syscall}`);
-        }
-        
-        // Si no es una instancia de Error, loguear el objeto completo
-        if (!(error instanceof Error)) {
-            try {
-                logger.error(`   Error completo: ${JSON.stringify(error, Object.getOwnPropertyNames(error), 2)}`);
-            } catch (e) {
-                logger.error(`   Error (no serializable): ${String(error)}`);
+        if (error) {
+            if (error instanceof Error) {
+                console.error('Tipo: Error');
+                console.error('Mensaje:', error.message);
+                console.error('Nombre:', error.name);
+                if (error.stack) {
+                    console.error('Stack trace:');
+                    console.error(error.stack);
+                }
+            } else {
+                console.error('Tipo:', typeof error);
+                console.error('Valor:', error);
+                console.error('Constructor:', error?.constructor?.name);
             }
+            
+            // Propiedades adicionales
+            if (error.code) console.error('Código:', error.code);
+            if (error.errno) console.error('Errno:', error.errno);
+            if (error.syscall) console.error('Syscall:', error.syscall);
+            if (error.path) console.error('Path:', error.path);
+        } else {
+            console.error('ERROR ES NULL O UNDEFINED');
+        }
+        
+        console.error('========================================');
+        
+        // También usar logger para consistencia
+        logger.error('❌ Error inicializando servicios de geocercas');
+        if (error instanceof Error) {
+            logger.error(`   Mensaje: ${error.message}`);
+            logger.error(`   Nombre: ${error.name}`);
+            if (error.stack) {
+                const stackLines = error.stack.split('\n');
+                stackLines.slice(0, 10).forEach((line: string) => {
+                    logger.error(`   ${line}`);
+                });
+            }
+        } else {
+            logger.error(`   Error: ${String(error)}`);
         }
         
         // No lanzar error para no bloquear el inicio del servidor
