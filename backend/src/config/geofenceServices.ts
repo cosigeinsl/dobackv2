@@ -2,7 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import { GeofenceRuleController } from '../controllers/geofenceRuleController';
 import { RealTimeGeofenceController } from '../controllers/realTimeGeofenceController';
 import { createGeofenceRulesRouter } from '../routes/geofenceRules';
-import realTimeGeofenceRoutes from '../routes/realTimeGeofence';
+import { createRealTimeGeofenceRouter } from '../routes/realTimeGeofence';
 import { GeofenceRuleEngine } from '../services/GeofenceRuleEngine';
 import { RealTimeGeofenceService } from '../services/RealTimeGeofenceService';
 import { WebSocketGeofenceService } from '../services/WebSocketGeofenceService';
@@ -28,9 +28,9 @@ export const initializeGeofenceServices = (prisma: PrismaClient) => {
         geofenceRuleController = new GeofenceRuleController(prisma);
         realTimeGeofenceController = new RealTimeGeofenceController(prisma);
 
-        // 3. Crear routers
+        // 3. Crear routers usando las funciones factory (evita dependencias circulares)
         geofenceRulesRouter = createGeofenceRulesRouter(geofenceRuleController);
-        realTimeGeofenceRouter = realTimeGeofenceRoutes;
+        realTimeGeofenceRouter = createRealTimeGeofenceRouter(realTimeGeofenceController);
 
         logger.info('✅ Servicios básicos de geocercas inicializados correctamente');
         logger.info('ℹ️ Motor de reglas y WebSocket se inicializarán cuando el servidor HTTP esté disponible');
