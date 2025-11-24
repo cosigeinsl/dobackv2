@@ -4,7 +4,7 @@
  */
 
 import { Prisma } from '@prisma/client';
-import { prisma } from '../config/prisma';
+import { prisma } from '../lib/prisma';
 import { createLogger } from '../utils/logger';
 import { radarIntegration } from './radarIntegration';
 
