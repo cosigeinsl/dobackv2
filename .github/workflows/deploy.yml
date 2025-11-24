@@ -27,14 +27,19 @@ jobs:
       
     - name: 🟢 Instalar Node.js manualmente
       run: |
-        # Instalar Node.js 20.x sin usar cache
-        curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
-        apt-get update
-        apt-get install -y nodejs
+        # Instalar Node.js 20.x usando nvm (no requiere sudo)
+        curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.0/install.sh | bash
+        export NVM_DIR="$HOME/.nvm"
+        [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+        nvm install 20
+        nvm use 20
         
         # Verificar instalación
         node --version
         npm --version
+        
+        # Añadir al PATH para los siguientes steps
+        echo "$HOME/.nvm/versions/node/$(node --version)/bin" >> $GITHUB_PATH
         
     - name: 📦 Instalar dependencias Backend
       working-directory: ./backend
