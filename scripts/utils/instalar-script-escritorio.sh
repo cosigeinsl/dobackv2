@@ -125,13 +125,52 @@ DESKTOP_EOF
 fi
 echo ""
 
+echo "3. Configurando sudoers para ejecutar sin contraseña..."
+SUDOERS_LINE="doback ALL=(ALL) NOPASSWD: $SCRIPT_DEST"
+
+# Verificar si ya existe la línea
+if sudo grep -q "$SCRIPT_DEST" /etc/sudoers.d/dobacksoft 2>/dev/null; then
+    echo "   ✅ Configuración ya existe en sudoers"
+else
+    # Crear archivo sudoers
+    echo "$SUDOERS_LINE" | sudo tee /etc/sudoers.d/dobacksoft > /dev/null
+    sudo chmod 0440 /etc/sudoers.d/dobacksoft
+    echo "   ✅ Configuración de sudoers creada"
+fi
+echo ""
+
+echo "4. Actualizando archivo .desktop para usar sudo sin contraseña..."
+# Actualizar .desktop para usar sudo en lugar de pkexec
+sed -i "s|Exec=bash -c \"pkexec bash|Exec=bash -c \"sudo bash|g" "$DESKTOP_DEST" 2>/dev/null || true
+if ! grep -q "sudo bash" "$DESKTOP_DEST"; then
+    # Si no se pudo actualizar, recrear
+    cat > "$DESKTOP_DEST" << DESKTOP_EOF
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=DobackSoft - Iniciar Producción
+Comment=Inicia DobackSoft en producción (Backend PM2 + Apache2)
+Exec=bash -c "sudo bash $SCRIPT_DEST"
+Icon=utilities-terminal
+Terminal=true
+Categories=Development;System;
+StartupNotify=true
+DESKTOP_EOF
+    chmod +x "$DESKTOP_DEST"
+    chown doback:doback "$DESKTOP_DEST" 2>/dev/null || true
+fi
+echo "   ✅ Archivo .desktop actualizado"
+echo ""
+
 echo "✅ Instalación completada!"
 echo ""
 echo "📋 Archivos creados:"
 echo "   Script: $SCRIPT_DEST"
 echo "   Desktop: $DESKTOP_DEST"
+echo "   Sudoers: /etc/sudoers.d/dobacksoft"
 echo ""
 echo "💡 Para usar:"
 echo "   1. Haz doble clic en 'DobackSoft - Iniciar Producción' en el escritorio"
 echo "   2. O ejecuta: bash $SCRIPT_DEST"
+echo "   (Ya no pedirá contraseña)"
 echo ""
