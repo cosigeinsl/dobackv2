@@ -14,7 +14,8 @@ import {
     Person as ProfileIcon,
     Assignment as ReportIcon,
     ShowChart as StabilityIcon,
-    Memory as TelemetryIcon
+    Memory as TelemetryIcon,
+    AutoAwesome as AutoIngestionIcon
 } from '@mui/icons-material';
 import {
     AppBar,
@@ -133,6 +134,14 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             requiredPermission: Permission.SESSIONS_UPLOAD,
         },
         {
+            text: 'Ingesta Automática',
+            path: '/ingestion',
+            icon: <AutoIngestionIcon fontSize="small" />,
+            // ✅ ADMIN Y MANAGER
+            allowedRoles: [UserRole.ADMIN, UserRole.MANAGER],
+            requiredPermission: Permission.SESSIONS_UPLOAD,
+        },
+        {
             text: 'Operaciones',
             path: '/operations',
             icon: <OperationsIcon fontSize="small" />,
@@ -217,10 +226,11 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             allowedRoles: [UserRole.MANAGER],
         },
         {
-            text: 'Subir Archivos',
-            path: '/upload',
-            icon: <CloudUploadIcon fontSize="small" />,
+            text: 'Ingesta Automática',
+            path: '/ingestion',
+            icon: <AutoIngestionIcon fontSize="small" />,
             allowedRoles: [UserRole.MANAGER],
+            requiredPermission: Permission.SESSIONS_UPLOAD,
         }
     ], []);
 

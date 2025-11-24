@@ -26,6 +26,7 @@ import geofencesRoutes from './geofences';
 import geocodingRoutes from './geocoding';
 import gestorDeEventosRouter from './gestorDeEventos';
 import hotspotsRoutes from './hotspots';
+import ingestionRoutes from './ingestion';
 // import intelligentAlertsRoutes from './intelligentAlerts';
 import kpiCalculationRoutes from './kpiCalculation';
 import kpiRoutes from './kpiRoutes';
@@ -1761,6 +1762,7 @@ router.use('/simple-reports', simpleReportsRoutes);
 router.use('/uploads', uploadsRoutes);
 router.use('/upload', uploadRoutes);
 router.use('/upload-unified', uploadUnifiedRoutes); // NUEVO: Sistema unificado de subida
+router.use('/ingestion', ingestionRoutes); // Ruta de ingesta automática
 router.use('/ai', aiCacheMiddleware, aiRoutes);
 router.use('/admin', adminRoutes);
 router.use('/observability', observabilityRoutes);

@@ -13,6 +13,7 @@ import { Router } from 'express';
 import fs from 'fs';
 import multer from 'multer';
 import path from 'path';
+import { getCMadridPath } from '../config/paths';
 import { logger } from '../utils/logger';
 
 const router = Router();
@@ -252,7 +253,7 @@ router.get('/files', async (req, res) => {
 // Endpoint para análisis integral de archivos CMadrid
 router.get('/analyze-cmadrid', async (req, res) => {
     try {
-        const cmadridPath = path.join(__dirname, '../../data/datosDoback/CMadrid');
+        const cmadridPath = getCMadridPath();
 
         if (!fs.existsSync(cmadridPath)) {
             return res.status(404).json({ error: 'Directorio CMadrid no encontrado' });

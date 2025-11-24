@@ -23,6 +23,7 @@ import jwt from 'jsonwebtoken';
 import multer from 'multer';
 import path from 'path';
 import { config } from '../config/env';
+import { getCMadridPath } from '../config/paths';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { validateOrganization } from '../middleware/validateOrganization';
@@ -714,7 +715,7 @@ router.get('/test', (req, res) => {
 // Endpoint para análisis integral de archivos CMadrid
 router.get('/analyze-cmadrid', async (req, res) => {
   try {
-    const cmadridPath = path.join(__dirname, '../../data/datosDoback/CMadrid');
+    const cmadridPath = getCMadridPath();
 
     if (!fs.existsSync(cmadridPath)) {
       return res.status(404).json({ error: 'Directorio CMadrid no encontrado' });
@@ -1012,8 +1013,8 @@ router.post('/process-all-cmadrid', authenticate, async (req, res) => {
           processingLogger.warning('Prisma ya estaba conectado');
         }
 
-        // ✅ RUTA CORRECTA: backend/data/datosDoback/CMadrid (carpeta oficial)
-        const cmadridPath = path.join(__dirname, '../../data/datosDoback/CMadrid');
+        // ✅ RUTA CORRECTA: Usa variable de entorno (Windows o Ubuntu)
+        const cmadridPath = getCMadridPath();
 
         if (!fs.existsSync(cmadridPath)) {
           throw new Error('Directorio CMadrid no encontrado');

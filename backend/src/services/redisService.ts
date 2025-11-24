@@ -6,14 +6,34 @@ import { logger } from '../utils/logger';
  * Implementación de caché con Redis para mejorar rendimiento
  * Reduce latencia de KPIs en 60%+
  * 
- * @version 1.0
- * @date 2025-11-03
+ * Si Redis no está instalado o no está disponible, el servicio funciona
+ * sin caché (modo degradado).
+ * 
+ * @version 1.1
+ * @date 2025-11-24
  */
 
-import { createClient, RedisClientType } from 'redis';
 import { createLogger } from '../utils/logger';
 
 const logger = createLogger('RedisService');
+
+// ✅ Importación condicional de Redis
+let redisModule: any = null;
+let RedisClientType: any = null;
+let createClient: any = null;
+
+try {
+    const redis = require('redis');
+    redisModule = redis;
+    createClient = redis.createClient;
+    RedisClientType = redis.RedisClientType;
+    logger.debug('✅ Módulo redis cargado correctamente');
+} catch (error: any) {
+    logger.warn('⚠️ Módulo redis no disponible - Sistema funcionando sin caché', {
+        error: error.message
+    });
+    // El servicio funcionará en modo degradado (sin caché)
+}
 
 interface CacheOptions {
     ttl?: number; // Time to live en segundos
@@ -45,6 +65,15 @@ class RedisService {
     }
 
     private async _connect(): Promise<void> {
+        // Si Redis no está disponible, no intentar conectar
+        if (!createClient) {
+            logger.debug('Redis no disponible, modo degradado activado');
+            this.client = null;
+            this.connected = false;
+            this.connectionPromise = null;
+            return;
+        }
+
         try {
             const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
 
