@@ -64,10 +64,10 @@ cat > /etc/apache2/sites-available/dobacksoft.conf << 'EOF'
     ProxyRequests Off
     ProxyTimeout 60
     
-    # Health check
+    # Health check (sin /api)
     <Location /health>
-        ProxyPass http://localhost:9998/api/health
-        ProxyPassReverse http://localhost:9998/api/health
+        ProxyPass http://localhost:9998/health
+        ProxyPassReverse http://localhost:9998/health
     </Location>
     
     # API del backend
