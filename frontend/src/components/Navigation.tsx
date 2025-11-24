@@ -2,6 +2,7 @@ import {
     ManageAccounts as AccountIcon,
     AdminPanelSettings as AdminIcon,
     Psychology as AIIcon,
+    AutoAwesome as AutoIngestionIcon,
     Notifications as BellIcon,
     CloudUpload as CloudUploadIcon,
     Dashboard as DashboardIcon,
@@ -14,8 +15,7 @@ import {
     Person as ProfileIcon,
     Assignment as ReportIcon,
     ShowChart as StabilityIcon,
-    Memory as TelemetryIcon,
-    AutoAwesome as AutoIngestionIcon
+    Memory as TelemetryIcon
 } from '@mui/icons-material';
 import {
     AppBar,
