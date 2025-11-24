@@ -9,6 +9,7 @@
 import * as cron from 'node-cron';
 import { AlertService } from '../services/AlertService';
 import { ScheduledReportService } from '../services/ScheduledReportService';
+import { ingestionService } from '../services/IngestionService';
 import { logger } from '../utils/logger';
 
 /**
@@ -81,6 +82,44 @@ export function initializeCronJobs(): void {
     );
 
     logger.info('✅ Cron job de limpieza configurado (Domingos 03:00 AM)');
+
+    // ==================== INGESTA AUTOMÁTICA - HORARIOS NOCTURNOS ====================
+    // Los archivos se suben a las 12 de la noche, detectar desde 00:30 hasta 04:30 cada hora
+    // Esto cubre salidas nocturnas (ej: 11pm a 3am)
+    
+    const ingestionHours = [0, 1, 2, 3, 4]; // 00:30, 01:30, 02:30, 03:30, 04:30
+
+    for (const hour of ingestionHours) {
+        cron.schedule(
+            `30 ${hour} * * *`,  // Minuto 30, Hora específica, Todos los días
+            async () => {
+                logger.info(`⏰ Ejecutando ingesta automática (${hour.toString().padStart(2, '0')}:30)`);
+                try {
+                    // 1. Escanear y crear jobs
+                    const scanResult = await ingestionService.scanAndEnqueue();
+                    logger.info('✅ Escaneo completado', {
+                        filesDetected: scanResult.filesDetected,
+                        jobsCreated: scanResult.jobsCreated
+                    });
+
+                    // 2. Procesar jobs pendientes (límite 10 por ejecución)
+                    const processResult = await ingestionService.processPendingJobs(10);
+                    logger.info('✅ Procesamiento completado', {
+                        jobsProcessed: processResult.jobsProcessed,
+                        jobsCompleted: processResult.jobsCompleted,
+                        jobsFailed: processResult.jobsFailed
+                    });
+                } catch (error) {
+                    logger.error('❌ Error en ingesta automática', error);
+                }
+            },
+            {
+                timezone: 'Europe/Madrid'
+            }
+        );
+    }
+
+    logger.info('✅ Cron jobs de ingesta automática configurados (00:30, 01:30, 02:30, 03:30, 04:30)');
 
     logger.info('✅ Todos los cron jobs inicializados correctamente');
 }

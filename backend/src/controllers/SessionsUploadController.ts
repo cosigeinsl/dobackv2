@@ -10,7 +10,8 @@ import {
     parseGPSFile,
     parseRotativoFile,
     parseStabilityFile,
-    synchronizeTimestamps
+    synchronizeTimestamps,
+    validateSessionConsistency
 } from '../utils/sessionParsers';
 
 
@@ -192,34 +193,62 @@ export class SessionsUploadController {
             // Parsear archivos con logging detallado
             logger.info('🔍 Iniciando parseo de archivos...');
 
-            const gpsData = gpsBuffer ? parseGPSFile(gpsBuffer, descartes) : [];
+            // ✅ NUEVO: Usar nueva estructura con información de sesión
+            const gpsResult = gpsBuffer ? parseGPSFile(gpsBuffer, descartes) : null;
+            const gpsData = gpsResult ? gpsResult.sessions.flatMap(s => s.data) : [];
             logger.info('🔍 GPS parseado:', {
+                sesiones: gpsResult?.metadata.totalSessions || 0,
                 puntos: gpsData.length,
                 descartes: descartes.GPS?.length || 0,
+                warnings: gpsResult?.warnings || [],
+                errors: gpsResult?.errors || [],
                 primerasLineas: gpsBuffer ? gpsBuffer.toString('utf-8').split('\n').slice(0, 3) : []
             });
 
-            const stabilityData = stabilityBuffer
+            const stabilityResult = stabilityBuffer
                 ? parseStabilityFile(stabilityBuffer, descartes)
-                : [];
+                : null;
+            const stabilityData = stabilityResult ? stabilityResult.sessions.flatMap(s => s.data) : [];
             logger.info('🔍 Estabilidad parseada:', {
+                sesiones: stabilityResult?.metadata.totalSessions || 0,
                 puntos: stabilityData.length,
                 descartes: descartes.ESTABILIDAD?.length || 0,
+                warnings: stabilityResult?.warnings || [],
+                errors: stabilityResult?.errors || [],
                 primerasLineas: stabilityBuffer ? stabilityBuffer.toString('utf-8').split('\n').slice(0, 3) : []
             });
 
-            const canData = canBuffer ? parseCANFile(canBuffer, descartes) : [];
+            const canResult = canBuffer ? parseCANFile(canBuffer, descartes) : null;
+            const canData = canResult ? canResult.sessions.flatMap(s => s.data) : [];
             logger.info('🔍 CAN parseado:', {
                 puntos: canData.length,
+                sesiones: canResult?.metadata.totalSessions || 0,
                 descartes: descartes.CAN?.length || 0
             });
 
-            const rotativoData = rotativoBuffer ? parseRotativoFile(rotativoBuffer, descartes) : [];
+            const rotativoResult = rotativoBuffer ? parseRotativoFile(rotativoBuffer, descartes) : null;
+            const rotativoData = rotativoResult ? rotativoResult.sessions.flatMap(s => s.data) : [];
             logger.info('🔍 Rotativo parseado:', {
+                sesiones: rotativoResult?.metadata.totalSessions || 0,
                 puntos: rotativoData.length,
                 descartes: descartes.ROTATIVO?.length || 0,
                 primerasLineas: rotativoBuffer ? rotativoBuffer.toString('utf-8').split('\n').slice(0, 3) : []
             });
+
+            // ✅ NUEVO: Validar consistencia entre tipos de archivo
+            if (gpsResult && stabilityResult && rotativoResult) {
+                const consistency = validateSessionConsistency(stabilityResult, gpsResult, rotativoResult);
+                
+                if (!consistency.valid) {
+                    logger.warn('⚠️ Inconsistencias detectadas entre tipos de archivo:', {
+                        errors: consistency.errors,
+                        warnings: consistency.warnings,
+                        details: consistency.details
+                    });
+                } else {
+                    logger.info('✅ Consistencia validada entre todos los tipos de archivo');
+                }
+            }
 
             // Sincronizar timestamps entre GPS y Estabilidad
             const { gpsData: syncedGpsData, stabilityData: syncedStabilityData } =

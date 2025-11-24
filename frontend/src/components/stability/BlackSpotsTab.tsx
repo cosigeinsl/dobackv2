@@ -26,6 +26,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
 import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData } from '../../services/enhancedPDFExportService';
 import { logger } from '../../utils/logger';
+import { getVehicleParkCenter } from '../../utils/mapHelpers';
 import ClusterPopup from '../ClusterPopup';
 import EventDetailsErrorBoundary from '../EventDetailsErrorBoundary';
 import EventDetailsModal from '../EventDetailsModal';
@@ -61,6 +62,51 @@ function useDebouncedValue<T>(value: T, delay: number): T {
     return debouncedValue;
 }
 
+/**
+ * Genera comentario automático para análisis de puntos negros
+ */
+function generateBlackSpotsAnalysisComment(
+    totalSpots: number,
+    totalEvents: number,
+    graveSpots: number
+): string {
+    const sections: string[] = [];
+
+    sections.push(
+        `**Análisis de Puntos Negros**: Se identificaron **${totalSpots} zona(s) crítica(s)** ` +
+        `con un total de **${totalEvents} evento(s)** de inestabilidad. ` +
+        `De estas zonas, **${graveSpots} presentan eventos graves** que requieren atención prioritaria.\n\n`
+    );
+
+    if (graveSpots > 0) {
+        sections.push(
+            `**Interpretación**: La presencia de zonas con eventos graves indica áreas de alto riesgo ` +
+            `que requieren medidas correctivas inmediatas. Estas zonas pueden estar relacionadas con ` +
+            `características del firme, geometría de la vía, o patrones de tráfico específicos.\n\n`
+        );
+    } else if (totalSpots > 5) {
+        sections.push(
+            `**Interpretación**: El número de zonas críticas identificadas es moderado. ` +
+            `Se recomienda un análisis detallado de cada zona para identificar causas comunes.\n\n`
+        );
+    } else {
+        sections.push(
+            `**Interpretación**: El número de zonas críticas es bajo, lo que indica una operación ` +
+            `generalmente segura. Las zonas identificadas pueden requerir atención preventiva.\n\n`
+        );
+    }
+
+    sections.push(
+        `**Recomendaciones**:\n` +
+        `- Revisar las características del firme en las zonas identificadas\n` +
+        `- Considerar señalización adicional o medidas de calmado de tráfico\n` +
+        `- Formar a los conductores sobre las zonas de mayor riesgo\n` +
+        `- Implementar monitoreo continuo de estas zonas\n`
+    );
+
+    return sections.join('');
+}
+
 const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     onDataLoaded
 }) => {
@@ -87,10 +133,16 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    // ✅ CORRECCIÓN: Calcular centro inicial según parque del vehículo seleccionado
+    const initialCenterFromPark = useMemo(() => {
+        const parkCenter = getVehicleParkCenter(vehicles, vehicleIds);
+        return parkCenter || [40.5149, -3.7578];
+    }, [vehicles, vehicleIds]);
+
     // Estados del mapa
-    const [mapCenter, setMapCenter] = useState<[number, number]>([40.5149, -3.7578]);
+    const [mapCenter, setMapCenter] = useState<[number, number]>(initialCenterFromPark);
     const [mapZoom, setMapZoom] = useState(12);
-    const [initialCenter] = useState<[number, number]>([40.5149, -3.7578]);
+    const [initialCenter] = useState<[number, number]>(initialCenterFromPark);
     const [initialZoom] = useState(12);
     const mapRef = useRef<L.Map | null>(null);
     const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -168,11 +220,15 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
             logger.info(`URL completa: ${HOTSPOT_ENDPOINTS.CRITICAL_POINTS}?${params.toString()}`);
 
+            // ✅ CORRECCIÓN CRÍTICA: Usar exactamente los mismos parámetros que critical-points
             const rankingParams = new URLSearchParams({
                 organizationId,
                 limit: '15',
                 severity: severityFilter,
-                rotativoOn: rotativoFilter
+                rotativoOn: rotativoFilter,
+                minFrequency: minFrequencyFilter.toString(), // ✅ Mismo minFrequency
+                clusterRadius: radiusFilter.toString(), // ✅ Mismo clusterRadius
+                force: 'true' // ✅ Forzar recarga sin cache para debugging
             });
             if (vehicleIds && vehicleIds.length > 0) {
                 rankingParams.append('vehicleIds', vehicleIds.join(','));
@@ -231,7 +287,15 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             
             if (rankingResponse.success && rankingResponse.data) {
                 const rootRank: any = rankingResponse as any;
-                const dataRank: any = (rootRank.data && rootRank.data.data) ? rootRank.data.data : rankingResponse.data;
+                // ✅ CORRECCIÓN: La respuesta puede venir en rankingResponse.data.data o rankingResponse.data
+                let dataRank: any = rankingResponse.data;
+                
+                // Si hay una estructura anidada data.data, usar esa
+                if (rootRank.data && rootRank.data.data) {
+                    dataRank = rootRank.data.data;
+                } else if (rankingResponse.data.data) {
+                    dataRank = rankingResponse.data.data;
+                }
                 
                 logger.info('Parseando ranking:', {
                     hasRootData: !!rootRank.data,
@@ -240,15 +304,51 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     hasRanking: !!dataRank?.ranking,
                     rankingType: typeof dataRank?.ranking,
                     isArray: Array.isArray(dataRank?.ranking),
-                    rankingLength: Array.isArray(dataRank?.ranking) ? dataRank.ranking.length : 'N/A'
+                    rankingLength: Array.isArray(dataRank?.ranking) ? dataRank.ranking.length : 'N/A',
+                    rankingValue: dataRank?.ranking,
+                    rawDataRank: dataRank
                 });
                 
                 rankingData = Array.isArray(dataRank?.ranking) ? dataRank.ranking : [];
                 
+                // ✅ LOG CRÍTICO: Ver qué contiene realmente la respuesta
+                logger.info('🔍 DEBUGGING Ranking:', {
+                    dataRank: dataRank,
+                    hasRanking: !!dataRank?.ranking,
+                    rankingType: typeof dataRank?.ranking,
+                    rankingIsArray: Array.isArray(dataRank?.ranking),
+                    rankingLength: Array.isArray(dataRank?.ranking) ? dataRank.ranking.length : 'N/A',
+                    rankingValue: dataRank?.ranking,
+                    fullResponse: rankingResponse,
+                    responseData: rankingResponse.data
+                });
+                
                 logger.info(`Ranking cargado: ${rankingData.length} zonas`, {
                     firstZone: rankingData[0],
-                    allZones: rankingData.slice(0, 3)
+                    allZones: rankingData.slice(0, 3),
+                    totalLength: rankingData.length,
+                    hasData: rankingData.length > 0,
+                    rawResponse: rankingResponse
                 });
+                
+                // ✅ LOG ADICIONAL: Verificar si hay datos pero no se están mostrando
+                if (rankingData.length === 0 && clustersList.length > 0) {
+                    logger.error('❌ CRÍTICO: Ranking vacío pero hay clusters en el mapa', {
+                        clustersCount: clustersList.length,
+                        firstCluster: clustersList[0] ? {
+                            id: clustersList[0].id,
+                            frequency: clustersList[0].frequency,
+                            totalEvents: clustersList[0].totalEvents || clustersList[0].frequency,
+                            severity_counts: clustersList[0].severity_counts
+                        } : null,
+                        rankingParams: rankingParams.toString(),
+                        rankingResponse: {
+                            success: rankingResponse.success,
+                            hasData: !!rankingResponse.data,
+                            dataKeys: rankingResponse.data ? Object.keys(rankingResponse.data) : []
+                        }
+                    });
+                }
             } else {
                 logger.warn('No se pudo cargar ranking', {
                     success: rankingResponse.success,
@@ -427,12 +527,25 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         }
     }, []);
 
+    // ✅ CORRECCIÓN: Actualizar centro del mapa cuando cambie el vehículo seleccionado
+    useEffect(() => {
+        const parkCenter = getVehicleParkCenter(vehicles, vehicleIds);
+        if (parkCenter) {
+            setMapCenter(parkCenter);
+            logger.info('Centro del mapa actualizado según parque del vehículo', { 
+                center: parkCenter,
+                vehicleIds 
+            });
+        }
+    }, [vehicles, vehicleIds]);
+
     // Manejar reset de vista
     const handleResetView = useCallback(() => {
-        setMapCenter(initialCenter);
+        const parkCenter = getVehicleParkCenter(vehicles, vehicleIds);
+        setMapCenter(parkCenter || initialCenter);
         setMapZoom(initialZoom);
         setExpandedClusterId(null);
-    }, [initialCenter, initialZoom]);
+    }, [initialCenter, initialZoom, vehicles, vehicleIds]);
 
     // Detectar cambios en fullscreen
     useEffect(() => {
@@ -472,17 +585,60 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         }
     };
 
-    // Filtrar incidencias por categoría
+    // Filtrar incidencias por categoría - ✅ CORRECCIÓN: Usar ranking si está disponible, sino clusters
     const getIncidentsByCategory = (category: 'grave' | 'moderada' | 'leve') => {
+        // Si hay ranking, usarlo como fuente principal (más preciso)
+        if (ranking && ranking.length > 0) {
+            return ranking.filter(spot => {
+                // Verificar si tiene eventos de la categoría específica
+                if (category === 'grave') return (spot.grave || 0) > 0;
+                if (category === 'moderada') return (spot.moderada || 0) > 0;
+                if (category === 'leve') return (spot.leve || 0) > 0;
+                return false;
+            }).map(spot => ({
+                id: `ranking-${spot.rank}`,
+                lat: spot.lat,
+                lng: spot.lng,
+                location: spot.location,
+                frequency: spot.totalEvents || 0,
+                dominantSeverity: spot.dominantSeverity || category,
+                severity_counts: {
+                    grave: spot.grave || 0,
+                    moderada: spot.moderada || 0,
+                    leve: spot.leve || 0
+                }
+            }));
+        }
+        // Fallback a clusters
         return clusters.filter(c => c.dominantSeverity === category);
     };
 
     // Exportar reporte detallado a PDF
     const handleExportPDF = useCallback(async () => {
         try {
+            // ✅ Permitir exportación aunque no haya datos (mostrar 0 en métricas)
+            logger.info('Exportando PDF de puntos negros', { 
+                rankingLength: ranking?.length || 0,
+                clustersLength: clusters.length,
+                filters: { severity: severityFilter, rotativo: rotativoFilter }
+            });
+            
+            logger.info('Exportando PDF de puntos negros', { 
+                rankingLength: ranking.length,
+                clustersLength: clusters.length,
+                filters: { severity: severityFilter, rotativo: rotativoFilter }
+            });
             
             const totalEvents = ranking.reduce((sum, spot) => sum + (spot.totalEvents || 0), 0);
             const graveSpots = ranking.filter(spot => spot.grave > 0).length;
+
+            // ✅ LOG adicional para debug
+            logger.info('Datos calculados para PDF', { 
+                totalEvents, 
+                graveSpots, 
+                rankingLength: ranking.length,
+                firstSpot: ranking[0] 
+            });
 
             const kpis: EnhancedKPIData[] = [
                 {
@@ -559,10 +715,53 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             let mapImage: string | null = null;
             if (exportOptions?.includeMaps) {
                 try {
+                    // ✅ CORRECCIÓN: Centrar el mapa en todos los puntos negros antes de capturar
+                    if (mapRef.current && ranking.length > 0) {
+                        const validSpots = ranking.filter((spot: any) => 
+                            spot.lat && spot.lng && 
+                            !isNaN(spot.lat) && !isNaN(spot.lng) &&
+                            spot.lat >= 36 && spot.lat <= 44 &&
+                            spot.lng >= -10 && spot.lng <= 5
+                        );
+                        
+                        if (validSpots.length > 0) {
+                            // Calcular bounds que incluyan todos los puntos negros
+                            const bounds = L.latLngBounds(
+                                validSpots.map((spot: any) => [spot.lat, spot.lng] as [number, number])
+                            );
+                            
+                            // Expandir bounds para que no estén demasiado ajustados
+                            const expandedBounds = bounds.pad(0.15); // 15% de padding
+                            
+                            if (bounds.isValid()) {
+                                logger.info('Ajustando mapa para captura PDF', {
+                                    spotsCount: validSpots.length,
+                                    bounds: {
+                                        north: bounds.getNorth(),
+                                        south: bounds.getSouth(),
+                                        east: bounds.getEast(),
+                                        west: bounds.getWest()
+                                    }
+                                });
+                                
+                                // Ajustar vista del mapa para incluir todos los puntos negros
+                                mapRef.current.fitBounds(expandedBounds, {
+                                    padding: [50, 50],
+                                    maxZoom: 15,
+                                    animate: false // Sin animación para captura más rápida
+                                });
+                                
+                                // Esperar a que el mapa se ajuste completamente
+                                await new Promise(resolve => setTimeout(resolve, 1500));
+                            }
+                        }
+                    }
+                    
                     const mapElement = document.querySelector('.leaflet-container');
                     if (mapElement) {
+                        logger.info('Capturando mapa de puntos negros...');
                         const html2canvas = (await import('html2canvas')).default;
-                        await new Promise(resolve => setTimeout(resolve, 2000)); // Esperar renderizado completo
+                        await new Promise(resolve => setTimeout(resolve, 1000)); // Esperar renderizado completo
                         const canvas = await html2canvas(mapElement as HTMLElement, {
                             scale: 2,
                             useCORS: true,
@@ -572,11 +771,51 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                         });
                         mapImage = canvas.toDataURL('image/png');
                         logger.info('Mapa de puntos negros capturado exitosamente');
+                    } else {
+                        logger.warn('No se encontró elemento de mapa para capturar');
                     }
-                } catch (error) {
-                    logger.warn('Error capturando mapa para PDF de puntos negros', { error });
+                } catch (error: any) {
+                    logger.error('Error capturando mapa para PDF de puntos negros', { 
+                        error: error?.message || String(error),
+                        stack: error?.stack
+                    });
                 }
             }
+
+            /**
+             * Calcula el centro del mapa dinámicamente basado en los puntos negros
+             * Prioridad: 1) Centro de puntos negros, 2) Parque del vehículo, 3) Madrid centro
+             */
+            const calculateMapCenterFromHotspots = (): [number, number] => {
+                // 1. Si hay puntos negros, calcular centro basado en ellos
+                if (ranking.length > 0) {
+                    const validSpots = ranking.filter((spot: any) => spot.lat && spot.lng && !isNaN(spot.lat) && !isNaN(spot.lng));
+                    if (validSpots.length > 0) {
+                        const avgLat = validSpots.reduce((sum: number, spot: any) => sum + spot.lat, 0) / validSpots.length;
+                        const avgLng = validSpots.reduce((sum: number, spot: any) => sum + spot.lng, 0) / validSpots.length;
+                        logger.info('Centro del mapa calculado desde puntos negros', { 
+                            avgLat, 
+                            avgLng, 
+                            spotsCount: validSpots.length 
+                        });
+                        return [avgLat, avgLng];
+                    }
+                }
+                
+                // 2. ✅ CORRECCIÓN: Si el vehículo tiene parque asignado, usar sus coordenadas
+                const vehicleParkCenter = getVehicleParkCenter(vehicles, vehicleIds);
+                if (vehicleParkCenter) {
+                    logger.info('Usando ubicación del parque del vehículo', { 
+                        center: vehicleParkCenter,
+                        vehicleIds 
+                    });
+                    return vehicleParkCenter;
+                }
+                
+                // 3. Fallback a Madrid centro
+                logger.warn('Usando centro por defecto (Madrid centro) - no hay puntos negros ni parque del vehículo');
+                return [40.5149, -3.7578];
+            };
 
             const exportData: EnhancedTabExportData = {
                 tabName: 'Puntos Negros - Zonas Críticas',
@@ -589,10 +828,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 charts,
                 mapData: mapImage ? {
                     type: 'hotspots' as const,
-                    center: ranking.length > 0 && ranking[0].lat && ranking[0].lng 
-                        ? [ranking[0].lat, ranking[0].lng] as [number, number]
-                        : [40.5149, -3.7578] as [number, number],
-                    zoom: 12,
+                    center: calculateMapCenterFromHotspots(),
+                    zoom: ranking.length > 0 ? 13 : 12, // ✅ Zoom más cercano si hay puntos negros
                     points: totalEvents,
                     image: mapImage
                 } : undefined,
@@ -615,15 +852,26 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                         title: 'Analisis de Patrones Detectados',
                         type: 'text',
                         content: `Se identificaron ${ranking.length} zonas criticas con ${totalEvents} eventos totales. ${graveSpots} zonas presentan eventos de alta severidad. La zona con mayor frecuencia registro ${ranking[0]?.totalEvents || 0} eventos, indicando un patron recurrente que requiere investigacion y posibles medidas correctivas.`
+                    },
+                    {
+                        title: 'Comentarios y Recomendaciones',
+                        type: 'text',
+                        content: generateBlackSpotsAnalysisComment(ranking.length, totalEvents, graveSpots)
                     }
                 ]
             };
 
             await exportEnhancedTabToPDF(exportData);
             logger.info('PDF de puntos negros exportado exitosamente');
-        } catch (error) {
-            logger.error('Error exportando PDF de puntos negros', { error });
-            alert('Error al exportar PDF. Por favor, inténtelo de nuevo.');
+        } catch (error: any) {
+            const errorMessage = error?.message || String(error);
+            logger.error('Error exportando PDF de puntos negros', { 
+                error: errorMessage,
+                stack: error?.stack,
+                rankingLength: ranking?.length,
+                hasExportEnhancedTabToPDF: !!exportEnhancedTabToPDF
+            });
+            alert(`Error al exportar PDF: ${errorMessage}\n\nPor favor, revisa la consola para más detalles.`);
         }
     }, [ranking, exportEnhancedTabToPDF, exportOptions, captureElementEnhanced]);
 
@@ -643,14 +891,57 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         };
     }, [handleExportPDF, registerExportFunction, unregisterExportFunction, setIsExporting]);
 
-    // Estadísticas
+    // Estadísticas - ✅ CORRECCIÓN: Usar ranking como fuente principal para consistencia
     const stats = useMemo(() => {
-        // Usar apiTotals si está disponible, sino calcular desde ranking (más completo que clusters)
+        // ✅ Usar ranking como fuente principal (tiene los conteos correctos de graves/moderadas/leves)
+        if (ranking && ranking.length > 0) {
+            const totalClusters = ranking.length;
+            const totalEvents = ranking.reduce((sum, spot) => sum + (spot.totalEvents || 0), 0);
+            const graveCount = ranking.reduce((sum, spot) => sum + (spot.grave || 0), 0);
+            const moderadaCount = ranking.reduce((sum, spot) => sum + (spot.moderada || 0), 0);
+            const leveCount = ranking.reduce((sum, spot) => sum + (spot.leve || 0), 0);
+
+            return {
+                totalClusters,
+                totalEvents,
+                graveCount,
+                moderadaCount,
+                leveCount
+            };
+        }
+        
+        // ✅ CORRECCIÓN CRÍTICA: Fallback a clusters - contar eventos totales, no solo clusters por severidad
         const totalClusters = apiTotals?.totalClusters ?? clusters.length;
-        const totalEvents = apiTotals?.totalEvents ?? ranking.reduce((sum, spot) => sum + (spot.totalEvents || 0), 0) ?? clusters.reduce((sum, c) => sum + c.frequency, 0);
-        const graveCount = clusters.filter(c => c.dominantSeverity === 'grave').length;
-        const moderadaCount = clusters.filter(c => c.dominantSeverity === 'moderada').length;
-        const leveCount = clusters.filter(c => c.dominantSeverity === 'leve').length;
+        
+        // ✅ Contar eventos totales desde clusters (sumar frequency, no solo contar clusters)
+        const totalEvents = apiTotals?.totalEvents ?? clusters.reduce((sum, c) => sum + (c.frequency || c.totalEvents || 0), 0);
+        
+        // ✅ Contar eventos por severidad desde severity_counts de cada cluster (sumar, no solo contar clusters)
+        let graveCount = 0;
+        let moderadaCount = 0;
+        let leveCount = 0;
+        
+        clusters.forEach(cluster => {
+            const counts = cluster.severity_counts || {};
+            graveCount += counts.grave || 0;
+            moderadaCount += counts.moderada || 0;
+            leveCount += counts.leve || 0;
+        });
+        
+        // ✅ Si los conteos no suman el total, ajustar proporcionalmente
+        const currentSum = graveCount + moderadaCount + leveCount;
+        if (currentSum !== totalEvents && totalEvents > 0 && currentSum > 0) {
+            // Mantener proporciones pero escalar al total
+            const graveRatio = graveCount / currentSum;
+            const moderadaRatio = moderadaCount / currentSum;
+            
+            graveCount = Math.round(totalEvents * graveRatio);
+            moderadaCount = Math.round(totalEvents * moderadaRatio);
+            leveCount = totalEvents - graveCount - moderadaCount;
+        } else if (currentSum === 0 && totalEvents > 0) {
+            // Si no hay conteos, asumir todos leves
+            leveCount = totalEvents;
+        }
 
         return {
             totalClusters,
@@ -706,8 +997,26 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 }
             }
             
+            // ✅ VALIDACIÓN: Solo renderizar si las coordenadas son válidas (dentro de España)
+            const isValidCoordinate = (lat: number, lng: number): boolean => {
+                return lat && lng && 
+                       !isNaN(lat) && !isNaN(lng) &&
+                       lat >= 36 && lat <= 44 &&
+                       lng >= -10 && lng <= 5 &&
+                       lat !== 0 && lng !== 0;
+            };
+
             // Si no hay eventos individuales, crear un marcador para el cluster
             if (clusterEvents.length === 0) {
+                // Validar coordenadas antes de renderizar
+                if (!isValidCoordinate(cluster.lat, cluster.lng)) {
+                    logger.warn('Cluster con coordenadas inválidas omitido', { 
+                        clusterId: cluster.id, 
+                        lat: cluster.lat, 
+                        lng: cluster.lng 
+                    });
+                    return [];
+                }
                 return [(
                     <CircleMarker
                         key={`cluster-${cluster.id || clusterIndex}`}
@@ -739,8 +1048,13 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             }
             
             // Crear un marcador para cada evento individual (igual que velocidad)
+            // ✅ VALIDACIÓN: Filtrar eventos con coordenadas válidas (dentro de España)
             return clusterEvents
-                .filter((event: any) => event.lat && (event.lng || event.lon))
+                .filter((event: any) => {
+                    const lat = event.lat || cluster.lat;
+                    const lng = event.lng || event.lon || cluster.lng;
+                    return isValidCoordinate(lat, lng);
+                })
                 .map((event: any, eventIndex: number) => {
                     const eventLng = event.lng || event.lon || cluster.lng;
                     const eventLat = event.lat || cluster.lat;
@@ -956,12 +1270,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
 
             {/* Estadísticas - Unificadas */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4" style={{ margin: '0 24px' }}>
-                <div className="bg-slate-100 rounded-xl shadow-sm border-2 border-slate-300 p-4" style={{ borderColor: 'rgba(100, 116, 139, 0.3)' }}>
-                    <div className="text-sm font-medium text-slate-700 mb-1">Total Clusters</div>
-                    <div className="text-2xl font-bold text-slate-800">{stats.totalClusters}</div>
-                </div>
-
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4" style={{ margin: '0 24px' }}>
                 <div className="bg-sky-100 rounded-xl shadow-sm border-2 border-sky-300 p-4" style={{ borderColor: 'rgba(14, 165, 233, 0.3)' }}>
                     <div className="text-sm font-medium text-sky-700 mb-1">Total Eventos</div>
                     <div className="text-2xl font-bold text-sky-600">{stats.totalEvents}</div>
@@ -1087,7 +1396,15 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                             {ranking.length === 0 ? (
                                 <div className="text-center py-8 text-slate-500" style={{ backgroundColor: '#dbeafe' }}>
                                     <p>No hay zonas críticas para mostrar</p>
-                                    <p className="text-sm mt-2">Ajusta los filtros para ver más resultados</p>
+                                    {stats.totalEvents > 0 ? (
+                                        <p className="text-sm mt-2">
+                                            Hay {stats.totalEvents} evento(s) pero no se formaron clusters con los filtros actuales.
+                                            <br />
+                                            Intenta reducir la frecuencia mínima o ajustar los filtros.
+                                        </p>
+                                    ) : (
+                                        <p className="text-sm mt-2">Ajusta los filtros para ver más resultados</p>
+                                    )}
                                 </div>
                             ) : (
                                 ranking.map((zone, idx) => (

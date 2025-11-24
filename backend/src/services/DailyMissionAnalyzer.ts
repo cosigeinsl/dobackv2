@@ -1245,7 +1245,6 @@ export class DailyMissionAnalyzer {
         });
 
         const missionDate = dateFormatter.format(mission.startTime);
-        // ✅ CORRECCIÓN: vehicleName ya debería tener un valor legible siempre
         const vehicleLabel = mission.vehicleName || 'Vehículo desconocido';
 
         if (index === 0) {
@@ -1254,6 +1253,7 @@ export class DailyMissionAnalyzer {
 
         lines.push(`🔹 ${this.ordinalLabel(index + 1)} salida`, '');
 
+        // Mostrar resumen de intervenciones al inicio
         if (interventions.length > 0) {
             interventions.forEach((intervention, interventionIndex) => {
                 const startLabel = timeFormatter.format(intervention.startTime);
@@ -1266,76 +1266,140 @@ export class DailyMissionAnalyzer {
             lines.push('');
         }
 
-        const firstSegment = mission.segments[0];
-        if (firstSegment) {
-            const startGap = firstSegment.startTime.getTime() - mission.startTime.getTime();
-            if (startGap > 90 * 1000) {
-                lines.push(`${timeFormatter.format(mission.startTime)} – Salida detectada por rotativo; todavía no hay posición GPS.`);
-            }
+        // Construir línea de tiempo ordenada cronológicamente
+        interface TimelineEvent {
+            time: Date;
+            text: string;
         }
 
-        let previousSegmentEnd: Date | null = null;
+        const timelineEvents: TimelineEvent[] = [];
 
-        mission.segments.forEach((segment) => {
+        // Procesar todos los segmentos
+        let previousSegmentEnd: Date | null = null;
+        let previousSegment: MissionSegment | null = null;
+
+        for (const segment of mission.segments) {
+            // Detectar paradas significativas entre segmentos (>5 minutos)
             if (previousSegmentEnd) {
                 const gapSeconds = (segment.startTime.getTime() - previousSegmentEnd.getTime()) / 1000;
-                if (gapSeconds > this.config.maxGapBetweenPointsSeconds) {
-                    const gapMinutes = Math.round(gapSeconds / 60);
-                    lines.push(`${timeFormatter.format(previousSegmentEnd)} – Hueco de GPS (${gapMinutes} min). El rotativo quedó ${segment.rotativoState === 1 ? 'encendido' : 'apagado'}.`);
+                const gapMinutes = Math.round(gapSeconds / 60);
+                
+                if (gapSeconds > 300) { // Más de 5 minutos
+                    const stopLocation = previousSegment?.endLocation ?? 
+                        (previousSegment?.endCoord ? `${previousSegment.endCoord.lat.toFixed(4)}, ${previousSegment.endCoord.lng.toFixed(4)}` : 'ubicación desconocida');
+                    const rotativoAtStop = previousSegment?.rotativoState === 1 ? 'encendido' : 'apagado';
+                    const rotativoAfterStop = segment.rotativoState === 1 ? 'encendido' : 'apagado';
+                    
+                    // Mostrar parada
+                    if (previousSegment?.rotativoState !== segment.rotativoState) {
+                        if (previousSegment?.rotativoState === 1 && segment.rotativoState === 0) {
+                            timelineEvents.push({
+                                time: previousSegmentEnd,
+                                text: `Paran en ${stopLocation} y apagan el rotativo.`
+                            });
+                        } else if (previousSegment?.rotativoState === 0 && segment.rotativoState === 1) {
+                            timelineEvents.push({
+                                time: previousSegmentEnd,
+                                text: `Paran en ${stopLocation} y encienden el rotativo.`
+                            });
+                        }
+                    } else {
+                        timelineEvents.push({
+                            time: previousSegmentEnd,
+                            text: `Paran en ${stopLocation} durante ${gapMinutes} minutos. Rotativo ${rotativoAtStop}.`
+                        });
+                    }
+                    
+                    // Mostrar reanudación
+                    timelineEvents.push({
+                        time: segment.startTime,
+                        text: `Reanudan la marcha ${rotativoAfterStop === 'encendido' ? 'con rotativo encendido' : 'con rotativo apagado'}.`
+                    });
                 }
             }
 
-            const segmentLine = this.formatSegmentLine(segment, timeFormatter);
-            if (segmentLine) {
-                lines.push(segmentLine);
+            // Agregar el segmento
+            const segmentText = this.formatSegmentLineSimple(segment);
+            if (segmentText) {
+                timelineEvents.push({
+                    time: segment.startTime,
+                    text: segmentText
+                });
             }
-
-            segment.events?.forEach(event => {
-                if (event.type === 'stability') {
-                    lines.push(`${timeFormatter.format(new Date(event.timestamp))} – Incidencia de estabilidad (${event.severity ?? 'sin severidad'}) en ${event.description ?? 'sin descripción'}.`);
-                }
-            });
 
             previousSegmentEnd = segment.endTime;
-        });
+            previousSegment = segment;
+        }
 
+        // Agregar fin de sesión
         const lastSegment = mission.segments[mission.segments.length - 1];
         if (lastSegment) {
+            const endLocation = lastSegment.endLocation ?? 
+                (lastSegment.endCoord ? `${lastSegment.endCoord.lat.toFixed(4)}, ${lastSegment.endCoord.lng.toFixed(4)}` : 'sin datos');
+            const endRotativoState = mission.rotativoStateAtEnd === 1 ? 'encendido' : 'apagado';
             const missionEndGap = mission.endTime.getTime() - lastSegment.endTime.getTime();
+            
             if (missionEndGap > 90 * 1000) {
-                lines.push(`${timeFormatter.format(lastSegment.endTime)} – Se corta el GPS. Último dato del rotativo a las ${timeFormatter.format(mission.endTime)}.`);
+                timelineEvents.push({
+                    time: lastSegment.endTime,
+                    text: `Se pierde la señal GPS. Último dato del rotativo a las ${timeFormatter.format(mission.endTime)}. Rotativo ${endRotativoState}.`
+                });
+            } else {
+                timelineEvents.push({
+                    time: mission.endTime,
+                    text: `Llegan a ${endLocation}. Rotativo ${endRotativoState}.`
+                });
             }
-            // ✅ Eliminado: No mostrar mensaje de "No queda constancia clara de regreso al parque"
         }
+
+        // Ordenar cronológicamente
+        timelineEvents.sort((a, b) => a.time.getTime() - b.time.getTime());
+
+        // Convertir a líneas de texto con formato claro
+        timelineEvents.forEach(event => {
+            lines.push(`${timeFormatter.format(event.time)} – ${event.text}`);
+        });
 
         return lines;
     }
 
-    private formatSegmentLine(segment: MissionSegment, formatter: Intl.DateTimeFormat): string {
-        const time = formatter.format(segment.startTime);
-        const duration = this.formatDurationHuman(segment.durationSeconds);
+    private formatSegmentLineSimple(segment: MissionSegment): string {
         const distance = this.formatDistanceHuman(segment.distanceMeters);
-        const destination = segment.endLocation ?? (segment.endCoord ? `${segment.endCoord.lat.toFixed(4)}, ${segment.endCoord.lng.toFixed(4)}` : 'sin datos');
-        const origin = segment.startLocation ?? (segment.startCoord ? `${segment.startCoord.lat.toFixed(4)}, ${segment.startCoord.lng.toFixed(4)}` : 'sin datos');
-        const rotativoText = segment.rotativoState === 1 ? 'rotativo encendido' : 'rotativo apagado';
+        const duration = this.formatDurationHuman(segment.durationSeconds);
+        const destination = segment.endLocation ?? 
+            (segment.endCoord ? `${segment.endCoord.lat.toFixed(4)}, ${segment.endCoord.lng.toFixed(4)}` : 'sin datos');
+        const origin = segment.startLocation ?? 
+            (segment.startCoord ? `${segment.startCoord.lat.toFixed(4)}, ${segment.startCoord.lng.toFixed(4)}` : 'sin datos');
+        
+        const rotativoEstado = segment.rotativoState === 1 ? 'con rotativo encendido' : 'con rotativo apagado';
 
         switch (segment.type) {
-            case 'arrival':
-                return `${time} – Llegada a la emergencia en ${destination}. Permanencia de ${duration} con el ${rotativoText}.`;
-            case 'return':
-                if (destination === origin) {
-                    return `${time} – Inician regreso hacia el parque (último punto ${origin}). Trayecto de ${distance} con el ${rotativoText}.`;
-                }
-                return `${time} – Regreso hacia el parque desde ${origin} hasta ${destination}. ${distance} con el ${rotativoText}.`;
-            case 'idle':
-                return `${time} – Permanecen en ${destination} durante ${duration}, ${rotativoText}.`;
-            case 'transfer':
-                return `${time} – Traslado operativo hacia ${destination}. Recorrido de ${distance} con el ${rotativoText}.`;
             case 'departure':
-                return `${time} – Salida del parque desde ${origin}. Recorrido de ${distance} con el ${rotativoText}.`;
+                return `Salen del parque desde ${origin}. Recorren ${distance} ${rotativoEstado}.`;
+            
+            case 'transfer':
+                return `Se dirigen a ${destination}. Recorren ${distance} ${rotativoEstado}.`;
+            
+            case 'arrival':
+                return `Llegan a ${destination} y permanecen ${duration} ${rotativoEstado}.`;
+            
+            case 'return':
+                if (destination === origin || segment.distanceMeters < 100) {
+                    return `Regresan al parque. Recorren ${distance} ${rotativoEstado}.`;
+                }
+                return `Regresan al parque desde ${origin} hasta ${destination}. Recorren ${distance} ${rotativoEstado}.`;
+            
+            case 'idle':
+                return `Permanecen en ${destination} durante ${duration} ${rotativoEstado}.`;
+            
             default:
-                return `${time} – Movimiento operativo (${distance}, ${duration}) con el ${rotativoText}.`;
+                return `Se desplazan ${distance} en ${duration} ${rotativoEstado}.`;
         }
+    }
+
+    // Método legacy - mantener por compatibilidad pero usar formatSegmentLineSimple
+    private formatSegmentLine(segment: MissionSegment, formatter: Intl.DateTimeFormat): string {
+        return this.formatSegmentLineSimple(segment);
     }
 
     private composeDaySummary(context: {

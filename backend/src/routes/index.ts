@@ -83,6 +83,7 @@ import uploadUnifiedRoutes from './upload-unified';
 import uploadsRoutes from './uploads';
 import vehicleRoutes from './vehicles';
 import zonesRoutes from './zones';
+import ingestionRoutes from './ingestion';
 
 const router = Router();
 
@@ -997,12 +998,113 @@ function clusterEventsSpatialTemporal(events: any[], radiusMeters: number, timeW
         }
 
         if (cluster.events.length > 0) {
-            cluster.lat = cluster.lat / cluster.events.length;
-            cluster.lng = cluster.lng / cluster.events.length;
-            cluster.frequency = cluster.events.length;
+            // ✅ AGRUPACIÓN TEMPORAL MEJORADA: Agrupar eventos que ocurren en el mismo momento
+            // Si múltiples eventos ocurren dentro de una ventana temporal (timeWindowSeconds),
+            // se consideran como un solo evento y solo se devuelve el evento representativo (más severo)
+            let groupedEvents: any[] = [];
+            let temporalFrequency = 1;
+            
+            if (cluster.events.length > 1 && timeWindowSeconds > 0) {
+                // Ordenar eventos por timestamp
+                const sortedEvents = [...cluster.events].sort((a, b) => {
+                    const timeA = new Date(a.timestamp).getTime();
+                    const timeB = new Date(b.timestamp).getTime();
+                    return timeA - timeB;
+                });
+                
+                // Agrupar eventos en ventanas temporales
+                const temporalWindows: any[][] = [];
+                let currentWindow: any[] = [];
+                let windowStart: number | null = null;
+                
+                for (const event of sortedEvents) {
+                    const eventTime = new Date(event.timestamp).getTime();
+                    
+                    if (windowStart === null) {
+                        // Primer evento de la ventana
+                        windowStart = eventTime;
+                        currentWindow = [event];
+                    } else {
+                        const timeDiff = (eventTime - windowStart) / 1000; // Diferencia en segundos
+                        
+                        if (timeDiff <= timeWindowSeconds) {
+                            // Evento dentro de la ventana temporal actual
+                            currentWindow.push(event);
+                        } else {
+                            // Nuevo evento fuera de la ventana, finalizar ventana actual e iniciar nueva
+                            if (currentWindow.length > 0) {
+                                temporalWindows.push(currentWindow);
+                            }
+                            currentWindow = [event];
+                            windowStart = eventTime;
+                        }
+                    }
+                }
+                
+                // Agregar última ventana
+                if (currentWindow.length > 0) {
+                    temporalWindows.push(currentWindow);
+                }
+                
+                // Para cada ventana temporal, seleccionar el evento representativo (más severo)
+                // Orden de severidad: grave > moderada > leve
+                const severityPriority: Record<string, number> = { grave: 3, moderada: 2, leve: 1, 'CRÍTICA': 3, 'MODERADA': 2, 'LEVE': 1 };
+                
+                groupedEvents = temporalWindows.map(window => {
+                    // Encontrar el evento más severo de la ventana
+                    let representativeEvent = window[0];
+                    let maxPriority = severityPriority[representativeEvent.severity?.toLowerCase()] || 1;
+                    
+                    for (const event of window) {
+                        const priority = severityPriority[event.severity?.toLowerCase()] || 1;
+                        if (priority > maxPriority) {
+                            maxPriority = priority;
+                            representativeEvent = event;
+                        } else if (priority === maxPriority && event.severity === representativeEvent.severity) {
+                            // Si misma severidad, usar el primero (timestamp más temprano)
+                            // ya que están ordenados por timestamp
+                            continue;
+                        }
+                    }
+                    
+                    // Si hay múltiples eventos en la ventana, añadir metadata sobre cuántos se agruparon
+                    if (window.length > 1) {
+                        representativeEvent = {
+                            ...representativeEvent,
+                            _groupedCount: window.length,
+                            _groupedEvents: window.map(e => e.id || e.timestamp).filter(Boolean)
+                        };
+                    }
+                    
+                    return representativeEvent;
+                });
+                
+                // La frecuencia es el número de ventanas temporales únicas
+                temporalFrequency = temporalWindows.length;
+            } else {
+                // Sin agrupación temporal, usar eventos originales
+                groupedEvents = cluster.events;
+                temporalFrequency = cluster.events.length;
+            }
+            
+            // Recalcular centroide basado en eventos agrupados
+            const sumLat = groupedEvents.reduce((sum, e) => sum + e.lat, 0);
+            const sumLng = groupedEvents.reduce((sum, e) => sum + e.lng, 0);
+            const centroidLat = sumLat / groupedEvents.length;
+            const centroidLng = sumLng / groupedEvents.length;
+            
+            // ✅ IMPORTANTE: Mantener frecuencia original para filtros, pero usar frecuencia temporal para display
+            // La frecuencia original es la cantidad de eventos espaciales del cluster
+            const originalFrequency = cluster.events.length;
+            
+            cluster.lat = centroidLat;
+            cluster.lng = centroidLng;
+            cluster.events = groupedEvents; // ✅ Usar eventos agrupados temporalmente
+            cluster.frequency = originalFrequency; // ✅ Usar frecuencia original para filtros (minFrequency)
+            cluster.temporalFrequency = temporalFrequency; // ✅ Frecuencia temporal agrupada para display
             cluster.dominantSeverity = cluster.severity_counts.grave > 0 ? 'grave' :
                 cluster.severity_counts.moderada > 0 ? 'moderada' : 'leve';
-            cluster.location = `${cluster.lat.toFixed(4)}, ${cluster.lng.toFixed(4)}`;
+            cluster.location = `${centroidLat.toFixed(4)}, ${centroidLng.toFixed(4)}`;
             cluster.durationSeconds = cluster.timeSpan.end && cluster.timeSpan.start ?
                 (cluster.timeSpan.end - cluster.timeSpan.start) / 1000 : 0;
             
@@ -1760,6 +1862,7 @@ router.use('/panel', panelRoutes);
 router.use('/reports', reportsRoutes);
 router.use('/simple-reports', simpleReportsRoutes);
 router.use('/uploads', uploadsRoutes);
+router.use('/ingestion', ingestionRoutes);
 router.use('/upload', uploadRoutes);
 router.use('/upload-unified', uploadUnifiedRoutes); // NUEVO: Sistema unificado de subida
 router.use('/ingestion', ingestionRoutes); // Ruta de ingesta automática

@@ -423,4 +423,96 @@ router.post('/create-test-organization', async (req, res) => {
     }
 });
 
+// Endpoint para cambio temporal de rol (solo para admins)
+router.post('/switch-role', authenticate, async (req, res) => {
+    try {
+        const { role } = req.body;
+        const user = req.user as any;
+
+        if (!user) {
+            return res.status(401).json({
+                success: false,
+                message: 'Usuario no autenticado'
+            });
+        }
+
+        // Solo admins pueden cambiar de rol
+        if (user.role !== 'ADMIN') {
+            return res.status(403).json({
+                success: false,
+                message: 'Solo los administradores pueden cambiar de rol'
+            });
+        }
+
+        // Validar que el rol objetivo sea válido
+        if (!['ADMIN', 'MANAGER'].includes(role)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Rol no válido. Solo se permite ADMIN o MANAGER'
+            });
+        }
+
+        // Si ya tiene ese rol, no hacer nada
+        if (user.role === role) {
+            return res.status(400).json({
+                success: false,
+                message: 'Ya tienes ese rol asignado'
+            });
+        }
+
+        logger.info('🔄 Cambio temporal de rol solicitado', {
+            userId: user.id,
+            email: user.email,
+            fromRole: user.role,
+            toRole: role
+        });
+
+        // Generar nuevo JWT con el rol temporal
+        const newToken = jwt.sign(
+            {
+                id: user.id,
+                email: user.email,
+                role: role, // Rol temporal
+                organizationId: user.organizationId,
+                tempRole: true, // Indicador de rol temporal
+                originalRole: user.role // Guardar rol original
+            },
+            config.jwt.secret,
+            { expiresIn: '24h' }
+        );
+
+        // Establecer nueva cookie con el token temporal
+        res.cookie('token', newToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'lax',
+            maxAge: 24 * 60 * 60 * 1000, // 24 horas
+        });
+
+        logger.info('✅ Cambio temporal de rol completado', {
+            userId: user.id,
+            newRole: role,
+            tempRole: true
+        });
+
+        res.json({
+            success: true,
+            message: `Rol cambiado temporalmente a ${role}`,
+            data: {
+                role: role,
+                tempRole: true,
+                originalRole: user.role
+            }
+        });
+
+    } catch (error: any) {
+        logger.error('Error cambiando rol temporalmente:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error interno del servidor',
+            error: error.message
+        });
+    }
+});
+
 export default router;

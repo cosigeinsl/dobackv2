@@ -237,26 +237,59 @@ export function validateFileContent(
         return result;
     }
 
-    // Verificar primera línea (cabecera metadatos)
+    // ✅ NUEVO: Detectar formato (nuevo tiene línea vacía inicial, antiguo no)
+    let cabeceraIndex = 0;
+    let headerIndex = 1;
+    
+    // Si la primera línea no empieza con el tipo esperado, es formato nuevo (línea vacía inicial)
     const firstLine = lines[0].trim();
     const expectedHeader = EXPECTED_HEADERS[parsed.type];
-
+    
     if (expectedHeader && !expectedHeader.test(firstLine)) {
-        result.valid = false;
-        result.errors.push({
-            field: 'header',
-            message: `Cabecera inválida para tipo ${parsed.type}. Esperado: ${expectedHeader}`,
-            code: 'INVALID_HEADER',
-        });
+        // Formato nuevo: línea vacía inicial
+        cabeceraIndex = 1;
+        headerIndex = 2;
+        
+        // Verificar que la segunda línea tenga la cabecera correcta
+        if (lines.length > 1) {
+            const secondLine = lines[1].trim();
+            if (expectedHeader && !expectedHeader.test(secondLine)) {
+                result.valid = false;
+                result.errors.push({
+                    field: 'header',
+                    message: `Cabecera inválida para tipo ${parsed.type}. Esperado: ${expectedHeader}`,
+                    code: 'INVALID_HEADER',
+                });
+            }
+        }
+    } else {
+        // Formato antiguo: cabecera en primera línea
+        if (expectedHeader && !expectedHeader.test(firstLine)) {
+            result.valid = false;
+            result.errors.push({
+                field: 'header',
+                message: `Cabecera inválida para tipo ${parsed.type}. Esperado: ${expectedHeader}`,
+                code: 'INVALID_HEADER',
+            });
+        }
     }
 
-    // Verificar segunda línea (cabecera de columnas)
-    const secondLine = lines[1].trim();
-    if (secondLine === '') {
+    // Verificar línea de cabecera de columnas
+    if (lines.length > headerIndex) {
+        const headerLine = lines[headerIndex].trim();
+        if (headerLine === '') {
+            result.valid = false;
+            result.errors.push({
+                field: 'header',
+                message: 'Falta la línea de cabecera de columnas',
+                code: 'MISSING_COLUMN_HEADER',
+            });
+        }
+    } else {
         result.valid = false;
         result.errors.push({
             field: 'header',
-            message: 'Falta la línea de cabecera de columnas',
+            message: 'Archivo incompleto: falta cabecera de columnas',
             code: 'MISSING_COLUMN_HEADER',
         });
     }

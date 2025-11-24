@@ -6,6 +6,7 @@
 import { createLogger } from '../utils/logger';
 import { tomtomSpeedLimitsService } from './TomTomSpeedLimitsService';
 import { prisma } from '../lib/prisma';
+import { SignalProcessingService, SmoothingMethod } from './SignalProcessingService';
 
 const logger = createLogger('SpeedAnalyzer');
 
@@ -206,15 +207,27 @@ async function obtenerLimiteVelocidadOptimizado(
 
 /**
  * Detectar excesos de velocidad en una sesión
+ * ✅ MEJORADO: Aplica suavizado de señales antes de detectar excesos
  */
 export async function detectarExcesosSesion(
     sessionId: string,
     from?: Date | string,
-    to?: Date | string
+    to?: Date | string,
+    options?: {
+        applySmoothing?: boolean;
+        smoothingMethod?: SmoothingMethod;
+        smoothingWindowSeconds?: number;
+    }
 ): Promise<ExcesoVelocidad[]> {
 
     const dateFrom = from ? new Date(from) : undefined;
     const dateTo = to ? new Date(to) : undefined;
+    const {
+        applySmoothing = true,
+        smoothingMethod = 'mean',
+        smoothingWindowSeconds = 1.0
+    } = options || {};
+
     const session = await prisma.session.findUnique({
         where: { id: sessionId },
         include: {
@@ -236,31 +249,21 @@ export async function detectarExcesosSesion(
 
     if (!session) return [];
 
-    const excesos: ExcesoVelocidad[] = [];
-
     // Crear mapa de estado rotativo
     const rotativoMap = new Map();
     session.RotativoMeasurement.forEach(r => {
         rotativoMap.set(r.timestamp.getTime(), r.state);
     });
 
-    let ultimoExceso: ExcesoVelocidad | null = null;
-
     // Precomputar velocidades si faltan usando Haversine entre puntos consecutivos
     const toRad = (deg: number) => (deg * Math.PI) / 180;
+
+    // ✅ MEJORADO: Preparar datos para suavizado
+    const speedData: Array<{ timestamp: Date; speed: number; gps: typeof session.GpsMeasurement[0] }> = [];
 
     for (let i = 0; i < session.GpsMeasurement.length; i++) {
         const gps = session.GpsMeasurement[i];
         const prev = i > 0 ? session.GpsMeasurement[i - 1] : null;
-        // Buscar estado de rotativo más cercano
-        let rotativoOn = false;
-        const timestampGPS = gps.timestamp.getTime();
-        for (const [timestampRot, state] of Array.from(rotativoMap.entries())) {
-            if (Math.abs(timestampRot - timestampGPS) < 30000) {
-                rotativoOn = state === '1';
-                break;
-            }
-        }
 
         // Velocidad observada o calculada
         let speed = Number(gps.speed) || 0;
@@ -270,6 +273,55 @@ export async function detectarExcesosSesion(
                 const dKm = haversineKm(prev.latitude as number, prev.longitude as number, gps.latitude as number, gps.longitude as number);
                 const calcKmh = dKm * (3600 / dtSec);
                 if (isFinite(calcKmh)) speed = calcKmh;
+            }
+        }
+
+        if (esVelocidadValida(speed)) {
+            speedData.push({ timestamp: gps.timestamp, speed, gps });
+        }
+    }
+
+    // ✅ MEJORADO: Aplicar suavizado si está habilitado
+    let processedSpeedData = speedData;
+    if (applySmoothing && speedData.length > 3) {
+        const signalData = speedData.map(d => ({
+            timestamp: d.timestamp,
+            speed: d.speed
+        }));
+
+        const smoothed = SignalProcessingService.applySmoothing(
+            signalData,
+            ['speed'],
+            smoothingMethod,
+            smoothingWindowSeconds,
+            SignalProcessingService.estimateSamplingRate(signalData)
+        );
+
+        // Actualizar velocidades suavizadas
+        processedSpeedData = speedData.map((d, idx) => {
+            const smoothedItem = smoothed[idx];
+            return {
+                ...d,
+                speed: smoothedItem?.speed ?? d.speed
+            };
+        });
+    }
+
+    const excesos: ExcesoVelocidad[] = [];
+    let ultimoExceso: ExcesoVelocidad | null = null;
+
+    // Procesar puntos con velocidades suavizadas
+    for (const dataPoint of processedSpeedData) {
+        const gps = dataPoint.gps;
+        const speed = dataPoint.speed;
+
+        // Buscar estado de rotativo más cercano
+        let rotativoOn = false;
+        const timestampGPS = gps.timestamp.getTime();
+        for (const [timestampRot, state] of Array.from(rotativoMap.entries())) {
+            if (Math.abs(timestampRot - timestampGPS) < 30000) {
+                rotativoOn = state === '1';
+                break;
             }
         }
         // Obtener límite real usando caché local (evita saturar TomTom) y aplicar fallback estático si 0
@@ -339,18 +391,22 @@ export async function detectarExcesosSesion(
 
 /**
  * Agrupa excesos de velocidad en episodios continuos
- * Un episodio es un conjunto de excesos sin pausa > 30 segundos
+ * ✅ MEJORADO: Usa ventana temporal configurable y agrupa excesos cercanos
+ * Un episodio es un conjunto de excesos sin pausa > timeWindow segundos
  */
-export function agruparPorEpisodios(excesos: ExcesoVelocidad[]): EpisodioExceso[] {
+export function agruparPorEpisodios(
+    excesos: ExcesoVelocidad[],
+    timeWindowSeconds: number = 30
+): EpisodioExceso[] {
     if (excesos.length === 0) {
         logger.debug('agruparPorEpisodios: No hay excesos para agrupar');
         return [];
     }
 
-    const EPISODIO_PAUSA_MS = 30000; // 30 segundos sin exceso = nuevo episodio
+    const EPISODIO_PAUSA_MS = timeWindowSeconds * 1000; // Ventana temporal configurable
     const episodios: EpisodioExceso[] = [];
     
-    logger.debug(`agruparPorEpisodios: Agrupando ${excesos.length} excesos en episodios...`);
+    logger.debug(`agruparPorEpisodios: Agrupando ${excesos.length} excesos en episodios con ventana de ${timeWindowSeconds}s...`);
     
     // Ordenar excesos por timestamp
     const excesosOrdenados = [...excesos].sort((a, b) => 
@@ -366,7 +422,7 @@ export function agruparPorEpisodios(excesos: ExcesoVelocidad[]): EpisodioExceso[
         const exceso = excesosOrdenados[i];
         const prevExceso = i > 0 ? excesosOrdenados[i - 1] : null;
 
-        // Si es el primer exceso o hay pausa > 30s, iniciar nuevo episodio
+        // Si es el primer exceso o hay pausa > timeWindow, iniciar nuevo episodio
         if (!prevExceso || 
             (exceso.timestamp.getTime() - prevExceso.timestamp.getTime()) > EPISODIO_PAUSA_MS) {
             

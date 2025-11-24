@@ -1,6 +1,7 @@
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { logger } from '../utils/logger';
+import { compressImage } from '../utils/imageCompression';
 
 // ===========================
 // INTERFACES MEJORADAS
@@ -321,7 +322,7 @@ class EnhancedPDFExportService {
             // ===== MAPA =====
             if (exportData.mapData && exportData.mapData.image) {
                 checkPageBreak(130);
-                yPosition = this.renderMap(pdf, exportData.mapData, margin, contentWidth, yPosition);
+                yPosition = await this.renderMap(pdf, exportData.mapData, margin, contentWidth, yPosition);
             }
 
             // ===== SECCIONES PERSONALIZADAS =====
@@ -344,7 +345,7 @@ class EnhancedPDFExportService {
             if (exportData.charts && exportData.charts.length > 0) {
                 for (const chart of exportData.charts) {
                     checkPageBreak(90);
-                    yPosition = this.renderChart(pdf, chart, margin, contentWidth, yPosition);
+                    yPosition = await this.renderChart(pdf, chart, margin, contentWidth, yPosition);
                 }
             }
 
@@ -752,7 +753,10 @@ class EnhancedPDFExportService {
             xPos = margin + 2;
 
             // Hora
-            const time = new Date(violation.timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+            // ✅ Si timestamp ya es string formateado, usarlo directamente, sino formatear
+            const time = typeof violation.timestamp === 'string' && violation.timestamp.includes('/') 
+                ? violation.timestamp  // Ya está formateado (ej: "20/11/2025, 16:04")
+                : new Date(violation.timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
             pdf.text(time, xPos, yPosition + 5);
             xPos += colWidths[0] || 20;
 
@@ -889,26 +893,21 @@ class EnhancedPDFExportService {
 
         yPosition += 25;
 
-        // Renderizar cada punto negro - Mostrar todos si hay menos de 50, sino top 50
-        const spotsToShow = blackSpots.length > 50 
-            ? blackSpots.slice(0, 50) 
-            : blackSpots;
-
+        // ✅ CORRECCIÓN: Mostrar TODOS los puntos negros con desglose individual detallado
         // Título de tabla
         pdf.setFillColor(...this.colors.info);
         pdf.rect(margin, yPosition, contentWidth, 7, 'F');
         pdf.setFontSize(11);
         pdf.setTextColor(255, 255, 255);
-        const spotsTitle = spotsToShow.length === blackSpots.length 
-            ? `RANKING DETALLADO DE ZONAS CRITICAS (${blackSpots.length} ZONAS)`
-            : `RANKING DETALLADO DE ZONAS CRITICAS (TOP ${spotsToShow.length})`;
-        pdf.text(spotsTitle, margin + 3, yPosition + 5);
+        pdf.text(`DESGLOSE INDIVIDUAL DE TODAS LAS ZONAS CRITICAS (${blackSpots.length} ZONAS)`, margin + 3, yPosition + 5);
         yPosition += 10;
-        spotsToShow.forEach((spot) => {
-            checkPageBreak(25);
 
-            // Caja del punto negro
-            const boxHeight = 22;
+        // Renderizar TODOS los puntos negros con detalles individuales
+        blackSpots.forEach((spot, index) => {
+            checkPageBreak(35);
+
+            // Caja del punto negro con más altura para detalles
+            const boxHeight = 32;
 
             // Color según ranking
             let medalColor: [number, number, number] = this.colors.textSecondary;
@@ -936,40 +935,82 @@ class EnhancedPDFExportService {
 
             // Badge de ranking
             pdf.setFillColor(...medalColor);
-            pdf.circle(margin + 8, yPosition + 8, 5, 'F');
-            pdf.setFontSize(10);
+            pdf.circle(margin + 10, yPosition + 10, 6, 'F');
+            pdf.setFontSize(11);
             pdf.setTextColor(255, 255, 255);
-            pdf.text(rankText, margin + 8, yPosition + 10, { align: 'center' });
+            pdf.text(rankText, margin + 10, yPosition + 12.5, { align: 'center' });
 
-            // Ubicación
-            pdf.setFontSize(10);
+            // Ubicación (más espacio)
+            pdf.setFontSize(11);
             pdf.setTextColor(...this.colors.text);
-            const locText = spot.location.length > 45 ? spot.location.substring(0, 42) + '...' : spot.location;
-            pdf.text(locText, margin + 18, yPosition + 7);
+            pdf.setFont('helvetica', 'bold');
+            const locText = spot.location && spot.location.length > 50 ? spot.location.substring(0, 47) + '...' : (spot.location || 'Ubicación no disponible');
+            pdf.text(locText, margin + 22, yPosition + 8);
+            pdf.setFont('helvetica', 'normal');
 
-            // Total eventos
+            // Coordenadas (nuevo)
+            if (spot.coordinates && spot.coordinates.lat && spot.coordinates.lng) {
+                pdf.setFontSize(7);
+                pdf.setTextColor(...this.colors.textSecondary);
+                pdf.text(
+                    `Coords: [${spot.coordinates.lat.toFixed(4)}, ${spot.coordinates.lng.toFixed(4)}]`,
+                    margin + 22,
+                    yPosition + 13
+                );
+            }
+
+            // Total eventos y distribución por severidad (más detallado)
+            pdf.setFontSize(9);
+            pdf.setTextColor(...this.colors.text);
+            pdf.text(`Total: ${spot.totalEvents} eventos`, margin + 22, yPosition + 19);
+
+            // Distribución por severidad con colores visuales
             pdf.setFontSize(8);
-            pdf.setTextColor(...this.colors.secondary);
-            pdf.text(`Total: ${spot.totalEvents} eventos`, margin + 18, yPosition + 13);
+            const graveColor = spot.grave > 0 ? [220, 38, 38] : this.colors.textSecondary;
+            const moderadaColor = spot.moderada > 0 ? [249, 115, 22] : this.colors.textSecondary;
+            const leveColor = spot.leve > 0 ? [234, 179, 8] : this.colors.textSecondary;
 
-            // Distribución por severidad
+            // Graves
+            pdf.setFillColor(...graveColor);
+            pdf.circle(margin + 22, yPosition + 25, 2, 'F');
+            pdf.setTextColor(...graveColor);
+            pdf.text(`Graves: ${spot.grave}`, margin + 26, yPosition + 26);
+
+            // Moderadas
+            pdf.setFillColor(...moderadaColor);
+            pdf.circle(margin + 22 + (contentWidth / 3), yPosition + 25, 2, 'F');
+            pdf.setTextColor(...moderadaColor);
+            pdf.text(`Moderadas: ${spot.moderada}`, margin + 26 + (contentWidth / 3), yPosition + 26);
+
+            // Leves
+            pdf.setFillColor(...leveColor);
+            pdf.circle(margin + 22 + (contentWidth * 2 / 3), yPosition + 25, 2, 'F');
+            pdf.setTextColor(...leveColor);
+            pdf.text(`Leves: ${spot.leve}`, margin + 26 + (contentWidth * 2 / 3), yPosition + 26);
+
+            // Severidad dominante
             pdf.setFontSize(7);
-            pdf.text(`GRAVES: ${spot.grave}  |  MODERADOS: ${spot.moderada}  |  LEVES: ${spot.leve}`, margin + 18, yPosition + 18);
+            pdf.setTextColor(...this.colors.textSecondary);
+            pdf.text(
+                `Severidad dominante: ${spot.dominantSeverity?.toUpperCase() || 'N/A'}`,
+                margin + 22,
+                yPosition + 30
+            );
 
-            yPosition += boxHeight + 3;
+            yPosition += boxHeight + 4;
         });
 
         yPosition += 5;
         return yPosition;
     }
 
-    private renderMap(
+    private async renderMap(
         pdf: jsPDF,
         mapData: MapExportData,
         margin: number,
         contentWidth: number,
         yPosition: number
-    ): number {
+    ): Promise<number> {
         pdf.setFillColor(...this.colors.info);
         pdf.rect(margin, yPosition, contentWidth, 8, 'F');
         pdf.setFontSize(13);
@@ -986,10 +1027,18 @@ class EnhancedPDFExportService {
                 pdf.setLineWidth(0.5);
                 pdf.rect(margin, yPosition, contentWidth, mapHeight);
 
+                // ✅ MEJORADO: Comprimir imagen antes de añadir al PDF
+                const compressedMapImage = await compressImage(mapData.image, {
+                    maxWidth: 1920,
+                    maxHeight: 1080,
+                    quality: 0.85,
+                    format: 'jpeg'
+                });
+
                 // Imagen del mapa
                 pdf.addImage(
-                    mapData.image,
-                    'PNG',
+                    compressedMapImage,
+                    'JPEG',
                     margin + 1,
                     yPosition + 1,
                     contentWidth - 2,
@@ -1102,9 +1151,65 @@ class EnhancedPDFExportService {
             yPosition += 5;
         }
 
-        // Calcular anchos de columnas
-        const colWidths = table.columnWidths ||
-            Array(table.headers.length).fill(contentWidth / table.headers.length);
+        // ✅ CORRECCIÓN: Calcular anchos de columnas dinámicamente para evitar solapamiento
+        // Si no se proporcionan anchos personalizados, calcularlos basándose en el contenido
+        let colWidths: number[];
+        if (table.columnWidths && table.columnWidths.length === table.headers.length) {
+            // ✅ CORRECCIÓN: Escalar los anchos proporcionados para que quepan en contentWidth
+            const totalProvidedWidth = table.columnWidths.reduce((sum, w) => sum + w, 0);
+            if (totalProvidedWidth > contentWidth) {
+                const scale = contentWidth / totalProvidedWidth;
+                colWidths = table.columnWidths.map(w => w * scale);
+            } else {
+                // ✅ CORRECCIÓN: Si los anchos son menores, distribuirlos proporcionalmente para llenar el espacio
+                const remainingSpace = contentWidth - totalProvidedWidth;
+                const scale = contentWidth / totalProvidedWidth;
+                colWidths = table.columnWidths.map(w => w * scale);
+            }
+            // ✅ CORRECCIÓN: Asegurar que ningún ancho sea menor a 15mm (mínimo para evitar cortes)
+            colWidths = colWidths.map(w => Math.max(w, 15));
+            // Re-escalar si la suma excede después de aplicar el mínimo
+            const totalAfterMin = colWidths.reduce((sum, w) => sum + w, 0);
+            if (totalAfterMin > contentWidth) {
+                const finalScale = contentWidth / totalAfterMin;
+                colWidths = colWidths.map(w => w * finalScale);
+            }
+        } else {
+            // Calcular anchos basados en el contenido de las columnas
+            const maxContentLengths = table.headers.map((_, colIndex) => {
+                // Longitud del header
+                let maxLength = table.headers[colIndex].length;
+                
+                // Longitud máxima del contenido en esa columna
+                table.rows.slice(0, Math.min(20, table.rows.length)).forEach(row => {
+                    if (row[colIndex] !== undefined) {
+                        const cellLength = String(row[colIndex]).length;
+                        maxLength = Math.max(maxLength, cellLength);
+                    }
+                });
+                
+                return maxLength;
+            });
+            
+            // Calcular el total de "unidades de ancho"
+            const totalUnits = maxContentLengths.reduce((sum, len) => sum + Math.max(len, 10), 0);
+            
+            // Distribuir el ancho disponible proporcionalmente
+            colWidths = maxContentLengths.map(len => {
+                const units = Math.max(len, 10);
+                return (contentWidth * units) / totalUnits;
+            });
+            
+            // Asegurar un ancho mínimo de 20 para cada columna
+            colWidths = colWidths.map(width => Math.max(width, 20));
+            
+            // Ajustar si la suma excede el ancho disponible
+            const totalWidth = colWidths.reduce((sum, w) => sum + w, 0);
+            if (totalWidth > contentWidth) {
+                const scale = contentWidth / totalWidth;
+                colWidths = colWidths.map(w => w * scale);
+            }
+        }
         const rowHeight = 7;
 
         // Headers
@@ -1114,19 +1219,34 @@ class EnhancedPDFExportService {
         pdf.setFontSize(8);
         pdf.setTextColor(255, 255, 255);
 
+        // ✅ CORRECCIÓN: Mostrar encabezados completos sin truncar agresivamente
         let xPos = margin + 2;
         table.headers.forEach((header, i) => {
-            pdf.text(header, xPos, yPosition + 5);
+            const maxHeaderWidth = colWidths[i] - 4; // Dejar 2px de margen a cada lado
+            // Usar splitTextToSize para dividir en múltiples líneas si es necesario
+            const headerLines = pdf.splitTextToSize(header, maxHeaderWidth);
+            
+            // Si cabe en una línea, mostrarlo completo
+            if (headerLines.length === 1) {
+                pdf.text(header, xPos + 2, yPosition + 5, {
+                    maxWidth: maxHeaderWidth,
+                    align: 'left'
+                });
+            } else {
+                // Si necesita múltiples líneas, mostrar la primera línea
+                pdf.text(headerLines[0], xPos + 2, yPosition + 5, {
+                    maxWidth: maxHeaderWidth,
+                    align: 'left'
+                });
+            }
             xPos += colWidths[i];
         });
 
         yPosition += rowHeight;
 
-        // Filas - Si includeAllEvents está en las opciones, mostrar todas las filas
-        // Por ahora, aumentamos el límite a 100 filas si hay muchas
-        const maxRows = table.rows.length > 50 
-            ? (table.rows.length > 100 ? 100 : table.rows.length)
-            : Math.min(table.rows.length, 50);
+        // ✅ CORRECCIÓN: Mostrar TODAS las filas, sin límite artificial
+        // El PDF puede tener múltiples páginas, así que no hay problema en mostrar todas
+        const maxRows = table.rows.length;
         pdf.setFontSize(7);
 
         for (let r = 0; r < maxRows; r++) {
@@ -1152,8 +1272,26 @@ class EnhancedPDFExportService {
 
             row.forEach((cell, c) => {
                 const cellText = String(cell);
-                const truncated = cellText.length > 30 ? cellText.substring(0, 27) + '...' : cellText;
-                pdf.text(truncated, xPos, yPosition + 5);
+                const cellWidth = colWidths[c] - 4; // Margen de 2px a cada lado
+                
+                // ✅ CORRECCIÓN: Usar splitTextToSize para dividir en múltiples líneas si es necesario
+                // Esto evita truncar agresivamente y permite mostrar más contenido
+                const cellLines = pdf.splitTextToSize(cellText, cellWidth);
+                
+                // Mostrar la primera línea (o el texto completo si cabe)
+                pdf.text(cellLines[0] || cellText, xPos + 2, yPosition + 5, {
+                    maxWidth: cellWidth,
+                    align: 'left'
+                });
+                
+                // Si hay más líneas y hay espacio, mostrar indicador
+                if (cellLines.length > 1 && yPosition + rowHeight < pdf.internal.pageSize.getHeight() - 20) {
+                    // Mostrar "..." en la siguiente línea si hay espacio
+                    pdf.setFontSize(6);
+                    pdf.text('...', xPos + 2, yPosition + 9);
+                    pdf.setFontSize(7);
+                }
+                
                 xPos += colWidths[c] || 30;
             });
 
@@ -1182,13 +1320,13 @@ class EnhancedPDFExportService {
         return yPosition;
     }
 
-    private renderChart(
+    private async renderChart(
         pdf: jsPDF,
         chart: ChartData,
         margin: number,
         contentWidth: number,
         yPosition: number
-    ): number {
+    ): Promise<number> {
         pdf.setFontSize(12);
         pdf.setTextColor(...this.colors.text);
         pdf.text(chart.title, margin, yPosition);
@@ -1203,10 +1341,18 @@ class EnhancedPDFExportService {
 
         if (chart.image) {
             try {
+                // ✅ MEJORADO: Comprimir imagen antes de añadir al PDF
+                const compressedChartImage = await compressImage(chart.image, {
+                    maxWidth: 1920,
+                    maxHeight: 1080,
+                    quality: 0.85,
+                    format: 'jpeg'
+                });
+
                 const chartHeight = 70;
                 pdf.addImage(
-                    chart.image,
-                    'PNG',
+                    compressedChartImage,
+                    'JPEG',
                     margin,
                     yPosition,
                     contentWidth,
@@ -1427,7 +1573,9 @@ class EnhancedPDFExportService {
 
                     xPos = margin + 2;
 
-                    const date = new Date(violation.timestamp).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
+                    const date = typeof violation.timestamp === 'string' && violation.timestamp.includes('/') 
+                        ? violation.timestamp.split(',')[0]  // Extraer "20/11/2025" de "20/11/2025, 16:04"
+                        : new Date(violation.timestamp).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
                     pdf.text(date, xPos, yPosition + 5);
                     xPos += colWidths[0] || 25;
 
@@ -1674,15 +1822,23 @@ class EnhancedPDFExportService {
 
             if (routeData.mapImage) {
                 try {
-                    // ✅ Calcular proporción correcta de la imagen del mapa
+                    // ✅ MEJORADO: Comprimir imagen antes de añadir al PDF
+                    const compressedMapImage = await compressImage(routeData.mapImage, {
+                        maxWidth: 1920,
+                        maxHeight: 1080,
+                        quality: 0.85,
+                        format: 'jpeg'
+                    });
+
+                    // ✅ MEJORADO: Calcular proporción correcta de la imagen del mapa
                     const img = new Image();
-                    img.src = routeData.mapImage;
+                    img.src = compressedMapImage;
                     
                     // Esperar a que la imagen cargue para obtener sus dimensiones
                     await new Promise<void>((resolve, reject) => {
                         img.onload = () => {
                             try {
-                                // Calcular dimensiones manteniendo proporción
+                                // Calcular dimensiones manteniendo proporción y ajustando al espacio disponible
                                 const imgAspectRatio = img.width / img.height;
                                 const targetAspectRatio = mapWidth / mapHeight;
                                 
@@ -1691,24 +1847,34 @@ class EnhancedPDFExportService {
                                 let xOffset = margin;
                                 let yOffset = yPosition;
                                 
+                                // Ajustar para que la imagen llene el espacio disponible sin distorsión
                                 if (imgAspectRatio > targetAspectRatio) {
-                                    // Imagen más ancha - ajustar altura
+                                    // Imagen más ancha que el espacio - ajustar altura y centrar verticalmente
                                     finalHeight = mapWidth / imgAspectRatio;
                                     yOffset = yPosition + (mapHeight - finalHeight) / 2;
                                 } else {
-                                    // Imagen más alta - ajustar ancho
+                                    // Imagen más alta que el espacio - ajustar ancho y centrar horizontalmente
                                     finalWidth = mapHeight * imgAspectRatio;
                                     xOffset = margin + (mapWidth - finalWidth) / 2;
                                 }
                                 
-                                pdf.addImage(routeData.mapImage, 'PNG', xOffset, yOffset, finalWidth, finalHeight, undefined, 'FAST');
+                                // ✅ Asegurar que las dimensiones no excedan el espacio disponible
+                                finalWidth = Math.min(finalWidth, mapWidth);
+                                finalHeight = Math.min(finalHeight, mapHeight);
+                                
+                                // Añadir imagen con calidad mejorada
+                                pdf.addImage(compressedMapImage, 'JPEG', xOffset, yOffset, finalWidth, finalHeight, undefined, 'SLOW');
                                 yPosition += mapHeight + 5;
                                 resolve();
                             } catch (error) {
+                                logger.error('Error procesando imagen del mapa', { error });
                                 reject(error);
                             }
                         };
-                        img.onerror = () => reject(new Error('Error cargando imagen del mapa'));
+                        img.onerror = () => {
+                            logger.error('Error cargando imagen del mapa');
+                            reject(new Error('Error cargando imagen del mapa'));
+                        };
                     });
                     
                     pdf.setFontSize(7);
@@ -1998,6 +2164,8 @@ class EnhancedPDFExportService {
                 generatedBy: 'Sistema'
             } as any, pageWidth, pageHeight, margin);
 
+            // ✅ Sección de análisis y recomendaciones eliminada según solicitud del usuario
+
             // Guardar
             const now = new Date();
             const dateStr = now.toISOString().split('T')[0];
@@ -2029,6 +2197,95 @@ class EnhancedPDFExportService {
             });
             throw error;
         }
+    }
+
+    /**
+     * Genera comentario automático para análisis de recorridos
+     */
+    private generateRouteAnalysisComment(
+        distance: number,
+        durationSeconds: number,
+        avgSpeed: number,
+        efficiency: number,
+        eventsCount: number
+    ): string {
+        const durationHours = durationSeconds / 3600;
+        const efficiencyPct = efficiency * 100;
+
+        const sections: string[] = [];
+
+        sections.push(
+            `**Análisis del Recorrido**: El recorrido cubrió una distancia de **${distance.toFixed(2)} km** ` +
+            `en un tiempo de **${durationHours.toFixed(2)} horas**, ` +
+            `con una velocidad promedio de **${avgSpeed.toFixed(1)} km/h**. ` +
+            `Se registraron **${eventsCount} evento(s)** de inestabilidad durante el recorrido.\n\n`
+        );
+
+        sections.push(
+            `**Eficiencia**: La eficiencia del recorrido se estima en **${efficiencyPct.toFixed(1)}%**. ` +
+            `Este valor considera la relación entre distancia recorrida, tiempo empleado y eventos registrados.\n\n`
+        );
+
+        if (efficiencyPct > 80) {
+            sections.push(
+                `**Interpretación**: El recorrido muestra una alta eficiencia, con buena relación entre ` +
+                `distancia y tiempo, y pocos eventos de inestabilidad. La conducción fue eficiente y segura.\n\n`
+            );
+        } else if (efficiencyPct > 60) {
+            sections.push(
+                `**Interpretación**: El recorrido muestra una eficiencia moderada. Se recomienda revisar ` +
+                `los patrones de conducción y las rutas utilizadas para mejorar la eficiencia.\n\n`
+            );
+        } else {
+            sections.push(
+                `**Interpretación**: El recorrido muestra una eficiencia baja. Se recomienda un análisis ` +
+                `detallado de los factores que afectan la eficiencia, como rutas, velocidad y eventos de inestabilidad.\n\n`
+            );
+        }
+
+        if (eventsCount > 5) {
+            sections.push(
+                `**Atención**: El número de eventos registrados es elevado. Se recomienda revisar ` +
+                `las condiciones de conducción y considerar medidas correctivas.\n\n`
+            );
+        }
+
+        sections.push(
+            `**Recomendaciones**:\n` +
+            `- Optimizar rutas para reducir tiempo y distancia innecesarios\n` +
+            `- Mantener velocidades adecuadas según condiciones del tráfico y la vía\n` +
+            `- Anticipar y evitar zonas con alto número de eventos\n` +
+            `- Revisar patrones de conducción para mejorar eficiencia y seguridad\n`
+        );
+
+        return sections.join('');
+    }
+
+    /**
+     * Envuelve texto en líneas según ancho máximo
+     */
+    private wrapText(text: string, maxWidth: number, pdf: jsPDF): string[] {
+        const words = text.split(' ');
+        const lines: string[] = [];
+        let currentLine = '';
+
+        words.forEach(word => {
+            const testLine = currentLine + (currentLine ? ' ' : '') + word;
+            const testWidth = pdf.getTextWidth(testLine);
+            
+            if (testWidth > maxWidth && currentLine) {
+                lines.push(currentLine);
+                currentLine = word;
+            } else {
+                currentLine = testLine;
+            }
+        });
+
+        if (currentLine) {
+            lines.push(currentLine);
+        }
+
+        return lines;
     }
 }
 
