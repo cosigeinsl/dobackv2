@@ -80,10 +80,25 @@ jobs:
         # Verificar que la clave se guardó correctamente
         echo "🔍 Verificando configuración SSH..."
         ls -la ~/.ssh/
+        echo "🔍 Primeras líneas de la clave (sin mostrar contenido completo):"
+        head -1 ~/.ssh/id_ed25519
+        tail -1 ~/.ssh/id_ed25519
+        
+        # Verificar que SSH_HOST está configurado
+        echo "🔍 SSH_HOST: ${{ secrets.SSH_HOST }}"
+        echo "🔍 SSH_USER: ${{ secrets.SSH_USER }}"
+        echo "🔍 APP_DIR: ${{ secrets.APP_DIR }}"
         
         # Probar conexión SSH
         echo "🔍 Probando conexión SSH..."
-        ssh -o ConnectTimeout=10 -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "echo 'Conexion SSH exitosa'"
+        ssh -v -o ConnectTimeout=10 -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "echo 'Conexion SSH exitosa'" || {
+          echo "❌ Error en conexión SSH"
+          echo "Verifica que:"
+          echo "  1. SSH_PRIVATE_KEY está configurado correctamente en GitHub Secrets"
+          echo "  2. SSH_HOST es correcto: ${{ secrets.SSH_HOST }}"
+          echo "  3. La clave pública está en ~/.ssh/authorized_keys del servidor"
+          exit 1
+        }
         
     - name: 📤 Copiar Backend al servidor
       run: |
