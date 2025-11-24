@@ -222,15 +222,20 @@ elif command -v x-terminal-emulator &> /dev/null; then
     TERMINAL_CMD="x-terminal-emulator"
 fi
 
+TERMINALS_OPENED=0
+
 if [ -n "$TERMINAL_CMD" ]; then
     # Terminal 1: Logs del Backend (PM2)
     echo "   Abriendo terminal para logs del Backend..."
     if [ "$TERMINAL_CMD" == "gnome-terminal" ]; then
-        gnome-terminal --title="DobackSoft - Backend Logs" -- bash -c "bash '$BACKEND_SCRIPT'; exec bash" &
+        nohup gnome-terminal --title="DobackSoft - Backend Logs" -- bash -c "bash '$BACKEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+        TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
     elif [ "$TERMINAL_CMD" == "xterm" ]; then
-        xterm -title "DobackSoft - Backend Logs" -e bash -c "bash '$BACKEND_SCRIPT'; exec bash" &
+        nohup xterm -title "DobackSoft - Backend Logs" -e bash -c "bash '$BACKEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+        TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
     else
-        $TERMINAL_CMD -e bash -c "bash '$BACKEND_SCRIPT'; exec bash" &
+        nohup $TERMINAL_CMD -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+        TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
     fi
     
     sleep 2
@@ -238,20 +243,38 @@ if [ -n "$TERMINAL_CMD" ]; then
     # Terminal 2: Logs del Frontend/Apache2
     echo "   Abriendo terminal para logs del Frontend/Apache2..."
     if [ "$TERMINAL_CMD" == "gnome-terminal" ]; then
-        gnome-terminal --title="DobackSoft - Frontend/Apache2 Logs" -- bash -c "bash '$FRONTEND_SCRIPT'; exec bash" &
+        nohup gnome-terminal --title="DobackSoft - Frontend/Apache2 Logs" -- bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+        TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
     elif [ "$TERMINAL_CMD" == "xterm" ]; then
-        xterm -title "DobackSoft - Frontend/Apache2 Logs" -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" &
+        nohup xterm -title "DobackSoft - Frontend/Apache2 Logs" -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+        TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
     else
-        $TERMINAL_CMD -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" &
+        nohup $TERMINAL_CMD -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+        TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
     fi
     
-    echo -e "${GREEN}✅ Terminales abiertas${NC}"
-    echo ""
-    echo "   Terminal 1: Logs del Backend (PM2)"
-    echo "   Terminal 2: Logs del Frontend/Apache2"
-    echo ""
-    echo "   Nota: Los scripts temporales están en $TEMP_DIR"
-    echo ""
+    sleep 2
+    
+    if [ $TERMINALS_OPENED -gt 0 ]; then
+        echo -e "${GREEN}✅ Terminales abiertas${NC}"
+        echo ""
+        echo "   Terminal 1: Logs del Backend (PM2)"
+        echo "   Terminal 2: Logs del Frontend/Apache2"
+        echo ""
+        echo "   Nota: Los scripts temporales están en $TEMP_DIR"
+        echo ""
+        echo "✅ Proceso completado. Las terminales están abiertas."
+        echo "   Esta ventana se cerrará en 3 segundos..."
+        sleep 3
+    else
+        echo -e "${YELLOW}⚠️ No se pudieron abrir las terminales${NC}"
+        echo "   Los logs están disponibles con:"
+        echo "   - Backend: pm2 logs dobacksoft-backend"
+        echo "   - Apache2: tail -f /var/log/apache2/dobacksoft_access.log"
+        echo ""
+        echo "✅ Proceso completado. La ventana se cerrará en 5 segundos..."
+        sleep 5
+    fi
 else
     echo -e "${YELLOW}⚠️ No se encontró emulador de terminal (gnome-terminal, xterm, etc.)${NC}"
     echo "   Los logs están disponibles con:"
@@ -260,7 +283,6 @@ else
     echo ""
     # Limpiar scripts temporales si no se usaron
     rm -rf "$TEMP_DIR"
+    echo "✅ Proceso completado. La ventana se cerrará en 5 segundos..."
+    sleep 5
 fi
-
-echo "✅ Proceso completado. La ventana se cerrará en 5 segundos..."
-sleep 5
