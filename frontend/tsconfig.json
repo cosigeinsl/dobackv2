@@ -22,6 +22,7 @@
     "noImplicitThis": false,
     "noUncheckedIndexedAccess": false,
     "noEmitOnError": false,
+    "skipDefaultLibCheck": true,
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true,
@@ -44,12 +45,15 @@
     "vite-env.d.ts"
   ],
   "exclude": [
-    "src/components/__tests__",
+    "src/**/__tests__/**",
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
     "src/test",
     "src/test.ts",
     "src/test-auth.ts",
     "src/test-login.ts",
-    "src/test-setup.ts"
+    "src/test-setup.ts",
+    "node_modules"
   ],
   "references": [
     {
