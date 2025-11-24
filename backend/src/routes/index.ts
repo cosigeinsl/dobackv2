@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { prisma } from '../config/prisma';
+import { prisma } from '../lib/prisma';
 import { attachOrg } from '../middleware/attachOrg';
 import { authenticate } from '../middleware/auth';
 import {
