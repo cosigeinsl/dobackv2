@@ -9,7 +9,7 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { redisService } from '../services/RedisService';
+import { redisService } from '../services/redisService';
 import { createLogger } from '../utils/logger';
 
 const logger = createLogger('CacheMiddleware');
