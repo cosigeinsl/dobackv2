@@ -16,22 +16,33 @@ app.use(passport.initialize());
 
 // ⚡ IMPORTANTE: Inicializar servicios de geocercas ANTES de importar rutas
 // Usar IIFE async para manejar la inicialización asíncrona
+// No esperar para no bloquear el inicio del servidor
 (async () => {
     try {
+        console.log('[SERVER] Iniciando inicialización de geocercas...');
+        logger.info('[SERVER] Iniciando inicialización de geocercas...');
         const result = await initializeGeofenceServices(prisma);
         if (result) {
+            console.log('[SERVER] ✅ Servicios de geocercas inicializados correctamente');
             logger.info('✅ Servicios de geocercas inicializados correctamente');
         } else {
+            console.log('[SERVER] ⚠️ Servicios de geocercas no se pudieron inicializar');
             logger.warn('⚠️ Servicios de geocercas no se pudieron inicializar (continuando sin ellos)');
         }
     } catch (error: any) {
+        console.error('[SERVER] ❌ ERROR CAPTURADO EN IIFE:', error);
+        console.error('[SERVER] Mensaje:', error?.message);
+        console.error('[SERVER] Stack:', error?.stack);
         logger.error('❌ Error inicializando servicios de geocercas:', error?.message || error);
         if (error?.stack) {
             logger.error('Stack trace:', error.stack);
         }
         logger.warn('⚠️ Continuando sin servicios de geocercas para permitir inicio del servidor');
     }
-})();
+})().catch((error: any) => {
+    console.error('[SERVER] ❌ ERROR NO CAPTURADO EN IIFE:', error);
+    logger.error('❌ Error no capturado en inicialización de geocercas:', error);
+});
 
 // Importar rutas DESPUÉS de inicializar servicios
 import routes from '../routes';
