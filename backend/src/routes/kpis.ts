@@ -1194,7 +1194,39 @@ router.get('/summary',
                     // ✅ CORRECCIÓN CRÍTICA: Porcentaje rotativo sobre tiempo fuera de parque (claves 2 + 3 + 5)
                     // No sobre tiempo total, porque el rotativo solo se usa fuera de parque
                     const tiempoFueraParque = durations[2] + durations[3] + durations[5];
-                    const rotativoPercentage = tiempoFueraParque > 0 ? (rotativoSeconds / tiempoFueraParque) * 100 : 0;
+                    
+                    // ✅ FIX: Validar que rotativoSeconds no exceda tiempoFueraParque (imposible físicamente)
+                    // Si excede, clamp a 100% y loggear el error para diagnóstico
+                    let rotativoPercentage = 0;
+                    if (tiempoFueraParque > 0) {
+                        const rawPercentage = (rotativoSeconds / tiempoFueraParque) * 100;
+                        
+                        // Validar razonabilidad: el rotativo no puede estar encendido más tiempo del que el vehículo está fuera de parque
+                        if (rawPercentage > 100) {
+                            logger.error('⚠️ Porcentaje rotativo > 100% detectado (error en cálculo)', {
+                                rotativoSeconds,
+                                tiempoFueraParque,
+                                porcentajeRaw: rawPercentage,
+                                muestrasONFueraParque: rotativoSeconds / 15, // Aproximado
+                                durations: {
+                                    clave2: durations[2],
+                                    clave3: durations[3],
+                                    clave5: durations[5]
+                                }
+                            });
+                            // Clamp a 100% como máximo razonable
+                            rotativoPercentage = 100;
+                        } else if (rawPercentage < 0) {
+                            logger.warn('⚠️ Porcentaje rotativo < 0% detectado', {
+                                rotativoSeconds,
+                                tiempoFueraParque,
+                                porcentajeRaw: rawPercentage
+                            });
+                            rotativoPercentage = 0;
+                        } else {
+                            rotativoPercentage = rawPercentage;
+                        }
+                    }
 
                     summary.activity = {
                         km_total: Math.round(kmTotal * 10) / 10,
