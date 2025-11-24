@@ -148,6 +148,10 @@ const FileUploadManager: React.FC = () => {
     const [showCleanDBConfirmation, setShowCleanDBConfirmation] = useState(false);
     const [isCleaningDB, setIsCleaningDB] = useState(false);
 
+    // ✅ NUEVO: Estados para borrar datos de DOBACK024
+    const [showDeleteDoback024Confirmation, setShowDeleteDoback024Confirmation] = useState(false);
+    const [isDeletingDoback024, setIsDeletingDoback024] = useState(false);
+
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     // ✅ NUEVO: Función para borrar todos los datos
@@ -186,6 +190,50 @@ const FileUploadManager: React.FC = () => {
         } finally {
             setIsDeletingAll(false);
             setShowDeleteAllConfirmation(false);
+        }
+    };
+
+    // ✅ NUEVO: Función para borrar datos de DOBACK024
+    const handleDeleteDoback024Data = async () => {
+        try {
+            setIsDeletingDoback024(true);
+            logger.warn('🚨 Iniciando borrado de datos de DOBACK024');
+
+            const response = await apiService.post('/api/admin/delete-vehicle-data', {
+                vehicleIdentifier: 'DOBACK024',
+                confirmacion: 'ELIMINAR_VEHICULO'
+            });
+
+            if (response.success) {
+                logger.info('✅ Datos de DOBACK024 han sido eliminados', response);
+                
+                // Limpiar estados locales relacionados
+                setUploadResult(null);
+                setRecentSessions([]);
+                setAutoProcessResults(null);
+                setSelectedFiles([]);
+                setUploadError(null);
+                setAutoProcessError(null);
+                
+                // Limpiar localStorage
+                localStorage.removeItem('lastProcessingReport');
+
+                // Acceder a deleted directamente desde response (no response.data)
+                const deleted = (response as any).deleted || {};
+                const message = `✅ Todos los datos del vehículo DOBACK024 han sido eliminados exitosamente\n\nEliminados:\n- ${deleted.sessions || 0} sesiones\n- ${deleted.gps || 0} mediciones GPS\n- ${deleted.can || 0} mediciones CAN\n- ${deleted.rotativo || 0} mediciones Rotativo\n- ${deleted.estabilidad || 0} mediciones Estabilidad`;
+                
+                alert(message);
+            } else {
+                throw new Error(response.error || 'Error desconocido');
+            }
+
+        } catch (error: any) {
+            logger.error('❌ Error al eliminar datos de DOBACK024:', error);
+            const errorMessage = error.response?.data?.error || error.message || 'Error desconocido';
+            alert(`❌ Error al eliminar datos de DOBACK024: ${errorMessage}`);
+        } finally {
+            setIsDeletingDoback024(false);
+            setShowDeleteDoback024Confirmation(false);
         }
     };
 
@@ -707,16 +755,28 @@ const FileUploadManager: React.FC = () => {
                     </Typography>
                 </Box>
                 {canManageDatabase && (
-                    <Button
-                        variant="outlined"
-                        color="error"
-                        startIcon={<DeleteIcon />}
-                        onClick={() => setShowDeleteAllConfirmation(true)}
-                        disabled={isDeletingAll}
-                        sx={{ whiteSpace: 'nowrap' }}
-                    >
-                        {isDeletingAll ? 'Eliminando...' : 'Borrar Todos los Datos'}
-                    </Button>
+                    <Box sx={{ display: 'flex', gap: 2 }}>
+                        <Button
+                            variant="outlined"
+                            color="warning"
+                            startIcon={<DeleteIcon />}
+                            onClick={() => setShowDeleteDoback024Confirmation(true)}
+                            disabled={isDeletingDoback024 || isDeletingAll}
+                            sx={{ whiteSpace: 'nowrap' }}
+                        >
+                            {isDeletingDoback024 ? 'Eliminando...' : 'Borrar DOBACK024'}
+                        </Button>
+                        <Button
+                            variant="outlined"
+                            color="error"
+                            startIcon={<DeleteIcon />}
+                            onClick={() => setShowDeleteAllConfirmation(true)}
+                            disabled={isDeletingAll || isDeletingDoback024}
+                            sx={{ whiteSpace: 'nowrap' }}
+                        >
+                            {isDeletingAll ? 'Eliminando...' : 'Borrar Todos los Datos'}
+                        </Button>
+                    </Box>
                 )}
             </Box>
 
@@ -1624,6 +1684,70 @@ const FileUploadManager: React.FC = () => {
                                     variant="outlined"
                                     onClick={() => setShowDeleteAllConfirmation(false)}
                                     disabled={isDeletingAll}
+                                >
+                                    Cancelar
+                                </Button>
+                            </Box>
+                        </CardContent>
+                    </Card>
+                </Box>
+            )}
+
+            {/* Modal de Confirmación para Borrar DOBACK024 */}
+            {canManageDatabase && showDeleteDoback024Confirmation && (
+                <Box
+                    sx={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        bgcolor: 'rgba(0, 0, 0, 0.5)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 9999
+                    }}
+                >
+                    <Card sx={{ maxWidth: 500, m: 2 }}>
+                        <CardContent>
+                            <Box sx={{ mb: 3, textAlign: 'center' }}>
+                                <ExclamationTriangleIcon className="h-16 w-16 text-orange-600 mx-auto mb-2" />
+                                <Typography variant="h5" color="warning.main" fontWeight="bold" gutterBottom>
+                                    ⚠️ ADVERTENCIA: Borrar Datos de DOBACK024
+                                </Typography>
+                            </Box>
+
+                            <Typography variant="body1" sx={{ mb: 2 }}>
+                                Estás a punto de eliminar <strong>TODOS los datos del vehículo DOBACK024</strong> de la base de datos:
+                            </Typography>
+
+                            <Box component="ul" sx={{ mb: 3, pl: 2, '& li': { mb: 1 } }}>
+                                <li>Todas las sesiones de DOBACK024</li>
+                                <li>Todas las mediciones (GPS, CAN, Rotativo, Estabilidad) de DOBACK024</li>
+                                <li>Todos los eventos de estabilidad de DOBACK024</li>
+                                <li>Todos los segmentos operacionales de DOBACK024</li>
+                            </Box>
+
+                            <Alert severity="warning" sx={{ mb: 3 }}>
+                                <strong>Esta acción NO se puede deshacer.</strong> Todos los datos del vehículo DOBACK024 serán eliminados permanentemente.
+                            </Alert>
+
+                            <Box sx={{ display: 'flex', gap: 2 }}>
+                                <Button
+                                    fullWidth
+                                    variant="contained"
+                                    color="warning"
+                                    onClick={handleDeleteDoback024Data}
+                                    disabled={isDeletingDoback024}
+                                >
+                                    {isDeletingDoback024 ? 'Eliminando...' : 'Sí, eliminar DOBACK024'}
+                                </Button>
+                                <Button
+                                    fullWidth
+                                    variant="outlined"
+                                    onClick={() => setShowDeleteDoback024Confirmation(false)}
+                                    disabled={isDeletingDoback024}
                                 >
                                     Cancelar
                                 </Button>

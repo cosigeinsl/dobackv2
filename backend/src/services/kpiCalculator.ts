@@ -24,8 +24,8 @@
  */
 
 // import { prisma } from '../config/prisma'; // Comentado para usar importación dinámica
-import { createLogger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
+import { createLogger } from '../utils/logger';
 import { calcularTiemposPorClave } from './keyCalculator';
 import { kpiCacheService } from './KPICacheService';
 import { speedAnalyzer } from './speedAnalyzer';
@@ -151,7 +151,7 @@ export async function calcularKilometrosRecorridos(sessionIds: string[]): Promis
         const lon = Number(g.longitude);
 
         // Rechazar coordenadas inválidas o (0,0)
-        if (!lat || !lon || lat === 0 || lon === 0 || 
+        if (!lat || !lon || lat === 0 || lon === 0 ||
             lat < -90 || lat > 90 || lon < -180 || lon > 180) {
             return false;
         }
@@ -241,8 +241,8 @@ export async function calcularKilometrosRecorridos(sessionIds: string[]): Promis
 
             // Actualizar velocidad promedio solo con velocidades razonables
             if (actual.speed > 0 && actual.speed <= 200) {
-                velocidadPromedio = velocidadPromedio === 0 
-                    ? actual.speed 
+                velocidadPromedio = velocidadPromedio === 0
+                    ? actual.speed
                     : (velocidadPromedio + actual.speed) / 2;
             }
         } else if (gapSegundos > CONSTANTS.GPS_INTERPOLATION_THRESHOLD && velocidadPromedio > 0 && velocidadPromedio <= 200) {
@@ -371,9 +371,9 @@ export async function calcularHorasConduccion(sessionIds: string[]): Promise<{
     const sessions = await prisma.session.findMany({
         where: { id: { in: sessionIds } },
         include: {
-            gpsMeasurements: {
+            GpsMeasurement: {
                 where: { speed: { gt: 5 } }, // Velocidad > 5 km/h = en movimiento
-                select: { id: true }
+                select: { id: true, timestamp: true }
             }
         }
     });
@@ -384,14 +384,16 @@ export async function calcularHorasConduccion(sessionIds: string[]): Promise<{
     for (const session of sessions) {
         if (!session.startTime || !session.endTime) continue;
 
-        const duracionHoras = (session.endTime.getTime() - session.startTime.getTime()) / (1000 * 60 * 60);
-        const muestrasMovimiento = session.gpsMeasurements.length;
+        const muestrasMovimiento = session.GpsMeasurement.length;
 
-        // Solo contar si hubo movimiento significativo (>10% del tiempo)
-        const tiempoEstimadoMovimiento = (muestrasMovimiento * CONSTANTS.GPS_SAMPLE_INTERVAL) / 3600;
+        // ✅ CORRECCIÓN: Calcular tiempo REAL en movimiento basado en muestras GPS
+        // Cada muestra GPS = 5 segundos (CONSTANTS.GPS_SAMPLE_INTERVAL)
+        // Solo contamos muestras con velocidad > 5 km/h (ya filtradas en el query)
+        const tiempoEnMovimientoHoras = (muestrasMovimiento * CONSTANTS.GPS_SAMPLE_INTERVAL) / 3600;
 
-        if (tiempoEstimadoMovimiento > duracionHoras * 0.1) {
-            horasTotales += duracionHoras;
+        // Solo contar sesiones con movimiento significativo (>1 minuto)
+        if (tiempoEnMovimientoHoras > 0.0167) { // 1 minuto = 0.0167 horas
+            horasTotales += tiempoEnMovimientoHoras;
             sesionesConMovimiento++;
         }
     }
@@ -432,8 +434,8 @@ export async function calcularDisponibilidad(sessionIds: string[]): Promise<{
     const sesionesValidas = await prisma.session.count({
         where: {
             id: { in: sessionIds },
-            stabilityMeasurements: { some: {} },
-            gpsMeasurements: { some: {} },
+            StabilityMeasurement: { some: {} },
+            GpsMeasurement: { some: {} },
             RotativoMeasurement: { some: {} }
         }
     });
@@ -712,6 +714,50 @@ export async function calcularKPIsCompletos(filters: {
             time_outside_formatted: formatTime((tiemposPorClave.clave2_segundos + tiemposPorClave.clave3_segundos + tiemposPorClave.clave5_segundos) / 3600)
         };
 
+        // ✅ CORRECCIÓN: Calcular porcentaje de rotativo sobre tiempo FUERA DE PARQUE (claves 2+3+5)
+        // No sobre tiempo total, porque el rotativo solo tiene sentido cuando está fuera de parque
+        // Fórmula correcta: (Tiempo con rotativo ON) / (Tiempo fuera de parque) * 100
+        // Tiempo con rotativo ON = Clave 2 (Emergencia en movimiento) + Clave 3 (Emergencia parado)
+        // Tiempo fuera de parque = Clave 2 + Clave 3 + Clave 5 (Fuera de parque sin rotativo)
+        const tiempoConRotativo = tiemposPorClave.clave2_segundos + tiemposPorClave.clave3_segundos; // Claves con rotativo encendido
+        const tiempoFueraParque = tiemposPorClave.clave2_segundos + tiemposPorClave.clave3_segundos + tiemposPorClave.clave5_segundos; // Tiempo fuera de parque
+
+        let porcentajeRotativoCorrecto = 0;
+        if (tiempoFueraParque > 0) {
+            porcentajeRotativoCorrecto = (tiempoConRotativo / tiempoFueraParque) * 100;
+            // ✅ Asegurar que esté en rango [0, 100]
+            porcentajeRotativoCorrecto = Math.min(100, Math.max(0, porcentajeRotativoCorrecto));
+        } else if (tiempoConRotativo > 0) {
+            // Si hay tiempo con rotativo pero no hay tiempo fuera de parque, es un error de datos
+            logger.warn('⚠️ Tiempo con rotativo > 0 pero tiempo fuera de parque = 0. Datos inconsistentes.');
+            porcentajeRotativoCorrecto = 0;
+        }
+
+        // ✅ LOGGING PARA DEBUG
+        logger.info('🔍 DEBUG Porcentaje Rotativo:', {
+            clave2_segundos: tiemposPorClave.clave2_segundos,
+            clave3_segundos: tiemposPorClave.clave3_segundos,
+            clave5_segundos: tiemposPorClave.clave5_segundos,
+            tiempoConRotativo_segundos: tiempoConRotativo,
+            tiempoFueraParque_segundos: tiempoFueraParque,
+            tiempoConRotativo_minutos: Math.round(tiempoConRotativo / 60),
+            tiempoFueraParque_minutos: Math.round(tiempoFueraParque / 60),
+            porcentajeCalculado: porcentajeRotativoCorrecto.toFixed(2),
+            porcentajeAnterior: tiempoRotativo.porcentaje_on,
+            formula: `(${Math.round(tiempoConRotativo / 60)} min / ${Math.round(tiempoFueraParque / 60)} min) * 100`,
+            sessionIds_count: sessionIds.length
+        });
+
+        // ✅ VALIDACIÓN ADICIONAL: Si el porcentaje es 100% pero hay tiempo en clave 5, es un error
+        if (porcentajeRotativoCorrecto >= 99.9 && tiemposPorClave.clave5_segundos > 0) {
+            logger.warn('⚠️ Porcentaje rotativo = 100% pero hay tiempo en Clave 5. Posible error de cálculo.', {
+                porcentaje: porcentajeRotativoCorrecto,
+                clave5_segundos: tiemposPorClave.clave5_segundos,
+                tiempoConRotativo,
+                tiempoFueraParque
+            });
+        }
+
         const resultado = {
             states,
             activity: {
@@ -721,7 +767,7 @@ export async function calcularKPIsCompletos(filters: {
                 driving_hours: horasConduccion.horas,
                 driving_hours_formatted: horasConduccion.horas_formateado,
                 rotativo_on_seconds: Math.round(tiempoRotativo.tiempo_horas * 3600),
-                rotativo_on_percentage: Math.round(tiempoRotativo.porcentaje_on * 10) / 10,
+                rotativo_on_percentage: Math.round(porcentajeRotativoCorrecto * 10) / 10, // ✅ CORREGIDO: Usar porcentaje sobre tiempo fuera de parque
                 rotativo_on_formatted: tiempoRotativo.tiempo_formateado,
                 emergency_departures: horasConduccion.sesiones_con_movimiento // Aproximado por ahora
             },

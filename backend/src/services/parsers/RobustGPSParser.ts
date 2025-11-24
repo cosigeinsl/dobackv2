@@ -8,9 +8,12 @@
  * - Interpolación de gaps < 10s
  * - Usa Hora Raspberry (no GPS UTC) para timestamps
  * - Detección automática de cruce de medianoche
+ * - ✅ NUEVO: Soporte para formato nuevo (doback024) con delimitador `;`
+ * - ✅ NUEVO: Correcciones automáticas de timestamps y coordenadas
  * 
  * Casos reales verificados:
- * - DOBACK028: GPS 98% válido (7,556 líneas)
+ * - DOBACK028: GPS 98% válido (7,556 líneas) - Formato antiguo
+ * - DOBACK024: GPS con formato nuevo y correcciones automáticas
  * - DOBACK026: GPS 0% válido (maneja con gracia)
  */
 
@@ -18,6 +21,28 @@ import { createLogger } from '../../utils/logger';
 import { haversineDistance } from './gpsUtils';
 
 const logger = createLogger('RobustGPSParser');
+
+// ✅ Función local para parsear timestamps
+function parseDateTime(dateTimeStr: string): Date | null {
+    try {
+        // dd/mm/yyyy hh:mm:ss
+        const match = dateTimeStr.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4}) (\d{1,2}):(\d{2}):(\d{2})$/);
+        if (match) {
+            const [, day, month, year, hour, minute, second] = match;
+            return new Date(
+                parseInt(year),
+                parseInt(month) - 1,
+                parseInt(day),
+                parseInt(hour),
+                parseInt(minute),
+                parseInt(second)
+            );
+        }
+        return null;
+    } catch (error) {
+        return null;
+    }
+}
 
 export interface GPSPoint {
     timestamp: Date;
@@ -53,6 +78,138 @@ export interface GPSParsingResult {
  * - Coordenadas inválidas (0,0 o truncadas)
  * - Diferencia entre Hora Raspberry y Hora GPS
  */
+// ✅ Funciones de corrección automática (importadas de sessionParsers.ts)
+interface FixResult {
+    fixed: boolean;
+    original: string;
+    corrected: string;
+    fixes: string[];
+}
+
+function fixIncompleteYear(dateStr: string): FixResult {
+    const original = dateStr;
+    let corrected = dateStr;
+    const fixes: string[] = [];
+    if (dateStr.match(/\/20[0-9]$/)) {
+        corrected = dateStr.replace(/\/20([0-9])$/, '/202$1');
+        fixes.push(`Año incompleto: "/20[0-9]" → "/202[0-9]"`);
+    }
+    if (dateStr.match(/\/202$/)) {
+        corrected = dateStr.replace(/\/202$/, '/2025');
+        fixes.push('Año incompleto: "/202" → "/2025"');
+    }
+    if (dateStr.match(/\/205$/)) {
+        corrected = dateStr.replace(/\/205$/, '/2025');
+        fixes.push('Año incompleto: "/205" → "/2025"');
+    }
+    return { fixed: corrected !== original, original, corrected, fixes };
+}
+
+function fixDoubleSeparators(dateStr: string, referenceDate?: Date): FixResult {
+    const original = dateStr;
+    let corrected = dateStr;
+    const fixes: string[] = [];
+    if (dateStr.includes('//')) {
+        const parts = dateStr.split('//');
+        if (referenceDate && parts.length === 2) {
+            const month = (referenceDate.getMonth() + 1).toString().padStart(2, '0');
+            const year = referenceDate.getFullYear().toString();
+            if (parts[0].match(/^\d{1,2}$/) && parts[1].match(/^\d{1,2}$/)) {
+                const day = parts[0].padStart(2, '0');
+                corrected = `${day}/${month}/${year}`;
+                fixes.push(`Separadores dobles reconstruidos usando fecha de referencia`);
+            }
+        } else {
+            corrected = dateStr.replace(/\/+/g, '/');
+            fixes.push('Separadores dobles limpiados');
+        }
+    }
+    return { fixed: corrected !== original, original, corrected, fixes };
+}
+
+function cleanInvalidChars(dateStr: string, referenceDate?: Date): FixResult {
+    const original = dateStr;
+    let corrected = dateStr;
+    const fixes: string[] = [];
+    if (dateStr.match(/[^0-9\/\s]/)) {
+        corrected = dateStr.replace(/[^0-9\/\s]/g, '');
+        fixes.push('Caracteres inválidos eliminados');
+        if (referenceDate && corrected.match(/^\d{1,2}\/\d{1,2}$/)) {
+            const parts = corrected.split('/');
+            const month = (referenceDate.getMonth() + 1).toString().padStart(2, '0');
+            const year = referenceDate.getFullYear().toString();
+            if (parts.length === 2) {
+                const day = parts[0].padStart(2, '0');
+                corrected = `${day}/${month}/${year}`;
+                fixes.push('Fecha reconstruida usando referencia');
+            }
+        }
+    }
+    return { fixed: corrected !== original, original, corrected, fixes };
+}
+
+function fixIncompleteTime(timeStr: string): FixResult {
+    const original = timeStr;
+    let corrected = timeStr;
+    const fixes: string[] = [];
+    if (timeStr.match(/:\s*$/)) {
+        corrected = timeStr.replace(/:\s*$/, ':00');
+        fixes.push('Segundos faltantes completados con "00"');
+    }
+    const singleDigitSecond = timeStr.match(/^(\d{1,2}):(\d{2}):(\d{1})$/);
+    if (singleDigitSecond) {
+        corrected = timeStr.replace(/:(\d{1})$/, ':$10');
+        fixes.push('Segundo incompleto completado con cero inicial');
+    }
+    return { fixed: corrected !== original, original, corrected, fixes };
+}
+
+function tryFixTimestamp(dateStr: string, timeStr: string, referenceDate?: Date): { fixed: boolean; date: Date | null; corrections: string[] } {
+    let workingDate = dateStr.trim();
+    let workingTime = timeStr.trim();
+    const allCorrections: string[] = [];
+    const cleanResult = cleanInvalidChars(workingDate, referenceDate);
+    if (cleanResult.fixed) {
+        workingDate = cleanResult.corrected;
+        allCorrections.push(...cleanResult.fixes);
+    }
+    const separatorResult = fixDoubleSeparators(workingDate, referenceDate);
+    if (separatorResult.fixed) {
+        workingDate = separatorResult.corrected;
+        allCorrections.push(...separatorResult.fixes);
+    }
+    const yearResult = fixIncompleteYear(workingDate);
+    if (yearResult.fixed) {
+        workingDate = yearResult.corrected;
+        allCorrections.push(...yearResult.fixes);
+    }
+    const timeResult = fixIncompleteTime(workingTime);
+    if (timeResult.fixed) {
+        workingTime = timeResult.corrected;
+        allCorrections.push(...timeResult.fixes);
+    }
+    const combinedStr = `${workingDate} ${workingTime}`;
+    const parsedDate = parseDateTime(combinedStr);
+    return { fixed: parsedDate !== null && allCorrections.length > 0, date: parsedDate, corrections: allCorrections };
+}
+
+function fixMissingNegativeSign(lon: string, contextLat?: string): FixResult {
+    const original = lon;
+    let corrected = lon;
+    const fixes: string[] = [];
+    if (contextLat) {
+        const latNum = parseFloat(contextLat);
+        if (latNum >= 35 && latNum <= 45) {
+            const lonNum = parseFloat(lon);
+            if (lonNum > 0 && lonNum < 10 && !lon.startsWith('-')) {
+                corrected = `-${lon}`;
+                fixes.push('Signo negativo agregado (ubicación en Península Ibérica)');
+            }
+        }
+    }
+    return { fixed: corrected !== original, original, corrected, fixes };
+}
+
 export function parseGPSRobust(buffer: Buffer, fechaSesion?: Date): GPSParsingResult {
     const contenido = buffer.toString('utf-8');
     const lineas = contenido.split('\n');
@@ -66,25 +223,60 @@ export function parseGPSRobust(buffer: Buffer, fechaSesion?: Date): GPSParsingRe
         sinSenal: 0,
         coordenadasInvalidas: 0,
         timestampsCorruptos: 0,
-        saltosGPS: 0 // NUEVO
+        saltosGPS: 0
     };
+
+    // ✅ DETECTAR FORMATO: nuevo (;) vs antiguo (,)
+    let fileFormat: 'new' | 'old' = 'old';
+    let startIndex = 0;
+    
+    // Si primera línea está vacía, es formato nuevo
+    if (lineas[0]?.trim() === '') {
+        fileFormat = 'new';
+        startIndex = 1;
+        logger.info('📋 GPS formato nuevo detectado (línea vacía inicial, delimitador ;)');
+    } else {
+        // Verificar delimitador en primera línea de datos
+        for (let i = 0; i < Math.min(10, lineas.length); i++) {
+            const linea = lineas[i]?.trim();
+            if (linea && !linea.startsWith('GPS;') && !linea.startsWith('HoraRaspberry') && !linea.startsWith('Timestamp')) {
+                if (linea.includes(';') && !linea.includes(',')) {
+                    fileFormat = 'new';
+                    logger.info('📋 GPS formato nuevo detectado (delimitador ;)');
+                    break;
+                } else if (linea.includes(',') && !linea.includes(';')) {
+                    fileFormat = 'old';
+                    logger.info('📋 GPS formato antiguo detectado (delimitador ,)');
+                    break;
+                }
+            }
+        }
+    }
 
     // Detectar cabecera y fecha de sesión
     let fechaSesionDetectada: Date | null = fechaSesion || null;
     let ultimoTimestamp: Date | null = null;
-    let ultimoPuntoValido: GPSPoint | null = null; // NUEVO: Para detectar saltos
+    let ultimoPuntoValido: GPSPoint | null = null;
 
-    for (let i = 0; i < lineas.length; i++) {
+    for (let i = startIndex; i < lineas.length; i++) {
         const linea = lineas[i].trim();
 
         // Saltar líneas vacías o cabeceras
-        if (!linea || linea.startsWith('GPS;') || linea.startsWith('HoraRaspberry')) {
-            // Intentar extraer fecha de cabecera
+        if (!linea || linea.startsWith('GPS;') || linea.startsWith('HoraRaspberry') || linea.startsWith('Timestamp')) {
+            // ✅ DETECTAR NUEVA SESIÓN: Resetear punto de referencia para no comparar entre sesiones
             if (linea.startsWith('GPS;')) {
                 const match = linea.match(/(\d{2})\/(\d{2})\/(\d{4})/);
-                if (match && !fechaSesionDetectada) {
+                if (match) {
                     const [_, dia, mes, año] = match;
-                    fechaSesionDetectada = new Date(parseInt(año), parseInt(mes) - 1, parseInt(dia));
+                    const nuevaFecha = new Date(parseInt(año), parseInt(mes) - 1, parseInt(dia));
+                    
+                    // Si es una nueva sesión (diferente fecha o primera vez), resetear referencias
+                    if (!fechaSesionDetectada || nuevaFecha.getTime() !== fechaSesionDetectada.getTime()) {
+                        fechaSesionDetectada = nuevaFecha;
+                        ultimoPuntoValido = null; // ✅ RESETEAR para nueva sesión
+                        ultimoTimestamp = null; // ✅ RESETEAR timestamp también
+                        logger.debug(`🔄 Nueva sesión GPS detectada: ${fechaSesionDetectada.toISOString()}`);
+                    }
                 }
             }
             continue;
@@ -103,8 +295,8 @@ export function parseGPSRobust(buffer: Buffer, fechaSesion?: Date): GPSParsingRe
             continue;
         }
 
-        // Parsear línea con datos
-        const partes = linea.split(',');
+        // ✅ PARSEAR SEGÚN FORMATO
+        const partes = fileFormat === 'new' ? linea.split(';') : linea.split(',');
 
         if (partes.length < 10) {
             problemas.push({
@@ -115,20 +307,83 @@ export function parseGPSRobust(buffer: Buffer, fechaSesion?: Date): GPSParsingRe
             continue;
         }
 
+        // ✅ FILTRAR LÍNEAS VACÍAS EN FORMATO NUEVO (;;;;;;;;;;)
+        if (fileFormat === 'new') {
+            const latStr = partes[3]?.trim() || '';
+            const lonStr = partes[4]?.trim() || '';
+            // Si ambas coordenadas están vacías, es una línea sin datos GPS
+            if (!latStr || !lonStr || latStr === '' || lonStr === '') {
+                contadores.sinSenal++;
+                problemas.push({
+                    tipo: 'GPS_SIN_SENAL',
+                    linea: i + 1,
+                    descripcion: 'Línea sin datos GPS (coordenadas vacías)'
+                });
+                continue;
+            }
+        }
+
         try {
-            // Extraer campos
-            const horaRaspberry = partes[0].replace('Hora Raspberry-', '').trim();
-            const fecha = partes[1].trim();
-            const horaGPS = partes[2].replace('Hora GPS-', '').trim();
-            const latStr = partes[3].trim();
-            const lonStr = partes[4].trim();
+            // ✅ EXTRAER CAMPOS SEGÚN FORMATO
+            let horaRaspberry: string;
+            let fecha: string;
+            let horaGPS: string;
+            let latStr: string;
+            let lonStr: string;
+            let altitude: number;
+            let hdop: number;
+            let fix: string;
+            let satellites: number;
+            let speed: number;
+            let timestampStr: string = '';
+
+            if (fileFormat === 'new') {
+                // Formato nuevo: Timestamp;FechaGPS;HoraGPS;Latitud;Longitud;Altitud;HDOP;Fix;NumSats;Velocidad(km/h)
+                timestampStr = partes[0].trim();
+                fecha = partes[1].trim() || timestampStr.split(' ')[0] || '';
+                horaGPS = partes[2].trim() || timestampStr.split(' ')[1] || '';
+                latStr = partes[3].trim();
+                lonStr = partes[4].trim();
+                altitude = parseFloat(partes[5] || '0');
+                hdop = parseFloat(partes[6] || '99.9');
+                fix = partes[7].trim() || '0';
+                satellites = parseInt(partes[8] || '0');
+                speed = parseFloat(partes[9] || '0');
+                
+                // Extraer hora de timestamp si está completo
+                if (timestampStr.includes(' ')) {
+                    const [datePart, timePart] = timestampStr.split(' ');
+                    fecha = datePart;
+                    horaRaspberry = timePart;
+                } else {
+                    horaRaspberry = horaGPS || '';
+                }
+            } else {
+                // Formato antiguo: Hora Raspberry-HH:MM:SS,Fecha,Hora GPS-HH:MM:SS,Latitud,Longitud,...
+                horaRaspberry = partes[0].replace('Hora Raspberry-', '').trim();
+                fecha = partes[1].trim();
+                horaGPS = partes[2].replace('Hora GPS-', '').trim();
+                latStr = partes[3].trim();
+                lonStr = partes[4].trim();
+                altitude = parseFloat(partes[5] || '0');
+                hdop = parseFloat(partes[6] || '99.9');
+                fix = partes[7].trim() || '0';
+                satellites = parseInt(partes[8] || '0');
+                speed = parseFloat(partes[9] || '0');
+            }
+
+            // ✅ APLICAR CORRECCIONES AUTOMÁTICAS
+            // Corregir coordenadas sin signo negativo
+            if (latStr && lonStr) {
+                const lonFix = fixMissingNegativeSign(lonStr, latStr);
+                if (lonFix.fixed) {
+                    lonStr = lonFix.corrected;
+                    logger.debug(`🔧 Longitud corregida línea ${i + 1}: "${lonFix.original}" → "${lonFix.corrected}" [${lonFix.fixes.join(', ')}]`);
+                }
+            }
+
             const lat = parseFloat(latStr);
             const lon = parseFloat(lonStr);
-            const altitude = parseFloat(partes[5]);
-            const hdop = parseFloat(partes[6]);
-            const fix = partes[7].trim();
-            const satellites = parseInt(partes[8]);
-            const speed = parseFloat(partes[9]);
 
             // ✅ VALIDACIÓN 1: Números válidos
             if (isNaN(lat) || isNaN(lon)) {
@@ -184,7 +439,7 @@ export function parseGPSRobust(buffer: Buffer, fechaSesion?: Date): GPSParsingRe
                 continue;
             }
 
-            // ✅ VALIDACIÓN 4: Rango España (36-44°N, -10 a 5°E)
+            // ✅ VALIDACIÓN 5: Rango España (36-44°N, -10 a 5°E)
             // Rechazar coordenadas fuera de España (filtrar datos corruptos)
             if (lat < 36 || lat > 44) {
                 contadores.coordenadasInvalidas++;
@@ -206,8 +461,66 @@ export function parseGPSRobust(buffer: Buffer, fechaSesion?: Date): GPSParsingRe
                 continue; // ← Filtrar coordenadas fuera de España
             }
 
-            // ✅ VALIDACIÓN 5: Detectar saltos GPS (> 1km entre mediciones consecutivas)
-            if (ultimoPuntoValido) {
+            // ✅ PARSEAR TIMESTAMP CON CORRECCIONES AUTOMÁTICAS (PRIMERO para validar saltos GPS)
+            let timestamp: Date | null = null;
+            
+            if (fileFormat === 'new' && timestampStr) {
+                // Formato nuevo: intentar parsear directamente el timestamp
+                const dateTimeMatch = timestampStr.match(/(\d{2}\/\d{2}\/\d{4})\s+(\d{2}:\d{2}:\d{2})/);
+                if (dateTimeMatch) {
+                    const [, datePart, timePart] = dateTimeMatch;
+                    // Intentar corregir si es necesario
+                    const fixResult = tryFixTimestamp(datePart, timePart, fechaSesionDetectada || undefined);
+                    if (fixResult.date) {
+                        timestamp = fixResult.date;
+                        if (fixResult.corrections.length > 0) {
+                            logger.debug(`🔧 Timestamp corregido línea ${i + 1}: "${timestampStr}" → "${datePart} ${timePart}" [${fixResult.corrections.join(', ')}]`);
+                        }
+                    } else {
+                        // Intentar parsear sin correcciones
+                        timestamp = parseDateTime(`${datePart} ${timePart}`);
+                    }
+                } else {
+                    // Intentar corregir el timestamp completo
+                    const parts = timestampStr.split(' ');
+                    if (parts.length >= 2) {
+                        const fixResult = tryFixTimestamp(parts[0], parts[1], fechaSesionDetectada || undefined);
+                        if (fixResult.date) {
+                            timestamp = fixResult.date;
+                            if (fixResult.corrections.length > 0) {
+                                logger.debug(`🔧 Timestamp corregido línea ${i + 1}: "${timestampStr}" → "${parts[0]} ${parts[1]}" [${fixResult.corrections.join(', ')}]`);
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Formato antiguo: usar función existente
+                timestamp = parseTimestampRaspberry(horaRaspberry, fecha, fechaSesionDetectada, ultimoTimestamp);
+            }
+
+            // Si aún no se pudo parsear, intentar correcciones
+            if (!timestamp && fecha && horaRaspberry) {
+                const fixResult = tryFixTimestamp(fecha, horaRaspberry, fechaSesionDetectada || undefined);
+                if (fixResult.date) {
+                    timestamp = fixResult.date;
+                    logger.debug(`🔧 Timestamp corregido línea ${i + 1}: "${fecha} ${horaRaspberry}" → "${fixResult.date}" [${fixResult.corrections.join(', ')}]`);
+                }
+            }
+
+            if (!timestamp) {
+                contadores.timestampsCorruptos++;
+                logger.warn(`⚠️ No se pudo parsear timestamp: "${timestampStr || `${fecha} ${horaRaspberry}`}"`);
+                problemas.push({
+                    tipo: 'TIMESTAMP_CORRUPTO',
+                    linea: i + 1,
+                    descripcion: `Timestamp inválido: ${timestampStr || `${horaRaspberry} ${fecha}`}`
+                });
+                continue;
+            }
+
+            // ✅ VALIDACIÓN 6: Detectar y FILTRAR saltos GPS (DESPUÉS de parsear timestamp)
+            // Ahora podemos validar si el salto es razonable según el tiempo transcurrido
+            if (ultimoPuntoValido && ultimoTimestamp) {
                 const distancia = haversineDistance(
                     ultimoPuntoValido.latitude,
                     ultimoPuntoValido.longitude,
@@ -215,31 +528,41 @@ export function parseGPSRobust(buffer: Buffer, fechaSesion?: Date): GPSParsingRe
                     lon
                 );
 
-                // Si el salto es > 1km, es sospechoso
-                if (distancia > 1000) {
+                const tiempoTranscurridoSegundos = (timestamp.getTime() - ultimoTimestamp.getTime()) / 1000;
+                
+                // Calcular velocidad máxima razonable (250 km/h = 69.4 m/s para emergencias)
+                const velocidadMaximaRazonable = 69.4; // m/s
+                const distanciaMaximaRazonable = velocidadMaximaRazonable * Math.abs(tiempoTranscurridoSegundos);
+                
+                // Filtrar saltos GPS si:
+                // 1. Distancia > 1km Y tiempo < 1 segundo (imposible)
+                // 2. Distancia > 50km (muy sospechoso, probablemente corrupto)
+                // 3. Distancia > distancia máxima razonable (imposible físicamente)
+                const esSaltoImposible = distancia > 1000 && tiempoTranscurridoSegundos < 1;
+                const esSaltoMuyGrande = distancia > 50000; // 50km
+                const esSaltoFisicamenteImposible = distancia > distanciaMaximaRazonable && tiempoTranscurridoSegundos > 0;
+
+                if (esSaltoImposible || esSaltoMuyGrande || esSaltoFisicamenteImposible) {
                     contadores.saltosGPS++;
-                    logger.warn(`⚠️ Salto GPS detectado: ${distancia.toFixed(0)}m en línea ${i + 1}`);
+                    contadores.coordenadasInvalidas++;
+                    logger.warn(`⚠️ Salto GPS detectado y FILTRADO: ${distancia.toFixed(0)}m en ${tiempoTranscurridoSegundos.toFixed(1)}s (línea ${i + 1})`);
+                    problemas.push({
+                        tipo: 'SALTO_GPS_FILTRADO',
+                        linea: i + 1,
+                        descripcion: `Salto GPS de ${distancia.toFixed(0)}m en ${tiempoTranscurridoSegundos.toFixed(1)}s filtrado (${ultimoPuntoValido.latitude}, ${ultimoPuntoValido.longitude}) → (${lat}, ${lon})`
+                    });
+                    continue; // ✅ FILTRAR el punto
+                } else if (distancia > 1000) {
+                    // Salto grande pero posible: solo reportar, no filtrar
+                    contadores.saltosGPS++;
+                    logger.debug(`⚠️ Salto GPS detectado (pero posible): ${distancia.toFixed(0)}m en ${tiempoTranscurridoSegundos.toFixed(1)}s (línea ${i + 1})`);
                     problemas.push({
                         tipo: 'SALTO_GPS',
                         linea: i + 1,
-                        descripcion: `Salto GPS de ${distancia.toFixed(0)}m (${ultimoPuntoValido.latitude}, ${ultimoPuntoValido.longitude}) → (${lat}, ${lon})`
+                        descripcion: `Salto GPS de ${distancia.toFixed(0)}m en ${tiempoTranscurridoSegundos.toFixed(1)}s (${ultimoPuntoValido.latitude}, ${ultimoPuntoValido.longitude}) → (${lat}, ${lon})`
                     });
                     // No continue - permitimos el punto pero lo reportamos
                 }
-            }
-
-            // ✅ USAR HORA RASPBERRY (no GPS, que está en UTC)
-            // ✅ Pasar ultimoTimestamp para detectar cruce de medianoche
-            const timestamp = parseTimestampRaspberry(horaRaspberry, fecha, fechaSesionDetectada, ultimoTimestamp);
-
-            if (!timestamp) {
-                contadores.timestampsCorruptos++;
-                problemas.push({
-                    tipo: 'TIMESTAMP_CORRUPTO',
-                    linea: i + 1,
-                    descripcion: `Timestamp inválido: ${horaRaspberry} ${fecha}`
-                });
-                continue;
             }
 
             ultimoTimestamp = timestamp;
@@ -276,8 +599,10 @@ export function parseGPSRobust(buffer: Buffer, fechaSesion?: Date): GPSParsingRe
         }
     }
 
+    // ✅ Asegurar que el porcentaje nunca supere 100%
+    // (puede pasar si hay errores en el conteo, pero no debería)
     const porcentajeValido = contadores.total > 0
-        ? (contadores.validas / contadores.total) * 100
+        ? Math.min(100, Math.max(0, (contadores.validas / contadores.total) * 100))
         : 0;
 
     logger.info('GPS parseado', {

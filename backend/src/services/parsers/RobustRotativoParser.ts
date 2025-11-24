@@ -2,6 +2,117 @@ import { createLogger } from '../../utils/logger';
 
 const logger = createLogger('RobustRotativoParser');
 
+// ✅ Funciones de corrección automática
+interface FixResult {
+    fixed: boolean;
+    original: string;
+    corrected: string;
+    fixes: string[];
+}
+
+function fixIncompleteYear(dateStr: string): FixResult {
+    const original = dateStr;
+    let corrected = dateStr;
+    const fixes: string[] = [];
+    if (dateStr.match(/\/20[0-9]$/)) {
+        corrected = dateStr.replace(/\/20([0-9])$/, '/202$1');
+        fixes.push(`Año incompleto: "/20[0-9]" → "/202[0-9]"`);
+    }
+    if (dateStr.match(/\/202$/)) {
+        corrected = dateStr.replace(/\/202$/, '/2025');
+        fixes.push('Año incompleto: "/202" → "/2025"');
+    }
+    if (dateStr.match(/\/205$/)) {
+        corrected = dateStr.replace(/\/205$/, '/2025');
+        fixes.push('Año incompleto: "/205" → "/2025"');
+    }
+    return { fixed: corrected !== original, original, corrected, fixes };
+}
+
+function fixDoubleSeparators(dateStr: string, referenceDate?: Date): FixResult {
+    const original = dateStr;
+    let corrected = dateStr;
+    const fixes: string[] = [];
+    if (dateStr.includes('//')) {
+        const parts = dateStr.split('//');
+        if (referenceDate && parts.length === 2) {
+            const month = (referenceDate.getMonth() + 1).toString().padStart(2, '0');
+            const year = referenceDate.getFullYear().toString();
+            if (parts[0].match(/^\d{1,2}$/) && parts[1].match(/^\d{1,2}$/)) {
+                const day = parts[0].padStart(2, '0');
+                corrected = `${day}/${month}/${year}`;
+                fixes.push(`Separadores dobles reconstruidos usando fecha de referencia`);
+            }
+        } else {
+            corrected = dateStr.replace(/\/+/g, '/');
+            fixes.push('Separadores dobles limpiados');
+        }
+    }
+    return { fixed: corrected !== original, original, corrected, fixes };
+}
+
+function cleanInvalidChars(dateStr: string, referenceDate?: Date): FixResult {
+    const original = dateStr;
+    let corrected = dateStr;
+    const fixes: string[] = [];
+    if (dateStr.match(/[^0-9\/\s-]/)) {
+        corrected = dateStr.replace(/[^0-9\/\s-]/g, '');
+        fixes.push('Caracteres inválidos eliminados');
+    }
+    return { fixed: corrected !== original, original, corrected, fixes };
+}
+
+function fixIncompleteTime(timeStr: string): FixResult {
+    const original = timeStr;
+    let corrected = timeStr;
+    const fixes: string[] = [];
+    if (timeStr.match(/:\s*$/)) {
+        corrected = timeStr.replace(/:\s*$/, ':00');
+        fixes.push('Segundos faltantes completados con "00"');
+    }
+    const singleDigitSecond = timeStr.match(/^(\d{1,2}):(\d{2}):(\d{1})$/);
+    if (singleDigitSecond) {
+        corrected = timeStr.replace(/:(\d{1})$/, ':$10');
+        fixes.push('Segundo incompleto completado con cero inicial');
+    }
+    return { fixed: corrected !== original, original, corrected, fixes };
+}
+
+function tryFixTimestamp(dateStr: string, timeStr: string, referenceDate?: Date): { fixed: boolean; date: Date | null; corrections: string[] } {
+    let workingDate = dateStr.trim();
+    let workingTime = timeStr.trim();
+    const allCorrections: string[] = [];
+    const cleanResult = cleanInvalidChars(workingDate, referenceDate);
+    if (cleanResult.fixed) {
+        workingDate = cleanResult.corrected;
+        allCorrections.push(...cleanResult.fixes);
+    }
+    const separatorResult = fixDoubleSeparators(workingDate, referenceDate);
+    if (separatorResult.fixed) {
+        workingDate = separatorResult.corrected;
+        allCorrections.push(...separatorResult.fixes);
+    }
+    const yearResult = fixIncompleteYear(workingDate);
+    if (yearResult.fixed) {
+        workingDate = yearResult.corrected;
+        allCorrections.push(...yearResult.fixes);
+    }
+    const timeResult = fixIncompleteTime(workingTime);
+    if (timeResult.fixed) {
+        workingTime = timeResult.corrected;
+        allCorrections.push(...timeResult.fixes);
+    }
+    // Intentar parsear
+    const combinedStr = `${workingDate} ${workingTime}`;
+    const match = combinedStr.match(/(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2})/);
+    if (match) {
+        const [, day, month, year, hour, minute, second] = match;
+        const parsedDate = new Date(parseInt(year), parseInt(month) - 1, parseInt(day), parseInt(hour), parseInt(minute), parseInt(second));
+        return { fixed: parsedDate !== null && allCorrections.length > 0, date: parsedDate, corrections: allCorrections };
+    }
+    return { fixed: false, date: null, corrections: allCorrections };
+}
+
 export interface RotativoMeasurement {
     timestamp: Date;
     state: string; // '0' o '1'
@@ -39,10 +150,37 @@ export function parseRotativoRobust(buffer: Buffer, fechaSesion?: Date): Rotativ
         estadosInvalidos: 0
     };
 
+    // ✅ DETECTAR FORMATO: nuevo (espacio) vs antiguo (guion)
+    let fileFormat: 'new' | 'old' = 'old';
+    let startIndex = 0;
+    
+    // Si primera línea está vacía, es formato nuevo
+    if (lineas[0]?.trim() === '') {
+        fileFormat = 'new';
+        startIndex = 1;
+        logger.info('📋 ROTATIVO formato nuevo detectado (línea vacía inicial, timestamp con espacio)');
+    } else {
+        // Verificar formato de timestamp en primera línea de datos
+        for (let i = 0; i < Math.min(10, lineas.length); i++) {
+            const linea = lineas[i]?.trim();
+            if (linea && !linea.startsWith('ROTATIVO;') && !linea.startsWith('Fecha-Hora') && !linea.startsWith('Timestamp')) {
+                if (linea.includes(' ') && !linea.includes('-')) {
+                    fileFormat = 'new';
+                    logger.info('📋 ROTATIVO formato nuevo detectado (timestamp con espacio)');
+                    break;
+                } else if (linea.includes('-') && !linea.match(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}/)) {
+                    fileFormat = 'old';
+                    logger.info('📋 ROTATIVO formato antiguo detectado (timestamp con guion)');
+                    break;
+                }
+            }
+        }
+    }
+
     // Detectar fecha de sesión desde cabecera
     let fechaSesionDetectada: Date | null = fechaSesion || null;
 
-    for (let i = 0; i < lineas.length; i++) {
+    for (let i = startIndex; i < lineas.length; i++) {
         const linea = lineas[i].trim();
 
         // Saltar líneas vacías
@@ -60,11 +198,11 @@ export function parseRotativoRobust(buffer: Buffer, fechaSesion?: Date): Rotativ
         }
 
         // Saltar cabecera de columnas
-        if (linea.startsWith('Fecha-Hora;')) {
+        if (linea.startsWith('Fecha-Hora;') || linea.startsWith('Timestamp;')) {
             continue;
         }
 
-        // Parsear línea de datos: DD/MM/YYYY-HH:MM:SS;Estado[;Clave]
+        // Parsear línea de datos
         if (linea.includes(';')) {
             contadores.total++;
 
@@ -80,12 +218,53 @@ export function parseRotativoRobust(buffer: Buffer, fechaSesion?: Date): Rotativ
             }
 
             try {
-                // Parsear timestamp: DD/MM/YYYY-HH:MM:SS
+                // ✅ PARSEAR TIMESTAMP SEGÚN FORMATO
                 const timestampStr = partes[0].trim();
-                const match = timestampStr.match(/(\d{2})\/(\d{2})\/(\d{4})-(\d{2}):(\d{2}):(\d{2})/);
+                let timestamp: Date | null = null;
+                
+                if (fileFormat === 'new') {
+                    // Formato nuevo: DD/MM/YYYY HH:MM:SS
+                    const match = timestampStr.match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})/);
+                    if (match) {
+                        const [, dia, mes, año, h, m, s] = match;
+                        timestamp = new Date(parseInt(año), parseInt(mes) - 1, parseInt(dia), parseInt(h), parseInt(m), parseInt(s));
+                    } else {
+                        // Intentar corregir
+                        const parts = timestampStr.split(' ');
+                        if (parts.length >= 2) {
+                            const fixResult = tryFixTimestamp(parts[0], parts[1], fechaSesionDetectada || undefined);
+                            if (fixResult.date) {
+                                timestamp = fixResult.date;
+                                if (fixResult.corrections.length > 0) {
+                                    logger.debug(`🔧 Timestamp corregido línea ${i + 1}: "${timestampStr}" → "${parts[0]} ${parts[1]}" [${fixResult.corrections.join(', ')}]`);
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // Formato antiguo: DD/MM/YYYY-HH:MM:SS
+                    const match = timestampStr.match(/(\d{2})\/(\d{2})\/(\d{4})-(\d{2}):(\d{2}):(\d{2})/);
+                    if (match) {
+                        const [, dia, mes, año, h, m, s] = match;
+                        timestamp = new Date(parseInt(año), parseInt(mes) - 1, parseInt(dia), parseInt(h), parseInt(m), parseInt(s));
+                    } else {
+                        // Intentar corregir (reemplazar guion por espacio y corregir)
+                        const parts = timestampStr.split('-');
+                        if (parts.length >= 2) {
+                            const fixResult = tryFixTimestamp(parts[0], parts[1], fechaSesionDetectada || undefined);
+                            if (fixResult.date) {
+                                timestamp = fixResult.date;
+                                if (fixResult.corrections.length > 0) {
+                                    logger.debug(`🔧 Timestamp corregido línea ${i + 1}: "${timestampStr}" → "${parts[0]} ${parts[1]}" [${fixResult.corrections.join(', ')}]`);
+                                }
+                            }
+                        }
+                    }
+                }
 
-                if (!match) {
+                if (!timestamp) {
                     contadores.timestampsInvalidos++;
+                    logger.warn(`⚠️ No se pudo parsear timestamp: "${timestampStr}"`);
                     problemas.push({
                         tipo: 'TIMESTAMP_INVALIDO',
                         linea: i + 1,
@@ -93,16 +272,6 @@ export function parseRotativoRobust(buffer: Buffer, fechaSesion?: Date): Rotativ
                     });
                     continue;
                 }
-
-                const [_, dia, mes, año, h, m, s] = match;
-                const timestamp = new Date(
-                    parseInt(año),
-                    parseInt(mes) - 1,
-                    parseInt(dia),
-                    parseInt(h),
-                    parseInt(m),
-                    parseInt(s)
-                );
 
                 // Validar estado
                 const state = partes[1].trim();
@@ -150,8 +319,9 @@ export function parseRotativoRobust(buffer: Buffer, fechaSesion?: Date): Rotativ
         }
     }
 
+    // ✅ Asegurar que el porcentaje nunca supere 100%
     const porcentajeValido = contadores.total > 0
-        ? (contadores.validas / contadores.total) * 100
+        ? Math.min(100, Math.max(0, (contadores.validas / contadores.total) * 100))
         : 0;
 
     logger.info('ROTATIVO parseado', {

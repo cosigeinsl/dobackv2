@@ -8,8 +8,11 @@ import {
     parseGPSFile,
     parseRotativoFile,
     parseStabilityFile,
-    translateCANIfNeeded
+    translateCANIfNeeded,
+    ParsedFileResult,
+    ParsedSession
 } from '../utils/sessionParsers';
+import { normalizeUploadedSi } from '../repositories/StabilityMeasurementRepository';
 
 
 
@@ -203,6 +206,7 @@ export class MassUploadController {
 
         let sessionsCreated = 0;
         let filesProcessed = 0;
+        const createdSessionIds = new Set<string>(); // Para evitar duplicados
 
         // Procesar cada tipo de archivo
         for (const [fileType, fileList] of Object.entries(session.files)) {
@@ -212,31 +216,27 @@ export class MassUploadController {
 
             for (const file of fileList) {
                 try {
-                    await this.processFile(file, fileType, session, organizationId);
+                    const result = await this.processFile(
+                        file,
+                        fileType,
+                        session,
+                        organizationId,
+                        userId
+                    );
                     filesProcessed++;
+                    // Contar sesiones nuevas creadas
+                    if (result.sessionIds) {
+                        result.sessionIds.forEach(id => {
+                            if (!createdSessionIds.has(id)) {
+                                createdSessionIds.add(id);
+                                sessionsCreated++;
+                            }
+                        });
+                    }
                 } catch (error) {
                     logger.error(`Error procesando archivo ${file.originalname}:`, error);
                 }
             }
-        }
-
-        // Crear sesión principal si hay datos
-        if (filesProcessed > 0) {
-            const mainSession = await prisma.session.create({
-                data: {
-                    vehicleId: vehicle.id,
-                    userId: userId || 'system',
-                    organizationId,
-                    startTime: new Date(`${session.date}T00:00:00Z`),
-                    endTime: new Date(`${session.date}T23:59:59Z`),
-                    status: 'COMPLETED',
-                    sessionNumber: 1,
-                    sequence: 1
-                }
-            });
-
-            sessionsCreated++;
-            logger.info(`Sesión creada: ${mainSession.id} para ${session.vehicleName}`);
         }
 
         return {
@@ -251,8 +251,9 @@ export class MassUploadController {
         file: FileInfo,
         fileType: string,
         session: VehicleSession,
-        organizationId: string
-    ) {
+        organizationId: string,
+        userId?: string
+    ): Promise<{ sessionIds: string[] }> {
         logger.info(`Procesando archivo: ${file.originalname} (${fileType})`);
 
         const descartes: Record<string, any[]> = {
@@ -263,79 +264,180 @@ export class MassUploadController {
         };
 
         let parsedData: any[] = [];
-
-        // Parsear según el tipo de archivo
+        let parsedResult: ParsedFileResult<any> | null = null;
+        
         switch (fileType.toUpperCase()) {
             case 'CAN':
                 // Si es archivo .txt, traducir automáticamente
                 if (file.originalname.endsWith('.txt')) {
                     const translatedBuffer = translateCANIfNeeded(file.buffer);
-                    parsedData = parseCANFile(translatedBuffer, descartes);
+                    parsedResult = parseCANFile(translatedBuffer, descartes);
                 } else {
-                    parsedData = parseCANFile(file.buffer, descartes);
+                    parsedResult = parseCANFile(file.buffer, descartes);
+                }
+                parsedData = parsedResult.sessions.flatMap(s => s.data);
+                logger.info(`CAN: ${parsedResult.metadata.totalSessions} sesiones, ${parsedResult.metadata.totalMeasurements} puntos`);
+                if (parsedResult.warnings.length > 0) {
+                    logger.warn(`CAN warnings: ${parsedResult.warnings.join('; ')}`);
+                }
+                if (parsedResult.errors.length > 0) {
+                    logger.error(`CAN errors: ${parsedResult.errors.join('; ')}`);
                 }
                 break;
             case 'GPS':
-                parsedData = parseGPSFile(file.buffer, descartes);
+                parsedResult = parseGPSFile(file.buffer, descartes);
+                parsedData = parsedResult.sessions.flatMap(s => s.data);
+                logger.info(`GPS: ${parsedResult.metadata.totalSessions} sesiones, ${parsedResult.metadata.totalMeasurements} puntos`);
+                if (parsedResult.warnings.length > 0) {
+                    logger.warn(`GPS warnings: ${parsedResult.warnings.join('; ')}`);
+                }
+                if (parsedResult.errors.length > 0) {
+                    logger.error(`GPS errors: ${parsedResult.errors.join('; ')}`);
+                }
                 break;
             case 'ESTABILIDAD':
-                parsedData = parseStabilityFile(file.buffer, descartes);
+                parsedResult = parseStabilityFile(file.buffer, descartes);
+                parsedData = parsedResult.sessions.flatMap(s => s.data);
+                logger.info(`ESTABILIDAD: ${parsedResult.metadata.totalSessions} sesiones, ${parsedResult.metadata.totalMeasurements} puntos`);
+                if (parsedResult.warnings.length > 0) {
+                    logger.warn(`ESTABILIDAD warnings: ${parsedResult.warnings.join('; ')}`);
+                }
+                if (parsedResult.errors.length > 0) {
+                    logger.error(`ESTABILIDAD errors: ${parsedResult.errors.join('; ')}`);
+                }
                 break;
             case 'ROTATIVO':
-                parsedData = parseRotativoFile(file.buffer, descartes);
+                parsedResult = parseRotativoFile(file.buffer, descartes);
+                parsedData = parsedResult.sessions.flatMap(s => s.data);
+                logger.info(`ROTATIVO: ${parsedResult.metadata.totalSessions} sesiones, ${parsedResult.metadata.totalMeasurements} puntos`);
+                if (parsedResult.warnings.length > 0) {
+                    logger.warn(`ROTATIVO warnings: ${parsedResult.warnings.join('; ')}`);
+                }
+                if (parsedResult.errors.length > 0) {
+                    logger.error(`ROTATIVO errors: ${parsedResult.errors.join('; ')}`);
+                }
                 break;
             default:
                 logger.warn(`Tipo de archivo no reconocido: ${fileType}`);
-                return;
+                return { sessionIds: [] };
         }
 
-        logger.info(`Archivo ${file.originalname} parseado: ${parsedData.length} registros`);
-
         // Guardar datos en la base de datos según el tipo
-        await this.saveParsedData(parsedData, fileType, session, organizationId);
+        const sessionIds = await this.saveParsedData(
+            parsedResult,
+            parsedData,
+            fileType,
+            session,
+            organizationId,
+            userId
+        );
+
+        return { sessionIds };
     }
 
     private async saveParsedData(
+        parsedResult: ParsedFileResult<any> | null,
         data: any[],
         fileType: string,
         session: VehicleSession,
-        organizationId: string
-    ) {
-        if (data.length === 0) return;
+        organizationId: string,
+        userId?: string
+    ): Promise<string[]> {
+        const createdSessionIds: string[] = [];
 
-        // Buscar la sesión principal del vehículo para esta fecha
-        const mainSession = await prisma.session.findFirst({
-            where: {
-                vehicleId: session.vehicleId,
-                startTime: {
-                    gte: new Date(`${session.date}T00:00:00Z`),
-                    lt: new Date(`${session.date}T23:59:59Z`)
+        // ✅ NUEVO: Si tenemos información de sesiones (GPS, ESTABILIDAD, ROTATIVO)
+        if (parsedResult && parsedResult.sessions.length > 0) {
+            // Crear o buscar una sesión por cada ParsedSession detectada
+            for (const parsedSession of parsedResult.sessions) {
+                // Buscar si ya existe una sesión con estos metadatos
+                let dbSession = await prisma.session.findFirst({
+                    where: {
+                        vehicleId: session.vehicleId,
+                        sessionNumber: parsedSession.sessionNumber,
+                        startTime: {
+                            gte: new Date(parsedSession.startTime.getTime() - 60000), // -1 minuto de margen
+                            lte: new Date(parsedSession.startTime.getTime() + 60000)  // +1 minuto de margen
+                        }
+                    }
+                });
+
+                // Si no existe, crear nueva sesión
+                if (!dbSession) {
+                    dbSession = await prisma.session.create({
+                        data: {
+                            vehicleId: session.vehicleId,
+                            userId: userId || 'system',
+                            organizationId,
+                            startTime: parsedSession.startTime,
+                            endTime: parsedSession.endTime,
+                            status: 'COMPLETED',
+                            sessionNumber: parsedSession.sessionNumber,
+                            sequence: parsedSession.sessionNumber
+                        }
+                    });
+                    logger.info(
+                        `✅ Sesión creada: ${dbSession.id} (sesión #${parsedSession.sessionNumber}) ` +
+                        `para ${session.vehicleName} - ${parsedSession.startTime.toISOString()}`
+                    );
+                } else {
+                    logger.info(
+                        `ℹ️ Sesión existente encontrada: ${dbSession.id} (sesión #${parsedSession.sessionNumber})`
+                    );
+                }
+
+                createdSessionIds.push(dbSession.id);
+
+                // Guardar datos de esta sesión específica
+                switch (fileType.toUpperCase()) {
+                    case 'GPS':
+                        await this.saveGPSData(parsedSession.data, dbSession.id);
+                        break;
+                    case 'ESTABILIDAD':
+                        await this.saveStabilityData(parsedSession.data, dbSession.id);
+                        break;
+                    case 'ROTATIVO':
+                        await this.saveRotativoData(parsedSession.data, dbSession.id);
+                        break;
                 }
             }
-        });
+        } else {
+            // ✅ CAN o archivos sin información de sesiones: usar sesión diaria única
+            // Buscar o crear sesión principal del día
+            let mainSession = await prisma.session.findFirst({
+                where: {
+                    vehicleId: session.vehicleId,
+                    startTime: {
+                        gte: new Date(`${session.date}T00:00:00Z`),
+                        lt: new Date(`${session.date}T23:59:59Z`)
+                    },
+                    sessionNumber: 1 // CAN usa sesión #1 por defecto
+                }
+            });
 
-        if (!mainSession) {
-            logger.error(
-                `No se encontró sesión principal para ${session.vehicleName} - ${session.date}`
-            );
-            return;
-        }
+            if (!mainSession) {
+                mainSession = await prisma.session.create({
+                    data: {
+                        vehicleId: session.vehicleId,
+                        userId: userId || 'system',
+                        organizationId,
+                        startTime: new Date(`${session.date}T00:00:00Z`),
+                        endTime: new Date(`${session.date}T23:59:59Z`),
+                        status: 'COMPLETED',
+                        sessionNumber: 1,
+                        sequence: 1
+                    });
+                logger.info(`✅ Sesión diaria creada: ${mainSession.id} para ${session.vehicleName}`);
+            }
 
-        // Guardar según el tipo de datos
-        switch (fileType.toUpperCase()) {
-            case 'CAN':
+            createdSessionIds.push(mainSession.id);
+
+            // Guardar datos CAN
+            if (fileType.toUpperCase() === 'CAN' && data.length > 0) {
                 await this.saveCANData(data, mainSession.id);
-                break;
-            case 'GPS':
-                await this.saveGPSData(data, mainSession.id);
-                break;
-            case 'ESTABILIDAD':
-                await this.saveStabilityData(data, mainSession.id);
-                break;
-            case 'ROTATIVO':
-                await this.saveRotativoData(data, mainSession.id);
-                break;
+            }
         }
+
+        return createdSessionIds;
     }
 
     private async saveCANData(data: any[], sessionId: string) {

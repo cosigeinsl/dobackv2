@@ -186,7 +186,8 @@ export class IndependentDataProcessor {
             const buffer = await fs.readFile(filePath);
             const descartes: any = { CAN: [] };
 
-            const canData = parseCANFile(buffer, descartes);
+            const canResult = parseCANFile(buffer, descartes);
+            const canData = canResult.sessions.flatMap(s => s.data);
 
             if (canData.length === 0) {
                 this.processingLog.push({
@@ -239,7 +240,8 @@ export class IndependentDataProcessor {
             const buffer = await fs.readFile(filePath);
             const descartes: any = { ESTABILIDAD: [] };
 
-            const stabilityData = parseStabilityFile(buffer, descartes);
+            const stabilityResult = parseStabilityFile(buffer, descartes);
+            const stabilityData = stabilityResult.sessions.flatMap(s => s.data);
 
             if (stabilityData.length === 0) {
                 this.processingLog.push({
@@ -292,7 +294,8 @@ export class IndependentDataProcessor {
             const buffer = await fs.readFile(filePath);
             const descartes: any = { GPS: [] };
 
-            const gpsData = parseGPSFile(buffer, descartes);
+            const gpsResult = parseGPSFile(buffer, descartes);
+            const gpsData = gpsResult.sessions.flatMap(s => s.data);
 
             if (gpsData.length === 0) {
                 this.processingLog.push({
@@ -345,7 +348,8 @@ export class IndependentDataProcessor {
             const buffer = await fs.readFile(filePath);
             const descartes: any = { ROTATIVO: [] };
 
-            const rotativoData = parseRotativoFile(buffer, descartes);
+            const rotativoResult = parseRotativoFile(buffer, descartes);
+            const rotativoData = rotativoResult.sessions.flatMap(s => s.data);
 
             if (rotativoData.length === 0) {
                 this.processingLog.push({

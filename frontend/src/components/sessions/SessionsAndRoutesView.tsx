@@ -16,13 +16,13 @@ import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { usePDFExport } from '../../hooks/usePDFExport';
+import { useRouteExportFunction } from '../../hooks/useRouteExportFunction';
 import { useTelemetryData } from '../../hooks/useTelemetryData';
 import { apiService } from '../../services/api';
 import { geocodingService } from '../../services/geocodingService';
 import { logger } from '../../utils/logger';
 import GlobalFiltersBar from '../filters/GlobalFiltersBar';
 import RouteMapComponent from '../maps/RouteMapComponent';
-import EventsSummaryTab from './EventsSummaryTab';
 
 interface Session {
     id: string;
@@ -63,316 +63,7 @@ interface DailySummary {
 
 // ✅ FASE 10.6: DailySummaryAccumulator eliminado - ya no se acumula nada en frontend
 
-// Exportar función de exportación para uso desde el dashboard
-export const useRouteExportFunction = () => {
-    const { exportRouteReport, captureElementEnhanced } = usePDFExport();
-    const { options: exportOptions } = usePDFExportOptions();
-
-    return useCallback(async (selectedSession: any, routeData: any, viewMode?: 'session' | 'day', allSessions?: Session[]) => {
-        if (!selectedSession || !routeData) {
-            logger.warn('No hay sesión o ruta seleccionada para exportar');
-            return;
-        }
-
-        try {
-            logger.info('Iniciando exportación de recorrido', { sessionId: selectedSession.id });
-
-            // Capturar mapa usando html2canvas directamente sin modificar el DOM
-            const mapElement = document.querySelector('.leaflet-container');
-            let mapImage: string | null = null;
-
-            if (mapElement) {
-                try {
-                    // Importar html2canvas dinámicamente
-                    const html2canvas = (await import('html2canvas')).default;
-
-                    // Esperar a que el mapa esté completamente renderizado
-                    // Verificar que el mapa tenga contenido antes de capturar
-                    let attempts = 0;
-                    const maxAttempts = 10;
-
-                    while (attempts < maxAttempts) {
-                        // Verificar que el mapa tenga tiles cargados
-                        const mapTiles = mapElement.querySelectorAll('.leaflet-tile');
-                        const routeLine = mapElement.querySelector('.leaflet-interactive');
-
-                        if (mapTiles.length > 0 && routeLine) {
-                            logger.info('Mapa completamente renderizado', {
-                                tiles: mapTiles.length,
-                                hasRoute: !!routeLine,
-                                attempt: attempts + 1
-                            });
-                            break;
-                        }
-
-                        logger.info(`Esperando renderizado del mapa... intento ${attempts + 1}/${maxAttempts}`);
-                        await new Promise(resolve => setTimeout(resolve, 500));
-                        attempts++;
-                    }
-
-                    // Esperar un poco más para asegurar que todo esté estable
-                    await new Promise(resolve => setTimeout(resolve, 1000));
-
-                    // ✅ Capturar el mapa con mejor configuración para que se ajuste correctamente
-                    const canvas = await html2canvas(mapElement as HTMLElement, {
-                        scale: 2,
-                        useCORS: true,
-                        allowTaint: true,
-                        backgroundColor: '#ffffff',
-                        logging: false,
-                        width: mapElement.clientWidth,
-                        height: mapElement.clientHeight,
-                        scrollX: 0,
-                        scrollY: 0,
-                        windowWidth: mapElement.clientWidth,
-                        windowHeight: mapElement.clientHeight,
-                        x: 0,
-                        y: 0,
-                        ignoreElements: (element) => {
-                            // Ignorar elementos que pueden causar problemas
-                            return element.classList.contains('leaflet-control') ||
-                                element.classList.contains('leaflet-popup') ||
-                                element.classList.contains('leaflet-zoom-animated');
-                        },
-                        onclone: (clonedDoc) => {
-                            // Asegurar que el mapa clonado tenga el tamaño correcto
-                            const clonedMap = clonedDoc.querySelector('.leaflet-container');
-                            if (clonedMap) {
-                                (clonedMap as HTMLElement).style.width = `${mapElement.clientWidth}px`;
-                                (clonedMap as HTMLElement).style.height = `${mapElement.clientHeight}px`;
-                            }
-                        }
-                    });
-
-                    mapImage = canvas.toDataURL('image/png');
-                    logger.info('Mapa capturado exitosamente');
-                } catch (error) {
-                    logger.warn('Error capturando mapa', { error });
-                }
-            }
-
-            // Preparar eventos con geocodificación usando el servicio backend (TODOS los eventos)
-            logger.info('Preparando eventos para exportación con geocodificación...', { totalEvents: routeData.events.length });
-
-            // Procesar eventos en lotes para evitar sobrecarga
-            const batchSize = 10;
-            const eventsWithLocations = [];
-
-            for (let i = 0; i < routeData.events.length; i += batchSize) {
-                const batch = routeData.events.slice(i, i + batchSize);
-                logger.info(`Procesando lote ${Math.floor(i / batchSize) + 1}/${Math.ceil(routeData.events.length / batchSize)}`, {
-                    batchStart: i,
-                    batchEnd: i + batch.length
-                });
-
-                const batchResults = await Promise.all(
-                    batch.map(async (event: any) => {
-                        try {
-                            // Usar el servicio de geocodificación que funciona a través del backend
-                            const location = await geocodingService.reverseGeocode(event.lat, event.lng);
-
-                            // Mapear severidad (soporta múltiples formatos del backend)
-                            const severityLower = (event.severity || '').toLowerCase();
-                            let mappedSeverity = 'leve';
-                            if (severityLower === 'grave' || severityLower === 'high' || severityLower === 'critical') {
-                                mappedSeverity = 'grave';
-                            } else if (severityLower === 'moderada' || severityLower === 'medium') {
-                                mappedSeverity = 'moderada';
-                            } else if (severityLower === 'leve' || severityLower === 'low') {
-                                mappedSeverity = 'leve';
-                            }
-
-                            return {
-                                id: event.id,
-                                lat: event.lat,
-                                lng: event.lng,
-                                location: location,
-                                type: event.type?.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (l: string) => l.toUpperCase()) || 'Evento',
-                                severity: mappedSeverity,
-                                timestamp: new Date(event.timestamp)
-                            };
-                        } catch (error) {
-                            logger.warn('Error geocodificando evento', { error, event });
-
-                            // Mapear severidad (soporta múltiples formatos del backend)
-                            const severityLower = (event.severity || '').toLowerCase();
-                            let mappedSeverity = 'leve';
-                            if (severityLower === 'grave' || severityLower === 'high' || severityLower === 'critical') {
-                                mappedSeverity = 'grave';
-                            } else if (severityLower === 'moderada' || severityLower === 'medium') {
-                                mappedSeverity = 'moderada';
-                            } else if (severityLower === 'leve' || severityLower === 'low') {
-                                mappedSeverity = 'leve';
-                            }
-
-                            return {
-                                id: event.id,
-                                lat: event.lat,
-                                lng: event.lng,
-                                location: `${event.lat.toFixed(4)}, ${event.lng.toFixed(4)}`,
-                                type: event.type?.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (l: string) => l.toUpperCase()) || 'Evento',
-                                severity: mappedSeverity,
-                                timestamp: new Date(event.timestamp)
-                            };
-                        }
-                    })
-                );
-
-                eventsWithLocations.push(...batchResults);
-
-                // Pequeña pausa entre lotes para no sobrecargar el servicio
-                if (i + batchSize < routeData.events.length) {
-                    await new Promise(resolve => setTimeout(resolve, 500));
-                }
-            }
-
-            logger.info('Geocodificación completada', { processedEvents: eventsWithLocations.length });
-
-            // Si es modo día completo y se solicita mapa del día completo, capturar mapa más grande
-            let fullDayMapImage: string | null = null;
-            if (exportOptions?.includeFullDayMap) {
-                try {
-                    const fullDayMapElement = document.querySelector('.leaflet-container');
-                    if (fullDayMapElement) {
-                        const html2canvas = (await import('html2canvas')).default;
-                        await new Promise(resolve => setTimeout(resolve, 2000)); // Esperar renderizado completo
-                        const canvas = await html2canvas(fullDayMapElement as HTMLElement, {
-                            scale: 3,
-                            useCORS: true,
-                            allowTaint: true,
-                            backgroundColor: '#ffffff',
-                            logging: false
-                        });
-                        fullDayMapImage = canvas.toDataURL('image/png');
-                        logger.info('Mapa del día completo capturado exitosamente');
-                    }
-                } catch (error) {
-                    logger.warn('Error capturando mapa del día completo', { error });
-                }
-            }
-
-            // Preparar datos para el PDF con nombres reales y formato correcto
-            // Si es modo día completo, usar los datos del día completo
-            const isDailyMode = viewMode === 'day' && exportOptions?.includeFullDayMap;
-
-            // ✅ Formatear fechas correctamente (evitar problemas de zona horaria)
-            const formatDateForExport = (dateStr: string | undefined, fallbackDate?: Date): string => {
-                if (!dateStr) {
-                    return fallbackDate ? fallbackDate.toISOString() : new Date().toISOString();
-                }
-                
-                try {
-                    // Si es formato YYYY-MM-DD, crear fecha en hora local
-                    if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
-                        const date = new Date(`${dateStr}T00:00:00`);
-                        return date.toISOString();
-                    }
-                    
-                    // Si ya es ISO, parsear y reformatear para evitar problemas UTC
-                    const date = new Date(dateStr);
-                    if (isNaN(date.getTime())) {
-                        return fallbackDate ? fallbackDate.toISOString() : new Date().toISOString();
-                    }
-                    
-                    return date.toISOString();
-                } catch {
-                    return fallbackDate ? fallbackDate.toISOString() : new Date().toISOString();
-                }
-            };
-            
-            const exportData = {
-                sessionId: selectedSession.id || `day-${selectedSession.vehicleId || 'unknown'}`,
-                vehicleName: selectedSession.vehicleName || `Vehículo ${selectedSession.vehicleId || 'Desconocido'}`,
-                startTime: formatDateForExport(selectedSession.startTime, 
-                    isDailyMode && allSessions && allSessions.length > 0
-                        ? new Date(allSessions[0].startTime)
-                        : undefined),
-                endTime: formatDateForExport(selectedSession.endTime,
-                    isDailyMode && allSessions && allSessions.length > 0
-                        ? new Date(allSessions[allSessions.length - 1].endTime)
-                        : undefined),
-                duration: selectedSession.duration || (isDailyMode && allSessions && allSessions.length > 0
-                    ? allSessions.reduce((total, s) => total + (parseInt(s.duration?.split(':')[0]) || 0) * 3600 +
-                        (parseInt(s.duration?.split(':')[1]) || 0) * 60 + (parseInt(s.duration?.split(':')[2]) || 0), 0)
-                    : '00:00:00'),
-                distance: selectedSession.distance || (isDailyMode && allSessions && allSessions.length > 0
-                    ? allSessions.reduce((total, s) => total + (s.distance || 0), 0)
-                    : routeData.route.reduce((total: number, point: any) => total + (point.distance || 0), 0)),
-                avgSpeed: selectedSession.avgSpeed || (isDailyMode && allSessions && allSessions.length > 0
-                    ? allSessions.reduce((total, s) => total + (s.avgSpeed || 0), 0) / allSessions.length
-                    : 0),
-                // ✅ Filtrar velocidad máxima incorrecta (valores > 200 km/h son errores GPS)
-                maxSpeed: (() => {
-                    const rawMaxSpeed = selectedSession.maxSpeed || (isDailyMode && allSessions && allSessions.length > 0
-                        ? Math.max(...allSessions.map(s => s.maxSpeed || 0))
-                        : 0);
-                    
-                    // Si la velocidad máxima es > 200 km/h, calcular desde puntos GPS reales
-                    if (rawMaxSpeed > 200 && routeData.route && routeData.route.length > 0) {
-                        let realMaxSpeed = 0;
-                        for (const point of routeData.route) {
-                            if (point.speed && point.speed > 0 && point.speed < 200) {
-                                realMaxSpeed = Math.max(realMaxSpeed, point.speed);
-                            }
-                        }
-                        return realMaxSpeed > 0 ? realMaxSpeed : 0;
-                    }
-                    
-                    return rawMaxSpeed > 0 && rawMaxSpeed < 200 ? rawMaxSpeed : 0;
-                })(),
-                route: routeData.route.map((point: any) => ({
-                    lat: point.lat,
-                    lng: point.lng,
-                    speed: point.speed,
-                    timestamp: new Date(point.timestamp)
-                })),
-                events: eventsWithLocations,
-                stats: {
-                    validRoutePoints: routeData.stats?.validRoutePoints || routeData.route?.length || 0,
-                    validEvents: routeData.stats?.validEvents || routeData.events?.length || 0,
-                    totalGpsPoints: routeData.stats?.totalGpsPoints || routeData.route?.length || 0,
-                    totalEvents: routeData.stats?.totalEvents || routeData.events?.length || 0
-                },
-                mapImage: (exportOptions?.includeFullDayMap && fullDayMapImage) ? fullDayMapImage : (mapImage || undefined),
-                // Si se solicita análisis de sesiones, incluir información adicional
-                ...(exportOptions?.includeSessionAnalysis && allSessions ? {
-                    dailyMode: true,
-                    totalSessions: allSessions.length,
-                    sessionAnalyses: allSessions.map((session: Session, index: number) => ({
-                        sessionId: session.id,
-                        sessionNumber: index + 1,
-                        startTime: session.startTime,
-                        endTime: session.endTime,
-                        duration: session.duration,
-                        distance: session.distance,
-                        avgSpeed: session.avgSpeed,
-                        maxSpeed: session.maxSpeed,
-                        eventsCount: session.events?.length || 0
-                    }))
-                } : {})
-            };
-
-            logger.info('Llamando a exportRouteReport', {
-                sessionId: exportData.sessionId,
-                vehicleName: exportData.vehicleName,
-                routePoints: exportData.route?.length || 0,
-                eventsCount: exportData.events?.length || 0
-            });
-
-            await exportRouteReport(exportData);
-
-            logger.info('Recorrido exportado exitosamente', { sessionId: exportData.sessionId });
-        } catch (error) {
-            logger.error('Error exportando recorrido', { 
-                error: error instanceof Error ? error.message : String(error),
-                stack: error instanceof Error ? error.stack : undefined,
-                sessionId: selectedSession?.id
-            });
-            // Re-lanzar el error para que se muestre al usuario
-            throw error;
-        }
-    }, [captureElementEnhanced, exportRouteReport, exportOptions]);
-};
+// ✅ Hook movido a archivo separado para evitar problemas con Fast Refresh
 
 interface SessionsAndRoutesViewProps {
     onSessionDataChange?: (session: any, routeData: any) => void;
@@ -393,6 +84,12 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     }>>(new Map());
 
     const [sessions, setSessions] = useState<Session[]>([]);
+    
+    // ✅ Ref para mantener las sesiones y evitar recargas constantes del useEffect
+    const sessionsRef = useRef<Session[]>([]);
+    useEffect(() => {
+        sessionsRef.current = sessions;
+    }, [sessions]);
     const [selectedSession, setSelectedSession] = useState<Session | null>(null);
     const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
     const [selectedSessionId, setSelectedSessionId] = useState<string>('');
@@ -427,7 +124,6 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     // Estados para el ranking
     const [ranking, setRanking] = useState<any[]>([]);
     const [rankingMetric, setRankingMetric] = useState<'events' | 'distance' | 'duration' | 'speed'>('events');
-    const [eventsViewMode, setEventsViewMode] = useState<'map' | 'summary'>('map');
     const [loadingRanking, setLoadingRanking] = useState(false);
 
     // Sincronizar filtros globales con el estado local
@@ -516,6 +212,12 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     useEffect(() => {
         loadRanking();
     }, [loadRanking]);
+
+    // ✅ Hash de sessionsData para evitar recargas innecesarias
+    const sessionsDataHash = useMemo(() => {
+        if (!sessionsData || !Array.isArray(sessionsData)) return '';
+        return sessionsData.map(s => s.id).sort().join(',');
+    }, [sessionsData]);
 
     // Procesar datos de sesiones
     useEffect(() => {
@@ -632,7 +334,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         };
 
         loadDailySummaries();
-    }, [sessionsData, selectedVehicleId]);
+    }, [sessionsDataHash, selectedVehicleId]); // ✅ Usar hash en lugar de sessionsData completo
 
     const formatDuration = (seconds: number): string => {
         const hours = Math.floor(seconds / 3600);
@@ -667,16 +369,51 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         }
     }, [selectedVehicleId, dailySummaries, selectedDay]);
 
+    // ✅ Hash de dailySummaries para evitar recargas innecesarias
+    const dailySummariesHash = useMemo(() => {
+        if (!dailySummaries || dailySummaries.length === 0) return '';
+        return dailySummaries.map(s => `${s.vehicleId}-${s.date}-${s.sessionIds?.join(',') || ''}`).sort().join('|');
+    }, [dailySummaries]);
+
+    // ✅ Usar useMemo para calcular el summary una sola vez y evitar recargas
+    const currentSummary = useMemo(() => {
+        if (!selectedVehicleId || !selectedDay) return null;
+        return dailySummaries.find(
+            summary => summary.vehicleId === selectedVehicleId && summary.date === selectedDay
+        );
+    }, [selectedVehicleId, selectedDay, dailySummariesHash]); // ✅ Usar hash en lugar del array completo
+
+    // ✅ Crear hash estable de sessionIds del summary para evitar recargas
+    const summarySessionIdsHash = useMemo(() => {
+        if (!currentSummary?.sessionIds || currentSummary.sessionIds.length === 0) return '';
+        return currentSummary.sessionIds.sort().join(',');
+    }, [currentSummary?.sessionIds?.join(',')]);
+
+    // ✅ Crear hash estable de sesiones relevantes usando IDs del summary si está disponible
+    const sessionsHash = useMemo(() => {
+        if (!selectedVehicleId || !selectedDay) return '';
+        
+        // Si hay un summary con sessionIds, usar esos (más estable)
+        if (summarySessionIdsHash) {
+            return summarySessionIdsHash;
+        }
+        
+        // Fallback: usar sesiones filtradas
+        const relevantSessions = sessions.filter(s => s.vehicleId === selectedVehicleId && s.dateKey === selectedDay);
+        return relevantSessions.map(s => s.id).sort().join(',');
+    }, [selectedVehicleId, selectedDay, summarySessionIdsHash, sessions.length]); // ✅ Usar hash del summary
+
     useEffect(() => {
         if (!selectedVehicleId || !selectedDay) {
             setRouteData(null);
             return;
         }
 
-        // ✅ CORRECCIÓN: Intentar usar sessionIds del dailySummary primero, luego fallback a dateKey
-        const summary = dailySummaries.find(
-            dailySummary => dailySummary.vehicleId === selectedVehicleId && dailySummary.date === selectedDay
-        );
+        // ✅ Usar el summary calculado con useMemo
+        const summary = currentSummary;
+        
+        // ✅ Usar sesiones del ref para evitar dependencias directas
+        const currentSessions = sessionsRef.current;
 
         let sessionsForDay: Session[] = [];
 
@@ -691,13 +428,13 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
             // ✅ Log detallado de todas las sesiones disponibles
             logger.info('Sesiones disponibles para comparar', {
-                totalSessions: sessions.length,
-                sessionsForVehicle: sessions.filter(s => s.vehicleId === selectedVehicleId).length,
-                availableSessionIds: sessions.filter(s => s.vehicleId === selectedVehicleId).map(s => s.id).slice(0, 10),
+                totalSessions: currentSessions.length,
+                sessionsForVehicle: currentSessions.filter(s => s.vehicleId === selectedVehicleId).length,
+                availableSessionIds: currentSessions.filter(s => s.vehicleId === selectedVehicleId).map(s => s.id).slice(0, 10),
                 summarySessionIds: summary.sessionIds
             });
 
-            sessionsForDay = sessions.filter(session =>
+            sessionsForDay = currentSessions.filter(session =>
                 summary.sessionIds.includes(session.id) && session.vehicleId === selectedVehicleId
             );
 
@@ -709,9 +446,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 // ✅ Comparación detallada
                 comparison: summary.sessionIds.map(summaryId => ({
                     summaryId,
-                    found: sessions.some(s => s.id === summaryId && s.vehicleId === selectedVehicleId),
-                    sessionExists: sessions.some(s => s.id === summaryId),
-                    vehicleMatches: sessions.filter(s => s.id === summaryId).map(s => s.vehicleId)
+                    found: currentSessions.some(s => s.id === summaryId && s.vehicleId === selectedVehicleId),
+                    sessionExists: currentSessions.some(s => s.id === summaryId),
+                    vehicleMatches: currentSessions.filter(s => s.id === summaryId).map(s => s.vehicleId)
                 })).slice(0, 5)
             });
 
@@ -719,18 +456,18 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             if (sessionsForDay.length === 0) {
                 logger.warn('⚠️ No se encontraron sesiones con sessionIds, usando fallback a dateKey', {
                     sessionIdsFromSummary: summary.sessionIds.length,
-                    totalSessions: sessions.length,
-                    sessionsForVehicle: sessions.filter(s => s.vehicleId === selectedVehicleId).length,
+                    totalSessions: currentSessions.length,
+                    sessionsForVehicle: currentSessions.filter(s => s.vehicleId === selectedVehicleId).length,
                     selectedDay,
                     // ✅ Log de ejemplo de IDs para comparar formato
                     exampleSummaryId: summary.sessionIds[0],
-                    exampleSessionId: sessions.find(s => s.vehicleId === selectedVehicleId)?.id,
-                    idsMatchFormat: summary.sessionIds.length > 0 && sessions.length > 0
-                        ? summary.sessionIds[0] === sessions.find(s => s.vehicleId === selectedVehicleId)?.id
+                    exampleSessionId: currentSessions.find(s => s.vehicleId === selectedVehicleId)?.id,
+                    idsMatchFormat: summary.sessionIds.length > 0 && currentSessions.length > 0
+                        ? summary.sessionIds[0] === currentSessions.find(s => s.vehicleId === selectedVehicleId)?.id
                         : false
                 });
 
-                sessionsForDay = sessions.filter(session => {
+                sessionsForDay = currentSessions.filter(session => {
                     const matchesVehicle = session.vehicleId === selectedVehicleId;
                     const matchesDate = session.dateKey === selectedDay;
                     return matchesVehicle && matchesDate;
@@ -751,7 +488,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 dailySummariesDates: dailySummaries.map(s => s.date)
             });
 
-            sessionsForDay = sessions.filter(session => {
+            sessionsForDay = currentSessions.filter(session => {
                 const matchesVehicle = session.vehicleId === selectedVehicleId;
                 const matchesDate = session.dateKey === selectedDay;
 
@@ -771,8 +508,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         logger.info('Filtrando sesiones por día', {
             selectedDay,
             selectedVehicleId,
-            totalSessions: sessions.length,
-            sessionsForVehicle: sessions.filter(s => s.vehicleId === selectedVehicleId).length,
+            totalSessions: currentSessions.length,
+            sessionsForVehicle: currentSessions.filter(s => s.vehicleId === selectedVehicleId).length,
             sessionsForDay: sessionsForDay.length,
             hasSummary: !!summary,
             sessionIds: sessionsForDay.map(s => s.id)
@@ -785,7 +522,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 selectedDay,
                 selectedVehicleId,
                 summarySessionIds: summary.sessionIds,
-                totalSessions: sessions.length
+                totalSessions: currentSessions.length
             });
 
             // Crear sesiones "virtuales" solo con el ID para poder cargar las rutas
@@ -818,7 +555,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 selectedVehicleId,
                 hasSummary: !!summary,
                 summarySessionIds: summary?.sessionIds || [],
-                availableSessions: sessions.filter(s => s.vehicleId === selectedVehicleId).map(s => ({
+                availableSessions: currentSessions.filter(s => s.vehicleId === selectedVehicleId).map(s => ({
                     id: s.id,
                     dateKey: s.dateKey,
                     vehicleId: s.vehicleId
@@ -957,9 +694,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     return;
                 }
 
-                const summary = dailySummaries.find(
-                    dailySummary => dailySummary.vehicleId === selectedVehicleId && dailySummary.date === selectedDay
-                );
+                // ✅ Usar el summary ya calculado con useMemo
+                const summary = currentSummary;
 
                 logger.info('✅ Ruta diaria cargada exitosamente', {
                     routePoints: aggregatedRoute.length,
@@ -1000,7 +736,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return () => {
             cancelled = true;
         };
-    }, [viewMode, selectedVehicleId, selectedDay, sessions, dailySummaries]); // ✅ CORRECCIÓN: Remover loadingRoute de dependencias para evitar loops
+    }, [viewMode, selectedVehicleId, selectedDay, sessionsHash, currentSummary]); // ✅ OPTIMIZADO: Usar sessionsHash para detectar cambios reales
 
     const dailyRanking = useMemo(() => {
         if (dailySummaries.length === 0) {
@@ -1039,9 +775,22 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         }));
     }, [dailySummaries, rankingMetric]);
 
-    const currentDailySummary = selectedVehicleId && selectedDay
-        ? dailySummaries.find(summary => summary.vehicleId === selectedVehicleId && summary.date === selectedDay)
-        : undefined;
+    // ✅ Usar useMemo para recalcular cuando dailySummaries cambie
+    const currentDailySummary = useMemo(() => {
+        if (!selectedVehicleId || !selectedDay) {
+            return undefined;
+        }
+        const summary = dailySummaries.find(summary => summary.vehicleId === selectedVehicleId && summary.date === selectedDay);
+        logger.debug('currentDailySummary calculado', {
+            selectedVehicleId,
+            selectedDay,
+            hasSummary: !!summary,
+            dailySummariesCount: dailySummaries.length,
+            summaryDate: summary?.date,
+            summaryVehicleId: summary?.vehicleId
+        });
+        return summary;
+    }, [selectedVehicleId, selectedDay, dailySummaries]);
 
     // ✅ Log de depuración para verificar condiciones del botón
     useEffect(() => {
@@ -1104,6 +853,14 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     }, [selectedSession, routeData, onSessionDataChange, viewMode, currentDailySummary]);
 
     useEffect(() => {
+        // ✅ Solo cargar informe diario para ADMIN
+        if (user?.role !== 'ADMIN') {
+            setDailyMissions([]);
+            setDailyReportError(null);
+            setLoadingDailyReport(false);
+            return;
+        }
+
         if (viewMode !== 'day') {
             setDailyMissions([]);
             setDailyReportError(null);
@@ -1201,7 +958,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return () => {
             isActive = false;
         };
-    }, [viewMode, selectedVehicleId, selectedDay]);
+    }, [viewMode, selectedVehicleId, selectedDay, user?.role]);
 
     const formatTime = (dateString: string) => {
         const dateObj = new Date(dateString);
@@ -1553,28 +1310,30 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     stats: aggregatedStats
                 };
 
-                // ✅ Obtener informe diario con narrativas antes de generar PDF
+                // ✅ Obtener informe diario con narrativas antes de generar PDF (solo para ADMIN)
                 let dailyMissionsForExport: any[] = [];
-                try {
-                    const reportParams = new URLSearchParams({
-                        vehicleId: selectedVehicleId,
-                        date: dayInfo.date
-                    });
-                    const reportResponse = await apiService.get<any>(`/api/sessions/daily-report?${reportParams.toString()}`, {
-                        timeout: 120000 // 2 minutos para geocodificación
-                    });
-                    
-                    if (reportResponse.success && reportResponse.data?.missions) {
-                        dailyMissionsForExport = reportResponse.data.missions;
-                        logger.info(`Informe diario obtenido para ${dayInfo.date}`, {
-                            missionsCount: dailyMissionsForExport.length
+                if (user?.role === 'ADMIN') {
+                    try {
+                        const reportParams = new URLSearchParams({
+                            vehicleId: selectedVehicleId,
+                            date: dayInfo.date
                         });
-                    } else {
-                        logger.warn(`No se pudo obtener informe diario para ${dayInfo.date}, generando PDF sin narrativas`);
+                        const reportResponse = await apiService.get<any>(`/api/sessions/daily-report?${reportParams.toString()}`, {
+                            timeout: 120000 // 2 minutos para geocodificación
+                        });
+                        
+                        if (reportResponse.success && reportResponse.data?.missions) {
+                            dailyMissionsForExport = reportResponse.data.missions;
+                            logger.info(`Informe diario obtenido para ${dayInfo.date}`, {
+                                missionsCount: dailyMissionsForExport.length
+                            });
+                        } else {
+                            logger.warn(`No se pudo obtener informe diario para ${dayInfo.date}, generando PDF sin narrativas`);
+                        }
+                    } catch (error) {
+                        logger.warn(`Error obteniendo informe diario para ${dayInfo.date}, continuando sin narrativas`, { error });
+                        // Continuar sin narrativas si falla
                     }
-                } catch (error) {
-                    logger.warn(`Error obteniendo informe diario para ${dayInfo.date}, continuando sin narrativas`, { error });
-                    // Continuar sin narrativas si falla
                 }
 
                 // Generar PDF para el día (incluye narrativas si están disponibles)
@@ -1660,57 +1419,32 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
                         {selectedVehicleId && selectedDay ? (
                             <div className="relative">
-                                {/* Pestañas Mapa / Resumen */}
-                                <div className="flex gap-2 mb-3">
-                                    <button
-                                        onClick={() => setEventsViewMode('map')}
-                                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                                            eventsViewMode === 'map'
-                                                ? 'bg-blue-600 text-white'
-                                                : 'bg-white text-slate-700 border border-slate-300'
-                                        }`}
-                                    >
-                                        🗺️ Mapa
-                                    </button>
-                                    <button
-                                        onClick={() => setEventsViewMode('summary')}
-                                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                                            eventsViewMode === 'summary'
-                                                ? 'bg-blue-600 text-white'
-                                                : 'bg-white text-slate-700 border border-slate-300'
-                                        }`}
-                                    >
-                                        📊 Resumen por Clusters
-                                    </button>
-                                </div>
-
-                                {/* Contenido según pestaña seleccionada */}
-                                {eventsViewMode === 'map' ? (
-                                    <div 
-                                        className="h-[600px] rounded-xl border border-slate-300 overflow-hidden"
-                                        style={{ position: 'relative' }}
-                                    >
-                                        {loadingRoute ? (
-                                            <div className="h-full flex items-center justify-center">
-                                                <div className="flex items-center gap-2">
-                                                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500"></div>
-                                                    <span className="text-slate-600">Cargando ruta diaria... {currentDailySummary?.displayDate || selectedDay}</span>
-                                                </div>
+                                {/* Mapa de ruta diaria */}
+                                <div 
+                                    className="h-[600px] rounded-xl border border-slate-300 overflow-hidden"
+                                    style={{ position: 'relative' }}
+                                >
+                                    {loadingRoute ? (
+                                        <div className="h-full flex items-center justify-center">
+                                            <div className="flex items-center gap-2">
+                                                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500"></div>
+                                                <span className="text-slate-600">Cargando ruta diaria... {currentDailySummary?.displayDate || selectedDay}</span>
                                             </div>
-                                        ) : routeData ? (
-                                            <RouteMapComponent
-                                                key={`route-map-day-${selectedDay || 'map'}`}
-                                                center={routeData.route.length > 0 && routeData.route[0] ?
-                                                    [routeData.route[0].lat, routeData.route[0].lng] :
-                                                    [40.4168, -3.7038]
-                                                }
-                                                zoom={13}
-                                                height="100%"
-                                                route={routeData.route}
-                                                events={routeData.events}
-                                                vehicleName={`${currentDailySummary?.vehicleName || selectedSession?.vehicleName || 'Vehículo'} (${currentDailySummary?.displayDate || selectedDay})`}
-                                            />
-                                        ) : (
+                                        </div>
+                                    ) : routeData ? (
+                                        <RouteMapComponent
+                                            key={`route-map-${selectedVehicleId}-${selectedDay}`}
+                                            center={routeData.route.length > 0 && routeData.route[0] ?
+                                                [routeData.route[0].lat, routeData.route[0].lng] :
+                                                [40.4168, -3.7038]
+                                            }
+                                            zoom={13}
+                                            height="100%"
+                                            route={routeData.route}
+                                            events={routeData.events}
+                                            vehicleName={`${currentDailySummary?.vehicleName || selectedSession?.vehicleName || 'Vehículo'} (${currentDailySummary?.displayDate || selectedDay})`}
+                                        />
+                                    ) : (
                                         <div className="h-full flex items-center justify-center" style={{ backgroundColor: '#dbeafe' }}>
                                             <div className="flex flex-col items-center gap-2 text-slate-600 p-3">
                                                 <Box sx={{ fontSize: 64 }}>
@@ -1737,22 +1471,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                             </div>
                                         </div>
                                     )}
-                                    </div>
-                                ) : (
-                                    /* Vista de Resumen con Clustering */
-                                    <div className="rounded-xl border border-slate-300 overflow-hidden" style={{ backgroundColor: '#dbeafe' }}>
-                                        <EventsSummaryTab 
-                                            sessionId={
-                                                // ✅ Si hay vehículo y día seleccionado, usar formato day-{vehicleId}-{date} para sesiones virtuales
-                                                selectedVehicleId && selectedDay 
-                                                    ? `day-${selectedVehicleId}-${selectedDay}`
-                                                    : routeData?.session?.id || 
-                                                      sessions.find(s => s.vehicleId === selectedVehicleId && s.dateKey === selectedDay)?.id || 
-                                                      null
-                                            }
-                                        />
-                                    </div>
-                                )}
+                                </div>
                             </div>
                         ) : (
                             <div className="h-[600px] flex items-center justify-center flex-col gap-2 text-slate-600" style={{ backgroundColor: '#dbeafe' }}>
@@ -1969,7 +1688,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 </div>
             </div>
 
-            {/* Reporte diario debajo del mapa y ranking */}
+            {/* Reporte diario debajo del mapa y ranking - Solo visible para ADMIN */}
+            {user?.role === 'ADMIN' && (
             <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ margin: '0 24px', backgroundColor: '#dbeafe' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                     <h3 className="text-base font-semibold text-white" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px', margin: 0 }}>
@@ -1977,43 +1697,81 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     </h3>
                     {(() => {
                         const hasData = currentDailySummary && routeData;
+                        const hasExportFunc = typeof exportFunction === 'function';
+                        
+                        // ✅ Logs detallados para debugging
+                        console.log('🔍 Verificando condiciones para botón PDF:', {
+                            hasCurrentDailySummary: !!currentDailySummary,
+                            hasRouteData: !!routeData,
+                            hasData: hasData,
+                            hasExportFunction: hasExportFunc,
+                            exportFunctionType: typeof exportFunction,
+                            currentDailySummary: currentDailySummary ? {
+                                vehicleId: currentDailySummary.vehicleId,
+                                date: currentDailySummary.date,
+                                vehicleName: currentDailySummary.vehicleName
+                            } : null,
+                            routeDataPoints: routeData?.route?.length || 0,
+                            routeDataEvents: routeData?.events?.length || 0
+                        });
+                        
                         if (!hasData) {
-                            console.log('🔴 Botón PDF no visible - condiciones:', {
+                            console.warn('🔴 Botón PDF NO visible - faltan datos:', {
                                 hasCurrentDailySummary: !!currentDailySummary,
-                                hasRouteData: !!routeData,
-                                currentDailySummary: currentDailySummary ? {
-                                    vehicleId: currentDailySummary.vehicleId,
-                                    date: currentDailySummary.date
-                                } : null,
-                                routeDataPoints: routeData?.route?.length || 0
+                                hasRouteData: !!routeData
                             });
-                        } else {
-                            console.log('✅ Botón PDF visible - condiciones cumplidas');
+                            return false;
                         }
-                        return hasData;
+                        
+                        if (!hasExportFunc) {
+                            console.error('🔴 Botón PDF NO visible - exportFunction no disponible:', {
+                                exportFunctionType: typeof exportFunction,
+                                exportFunctionValue: exportFunction
+                            });
+                            return false;
+                        }
+                        
+                        console.log('✅ Botón PDF visible - todas las condiciones cumplidas');
+                        return true;
                     })() && (
                         <Button
                             variant="contained"
                             size="small"
                             onClick={async (e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                
-                                console.log('🔵 BOTÓN EXPORTAR PDF CLICKEADO', {
+                                // ✅ Log inmediato para verificar que el onClick se ejecuta
+                                console.log('🔵🔵🔵 BOTÓN EXPORTAR PDF CLICKEADO - INICIO', {
+                                    timestamp: new Date().toISOString(),
                                     currentDailySummary: !!currentDailySummary,
                                     routeData: !!routeData,
                                     selectedVehicleId,
-                                    selectedDay
+                                    selectedDay,
+                                    hasExportFunction: typeof exportFunction === 'function'
                                 });
                                 
+                                e.preventDefault();
+                                e.stopPropagation();
+                                
                                 try {
+                                    // ✅ Validar que exportFunction existe
+                                    if (typeof exportFunction !== 'function') {
+                                        const errorMsg = 'exportFunction no está definido o no es una función';
+                                        console.error('❌ ERROR CRÍTICO:', errorMsg);
+                                        logger.error('❌ exportFunction no disponible', { 
+                                            exportFunctionType: typeof exportFunction,
+                                            exportFunctionValue: exportFunction
+                                        });
+                                        alert(`Error: ${errorMsg}. Por favor, recarga la página.`);
+                                        return;
+                                    }
+                                    
                                     logger.info('🔵 Exportando reporte diario individual - INICIO', {
                                         vehicleId: selectedVehicleId,
                                         date: selectedDay,
                                         hasRouteData: !!routeData,
                                         hasDailySummary: !!currentDailySummary,
                                         routePoints: routeData?.route?.length || 0,
-                                        eventsCount: routeData?.events?.length || 0
+                                        eventsCount: routeData?.events?.length || 0,
+                                        hasExportFunction: typeof exportFunction === 'function'
                                     });
                                     
                                     if (!currentDailySummary || !routeData) {
@@ -2077,7 +1835,20 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
                                     logger.info('📤 Llamando a exportFunction', {
                                         exportContextId: exportContext.id,
-                                        routeDataPoints: routeData.route?.length || 0
+                                        routeDataPoints: routeData.route?.length || 0,
+                                        exportFunctionType: typeof exportFunction
+                                    });
+                                    
+                                    console.log('📤 Llamando a exportFunction con:', {
+                                        exportContext: exportContext.id,
+                                        routePoints: routeData.route?.length || 0
+                                    });
+                                    
+                                    logger.info('📤 Antes de llamar a exportFunction', {
+                                        exportContextId: exportContext.id,
+                                        routeDataPoints: routeData.route?.length || 0,
+                                        routeDataEvents: routeData.events?.length || 0,
+                                        exportFunctionType: typeof exportFunction
                                     });
                                     
                                     await exportFunction(exportContext, routeData, 'day', sessions.filter(s => s.vehicleId === selectedVehicleId && s.dateKey === selectedDay));
@@ -2086,12 +1857,26 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                     console.log('✅ PDF generado y descargado');
                                 } catch (error: any) {
                                     const errorMsg = error?.message || String(error);
+                                    logger.error('❌ Error completo al exportar PDF', {
+                                        error: errorMsg,
+                                        stack: error?.stack,
+                                        errorName: error?.name,
+                                        exportContextId: exportContext?.id
+                                    });
                                     logger.error('❌ Error exportando reporte diario', { 
                                         error: errorMsg,
-                                        stack: error?.stack
+                                        stack: error?.stack,
+                                        errorName: error?.name,
+                                        errorString: String(error)
                                     });
                                     console.error('❌ Error al exportar PDF:', error);
-                                    alert(`Error al exportar PDF: ${errorMsg}`);
+                                    console.error('❌ Error completo:', {
+                                        message: errorMsg,
+                                        stack: error?.stack,
+                                        name: error?.name,
+                                        toString: String(error)
+                                    });
+                                    alert(`Error al exportar PDF: ${errorMsg}\n\nPor favor, revisa la consola para más detalles.`);
                                 }
                             }}
                             sx={{
@@ -2124,6 +1909,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     </div>
                 )}
             </div>
+            )}
         </div>
     );
 };

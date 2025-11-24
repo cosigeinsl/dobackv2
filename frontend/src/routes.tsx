@@ -33,6 +33,8 @@ const SystemDiagnostics = lazy(() => import('./pages/SystemDiagnostics'));
 const AlertsPage = lazy(() => import('./pages/AlertsPage'));
 const ManagerAdministration = lazy(() => import('./pages/ManagerAdministration'));
 const SystemStatusPage = lazy(() => import('./pages/SystemStatusPage'));
+const IngestionDashboard = lazy(() => import('./pages/IngestionDashboard'));
+const DataConsistencyChecker = lazy(() => import('./pages/DataConsistencyChecker'));
 
 // Regular imports for frequently used pages
 import { ObservabilityPage } from './components/observability/ObservabilityPage';
@@ -107,6 +109,56 @@ export const AppRoutes: React.FC = () => {
                         </Suspense>
                     </ProtectedRoute>
                 } />
+                {/* Rutas amigables del dashboard */}
+                <Route path="/dashboard/panel" element={
+                    <ProtectedRoute>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <UnifiedDashboard />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/dashboard/estados-tiempos" element={
+                    <ProtectedRoute>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <UnifiedDashboard />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/dashboard/puntos-negros" element={
+                    <ProtectedRoute>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <UnifiedDashboard />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/dashboard/velocidad" element={
+                    <ProtectedRoute>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <UnifiedDashboard />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/dashboard/sesiones" element={
+                    <ProtectedRoute>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <UnifiedDashboard />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/dashboard/documentacion-kpis" element={
+                    <ProtectedRoute>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <UnifiedDashboard />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/dashboard/geocercas" element={
+                    <ProtectedRoute>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <UnifiedDashboard />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
                 <Route path="/vehicles" element={
                     <ProtectedRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
@@ -137,6 +189,20 @@ export const AppRoutes: React.FC = () => {
                     <ProtectedRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <UnifiedAdmin />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/ingestion" element={
+                    <ProtectedRoute>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <IngestionDashboard />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/data-consistency" element={
+                    <ProtectedRoute>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <DataConsistencyChecker />
                         </Suspense>
                     </ProtectedRoute>
                 } />

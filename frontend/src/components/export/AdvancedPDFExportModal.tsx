@@ -51,10 +51,22 @@ interface AdvancedPDFExportModalProps {
 
 const PAGE_NAMES: Record<string, string> = {
     '/dashboard': 'Panel de Control',
-    '/dashboard?tab=0': 'Estados y Tiempos',
-    '/dashboard?tab=1': 'Puntos Negros',
-    '/dashboard?tab=2': 'Velocidad',
+    '/dashboard/panel': 'Panel de Control',
+    '/dashboard/estados-tiempos': 'Estados y Tiempos',
+    '/dashboard/puntos-negros': 'Puntos Negros',
+    '/dashboard/velocidad': 'Velocidad',
+    '/dashboard/sesiones': 'Sesiones y Recorridos',
+    '/dashboard/documentacion-kpis': 'Documentación KPIs',
+    '/dashboard/geocercas': 'Geocercas + Rotativo + GPS',
+    // Retrocompatibilidad con query params
+    '/dashboard?tab=0': 'Panel de Control',
+    '/dashboard?tab=1': 'Estados y Tiempos',
+    '/dashboard?tab=2': 'Puntos Negros',
+    '/dashboard?tab=3': 'Velocidad',
     '/dashboard?tab=4': 'Sesiones y Recorridos',
+    '/dashboard?tab=5': 'Documentación KPIs',
+    '/dashboard?tab=6': 'Geocercas + Rotativo + GPS',
+    // Rutas legacy
     '/estados-tiempos': 'Estados y Tiempos',
     '/puntos-negros': 'Puntos Negros',
     '/velocidad': 'Velocidad',
@@ -103,7 +115,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
         const fullPath = `${path}${search}`;
 
         // Configuración por defecto según la página
-        if (fullPath.includes('dashboard?tab=0') || path === '/estados-tiempos') {
+        if (path === '/dashboard/estados-tiempos' || fullPath.includes('dashboard?tab=1') || path === '/estados-tiempos') {
             // Estados y Tiempos
             setOptions({
                 includeKPIs: true,
@@ -117,7 +129,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 includeFullDayMap: false,
                 includeSessionAnalysis: false
             });
-        } else if (fullPath.includes('dashboard?tab=1') || path === '/puntos-negros') {
+        } else if (path === '/dashboard/puntos-negros' || fullPath.includes('dashboard?tab=2') || path === '/puntos-negros') {
             // Puntos Negros
             setOptions({
                 includeKPIs: true,
@@ -131,7 +143,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 includeFullDayMap: false,
                 includeSessionAnalysis: false
             });
-        } else if (fullPath.includes('dashboard?tab=2') || path === '/velocidad') {
+        } else if (path === '/dashboard/velocidad' || fullPath.includes('dashboard?tab=3') || path === '/velocidad') {
             // Velocidad
             setOptions({
                 includeKPIs: true,
@@ -145,7 +157,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 includeFullDayMap: false,
                 includeSessionAnalysis: false
             });
-        } else if (fullPath.includes('dashboard?tab=4') || path === '/sesiones') {
+        } else if (path === '/dashboard/sesiones' || fullPath.includes('dashboard?tab=4') || path === '/sesiones') {
             // Sesiones y Recorridos
             setOptions({
                 includeKPIs: true,
@@ -213,7 +225,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
         const search = location.search;
         const fullPath = `${path}${search}`;
 
-        if (fullPath.includes('dashboard?tab=0') || path === '/estados-tiempos') {
+        if (path === '/dashboard/estados-tiempos' || fullPath.includes('dashboard?tab=1') || path === '/estados-tiempos') {
             return (
                 <Box sx={{ mt: 2 }}>
                     <Typography variant="subtitle2" color="text.secondary" gutterBottom>
@@ -224,7 +236,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                     </Alert>
                 </Box>
             );
-        } else if (fullPath.includes('dashboard?tab=1') || path === '/puntos-negros') {
+        } else if (path === '/dashboard/puntos-negros' || fullPath.includes('dashboard?tab=2') || path === '/puntos-negros') {
             return (
                 <Box sx={{ mt: 2 }}>
                     <Typography variant="subtitle2" color="text.secondary" gutterBottom>
@@ -235,7 +247,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                     </Alert>
                 </Box>
             );
-        } else if (fullPath.includes('dashboard?tab=2') || path === '/velocidad') {
+        } else if (path === '/dashboard/velocidad' || fullPath.includes('dashboard?tab=3') || path === '/velocidad') {
             return (
                 <Box sx={{ mt: 2 }}>
                     <Typography variant="subtitle2" color="text.secondary" gutterBottom>
@@ -246,7 +258,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                     </Alert>
                 </Box>
             );
-        } else if (fullPath.includes('dashboard?tab=4') || path === '/sesiones') {
+        } else if (path === '/dashboard/sesiones' || fullPath.includes('dashboard?tab=4') || path === '/sesiones') {
             return (
                 <Box sx={{ mt: 2 }}>
                     <Typography variant="subtitle2" color="text.secondary" gutterBottom>

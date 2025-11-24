@@ -52,7 +52,20 @@ const formatPercent = (value: number | null | undefined): string => {
     if (typeof value !== 'number' || Number.isNaN(value)) {
         return '0,0 %';
     }
-    const normalized = value > 1 ? value : value * 100;
+    // ✅ CORRECCIÓN: El backend siempre envía valores entre 0-100
+    // Si viene > 100, es un error y lo limitamos a 100
+    // Si viene < 0, es un error y lo limitamos a 0
+    // Si viene entre 0-1, asumimos que es decimal y lo convertimos a porcentaje
+    let normalized: number;
+    if (value < 0) {
+        normalized = 0;
+    } else if (value > 100) {
+        normalized = 100; // Limitar a 100% máximo
+    } else if (value > 1) {
+        normalized = value; // Ya está en porcentaje (0-100)
+    } else {
+        normalized = value * 100; // Está en decimal (0-1), convertir a porcentaje
+    }
     return `${formatNumber(normalized, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 };
 

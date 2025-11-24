@@ -1,6 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useKPIs } from '../../../../hooks/useKPIs';
 import { usePDFExport } from '../../../../hooks/usePDFExport';
+import { useGlobalFilters } from '../../../../hooks/useGlobalFilters';
+import { useAuth } from '../../../../hooks/useAuth';
+import { apiService } from '../../../../services/api';
 import {
     BlackSpotDetail,
     EnhancedKPIData,
@@ -102,6 +105,46 @@ const formatSecondsToClock = (seconds: number | null | undefined): string => {
     return `${hours}:${minutes}:${secs}`;
 };
 
+/**
+ * ✅ CORRECCIÓN: Formatea el nombre del vehículo mostrando nombre + matrícula
+ * Nunca muestra IDs, siempre muestra información legible para el cliente
+ */
+const formatVehicleLabel = (vehicle: {
+    vehicleName?: string;
+    vehicleId?: string;
+    name?: string;
+    plate?: string;
+    licensePlate?: string;
+    identifier?: string;
+}): string => {
+    // Intentar obtener nombre y matrícula
+    const name = vehicle.vehicleName || vehicle.name || '';
+    const plate = vehicle.plate || vehicle.licensePlate || '';
+    
+    // Si tenemos nombre y matrícula, mostrar ambos
+    if (name && plate) {
+        return `${name} (${plate})`;
+    }
+    
+    // Si solo tenemos nombre
+    if (name) {
+        return name;
+    }
+    
+    // Si solo tenemos matrícula
+    if (plate) {
+        return plate;
+    }
+    
+    // Si tenemos identifier (DOBACK024, etc.)
+    if (vehicle.identifier) {
+        return vehicle.identifier;
+    }
+    
+    // Último recurso: nunca mostrar IDs UUID, mostrar mensaje genérico
+    return 'Vehículo sin identificar';
+};
+
 const classifySpeedViolation = (excess: number): 'grave' | 'moderado' | 'leve' => {
     if (excess > 20) return 'grave';
     if (excess > 10) return 'moderado';
@@ -186,6 +229,8 @@ interface ExportData {
 export const useDashboardExport = () => {
     const { exportEnhancedTabToPDF } = usePDFExport();
     const { states, activity, stability } = useKPIs();
+    const { filters } = useGlobalFilters();
+    const { user } = useAuth();
 
     const normalizedStability = useMemo(() => normalizeStabilityMetrics(stability), [stability]);
     const stateIntervals = useMemo<StateInterval[]>(() => states?.states ?? [], [states]);
@@ -196,7 +241,7 @@ export const useDashboardExport = () => {
     const buildExportData = useCallback(async (tabIndex: number, exportInputs: Partial<ExportData>): Promise<EnhancedTabExportData> => {
         const defaultSubtitle = `Generado: ${formatDateTime(new Date())}`;
 
-        const buildPanelGeneralExport = (): EnhancedTabExportData => {
+        const buildPanelGeneralExport = async (): Promise<EnhancedTabExportData> => {
             const totalKm = activity?.km_total ?? 0;
             const outsideTime = states?.time_outside_formatted ?? '00:00:00';
             const rotativoPercentage = activity?.rotativo_on_percentage ?? 0;
@@ -266,6 +311,8 @@ export const useDashboardExport = () => {
                 ];
             });
 
+            // ✅ CORRECCIÓN: Ya no usamos el resumen por tipo, usaremos todas las incidencias individuales
+            // Mantenemos incidentRows solo para compatibilidad, pero no lo usaremos en la tabla
             const incidentRows = Object.entries(normalizedStability.por_tipo ?? {}).map(([tipo, count]) => [
                 tipo.toUpperCase(),
                 formatNumber(count)
@@ -288,20 +335,88 @@ export const useDashboardExport = () => {
                 }
             ];
 
+            // ✅ CORRECCIÓN: Obtener TODAS las incidencias individuales del backend
+            let allIncidentsRows: any[][] = [];
+            try {
+                const params = new URLSearchParams();
+                if (filters.dateRange?.start) {
+                    params.append('startDate', filters.dateRange.start);
+                }
+                if (filters.dateRange?.end) {
+                    params.append('endDate', filters.dateRange.end);
+                }
+                if (filters.vehicles && filters.vehicles.length > 0) {
+                    filters.vehicles.forEach(id => params.append('vehicleIds[]', id));
+                }
+                params.append('limit', 'all'); // Obtener todas las incidencias
+
+                logger.info('Obteniendo todas las incidencias para PDF', { 
+                    startDate: filters.dateRange?.start,
+                    endDate: filters.dateRange?.end,
+                    vehicleCount: filters.vehicles?.length || 0
+                });
+
+                const response = await apiService.get<{ success: boolean; data: any[] }>(
+                    `/api/stability-events?${params.toString()}`
+                );
+
+                if (response.success && response.data && response.data.length > 0) {
+                    logger.info('Incidencias obtenidas para PDF', { count: response.data.length });
+                    allIncidentsRows = response.data.map((event: any) => {
+                        const vehicleLabel = formatVehicleLabel({
+                            vehicleName: event.vehicle_name || event.vehicleName,
+                            vehicleId: event.vehicle_id || event.vehicleId,
+                            identifier: event.vehicle_identifier || event.vehicleIdentifier
+                        });
+                        // Formatear el tipo de evento para que sea más legible
+                        const eventType = (event.event_type || event.type || 'N/A').toString().replace(/_/g, ' ');
+                        return [
+                            vehicleLabel,
+                            eventType,
+                            event.si !== undefined && event.si !== null ? event.si.toFixed(2) : 'N/A',
+                            formatDateTime(event.timestamp || event.createdAt),
+                            (event.severity || 'N/A').toString().toUpperCase()
+                        ];
+                    });
+                } else {
+                    logger.warn('No se obtuvieron incidencias del backend', { response });
+                }
+            } catch (error) {
+                logger.error('Error obteniendo todas las incidencias para PDF', { error });
+            }
+
             const tables: EnhancedTableData[] = [];
             if (keyRows.length > 0) {
                 tables.push({
                     title: 'Distribución por clave operacional',
                     headers: ['Clave', 'Descripción', 'Duración acumulada', 'Ocurrencias'],
-                    rows: keyRows
+                    rows: keyRows,
+                    // ✅ CORRECCIÓN: Anchos de columna redistribuidos - más espacio para primeras columnas
+                    // Ancho total disponible ~180mm, dar más espacio a Clave y Descripción
+                    // Distribución: 25% Clave, 50% Descripción, 20% Duración, 5% Ocurrencias
+                    columnWidths: [45, 90, 36, 9] // Total: 180mm exacto, más espacio para primeras columnas
                 });
             }
-            if (incidentRows.length > 0) {
+            
+            // ✅ CORRECCIÓN: Reemplazar tabla de resumen por tabla con TODAS las incidencias individuales
+            if (allIncidentsRows.length > 0) {
                 tables.push({
-                    title: 'Incidencias por tipología',
+                    title: 'Desglose de incidencias según tipo',
+                    headers: ['Vehículo', 'Tipo de Evento', 'Índice SI', 'Hora Evento', 'Severidad'],
+                    rows: allIncidentsRows,
+                    footerText: `Total incidencias: ${formatNumber(allIncidentsRows.length)}`,
+                    // ✅ CORRECCIÓN: Anchos de columna bien distribuidos - más espacio para primeras columnas
+                    columnWidths: [45, 70, 20, 40, 5] // Total: 180mm exacto, más espacio para Vehículo y Tipo
+                });
+            } else if (incidentRows.length > 0) {
+                // Fallback: si no se pudieron obtener las incidencias individuales, mostrar resumen
+                tables.push({
+                    title: 'Incidencias por tipología (resumen)',
                     headers: ['Tipo de evento', 'Total'],
                     rows: incidentRows,
-                    footerText: `Total incidencias: ${formatNumber(totalIncidents)}`
+                    footerText: `Total incidencias: ${formatNumber(totalIncidents)}`,
+                    subtitle: 'Nota: No se pudieron obtener las incidencias individuales. Mostrando resumen.',
+                    columnWidths: [150, 30] // Total: 180mm exacto
                 });
             }
 
@@ -425,7 +540,9 @@ export const useDashboardExport = () => {
                 tables.push({
                     title: 'Ranking de puntos críticos',
                     headers: ['#', 'Ubicación', 'Eventos', 'Severidad'],
-                    rows: rankingRows
+                    rows: rankingRows,
+                    // ✅ CORRECCIÓN: Anchos de columna aumentados
+                    columnWidths: [15, 120, 25, 40] // Total: 200mm, se escalará a 180mm
                 });
             }
 
@@ -497,7 +614,12 @@ export const useDashboardExport = () => {
 
             const violationDetails: SpeedViolationDetail[] = violations.slice(0, MAX_SPEED_ROWS).map(violation => {
                 const locationLabel = `${violation.location.lat.toFixed(4)}, ${violation.location.lng.toFixed(4)}`;
-                const vehicleLabel = violation.vehicleName ?? violation.vehicleIdentifier ?? violation.id ?? 'Vehículo sin identificar';
+                // ✅ CORRECCIÓN: Usar función helper para formatear vehículo
+                const vehicleLabel = formatVehicleLabel({
+                    vehicleName: violation.vehicleName,
+                    vehicleId: violation.id,
+                    identifier: violation.vehicleIdentifier
+                });
 
                 return {
                     timestamp: violation.timestamp instanceof Date ? violation.timestamp.toISOString() : new Date(violation.timestamp).toISOString(),
@@ -525,7 +647,12 @@ export const useDashboardExport = () => {
             };
 
             const topRows = violations.slice(0, Math.min(15, violations.length)).map((violation, index) => {
-                const vehicleLabel = violation.vehicleName ?? violation.vehicleIdentifier ?? violation.id ?? `Vehículo ${index + 1}`;
+                // ✅ CORRECCIÓN: Usar función helper para formatear vehículo
+                const vehicleLabel = formatVehicleLabel({
+                    vehicleName: violation.vehicleName,
+                    vehicleId: violation.id,
+                    identifier: violation.vehicleIdentifier
+                });
                 return [
                     index + 1,
                     vehicleLabel,
@@ -542,7 +669,9 @@ export const useDashboardExport = () => {
                 tables.push({
                     title: 'Top 15 excesos recientes',
                     headers: ['#', 'Vehículo', 'Fecha/Hora', 'Velocidad', 'Límite', 'Exceso', 'Estado rotativo'],
-                    rows: topRows
+                    rows: topRows,
+                    // ✅ CORRECCIÓN: Anchos de columna aumentados
+                    columnWidths: [12, 60, 50, 30, 30, 30, 40] // Total: 252mm, se escalará a 180mm
                 });
             }
 
@@ -558,7 +687,11 @@ export const useDashboardExport = () => {
                     title: 'Observaciones clave',
                     type: 'list',
                     content: [
-                        topExcess ? `Exceso máximo registrado: ${formatNumber(topExcess.excess, { maximumFractionDigits: 1 })} km/h por ${topExcess.vehicleName ?? topExcess.vehicleIdentifier ?? topExcess.id}.` : 'Sin registros destacados.',
+                        topExcess ? `Exceso máximo registrado: ${formatNumber(topExcess.excess, { maximumFractionDigits: 1 })} km/h por ${formatVehicleLabel({
+                            vehicleName: topExcess.vehicleName,
+                            vehicleId: topExcess.id,
+                            identifier: topExcess.vehicleIdentifier
+                        })}.` : 'Sin registros destacados.',
                         `Promedio de exceso global: ${formatNumber(averageExcess, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km/h.`,
                         `${formatNumber(withRotativo)} eventos se produjeron con prioridad activada.`
                     ]
@@ -670,7 +803,9 @@ export const useDashboardExport = () => {
                 tables.push({
                     title: 'Resumen de claves operacionales',
                     headers: ['Clave', 'Duración acumulada', 'Ocurrencias', 'Descripción'],
-                    rows: keyRows
+                    rows: keyRows,
+                    // ✅ CORRECCIÓN: Anchos de columna aumentados significativamente
+                    columnWidths: [40, 80, 35, 85] // Total: 240mm, se escalará a 180mm
                 });
             }
             if (parkRows.length > 0) {
@@ -678,7 +813,9 @@ export const useDashboardExport = () => {
                     title: 'Actividad por parque (últimas 24h)',
                     headers: ['Parque', 'Vehículos asignados', 'Entradas', 'Salidas'],
                     rows: parkRows,
-                    subtitle: 'Incluye solo parques con actividad en el periodo consultado.'
+                    subtitle: 'Incluye solo parques con actividad en el periodo consultado.',
+                    // ✅ CORRECCIÓN: Anchos de columna aumentados
+                    columnWidths: [100, 40, 30, 30] // Total: 200mm, se escalará a 180mm
                 });
             }
 
@@ -787,8 +924,18 @@ export const useDashboardExport = () => {
                     ? `${dominantEntry.clave.toUpperCase()} (${formatNumber(dominantEntry.muestras ?? 0)} muestras)`
                     : 'Sin datos';
 
+                // ✅ CORRECCIÓN: Usar función helper para formatear vehículo
+                const vehicleLabel = formatVehicleLabel({
+                    vehicleName: vehicle.vehicleName,
+                    vehicleId: vehicle.vehicleId,
+                    name: (vehicle as any).name,
+                    plate: (vehicle as any).plate,
+                    licensePlate: (vehicle as any).licensePlate,
+                    identifier: (vehicle as any).identifier
+                });
+
                 return [
-                    vehicle.vehicleName ?? vehicle.vehicleId,
+                    vehicleLabel,
                     formatNumber(samples),
                     formatSecondsToClock(duration),
                     formatKm(distance),
@@ -891,14 +1038,18 @@ export const useDashboardExport = () => {
                 tables.push({
                     title: 'Top vehículos con mayor actividad en geocercas',
                     headers: ['Vehículo', 'Muestras', 'Duración', 'Distancia', 'Clave dominante', 'Alertas'],
-                    rows: vehicleRows
+                    rows: vehicleRows,
+                    // ✅ CORRECCIÓN: Anchos de columna aumentados
+                    columnWidths: [60, 25, 35, 35, 60, 45] // Total: 260mm, se escalará a 180mm
                 });
             }
             if (keyRows.length > 0) {
                 tables.push({
                     title: 'Claves operacionales dentro de geocercas',
                     headers: ['Clave', 'Muestras', 'Duración acumulada', 'Distancia', 'Rotativo ON', 'Geocercas asociadas'],
-                    rows: keyRows
+                    rows: keyRows,
+                    // ✅ CORRECCIÓN: Anchos de columna aumentados significativamente
+                    columnWidths: [35, 25, 75, 25, 35, 80] // Total: 275mm, se escalará a 180mm
                 });
             }
 
@@ -924,7 +1075,7 @@ export const useDashboardExport = () => {
                 return buildGeofencesExport();
             case 0:
             default:
-                return buildPanelGeneralExport();
+                return await buildPanelGeneralExport();
         }
     }, [activity, normalizedStability, stateIntervals, states]);
 

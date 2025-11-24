@@ -16,15 +16,18 @@ import {
     Typography
 } from '@mui/material';
 import { useState } from 'react';
+import { SwapHoriz as SwitchRoleIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { UserRole } from '../types/auth';
 import { t } from "../i18n";
 import { logger } from '../utils/logger';
 
 const Perfil = () => {
-    const { user, logout } = useAuth();
+    const { user, logout, switchRole } = useAuth();
     const navigate = useNavigate();
     const [isEditing, setIsEditing] = useState(false);
+    const [isSwitchingRole, setIsSwitchingRole] = useState(false);
     const [editData, setEditData] = useState({
         name: user?.name || '',
         email: user?.email || '',
@@ -71,6 +74,29 @@ const Perfil = () => {
             ...prev,
             [field]: value
         }));
+    };
+
+    const handleSwitchRole = async () => {
+        if (!user?.role || user.role !== 'ADMIN') return;
+
+        const newRole = user.role === 'ADMIN' ? 'MANAGER' : 'ADMIN';
+
+        try {
+            setIsSwitchingRole(true);
+            logger.info('Cambiando rol temporalmente', { fromRole: user.role, toRole: newRole });
+
+            await switchRole(newRole);
+
+            alert(`Rol cambiado temporalmente a ${newRole}. El cambio será efectivo inmediatamente.`);
+            // Recargar la página para que se apliquen los cambios de permisos
+            window.location.reload();
+
+        } catch (error) {
+            logger.error('Error cambiando rol', error);
+            alert('Error al cambiar el rol. Inténtalo de nuevo.');
+        } finally {
+            setIsSwitchingRole(false);
+        }
     };
 
     return (
@@ -132,20 +158,38 @@ const Perfil = () => {
                                 </Typography>
                             )}
 
-                            <Typography
-                                variant="body2"
-                                sx={{
-                                    bgcolor: 'primary.main',
-                                    color: 'white',
-                                    py: 0.5,
-                                    px: 2,
-                                    borderRadius: 1,
-                                    display: 'inline-block',
-                                    mt: 1
-                                }}
-                            >
-                                {user?.role}
-                            </Typography>
+                            <Box sx={{ mt: 1 }}>
+                                <Typography
+                                    variant="body2"
+                                    sx={{
+                                        bgcolor: 'primary.main',
+                                        color: 'white',
+                                        py: 0.5,
+                                        px: 2,
+                                        borderRadius: 1,
+                                        display: 'inline-block',
+                                        mr: 1
+                                    }}
+                                >
+                                    {user?.role}
+                                </Typography>
+                                {user?.tempRole && (
+                                    <Typography
+                                        variant="caption"
+                                        sx={{
+                                            bgcolor: 'warning.main',
+                                            color: 'white',
+                                            py: 0.25,
+                                            px: 1,
+                                            borderRadius: 0.5,
+                                            display: 'inline-block',
+                                            fontSize: '0.7rem'
+                                        }}
+                                    >
+                                        TEMPORAL
+                                    </Typography>
+                                )}
+                            </Box>
                         </CardContent>
                     </Card>
                 </Grid>
@@ -243,7 +287,26 @@ const Perfil = () => {
                                     </Grid>
                                 )}
 
-                                <Grid item xs={12} sm={isEditing ? 4 : 6}>
+                                {/* Botón de cambio de rol (solo para admins) */}
+                                {user?.role === 'ADMIN' && (
+                                    <Grid item xs={12} sm={isEditing ? 4 : 4}>
+                                        <Button
+                                            fullWidth
+                                            variant="outlined"
+                                            color="secondary"
+                                            onClick={handleSwitchRole}
+                                            disabled={isSwitchingRole}
+                                            startIcon={<SwitchRoleIcon />}
+                                        >
+                                            {isSwitchingRole
+                                                ? 'Cambiando...'
+                                                : `Cambiar a ${user.role === 'ADMIN' ? 'MANAGER' : 'ADMIN'}`
+                                            }
+                                        </Button>
+                                    </Grid>
+                                )}
+
+                                <Grid item xs={12} sm={user?.role === 'ADMIN' ? (isEditing ? 4 : 4) : (isEditing ? 4 : 6)}>
                                     <Button
                                         fullWidth
                                         variant="outlined"

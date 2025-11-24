@@ -281,9 +281,21 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                                                 <ListItemText
                                                     primary={
                                                         <Box>
-                                                            <Typography variant="subtitle1" fontWeight="bold">
-                                                                {getEventTypeText(event.type)}
-                                                            </Typography>
+                                                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                                                <Typography variant="subtitle1" fontWeight="bold">
+                                                                    {getEventTypeText(event.type)}
+                                                                </Typography>
+                                                                {/* ✅ Mostrar información de eventos agrupados temporalmente */}
+                                                                {(event as any)._groupedCount && (event as any)._groupedCount > 1 && (
+                                                                    <Chip
+                                                                        label={`${(event as any)._groupedCount} eventos agrupados`}
+                                                                        size="small"
+                                                                        color="info"
+                                                                        variant="filled"
+                                                                        sx={{ fontSize: '0.7rem', height: '20px' }}
+                                                                    />
+                                                                )}
+                                                            </Box>
                                                             <Box sx={{ display: 'flex', gap: 1, mt: 0.5, flexWrap: 'wrap' }}>
                                                                 <Chip
                                                                     label={formatTimestamp(event.timestamp || '')}

@@ -1,6 +1,6 @@
 import { Alert, Box, Tab, Tabs, useMediaQuery, useTheme } from '@mui/material';
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { DashboardErrorBoundary } from '../components/Dashboard/DashboardErrorBoundary';
 import FilteredPageWrapper from '../components/filters/FilteredPageWrapper';
 import { OptimizedLoadingSpinner } from '../components/ui/OptimizedLoadingSpinner';
@@ -9,6 +9,7 @@ import { useFilteredDashboardData } from '../hooks/useFilteredData';
 import { useGlobalFilters } from '../hooks/useGlobalFilters';
 import { useOptimizedDashboard } from '../hooks/useOptimizedDashboard';
 import { usePermissions } from '../hooks/usePermissions';
+import { Permission } from '../types/permissions';
 
 // Lazy loading para componentes pesados
 const EstadosYTiemposTab = lazy(() => import('../components/Dashboard/EstadosYTiemposTab'));
@@ -25,6 +26,18 @@ const KPIDocumentationTab = lazy(() =>
 
 // Import directo de SessionsAndRoutesView (no lazy por named export)
 import { SessionsAndRoutesView } from '../components/sessions/SessionsAndRoutesView';
+
+// Mapeo de rutas amigables a índices de tabs y permisos requeridos
+const DASHBOARD_ROUTES = {
+    '/dashboard': { tabIndex: 0, permission: Permission.DASHBOARD_VIEW_MANAGER, fallbackPermission: Permission.DASHBOARD_VIEW_EXECUTIVE },
+    '/dashboard/panel': { tabIndex: 0, permission: Permission.DASHBOARD_VIEW_MANAGER, fallbackPermission: Permission.DASHBOARD_VIEW_EXECUTIVE },
+    '/dashboard/estados-tiempos': { tabIndex: 1, permission: Permission.DASHBOARD_VIEW_EXECUTIVE },
+    '/dashboard/puntos-negros': { tabIndex: 2, permission: Permission.STABILITY_VIEW_BLACK_SPOTS },
+    '/dashboard/velocidad': { tabIndex: 3, permission: Permission.STABILITY_VIEW_BLACK_SPOTS },
+    '/dashboard/sesiones': { tabIndex: 4, permission: Permission.SESSIONS_VIEW },
+    '/dashboard/documentacion-kpis': { tabIndex: 5, permission: Permission.DASHBOARD_VIEW_MANAGER, fallbackPermission: Permission.DASHBOARD_VIEW_EXECUTIVE },
+    '/dashboard/geocercas': { tabIndex: 6, permission: Permission.GEOFENCES_VIEW },
+} as const;
 
 interface TabPanelProps {
     children?: React.ReactNode;
@@ -50,17 +63,13 @@ function TabPanel(props: TabPanelProps) {
 const UnifiedDashboard: React.FC = () => {
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-    const { user, isAuthenticated } = useAuth();  // ✅ Añadido user
-    const { isAdmin, isManager } = usePermissions();
+    const { user, isAuthenticated } = useAuth();
+    const { isAdmin, isManager, hasPermission } = usePermissions();
+    const location = useLocation();
+    const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
-    // ✅ P0 CRÍTICO: Los componentes ahora usan useGlobalFilters() directamente, no necesitamos pasar props
-    // const { filters } = useGlobalFilters(); // Ya no necesario aquí
-
-    // ✅ Leer el parámetro tab de la URL para MANAGER
-    const tabFromUrl = searchParams.get('tab');
-    const initialTab = tabFromUrl ? parseInt(tabFromUrl, 10) : 0;
-
-    const [activeTab, setActiveTab] = useState(initialTab);
+    
+    const [activeTab, setActiveTab] = useState(0);
     const shouldFetchSummary = activeTab === 0;
     const shouldShowFilters = activeTab !== 4;
 
@@ -98,28 +107,86 @@ const UnifiedDashboard: React.FC = () => {
         return () => clearTimeout(timer);
     }, [isAuthenticated]);
 
-    // ✅ Actualizar tab activa cuando cambie el parámetro URL
+    // ✅ Determinar tab desde la ruta amigable o query param (retrocompatibilidad)
     useEffect(() => {
-        if (tabFromUrl !== null) {
+        const currentPath = location.pathname;
+        const routeConfig = DASHBOARD_ROUTES[currentPath as keyof typeof DASHBOARD_ROUTES];
+        
+        if (routeConfig) {
+            // Validar permisos antes de permitir acceso
+            const hasRequiredPermission = routeConfig.permission 
+                ? hasPermission(routeConfig.permission)
+                : false;
+            const hasFallbackPermission = routeConfig.fallbackPermission
+                ? hasPermission(routeConfig.fallbackPermission)
+                : false;
+            
+            if (!hasRequiredPermission && !hasFallbackPermission) {
+                // Sin permisos: redirigir a dashboard principal
+                navigate('/dashboard', { replace: true });
+                setActiveTab(0);
+                return;
+            }
+            
+            setActiveTab(routeConfig.tabIndex);
+            return;
+        }
+        
+        // Retrocompatibilidad: leer de query params
+        const tabFromUrl = searchParams.get('tab');
+        if (tabFromUrl) {
             const tabIndex = parseInt(tabFromUrl, 10);
             if (!isNaN(tabIndex) && tabIndex >= 0 && tabIndex <= 6) {
-                // ✅ Si es MANAGER y intenta acceder a tab=1 (Estados & Tiempos), redirigir a tab=0
-                if (isManager && tabIndex === 1) {
-                    setSearchParams({ tab: '0' });
+                // Validar permisos para tabs accedidos por query params
+                if (tabIndex === 1 && !isAdmin()) {
+                    // Tab 1 (Estados & Tiempos) solo para ADMIN
+                    navigate('/dashboard', { replace: true });
+                    setActiveTab(0);
+                    return;
+                }
+                if (tabIndex === 6 && !hasPermission(Permission.GEOFENCES_VIEW)) {
+                    // Tab 6 (Geocercas) solo para ADMIN
+                    navigate('/dashboard', { replace: true });
                     setActiveTab(0);
                     return;
                 }
                 setActiveTab(tabIndex);
+                return;
             }
         }
-    }, [tabFromUrl, isManager, setSearchParams]);
+        
+        // Default: Panel de Control
+        setActiveTab(0);
+    }, [location.pathname, searchParams, hasPermission, isAdmin, navigate]);
+
+    // ✅ Mapeo de tab index a ruta amigable
+    const getRouteForTab = (tabIndex: number): string => {
+        const routes = Object.entries(DASHBOARD_ROUTES);
+        const routeEntry = routes.find(([_, config]) => config.tabIndex === tabIndex);
+        return routeEntry ? routeEntry[0] : '/dashboard';
+    };
 
     const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
-        setActiveTab(newValue);
-        // ✅ Actualizar URL para MANAGER
-        if (isManager) {
-            setSearchParams({ tab: newValue.toString() });
+        // Validar permisos antes de cambiar de tab
+        const routeConfig = Object.values(DASHBOARD_ROUTES).find(config => config.tabIndex === newValue);
+        if (routeConfig) {
+            const hasRequiredPermission = routeConfig.permission 
+                ? hasPermission(routeConfig.permission)
+                : false;
+            const hasFallbackPermission = routeConfig.fallbackPermission
+                ? hasPermission(routeConfig.fallbackPermission)
+                : false;
+            
+            if (!hasRequiredPermission && !hasFallbackPermission) {
+                // Sin permisos: no cambiar de tab
+                return;
+            }
         }
+        
+        setActiveTab(newValue);
+        // Navegar a ruta amigable
+        const route = getRouteForTab(newValue);
+        navigate(route, { replace: true });
     };
 
 

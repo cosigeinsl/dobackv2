@@ -15,7 +15,7 @@ import { logger } from '../utils/logger';
  * - Si value < 0: retornar 0
  * - Si value > 120: retornar 1 (valor inválido, asumir máximo)
  */
-const normalizeUploadedSi = (rawSi: unknown): number => {
+export const normalizeUploadedSi = (rawSi: unknown): number => {
     if (rawSi === null || rawSi === undefined) return 0;
     const value = Number(rawSi);
     if (!Number.isFinite(value)) return 0;

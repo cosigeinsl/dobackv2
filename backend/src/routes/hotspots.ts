@@ -5,6 +5,8 @@ import { authenticate } from '../middleware/auth';
 import { validateOrganization } from '../middleware/validateOrganization';
 import { logger } from '../utils/logger';
 import { mapDataCache } from '../services/CacheService';
+import { EventDetectionService } from '../services/EventDetectionService';
+import { ReportCommentService } from '../services/ReportCommentService';
 
 const router = Router();
 
@@ -80,6 +82,7 @@ async function clusterEventsPostGIS(
     organizationId: string,
     radiusMeters: number = 20,
     minFrequency: number = 1,
+    timeWindowSeconds: number = 10,
     filters: {
         from?: string;
         to?: string;
@@ -152,17 +155,21 @@ async function clusterEventsPostGIS(
         clustered AS (
             SELECT 
                 *,
-                ST_ClusterDBSCAN(geom_3857, eps := ${safeRadiusMeters}, minpoints := ${safeMinPoints}) OVER () as cluster_id
+                ST_ClusterDBSCAN(geom_3857, ${safeRadiusMeters}, ${safeMinPoints}) OVER () as cluster_id
             FROM event_data
         )
         SELECT 
             base.cluster_id,
             base.lat,
             base.lng,
-            base.event_ids,
+            string_to_array(base.event_ids, ',') as event_ids,
             base.frequency,
             base.last_occurrence,
-            base.vehicle_ids,
+            CASE 
+                WHEN base.vehicle_ids IS NOT NULL AND base.vehicle_ids != '' 
+                THEN string_to_array(base.vehicle_ids, ',')
+                ELSE ARRAY[]::text[]
+            END as vehicle_ids,
             COALESCE(events.vehicle_names, '{}')::text[] as vehicle_names,
             base.grave_count,
             base.moderada_count,
@@ -173,13 +180,15 @@ async function clusterEventsPostGIS(
                 cluster_id,
                 ST_Y(ST_Centroid(ST_Collect(geog::geometry))::geography::geometry) as lat,
                 ST_X(ST_Centroid(ST_Collect(geog::geometry))::geography::geometry) as lng,
-                array_agg(DISTINCT id) as event_ids,
+                string_agg(DISTINCT id::text, ',') as event_ids,
+                -- ✅ NOTA: La frecuencia temporal se calcula en post-procesamiento JavaScript
+                -- Aquí solo contamos todos los eventos del cluster espacial
                 COUNT(DISTINCT id) as frequency,
                 MAX(timestamp) as last_occurrence,
-                array_agg(DISTINCT "vehicleId") as vehicle_ids,
-                SUM(CASE WHEN severity = 'CRÍTICA' OR severity = 'GRAVE' THEN 1 ELSE 0 END)::int as grave_count,
-                SUM(CASE WHEN severity = 'MODERADA' THEN 1 ELSE 0 END)::int as moderada_count,
-                SUM(CASE WHEN severity = 'LEVE' THEN 1 ELSE 0 END)::int as leve_count
+                string_agg(DISTINCT "vehicleId"::text, ',') FILTER (WHERE "vehicleId" IS NOT NULL) as vehicle_ids,
+                SUM(CASE WHEN UPPER(COALESCE(severity, '')) IN ('CRÍTICA', 'CRITICA', 'GRAVE', 'G') THEN 1 ELSE 0 END)::int as grave_count,
+                SUM(CASE WHEN UPPER(COALESCE(severity, '')) IN ('MODERADA', 'MODERADO', 'M') THEN 1 ELSE 0 END)::int as moderada_count,
+                SUM(CASE WHEN UPPER(COALESCE(severity, '')) IN ('LEVE', 'L') OR severity IS NULL OR severity = '' THEN 1 ELSE 0 END)::int as leve_count
             FROM clustered
             WHERE cluster_id IS NOT NULL
             GROUP BY cluster_id
@@ -189,7 +198,7 @@ async function clusterEventsPostGIS(
         ) as base
         LEFT JOIN LATERAL (
             SELECT 
-                array_agg(DISTINCT COALESCE("vehicleName", "vehicleIdentifier", "vehicleId")) as vehicle_names,
+                array_agg(DISTINCT COALESCE("vehicleName", "vehicleIdentifier", "vehicleId")) FILTER (WHERE COALESCE("vehicleName", "vehicleIdentifier", "vehicleId") IS NOT NULL) as vehicle_names,
                 (
                     SELECT jsonb_agg(jsonb_build_object(
                         'id', sub.id,
@@ -228,29 +237,138 @@ async function clusterEventsPostGIS(
     `);
 
     // Transformar a formato esperado por el endpoint
-        return clusteredEvents.map((cluster, idx) => {
+        const processedClusters = clusteredEvents.map((cluster, idx) => {
         // Determinar severidad dominante
         let dominantSeverity = 'leve';
         if (cluster.grave_count > 0) dominantSeverity = 'grave';
         else if (cluster.moderada_count > 0) dominantSeverity = 'moderada';
 
+        const events = cluster.events || [];
+        
+        // ✅ AGRUPACIÓN TEMPORAL MEJORADA: Agrupar eventos que ocurren en el mismo momento
+        // Si múltiples eventos ocurren dentro de una ventana temporal (timeWindowSeconds),
+        // se consideran como un solo evento y solo se devuelve el evento representativo (más severo)
+        let temporalFrequency = 1;
+        let groupedEvents: any[] = [];
+        
+        if (events.length > 0 && timeWindowSeconds > 0) {
+            // Ordenar eventos por timestamp
+            const sortedEvents = [...events].sort((a, b) => {
+                const timeA = new Date(a.timestamp || a.last_occurrence || 0).getTime();
+                const timeB = new Date(b.timestamp || b.last_occurrence || 0).getTime();
+                return timeA - timeB;
+            });
+            
+            // Agrupar eventos en ventanas temporales
+            const temporalWindows: any[][] = [];
+            let currentWindow: any[] = [];
+            let windowStart: number | null = null;
+            
+            for (const event of sortedEvents) {
+                const eventTime = new Date(event.timestamp || event.last_occurrence || 0).getTime();
+                
+                if (windowStart === null) {
+                    // Primer evento de la ventana
+                    windowStart = eventTime;
+                    currentWindow = [event];
+                } else {
+                    const timeDiff = (eventTime - windowStart) / 1000; // Diferencia en segundos
+                    
+                    if (timeDiff <= timeWindowSeconds) {
+                        // Evento dentro de la ventana temporal actual
+                        currentWindow.push(event);
+                    } else {
+                        // Nuevo evento fuera de la ventana, finalizar ventana actual e iniciar nueva
+                        if (currentWindow.length > 0) {
+                            temporalWindows.push(currentWindow);
+                        }
+                        currentWindow = [event];
+                        windowStart = eventTime;
+                    }
+                }
+            }
+            
+            // Agregar última ventana
+            if (currentWindow.length > 0) {
+                temporalWindows.push(currentWindow);
+            }
+            
+            // Para cada ventana temporal, seleccionar el evento representativo (más severo)
+            // Orden de severidad: grave > moderada > leve
+            const severityPriority: Record<string, number> = { grave: 3, moderada: 2, leve: 1, 'CRÍTICA': 3, 'MODERADA': 2, 'LEVE': 1 };
+            
+            groupedEvents = temporalWindows.map(window => {
+                // Encontrar el evento más severo de la ventana
+                let representativeEvent = window[0];
+                let maxPriority = severityPriority[representativeEvent.severity?.toLowerCase()] || 1;
+                
+                for (const event of window) {
+                    const priority = severityPriority[event.severity?.toLowerCase()] || 1;
+                    if (priority > maxPriority) {
+                        maxPriority = priority;
+                        representativeEvent = event;
+                    } else if (priority === maxPriority && event.severity === representativeEvent.severity) {
+                        // Si misma severidad, usar el primero (timestamp más temprano)
+                        // ya que están ordenados por timestamp
+                        continue;
+                    }
+                }
+                
+                // Si hay múltiples eventos en la ventana, añadir metadata sobre cuántos se agruparon
+                if (window.length > 1) {
+                    representativeEvent = {
+                        ...representativeEvent,
+                        _groupedCount: window.length,
+                        _groupedEvents: window.map(e => e.id || e.timestamp).filter(Boolean)
+                    };
+                }
+                
+                return representativeEvent;
+            });
+            
+            // La frecuencia es el número de ventanas temporales únicas
+            temporalFrequency = temporalWindows.length;
+            
+            // ✅ Verificación de seguridad: asegurar que siempre haya eventos agrupados
+            if (groupedEvents.length === 0 && events.length > 0) {
+                logger.warn('Agrupación temporal resultó en 0 eventos, usando eventos originales', {
+                    clusterId: cluster.cluster_id,
+                    eventsCount: events.length,
+                    temporalWindows: temporalWindows.length
+                });
+                groupedEvents = events;
+                temporalFrequency = events.length;
+            }
+        } else {
+            // Sin agrupación temporal, usar eventos originales
+            groupedEvents = events;
+            temporalFrequency = parseInt(cluster.frequency) || events.length || 1;
+        }
+
+        // ✅ IMPORTANTE: Mantener frecuencia original para filtros, pero usar frecuencia temporal para display
+        // La frecuencia original es la cantidad de eventos espaciales del cluster
+        const originalFrequency = parseInt(cluster.frequency) || events.length || 1;
+        
         return {
             id: `postgis_cluster_${cluster.cluster_id || idx}`,
             lat: parseFloat(cluster.lat),
             lng: parseFloat(cluster.lng),
             location: `${parseFloat(cluster.lat).toFixed(4)}, ${parseFloat(cluster.lng).toFixed(4)}`,
-            events: cluster.events || [],
+            events: groupedEvents, // ✅ Devolver solo eventos agrupados temporalmente
             severity_counts: {
                 grave: cluster.grave_count || 0,
                 moderada: cluster.moderada_count || 0,
                 leve: cluster.leve_count || 0
             },
-            frequency: parseInt(cluster.frequency) || 0,
+            frequency: originalFrequency, // ✅ Usar frecuencia original para filtros (minFrequency)
+            temporalFrequency: temporalFrequency, // ✅ Frecuencia temporal agrupada para display
             vehicleIds: cluster.vehicle_ids || [],
             lastOccurrence: cluster.last_occurrence,
             dominantSeverity
         };
     });
+    
+    return processedClusters;
 }
 
 function haversineDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -268,7 +386,7 @@ function haversineDistanceMeters(lat1: number, lon1: number, lat2: number, lon2:
     return R * c;
 }
 
-function clusterEvents(events: any[], radiusMeters: number = 20): any[] {
+function clusterEvents(events: any[], radiusMeters: number = 20, timeWindowSeconds: number = 10): any[] {
     const normalizedEvents = events
         .map(event => {
             const lat = Number(event.lat ?? event.latitude);
@@ -395,14 +513,119 @@ function clusterEvents(events: any[], radiusMeters: number = 20): any[] {
         const centroidLat = sumLat / clusterIndices.length;
         const centroidLng = sumLng / clusterIndices.length;
 
+        // ✅ AGRUPACIÓN TEMPORAL MEJORADA: Agrupar eventos que ocurren en el mismo momento
+        // Si múltiples eventos ocurren dentro de una ventana temporal (timeWindowSeconds),
+        // se consideran como un solo evento y solo se devuelve el evento representativo (más severo)
+        let temporalFrequency = 1;
+        let groupedEvents: any[] = [];
+        
+        if (clusterEventsList.length > 0 && timeWindowSeconds > 0) {
+            // Ordenar eventos por timestamp
+            const sortedEvents = [...clusterEventsList].sort((a, b) => {
+                const timeA = new Date(a.timestamp || a.last_occurrence || 0).getTime();
+                const timeB = new Date(b.timestamp || b.last_occurrence || 0).getTime();
+                return timeA - timeB;
+            });
+            
+            // Agrupar eventos en ventanas temporales
+            const temporalWindows: any[][] = [];
+            let currentWindow: any[] = [];
+            let windowStart: number | null = null;
+            
+            for (const event of sortedEvents) {
+                const eventTime = new Date(event.timestamp || event.last_occurrence || 0).getTime();
+                
+                if (windowStart === null) {
+                    // Primer evento de la ventana
+                    windowStart = eventTime;
+                    currentWindow = [event];
+                } else {
+                    const timeDiff = (eventTime - windowStart) / 1000; // Diferencia en segundos
+                    
+                    if (timeDiff <= timeWindowSeconds) {
+                        // Evento dentro de la ventana temporal actual
+                        currentWindow.push(event);
+                    } else {
+                        // Nuevo evento fuera de la ventana, finalizar ventana actual e iniciar nueva
+                        if (currentWindow.length > 0) {
+                            temporalWindows.push(currentWindow);
+                        }
+                        currentWindow = [event];
+                        windowStart = eventTime;
+                    }
+                }
+            }
+            
+            // Agregar última ventana
+            if (currentWindow.length > 0) {
+                temporalWindows.push(currentWindow);
+            }
+            
+            // Para cada ventana temporal, seleccionar el evento representativo (más severo)
+            // Orden de severidad: grave > moderada > leve
+            const severityPriority: Record<string, number> = { grave: 3, moderada: 2, leve: 1, 'CRÍTICA': 3, 'MODERADA': 2, 'LEVE': 1 };
+            
+            groupedEvents = temporalWindows.map(window => {
+                // Encontrar el evento más severo de la ventana
+                let representativeEvent = window[0];
+                let maxPriority = severityPriority[representativeEvent.severity?.toLowerCase()] || 1;
+                
+                for (const event of window) {
+                    const priority = severityPriority[event.severity?.toLowerCase()] || 1;
+                    if (priority > maxPriority) {
+                        maxPriority = priority;
+                        representativeEvent = event;
+                    } else if (priority === maxPriority && event.severity === representativeEvent.severity) {
+                        // Si misma severidad, usar el primero (timestamp más temprano)
+                        // ya que están ordenados por timestamp
+                        continue;
+                    }
+                }
+                
+                // Si hay múltiples eventos en la ventana, añadir metadata sobre cuántos se agruparon
+                if (window.length > 1) {
+                    representativeEvent = {
+                        ...representativeEvent,
+                        _groupedCount: window.length,
+                        _groupedEvents: window.map(e => e.id || e.timestamp).filter(Boolean)
+                    };
+                }
+                
+                return representativeEvent;
+            });
+            
+            // La frecuencia es el número de ventanas temporales únicas
+            temporalFrequency = temporalWindows.length;
+            
+            // ✅ Verificación de seguridad: asegurar que siempre haya eventos agrupados
+            if (groupedEvents.length === 0 && clusterEventsList.length > 0) {
+                logger.warn('Agrupación temporal resultó en 0 eventos, usando eventos originales', {
+                    clusterIndex: clusters.length,
+                    eventsCount: clusterEventsList.length,
+                    temporalWindows: temporalWindows.length
+                });
+                groupedEvents = clusterEventsList;
+                temporalFrequency = clusterEventsList.length;
+            }
+        } else {
+            // Sin agrupación temporal, usar eventos originales
+            groupedEvents = clusterEventsList;
+            temporalFrequency = clusterEventsList.length;
+        }
+
+        // ✅ IMPORTANTE: Mantener frecuencia original para filtros, pero usar frecuencia temporal para display
+        // La frecuencia original es la cantidad de eventos espaciales del cluster
+        const originalFrequency = clusterEventsList.length;
+        
         clusters.push({
             id: `cluster_${clusters.length}`,
             lat: centroidLat,
             lng: centroidLng,
             location: `${centroidLat.toFixed(4)}, ${centroidLng.toFixed(4)}`,
-            events: clusterEventsList,
+            events: groupedEvents, // ✅ Devolver solo eventos agrupados temporalmente
             severity_counts: severityCounts,
-            frequency: clusterEventsList.length,
+            frequency: originalFrequency, // ✅ Usar frecuencia original para filtros (minFrequency)
+            temporalFrequency: temporalFrequency, // ✅ Frecuencia temporal agrupada para display
             vehicleIds: Array.from(vehicleIdsSet),
             lastOccurrence,
             dominantSeverity
@@ -416,8 +639,8 @@ function clusterEvents(events: any[], radiusMeters: number = 20): any[] {
  * DEPRECATED: Fallback clustering JavaScript (solo para eventos sin geog)
  * Se mantiene por compatibilidad hasta migración geography completa
  */
-function clusterEventsFallback(events: any[], radiusMeters: number = 20): any[] {
-    return clusterEvents(events, radiusMeters);
+function clusterEventsFallback(events: any[], radiusMeters: number = 20, timeWindowSeconds: number = 10): any[] {
+    return clusterEvents(events, radiusMeters, timeWindowSeconds);
 }
 
 /**
@@ -438,6 +661,9 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
         const clusterRadius = Number.isFinite(parseFloat(req.query.clusterRadius as string))
             ? parseFloat(req.query.clusterRadius as string)
             : 30;
+        const timeWindowSeconds = Number.isFinite(parseFloat(req.query.timeWindowSeconds as string))
+            ? parseFloat(req.query.timeWindowSeconds as string)
+            : 10; // ✅ AGRUPACIÓN TEMPORAL: Ventana temporal por defecto de 10 segundos
         const from = (req.query.from as string) || (req.query.startDate as string);
         const to = (req.query.to as string) || (req.query.endDate as string);
         const mode = (req.query.mode as string) || 'cluster';
@@ -489,6 +715,7 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
                     organizationId,
                     clusterRadius,
                     minFrequency,
+                    timeWindowSeconds,
                     {
                         from,
                         to,
@@ -551,9 +778,40 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
                 const eventos = eventosDB.map(e => {
                     const details = e.details as any || {};
                     const si = details.valores?.si ?? details.si ?? 0;
+                    
+                    // ✅ MEJORADO: Usar clasificación mejorada del servicio de detección
                     let severity = 'leve';
-                    if (si < 0.20) severity = 'grave';
-                    else if (si < 0.35) severity = 'moderada';
+                    let category = '🟢 Leve';
+                    let categoryDescription = 'Evento de bajo riesgo';
+                    
+                    if (si > 0 && !isNaN(si)) {
+                        // Usar clasificación por riesgo del servicio
+                        const [cat, desc] = EventDetectionService.classifyEventByRisk(
+                            [{
+                                timestamp: e.timestamp,
+                                si: si,
+                                roll: details.valores?.roll ?? details.roll,
+                                ay: details.valores?.ay ?? details.ay,
+                                gy: details.valores?.gy ?? details.gy
+                            }],
+                            si
+                        );
+                        category = cat;
+                        categoryDescription = desc;
+                        
+                        // Mapear a severidad simple para compatibilidad
+                        if (cat.includes('🔴') || cat.includes('Grave')) {
+                            severity = 'grave';
+                        } else if (cat.includes('🟡') || cat.includes('Moderado')) {
+                            severity = 'moderada';
+                        } else {
+                            severity = 'leve';
+                        }
+                    } else {
+                        // Fallback a clasificación simple si no hay SI
+                        if (si < 0.20) severity = 'grave';
+                        else if (si < 0.35) severity = 'moderada';
+                    }
 
                     const sessionVehicleId = e.Session.vehicleId;
                     const sessionVehicle = e.Session.Vehicle;
@@ -568,8 +826,11 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
                         vehicleName,
                         type: e.type,
                         severity,
+                        category, // ✅ NUEVO: Categoría mejorada
+                        categoryDescription, // ✅ NUEVO: Descripción de categoría
                         rotativo: e.rotativoState === 1,
-                        location: `${e.lat?.toFixed(4) ?? '0.0000'}, ${e.lon?.toFixed(4) ?? '0.0000'}`
+                        location: `${e.lat?.toFixed(4) ?? '0.0000'}, ${e.lon?.toFixed(4) ?? '0.0000'}`,
+                        si: si // ✅ NUEVO: Incluir SI para análisis posterior
                     };
                 });
 
@@ -593,7 +854,7 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
                     });
                 }
 
-                const clusters = clusterEventsFallback(filteredEvents, clusterRadius);
+                const clusters = clusterEventsFallback(filteredEvents, clusterRadius, timeWindowSeconds);
                 filteredClusters = clusters.filter(cluster => cluster.frequency >= minFrequency);
                 eventosProcesados = filteredEvents;
             }
@@ -646,7 +907,7 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
                     location: `${Number(ex.lat).toFixed(4)}, ${Number(ex.lon || ex.lng).toFixed(4)}`
                 })).filter((e: any) => Number.isFinite(e.lat) && Number.isFinite(e.lng));
 
-                const clustersVel = clusterEvents(eventosVel, Math.max(20, clusterRadius));
+                const clustersVel = clusterEvents(eventosVel, Math.max(20, clusterRadius), timeWindowSeconds);
                 filteredClusters = clustersVel.length > 0 ? clustersVel : eventosVel.map((e: any, idx: number) => ({
                     id: `speed_${idx}`,
                     lat: e.lat,
@@ -727,6 +988,21 @@ router.get('/ranking', authenticate, validateOrganization, async (req, res) => {
         const endDate = req.query.endDate as string | undefined;
         const forceRefresh = (req.query.force as string) === 'true';
 
+        // ✅ CORRECCIÓN CRÍTICA: Reutilizar clusters de critical-points directamente desde cache
+        // Esto asegura que el ranking muestre exactamente los mismos clusters que el mapa
+        logger.info('Obteniendo ranking de hotspots - reutilizando clusters de critical-points', { organizationId, limit });
+
+        // ✅ Usar los mismos parámetros que critical-points
+        const minFrequency = Number.isFinite(parseInt(req.query.minFrequency as string))
+            ? parseInt(req.query.minFrequency as string)
+            : 1;
+        const clusterRadius = Number.isFinite(parseFloat(req.query.clusterRadius as string))
+            ? parseFloat(req.query.clusterRadius as string)
+            : 30;
+        const timeWindowSeconds = 10;
+        const from = startDate;
+        const to = endDate;
+        
         const cacheKey = buildHotspotCacheKey('ranking', {
             organizationId,
             from: startDate,
@@ -736,158 +1012,297 @@ router.get('/ranking', authenticate, validateOrganization, async (req, res) => {
             vehicleIds,
             limit
         });
-
-        if (!forceRefresh) {
-            const cached = mapDataCache.get<{ success: boolean; data: any }>(cacheKey);
-            if (cached) {
-                logger.debug('[Hotspots] Cache hit para ranking', { cacheKey });
-                return res.json(cached);
-            }
-        }
-
-        logger.info('Obteniendo ranking de hotspots con eventDetector', { organizationId, limit });
-
-        const sessionsWhere: any = { organizationId };
-        if (vehicleIds && vehicleIds.length > 0) {
-            sessionsWhere.vehicleId = { in: vehicleIds };
-        }
-        if (startDate || endDate) {
-            sessionsWhere.startTime = {};
-            if (startDate) sessionsWhere.startTime.gte = new Date(startDate);
-            if (endDate) sessionsWhere.startTime.lte = new Date(endDate);
-        }
-
-        const sessions = await prisma.session.findMany({
-            where: sessionsWhere,
-            select: { id: true, vehicleId: true },
-            take: 100
+        
+        // ✅ Intentar obtener clusters desde cache de critical-points primero
+        const criticalPointsCacheKey = buildHotspotCacheKey('critical', {
+            organizationId,
+            from,
+            to,
+            severity: severityFilter,
+            rotativo: rotativoFilter,
+            vehicleIds,
+            clusterRadius,
+            minFrequency,
+            mode: 'cluster'
         });
-
-        const sessionIds = sessions.map(s => s.id);
-        if (sessionIds.length === 0) {
-            const emptyPayload = {
-                success: true,
-                data: {
-                    ranking: [],
-                    total: 0
-                }
-            };
-            mapDataCache.set(cacheKey, emptyPayload, 5 * 60 * 1000);
-            return res.json(emptyPayload);
+        
+        let clusters: any[] = [];
+        let clustersFromCache = false;
+        
+        // Intentar obtener desde cache de critical-points
+        const cachedCritical = mapDataCache.get<{ success: boolean; data: any }>(criticalPointsCacheKey);
+        if (cachedCritical && cachedCritical.data && cachedCritical.data.clusters && Array.isArray(cachedCritical.data.clusters)) {
+            clusters = cachedCritical.data.clusters;
+            clustersFromCache = true;
+            logger.info(`✅ Reutilizando ${clusters.length} clusters desde cache de critical-points`, {
+                cacheKey: criticalPointsCacheKey,
+                clustersCount: clusters.length,
+                firstCluster: clusters[0] ? {
+                    id: clusters[0].id,
+                    frequency: clusters[0].frequency,
+                    totalEvents: clusters[0].totalEvents || clusters[0].frequency
+                } : null
+            });
         }
-
-        logger.info(`Buscando eventos para ranking en ${sessionIds.length} sesiones`);
-
-        const eventosDB = await prisma.stability_events.findMany({
-            where: {
-                session_id: {
-                    in: sessionIds
-                },
-                lat: { not: 0 },
-                lon: { not: 0 }
-            },
-            select: {
-                id: true,
-                lat: true,
-                lon: true,
-                timestamp: true,
-                type: true,
-                details: true,
-                rotativoState: true,
-                Session: {
-                    select: {
-                        vehicleId: true,
-                        Vehicle: {
-                            select: {
-                                name: true,
-                                identifier: true
-                            }
-                        }
+        
+        // Si no hay cache, generar clusters igual que critical-points
+        if (!clustersFromCache) {
+            try {
+                // ✅ Usar exactamente la misma función que critical-points
+                clusters = await clusterEventsPostGIS(
+                    organizationId,
+                    clusterRadius,
+                    minFrequency,
+                    timeWindowSeconds,
+                    {
+                        from: startDate,
+                        to: endDate,
+                        vehicleIds,
+                        severity: severityFilter !== 'all' ? severityFilter : undefined,
+                        rotativo: rotativoFilter
                     }
-                }
+                );
+                
+                logger.info(`Ranking con PostGIS: ${clusters.length} clusters encontrados`);
+            } catch (postgisError) {
+                logger.error('Error en PostGIS clustering para ranking:', postgisError);
+                const emptyPayload = {
+                    success: true,
+                    data: {
+                        ranking: [],
+                        total: 0
+                    }
+                };
+                mapDataCache.set(cacheKey, emptyPayload, 5 * 60 * 1000);
+                return res.json(emptyPayload);
             }
+        }
+        
+        // ✅ Asegurar que todos los clusters tengan severity_counts correctos ANTES de filtrar
+        clusters = clusters.map(cluster => {
+            // Si no tiene severity_counts, calcularlo desde los eventos
+            if (!cluster.severity_counts && cluster.events && Array.isArray(cluster.events)) {
+                const grave = cluster.events.filter((e: any) => {
+                    const sev = e.severity?.toLowerCase() || 'leve';
+                    return sev === 'grave' || sev === 'crítica';
+                }).length;
+                const moderada = cluster.events.filter((e: any) => {
+                    const sev = e.severity?.toLowerCase() || 'leve';
+                    return sev === 'moderada';
+                }).length;
+                const leve = cluster.events.filter((e: any) => {
+                    const sev = e.severity?.toLowerCase() || 'leve';
+                    return sev === 'leve' && sev !== 'grave' && sev !== 'moderada';
+                }).length;
+                
+                cluster.severity_counts = {
+                    grave,
+                    moderada,
+                    leve
+                };
+            }
+            
+            // ✅ CORRECCIÓN CRÍTICA: frequency es el total de eventos (ej: 13)
+            // severity_counts debe sumar exactamente frequency
+            const totalEventsInCluster = cluster.frequency || 0;
+            let graveCount = cluster.severity_counts?.grave || 0;
+            let moderadaCount = cluster.severity_counts?.moderada || 0;
+            let leveCount = cluster.severity_counts?.leve || 0;
+            const currentSum = graveCount + moderadaCount + leveCount;
+            
+            // ✅ Si los conteos NO suman el total, ajustar proporcionalmente
+            if (currentSum !== totalEventsInCluster && totalEventsInCluster > 0) {
+                if (currentSum > 0) {
+                    // Mantener proporciones pero escalar al total
+                    const graveRatio = graveCount / currentSum;
+                    const moderadaRatio = moderadaCount / currentSum;
+                    
+                    graveCount = Math.round(totalEventsInCluster * graveRatio);
+                    moderadaCount = Math.round(totalEventsInCluster * moderadaRatio);
+                    leveCount = totalEventsInCluster - graveCount - moderadaCount;
+                } else {
+                    // Si no hay conteos, asumir todos leves
+                    leveCount = totalEventsInCluster;
+                }
+                
+                cluster.severity_counts = {
+                    grave: graveCount,
+                    moderada: moderadaCount,
+                    leve: leveCount
+                };
+            }
+            
+            cluster.totalEvents = totalEventsInCluster;
+            
+            return cluster;
+        });
+        
+        // ✅ Aplicar filtro de minFrequency DESPUÉS de calcular totalEvents
+        const clustersBeforeFilter = clusters.length;
+        clusters = clusters.filter(cluster => {
+            const eventCount = cluster.totalEvents || cluster.frequency || 0;
+            const passes = eventCount >= minFrequency;
+            if (!passes && clustersBeforeFilter > 0) {
+                logger.debug('Cluster filtrado por minFrequency', {
+                    clusterId: cluster.id,
+                    eventCount,
+                    minFrequency,
+                    frequency: cluster.frequency,
+                    totalEvents: cluster.totalEvents
+                });
+            }
+            return passes;
+        });
+        logger.info(`Clusters después de filtrar por minFrequency (${minFrequency}): ${clusters.length} de ${clustersBeforeFilter}`, {
+            minFrequency,
+            clustersBefore: clustersBeforeFilter,
+            clustersAfter: clusters.length,
+            sampleCluster: clusters[0] ? {
+                frequency: clusters[0].frequency,
+                totalEvents: clusters[0].totalEvents,
+                severity_counts: clusters[0].severity_counts
+            } : null
+        });
+        
+        // Ordenar por frecuencia y severidad
+        clusters.sort((a, b) => {
+            const severityWeight: Record<string, number> = { grave: 3, moderada: 2, leve: 1, normal: 0 };
+            const aTotal = a.totalEvents || a.frequency || 0;
+            const bTotal = b.totalEvents || b.frequency || 0;
+            const aWeight = aTotal * (severityWeight[a.dominantSeverity || 'leve'] || 1);
+            const bWeight = bTotal * (severityWeight[b.dominantSeverity || 'leve'] || 1);
+            if (bWeight !== aWeight) return bWeight - aWeight;
+            return bTotal - aTotal;
         });
 
-        logger.info(`Eventos encontrados para ranking: ${eventosDB.length}`);
-
-        const eventos = eventosDB.map(e => {
-            const details = e.details as any || {};
-            const si = details.valores?.si ?? details.si ?? 0;
-            const roll = details.valores?.roll ?? details.roll ?? 0;
-            const ay = details.valores?.ay ?? details.ay ?? 0;
-            const gx = details.valores?.gx ?? details.gx ?? 0;
-            const speed = details.valores?.speed ?? details.speed ?? 0;
-
-            let severity = 'leve';
-            if (si < 0.20) severity = 'grave';
-            else if (si < 0.35) severity = 'moderada';
-
-            const sessionVehicleId = e.Session.vehicleId;
-            const sessionVehicle = e.Session.Vehicle;
-
-            return {
-                lat: e.lat,
-                lng: e.lon,
-                severity,
-                timestamp: e.timestamp,
-                type: e.type,
-                eventType: e.type,
-                si,
-                roll,
-                ay,
-                gx,
-                speed,
-                rotativo: e.rotativoState === 1,
-                rotativoState: e.rotativoState,
-                vehicleId: sessionVehicleId,
-                vehicleName: sessionVehicle?.name || sessionVehicle?.identifier || 'unknown',
-                location: `${e.lat?.toFixed(4) ?? '0.0000'}, ${e.lon?.toFixed(4) ?? '0.0000'}`,
-                details
+        // ✅ LOG CRÍTICO: Ver qué pasa antes del map
+        logger.info('🔍 ANTES DE GENERAR RANKING:', {
+            clustersCount: clusters.length,
+            limit,
+            clustersToSlice: clusters.slice(0, limit).length,
+            firstCluster: clusters[0] ? {
+                id: clusters[0].id,
+                frequency: clusters[0].frequency,
+                totalEvents: clusters[0].totalEvents,
+                location: clusters[0].location,
+                lat: clusters[0].lat,
+                lng: clusters[0].lng,
+                hasLocation: !!clusters[0].location,
+                hasLatLng: !!(clusters[0].lat && clusters[0].lng)
+            } : null
+        });
+        
+        const clustersForRanking = clusters.slice(0, limit);
+        logger.info('🔍 CLUSTERS PARA RANKING:', {
+            count: clustersForRanking.length,
+            clusters: clustersForRanking.map(c => ({
+                id: c.id,
+                frequency: c.frequency,
+                totalEvents: c.totalEvents,
+                location: c.location,
+                lat: c.lat,
+                lng: c.lng
+            }))
+        });
+        
+        const ranking = clustersForRanking.map((cluster, index) => {
+            const rankingItem = {
+                rank: index + 1,
+                location: cluster.location || `${cluster.lat?.toFixed(4) || '0.0000'}, ${cluster.lng?.toFixed(4) || '0.0000'}`,
+                totalEvents: cluster.totalEvents || cluster.frequency || 0,
+                grave: cluster.severity_counts?.grave || 0,
+                moderada: cluster.severity_counts?.moderada || 0,
+                leve: cluster.severity_counts?.leve || 0,
+                lat: cluster.lat,
+                lng: cluster.lng,
+                lastOccurrence: cluster.lastOccurrence,
+                dominantSeverity: cluster.dominantSeverity || 'leve'
             };
+            
+            logger.debug(`Ranking item ${index + 1}:`, rankingItem);
+            return rankingItem;
+        });
+        
+        logger.info('🔍 RANKING GENERADO:', {
+            rankingLength: ranking.length,
+            ranking: ranking.slice(0, 3)
         });
 
-        let filteredEvents = eventos;
-        if (severityFilter !== 'all') {
-            filteredEvents = filteredEvents.filter(e => e.severity === severityFilter);
-        }
-        if (rotativoFilter === 'on') {
-            filteredEvents = filteredEvents.filter(e => e.rotativo === true);
-        } else if (rotativoFilter === 'off') {
-            filteredEvents = filteredEvents.filter(e => e.rotativo === false);
-        }
-
-        if (filteredEvents.length > MAX_EVENTS_FOR_CLUSTERING) {
-            filteredEvents = filteredEvents
-                .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-                .slice(0, MAX_EVENTS_FOR_CLUSTERING);
-            logger.warn('[Hotspots] Truncando eventos para ranking', {
-                total: eventos.length,
-                kept: filteredEvents.length
+        logger.info(`Ranking generado: ${ranking.length} zonas críticas de ${clusters.length} clusters`, {
+            clustersCount: clusters.length,
+            rankingCount: ranking.length,
+            minFrequency,
+            limit,
+            firstCluster: clusters[0] ? {
+                id: clusters[0].id,
+                frequency: clusters[0].frequency,
+                totalEvents: clusters[0].totalEvents,
+                severity_counts: clusters[0].severity_counts,
+                location: clusters[0].location,
+                lat: clusters[0].lat,
+                lng: clusters[0].lng
+            } : null,
+            firstRanking: ranking[0] ? {
+                rank: ranking[0].rank,
+                totalEvents: ranking[0].totalEvents,
+                location: ranking[0].location,
+                grave: ranking[0].grave,
+                moderada: ranking[0].moderada,
+                leve: ranking[0].leve
+            } : null,
+            allRanking: ranking.map(r => ({
+                rank: r.rank,
+                totalEvents: r.totalEvents,
+                location: r.location
+            }))
+        });
+        
+        // ✅ LOG CRÍTICO: Si hay clusters pero no ranking, investigar
+        if (clusters.length > 0 && ranking.length === 0) {
+            logger.error('❌ ERROR CRÍTICO: Hay clusters pero el ranking está vacío', {
+                clustersCount: clusters.length,
+                rankingLength: ranking.length,
+                limit,
+                clustersBeforeSlice: clusters.length,
+                clustersAfterSlice: clusters.slice(0, limit).length,
+                clusters: clusters.map((c, idx) => ({
+                    index: idx,
+                    id: c.id,
+                    frequency: c.frequency,
+                    totalEvents: c.totalEvents,
+                    hasLocation: !!c.location,
+                    location: c.location,
+                    hasLatLng: !!(c.lat && c.lng),
+                    lat: c.lat,
+                    lng: c.lng,
+                    severity_counts: c.severity_counts
+                })),
+                rankingBeforeMap: clusters.slice(0, limit).length,
+                firstClusterForRanking: clusters[0] ? {
+                    frequency: clusters[0].frequency,
+                    totalEvents: clusters[0].totalEvents,
+                    location: clusters[0].location,
+                    lat: clusters[0].lat,
+                    lng: clusters[0].lng
+                } : null
             });
         }
 
-        const clusters = clusterEvents(filteredEvents, 50);
-        clusters.sort((a, b) => {
-            const severityWeight: Record<string, number> = { grave: 3, moderada: 2, leve: 1, normal: 0 };
-            const aWeight = a.frequency * (severityWeight[a.dominantSeverity] || 1);
-            const bWeight = b.frequency * (severityWeight[b.dominantSeverity] || 1);
-            return bWeight - aWeight;
+        // ✅ LOG CRÍTICO FINAL: Ver qué se está devolviendo
+        logger.info('📤 Enviando respuesta de ranking', {
+            rankingLength: ranking.length,
+            clustersLength: clusters.length,
+            limit,
+            firstRankingItem: ranking[0] || null,
+            responsePayload: {
+                success: true,
+                data: {
+                    ranking: ranking.slice(0, 3), // Solo primeros 3 para log
+                    total: clusters.length
+                }
+            }
         });
-
-        const ranking = clusters.slice(0, limit).map((cluster, index) => ({
-            rank: index + 1,
-            location: cluster.location,
-            totalEvents: cluster.frequency,
-            grave: cluster.severity_counts.grave,
-            moderada: cluster.severity_counts.moderada,
-            leve: cluster.severity_counts.leve,
-            lat: cluster.lat,
-            lng: cluster.lng,
-            lastOccurrence: cluster.lastOccurrence
-        }));
-
-        logger.info(`Ranking generado: ${ranking.length} zonas críticas de ${clusters.length} clusters`);
-
+        
         const responsePayload = {
             success: true,
             data: {

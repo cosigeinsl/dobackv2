@@ -195,10 +195,16 @@ export class BulkProcessingService {
             logger.info('🔧 Iniciando parseo con correcciones del fixed processor');
 
             // Parsear archivos
-            const gpsData = gpsBuffer ? parseGPSFile(gpsBuffer, descartes) : [];
-            const stabilityData = stabilityBuffer ? parseStabilityFile(stabilityBuffer, descartes) : [];
-            const canData = canBuffer ? parseCANFile(canBuffer, descartes) : [];
-            const rotativoData = rotativoBuffer ? parseRotativoFile(rotativoBuffer, descartes) : [];
+            const gpsResult = gpsBuffer ? parseGPSFile(gpsBuffer, descartes) : null;
+            const stabilityResult = stabilityBuffer ? parseStabilityFile(stabilityBuffer, descartes) : null;
+            const canResult = canBuffer ? parseCANFile(canBuffer, descartes) : null;
+            const rotativoResult = rotativoBuffer ? parseRotativoFile(rotativoBuffer, descartes) : null;
+
+            // Extraer datos planos de las sesiones
+            const gpsData = gpsResult ? gpsResult.sessions.flatMap(s => s.data) : [];
+            const stabilityData = stabilityResult ? stabilityResult.sessions.flatMap(s => s.data) : [];
+            const canData = canResult ? canResult.sessions.flatMap(s => s.data) : [];
+            const rotativoData = rotativoResult ? rotativoResult.sessions.flatMap(s => s.data) : [];
 
             // Sincronizar timestamps entre GPS y Estabilidad
             const { gpsData: syncedGpsData, stabilityData: syncedStabilityData } = synchronizeTimestamps(gpsData, stabilityData);
@@ -614,7 +620,8 @@ export class BulkProcessingService {
                     for (const file of archivosPorTipo.CAN) {
                         try {
                             const buffer = fs.readFileSync(file);
-                            const data = parseCANFile(buffer, descartes);
+                            const result = parseCANFile(buffer, descartes);
+                            const data = result.sessions.flatMap(s => s.data);
                             if (data.length > 0) {
                                 const startDate = new Date(data[0].timestamp);
                                 const endDate = new Date(data[data.length - 1].timestamp);
