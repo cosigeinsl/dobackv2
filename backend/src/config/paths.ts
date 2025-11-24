@@ -7,7 +7,7 @@
  */
 
 import path from 'path';
-import { env } from './env';
+// No importar env aquí para evitar dependencia circular - usar process.env directamente
 
 /**
  * Ruta base de datos
@@ -16,8 +16,10 @@ import { env } from './env';
  * - Ubuntu: /home/doback/datosDoback/CMadrid (desde variable de entorno)
  */
 export const getDataDir = (): string => {
-    if (env.DATA_DIR) {
-        return env.DATA_DIR;
+    // Acceder directamente a process.env para evitar problemas de importación circular
+    const dataDir = process.env.DATA_DIR;
+    if (dataDir) {
+        return dataDir;
     }
     
     // Por defecto, usar ruta relativa (Windows desarrollo)
@@ -35,9 +37,11 @@ export const getCMadridPath = (): string => {
  * Ruta base de datosDoback (sin CMadrid)
  */
 export const getDatosDobackPath = (): string => {
-    if (env.DATA_DIR) {
+    // Acceder directamente a process.env para evitar problemas de importación circular
+    const dataDir = process.env.DATA_DIR;
+    if (dataDir) {
         // Si DATA_DIR es /home/doback/datosDoback/CMadrid, quitar /CMadrid
-        return env.DATA_DIR.replace(/\/CMadrid\/?$/, '');
+        return dataDir.replace(/\/CMadrid\/?$/, '');
     }
     
     // Por defecto, usar ruta relativa
@@ -48,8 +52,10 @@ export const getDatosDobackPath = (): string => {
  * Ruta de ingesta automática
  */
 export const getIngestionDataFolder = (): string => {
-    if (env.INGESTION_DATA_FOLDER) {
-        return env.INGESTION_DATA_FOLDER;
+    // Acceder directamente a process.env para evitar problemas de importación circular
+    const ingestionFolder = process.env.INGESTION_DATA_FOLDER;
+    if (ingestionFolder) {
+        return ingestionFolder;
     }
     
     // Por defecto, usar datosDoback (sin CMadrid)
