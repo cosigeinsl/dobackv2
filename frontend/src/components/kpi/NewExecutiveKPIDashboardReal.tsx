@@ -1,5 +1,4 @@
 import {
-import { logger } from '../../utils/logger';
     ChartBarIcon,
     ClockIcon,
     DocumentTextIcon,
@@ -10,6 +9,7 @@ import { logger } from '../../utils/logger';
     TruckIcon,
     XMarkIcon
 } from '@heroicons/react/24/outline';
+import { logger } from '../../utils/logger';
 import React, { useEffect, useState } from 'react';
 import { useRealKPICalculation } from '../../hooks/useRealKPICalculation';
 import { useTelemetryData } from '../../hooks/useTelemetryData';

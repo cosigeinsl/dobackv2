@@ -1,10 +1,10 @@
 import {
-import { logger } from '../../utils/logger';
     DirectionsCar,
     Download,
     FilterList,
     Layers
 } from '@mui/icons-material';
+import { logger } from '../../utils/logger';
 import {
     Alert,
     Box,
