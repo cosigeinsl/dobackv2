@@ -15,11 +15,18 @@ configurePassport();
 app.use(passport.initialize());
 
 // ⚡ IMPORTANTE: Inicializar servicios de geocercas ANTES de importar rutas
+// ⚠️ TEMPORALMENTE DESHABILITADO - Error "Maximum call stack size exceeded"
+// TODO: Investigar y corregir dependencia circular en geocercas
 try {
-    initializeGeofenceServices(prisma);
-    logger.info('✅ Servicios de geocercas inicializados correctamente');
-} catch (error) {
-    logger.error('❌ Error inicializando servicios de geocercas:', error);
+    const result = initializeGeofenceServices(prisma);
+    if (result) {
+        logger.info('✅ Servicios de geocercas inicializados correctamente');
+    } else {
+        logger.warn('⚠️ Servicios de geocercas no se pudieron inicializar (continuando sin ellos)');
+    }
+} catch (error: any) {
+    logger.error('❌ Error inicializando servicios de geocercas:', error?.message || error);
+    logger.warn('⚠️ Continuando sin servicios de geocercas para permitir inicio del servidor');
 }
 
 // Importar rutas DESPUÉS de inicializar servicios
