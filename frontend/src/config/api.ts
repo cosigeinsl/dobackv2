@@ -4,7 +4,22 @@
  */
 
 // Configuración base de la API
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'http://localhost:9998';
+// En producción, usar rutas relativas para que funcione con el proxy de Apache2
+// En desarrollo, usar localhost:9998
+const getApiBaseUrl = (): string => {
+    // Si hay una variable de entorno explícita, usarla
+    if (import.meta.env.VITE_API_URL) {
+        return import.meta.env.VITE_API_URL;
+    }
+    // En producción (cuando se accede desde el servidor), usar rutas relativas
+    if (import.meta.env.PROD || window.location.hostname !== 'localhost') {
+        return ''; // Rutas relativas - el proxy de Apache2 manejará /api
+    }
+    // En desarrollo local, usar localhost
+    return 'http://localhost:9998';
+};
+
+const API_BASE_URL = getApiBaseUrl();
 const API_TIMEOUT = parseInt(process.env.REACT_APP_API_TIMEOUT || '30000', 10);
 
 // Endpoints del dashboard

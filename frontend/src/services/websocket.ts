@@ -31,8 +31,27 @@ class WebSocketService {
     private simulationInterval: NodeJS.Timeout | null = null;
     private pingInterval: NodeJS.Timeout | null = null;
     private readonly PING_INTERVAL = 30000; // 30 segundos
-    private WS_URL = "ws://localhost:9998/ws";
-    private wsHost = 'localhost:9998';
+    
+    // Detectar URL de WebSocket según el entorno
+    private getWsUrl(): string {
+        // En producción, usar wss:// o ws:// según el protocolo de la página
+        if (import.meta.env.PROD || (typeof window !== 'undefined' && window.location.hostname !== 'localhost')) {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            return `${protocol}//${window.location.host}/ws`;
+        }
+        // En desarrollo, usar localhost
+        return "ws://localhost:9998/ws";
+    }
+    
+    private getWsHost(): string {
+        if (import.meta.env.PROD || (typeof window !== 'undefined' && window.location.hostname !== 'localhost')) {
+            return window.location.host;
+        }
+        return 'localhost:9998';
+    }
+    
+    private WS_URL = this.getWsUrl();
+    private wsHost = this.getWsHost();
 
     private constructor() {
         this.messageHandlers = new Map();
