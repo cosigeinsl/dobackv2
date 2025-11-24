@@ -8,7 +8,7 @@
  * @date 2025-10-11
  */
 
-import { prisma } from '../config/prisma';
+import { prisma } from '../lib/prisma';
 import { createLogger } from '../utils/logger';
 
 const logger = createLogger('SessionVerification');

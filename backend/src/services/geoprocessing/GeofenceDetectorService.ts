@@ -1,6 +1,6 @@
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
 import { multiPolygon, point, polygon } from '@turf/helpers';
-import { prisma } from '../../config/prisma';
+import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
 
 export interface GeofenceEvent {

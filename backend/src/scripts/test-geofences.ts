@@ -4,7 +4,7 @@
  * Verifica el estado completo del sistema de geocercas
  */
 
-import { prisma } from '../config/prisma';
+import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
 async function testGeofences() {

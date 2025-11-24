@@ -10,7 +10,7 @@
  * @date 2025-10-15
  */
 
-import { prisma } from '../../config/prisma';
+import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
 import { generateStabilityEventsForSession } from '../eventDetector';
 import { geofenceDetectorService } from '../geoprocessing/GeofenceDetectorService';

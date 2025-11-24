@@ -4,7 +4,7 @@
  * Última actualización: 06/Nov/2025 - Enum severidades centralizado (ChatGPT P3-11)
  */
 
-import { prisma } from '../config/prisma';
+import { prisma } from '../lib/prisma';
 import { createLogger } from '../utils/logger';
 import { Severity, clasificarSeveridadPorSI } from '../types/severity';
 

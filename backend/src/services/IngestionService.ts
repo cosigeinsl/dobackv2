@@ -1,0 +1,670 @@
+/**
+ * Ingestion Service - Servicio de Ingesta Automática
+ * 
+ * Gestiona la detección, validación y procesamiento automático de archivos DOBACK.
+ * 
+ * @version 1.0
+ * @date 2025-01-15
+ */
+
+import * as fs from 'fs';
+import * as path from 'path';
+import * as crypto from 'crypto';
+import { prisma } from '../lib/prisma';
+import { logger } from '../utils/logger';
+import { UnifiedFileProcessorV2 } from './upload/UnifiedFileProcessorV2';
+import { emailService } from './EmailService';
+import { ProcessingFileType, IngestionJobStatus } from '@prisma/client';
+
+interface ParsedFileName {
+    type: ProcessingFileType;
+    vehicleId: string;
+    date: string; // YYYYMMDD
+}
+
+interface FileValidationResult {
+    valid: boolean;
+    error?: string;
+    size?: number;
+}
+
+interface ScanResult {
+    filesDetected: number;
+    jobsCreated: number;
+    errors: string[];
+}
+
+interface ProcessResult {
+    jobsProcessed: number;
+    jobsCompleted: number;
+    jobsFailed: number;
+    sessionIds: string[];
+    errors: string[];
+}
+
+export class IngestionService {
+    private readonly dataFolder: string;
+    private readonly processor: UnifiedFileProcessorV2;
+
+    constructor() {
+        this.dataFolder = process.env.INGESTION_DATA_FOLDER || path.resolve(__dirname, '../../data/datosDoback');
+        this.processor = new UnifiedFileProcessorV2();
+        
+        logger.info('IngestionService inicializado', {
+            dataFolder: this.dataFolder
+        });
+    }
+
+    /**
+     * Escanea carpeta y crea jobs PENDING para archivos nuevos
+     */
+    async scanAndEnqueue(folderPath?: string, organizationId?: string): Promise<ScanResult> {
+        const targetFolder = folderPath || this.dataFolder;
+        const result: ScanResult = {
+            filesDetected: 0,
+            jobsCreated: 0,
+            errors: []
+        };
+
+        try {
+            if (!fs.existsSync(targetFolder)) {
+                logger.warn(`Carpeta de datos no encontrada: ${targetFolder}`);
+                result.errors.push(`Carpeta no encontrada: ${targetFolder}`);
+                return result;
+            }
+
+            // Obtener todas las organizaciones o la específica
+            const organizations = organizationId
+                ? [{ id: organizationId }]
+                : await prisma.organization.findMany({ select: { id: true } });
+
+            for (const org of organizations) {
+                try {
+                    // Obtener nombre de la organización
+                    const orgData = await prisma.organization.findUnique({
+                        where: { id: org.id },
+                        select: { name: true }
+                    });
+                    
+                    if (!orgData) {
+                        logger.warn(`Organización ${org.id} no encontrada en BD`);
+                        continue;
+                    }
+                    
+                    // Mapeo especial: "Bomberos Madrid" -> "CMadrid"
+                    // Si el nombre es "Bomberos Madrid", buscar en "CMadrid"
+                    let folderName = orgData.name;
+                    if (orgData.name === 'Bomberos Madrid') {
+                        folderName = 'CMadrid';
+                    }
+                    
+                    // Buscar carpeta con el nombre de la carpeta
+                    // Estructura: datosDoback/{nombreCarpeta}/vehiculo/archivos
+                    const orgFolder = path.join(targetFolder, folderName);
+                    
+                    if (!fs.existsSync(orgFolder)) {
+                        logger.debug(`Carpeta de organización no encontrada: ${orgFolder}`, {
+                            organizationName: orgData.name,
+                            folderName: folderName
+                        });
+                        continue;
+                    }
+
+                    logger.info(`Escaneando carpeta de organización: ${orgData.name} -> ${folderName}`, {
+                        organizationId: org.id,
+                        folderPath: orgFolder
+                    });
+
+                    await this.scanOrganizationFolder(orgFolder, org.id, result);
+                } catch (error: any) {
+                    logger.error(`Error escaneando organización ${org.id}`, error);
+                    result.errors.push(`Error en organización ${org.id}: ${error.message}`);
+                }
+            }
+
+            logger.info('Escaneo completado', result);
+            return result;
+        } catch (error: any) {
+            logger.error('Error en scanAndEnqueue', error);
+            result.errors.push(`Error general: ${error.message}`);
+            return result;
+        }
+    }
+
+    /**
+     * Fuerza el reprocesamiento eliminando jobs existentes y recreándolos
+     */
+    async forceRescan(folderPath?: string, organizationId?: string): Promise<ScanResult> {
+        const targetFolder = folderPath || this.dataFolder;
+        const result: ScanResult = {
+            filesDetected: 0,
+            jobsCreated: 0,
+            errors: []
+        };
+
+        try {
+            // Obtener organizaciones
+            const organizations = organizationId
+                ? [{ id: organizationId }]
+                : await prisma.organization.findMany({ select: { id: true } });
+
+            for (const org of organizations) {
+                try {
+                    // Eliminar todos los jobs existentes de esta organización
+                    const deleted = await prisma.ingestionJob.deleteMany({
+                        where: {
+                            organizationId: org.id
+                        }
+                    });
+
+                    logger.info(`Eliminados ${deleted.count} jobs existentes para forzar reprocesamiento`, {
+                        organizationId: org.id
+                    });
+
+                    // Ahora ejecutar el escaneo normal
+                    const orgData = await prisma.organization.findUnique({
+                        where: { id: org.id },
+                        select: { name: true }
+                    });
+                    
+                    if (!orgData) {
+                        logger.warn(`Organización ${org.id} no encontrada en BD`);
+                        continue;
+                    }
+                    
+                    // Mapeo especial: "Bomberos Madrid" -> "CMadrid"
+                    let folderName = orgData.name;
+                    if (orgData.name === 'Bomberos Madrid') {
+                        folderName = 'CMadrid';
+                    }
+                    
+                    const orgFolder = path.join(targetFolder, folderName);
+                    
+                    if (!fs.existsSync(orgFolder)) {
+                        logger.debug(`Carpeta de organización no encontrada: ${orgFolder}`, {
+                            organizationName: orgData.name,
+                            folderName: folderName
+                        });
+                        continue;
+                    }
+
+                    logger.info(`Forzando rescan de carpeta: ${orgData.name} -> ${folderName}`, {
+                        organizationId: org.id,
+                        folderPath: orgFolder
+                    });
+
+                    await this.scanOrganizationFolder(orgFolder, org.id, result);
+                } catch (error: any) {
+                    logger.error(`Error en forceRescan para organización ${org.id}`, error);
+                    result.errors.push(`Error en organización ${org.id}: ${error.message}`);
+                }
+            }
+
+            logger.info('Force rescan completado', result);
+            return result;
+        } catch (error: any) {
+            logger.error('Error en forceRescan', error);
+            result.errors.push(`Error general: ${error.message}`);
+            return result;
+        }
+    }
+
+    /**
+     * Escanea carpeta de una organización específica
+     */
+    private async scanOrganizationFolder(
+        orgFolder: string,
+        organizationId: string,
+        result: ScanResult
+    ): Promise<void> {
+        // Escanear vehículos (subcarpetas)
+        const entries = fs.readdirSync(orgFolder, { withFileTypes: true });
+        const vehicleDirs = entries.filter(e => e.isDirectory());
+
+        for (const vehicleDir of vehicleDirs) {
+            const vehiclePath = path.join(orgFolder, vehicleDir.name);
+            
+            // Buscar archivos .txt en la carpeta del vehículo
+            const files = this.findFilesRecursive(vehiclePath, ['.txt']);
+
+            for (const filePath of files) {
+                try {
+                    result.filesDetected++;
+
+                    // Calcular hash del archivo
+                    const fileHash = await this.calculateFileHash(filePath);
+                    
+                    // Verificar si ya existe un job para este archivo
+                    const existing = await prisma.ingestionJob.findUnique({
+                        where: {
+                            fileHash_organizationId: {
+                                fileHash,
+                                organizationId
+                            }
+                        }
+                    });
+
+                    if (existing) {
+                        logger.debug(`Archivo ya procesado: ${path.basename(filePath)}`);
+                        continue;
+                    }
+
+                    // Parsear nombre del archivo
+                    const fileName = path.basename(filePath);
+                    const parsed = this.parseFileName(fileName);
+
+                    if (!parsed) {
+                        logger.warn(`No se pudo parsear nombre de archivo: ${fileName}`);
+                        continue;
+                    }
+
+                    // Buscar vehículo por identifier
+                    const vehicle = await prisma.vehicle.findFirst({
+                        where: {
+                            identifier: parsed.vehicleId.toUpperCase(),
+                            organizationId
+                        },
+                        select: { id: true }
+                    });
+
+                    // Crear job PENDING
+                    await prisma.ingestionJob.create({
+                        data: {
+                            organizationId,
+                            vehicleId: vehicle?.id,
+                            filePath,
+                            fileName,
+                            fileType: parsed.type,
+                            fileHash,
+                            status: 'PENDING',
+                            priority: this.calculatePriority(parsed.type),
+                            detectedAt: new Date()
+                        }
+                    });
+
+                    result.jobsCreated++;
+                    logger.info(`Job creado: ${fileName}`, {
+                        organizationId,
+                        vehicleId: vehicle?.id,
+                        fileType: parsed.type
+                    });
+                } catch (error: any) {
+                    logger.error(`Error procesando archivo ${filePath}`, error);
+                    result.errors.push(`Error en ${path.basename(filePath)}: ${error.message}`);
+                }
+            }
+        }
+    }
+
+    /**
+     * Procesa jobs PENDING
+     * Agrupa archivos por vehículo y fecha para procesarlos juntos
+     */
+    async processPendingJobs(limit: number = 10): Promise<ProcessResult> {
+        const result: ProcessResult = {
+            jobsProcessed: 0,
+            jobsCompleted: 0,
+            jobsFailed: 0,
+            sessionIds: [],
+            errors: []
+        };
+
+        try {
+            // Obtener jobs PENDING ordenados por prioridad
+            const pendingJobs = await prisma.ingestionJob.findMany({
+                where: { status: 'PENDING' },
+                orderBy: [
+                    { priority: 'desc' },
+                    { detectedAt: 'asc' }
+                ],
+                take: limit * 3, // Obtener más para agrupar
+                include: {
+                    Organization: true,
+                    Vehicle: true
+                }
+            });
+
+            logger.info(`Procesando ${pendingJobs.length} jobs pendientes`);
+
+            // Agrupar jobs por vehículo y fecha
+            const groupedJobs = new Map<string, typeof pendingJobs>();
+            
+            for (const job of pendingJobs) {
+                const parsed = this.parseFileName(job.fileName);
+                if (!parsed) {
+                    logger.warn(`No se pudo parsear nombre de archivo: ${job.fileName}`);
+                    continue;
+                }
+                
+                const groupKey = `${job.organizationId}_${parsed.vehicleId}_${parsed.date}`;
+                if (!groupedJobs.has(groupKey)) {
+                    groupedJobs.set(groupKey, []);
+                }
+                groupedJobs.get(groupKey)!.push(job);
+            }
+
+            logger.info(`Agrupados en ${groupedJobs.size} grupos (vehículo + fecha)`);
+
+            // Procesar cada grupo
+            for (const [groupKey, jobs] of groupedJobs) {
+                try {
+                    if (jobs.length === 0) continue;
+
+                    const firstJob = jobs[0];
+                    const parsed = this.parseFileName(firstJob.fileName);
+                    if (!parsed) {
+                        throw new Error('No se pudo parsear nombre de archivo del primer job');
+                    }
+
+                    // Marcar todos los jobs del grupo como PROCESSING
+                    await prisma.ingestionJob.updateMany({
+                        where: {
+                            id: { in: jobs.map(j => j.id) }
+                        },
+                        data: {
+                            status: 'PROCESSING',
+                            startedAt: new Date(),
+                            processedBy: 'IngestionService.processPendingJobs'
+                        }
+                    });
+
+                    result.jobsProcessed += jobs.length;
+
+                    // Validar todos los archivos del grupo
+                    for (const job of jobs) {
+                        const validation = await this.validateFile(job.filePath);
+                        if (!validation.valid) {
+                            throw new Error(`Archivo inválido ${job.fileName}: ${validation.error}`);
+                        }
+                    }
+
+                    // Obtener o crear vehículo
+                    const vehicle = await this.getOrCreateVehicle(
+                        parsed.vehicleId,
+                        firstJob.organizationId
+                    );
+
+                    // Actualizar todos los jobs con vehicleId si no tenían
+                    await prisma.ingestionJob.updateMany({
+                        where: {
+                            id: { in: jobs.map(j => j.id) },
+                            vehicleId: null
+                        },
+                        data: { vehicleId: vehicle.id }
+                    });
+
+                    // Leer todos los archivos del grupo
+                    const archivosSubida = jobs.map(job => {
+                        const fileBuffer = fs.readFileSync(job.filePath);
+                        return {
+                            nombre: job.fileName,
+                            buffer: fileBuffer
+                        };
+                    });
+
+                    logger.info(`Procesando grupo ${groupKey}: ${archivosSubida.length} archivos`, {
+                        files: archivosSubida.map(a => a.nombre)
+                    });
+
+                    // Obtener usuario ADMIN
+                    const adminUser = await prisma.user.findFirst({
+                        where: {
+                            organizationId: firstJob.organizationId,
+                            role: 'ADMIN'
+                        },
+                        select: { id: true }
+                    });
+
+                    if (!adminUser) {
+                        throw new Error('No se encontró usuario ADMIN para la organización');
+                    }
+
+                    // Procesar todos los archivos del grupo juntos
+                    const processingResult = await this.processor.procesarArchivos(
+                        archivosSubida,
+                        firstJob.organizationId,
+                        adminUser.id
+                    );
+
+                    // Actualizar todos los jobs del grupo como COMPLETED
+                    await prisma.ingestionJob.updateMany({
+                        where: {
+                            id: { in: jobs.map(j => j.id) }
+                        },
+                        data: {
+                            status: 'COMPLETED',
+                            completedAt: new Date(),
+                            sessionIds: processingResult.sessionIds
+                        }
+                    });
+
+                    result.jobsCompleted += jobs.length;
+                    result.sessionIds.push(...processingResult.sessionIds);
+
+                    // Enviar email de éxito (uno por grupo)
+                    await emailService.sendIngestionSuccess({
+                        fileName: `${jobs.length} archivos del vehículo ${parsed.vehicleId}`,
+                        vehicleName: vehicle?.name,
+                        vehicleId: vehicle?.id,
+                        sessionCount: processingResult.sesionesCreadas || processingResult.sessionIds.length,
+                        sessionIds: processingResult.sessionIds,
+                        processedAt: new Date()
+                    });
+
+                    logger.info(`Grupo completado: ${groupKey}`, {
+                        filesProcessed: jobs.length,
+                        sessionCount: processingResult.sesionesCreadas || processingResult.sessionIds.length
+                    });
+                } catch (error: any) {
+                    // Marcar todos los jobs del grupo como FAILED
+                    result.jobsFailed += jobs.length;
+                    result.errors.push(`Grupo ${groupKey}: ${error.message}`);
+
+                    await prisma.ingestionJob.updateMany({
+                        where: {
+                            id: { in: jobs.map(j => j.id) }
+                        },
+                        data: {
+                            status: 'FAILED',
+                            errorMessage: error.message,
+                            errorDetails: {
+                                stack: error.stack,
+                                name: error.name
+                            }
+                        }
+                    });
+
+                    // Enviar email de error
+                    const firstJob = jobs[0];
+                    await emailService.sendIngestionError({
+                        fileName: `${jobs.length} archivos del grupo ${groupKey}`,
+                        vehicleName: firstJob.Vehicle?.name,
+                        vehicleId: firstJob.vehicleId || undefined,
+                        errorMessage: error.message,
+                        errorDetails: error,
+                        detectedAt: firstJob.detectedAt
+                    });
+
+                    logger.error(`Grupo falló: ${groupKey}`, error);
+                }
+            }
+
+            logger.info('Procesamiento completado', result);
+            return result;
+        } catch (error: any) {
+            logger.error('Error en processPendingJobs', error);
+            result.errors.push(`Error general: ${error.message}`);
+            return result;
+        }
+    }
+
+    /**
+     * Valida un archivo
+     */
+    async validateFile(filePath: string): Promise<FileValidationResult> {
+        try {
+            if (!fs.existsSync(filePath)) {
+                return { valid: false, error: 'Archivo no existe' };
+            }
+
+            const stats = fs.statSync(filePath);
+            if (stats.size === 0) {
+                return { valid: false, error: 'Archivo vacío' };
+            }
+
+            if (stats.size > 100 * 1024 * 1024) { // 100MB
+                return { valid: false, error: 'Archivo demasiado grande (>100MB)' };
+            }
+
+            return { valid: true, size: stats.size };
+        } catch (error: any) {
+            return { valid: false, error: error.message };
+        }
+    }
+
+    /**
+     * Calcula hash SHA256 de un archivo
+     */
+    async calculateFileHash(filePath: string): Promise<string> {
+        return new Promise((resolve, reject) => {
+            const hash = crypto.createHash('sha256');
+            const stream = fs.createReadStream(filePath);
+
+            stream.on('data', (data) => hash.update(data));
+            stream.on('end', () => resolve(hash.digest('hex')));
+            stream.on('error', reject);
+        });
+    }
+
+    /**
+     * Parsea nombre de archivo para extraer tipo, vehículo y fecha
+     * Formatos esperados:
+     * - GPS_DOBACK001_20250115.txt
+     * - ESTABILIDAD_DOBACK001_20250115.txt
+     * - ROTATIVO_DOBACK001_20250115.txt
+     * - CAN_DOBACK001_20250115.txt
+     */
+    parseFileName(fileName: string): ParsedFileName | null {
+        // Patrón: TIPO_DOBACKXXX_YYYYMMDD.txt
+        const pattern = /^(GPS|ESTABILIDAD|ROTATIVO|CAN)_(DOBACK\d+)_(\d{8})\.txt$/i;
+        const match = fileName.match(pattern);
+
+        if (!match) {
+            return null;
+        }
+
+        const [, typeStr, vehicleId, dateStr] = match;
+
+        // Mapear tipo a enum
+        const typeMap: Record<string, ProcessingFileType> = {
+            'GPS': 'GPS',
+            'ESTABILIDAD': 'ESTABILIDAD',
+            'ROTATIVO': 'ROTATIVO',
+            'CAN': 'CAN'
+        };
+
+        const type = typeMap[typeStr.toUpperCase()];
+        if (!type) {
+            return null;
+        }
+
+        return {
+            type,
+            vehicleId: vehicleId.toUpperCase(),
+            date: dateStr
+        };
+    }
+
+    /**
+     * Obtiene o crea un vehículo
+     */
+    async getOrCreateVehicle(identifier: string, organizationId: string): Promise<any> {
+        // Buscar vehículo existente
+        let vehicle = await prisma.vehicle.findFirst({
+            where: {
+                identifier: identifier.toUpperCase(),
+                organizationId
+            }
+        });
+
+        if (vehicle) {
+            return vehicle;
+        }
+
+        // Crear vehículo automáticamente
+        logger.info(`Creando vehículo automáticamente: ${identifier}`, { organizationId });
+
+        vehicle = await prisma.vehicle.create({
+            data: {
+                name: `Vehículo ${identifier}`,
+                model: 'Desconocido',
+                licensePlate: identifier,
+                identifier: identifier.toUpperCase(),
+                organizationId,
+                type: 'FIRE_TRUCK',
+                status: 'ACTIVE',
+                active: true
+            }
+        });
+
+        // Enviar alerta informativa
+        await emailService.sendIngestionAlert({
+            alertType: 'VEHICLE_CREATED',
+            message: `Vehículo ${identifier} creado automáticamente durante el procesamiento de archivos`,
+            vehicleName: vehicle.name,
+            vehicleId: vehicle.id,
+            severity: 'INFO'
+        });
+
+        return vehicle;
+    }
+
+    /**
+     * Calcula prioridad de procesamiento según tipo de archivo
+     */
+    private calculatePriority(fileType: ProcessingFileType): number {
+        // GPS es más importante (ancla para correlación)
+        const priorities: Record<ProcessingFileType, number> = {
+            'GPS': 10,
+            'ESTABILIDAD': 8,
+            'ROTATIVO': 6,
+            'CAN': 5
+        };
+
+        return priorities[fileType] || 0;
+    }
+
+    /**
+     * Busca archivos recursivamente en una carpeta
+     */
+    private findFilesRecursive(dir: string, extensions: string[]): string[] {
+        const files: string[] = [];
+
+        try {
+            const entries = fs.readdirSync(dir, { withFileTypes: true });
+
+            for (const entry of entries) {
+                const fullPath = path.join(dir, entry.name);
+
+                if (entry.isDirectory()) {
+                    // Buscar recursivamente en subcarpetas
+                    files.push(...this.findFilesRecursive(fullPath, extensions));
+                } else if (entry.isFile()) {
+                    // Verificar extensión
+                    const ext = path.extname(entry.name).toLowerCase();
+                    if (extensions.includes(ext)) {
+                        files.push(fullPath);
+                    }
+                }
+            }
+        } catch (error: any) {
+            logger.warn(`Error leyendo directorio ${dir}`, error);
+        }
+
+        return files;
+    }
+}
+
+// Exportar instancia singleton
+export const ingestionService = new IngestionService();
+

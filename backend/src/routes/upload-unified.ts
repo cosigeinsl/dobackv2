@@ -1,6 +1,6 @@
 import { Request, Response, Router } from 'express';
 import multer from 'multer';
-import { prisma } from '../config/prisma';
+import { prisma } from '../lib/prisma';
 import { extractOrganizationId, requireAuth } from '../middleware/auth';
 import { kpiCacheService } from '../services/KPICacheService';
 import { unifiedFileProcessor } from '../services/UnifiedFileProcessor';

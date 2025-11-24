@@ -5,7 +5,7 @@
  * para detectar eventos de geocercas
  */
 
-import { prisma } from '../config/prisma';
+import { prisma } from '../lib/prisma';
 import { geofenceDetectorService } from '../services/geoprocessing/GeofenceDetectorService';
 import { logger } from '../utils/logger';
 

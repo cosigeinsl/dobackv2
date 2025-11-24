@@ -14,7 +14,7 @@
  * @date 2025-11-10
  */
 
-import { prisma } from '../config/prisma';
+import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { haversineDistance } from './parsers/gpsUtils';
 
