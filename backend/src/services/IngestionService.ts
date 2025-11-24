@@ -10,6 +10,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
+import { getIngestionDataFolder } from '../config/paths';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { UnifiedFileProcessorV2 } from './upload/UnifiedFileProcessorV2';
@@ -47,7 +48,7 @@ export class IngestionService {
     private readonly processor: UnifiedFileProcessorV2;
 
     constructor() {
-        this.dataFolder = process.env.INGESTION_DATA_FOLDER || path.resolve(__dirname, '../../data/datosDoback');
+        this.dataFolder = getIngestionDataFolder();
         this.processor = new UnifiedFileProcessorV2();
         
         logger.info('IngestionService inicializado', {

@@ -3,6 +3,7 @@ import { spawnSync } from 'child_process';
 import { prisma } from '../lib/prisma';
 import * as fs from 'fs';
 import * as path from 'path';
+import { getDatosDobackPath } from '../config/paths';
 import { TokenPayload } from '../types/auth';
 import { logger } from '../utils/logger';
 import { parseCANFile, parseGPSFile, parseRotativoFile, parseStabilityFile, synchronizeTimestamps } from '../utils/sessionParsers';
@@ -503,7 +504,7 @@ export class BulkProcessingService {
             }>;
         }>
     }> {
-        const basePath = path.resolve(__dirname, '../../data/datosDoback');
+        const basePath = getDatosDobackPath();
         const folderPath = dataFolderPath ? path.resolve(dataFolderPath) : basePath;
         const organizations: Record<string, {
             vehicles: Record<string, {

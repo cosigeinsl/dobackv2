@@ -46,6 +46,10 @@ const envSchema = z.object({
     // Redis
     REDIS_URL: z.string().optional(),
 
+    // Data paths
+    DATA_DIR: z.string().optional(), // Ruta base de datos (Windows: C:\Users\...\backend\data\datosDoback\CMadrid, Ubuntu: /home/doback/datosDoback/CMadrid)
+    INGESTION_DATA_FOLDER: z.string().optional(), // Carpeta de ingesta automática (por defecto: DATA_DIR o datosDoback)
+
     // Email
     SMTP_HOST: z.string().optional(),
     SMTP_PORT: z.string().transform(Number).optional(),
