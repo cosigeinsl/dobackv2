@@ -1,6 +1,13 @@
 import { PrismaClient } from '@prisma/client';
 import { logger } from '../utils/logger';
 
+// Tipos y funciones importadas dinámicamente
+let GeofenceRuleController: any;
+let RealTimeGeofenceController: any;
+let createGeofenceRulesRouter: any;
+let createRealTimeGeofenceRouter: any;
+let RealTimeGeofenceService: any;
+
 // Instancias globales de servicios de geocercas
 let geofenceRuleEngine: any;
 let geofenceRuleController: any;
