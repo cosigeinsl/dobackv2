@@ -100,11 +100,23 @@ export const initializeGeofenceServices = async (prisma: PrismaClient) => {
         console.error('❌ ERROR INICIALIZANDO SERVICIOS DE GEOCERCAS');
         console.error('========================================');
         
+        // Capturar toda la información posible del error
+        const errorInfo: any = {
+            type: typeof error,
+            isError: error instanceof Error,
+            value: error,
+            stringified: String(error),
+            json: JSON.stringify(error, Object.getOwnPropertyNames(error))
+        };
+        
         if (error) {
             if (error instanceof Error) {
+                errorInfo.message = error.message;
+                errorInfo.name = error.name;
+                errorInfo.stack = error.stack;
                 console.error('Tipo: Error');
-                console.error('Mensaje:', error.message);
-                console.error('Nombre:', error.name);
+                console.error('Mensaje:', error.message || '(sin mensaje)');
+                console.error('Nombre:', error.name || '(sin nombre)');
                 if (error.stack) {
                     console.error('Stack trace:');
                     console.error(error.stack);
@@ -113,32 +125,50 @@ export const initializeGeofenceServices = async (prisma: PrismaClient) => {
                 console.error('Tipo:', typeof error);
                 console.error('Valor:', error);
                 console.error('Constructor:', error?.constructor?.name);
+                console.error('String:', String(error));
+                console.error('JSON:', JSON.stringify(error, Object.getOwnPropertyNames(error)));
             }
             
             // Propiedades adicionales
-            if (error.code) console.error('Código:', error.code);
-            if (error.errno) console.error('Errno:', error.errno);
-            if (error.syscall) console.error('Syscall:', error.syscall);
-            if (error.path) console.error('Path:', error.path);
+            if (error.code) {
+                errorInfo.code = error.code;
+                console.error('Código:', error.code);
+            }
+            if (error.errno) {
+                errorInfo.errno = error.errno;
+                console.error('Errno:', error.errno);
+            }
+            if (error.syscall) {
+                errorInfo.syscall = error.syscall;
+                console.error('Syscall:', error.syscall);
+            }
+            if (error.path) {
+                errorInfo.path = error.path;
+                console.error('Path:', error.path);
+            }
         } else {
             console.error('ERROR ES NULL O UNDEFINED');
         }
         
         console.error('========================================');
         
-        // También usar logger para consistencia
-        logger.error('❌ Error inicializando servicios de geocercas');
+        // También usar logger para consistencia con toda la información
+        logger.error('❌ Error inicializando servicios de geocercas', errorInfo);
         if (error instanceof Error) {
-            logger.error(`   Mensaje: ${error.message}`);
-            logger.error(`   Nombre: ${error.name}`);
+            logger.error(`   Mensaje: ${error.message || '(sin mensaje)'}`);
+            logger.error(`   Nombre: ${error.name || '(sin nombre)'}`);
             if (error.stack) {
                 const stackLines = error.stack.split('\n');
-                stackLines.slice(0, 10).forEach((line: string) => {
+                stackLines.slice(0, 15).forEach((line: string) => {
                     logger.error(`   ${line}`);
                 });
+            } else {
+                logger.error('   (sin stack trace)');
             }
         } else {
             logger.error(`   Error: ${String(error)}`);
+            logger.error(`   Tipo: ${typeof error}`);
+            logger.error(`   JSON: ${JSON.stringify(error, Object.getOwnPropertyNames(error))}`);
         }
         
         // No lanzar error para no bloquear el inicio del servidor
