@@ -12,7 +12,6 @@ import {
     XAxis,
     YAxis
 } from 'recharts';
-import { logger } from '../utils/logger';
 import { t } from "../i18n";
 import {
     DangerInfo,
