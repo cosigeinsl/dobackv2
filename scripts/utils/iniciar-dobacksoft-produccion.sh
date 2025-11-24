@@ -168,8 +168,12 @@ echo "   Health Check: http://31.97.54.148/health"
 echo ""
 echo "📋 Comandos útiles:"
 echo "   Ver logs backend: pm2 logs dobacksoft-backend"
+echo "   Ver logs backend (archivo): tail -f /root/.pm2/logs/dobacksoft-backend-out.log"
+echo "   Ver errores backend: tail -f /root/.pm2/logs/dobacksoft-backend-error.log"
 echo "   Reiniciar backend: pm2 restart dobacksoft-backend"
+echo "   Estado backend: pm2 status dobacksoft-backend"
 echo "   Estado Apache2: systemctl status apache2"
+echo "   Ver logs Apache2: tail -f /var/log/apache2/dobacksoft_error.log"
 echo ""
 
 # 9. Abrir terminales para monitorear logs
@@ -192,15 +196,27 @@ echo ""
 echo "Puerto: http://localhost:9998"
 echo "Health: http://localhost:9998/health"
 echo ""
-echo "Presiona Ctrl+C para cerrar"
+echo "Estado PM2:"
+pm2 list | grep dobacksoft-backend || echo "  ⚠️ Backend no encontrado en PM2"
 echo ""
-sleep 2
-# Mostrar últimas 20 líneas y luego seguir en tiempo real
-pm2 logs dobacksoft-backend --lines 20 --nostream
+echo "Últimas 30 líneas de logs:"
+echo "----------------------------------------"
+pm2 logs dobacksoft-backend --lines 30 --nostream 2>/dev/null || echo "  ⚠️ No se pudieron leer los logs"
 echo ""
-echo "--- SIGUIENDO LOGS EN TIEMPO REAL ---"
+echo "--- SIGUIENDO LOGS EN TIEMPO REAL (Ctrl+C para salir) ---"
 echo ""
-pm2 logs dobacksoft-backend --lines 0
+# Seguir logs en tiempo real (sin límite de líneas iniciales)
+pm2 logs dobacksoft-backend --raw --lines 0 2>/dev/null || {
+    echo "❌ Error al leer logs de PM2"
+    echo ""
+    echo "Comandos alternativos:"
+    echo "  pm2 logs dobacksoft-backend"
+    echo "  pm2 logs dobacksoft-backend --lines 100"
+    echo "  tail -f /root/.pm2/logs/dobacksoft-backend-out.log"
+    echo "  tail -f /root/.pm2/logs/dobacksoft-backend-error.log"
+    echo ""
+    read -p "Presiona Enter para cerrar..."
+}
 BACKEND_EOF
 chmod +x "$BACKEND_SCRIPT"
 
