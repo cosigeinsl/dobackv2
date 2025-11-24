@@ -62,6 +62,7 @@ cat > /etc/apache2/sites-available/dobacksoft.conf << 'EOF'
     # Proxy para API del backend
     ProxyPreserveHost On
     ProxyRequests Off
+    ProxyTimeout 60
     
     # Health check
     <Location /health>
@@ -77,9 +78,6 @@ cat > /etc/apache2/sites-available/dobacksoft.conf << 'EOF'
         # Headers para proxy
         RequestHeader set X-Forwarded-Proto "http"
         RequestHeader set X-Forwarded-For "%{REMOTE_ADDR}s"
-        
-        # Timeouts
-        ProxyTimeout 60
     </Location>
     
     # Logs
