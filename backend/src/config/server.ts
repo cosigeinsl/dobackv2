@@ -15,8 +15,6 @@ configurePassport();
 app.use(passport.initialize());
 
 // ⚡ IMPORTANTE: Inicializar servicios de geocercas ANTES de importar rutas
-// ⚠️ TEMPORALMENTE DESHABILITADO - Error "Maximum call stack size exceeded"
-// TODO: Investigar y corregir dependencia circular en geocercas
 try {
     const result = initializeGeofenceServices(prisma);
     if (result) {
@@ -26,6 +24,9 @@ try {
     }
 } catch (error: any) {
     logger.error('❌ Error inicializando servicios de geocercas:', error?.message || error);
+    if (error?.stack) {
+        logger.error('Stack trace:', error.stack);
+    }
     logger.warn('⚠️ Continuando sin servicios de geocercas para permitir inicio del servidor');
 }
 

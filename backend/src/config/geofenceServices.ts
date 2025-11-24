@@ -42,8 +42,16 @@ export const initializeGeofenceServices = (prisma: PrismaClient) => {
             geofenceRulesRouter,
             realTimeGeofenceRouter
         };
-    } catch (error) {
-        logger.error('❌ Error inicializando servicios de geocercas:', error);
+    } catch (error: any) {
+        logger.error('❌ Error inicializando servicios de geocercas:');
+        logger.error('   Mensaje:', error?.message || 'Error desconocido');
+        logger.error('   Tipo:', error?.constructor?.name || typeof error);
+        if (error?.stack) {
+            logger.error('   Stack trace:', error.stack);
+        }
+        if (error?.code) {
+            logger.error('   Código:', error.code);
+        }
         // No lanzar error para no bloquear el inicio del servidor
         logger.warn('⚠️ Continuando sin algunos servicios de geocercas');
         return null;
