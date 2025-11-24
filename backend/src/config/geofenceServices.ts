@@ -28,19 +28,51 @@ export const initializeGeofenceServices = async (prisma: PrismaClient) => {
         console.log('Cargando módulos dinámicamente...');
         logger.info('   Cargando módulos dinámicamente...');
         
-        const [
-            GeofenceRuleControllerModule,
-            RealTimeGeofenceControllerModule,
-            geofenceRulesModule,
-            realTimeGeofenceModule,
-            RealTimeGeofenceServiceModule
-        ] = await Promise.all([
-            import('../controllers/geofenceRuleController'),
-            import('../controllers/realTimeGeofenceController'),
-            import('../routes/geofenceRules'),
-            import('../routes/realTimeGeofence'),
-            import('../services/RealTimeGeofenceService')
-        ]);
+        // Cargar módulos uno por uno para identificar cuál falla
+        console.log('   Importando geofenceRuleController...');
+        logger.info('   Importando geofenceRuleController...');
+        const GeofenceRuleControllerModule = await import('../controllers/geofenceRuleController').catch((err) => {
+            console.error('   ❌ Error importando geofenceRuleController:', err);
+            logger.error('   ❌ Error importando geofenceRuleController:', err);
+            throw err;
+        });
+        console.log('   ✅ geofenceRuleController importado');
+        
+        console.log('   Importando realTimeGeofenceController...');
+        logger.info('   Importando realTimeGeofenceController...');
+        const RealTimeGeofenceControllerModule = await import('../controllers/realTimeGeofenceController').catch((err) => {
+            console.error('   ❌ Error importando realTimeGeofenceController:', err);
+            logger.error('   ❌ Error importando realTimeGeofenceController:', err);
+            throw err;
+        });
+        console.log('   ✅ realTimeGeofenceController importado');
+        
+        console.log('   Importando geofenceRules...');
+        logger.info('   Importando geofenceRules...');
+        const geofenceRulesModule = await import('../routes/geofenceRules').catch((err) => {
+            console.error('   ❌ Error importando geofenceRules:', err);
+            logger.error('   ❌ Error importando geofenceRules:', err);
+            throw err;
+        });
+        console.log('   ✅ geofenceRules importado');
+        
+        console.log('   Importando realTimeGeofence...');
+        logger.info('   Importando realTimeGeofence...');
+        const realTimeGeofenceModule = await import('../routes/realTimeGeofence').catch((err) => {
+            console.error('   ❌ Error importando realTimeGeofence:', err);
+            logger.error('   ❌ Error importando realTimeGeofence:', err);
+            throw err;
+        });
+        console.log('   ✅ realTimeGeofence importado');
+        
+        console.log('   Importando RealTimeGeofenceService...');
+        logger.info('   Importando RealTimeGeofenceService...');
+        const RealTimeGeofenceServiceModule = await import('../services/RealTimeGeofenceService').catch((err) => {
+            console.error('   ❌ Error importando RealTimeGeofenceService:', err);
+            logger.error('   ❌ Error importando RealTimeGeofenceService:', err);
+            throw err;
+        });
+        console.log('   ✅ RealTimeGeofenceService importado');
 
         GeofenceRuleController = GeofenceRuleControllerModule.GeofenceRuleController;
         RealTimeGeofenceController = RealTimeGeofenceControllerModule.RealTimeGeofenceController;
