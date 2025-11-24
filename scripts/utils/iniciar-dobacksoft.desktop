@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=DobackSoft - Iniciar Producción
+Comment=Inicia DobackSoft en producción (Backend PM2 + Apache2)
+Exec=bash -c "pkexec bash /home/doback/Desktop/iniciar-dobacksoft.sh"
+Icon=utilities-terminal
+Terminal=true
+Categories=Development;System;
+StartupNotify=true
