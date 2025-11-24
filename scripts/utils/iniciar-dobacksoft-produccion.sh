@@ -57,14 +57,23 @@ echo "   Limpiando instancias anteriores de PM2..."
 pm2 delete all 2>/dev/null || true
 pm2 kill 2>/dev/null || true
 sleep 2
-pm2 resurrect 2>/dev/null || true
+
+# Limpiar el dump de PM2 para evitar auto-restaurar procesos
+if [ -f /root/.pm2/dump.pm2 ]; then
+    echo "   Limpiando dump de PM2 para evitar auto-restaurar..."
+    rm -f /root/.pm2/dump.pm2
+fi
+
+# Reiniciar PM2 daemon limpio
+pm2 kill 2>/dev/null || true
 sleep 1
 
 # Verificar si quedan instancias
-REMAINING=$(pm2 list | grep dobacksoft-backend | wc -l)
+REMAINING=$(pm2 list 2>/dev/null | grep dobacksoft-backend | wc -l || echo "0")
 if [ "$REMAINING" -gt 0 ]; then
     echo -e "${YELLOW}⚠️ Eliminando $REMAINING instancias restantes...${NC}"
     pm2 delete dobacksoft-backend 2>/dev/null || true
+    pm2 kill 2>/dev/null || true
     sleep 2
 fi
 
@@ -219,15 +228,22 @@ chmod +x "$FRONTEND_SCRIPT"
 
 # Detectar el emulador de terminal disponible y configurar DISPLAY
 # Detectar DISPLAY del usuario actual (no hardcodear :0)
+ORIGINAL_USER="${SUDO_USER:-$USER}"
+ORIGINAL_HOME=$(getent passwd "$ORIGINAL_USER" | cut -d: -f6)
+
 if [ -z "$DISPLAY" ]; then
     # Intentar detectar DISPLAY del usuario que ejecuta el script
-    if [ -n "$SUDO_USER" ]; then
-        USER_DISPLAY=$(sudo -u "$SUDO_USER" printenv DISPLAY 2>/dev/null || echo "")
+    if [ -n "$ORIGINAL_USER" ] && [ "$ORIGINAL_USER" != "root" ]; then
+        USER_DISPLAY=$(sudo -u "$ORIGINAL_USER" printenv DISPLAY 2>/dev/null || echo "")
         if [ -n "$USER_DISPLAY" ]; then
             export DISPLAY="$USER_DISPLAY"
         else
-            # Buscar DISPLAY en procesos del usuario
-            USER_DISPLAY=$(ps aux | grep -E "^$SUDO_USER.*Xorg|^$SUDO_USER.*X" | grep -oP ':\d+' | head -1 || echo ":0")
+            # Buscar DISPLAY en procesos del usuario o en archivos de sesión
+            USER_DISPLAY=$(ps aux | grep -E "^$ORIGINAL_USER.*Xorg|^$ORIGINAL_USER.*X" | grep -oP ':\d+\.?\d*' | head -1 || echo "")
+            if [ -z "$USER_DISPLAY" ]; then
+                # Buscar en archivos de sesión
+                USER_DISPLAY=$(find /tmp -name ".X*-lock" -user "$ORIGINAL_USER" 2>/dev/null | head -1 | sed 's/.*\.X\([0-9]*\)-lock/:\1/' || echo ":0")
+            fi
             export DISPLAY="$USER_DISPLAY"
         fi
     else
@@ -237,14 +253,26 @@ else
     export DISPLAY
 fi
 
-# Configurar XAUTHORITY
+# Configurar XAUTHORITY - usar el del usuario original, no root
 if [ -z "$XAUTHORITY" ]; then
-    if [ -n "$SUDO_USER" ]; then
-        USER_XAUTH=$(sudo -u "$SUDO_USER" printenv XAUTHORITY 2>/dev/null || echo "")
+    if [ -n "$ORIGINAL_USER" ] && [ "$ORIGINAL_USER" != "root" ] && [ -n "$ORIGINAL_HOME" ]; then
+        # Intentar encontrar XAUTHORITY del usuario
+        USER_XAUTH=$(sudo -u "$ORIGINAL_USER" printenv XAUTHORITY 2>/dev/null || echo "")
         if [ -n "$USER_XAUTH" ] && [ -f "$USER_XAUTH" ]; then
             export XAUTHORITY="$USER_XAUTH"
+        elif [ -f "$ORIGINAL_HOME/.Xauthority" ]; then
+            export XAUTHORITY="$ORIGINAL_HOME/.Xauthority"
         else
-            export XAUTHORITY=${XAUTHORITY:-$HOME/.Xauthority}
+            # Buscar XAUTHORITY en ubicaciones comunes
+            for xauth_path in "$ORIGINAL_HOME/.Xauthority" "/tmp/.X11-unix/X${DISPLAY#:}" "/run/user/$(id -u "$ORIGINAL_USER" 2>/dev/null)/.Xauthority"; do
+                if [ -f "$xauth_path" ]; then
+                    export XAUTHORITY="$xauth_path"
+                    break
+                fi
+            done
+            if [ -z "$XAUTHORITY" ]; then
+                export XAUTHORITY=${XAUTHORITY:-$ORIGINAL_HOME/.Xauthority}
+            fi
         fi
     else
         export XAUTHORITY=${XAUTHORITY:-$HOME/.Xauthority}
@@ -253,6 +281,7 @@ else
     export XAUTHORITY
 fi
 
+echo "   Usuario original: $ORIGINAL_USER"
 echo "   DISPLAY detectado: $DISPLAY"
 echo "   XAUTHORITY: $XAUTHORITY"
 
@@ -268,32 +297,62 @@ fi
 TERMINALS_OPENED=0
 
 if [ -n "$TERMINAL_CMD" ]; then
-    # Terminal 1: Logs del Backend (PM2)
-    echo "   Abriendo terminal para logs del Backend..."
-    if [ "$TERMINAL_CMD" == "gnome-terminal" ]; then
-        DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid gnome-terminal --title="DobackSoft - Backend Logs" -- bash -c "bash '$BACKEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
-        TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
-    elif [ "$TERMINAL_CMD" == "xterm" ]; then
-        DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid xterm -title "DobackSoft - Backend Logs" -e bash -c "bash '$BACKEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
-        TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
+    # Ejecutar terminales como el usuario original (no como root)
+    if [ -n "$ORIGINAL_USER" ] && [ "$ORIGINAL_USER" != "root" ]; then
+        # Terminal 1: Logs del Backend (PM2)
+        echo "   Abriendo terminal para logs del Backend (como $ORIGINAL_USER)..."
+        if [ "$TERMINAL_CMD" == "gnome-terminal" ]; then
+            sudo -u "$ORIGINAL_USER" DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid gnome-terminal --title="DobackSoft - Backend Logs" -- bash -c "bash '$BACKEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+            TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
+        elif [ "$TERMINAL_CMD" == "xterm" ]; then
+            sudo -u "$ORIGINAL_USER" DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid xterm -title "DobackSoft - Backend Logs" -e bash -c "bash '$BACKEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+            TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
+        else
+            sudo -u "$ORIGINAL_USER" DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid $TERMINAL_CMD -e bash -c "bash '$BACKEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+            TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
+        fi
+        
+        sleep 3
+        
+        # Terminal 2: Logs del Frontend/Apache2
+        echo "   Abriendo terminal para logs del Frontend/Apache2 (como $ORIGINAL_USER)..."
+        if [ "$TERMINAL_CMD" == "gnome-terminal" ]; then
+            sudo -u "$ORIGINAL_USER" DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid gnome-terminal --title="DobackSoft - Frontend/Apache2 Logs" -- bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+            TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
+        elif [ "$TERMINAL_CMD" == "xterm" ]; then
+            sudo -u "$ORIGINAL_USER" DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid xterm -title "DobackSoft - Frontend/Apache2 Logs" -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+            TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
+        else
+            sudo -u "$ORIGINAL_USER" DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid $TERMINAL_CMD -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+            TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
+        fi
     else
-        DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid $TERMINAL_CMD -e bash -c "bash '$BACKEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
-        TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
-    fi
-    
-    sleep 3
-    
-    # Terminal 2: Logs del Frontend/Apache2
-    echo "   Abriendo terminal para logs del Frontend/Apache2..."
-    if [ "$TERMINAL_CMD" == "gnome-terminal" ]; then
-        DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid gnome-terminal --title="DobackSoft - Frontend/Apache2 Logs" -- bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
-        TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
-    elif [ "$TERMINAL_CMD" == "xterm" ]; then
-        DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid xterm -title "DobackSoft - Frontend/Apache2 Logs" -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
-        TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
-    else
-        DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid $TERMINAL_CMD -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
-        TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
+        # Si no hay usuario original, ejecutar como root
+        echo "   Abriendo terminal para logs del Backend..."
+        if [ "$TERMINAL_CMD" == "gnome-terminal" ]; then
+            DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid gnome-terminal --title="DobackSoft - Backend Logs" -- bash -c "bash '$BACKEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+            TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
+        elif [ "$TERMINAL_CMD" == "xterm" ]; then
+            DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid xterm -title "DobackSoft - Backend Logs" -e bash -c "bash '$BACKEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+            TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
+        else
+            DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid $TERMINAL_CMD -e bash -c "bash '$BACKEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+            TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
+        fi
+        
+        sleep 3
+        
+        echo "   Abriendo terminal para logs del Frontend/Apache2..."
+        if [ "$TERMINAL_CMD" == "gnome-terminal" ]; then
+            DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid gnome-terminal --title="DobackSoft - Frontend/Apache2 Logs" -- bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+            TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
+        elif [ "$TERMINAL_CMD" == "xterm" ]; then
+            DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid xterm -title "DobackSoft - Frontend/Apache2 Logs" -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+            TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
+        else
+            DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY setsid $TERMINAL_CMD -e bash -c "bash '$FRONTEND_SCRIPT'; exec bash" > /dev/null 2>&1 &
+            TERMINALS_OPENED=$((TERMINALS_OPENED + 1))
+        fi
     fi
     
     sleep 3
