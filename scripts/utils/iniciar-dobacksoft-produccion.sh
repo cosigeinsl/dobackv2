@@ -52,18 +52,23 @@ if ! command -v pm2 &> /dev/null; then
     exit 1
 fi
 
-# Detener backend si está corriendo
-pm2_status=$(pm2 list | grep dobacksoft-backend | awk '{print $10}' 2>/dev/null || echo "stopped")
+# Detener TODAS las instancias de dobacksoft-backend (puede haber múltiples)
+echo "   Limpiando instancias anteriores de PM2..."
+pm2 delete all 2>/dev/null || true
+pm2 kill 2>/dev/null || true
+sleep 2
+pm2 resurrect 2>/dev/null || true
+sleep 1
 
-if [ "$pm2_status" == "online" ] || [ "$pm2_status" == "restarting" ]; then
-    echo -e "${YELLOW}⚠️ Backend está corriendo. Deteniendo...${NC}"
-    pm2 stop dobacksoft-backend 2>/dev/null || true
+# Verificar si quedan instancias
+REMAINING=$(pm2 list | grep dobacksoft-backend | wc -l)
+if [ "$REMAINING" -gt 0 ]; then
+    echo -e "${YELLOW}⚠️ Eliminando $REMAINING instancias restantes...${NC}"
     pm2 delete dobacksoft-backend 2>/dev/null || true
     sleep 2
-    echo -e "${GREEN}✅ Backend detenido${NC}"
-else
-    echo "   Backend no estaba corriendo"
 fi
+
+echo -e "${GREEN}✅ Servicios detenidos y limpiados${NC}"
 echo ""
 
 # 4. Iniciar backend con PM2
@@ -213,8 +218,43 @@ FRONTEND_EOF
 chmod +x "$FRONTEND_SCRIPT"
 
 # Detectar el emulador de terminal disponible y configurar DISPLAY
-export DISPLAY=${DISPLAY:-:0}
-export XAUTHORITY=${XAUTHORITY:-$HOME/.Xauthority}
+# Detectar DISPLAY del usuario actual (no hardcodear :0)
+if [ -z "$DISPLAY" ]; then
+    # Intentar detectar DISPLAY del usuario que ejecuta el script
+    if [ -n "$SUDO_USER" ]; then
+        USER_DISPLAY=$(sudo -u "$SUDO_USER" printenv DISPLAY 2>/dev/null || echo "")
+        if [ -n "$USER_DISPLAY" ]; then
+            export DISPLAY="$USER_DISPLAY"
+        else
+            # Buscar DISPLAY en procesos del usuario
+            USER_DISPLAY=$(ps aux | grep -E "^$SUDO_USER.*Xorg|^$SUDO_USER.*X" | grep -oP ':\d+' | head -1 || echo ":0")
+            export DISPLAY="$USER_DISPLAY"
+        fi
+    else
+        export DISPLAY=${DISPLAY:-:0}
+    fi
+else
+    export DISPLAY
+fi
+
+# Configurar XAUTHORITY
+if [ -z "$XAUTHORITY" ]; then
+    if [ -n "$SUDO_USER" ]; then
+        USER_XAUTH=$(sudo -u "$SUDO_USER" printenv XAUTHORITY 2>/dev/null || echo "")
+        if [ -n "$USER_XAUTH" ] && [ -f "$USER_XAUTH" ]; then
+            export XAUTHORITY="$USER_XAUTH"
+        else
+            export XAUTHORITY=${XAUTHORITY:-$HOME/.Xauthority}
+        fi
+    else
+        export XAUTHORITY=${XAUTHORITY:-$HOME/.Xauthority}
+    fi
+else
+    export XAUTHORITY
+fi
+
+echo "   DISPLAY detectado: $DISPLAY"
+echo "   XAUTHORITY: $XAUTHORITY"
 
 TERMINAL_CMD=""
 if command -v gnome-terminal &> /dev/null; then
