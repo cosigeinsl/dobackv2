@@ -20,15 +20,22 @@ echo "1. Actualizando package.json desde GitHub..."
 git checkout -- package.json 2>/dev/null || echo "   ⚠️  No se pudo restaurar desde git"
 
 echo ""
-echo "2. Instalando dependencias faltantes..."
+echo "2. Deteniendo PM2 para evitar bucle infinito..."
+pm2 stop dobacksoft-backend 2>/dev/null || echo "   ⚠️  PM2 no estaba corriendo"
+
+echo ""
+echo "3. Instalando dependencias faltantes..."
 echo "   Instalando zod..."
 npm install zod@^3.22.4 --save
 
 echo "   Instalando ws..."
 npm install ws@^8.16.0 --save
 
+echo "   Instalando redis..."
+npm install redis@^4.6.12 --save
+
 echo ""
-echo "3. Verificando instalación..."
+echo "4. Verificando instalación..."
 if [ -d "node_modules/zod" ]; then
     echo "   ✅ zod instalado"
 else
@@ -41,9 +48,26 @@ else
     echo "   ❌ ws NO instalado"
 fi
 
+if [ -d "node_modules/redis" ]; then
+    echo "   ✅ redis instalado"
+else
+    echo "   ❌ redis NO instalado"
+fi
+
 echo ""
-echo "4. Reiniciando backend..."
+echo "5. Reiniciando backend..."
 pm2 restart dobacksoft-backend --update-env
+
+# Esperar un poco para ver si inicia correctamente
+sleep 5
+
+# Verificar estado
+PM2_STATUS=$(pm2 list | grep "dobacksoft-backend" | awk '{print $10}' 2>/dev/null || echo "unknown")
+if [ "$PM2_STATUS" == "online" ]; then
+    echo "   ✅ Backend iniciado correctamente"
+else
+    echo "   ⚠️  Backend puede tener problemas, revisa los logs"
+fi
 
 echo ""
 echo "✅ Proceso completado"
