@@ -123,10 +123,13 @@ app.use((req, res, next) => {
 // Rutas de la API
 app.use('/api', routes);
 
-// Health check endpoint
-app.get('/health', (req, res) => {
+// Health check endpoints (disponible en ambas rutas)
+const healthCheck = (req: express.Request, res: express.Response) => {
     res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
-});
+};
+
+app.get('/health', healthCheck);
+app.get('/api/health', healthCheck);
 
 // Error handling middleware
 app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
