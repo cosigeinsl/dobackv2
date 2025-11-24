@@ -157,5 +157,56 @@ echo "   Ver logs backend: pm2 logs dobacksoft-backend"
 echo "   Reiniciar backend: pm2 restart dobacksoft-backend"
 echo "   Estado Apache2: systemctl status apache2"
 echo ""
+
+# 9. Abrir terminales para monitorear logs
+echo "9. Abriendo terminales para monitorear logs..."
+echo ""
+
+# Detectar el emulador de terminal disponible
+TERMINAL_CMD=""
+if command -v gnome-terminal &> /dev/null; then
+    TERMINAL_CMD="gnome-terminal"
+elif command -v xterm &> /dev/null; then
+    TERMINAL_CMD="xterm"
+elif command -v x-terminal-emulator &> /dev/null; then
+    TERMINAL_CMD="x-terminal-emulator"
+fi
+
+if [ -n "$TERMINAL_CMD" ]; then
+    # Terminal 1: Logs del Backend (PM2)
+    echo "   Abriendo terminal para logs del Backend..."
+    if [ "$TERMINAL_CMD" == "gnome-terminal" ]; then
+        gnome-terminal --title="DobackSoft - Backend Logs" -- bash -c "echo '========================================'; echo '  DOBACKSOFT BACKEND - LOGS'; echo '========================================'; echo ''; echo 'Puerto: http://localhost:9998'; echo 'Health: http://localhost:9998/health'; echo ''; echo 'Presiona Ctrl+C para cerrar'; echo ''; pm2 logs dobacksoft-backend --lines 50; exec bash" 2>/dev/null &
+    elif [ "$TERMINAL_CMD" == "xterm" ]; then
+        xterm -title "DobackSoft - Backend Logs" -e bash -c "echo '========================================'; echo '  DOBACKSOFT BACKEND - LOGS'; echo '========================================'; echo ''; echo 'Puerto: http://localhost:9998'; echo 'Health: http://localhost:9998/health'; echo ''; echo 'Presiona Ctrl+C para cerrar'; echo ''; pm2 logs dobacksoft-backend --lines 50; exec bash" 2>/dev/null &
+    else
+        $TERMINAL_CMD -e bash -c "echo '========================================'; echo '  DOBACKSOFT BACKEND - LOGS'; echo '========================================'; echo ''; echo 'Puerto: http://localhost:9998'; echo 'Health: http://localhost:9998/health'; echo ''; echo 'Presiona Ctrl+C para cerrar'; echo ''; pm2 logs dobacksoft-backend --lines 50; exec bash" 2>/dev/null &
+    fi
+    
+    sleep 1
+    
+    # Terminal 2: Logs del Frontend/Apache2
+    echo "   Abriendo terminal para logs del Frontend/Apache2..."
+    if [ "$TERMINAL_CMD" == "gnome-terminal" ]; then
+        gnome-terminal --title="DobackSoft - Frontend/Apache2 Logs" -- bash -c "echo '========================================'; echo '  DOBACKSOFT FRONTEND/APACHE2 - LOGS'; echo '========================================'; echo ''; echo 'URL: http://31.97.54.148'; echo 'Logs de Apache2:'; echo ''; echo 'Presiona Ctrl+C para cerrar'; echo ''; tail -f /var/log/apache2/dobacksoft_access.log /var/log/apache2/dobacksoft_error.log 2>/dev/null || tail -f /var/log/apache2/access.log /var/log/apache2/error.log 2>/dev/null || echo 'No se pudieron leer los logs de Apache2'; exec bash" 2>/dev/null &
+    elif [ "$TERMINAL_CMD" == "xterm" ]; then
+        xterm -title "DobackSoft - Frontend/Apache2 Logs" -e bash -c "echo '========================================'; echo '  DOBACKSOFT FRONTEND/APACHE2 - LOGS'; echo '========================================'; echo ''; echo 'URL: http://31.97.54.148'; echo 'Logs de Apache2:'; echo ''; echo 'Presiona Ctrl+C para cerrar'; echo ''; tail -f /var/log/apache2/dobacksoft_access.log /var/log/apache2/dobacksoft_error.log 2>/dev/null || tail -f /var/log/apache2/access.log /var/log/apache2/error.log 2>/dev/null || echo 'No se pudieron leer los logs de Apache2'; exec bash" 2>/dev/null &
+    else
+        $TERMINAL_CMD -e bash -c "echo '========================================'; echo '  DOBACKSOFT FRONTEND/APACHE2 - LOGS'; echo '========================================'; echo ''; echo 'URL: http://31.97.54.148'; echo 'Logs de Apache2:'; echo ''; echo 'Presiona Ctrl+C para cerrar'; echo ''; tail -f /var/log/apache2/dobacksoft_access.log /var/log/apache2/dobacksoft_error.log 2>/dev/null || tail -f /var/log/apache2/access.log /var/log/apache2/error.log 2>/dev/null || echo 'No se pudieron leer los logs de Apache2'; exec bash" 2>/dev/null &
+    fi
+    
+    echo -e "${GREEN}✅ Terminales abiertas${NC}"
+    echo ""
+    echo "   Terminal 1: Logs del Backend (PM2)"
+    echo "   Terminal 2: Logs del Frontend/Apache2"
+    echo ""
+else
+    echo -e "${YELLOW}⚠️ No se encontró emulador de terminal (gnome-terminal, xterm, etc.)${NC}"
+    echo "   Los logs están disponibles con:"
+    echo "   - Backend: pm2 logs dobacksoft-backend"
+    echo "   - Apache2: tail -f /var/log/apache2/dobacksoft_access.log"
+    echo ""
+fi
+
 echo "✅ Proceso completado. La ventana se cerrará en 5 segundos..."
 sleep 5
