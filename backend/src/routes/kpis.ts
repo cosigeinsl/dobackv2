@@ -903,13 +903,29 @@ router.get('/summary',
                         }));
 
                         // Filtrar muestras rotativo que están dentro de segmentos fuera de parque
+                        // ✅ FIX: Usar Set para evitar contar muestras duplicadas
+                        const muestrasContadas = new Set<string>();
                         let muestrasONFueraParque = 0;
                         const ROTATIVO_SAMPLE_INTERVAL = 15; // segundos por muestra
+
+                        // ✅ FIX: Calcular tiempo total de segmentos fuera de parque para validación
+                        let tiempoTotalSegmentos = 0;
+                        for (const seg of segmentosFueraParque) {
+                            const segStart = seg.startTime.getTime();
+                            const segEnd = seg.endTime ? seg.endTime.getTime() : segStart;
+                            tiempoTotalSegmentos += (segEnd - segStart) / 1000; // Convertir a segundos
+                        }
 
                         for (const muestra of rotativoData) {
                             // Solo contar si está ON
                             if (muestra.state !== '1' && muestra.state !== '2') {
                                 continue;
+                            }
+
+                            // ✅ FIX: Crear clave única para evitar duplicados
+                            const muestraKey = `${muestra.sessionId}-${muestra.timestamp.getTime()}`;
+                            if (muestrasContadas.has(muestraKey)) {
+                                continue; // Ya contada
                             }
 
                             // Verificar si la muestra está dentro de algún segmento fuera de parque
@@ -920,10 +936,12 @@ router.get('/summary',
                                 const muestraTime = muestra.timestamp.getTime();
                                 const segStart = seg.startTime.getTime();
                                 const segEnd = seg.endTime ? seg.endTime.getTime() : segStart;
-                                return muestraTime >= segStart && muestraTime <= segEnd;
+                                // ✅ FIX: Validación más estricta (dentro del rango, no en los bordes)
+                                return muestraTime > segStart && muestraTime < segEnd;
                             });
 
                             if (estaFueraParque) {
+                                muestrasContadas.add(muestraKey);
                                 muestrasONFueraParque++;
                             }
                         }
@@ -931,11 +949,29 @@ router.get('/summary',
                         // Calcular tiempo rotativo desde muestras reales (solo fuera de parque)
                         rotativoSeconds = muestrasONFueraParque * ROTATIVO_SAMPLE_INTERVAL;
 
+                        // ✅ FIX: Validar que rotativoSeconds no exceda tiempoFueraParque
+                        // Si excede, usar el tiempo de los segmentos como máximo
+                        const tiempoFueraParqueCalculado = durations[2] + durations[3] + durations[5];
+                        if (rotativoSeconds > tiempoFueraParqueCalculado) {
+                            logger.warn('⚠️ rotativoSeconds excede tiempoFueraParque, usando tiempo de segmentos como límite', {
+                                rotativoSeconds,
+                                tiempoFueraParqueCalculado,
+                                tiempoTotalSegmentos,
+                                muestrasONFueraParque,
+                                diferencia: rotativoSeconds - tiempoFueraParqueCalculado
+                            });
+                            // Limitar a tiempoFueraParque como máximo
+                            rotativoSeconds = Math.min(rotativoSeconds, tiempoFueraParqueCalculado);
+                        }
+
                         logger.info('✅ Tiempo rotativo calculado desde muestras reales (solo fuera de parque)', {
                             muestrasONFueraParque,
                             rotativoSeconds,
+                            tiempoFueraParqueCalculado,
+                            tiempoTotalSegmentos,
                             totalMuestras: rotativoData.length,
-                            segmentosFueraParque: segmentosFueraParque.length
+                            segmentosFueraParque: segmentosFueraParque.length,
+                            muestrasUnicas: muestrasContadas.size
                         });
                     } catch (rotativoError: any) {
                         logger.warn('⚠️ Error calculando rotativo desde muestras, usando fallback de segmentos', { error: rotativoError?.message });
