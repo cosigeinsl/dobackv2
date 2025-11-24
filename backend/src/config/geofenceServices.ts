@@ -44,14 +44,36 @@ export const initializeGeofenceServices = (prisma: PrismaClient) => {
         };
     } catch (error: any) {
         logger.error('❌ Error inicializando servicios de geocercas:');
-        logger.error('   Mensaje:', error?.message || 'Error desconocido');
-        logger.error('   Tipo:', error?.constructor?.name || typeof error);
-        if (error?.stack) {
-            logger.error('   Stack trace:', error.stack);
+        
+        // Log completo del error
+        if (error instanceof Error) {
+            logger.error('   Mensaje:', error.message);
+            logger.error('   Nombre:', error.name);
+            if (error.stack) {
+                // Dividir stack trace en líneas para mejor legibilidad
+                const stackLines = error.stack.split('\n');
+                logger.error('   Stack trace:');
+                stackLines.forEach((line: string, index: number) => {
+                    if (index < 10) { // Limitar a 10 líneas
+                        logger.error(`      ${line}`);
+                    }
+                });
+            }
+        } else {
+            logger.error('   Error (no es instancia de Error):', JSON.stringify(error, null, 2));
         }
+        
+        // Log adicional de propiedades
         if (error?.code) {
             logger.error('   Código:', error.code);
         }
+        if (error?.errno) {
+            logger.error('   Errno:', error.errno);
+        }
+        if (error?.syscall) {
+            logger.error('   Syscall:', error.syscall);
+        }
+        
         // No lanzar error para no bloquear el inicio del servidor
         logger.warn('⚠️ Continuando sin algunos servicios de geocercas');
         return null;
