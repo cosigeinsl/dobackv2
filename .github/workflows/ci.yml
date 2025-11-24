@@ -50,7 +50,8 @@ jobs:
       uses: actions/setup-node@v4
       with:
         node-version: '20'
-        cache: 'npm'
+        # Cache desactivado - package-lock.json está en frontend/
+        # cache: 'npm'
         
     - name: 📦 Instalar dependencias Frontend
       working-directory: ./frontend
