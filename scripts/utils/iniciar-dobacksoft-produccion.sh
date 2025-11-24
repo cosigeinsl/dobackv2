@@ -195,7 +195,12 @@ echo ""
 echo "Presiona Ctrl+C para cerrar"
 echo ""
 sleep 2
-pm2 logs dobacksoft-backend --lines 50
+# Mostrar últimas 20 líneas y luego seguir en tiempo real
+pm2 logs dobacksoft-backend --lines 20 --nostream
+echo ""
+echo "--- SIGUIENDO LOGS EN TIEMPO REAL ---"
+echo ""
+pm2 logs dobacksoft-backend --lines 0
 BACKEND_EOF
 chmod +x "$BACKEND_SCRIPT"
 
@@ -214,13 +219,57 @@ echo ""
 echo "Presiona Ctrl+C para cerrar"
 echo ""
 sleep 2
+
+# Intentar leer logs con sudo si es necesario
+LOG_FILES=""
+
+# Prioridad 1: Logs específicos de dobacksoft
 if [ -f "/var/log/apache2/dobacksoft_access.log" ] && [ -f "/var/log/apache2/dobacksoft_error.log" ]; then
-    tail -f /var/log/apache2/dobacksoft_access.log /var/log/apache2/dobacksoft_error.log
+    LOG_FILES="/var/log/apache2/dobacksoft_access.log /var/log/apache2/dobacksoft_error.log"
+    echo "Usando logs específicos de DobackSoft..."
+# Prioridad 2: Logs por defecto de Apache2
 elif [ -f "/var/log/apache2/access.log" ] && [ -f "/var/log/apache2/error.log" ]; then
-    tail -f /var/log/apache2/access.log /var/log/apache2/error.log
+    LOG_FILES="/var/log/apache2/access.log /var/log/apache2/error.log"
+    echo "Usando logs por defecto de Apache2..."
+# Prioridad 3: Intentar con sudo
+elif sudo test -f "/var/log/apache2/dobacksoft_access.log" 2>/dev/null; then
+    LOG_FILES="/var/log/apache2/dobacksoft_access.log /var/log/apache2/dobacksoft_error.log"
+    echo "Usando logs específicos de DobackSoft (con sudo)..."
+elif sudo test -f "/var/log/apache2/access.log" 2>/dev/null; then
+    LOG_FILES="/var/log/apache2/access.log /var/log/apache2/error.log"
+    echo "Usando logs por defecto de Apache2 (con sudo)..."
+fi
+
+if [ -n "$LOG_FILES" ]; then
+    echo "Siguiendo logs en tiempo real..."
+    echo ""
+    # Mostrar últimas 20 líneas y luego seguir
+    for log_file in $LOG_FILES; do
+        if [ -f "$log_file" ]; then
+            echo "--- Últimas 10 líneas de $(basename $log_file) ---"
+            tail -n 10 "$log_file" 2>/dev/null || sudo tail -n 10 "$log_file" 2>/dev/null
+            echo ""
+        fi
+    done
+    echo "--- SIGUIENDO LOGS EN TIEMPO REAL ---"
+    echo ""
+    # Seguir logs en tiempo real
+    if [ -f "/var/log/apache2/dobacksoft_access.log" ] || sudo test -f "/var/log/apache2/dobacksoft_access.log" 2>/dev/null; then
+        sudo tail -f /var/log/apache2/dobacksoft_access.log /var/log/apache2/dobacksoft_error.log 2>/dev/null || \
+        tail -f /var/log/apache2/dobacksoft_access.log /var/log/apache2/dobacksoft_error.log 2>/dev/null
+    else
+        sudo tail -f /var/log/apache2/access.log /var/log/apache2/error.log 2>/dev/null || \
+        tail -f /var/log/apache2/access.log /var/log/apache2/error.log 2>/dev/null
+    fi
 else
-    echo "No se pudieron leer los logs de Apache2"
-    echo "Ejecuta manualmente: tail -f /var/log/apache2/*.log"
+    echo "❌ No se pudieron leer los logs de Apache2"
+    echo ""
+    echo "Verificando permisos..."
+    ls -la /var/log/apache2/*.log 2>/dev/null | head -5 || echo "   No se pueden listar los logs"
+    echo ""
+    echo "Intenta ejecutar manualmente:"
+    echo "   sudo tail -f /var/log/apache2/*.log"
+    echo ""
     read -p "Presiona Enter para cerrar..."
 fi
 FRONTEND_EOF
