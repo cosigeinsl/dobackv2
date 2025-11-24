@@ -39,10 +39,29 @@ app.use(passport.initialize());
         console.error('[SERVER] ❌ ERROR CAPTURADO EN IIFE:', error);
         console.error('[SERVER] Mensaje:', error?.message);
         console.error('[SERVER] Stack:', error?.stack);
-        logger.error('❌ Error inicializando servicios de geocercas:', error?.message || error);
+        console.error('[SERVER] Tipo:', typeof error);
+        console.error('[SERVER] String:', String(error));
+        console.error('[SERVER] JSON:', JSON.stringify(error, Object.getOwnPropertyNames(error)));
+        
+        // Logging detallado con logger
+        logger.error('❌ Error inicializando servicios de geocercas');
+        logger.error(`   Tipo: ${typeof error}`);
+        logger.error(`   Mensaje: ${error?.message || '(sin mensaje)'}`);
+        logger.error(`   Nombre: ${error?.name || '(sin nombre)'}`);
+        logger.error(`   String: ${String(error)}`);
         if (error?.stack) {
-            logger.error('Stack trace:', error.stack);
+            const stackLines = error.stack.split('\n');
+            stackLines.slice(0, 20).forEach((line: string) => {
+                logger.error(`   ${line}`);
+            });
+        } else {
+            logger.error('   (sin stack trace)');
         }
+        if (error?.code) logger.error(`   Código: ${error.code}`);
+        if (error?.errno) logger.error(`   Errno: ${error.errno}`);
+        if (error?.syscall) logger.error(`   Syscall: ${error.syscall}`);
+        if (error?.path) logger.error(`   Path: ${error.path}`);
+        
         logger.warn('⚠️ Continuando sin servicios de geocercas para permitir inicio del servidor');
     }
 })().catch((error: any) => {
