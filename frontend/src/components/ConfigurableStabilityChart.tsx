@@ -12,7 +12,6 @@ import {
     Typography,
     useTheme
 } from '@mui/material';
-import { logger } from '../utils/logger';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     CartesianGrid,
