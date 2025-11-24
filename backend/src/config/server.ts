@@ -11,6 +11,10 @@ import { configurePassport } from './passport';
 
 const app = express();
 
+// ✅ FIX: Configurar trust proxy para Apache2 reverse proxy
+// Esto permite que express-rate-limit funcione correctamente con X-Forwarded-For
+app.set('trust proxy', true);
+
 // 🆕 CONFIGURAR PASSPORT ANTES DE IMPORTAR RUTAS
 configurePassport();
 app.use(passport.initialize());
