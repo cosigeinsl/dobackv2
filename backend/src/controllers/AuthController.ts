@@ -211,15 +211,39 @@ export class AuthController {
     public updatePassword = async (req: Request, res: Response) => {
         try {
             const { currentPassword, newPassword } = req.body;
+
+            if (!currentPassword || !newPassword) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'La contraseña actual y la nueva contraseña son obligatorias'
+                });
+            }
+
+            if (newPassword.length < 6) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'La nueva contraseña debe tener al menos 6 caracteres'
+                });
+            }
+
             await this.authService.updatePassword(req.user!.id, currentPassword, newPassword);
 
             res.json({
                 success: true,
-                message: 'Password updated successfully'
+                message: 'Contraseña actualizada correctamente'
             });
-        } catch (error) {
+        } catch (error: any) {
             logger.error('Error updating password', { error });
-            throw error;
+            if (error instanceof AppError) {
+                return res.status(error.statusCode).json({
+                    success: false,
+                    message: error.message
+                });
+            }
+            return res.status(500).json({
+                success: false,
+                message: error?.message || 'Error al actualizar la contraseña'
+            });
         }
     };
 
