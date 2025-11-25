@@ -58,4 +58,8 @@ export class NotificationService {
             throw error;
         }
     }
+
+    async sendPasswordChangeNotification(email: string): Promise<void> {
+        logger.info('Notificando cambio de contraseña', { email });
+    }
 }
