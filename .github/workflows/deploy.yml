@@ -307,9 +307,11 @@ jobs:
           cd ${{ secrets.APP_DIR }}/backend &&
           echo '📦 Instalando dependencias...' &&
           npm ci &&
-          echo '✅ Dependencias instaladas'
+          echo '🔧 Generando cliente Prisma...' &&
+          npx prisma generate &&
+          echo '✅ Dependencias instaladas y Prisma generado'
         " || {
-          echo "❌ Error al instalar dependencias"
+          echo "❌ Error al instalar dependencias o generar Prisma"
           exit 1
         }
         
