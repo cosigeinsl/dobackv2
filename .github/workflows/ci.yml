@@ -128,6 +128,9 @@ jobs:
     - name: 🔍 Validar Prisma Schema
       working-directory: ./backend
       run: npx prisma validate
+      env:
+        # DATABASE_URL dummy para validación (no se usa realmente)
+        DATABASE_URL: postgresql://user:password@localhost:5432/dummy
       
     - name: 📋 Generar cliente Prisma
       working-directory: ./backend
