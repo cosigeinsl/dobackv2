@@ -1,0 +1,25 @@
+# DOBACK v2.0 - Sistema de Análisis de Estabilidad Vehicular
+# Requisitos de dependencias
+
+# Framework web
+streamlit==1.37.1
+
+# Procesamiento de datos
+pandas>=2.0.0
+numpy>=1.24.0
+
+# Visualización
+plotly>=5.22.0
+
+# Exportación de imágenes (requerido para gráficas en informe)
+kaleido>=0.2.1
+
+# Generación de documentos Word
+python-docx>=1.1.0
+
+# Procesamiento de señales (opcional pero recomendado)
+scipy>=1.11.0
+
+# Opcional: Matplotlib (backup para exportación)
+matplotlib>=3.8.0
+
