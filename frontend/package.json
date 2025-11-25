@@ -44,6 +44,7 @@
     "chartjs-plugin-zoom": "^2.0.1",
     "clsx": "^2.1.1",
     "date-fns": "^3.6.0",
+    "formik": "^2.4.9",
     "html2canvas": "^1.4.1",
     "i18next": "^25.2.1",
     "i18next-browser-languagedetector": "^8.2.0",
