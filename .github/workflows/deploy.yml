@@ -87,11 +87,31 @@ jobs:
         echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/production"
         echo ""
         
+        # Debug: Verificar si el secret existe (sin mostrar su contenido)
         if [ -z "${{ secrets.SSH_PRIVATE_KEY }}" ]; then
           echo "❌ ERROR: SSH_PRIVATE_KEY no está configurado en environment 'production'"
-          echo "📖 Debe ser la clave privada SSH completa (incluye -----BEGIN y -----END)"
-          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/production"
+          echo ""
+          echo "🔍 Diagnóstico:"
+          echo "   - El secret está vacío o no existe en el environment 'production'"
+          echo "   - Verifica que esté en Environment Secrets, NO en Repository Secrets"
+          echo ""
+          echo "📖 Pasos para corregir:"
+          echo "   1. Ve a: https://github.com/hermoso92/dobackv2/settings/environments/production"
+          echo "   2. Si no existe el environment 'production', créalo primero"
+          echo "   3. Agrega el secret SSH_PRIVATE_KEY en la sección 'Environment secrets'"
+          echo "   4. Pega la clave privada completa (con -----BEGIN y -----END)"
+          echo ""
+          echo "⚠️  NOTA: Si el secret está en Repository Secrets, muévelo a Environment Secrets"
           exit 1
+        else
+          echo "✅ SSH_PRIVATE_KEY encontrado (longitud: ${#SSH_PRIVATE_KEY} caracteres)"
+          # Verificar que empiece con BEGIN
+          if echo "${{ secrets.SSH_PRIVATE_KEY }}" | grep -q "BEGIN OPENSSH PRIVATE KEY"; then
+            echo "✅ Formato correcto: Contiene 'BEGIN OPENSSH PRIVATE KEY'"
+          else
+            echo "⚠️  ADVERTENCIA: El secret no parece tener el formato correcto"
+            echo "   Debe empezar con: -----BEGIN OPENSSH PRIVATE KEY-----"
+          fi
         fi
         
         if [ -z "${{ secrets.SSH_HOST }}" ]; then
