@@ -339,60 +339,54 @@ jobs:
           SSH_PORT="22"
         fi
         
-        # Verificar si deploy.sh existe
-        DEPLOY_EXISTS=$(ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "test -f ${{ secrets.APP_DIR }}/deploy.sh && echo 'yes' || echo 'no'")
+        # Siempre crear/actualizar deploy.sh para asegurar que use APP_DIR correcto
+        echo "📝 Creando/actualizando deploy.sh en el servidor (sobrescribiendo si existe)..."
         
-        if [ "$DEPLOY_EXISTS" = "no" ]; then
-          echo "⚠️ deploy.sh no existe, creando uno básico..."
-          
-          # Crear deploy.sh usando múltiples echo para evitar problemas con YAML
-          {
-            echo '#!/bin/bash'
-            echo 'set -e'
-            echo ''
-            echo 'APP_DIR="${APP_DIR:-'"'"'${{ secrets.APP_DIR }}'"'"'}"'
-            echo 'echo "🚀 Iniciando deploy de DobackSoft..."'
-            echo 'echo "   Directorio: $APP_DIR"'
-            echo ''
-            echo '# Verificar directorios'
-            echo 'if [ ! -d "$APP_DIR/backend" ]; then'
-            echo '  echo "❌ Directorio $APP_DIR/backend no existe"'
-            echo '  exit 1'
-            echo 'fi'
-            echo ''
-            echo 'if [ ! -d "$APP_DIR/frontend/dist" ]; then'
-            echo '  echo "⚠️ Directorio $APP_DIR/frontend/dist no existe (continuando...)"'
-            echo 'fi'
-            echo ''
-            echo '# Instalar dependencias backend si es necesario'
-            echo 'if [ ! -d "$APP_DIR/backend/node_modules" ]; then'
-            echo '  echo "📦 Instalando dependencias del backend..."'
-            echo '  cd "$APP_DIR/backend"'
-            echo '  npm ci --production || npm install --production'
-            echo 'fi'
-            echo ''
-            echo '# Reiniciar PM2'
-            echo 'echo "🔄 Reiniciando backend con PM2..."'
-            echo 'cd "$APP_DIR/backend"'
-            echo 'pm2 restart dobacksoft-backend --update-env 2>/dev/null || pm2 start ts-node --name dobacksoft-backend -- --transpile-only src/index.ts'
-            echo 'pm2 save'
-            echo ''
-            echo 'echo "✅ Deploy completado"'
-          } > deploy.sh
-          
-          # Copiar al servidor
-          scp -P $SSH_PORT -o StrictHostKeyChecking=no deploy.sh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/deploy.sh
-          
-          # Dar permisos de ejecución
-          ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "chmod +x ${{ secrets.APP_DIR }}/deploy.sh"
-          
-          # Limpiar archivo local
-          rm -f deploy.sh
-          
-          echo "✅ deploy.sh creado en el servidor"
-        else
-          echo "✅ deploy.sh ya existe en el servidor"
-        fi
+        # Crear deploy.sh usando múltiples echo para evitar problemas con YAML
+        {
+          echo '#!/bin/bash'
+          echo 'set -e'
+          echo ''
+          echo 'APP_DIR="${APP_DIR:-'"'"'${{ secrets.APP_DIR }}'"'"'}"'
+          echo 'echo "🚀 Iniciando deploy de DobackSoft..."'
+          echo 'echo "   Directorio: $APP_DIR"'
+          echo ''
+          echo '# Verificar directorios'
+          echo 'if [ ! -d "$APP_DIR/backend" ]; then'
+          echo '  echo "❌ Directorio $APP_DIR/backend no existe"'
+          echo '  exit 1'
+          echo 'fi'
+          echo ''
+          echo 'if [ ! -d "$APP_DIR/frontend/dist" ]; then'
+          echo '  echo "⚠️ Directorio $APP_DIR/frontend/dist no existe (continuando...)"'
+          echo 'fi'
+          echo ''
+          echo '# Instalar dependencias backend si es necesario'
+          echo 'if [ ! -d "$APP_DIR/backend/node_modules" ]; then'
+          echo '  echo "📦 Instalando dependencias del backend..."'
+          echo '  cd "$APP_DIR/backend"'
+          echo '  npm ci --production || npm install --production'
+          echo 'fi'
+          echo ''
+          echo '# Reiniciar PM2'
+          echo 'echo "🔄 Reiniciando backend con PM2..."'
+          echo 'cd "$APP_DIR/backend"'
+          echo 'pm2 restart dobacksoft-backend --update-env 2>/dev/null || pm2 start ts-node --name dobacksoft-backend -- --transpile-only src/index.ts'
+          echo 'pm2 save'
+          echo ''
+          echo 'echo "✅ Deploy completado"'
+        } > deploy.sh
+        
+        # Copiar al servidor (sobrescribir siempre)
+        scp -P $SSH_PORT -o StrictHostKeyChecking=no deploy.sh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/deploy.sh
+        
+        # Dar permisos de ejecución
+        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "chmod +x ${{ secrets.APP_DIR }}/deploy.sh"
+        
+        # Limpiar archivo local
+        rm -f deploy.sh
+        
+        echo "✅ deploy.sh creado/actualizado en el servidor"
         
     - name: 🚀 Ejecutar deploy en servidor
       run: |
