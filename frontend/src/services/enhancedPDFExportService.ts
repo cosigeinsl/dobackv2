@@ -442,7 +442,7 @@ class EnhancedPDFExportService {
             let filterY = yPosition + 14;
 
             if (exportData.filters.vehicle) {
-                pdf.text(`- Vehiculo: ${exportData.filters.vehicle}`, 20, filterY);
+                pdf.text(`- Vehículo: ${exportData.filters.vehicle}`, 20, filterY);
                 filterY += 5;
             }
 
@@ -1546,9 +1546,6 @@ class EnhancedPDFExportService {
 
             pdf.setFontSize(20);
             pdf.text(vehicleData.vehicleName, pageWidth / 2, yPosition + 25, { align: 'center' });
-
-            pdf.setFontSize(12);
-            pdf.text(`ID: ${vehicleData.vehicleId}`, pageWidth / 2, yPosition + 32, { align: 'center' });
 
             yPosition += 50;
 

@@ -10,7 +10,7 @@ import {
     PowerIcon,
     TruckIcon
 } from '@heroicons/react/24/outline';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getOrganizationId } from '../../config/organization';
 import { useAuth } from '../../hooks/useAuth';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
@@ -147,6 +147,29 @@ function generateKPIAnalysisComment(
     return sections.join('');
 }
 
+const formatSelectedVehicleLabel = (selectedIds: string[] | undefined, vehiclesList: any[] | undefined) => {
+    if (!selectedIds || selectedIds.length === 0) {
+        return 'Todos los vehículos';
+    }
+
+    const labels = selectedIds
+        .map(id => {
+            const vehicle = vehiclesList?.find(v => v.id === id);
+            if (!vehicle) {
+                return id;
+            }
+            const name = vehicle.name || vehicle.vehicleName || vehicle.identifier;
+            const plate = vehicle.licensePlate || vehicle.plate;
+            if (name && plate) {
+                return `${name} (${plate})`;
+            }
+            return name || plate || id;
+        })
+        .filter(Boolean);
+
+    return labels.length > 0 ? labels.join(', ') : 'Vehículos seleccionados';
+};
+
 // Componente principal del dashboard TV Wall
 export const NewExecutiveKPIDashboard: React.FC = () => {
     const { user } = useAuth();
@@ -184,7 +207,11 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
     const exportRouteFunction = useRouteExportFunction();
 
     // Hook de filtros globales
-    const { filters, updateTrigger, updateFilters } = useGlobalFilters();
+    const { filters, updateTrigger, updateFilters, vehicles } = useGlobalFilters();
+    const vehicleFilterLabel = useMemo(
+        () => formatSelectedVehicleLabel(filters.vehicles, vehicles),
+        [filters.vehicles, vehicles]
+    );
 
     // Hook de KPIs reales
     const {
@@ -710,9 +737,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                             }
                         ],
                         filters: {
-                            vehicle: filters.vehicles && filters.vehicles.length > 0
-                                ? `${filters.vehicles.length} vehículo(s)`
-                                : 'Todos los vehículos',
+                            vehicle: vehicleFilterLabel,
                             dateRange: filters.dateRange?.start && filters.dateRange?.end ? {
                                 start: new Date(filters.dateRange.start).toLocaleDateString('es-ES'),
                                 end: new Date(filters.dateRange.end).toLocaleDateString('es-ES')
@@ -822,9 +847,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                             }
                         ],
                         filters: {
-                            vehicle: filters.vehicles && filters.vehicles.length > 0
-                                ? `${filters.vehicles.length} vehículo(s)`
-                                : 'Todos los vehículos',
+                            vehicle: vehicleFilterLabel,
                             dateRange: filters.dateRange?.start && filters.dateRange?.end ? {
                                 start: new Date(filters.dateRange.start).toLocaleDateString('es-ES'),
                                 end: new Date(filters.dateRange.end).toLocaleDateString('es-ES')
@@ -907,9 +930,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                             }
                         ],
                         filters: {
-                            vehicle: filters.vehicles && filters.vehicles.length > 0
-                                ? `${filters.vehicles.length} vehículo(s)`
-                                : 'Todos los vehículos',
+                            vehicle: vehicleFilterLabel,
                             dateRange: filters.dateRange?.start && filters.dateRange?.end ? {
                                 start: new Date(filters.dateRange.start).toLocaleDateString('es-ES'),
                                 end: new Date(filters.dateRange.end).toLocaleDateString('es-ES')

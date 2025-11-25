@@ -83,6 +83,9 @@ const formatDateTime = (value: Date | string): string => {
     });
 };
 
+const waitForChartRendering = (delayMs: number = 400) =>
+    new Promise(resolve => setTimeout(resolve, delayMs));
+
 const buildKPIsExportData = async (
     activity: ActivityMetrics | undefined,
     avgSpeed: number,
@@ -278,6 +281,7 @@ const buildKPIsExportData = async (
     // Capturar gráficas si se solicitan
     const charts: any[] = [];
     if (exportOptions?.includeCharts && captureElementEnhanced) {
+        await waitForChartRendering();
         try {
             // Capturar gráfica de pastel de claves operacionales
             const pieChartImage = await captureElementEnhanced('kpis-pie-chart-canvas', 2);
@@ -301,16 +305,6 @@ const buildKPIsExportData = async (
                         });
                     }
 
-                    // Capturar gráfica de barras temporal de distribución por día
-                    const temporalBarChartImage = await captureElementEnhanced('kpis-temporal-bar-chart-canvas', 2);
-                    if (temporalBarChartImage) {
-                        charts.push({
-                            type: 'bar',
-                            title: 'Evolución Temporal de Estados',
-                            subtitle: 'Distribución temporal de claves operacionales por día',
-                            image: temporalBarChartImage
-                        });
-                    }
         } catch (error) {
             logger.warn('Error capturando gráficas para PDF de KPIs', { error });
         }
@@ -539,6 +533,8 @@ export const KPIsTab: React.FC = () => {
     // Datos para gráfica de barras temporal (distribución por día)
     const hasTimeDistribution = timeDistribution && Array.isArray(timeDistribution) && timeDistribution.length > 0;
     
+    const formatHours = (value: number | undefined | null) => Number(((value ?? 0)).toFixed(2));
+
     const temporalBarData = useMemo(() => {
         if (!hasTimeDistribution) {
             return {
@@ -559,27 +555,27 @@ export const KPIsTab: React.FC = () => {
             datasets: [
                 {
                     label: 'Parque',
-                    data: timeDistribution.map(d => d.parque || 0),
+                    data: timeDistribution.map(d => formatHours(d.parque)),
                     backgroundColor: `${theme.palette.info.main}CC`,
                 },
                 {
                     label: 'Taller',
-                    data: timeDistribution.map(d => d.taller || 0),
+                    data: timeDistribution.map(d => formatHours(d.taller)),
                     backgroundColor: `${theme.palette.warning.main}CC`,
                 },
                 {
                     label: 'Emergencia',
-                    data: timeDistribution.map(d => d.emergencia || 0),
+                    data: timeDistribution.map(d => formatHours(d.emergencia)),
                     backgroundColor: `${theme.palette.error.main}CC`,
                 },
                 {
                     label: 'Incendio',
-                    data: timeDistribution.map(d => d.incendio || 0),
+                    data: timeDistribution.map(d => formatHours(d.incendio)),
                     backgroundColor: `${theme.palette.warning.dark}CC`,
                 },
                 {
                     label: 'Fuera Parque sin Rotativo',
-                    data: timeDistribution.map(d => d.regreso || 0),
+                    data: timeDistribution.map(d => formatHours(d.regreso)),
                     backgroundColor: `${theme.palette.success.main}CC`,
                 },
             ]

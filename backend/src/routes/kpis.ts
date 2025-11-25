@@ -952,7 +952,7 @@ router.get('/summary',
                         // ✅ FIX: Validar que rotativoSeconds no exceda tiempoFueraParque
                         // Si excede, usar el tiempo de los segmentos como máximo
                         const tiempoFueraParqueCalculado = durations[2] + durations[3] + durations[5];
-                        if (rotativoSeconds > tiempoFueraParqueCalculado) {
+                        if (rotativoSeconds > tiempoFueraParqueCalculado && tiempoFueraParqueCalculado > 0) {
                             logger.warn('⚠️ rotativoSeconds excede tiempoFueraParque, usando tiempo de segmentos como límite', {
                                 rotativoSeconds,
                                 tiempoFueraParqueCalculado,
@@ -961,6 +961,7 @@ router.get('/summary',
                                 diferencia: rotativoSeconds - tiempoFueraParqueCalculado
                             });
                             // Limitar a tiempoFueraParque como máximo
+                            rotativoSeconds = Math.min(rotativoSeconds, tiempoFueraParqueCalculado);
                             rotativoSeconds = Math.min(rotativoSeconds, tiempoFueraParqueCalculado);
                         }
 
@@ -1229,38 +1230,24 @@ router.get('/summary',
 
                     // ✅ CORRECCIÓN CRÍTICA: Porcentaje rotativo sobre tiempo fuera de parque (claves 2 + 3 + 5)
                     // No sobre tiempo total, porque el rotativo solo se usa fuera de parque
-                    const tiempoFueraParque = durations[2] + durations[3] + durations[5];
-                    
-                    // ✅ FIX: Validar que rotativoSeconds no exceda tiempoFueraParque (imposible físicamente)
-                    // Si excede, clamp a 100% y loggear el error para diagnóstico
-                    let rotativoPercentage = 0;
+                    const tiempoConRotativoSeg = durations[2] + durations[3];
+                    const tiempoFueraParque = tiempoConRotativoSeg + durations[5];
+
+                    // ✅ Porcentaje oficial basado en claves (2+3) / (2+3+5)
+                    const porcentajeSeg = tiempoFueraParque > 0
+                        ? Math.min(100, Math.max(0, (tiempoConRotativoSeg / tiempoFueraParque) * 100))
+                        : 0;
+
+                    let rotativoPercentage = porcentajeSeg;
                     if (tiempoFueraParque > 0) {
-                        const rawPercentage = (rotativoSeconds / tiempoFueraParque) * 100;
-                        
-                        // Validar razonabilidad: el rotativo no puede estar encendido más tiempo del que el vehículo está fuera de parque
-                        if (rawPercentage > 100) {
-                            logger.error('⚠️ Porcentaje rotativo > 100% detectado (error en cálculo)', {
+                        const sensorPercentage = (rotativoSeconds / tiempoFueraParque) * 100;
+                        if (Math.abs(sensorPercentage - porcentajeSeg) > 5) {
+                            logger.warn('⚠️ Discrepancia entre porcentaje de rotativo por muestras y por claves', {
+                                sensorPercentage,
+                                porcentajeSeg,
                                 rotativoSeconds,
-                                tiempoFueraParque,
-                                porcentajeRaw: rawPercentage,
-                                muestrasONFueraParque: rotativoSeconds / 15, // Aproximado
-                                durations: {
-                                    clave2: durations[2],
-                                    clave3: durations[3],
-                                    clave5: durations[5]
-                                }
+                                tiempoFueraParque
                             });
-                            // Clamp a 100% como máximo razonable
-                            rotativoPercentage = 100;
-                        } else if (rawPercentage < 0) {
-                            logger.warn('⚠️ Porcentaje rotativo < 0% detectado', {
-                                rotativoSeconds,
-                                tiempoFueraParque,
-                                porcentajeRaw: rawPercentage
-                            });
-                            rotativoPercentage = 0;
-                        } else {
-                            rotativoPercentage = rawPercentage;
                         }
                     }
 

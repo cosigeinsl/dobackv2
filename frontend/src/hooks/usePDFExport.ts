@@ -1,15 +1,42 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { enhancedPDFExportService, EnhancedTabExportData } from '../services/enhancedPDFExportService';
 import { pdfExportService, TabExportData } from '../services/pdfExportService';
 import { logger } from '../utils/logger';
 import { useAuth } from './useAuth';
 import { useGlobalFilters } from './useGlobalFilters';
 
+const formatVehicleFilterLabel = (selectedIds?: string[], vehiclesList?: any[]) => {
+    if (!selectedIds || selectedIds.length === 0) {
+        return undefined;
+    }
+
+    const labels = selectedIds
+        .map(id => {
+            const vehicle = vehiclesList?.find(v => v.id === id);
+            if (!vehicle) {
+                return id;
+            }
+            const name = vehicle.name || vehicle.vehicleName || vehicle.identifier;
+            const plate = vehicle.licensePlate || vehicle.plate;
+            if (name && plate) {
+                return `${name} (${plate})`;
+            }
+            return name || plate || id;
+        })
+        .filter(Boolean);
+
+    return labels.length > 0 ? labels.join(', ') : undefined;
+};
+
 export const usePDFExport = () => {
     const [isExporting, setIsExporting] = useState(false);
     const [exportError, setExportError] = useState<string | null>(null);
-    const { filters } = useGlobalFilters();
+    const { filters, vehicles } = useGlobalFilters();
     const { user } = useAuth();
+    const vehicleFilterLabel = useMemo(
+        () => formatVehicleFilterLabel(filters.vehicles, vehicles),
+        [filters.vehicles, vehicles]
+    );
 
     /**
      * Exporta una pestaña específica a PDF
@@ -22,7 +49,7 @@ export const usePDFExport = () => {
             // Agregar filtros globales al exportData
             exportData.filters = {
                 ...exportData.filters,
-                vehicle: filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles.join(', ') : undefined,
+                vehicle: vehicleFilterLabel,
                 dateRange: filters.dateRange?.start && filters.dateRange?.end ? {
                     start: new Date(filters.dateRange.start).toLocaleDateString('es-ES'),
                     end: new Date(filters.dateRange.end).toLocaleDateString('es-ES')
@@ -55,7 +82,7 @@ export const usePDFExport = () => {
                 ...tab,
                 filters: {
                     ...tab.filters,
-                    vehicle: filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles.join(', ') : undefined,
+                    vehicle: vehicleFilterLabel,
                     dateRange: filters.dateRange?.start && filters.dateRange?.end ? {
                         start: new Date(filters.dateRange.start).toLocaleDateString('es-ES'),
                         end: new Date(filters.dateRange.end).toLocaleDateString('es-ES')
@@ -137,7 +164,7 @@ export const usePDFExport = () => {
             // Agregar filtros globales y usuario al exportData
             exportData.filters = {
                 ...exportData.filters,
-                vehicle: filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles.join(', ') : undefined,
+                vehicle: vehicleFilterLabel,
                 dateRange: filters.dateRange?.start && filters.dateRange?.end ? {
                     start: new Date(filters.dateRange.start).toLocaleDateString('es-ES'),
                     end: new Date(filters.dateRange.end).toLocaleDateString('es-ES')
