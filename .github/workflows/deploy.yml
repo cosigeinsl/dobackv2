@@ -332,15 +332,25 @@ jobs:
           ls -la ${{ secrets.APP_DIR }}/deploy.sh 2>/dev/null && echo '   ✅ deploy.sh existe' || echo '   ⚠️ deploy.sh no existe'
         "
         
-        # Verificar que deploy.sh existe, si no, crear uno básico
-        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} '
-          if [ ! -f '"${{ secrets.APP_DIR }}/deploy.sh"' ]; then
-            echo "⚠️ deploy.sh no existe, creando uno básico..."
-            cat > '"${{ secrets.APP_DIR }}/deploy.sh"' << "SCRIPTEOF"
+    - name: 📝 Crear deploy.sh si no existe
+      run: |
+        SSH_PORT="${{ secrets.SSH_PORT }}"
+        if [ -z "$SSH_PORT" ]; then
+          SSH_PORT="22"
+        fi
+        
+        # Verificar si deploy.sh existe
+        DEPLOY_EXISTS=$(ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "test -f ${{ secrets.APP_DIR }}/deploy.sh && echo 'yes' || echo 'no'")
+        
+        if [ "$DEPLOY_EXISTS" = "no" ]; then
+          echo "⚠️ deploy.sh no existe, creando uno básico..."
+          
+          # Crear deploy.sh localmente
+          cat > deploy.sh << 'EOF'
 #!/bin/bash
 set -e
 
-APP_DIR="${APP_DIR:-'"${{ secrets.APP_DIR }}"'}"
+APP_DIR="${APP_DIR:-/root/dobacksoft}"
 echo "🚀 Iniciando deploy de DobackSoft..."
 echo "   Directorio: $APP_DIR"
 
@@ -368,11 +378,24 @@ pm2 restart dobacksoft-backend --update-env 2>/dev/null || pm2 start ts-node --n
 pm2 save
 
 echo "✅ Deploy completado"
-SCRIPTEOF
-            chmod +x '"${{ secrets.APP_DIR }}/deploy.sh"'
-            echo "✅ deploy.sh creado"
-          fi
-        '
+EOF
+          
+          # Reemplazar APP_DIR en el script
+          sed -i "s|/root/dobacksoft|${{ secrets.APP_DIR }}|g" deploy.sh
+          
+          # Copiar al servidor
+          scp -P $SSH_PORT -o StrictHostKeyChecking=no deploy.sh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/deploy.sh
+          
+          # Dar permisos de ejecución
+          ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "chmod +x ${{ secrets.APP_DIR }}/deploy.sh"
+          
+          # Limpiar archivo local
+          rm -f deploy.sh
+          
+          echo "✅ deploy.sh creado en el servidor"
+        else
+          echo "✅ deploy.sh ya existe en el servidor"
+        fi
         
         # Ejecutar deploy con APP_DIR como variable de entorno
         ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
