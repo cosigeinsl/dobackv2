@@ -80,6 +80,42 @@ jobs:
       with:
         name: production-build
         
+    - name: 🔐 Validar Secrets Requeridos
+      run: |
+        echo "🔍 Validando secrets requeridos..."
+        
+        if [ -z "${{ secrets.SSH_PRIVATE_KEY }}" ]; then
+          echo "❌ ERROR: SSH_PRIVATE_KEY no está configurado"
+          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/secrets/actions"
+          exit 1
+        fi
+        
+        if [ -z "${{ secrets.SSH_HOST }}" ]; then
+          echo "❌ ERROR: SSH_HOST no está configurado"
+          echo "📖 Valor esperado: srv844849.hstgr.cloud"
+          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/secrets/actions"
+          exit 1
+        fi
+        
+        if [ -z "${{ secrets.SSH_USER }}" ]; then
+          echo "❌ ERROR: SSH_USER no está configurado"
+          echo "📖 Valor esperado: root"
+          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/secrets/actions"
+          exit 1
+        fi
+        
+        if [ -z "${{ secrets.APP_DIR }}" ]; then
+          echo "❌ ERROR: APP_DIR no está configurado"
+          echo "📖 Valor esperado: /root/dobacksoft"
+          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/secrets/actions"
+          exit 1
+        fi
+        
+        echo "✅ Todos los secrets requeridos están configurados"
+        echo "🔍 SSH_HOST: ${{ secrets.SSH_HOST }}"
+        echo "🔍 SSH_USER: ${{ secrets.SSH_USER }}"
+        echo "🔍 APP_DIR: ${{ secrets.APP_DIR }}"
+    
     - name: 🔐 Configurar SSH
       run: |
         mkdir -p ~/.ssh
@@ -93,11 +129,6 @@ jobs:
         echo "🔍 Primeras líneas de la clave (sin mostrar contenido completo):"
         head -1 ~/.ssh/id_ed25519
         tail -1 ~/.ssh/id_ed25519
-        
-        # Verificar que SSH_HOST está configurado
-        echo "🔍 SSH_HOST: ${{ secrets.SSH_HOST }}"
-        echo "🔍 SSH_USER: ${{ secrets.SSH_USER }}"
-        echo "🔍 APP_DIR: ${{ secrets.APP_DIR }}"
         
         # Probar conexión SSH
         echo "🔍 Probando conexión SSH..."
