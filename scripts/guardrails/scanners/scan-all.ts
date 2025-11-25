@@ -130,7 +130,7 @@ function generateSummary(results: ScanResult[]) {
   return allPassed;
 }
 
-async function main() {
+async function runScanMain() {
   const startTime = Date.now();
   
   const results = await runAllScans();
@@ -141,14 +141,14 @@ async function main() {
   
   // Exit code basado en violaciones críticas
   const hasCriticalViolations = results.some(
-    r => r.severity === 'critical' && !r.passed
+    (r: ScanResult) => r.severity === 'critical' && !r.passed
   );
   
   process.exit(hasCriticalViolations ? 1 : 0);
 }
 
 if (require.main === module) {
-  main().catch(console.error);
+  runScanMain().catch(console.error);
 }
 
 module.exports = { runAllScans, generateSummary };
