@@ -323,14 +323,75 @@ jobs:
           SSH_PORT="22"
         fi
         
-        # Verificar que deploy.sh existe
-        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "ls -la ${{ secrets.APP_DIR }}/deploy.sh || echo '⚠️ deploy.sh no existe'"
+        # Verificar que los directorios existen
+        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
+          echo '🔍 Verificando directorios...'
+          echo '   APP_DIR: ${{ secrets.APP_DIR }}'
+          ls -la ${{ secrets.APP_DIR }}/backend 2>/dev/null && echo '   ✅ Backend existe' || echo '   ❌ Backend no existe'
+          ls -la ${{ secrets.APP_DIR }}/frontend/dist 2>/dev/null && echo '   ✅ Frontend existe' || echo '   ❌ Frontend no existe'
+          ls -la ${{ secrets.APP_DIR }}/deploy.sh 2>/dev/null && echo '   ✅ deploy.sh existe' || echo '   ⚠️ deploy.sh no existe'
+        "
         
-        # Ejecutar deploy
-        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "cd ${{ secrets.APP_DIR }} && chmod +x deploy.sh && ./deploy.sh" || {
+        # Verificar que deploy.sh existe, si no, crear uno básico
+        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
+          if [ ! -f ${{ secrets.APP_DIR }}/deploy.sh ]; then
+            echo '⚠️ deploy.sh no existe, creando uno básico...'
+            cat > ${{ secrets.APP_DIR }}/deploy.sh << 'DEPLOYEOF'
+        #!/bin/bash
+        set -e
+        
+        APP_DIR=\"\${APP_DIR:-${{ secrets.APP_DIR }}}\"
+        echo \"🚀 Iniciando deploy de DobackSoft...\"
+        echo \"   Directorio: \$APP_DIR\"
+        
+        # Verificar directorios
+        if [ ! -d \"\$APP_DIR/backend\" ]; then
+          echo \"❌ Directorio \$APP_DIR/backend no existe\"
+          exit 1
+        fi
+        
+        if [ ! -d \"\$APP_DIR/frontend/dist\" ]; then
+          echo \"❌ Directorio \$APP_DIR/frontend/dist no existe\"
+          exit 1
+        fi
+        
+        # Instalar dependencias backend si es necesario
+        if [ ! -d \"\$APP_DIR/backend/node_modules\" ]; then
+          echo \"📦 Instalando dependencias del backend...\"
+          cd \"\$APP_DIR/backend\"
+          npm ci --production
+        fi
+        
+        # Reiniciar PM2
+        echo \"🔄 Reiniciando backend con PM2...\"
+        pm2 restart dobacksoft-backend --update-env || pm2 start ts-node --name dobacksoft-backend -- --transpile-only \"\$APP_DIR/backend/src/index.ts\"
+        pm2 save
+        
+        echo \"✅ Deploy completado\"
+        DEPLOYEOF
+            chmod +x ${{ secrets.APP_DIR }}/deploy.sh
+            echo '✅ deploy.sh creado'
+          fi
+        "
+        
+        # Ejecutar deploy con APP_DIR como variable de entorno
+        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
+          export APP_DIR='${{ secrets.APP_DIR }}' &&
+          cd ${{ secrets.APP_DIR }} &&
+          chmod +x deploy.sh &&
+          ./deploy.sh
+        " || {
           echo "❌ Error al ejecutar deploy.sh"
-          echo "Verificando logs del servidor..."
-          ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "cd ${{ secrets.APP_DIR }} && tail -50 logs/*.log 2>/dev/null || echo 'No hay logs disponibles'"
+          echo "Verificando estado del servidor..."
+          ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
+            echo '📁 Estructura de directorios:'
+            ls -la ${{ secrets.APP_DIR }}/ 2>/dev/null || echo '   APP_DIR no existe'
+            ls -la ${{ secrets.APP_DIR }}/backend 2>/dev/null || echo '   backend no existe'
+            ls -la ${{ secrets.APP_DIR }}/frontend 2>/dev/null || echo '   frontend no existe'
+            echo ''
+            echo '📋 PM2 status:'
+            pm2 list 2>/dev/null || echo '   PM2 no está instalado'
+          "
           exit 1
         }
         
