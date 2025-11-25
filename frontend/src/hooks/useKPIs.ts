@@ -7,13 +7,14 @@ import { logger } from '../utils/logger';
 import { useGlobalFilters } from './useGlobalFilters';
 
 export const useKPIs = () => {
-    const { filters, filterVersion, updateTrigger, vehicles } = useGlobalFilters();
+    const { filters, filterVersion, updateTrigger, vehicles, selectedFireStation } = useGlobalFilters();
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [kpis, setKpis] = useState<CompleteSummary | null>(null);
 
     // Crear clave de dependencia basada en el contenido de filters
+    // ✅ CORREGIDO: Incluir selectedFireStation para que se recarguen los KPIs cuando cambie el parque
     const filtersKey = useMemo(() => {
         return JSON.stringify({
             version: filterVersion,
@@ -21,7 +22,9 @@ export const useKPIs = () => {
             end: filters.dateRange?.end || '',
             vehicles: filters.vehicles ? [...filters.vehicles].sort() : [],
             rotativo: filters.rotativo || 'all',
-            severity: filters.severity ? [...filters.severity].sort() : []
+            severity: filters.severity ? [...filters.severity].sort() : [],
+            selectedFireStation: selectedFireStation || '',
+            vehiclesFromPark: selectedFireStation && vehicles ? vehicles.map((v: any) => v.id).sort() : []
         });
     }, [
         filterVersion,
@@ -29,42 +32,57 @@ export const useKPIs = () => {
         filters.dateRange?.end,
         filters.vehicles,
         filters.rotativo,
-        filters.severity
+        filters.severity,
+        selectedFireStation,
+        vehicles
     ]);
 
     // Resolver identificadores visibles a GUIDs reales de vehículo
+    // ✅ CORREGIDO: Si hay un parque seleccionado pero no vehículos explícitos, usar los vehículos del parque
     const resolvedVehicleIds = useMemo(() => {
-        if (!filters.vehicles || filters.vehicles.length === 0) {
-            return [];
+        // Si hay vehículos explícitos seleccionados, usarlos
+        if (filters.vehicles && filters.vehicles.length > 0) {
+            const vehicleEntries = vehicles || [];
+
+            return filters.vehicles
+                .map((selectedId) => {
+                    // Si ya es un GUID (UUID v4), usarlo directamente
+                    if (/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(selectedId)) {
+                        return selectedId;
+                    }
+
+                    const match = vehicleEntries.find((vehicle: any) => {
+                        return (
+                            vehicle.id === selectedId ||
+                            vehicle.identifier === selectedId ||
+                            vehicle.dobackId === selectedId ||
+                            vehicle.name === selectedId
+                        );
+                    });
+
+                    if (!match) {
+                        logger.warn('⚠️ Vehículo filtrado no encontrado en lista cargada', { selectedId });
+                        return null;
+                    }
+
+                    return match.id;
+                })
+                .filter((id): id is string => Boolean(id));
         }
 
-        const vehicleEntries = vehicles || [];
+        // ✅ Si no hay vehículos explícitos pero sí hay un parque seleccionado, usar los vehículos filtrados del parque
+        if (selectedFireStation && vehicles && vehicles.length > 0) {
+            const vehicleIds = vehicles.map((v: any) => v.id).filter((id): id is string => Boolean(id));
+            logger.info('🏢 Usando vehículos del parque seleccionado:', { 
+                selectedFireStation, 
+                vehicleCount: vehicleIds.length 
+            });
+            return vehicleIds;
+        }
 
-        return filters.vehicles
-            .map((selectedId) => {
-                // Si ya es un GUID (UUID v4), usarlo directamente
-                if (/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(selectedId)) {
-                    return selectedId;
-                }
-
-                const match = vehicleEntries.find((vehicle: any) => {
-                    return (
-                        vehicle.id === selectedId ||
-                        vehicle.identifier === selectedId ||
-                        vehicle.dobackId === selectedId ||
-                        vehicle.name === selectedId
-                    );
-                });
-
-                if (!match) {
-                    logger.warn('⚠️ Vehículo filtrado no encontrado en lista cargada', { selectedId });
-                    return null;
-                }
-
-                return match.id;
-            })
-            .filter((id): id is string => Boolean(id));
-    }, [filters.vehicles, vehicles]);
+        // Si no hay filtros, retornar array vacío (mostrar todos)
+        return [];
+    }, [filters.vehicles, vehicles, selectedFireStation]);
 
     /**
      * Carga todos los KPIs basándose en los filtros globales

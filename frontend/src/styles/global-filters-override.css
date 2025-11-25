@@ -9,20 +9,20 @@
     margin-bottom: 0 !important;
     padding-bottom: 0 !important;
     margin-top: 0 !important;
-    background-color: #dbeafe !important;
+    background-color: #ffffff !important;
     overflow: visible !important;
 }
 
 .global-filters-bar .MuiOutlinedInput-root {
     height: 32px !important;
-    background-color: #dbeafe !important;
+    background-color: #ffffff !important;
 }
 
 .global-filters-bar .MuiOutlinedInput-input {
     padding: 4px 8px !important;
     height: 32px !important;
     line-height: 1 !important;
-    background-color: #dbeafe !important;
+    background-color: #ffffff !important;
     color: #000000 !important;
     font-weight: 700 !important;
 }
@@ -30,7 +30,7 @@
 .global-filters-bar .MuiInputLabel-root {
     transform: translate(14px, 10px) scale(0.75) !important;
     top: -1px !important;
-    background-color: #dbeafe !important;
+    background-color: #ffffff !important;
     padding: 0 4px !important;
     color: #1e3a8a !important;
     font-weight: 600 !important;
@@ -39,7 +39,7 @@
 .global-filters-bar .MuiInputLabel-root.MuiInputLabel-shrink {
     transform: translate(14px, -9px) scale(0.75) !important;
     top: 0px !important;
-    background-color: #dbeafe !important;
+    background-color: #ffffff !important;
 }
 
 /* FORZAR COLOR DEL TEXTO EN SELECT - MÁXIMA PRIORIDAD */
@@ -63,7 +63,7 @@
     padding-right: 32px !important;
     display: flex !important;
     align-items: center !important;
-    background-color: #dbeafe !important;
+    background-color: #ffffff !important;
     opacity: 1 !important;
     visibility: visible !important;
     min-height: 24px !important;
@@ -116,7 +116,7 @@
     margin-bottom: 0 !important;
     padding-bottom: 0 !important;
     height: 32px !important;
-    background-color: #dbeafe !important;
+    background-color: #ffffff !important;
     border-color: rgba(30, 58, 138, 0.3) !important;
     border-width: 1px !important;
     border-style: solid !important;
@@ -153,7 +153,7 @@
     margin-bottom: 0 !important;
     padding-bottom: 0 !important;
     height: 32px !important;
-    background-color: #dbeafe !important;
+    background-color: #ffffff !important;
     border-color: rgba(30, 58, 138, 0.3) !important;
     border-width: 1px !important;
     border-style: solid !important;
@@ -164,7 +164,7 @@
 .global-filters-bar .MuiInputBase-input {
     color: #000000 !important;
     font-weight: 700 !important;
-    background-color: #dbeafe !important;
+    background-color: #ffffff !important;
     opacity: 1 !important;
     visibility: visible !important;
     -webkit-text-fill-color: #000000 !important;
@@ -177,11 +177,11 @@
 }
 
 .global-filters-bar .MuiFormControl-root {
-    background-color: #dbeafe !important;
+    background-color: #ffffff !important;
 }
 
 .global-filters-bar .MuiInputBase-root {
-    background-color: #dbeafe !important;
+    background-color: #ffffff !important;
 }
 
 /* Selectores específicos para el texto del Select */

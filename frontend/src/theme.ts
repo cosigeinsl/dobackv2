@@ -1,5 +1,4 @@
 import { createTheme } from '@mui/material/styles';
-import { t } from "./i18n";
 
 const theme = createTheme({
     palette: {
@@ -35,8 +34,8 @@ const theme = createTheme({
             dark: '#388e3c',
         },
         background: {
-            default: '#dbeafe',
-            paper: '#dbeafe',
+            default: '#ffffff',
+            paper: '#ffffff',
         },
     },
     components: {

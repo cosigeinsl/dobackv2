@@ -705,7 +705,8 @@ router.get('/summary',
                 }
             };
 
-            let timeOutside = 0;
+        let timeOutside = 0;
+        let movementSeconds = 0;
 
             // Asegurar que el cálculo de estabilidad se ejecute siempre
             if (sessionIds.length > 0) {
@@ -834,6 +835,7 @@ router.get('/summary',
                     }
 
                     timeOutside = durations[2] + durations[3] + durations[5];
+                    movementSeconds = durations[2] + durations[5];
 
                     // ✅ MEJORA: Contar salidas de emergencia por transición (clave ≠2 → 2)
                     // En lugar de solo contar segmentos con clave 2
@@ -1074,6 +1076,7 @@ router.get('/summary',
                     logger.info('✅ Tiempo de operación (fuera de parque) usado para KPIs', {
                         drivingSeconds,
                         timeOutside,
+                        movementSeconds,
                         durations: {
                             clave2: durations[2],
                             clave3: durations[3],
@@ -1220,12 +1223,12 @@ router.get('/summary',
                         }
                     }
 
-                    // ✅ CORRECCIÓN CRÍTICA: Velocidad promedio sobre tiempo fuera de parque
-                    // NO sobre tiempo de movimiento (que subestima el tiempo real)
-                    // La velocidad promedio debe ser: distancia / tiempo fuera de parque
-                    // Esto da una velocidad más realista (incluye paradas, esperas, etc.)
-                    const averageSpeed = drivingSeconds > 0 && kmTotal > 0
-                        ? kmTotal / (drivingSeconds / 3600)
+                    // ✅ ACTUALIZACIÓN: Velocidad promedio solo sobre tiempo de movimiento real
+                    // Usamos movimientoSeconds (Claves 2 + 5) o, en su defecto, drivingSeconds
+                    // para evitar incluir Clave 3 (parado) en el denominador.
+                    const speedSeconds = movementSeconds > 0 ? movementSeconds : drivingSeconds;
+                    const averageSpeed = speedSeconds > 0 && kmTotal > 0
+                        ? kmTotal / (speedSeconds / 3600)
                         : 0;
 
                     // ✅ CORRECCIÓN CRÍTICA: Porcentaje rotativo sobre tiempo fuera de parque (claves 2 + 3 + 5)
@@ -1265,6 +1268,7 @@ router.get('/summary',
                     logger.info('✅ Actividad calculada', {
                         km_total: summary.activity.km_total,
                         driving_seconds: drivingSeconds,
+                        movement_seconds: movementSeconds,
                         rotativo_seconds: rotativoSeconds,
                         average_speed: summary.activity.average_speed,
                         emergency_departures: emergencyDepartures

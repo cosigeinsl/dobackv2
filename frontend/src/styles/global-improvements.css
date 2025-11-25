@@ -16,7 +16,7 @@
     --color-light: #ecf0f1;
     --color-dark: #2c3e50;
     --color-gray: #95a5a6;
-    --color-background: #dbeafe;
+    --color-background: #ffffff;
 }
 
 /* ------------ Global Transformations ------------ */
@@ -305,7 +305,7 @@ div[class*=MuiGrid-root][class*="MuiGrid-grid-md-8"] {
     border-radius: 3px !important;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05) !important;
     border: 1px solid rgba(52, 73, 94, 0.1) !important;
-    background: linear-gradient(to bottom, #dbeafe, #dbeafe) !important;
+    background: linear-gradient(to bottom, #ffffff, #ffffff) !important;
 }
 
 .MuiCardHeader-root {

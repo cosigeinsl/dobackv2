@@ -392,6 +392,8 @@ export class DashboardService {
                 select: {
                     id: true,
                     name: true,
+                    model: true,
+                    brand: true,
                     parkId: true,
                     identifier: true,
                     licensePlate: true,
@@ -408,6 +410,8 @@ export class DashboardService {
             return vehicles.map((vehicle) => ({
                 id: vehicle.id,
                 name: vehicle.name,
+                model: vehicle.model,
+                brand: vehicle.brand,
                 parkId: vehicle.parkId,
                 dobackId: vehicle.identifier,
                 licensePlate: vehicle.licensePlate,

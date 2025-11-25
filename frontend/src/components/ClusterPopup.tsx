@@ -130,7 +130,7 @@ const ClusterPopup: React.FC<ClusterPopupProps> = ({ cluster, onShowDetails }) =
                     <div style={{ maxHeight: '80px', overflowY: 'auto' }}>
                         {[...new Set(cluster.events.map((e: any) => e.vehicleName || e.vehicleId))].map((vehicleName: any, idx: number) => (
                             <div key={idx} style={{
-                                background: '#dbeafe',
+                                background: '#ffffff',
                                 borderRadius: '4px',
                                 padding: '4px 8px',
                                 marginBottom: '4px',

@@ -29,6 +29,8 @@ export async function getVehicles(req: Request, res: Response) {
             select: {
                 id: true,
                 name: true,
+                model: true,
+                brand: true,
                 identifier: true, // Correcto: identifier existe en el schema
                 licensePlate: true,
                 parkId: true,

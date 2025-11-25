@@ -28,6 +28,7 @@ import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData, PDFSection }
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import { normalizeKPI } from '../../utils/normalizeKPIs';
+import SelectedFiltersBar from '../filters/SelectedFiltersBar';
 import { KPICard } from '../Dashboard/ExecutiveDashboard/components/KPICard';
 import OperationalKeysTab from '../operations/OperationalKeysTab';
 
@@ -182,7 +183,17 @@ const EstadosYTiemposTab: React.FC = () => {
     if (!data) {
         return (
             <Box p={3}>
-                <Typography>No hay datos disponibles</Typography>
+                <SelectedFiltersBar className="mb-4" />
+                <div className="border border-blue-200 rounded-lg p-4" style={{ backgroundColor: '#ffffff' }}>
+                    <div className="flex items-center gap-2 text-blue-700">
+                        <svg className="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <Typography variant="body2">
+                            No hay datos disponibles
+                        </Typography>
+                    </div>
+                </div>
             </Box>
         );
     }
@@ -544,6 +555,7 @@ const EstadosYTiemposTab: React.FC = () => {
             height: '100%', 
             overflow: 'auto' 
         }} id="estados-tiempos-tab-content">
+            <SelectedFiltersBar className="mb-4" />
             {/* Botón Exportar PDF - Ahora usa la función registrada en el contexto */}
             <div className="mb-4 flex justify-end">
                 <button

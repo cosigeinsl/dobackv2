@@ -13,8 +13,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import LocationDisplay from '../LocationDisplay';
-import { MapUpdater } from '../maps/MapUpdater';
 import { MapControls } from '../maps/MapControls';
+import { MapUpdater } from '../maps/MapUpdater';
 
 interface EventsSummaryTabProps {
     sessionId: string | null;
@@ -101,7 +101,7 @@ const EventsSummaryTab: React.FC<EventsSummaryTabProps> = ({ sessionId }) => {
     const mapMarkers = useMemo(() => {
         return clusters.flatMap((cluster, clusterIndex) => {
             const clusterEvents = Array.isArray(cluster.events) ? cluster.events : [];
-            
+
             return clusterEvents
                 .filter((event: any) => event.lat && event.lng)
                 .map((event: any, eventIndex: number) => (
@@ -226,9 +226,9 @@ const EventsSummaryTab: React.FC<EventsSummaryTabProps> = ({ sessionId }) => {
     }
 
     return (
-        <div style={{ padding: '24px 0', backgroundColor: '#dbeafe' }}>
+        <div style={{ padding: '24px 0', backgroundColor: '#ffffff' }}>
             {/* Filtros */}
-            <div className="rounded-xl shadow-sm border border-blue-300 p-2" style={{ margin: '4px 24px 0 24px', backgroundColor: '#dbeafe' }}>
+            <div className="rounded-xl shadow-sm border border-blue-300 p-2" style={{ margin: '4px 24px 0 24px', backgroundColor: '#ffffff' }}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                     <div>
                         <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -287,7 +287,7 @@ const EventsSummaryTab: React.FC<EventsSummaryTabProps> = ({ sessionId }) => {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" style={{ margin: '0 24px' }}>
                 {/* Mapa */}
                 <div className="lg:col-span-2">
-                    <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#dbeafe' }}>
+                    <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#ffffff' }}>
                         <div className="flex items-center gap-2 mb-3" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px' }}>
                             <MapIcon className="h-5 w-5 text-white" />
                             <h3 className="text-base font-semibold text-white">
@@ -350,12 +350,12 @@ const EventsSummaryTab: React.FC<EventsSummaryTabProps> = ({ sessionId }) => {
 
                 {/* Ranking de Clusters */}
                 <div className="lg:col-span-1">
-                    <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#dbeafe' }}>
+                    <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#ffffff' }}>
                         <h3 className="text-sm font-semibold text-white mb-2" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px', marginBottom: '12px' }}>
                             🏆 Clusters de Eventos
                         </h3>
 
-                        <div className="space-y-3" style={{ backgroundColor: '#dbeafe' }}>
+                        <div className="space-y-3" style={{ backgroundColor: '#ffffff' }}>
                             {clusters.length === 0 ? (
                                 <div className="text-center py-8 text-slate-500">
                                     <p>No hay clusters para mostrar</p>
@@ -365,7 +365,7 @@ const EventsSummaryTab: React.FC<EventsSummaryTabProps> = ({ sessionId }) => {
                                     <div
                                         key={cluster.id || idx}
                                         className="border border-slate-200 rounded-lg p-4 cursor-pointer hover:shadow-md transition-all"
-                                        style={{ backgroundColor: '#dbeafe' }}
+                                        style={{ backgroundColor: '#ffffff' }}
                                         onClick={() => {
                                             setMapCenter([cluster.lat, cluster.lng]);
                                             setMapZoom(15);

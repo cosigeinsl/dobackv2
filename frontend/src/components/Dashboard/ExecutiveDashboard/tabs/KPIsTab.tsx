@@ -5,7 +5,7 @@ import {
     KeyIcon,
     TruckIcon
 } from '@heroicons/react/24/outline';
-import { Alert, Box, Button, Card, CardContent, Grid, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardContent, Chip, Grid, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bar, Pie } from 'react-chartjs-2';
@@ -21,13 +21,34 @@ import { ActivityMetrics, EventDetail, StatesSummary } from '../../../../service
 import { NormalizedStabilityMetrics, normalizeStabilityMetrics } from '../../../../utils/normalizeKPIs';
 import { KPICard } from '../components/KPICard';
 import { logger } from '../../../../utils/logger';
+import SelectedFiltersBar from '../../../../components/filters/SelectedFiltersBar';
 
-const OPERATIONAL_KEY_DETAILS: Record<number, { label: string; description: string }> = {
-    0: { label: 'Clave 0 · Taller', description: 'Vehículo fuera de servicio por mantenimiento o reparación programada.' },
-    1: { label: 'Clave 1 · Parque', description: 'Unidad disponible dentro del parque/estación esperando intervención.' },
-    2: { label: 'Clave 2 · Emergencia en movimiento', description: 'Salida urgente con rotativo activo y prioridad de paso.' },
-    3: { label: 'Clave 3 · Emergencia detenida', description: 'Intervención en el punto del incidente con recursos desplegados.' },
-    5: { label: 'Clave 5 · Fuera de parque sin rotativo', description: 'Desplazamientos operativos/logísticos sin prioridad.' }
+const OPERATIONAL_KEY_DETAILS: Record<number, { label: string; description: string; formula: string }> = {
+    0: { 
+        label: 'Clave 0 · Taller', 
+        description: 'Vehículo detectado dentro de la geocerca Taller. Estado de mantenimiento/preparación.',
+        formula: 'geocerca_taller = verdadero'
+    },
+    1: { 
+        label: 'Clave 1 · Parque', 
+        description: 'Unidad detectada dentro de la geocerca del parque (velocidad irrelevante).',
+        formula: 'geocerca_parque = verdadero'
+    },
+    2: { 
+        label: 'Clave 2 · Emergencia en movimiento', 
+        description: 'Salida urgente fuera del parque con señalización prioritaria activa.',
+        formula: 'velocidad_kmh > 0 Y rotativo_encendido = verdadero'
+    },
+    3: { 
+        label: 'Clave 3 · Emergencia detenida', 
+        description: 'Intervención fija fuera de cualquier geocerca. Consideramos detenido si velocidad_kmh < 5 durante ≥60 s aunque el GPS genere micro-variaciones.',
+        formula: '0 ≤ velocidad_kmh < 5 (promedio 60s) Y rotativo_encendido = verdadero Y geocerca = falso'
+    },
+    5: { 
+        label: 'Clave 5 · Fuera de parque sin rotativo', 
+        description: 'Servicios o traslados fuera de parque sin prioridad.',
+        formula: 'rotativo_encendido = falso Y geocerca = falso'
+    }
 };
 
 const getOperationalKeyDetail = (key: number) => {
@@ -745,7 +766,7 @@ export const KPIsTab: React.FC = () => {
                 padding: 0,
                 margin: 0,
                 width: '100%',
-                backgroundColor: '#dbeafe',
+                backgroundColor: '#ffffff',
                 overflow: 'auto',
                 scrollbarWidth: 'none', // Firefox
                 msOverflowStyle: 'none' // IE/Edge
@@ -778,7 +799,7 @@ export const KPIsTab: React.FC = () => {
                     severity="error" 
                     sx={{ 
                         mb: 3,
-                        backgroundColor: '#dbeafe',
+                        backgroundColor: '#ffffff',
                         '& .MuiAlert-message': {
                             width: '100%'
                         }
@@ -805,12 +826,15 @@ export const KPIsTab: React.FC = () => {
                 </Alert>
             )}
 
+            {/* Barra de vehículos y filtros seleccionados */}
+            <SelectedFiltersBar className="mb-4" />
+
             {/* ✅ Mensaje compacto exactamente como en Puntos Negros */}
             {!loading && !error && kpis && (
                 ((!activity || (activity.km_total === 0 && activity.driving_hours === 0)) && 
                  (!states || states.states.length === 0) && 
                  (!stability || stability.total_incidents === 0)) ? (
-                    <div className="border border-blue-200 rounded-lg p-4" style={{ backgroundColor: '#dbeafe' }}>
+                    <div className="border border-blue-200 rounded-lg p-4" style={{ backgroundColor: '#ffffff' }}>
                         <div className="flex items-center gap-2 text-blue-700">
                             <svg className="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -852,19 +876,62 @@ export const KPIsTab: React.FC = () => {
                     <div 
                         className="grid grid-cols-1 gap-3 flex-1 overflow-hidden p-4"
                     >
-                        <KPICard
-                            title="Horas de Conducción"
-                            value={activity?.driving_hours_formatted || '00:00:00'}
-                            icon={<ClockIcon className="h-5 w-5" />}
-                            colorClass="text-sky-600"
-                            subtitle="Tiempo total de conducción"
-                        />
+                        {(() => {
+                            const clave2Interval = stateIntervals.find(s => s.key === 2);
+                            const clave5Interval = stateIntervals.find(s => s.key === 5);
+                            const segundosPorClaves = (clave2Interval?.duration_seconds || 0) + (clave5Interval?.duration_seconds || 0);
+                            const horasPorClaves = segundosPorClaves / 3600;
+                            // TODO: Cuando el backend proporcione un campo específico para "horas por velocidad > 5", usar ese valor
+                            // Por ahora, usamos el mismo valor que "Por claves" ya que velocidad > 5 debería coincidir con Clave 2 + Clave 5
+                            const horasPorVelocidad = horasPorClaves;
+                            const diferencia = Math.abs(horasPorClaves - horasPorVelocidad);
+                            const diferenciaPorcentual = horasPorClaves > 0 ? (diferencia / horasPorClaves) * 100 : 0;
+
+                            let statusColor = 'bg-emerald-100 text-emerald-800';
+                            let statusText = 'Coherente';
+                            if (diferenciaPorcentual > 10) {
+                                statusColor = 'bg-rose-100 text-rose-800';
+                                statusText = 'Inconsistente';
+                            } else if (diferenciaPorcentual > 5) {
+                                statusColor = 'bg-amber-100 text-amber-800';
+                                statusText = 'Revisar';
+                            }
+
+                            const formatHours = (hours: number) => {
+                                const h = Math.floor(hours);
+                                const m = Math.floor((hours - h) * 60);
+                                return `${h}h ${m}m`;
+                            };
+
+                            // Formatear duración en formato 0d:02h:39m (igual que backend)
+                            const formatDuration = (seconds: number): string => {
+                                if (seconds < 0) seconds = 0;
+                                const totalMinutes = Math.floor(seconds / 60);
+                                const days = Math.floor(totalMinutes / (24 * 60));
+                                const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
+                                const minutes = totalMinutes % 60;
+                                return `${days}d:${hours.toString().padStart(2, '0')}h:${minutes.toString().padStart(2, '0')}m`;
+                            };
+
+                            const shouldExplain = statusText !== 'Coherente';
+
+                            return (
+                                <KPICard
+                                    title="Horas de Conducción"
+                                    value={formatDuration(segundosPorClaves)}
+                                    icon={<ClockIcon className="h-5 w-5" />}
+                                    colorClass="text-sky-600"
+                                    subtitle="Tiempo total de conducción"
+                                    subtitleInline={false}
+                                />
+                            );
+                        })()}
                         {(() => {
                             const distanceData = getTotalDistance();
                             return (
                                 <>
                                     {distanceData.warning && (
-                                        <Alert severity="warning" sx={{ mb: 1, backgroundColor: '#dbeafe' }}>
+                                        <Alert severity="warning" sx={{ mb: 1, backgroundColor: '#ffffff' }}>
                                             <Typography variant="caption">{distanceData.warning}</Typography>
                                         </Alert>
                                     )}
@@ -874,6 +941,7 @@ export const KPIsTab: React.FC = () => {
                                         icon={<TruckIcon className="h-5 w-5" />}
                                         colorClass="text-sky-600"
                                         subtitle="Distancia total recorrida"
+                                        subtitleInline={false}
                                     />
                                 </>
                             );
@@ -883,7 +951,7 @@ export const KPIsTab: React.FC = () => {
                             return (
                                 <>
                                     {speedData.warning && (
-                                        <Alert severity="warning" sx={{ mb: 1, backgroundColor: '#dbeafe' }}>
+                                        <Alert severity="warning" sx={{ mb: 1, backgroundColor: '#ffffff' }}>
                                             <Typography variant="caption">{speedData.warning}</Typography>
                                         </Alert>
                                     )}
@@ -893,6 +961,7 @@ export const KPIsTab: React.FC = () => {
                                         icon={<ChartBarIcon className="h-5 w-5" />}
                                         colorClass="text-sky-600"
                                         subtitle="Velocidad media de la flota"
+                                        subtitleInline={false}
                                     />
                                 </>
                             );
@@ -929,6 +998,7 @@ export const KPIsTab: React.FC = () => {
                             icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                             colorClass="text-sky-600"
                             subtitle="Taller"
+                            subtitleInline={false}
                         />
                         <KPICard
                             title="Clave 1"
@@ -936,6 +1006,7 @@ export const KPIsTab: React.FC = () => {
                             icon={<ClockIcon className="h-5 w-5" />}
                             colorClass="text-sky-600"
                             subtitle="Parque"
+                            subtitleInline={false}
                         />
                         <KPICard
                             title="Clave 2"
@@ -943,6 +1014,7 @@ export const KPIsTab: React.FC = () => {
                             icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                             colorClass="text-sky-600"
                             subtitle="Emergencia en movimiento"
+                            subtitleInline={false}
                         />
                         <KPICard
                             title="Clave 3"
@@ -950,6 +1022,7 @@ export const KPIsTab: React.FC = () => {
                             icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                             colorClass="text-sky-600"
                             subtitle="Emergencia parado"
+                            subtitleInline={false}
                         />
                         <KPICard
                             title="Clave 5"
@@ -957,13 +1030,14 @@ export const KPIsTab: React.FC = () => {
                             icon={<ClockIcon className="h-5 w-5" />}
                             colorClass="text-sky-600"
                             subtitle="Fuera de parque sin rotativo"
+                            subtitleInline={false}
                         />
                         {(() => {
                             const rotativoData = getRotativoPercentage();
                             return (
                                 <>
                                     {rotativoData.warning && (
-                                        <Alert severity="warning" sx={{ mb: 1, backgroundColor: '#dbeafe' }}>
+                                        <Alert severity="warning" sx={{ mb: 1, backgroundColor: '#ffffff' }}>
                                             <Typography variant="caption">{rotativoData.warning}</Typography>
                                         </Alert>
                                     )}
@@ -973,6 +1047,7 @@ export const KPIsTab: React.FC = () => {
                                         icon={<ClockIcon className="h-5 w-5" />}
                                         colorClass="text-sky-600"
                                         subtitle="Porcentaje del tiempo total"
+                                        subtitleInline={false}
                                     />
                                 </>
                             );
@@ -1009,6 +1084,7 @@ export const KPIsTab: React.FC = () => {
                             icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                             colorClass="text-sky-600"
                             subtitle="Alta severidad (clic para ver)"
+                            subtitleInline={false}
                             onClick={() => handleIncidentClick('critical')}
                         />
                         <KPICard
@@ -1017,6 +1093,7 @@ export const KPIsTab: React.FC = () => {
                             icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                             colorClass="text-sky-600"
                             subtitle="Severidad media (clic para ver)"
+                            subtitleInline={false}
                             onClick={() => handleIncidentClick('moderate')}
                         />
                         <KPICard
@@ -1025,6 +1102,7 @@ export const KPIsTab: React.FC = () => {
                             icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                             colorClass="text-sky-600"
                             subtitle="Baja severidad (clic para ver)"
+                            subtitleInline={false}
                             onClick={() => handleIncidentClick('light')}
                         />
                     </div>
@@ -1066,8 +1144,8 @@ export const KPIsTab: React.FC = () => {
             {/* Modal de eventos detallados */}
             {showEventsModal && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => setShowEventsModal(false)}>
-                    <div className="rounded-lg shadow-xl max-w-4xl w-full max-h-[80vh] overflow-hidden" style={{ backgroundColor: '#dbeafe' }} onClick={(e) => e.stopPropagation()}>
-                        <div className="p-4 border-b border-slate-200 flex justify-between items-center" style={{ backgroundColor: '#dbeafe' }}>
+                    <div className="rounded-lg shadow-xl max-w-4xl w-full max-h-[80vh] overflow-hidden" style={{ backgroundColor: '#ffffff' }} onClick={(e) => e.stopPropagation()}>
+                        <div className="p-4 border-b border-slate-200 flex justify-between items-center" style={{ backgroundColor: '#ffffff' }}>
                             <h3 className="text-lg font-semibold text-slate-800 flex items-center gap-2">
                                 <ExclamationTriangleIcon className="h-6 w-6" />
                                 Eventos {selectedSeverity === 'critical' ? 'Críticos' : selectedSeverity === 'moderate' ? 'Moderados' : 'Leves'}
@@ -1102,7 +1180,7 @@ export const KPIsTab: React.FC = () => {
                                             </th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-slate-200" style={{ backgroundColor: '#dbeafe' }}>
+                                    <tbody className="divide-y divide-slate-200" style={{ backgroundColor: '#ffffff' }}>
                                         {getSelectedEvents().map((evento, idx) => (
                                             <tr key={idx} className="hover:bg-slate-50">
                                                 <td className="px-4 py-3 whitespace-nowrap text-sm font-semibold text-slate-900">

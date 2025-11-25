@@ -972,20 +972,65 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                             Métricas Generales
                         </h3>
                         <div className="grid grid-cols-1 gap-2">
-                            <KPICard
-                                title="Horas de Conducción"
-                                value={activity?.driving_hours_formatted || '0m'}
-                                icon={<ClockIcon className="h-5 w-5" />}
-                                colorClass="text-blue-600"
-                                subtitle="Tiempo total de conducción"
-                                description="Suma del tiempo en movimiento (claves 2 y 5). Calculado desde segmentos GPS con velocidad > 1 km/h y distancia Haversine válida."
-                            />
+                            {(() => {
+                                const stateIntervals = states?.states ?? [];
+                                const clave2Interval = stateIntervals.find((s: any) => s.key === 2);
+                                const clave5Interval = stateIntervals.find((s: any) => s.key === 5);
+                                const segundosPorClaves = (clave2Interval?.duration_seconds || 0) + (clave5Interval?.duration_seconds || 0);
+                                const horasPorClaves = segundosPorClaves / 3600;
+                                // TODO: Cuando el backend proporcione un campo específico para "horas por velocidad > 5", usar ese valor
+                                // Por ahora, usamos el mismo valor que "Por claves" ya que velocidad > 5 debería coincidir con Clave 2 + Clave 5
+                                const horasPorVelocidad = horasPorClaves;
+                                const diferencia = Math.abs(horasPorClaves - horasPorVelocidad);
+                                const diferenciaPorcentual = horasPorClaves > 0 ? (diferencia / horasPorClaves) * 100 : 0;
+
+                                let statusColor = 'bg-emerald-100 text-emerald-800';
+                                let statusText = 'Coherente';
+                                if (diferenciaPorcentual > 10) {
+                                    statusColor = 'bg-rose-100 text-rose-800';
+                                    statusText = 'Inconsistente';
+                                } else if (diferenciaPorcentual > 5) {
+                                    statusColor = 'bg-amber-100 text-amber-800';
+                                    statusText = 'Revisar';
+                                }
+
+                                const formatHours = (hours: number) => {
+                                    const h = Math.floor(hours);
+                                    const m = Math.floor((hours - h) * 60);
+                                    return `${h}h ${m}m`;
+                                };
+
+                                // Formatear duración en formato 0d:02h:39m (igual que backend)
+                                const formatDuration = (seconds: number): string => {
+                                    if (seconds < 0) seconds = 0;
+                                    const totalMinutes = Math.floor(seconds / 60);
+                                    const days = Math.floor(totalMinutes / (24 * 60));
+                                    const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
+                                    const minutes = totalMinutes % 60;
+                                    return `${days}d:${hours.toString().padStart(2, '0')}h:${minutes.toString().padStart(2, '0')}m`;
+                                };
+
+                                const shouldExplain = statusText !== 'Coherente';
+
+                                return (
+                                    <KPICard
+                                        title="Horas de Conducción"
+                                        value={formatDuration(segundosPorClaves)}
+                                        icon={<ClockIcon className="h-5 w-5" />}
+                                        colorClass="text-blue-600"
+                                        subtitle="Tiempo total de conducción"
+                                        subtitleInline={false}
+                                        description="Suma del tiempo en movimiento (claves 2 y 5). Calculado desde segmentos GPS con velocidad > 1 km/h y distancia Haversine."
+                                    />
+                                );
+                            })()}
                             <KPICard
                                 title="Kilómetros Recorridos"
                                 value={`${activity?.km_total || 0} km`}
                                 icon={<TruckIcon className="h-5 w-5" />}
                                 colorClass="text-green-600"
                                 subtitle="Distancia total recorrida"
+                                subtitleInline={false}
                                 description="Distancia total calculada sumando distancias Haversine entre puntos GPS consecutivos. Filtra velocidades > 200 km/h y coordenadas fuera de España."
                             />
                             <KPICard
@@ -994,7 +1039,8 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                 icon={<ChartBarIcon className="h-5 w-5" />}
                                 colorClass="text-blue-600"
                                 subtitle="Velocidad media de la flota"
-                                description="Velocidad promedio calculada como: distancia total / horas de conducción. Incluye paradas y esperas en el cálculo."
+                                subtitleInline={false}
+                                description="Velocidad promedio calculada como distancia total / tiempo en movimiento (solo muestras con velocidad_kmh > 0 y telemetría válida)."
                             />
                             <KPICard
                                 title="% Tiempo rotativo encendido"
@@ -1002,6 +1048,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                 icon={<PowerIcon className="h-5 w-5" />}
                                 colorClass="text-orange-600"
                                 subtitle="Porcentaje del tiempo total"
+                                subtitleInline={false}
                                 description="Porcentaje de tiempo con rotativo encendido sobre tiempo fuera de parque. Fórmula: (Clave 2 + Clave 3) / (Clave 2 + Clave 3 + Clave 5) × 100. Clave 2 = Emergencia en movimiento, Clave 3 = Emergencia parado, Clave 5 = Fuera de parque sin rotativo."
                             />
                             <KPICard
@@ -1032,7 +1079,8 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                 icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                                 colorClass="text-red-600"
                                 subtitle="Taller"
-                                description="Tiempo en taller para mantenimiento preventivo o correctivo. Vehículo no disponible para servicio."
+                                subtitleInline={false}
+                                description="Tiempo detectado dentro de la geocerca Taller. Vehículo fuera de servicio por mantenimiento."
                             />
                             <KPICard
                                 title="Clave 1"
@@ -1040,7 +1088,8 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                 icon={<MapIcon className="h-5 w-5" />}
                                 colorClass="text-slate-600"
                                 subtitle="Parque"
-                                description="Tiempo en parque (base). Vehículo operativo y disponible para respuesta inmediata. Rotativo apagado."
+                                subtitleInline={false}
+                                description="Tiempo detectado dentro de la geocerca del parque (velocidad irrelevante)."
                             />
                             <KPICard
                                 title="Clave 2"
@@ -1048,6 +1097,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                 icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                                 colorClass="text-red-600"
                                 subtitle="Emergencia en movimiento"
+                                subtitleInline={false}
                                 description="Tiempo en emergencia con rotativo encendido y vehículo en movimiento. Salida prioritaria con señalización activa."
                             />
                             <KPICard
@@ -1056,7 +1106,8 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                 icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                                 colorClass="text-orange-600"
                                 subtitle="Emergencia parado"
-                                description="Tiempo en intervención con vehículo parado más de 1 minuto y rotativo encendido. En siniestro o emergencia."
+                                subtitleInline={false}
+                                description="Intervención fija. Consideramos detenido si la telemetría se mantiene <5 km/h durante ≥60s aunque existan micro-variaciones."
                             />
                             <KPICard
                                 title="Clave 5"
@@ -1064,7 +1115,8 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                 icon={<ClockIcon className="h-5 w-5" />}
                                 colorClass="text-orange-600"
                                 subtitle="Fuera de parque sin rotativo"
-                                description="Tiempo fuera del parque con rotativo apagado. Incluye servicios regulares, traslados y patrullas sin señalización de emergencia."
+                                subtitleInline={false}
+                                description="Servicios o traslados fuera de parque sin prioridad."
                             />
                             <KPICard
                                 title="Tiempo Fuera Parque"
@@ -1090,6 +1142,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                 icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                                 colorClass="text-slate-600"
                                 subtitle="Total eventos registrados"
+                                subtitleInline={false}
                                 description="Total de eventos de inestabilidad detectados. Incluye aceleraciones bruscas, frenazos, giros cerrados y pérdidas de estabilidad."
                             />
                             <KPICard
@@ -1098,6 +1151,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                 icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                                 colorClass="text-red-600"
                                 subtitle="Alta severidad (clic para ver)"
+                                subtitleInline={false}
                                 description="Eventos con índice de estabilidad (SI) entre 0% y 20%. Requieren atención inmediata: revisar condiciones del vehículo, formación del conductor y rutas utilizadas."
                             />
                             <KPICard
@@ -1106,6 +1160,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                 icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                                 colorClass="text-orange-600"
                                 subtitle="Severidad media (clic para ver)"
+                                subtitleInline={false}
                                 description="Eventos con índice de estabilidad (SI) entre 20% y 35%. Situaciones de riesgo medio que deben monitorearse para evitar escalada a gravedad."
                             />
                             <KPICard
@@ -1114,6 +1169,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                 icon={<ExclamationTriangleIcon className="h-5 w-5" />}
                                 colorClass="text-green-600"
                                 subtitle="Baja severidad (clic para ver)"
+                                subtitleInline={false}
                                 description="Eventos con índice de estabilidad (SI) entre 35% y 50%. Situaciones menores que forman parte de la conducción normal en emergencias."
                             />
                         </div>

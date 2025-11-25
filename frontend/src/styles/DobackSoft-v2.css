@@ -313,7 +313,7 @@ div[class*=MuiGrid-root][class*="MuiGrid-grid-md-8"] {
     border-radius: var(--border-radius-sm) !important;
     box-shadow: var(--shadow-sm) !important;
     border: 1px solid rgba(52, 73, 94, 0.1) !important;
-    background: linear-gradient(to bottom, #dbeafe, #dbeafe) !important;
+    background: linear-gradient(to bottom, #ffffff, #ffffff) !important;
     margin-bottom: var(--spacing-md) !important;
 }
 
