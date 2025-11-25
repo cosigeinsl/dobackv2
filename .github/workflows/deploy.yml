@@ -350,7 +350,7 @@ jobs:
             echo '#!/bin/bash'
             echo 'set -e'
             echo ''
-            echo 'APP_DIR="${APP_DIR:-'"${{ secrets.APP_DIR }}"'}"'
+            echo 'APP_DIR="${APP_DIR:-'"'"'${{ secrets.APP_DIR }}'"'"'}"'
             echo 'echo "🚀 Iniciando deploy de DobackSoft..."'
             echo 'echo "   Directorio: $APP_DIR"'
             echo ''
@@ -403,21 +403,39 @@ jobs:
         
         # Ejecutar deploy con APP_DIR como variable de entorno
         ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
+          set -e
           export APP_DIR='${{ secrets.APP_DIR }}'
           cd ${{ secrets.APP_DIR }}
+          
+          # Verificar que deploy.sh existe y tiene permisos
+          if [ ! -f deploy.sh ]; then
+            echo '❌ deploy.sh no existe'
+            exit 1
+          fi
+          
           chmod +x deploy.sh
-          bash deploy.sh
+          
+          # Ejecutar deploy.sh con salida detallada
+          echo '🚀 Ejecutando deploy.sh...'
+          bash -x deploy.sh
         " || {
           echo "❌ Error al ejecutar deploy.sh"
           echo "Verificando estado del servidor..."
           ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
             echo '📁 Estructura de directorios:'
-            ls -la ${{ secrets.APP_DIR }}/ 2>/dev/null || echo '   APP_DIR no existe'
-            ls -la ${{ secrets.APP_DIR }}/backend 2>/dev/null || echo '   backend no existe'
-            ls -la ${{ secrets.APP_DIR }}/frontend 2>/dev/null || echo '   frontend no existe'
+            ls -la ${{ secrets.APP_DIR }}/ 2>/dev/null | head -20 || echo '   APP_DIR no existe'
+            echo ''
+            echo '📁 Backend:'
+            ls -la ${{ secrets.APP_DIR }}/backend 2>/dev/null | head -10 || echo '   backend no existe'
+            echo ''
+            echo '📁 Frontend:'
+            ls -la ${{ secrets.APP_DIR }}/frontend/dist 2>/dev/null | head -10 || echo '   frontend/dist no existe'
             echo ''
             echo '📋 PM2 status:'
             pm2 list 2>/dev/null || echo '   PM2 no está instalado'
+            echo ''
+            echo '📋 Contenido de deploy.sh (primeras 20 líneas):'
+            head -20 ${{ secrets.APP_DIR }}/deploy.sh 2>/dev/null || echo '   deploy.sh no existe o no se puede leer'
           "
           exit 1
         }
