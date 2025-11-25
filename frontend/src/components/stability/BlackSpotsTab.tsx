@@ -391,7 +391,6 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     useEffect(() => {
         loadData(debouncedFilters);
         // ✅ P0 CRÍTICO: Reaccionar a cambios en filtros globales además de filtros locales
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [loadData, debouncedFilters, filterVersion, updateTrigger]);
 
     // Resetear cluster expandido cuando el zoom es muy bajo
