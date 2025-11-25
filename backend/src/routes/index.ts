@@ -1862,10 +1862,9 @@ router.use('/panel', panelRoutes);
 router.use('/reports', reportsRoutes);
 router.use('/simple-reports', simpleReportsRoutes);
 router.use('/uploads', uploadsRoutes);
-router.use('/ingestion', ingestionRoutes);
+router.use('/ingestion', ingestionRoutes); // Ruta de ingesta automática
 router.use('/upload', uploadRoutes);
 router.use('/upload-unified', uploadUnifiedRoutes); // NUEVO: Sistema unificado de subida
-router.use('/ingestion', ingestionRoutes); // Ruta de ingesta automática
 router.use('/ai', aiCacheMiddleware, aiRoutes);
 router.use('/admin', adminRoutes);
 router.use('/observability', observabilityRoutes);

@@ -7,15 +7,15 @@
  * @date 2025-01-15
  */
 
+import { ProcessingFileType } from '@prisma/client';
+import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import * as crypto from 'crypto';
 import { getIngestionDataFolder } from '../config/paths';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
-import { UnifiedFileProcessorV2 } from './upload/UnifiedFileProcessorV2';
 import { emailService } from './EmailService';
-import { ProcessingFileType, IngestionJobStatus } from '@prisma/client';
+import { UnifiedFileProcessorV2 } from './upload/UnifiedFileProcessorV2';
 
 interface ParsedFileName {
     type: ProcessingFileType;
@@ -50,7 +50,7 @@ export class IngestionService {
     constructor() {
         this.dataFolder = getIngestionDataFolder();
         this.processor = new UnifiedFileProcessorV2();
-        
+
         logger.info('IngestionService inicializado', {
             dataFolder: this.dataFolder
         });
@@ -86,23 +86,23 @@ export class IngestionService {
                         where: { id: org.id },
                         select: { name: true }
                     });
-                    
+
                     if (!orgData) {
                         logger.warn(`Organización ${org.id} no encontrada en BD`);
                         continue;
                     }
-                    
+
                     // Mapeo especial: "Bomberos Madrid" -> "CMadrid"
                     // Si el nombre es "Bomberos Madrid", buscar en "CMadrid"
                     let folderName = orgData.name;
                     if (orgData.name === 'Bomberos Madrid') {
                         folderName = 'CMadrid';
                     }
-                    
+
                     // Buscar carpeta con el nombre de la carpeta
                     // Estructura: datosDoback/{nombreCarpeta}/vehiculo/archivos
                     const orgFolder = path.join(targetFolder, folderName);
-                    
+
                     if (!fs.existsSync(orgFolder)) {
                         logger.debug(`Carpeta de organización no encontrada: ${orgFolder}`, {
                             organizationName: orgData.name,
@@ -167,20 +167,20 @@ export class IngestionService {
                         where: { id: org.id },
                         select: { name: true }
                     });
-                    
+
                     if (!orgData) {
                         logger.warn(`Organización ${org.id} no encontrada en BD`);
                         continue;
                     }
-                    
+
                     // Mapeo especial: "Bomberos Madrid" -> "CMadrid"
                     let folderName = orgData.name;
                     if (orgData.name === 'Bomberos Madrid') {
                         folderName = 'CMadrid';
                     }
-                    
+
                     const orgFolder = path.join(targetFolder, folderName);
-                    
+
                     if (!fs.existsSync(orgFolder)) {
                         logger.debug(`Carpeta de organización no encontrada: ${orgFolder}`, {
                             organizationName: orgData.name,
@@ -224,7 +224,7 @@ export class IngestionService {
 
         for (const vehicleDir of vehicleDirs) {
             const vehiclePath = path.join(orgFolder, vehicleDir.name);
-            
+
             // Buscar archivos .txt en la carpeta del vehículo
             const files = this.findFilesRecursive(vehiclePath, ['.txt']);
 
@@ -234,7 +234,7 @@ export class IngestionService {
 
                     // Calcular hash del archivo
                     const fileHash = await this.calculateFileHash(filePath);
-                    
+
                     // Verificar si ya existe un job para este archivo
                     const existing = await prisma.ingestionJob.findUnique({
                         where: {
@@ -329,14 +329,14 @@ export class IngestionService {
 
             // Agrupar jobs por vehículo y fecha
             const groupedJobs = new Map<string, typeof pendingJobs>();
-            
+
             for (const job of pendingJobs) {
                 const parsed = this.parseFileName(job.fileName);
                 if (!parsed) {
                     logger.warn(`No se pudo parsear nombre de archivo: ${job.fileName}`);
                     continue;
                 }
-                
+
                 const groupKey = `${job.organizationId}_${parsed.vehicleId}_${parsed.date}`;
                 if (!groupedJobs.has(groupKey)) {
                     groupedJobs.set(groupKey, []);
@@ -356,6 +356,37 @@ export class IngestionService {
                     if (!parsed) {
                         throw new Error('No se pudo parsear nombre de archivo del primer job');
                     }
+
+                    // ✅ VALIDAR QUE EL GRUPO ESTÉ COMPLETO (ESTABILIDAD + GPS + ROTATIVO)
+                    const fileTypes = new Set(jobs.map(job => {
+                        const parsed = this.parseFileName(job.fileName);
+                        return parsed?.type;
+                    }).filter(Boolean));
+
+                    const hasEstabilidad = fileTypes.has('ESTABILIDAD');
+                    const hasGPS = fileTypes.has('GPS');
+                    const hasRotativo = fileTypes.has('ROTATIVO');
+
+                    if (!hasEstabilidad || !hasGPS || !hasRotativo) {
+                        const missing = [];
+                        if (!hasEstabilidad) missing.push('ESTABILIDAD');
+                        if (!hasGPS) missing.push('GPS');
+                        if (!hasRotativo) missing.push('ROTATIVO');
+
+                        logger.info(`Grupo ${groupKey} incompleto. Faltan: ${missing.join(', ')}. Esperando más archivos...`, {
+                            groupKey,
+                            filesInGroup: jobs.map(j => j.fileName),
+                            missingTypes: missing
+                        });
+
+                        // NO procesar este grupo todavía, dejarlo como PENDING
+                        // Los archivos se procesarán cuando llegue el grupo completo
+                        continue;
+                    }
+
+                    logger.info(`Grupo ${groupKey} completo. Procesando ${jobs.length} archivos...`, {
+                        files: jobs.map(j => j.fileName)
+                    });
 
                     // Marcar todos los jobs del grupo como PROCESSING
                     await prisma.ingestionJob.updateMany({
