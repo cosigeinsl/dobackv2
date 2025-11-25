@@ -18,7 +18,15 @@ async function main() {
   switch (command) {
     case 'scan':
       console.log('📊 Running full scan...\n');
-      await runAllScans();
+      const { generateSummary } = require('./scanners/scan-all');
+      const scanResults = await runAllScans();
+      const passed = generateSummary(scanResults);
+      const hasCriticalViolations = scanResults.some(
+        (r: any) => r.severity === 'critical' && !r.passed
+      );
+      if (hasCriticalViolations) {
+        process.exit(1);
+      }
       break;
       
     case 'fix':
