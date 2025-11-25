@@ -38,8 +38,10 @@ El workflow "Deploy to Production" no encuentra los secrets porque:
   ```
 
 #### Secret 2: SSH_HOST
-- **Valor actual:** `srv844849.hstgr.cloud` ✅ (correcto)
-- **Valor correcto:** `srv844849.hstgr.cloud`
+- **Valor actual:** `srv844849.hstgr.cloud` ⚠️ (funciona, pero IP es más confiable)
+- **Valor recomendado:** `31.97.54.148` ✅ (IP directa, más confiable para SSH)
+- **Alternativa:** `srv844849.hstgr.cloud` (dominio, también funciona)
+- **Acción:** Usar `31.97.54.148` para mayor confiabilidad
 
 #### Secret 3: SSH_USER
 - **Valor actual:** `srv844849.hstgr.cloud` ❌ (incorrecto)
@@ -53,18 +55,21 @@ El workflow "Deploy to Production" no encuentra los secrets porque:
 
 #### Secret 5: BACKEND_URL
 - **Valor actual:** `srv844849.hstgr.cloud` ❌ (incorrecto)
-- **Valor correcto:** `https://srv844849.hstgr.cloud:9998`
-- **Acción:** Editar y cambiar a `https://srv844849.hstgr.cloud:9998`
+- **Valor recomendado:** `http://31.97.54.148:9998` ✅ (IP directa)
+- **Alternativa:** `https://srv844849.hstgr.cloud:9998` (dominio con HTTPS)
+- **Acción:** Usar `http://31.97.54.148:9998` (más confiable)
 
 #### Secret 6: FRONTEND_URL
 - **Valor actual:** `srv844849.hstgr.cloud` ❌ (parcialmente incorrecto)
-- **Valor correcto:** `https://srv844849.hstgr.cloud`
-- **Acción:** Editar y cambiar a `https://srv844849.hstgr.cloud`
+- **Valor recomendado:** `http://31.97.54.148` ✅ (IP directa)
+- **Alternativa:** `https://srv844849.hstgr.cloud` (dominio con HTTPS)
+- **Acción:** Usar `http://31.97.54.148` (más confiable)
 
 #### Secret 7: PRODUCTION_API_URL
 - **Valor actual:** `srv844849.hstgr.cloud` ❌ (incorrecto)
-- **Valor correcto:** `https://srv844849.hstgr.cloud:9998`
-- **Acción:** Editar y cambiar a `https://srv844849.hstgr.cloud:9998`
+- **Valor recomendado:** `http://31.97.54.148:9998` ✅ (IP directa)
+- **Alternativa:** `https://srv844849.hstgr.cloud:9998` (dominio con HTTPS)
+- **Acción:** Usar `http://31.97.54.148:9998` (más confiable)
 
 ### Paso 3: Verificar SSH_PRIVATE_KEY
 
@@ -100,12 +105,12 @@ Una vez corregidos todos los secrets:
 ### Checklist de Secrets:
 
 - [ ] `SSH_PRIVATE_KEY` - Clave privada completa (con BEGIN/END)
-- [ ] `SSH_HOST` - `srv844849.hstgr.cloud`
+- [ ] `SSH_HOST` - `31.97.54.148` ✅ (IP directa, más confiable)
 - [ ] `SSH_USER` - `root` (no `srv844849.hstgr.cloud`)
 - [ ] `APP_DIR` - `/root/dobacksoft` (no `srv844849.hstgr.cloud`)
-- [ ] `BACKEND_URL` - `https://srv844849.hstgr.cloud:9998`
-- [ ] `FRONTEND_URL` - `https://srv844849.hstgr.cloud`
-- [ ] `PRODUCTION_API_URL` - `https://srv844849.hstgr.cloud:9998`
+- [ ] `BACKEND_URL` - `http://31.97.54.148:9998` ✅ (IP directa)
+- [ ] `FRONTEND_URL` - `http://31.97.54.148` ✅ (IP directa)
+- [ ] `PRODUCTION_API_URL` - `http://31.97.54.148:9998` ✅ (IP directa)
 
 ## ⚠️ Problemas Comunes
 
@@ -127,6 +132,10 @@ Una vez corregidos todos los secrets:
 2. **La clave privada debe mantenerse secreta**
 3. **GitHub Actions usará la clave automáticamente una vez configurada**
 4. **Los environment secrets solo están disponibles cuando el workflow usa `environment: production`**
+5. **IP vs Dominio:**
+   - **IP directa (`31.97.54.148`):** Más confiable, no depende de DNS
+   - **Dominio (`srv844849.hstgr.cloud`):** Más profesional, pero puede tener problemas de DNS
+   - **Recomendación:** Usar IP directa para `SSH_HOST` y URLs para mayor confiabilidad
 
 ---
 
