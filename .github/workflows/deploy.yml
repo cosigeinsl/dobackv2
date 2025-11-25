@@ -302,11 +302,11 @@ jobs:
           SSH_PORT="22"
         fi
         
-        # Instalar dependencias (npm ci es más rápido que npm install)
+        # Instalar dependencias (incluyendo devDependencies porque ts-node es necesario para ejecutar)
         ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
           cd ${{ secrets.APP_DIR }}/backend &&
           echo '📦 Instalando dependencias...' &&
-          npm ci --production &&
+          npm ci &&
           echo '✅ Dependencias instaladas'
         " || {
           echo "❌ Error al instalar dependencias"
