@@ -423,6 +423,9 @@ router.post('/create-test-organization', async (req, res) => {
     }
 });
 
+// Endpoint para cambio de contraseña
+router.post('/change-password', authenticate, authController.updatePassword);
+
 // Endpoint para cambio temporal de rol (solo para admins)
 router.post('/switch-role', authenticate, async (req, res) => {
     try {
