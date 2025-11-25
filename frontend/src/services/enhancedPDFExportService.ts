@@ -1151,23 +1151,18 @@ class EnhancedPDFExportService {
             yPosition += 5;
         }
 
-        // ✅ CORRECCIÓN: Calcular anchos de columnas dinámicamente para evitar solapamiento
+        // ✅ CORRECCIÓN MEJORADA: Calcular anchos de columnas dinámicamente para evitar solapamiento
         // Si no se proporcionan anchos personalizados, calcularlos basándose en el contenido
         let colWidths: number[];
         if (table.columnWidths && table.columnWidths.length === table.headers.length) {
             // ✅ CORRECCIÓN: Escalar los anchos proporcionados para que quepan en contentWidth
             const totalProvidedWidth = table.columnWidths.reduce((sum, w) => sum + w, 0);
-            if (totalProvidedWidth > contentWidth) {
-                const scale = contentWidth / totalProvidedWidth;
-                colWidths = table.columnWidths.map(w => w * scale);
-            } else {
-                // ✅ CORRECCIÓN: Si los anchos son menores, distribuirlos proporcionalmente para llenar el espacio
-                const remainingSpace = contentWidth - totalProvidedWidth;
-                const scale = contentWidth / totalProvidedWidth;
-                colWidths = table.columnWidths.map(w => w * scale);
-            }
-            // ✅ CORRECCIÓN: Asegurar que ningún ancho sea menor a 15mm (mínimo para evitar cortes)
-            colWidths = colWidths.map(w => Math.max(w, 15));
+            const scale = contentWidth / totalProvidedWidth;
+            colWidths = table.columnWidths.map(w => w * scale);
+            
+            // ✅ CORRECCIÓN: Asegurar que ningún ancho sea menor a 18mm (mínimo para evitar cortes y solapamiento)
+            colWidths = colWidths.map(w => Math.max(w, 18));
+            
             // Re-escalar si la suma excede después de aplicar el mínimo
             const totalAfterMin = colWidths.reduce((sum, w) => sum + w, 0);
             if (totalAfterMin > contentWidth) {
@@ -1180,9 +1175,9 @@ class EnhancedPDFExportService {
                 // Longitud del header
                 let maxLength = table.headers[colIndex].length;
                 
-                // Longitud máxima del contenido en esa columna
-                table.rows.slice(0, Math.min(20, table.rows.length)).forEach(row => {
-                    if (row[colIndex] !== undefined) {
+                // Longitud máxima del contenido en esa columna (revisar más filas para mejor cálculo)
+                table.rows.slice(0, Math.min(50, table.rows.length)).forEach(row => {
+                    if (row && row[colIndex] !== undefined && row[colIndex] !== null) {
                         const cellLength = String(row[colIndex]).length;
                         maxLength = Math.max(maxLength, cellLength);
                     }
@@ -1191,17 +1186,17 @@ class EnhancedPDFExportService {
                 return maxLength;
             });
             
-            // Calcular el total de "unidades de ancho"
-            const totalUnits = maxContentLengths.reduce((sum, len) => sum + Math.max(len, 10), 0);
+            // Calcular el total de "unidades de ancho" (usar logaritmo para suavizar diferencias extremas)
+            const totalUnits = maxContentLengths.reduce((sum, len) => sum + Math.max(Math.log(len + 1) * 10, 15), 0);
             
             // Distribuir el ancho disponible proporcionalmente
             colWidths = maxContentLengths.map(len => {
-                const units = Math.max(len, 10);
+                const units = Math.max(Math.log(len + 1) * 10, 15);
                 return (contentWidth * units) / totalUnits;
             });
             
-            // Asegurar un ancho mínimo de 20 para cada columna
-            colWidths = colWidths.map(width => Math.max(width, 20));
+            // Asegurar un ancho mínimo de 18mm para cada columna (aumentado de 20 a 18 para más flexibilidad)
+            colWidths = colWidths.map(width => Math.max(width, 18));
             
             // Ajustar si la suma excede el ancho disponible
             const totalWidth = colWidths.reduce((sum, w) => sum + w, 0);
@@ -1219,30 +1214,37 @@ class EnhancedPDFExportService {
         pdf.setFontSize(8);
         pdf.setTextColor(255, 255, 255);
 
-        // ✅ CORRECCIÓN: Mostrar encabezados completos sin truncar agresivamente
+        // ✅ CORRECCIÓN MEJORADA: Mostrar encabezados completos sin truncar agresivamente
+        // Aumentar altura de fila de header si hay headers largos
+        const maxHeaderLines = Math.max(...table.headers.map(header => {
+            const maxHeaderWidth = colWidths[table.headers.indexOf(header)] - 4;
+            return pdf.splitTextToSize(header, maxHeaderWidth).length;
+        }), 1);
+        const headerRowHeight = maxHeaderLines > 1 ? rowHeight * maxHeaderLines : rowHeight;
+        
+        // Redibujar el rectángulo del header con la altura correcta
+        pdf.setFillColor(...this.colors.primary);
+        pdf.rect(margin, yPosition, contentWidth, headerRowHeight, 'F');
+        
         let xPos = margin + 2;
         table.headers.forEach((header, i) => {
             const maxHeaderWidth = colWidths[i] - 4; // Dejar 2px de margen a cada lado
             // Usar splitTextToSize para dividir en múltiples líneas si es necesario
             const headerLines = pdf.splitTextToSize(header, maxHeaderWidth);
             
-            // Si cabe en una línea, mostrarlo completo
-            if (headerLines.length === 1) {
-                pdf.text(header, xPos + 2, yPosition + 5, {
+            // Mostrar todas las líneas del header centradas verticalmente
+            const lineHeight = 4;
+            const startY = yPosition + (headerRowHeight / 2) - ((headerLines.length - 1) * lineHeight / 2);
+            headerLines.forEach((line, lineIndex) => {
+                pdf.text(line, xPos + 2, startY + (lineIndex * lineHeight), {
                     maxWidth: maxHeaderWidth,
                     align: 'left'
                 });
-            } else {
-                // Si necesita múltiples líneas, mostrar la primera línea
-                pdf.text(headerLines[0], xPos + 2, yPosition + 5, {
-                    maxWidth: maxHeaderWidth,
-                    align: 'left'
-                });
-            }
+            });
             xPos += colWidths[i];
         });
 
-        yPosition += rowHeight;
+        yPosition += headerRowHeight;
 
         // ✅ CORRECCIÓN: Mostrar TODAS las filas, sin límite artificial
         // El PDF puede tener múltiples páginas, así que no hay problema en mostrar todas
@@ -1270,32 +1272,47 @@ class EnhancedPDFExportService {
             pdf.setTextColor(...this.colors.text);
             xPos = margin + 2;
 
+            // ✅ CORRECCIÓN MEJORADA: Calcular altura de fila dinámicamente según contenido
+            const maxCellLines = row.map((cell, c) => {
+                const cellText = String(cell ?? '');
+                const cellWidth = colWidths[c] - 4;
+                return pdf.splitTextToSize(cellText, cellWidth).length;
+            });
+            const maxLinesInRow = Math.max(...maxCellLines, 1);
+            const dynamicRowHeight = maxLinesInRow > 1 ? rowHeight * maxLinesInRow : rowHeight;
+            
+            // Redibujar el rectángulo de fondo con la altura correcta
+            if (isHighlighted) {
+                pdf.setFillColor(255, 251, 235);
+            } else if (r % 2 === 0) {
+                pdf.setFillColor(...this.colors.light);
+            } else {
+                pdf.setFillColor(255, 255, 255);
+            }
+            pdf.rect(margin, yPosition, contentWidth, dynamicRowHeight, 'F');
+            
+            xPos = margin + 2;
             row.forEach((cell, c) => {
-                const cellText = String(cell);
+                const cellText = String(cell ?? '');
                 const cellWidth = colWidths[c] - 4; // Margen de 2px a cada lado
                 
                 // ✅ CORRECCIÓN: Usar splitTextToSize para dividir en múltiples líneas si es necesario
-                // Esto evita truncar agresivamente y permite mostrar más contenido
                 const cellLines = pdf.splitTextToSize(cellText, cellWidth);
                 
-                // Mostrar la primera línea (o el texto completo si cabe)
-                pdf.text(cellLines[0] || cellText, xPos + 2, yPosition + 5, {
-                    maxWidth: cellWidth,
-                    align: 'left'
+                // Mostrar todas las líneas de la celda centradas verticalmente
+                const lineHeight = 3.5;
+                const startY = yPosition + (dynamicRowHeight / 2) - ((cellLines.length - 1) * lineHeight / 2);
+                cellLines.forEach((line, lineIndex) => {
+                    pdf.text(line, xPos + 2, startY + (lineIndex * lineHeight), {
+                        maxWidth: cellWidth,
+                        align: 'left'
+                    });
                 });
-                
-                // Si hay más líneas y hay espacio, mostrar indicador
-                if (cellLines.length > 1 && yPosition + rowHeight < pdf.internal.pageSize.getHeight() - 20) {
-                    // Mostrar "..." en la siguiente línea si hay espacio
-                    pdf.setFontSize(6);
-                    pdf.text('...', xPos + 2, yPosition + 9);
-                    pdf.setFontSize(7);
-                }
                 
                 xPos += colWidths[c] || 30;
             });
 
-            yPosition += rowHeight;
+            yPosition += dynamicRowHeight;
         }
 
         // Nota de más filas
@@ -1349,19 +1366,83 @@ class EnhancedPDFExportService {
                     format: 'jpeg'
                 });
 
-                const chartHeight = 70;
-                pdf.addImage(
-                    compressedChartImage,
-                    'JPEG',
-                    margin,
-                    yPosition,
-                    contentWidth,
-                    chartHeight
-                );
-                yPosition += chartHeight + 10;
+                // ✅ CORRECCIÓN: Verificar que la imagen sea válida antes de añadirla
+                if (!compressedChartImage || compressedChartImage.length === 0) {
+                    logger.warn('Imagen de gráfico vacía o inválida', { chartTitle: chart.title });
+                    pdf.setFontSize(9);
+                    pdf.setTextColor(...this.colors.textSecondary);
+                    pdf.text('Gráfico no disponible', margin, yPosition);
+                    yPosition += 10;
+                    return yPosition;
+                }
+
+                // ✅ CORRECCIÓN: Calcular altura manteniendo proporción de la imagen
+                const img = new Image();
+                img.src = compressedChartImage;
+                
+                await new Promise<void>((resolve, reject) => {
+                    img.onload = () => {
+                        try {
+                            const imgAspectRatio = img.width / img.height;
+                            const targetAspectRatio = contentWidth / 70;
+                            
+                            let finalWidth = contentWidth;
+                            let finalHeight = 70;
+                            let xOffset = margin;
+                            let yOffset = yPosition;
+                            
+                            // Ajustar para mantener proporción
+                            if (imgAspectRatio > targetAspectRatio) {
+                                finalHeight = contentWidth / imgAspectRatio;
+                                yOffset = yPosition + (70 - finalHeight) / 2;
+                            } else {
+                                finalWidth = 70 * imgAspectRatio;
+                                xOffset = margin + (contentWidth - finalWidth) / 2;
+                            }
+                            
+                            // Asegurar que las dimensiones no excedan el espacio disponible
+                            finalWidth = Math.min(finalWidth, contentWidth);
+                            finalHeight = Math.min(finalHeight, 70);
+                            
+                            pdf.addImage(
+                                compressedChartImage,
+                                'JPEG',
+                                xOffset,
+                                yOffset,
+                                finalWidth,
+                                finalHeight,
+                                undefined,
+                                'SLOW'
+                            );
+                            yPosition += 70 + 10;
+                            resolve();
+                        } catch (error) {
+                            logger.error('Error procesando imagen del gráfico', { error });
+                            reject(error);
+                        }
+                    };
+                    img.onerror = () => {
+                        logger.error('Error cargando imagen del gráfico');
+                        pdf.setFontSize(9);
+                        pdf.setTextColor(...this.colors.textSecondary);
+                        pdf.text('Error al cargar gráfico', margin, yPosition);
+                        yPosition += 10;
+                        resolve();
+                    };
+                });
             } catch (error) {
                 logger.error('Error agregando gráfico al PDF', { error });
+                pdf.setFontSize(9);
+                pdf.setTextColor(...this.colors.textSecondary);
+                pdf.text('Error al generar gráfico', margin, yPosition);
+                yPosition += 10;
             }
+        } else {
+            // Si no hay imagen, mostrar mensaje
+            pdf.setFontSize(9);
+            pdf.setTextColor(...this.colors.textSecondary);
+            pdf.text('Gráfico no disponible', margin, yPosition);
+            yPosition += 10;
         }
 
         return yPosition;

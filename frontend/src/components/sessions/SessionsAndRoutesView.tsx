@@ -364,10 +364,15 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             return;
         }
 
+        // Solo actualizar selectedDay si no está en la lista de summaries disponibles
+        // Esto evita loops infinitos
         if (!selectedDay || !summariesForVehicle.some(summary => summary.date === selectedDay)) {
-            setSelectedDay(summariesForVehicle[0].date);
+            const firstAvailableDate = summariesForVehicle[0]?.date;
+            if (firstAvailableDate && firstAvailableDate !== selectedDay) {
+                setSelectedDay(firstAvailableDate);
+            }
         }
-    }, [selectedVehicleId, dailySummaries, selectedDay]);
+    }, [selectedVehicleId, dailySummariesHash]); // ✅ Usar hash en lugar de dailySummaries y remover selectedDay de dependencias
 
     // ✅ Hash de dailySummaries para evitar recargas innecesarias
     const dailySummariesHash = useMemo(() => {
@@ -1688,7 +1693,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 </div>
             </div>
 
-            {/* Reporte diario debajo del mapa y ranking - Solo visible para ADMIN */}
+            {/* Reporte diario debajo del mapa y ranking - Solo visible para ADMIN (no MANAGER) */}
             {user?.role === 'ADMIN' && (
             <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ margin: '0 24px', backgroundColor: '#dbeafe' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>

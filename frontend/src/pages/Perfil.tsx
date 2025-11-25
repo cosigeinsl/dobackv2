@@ -1,31 +1,30 @@
 import {
     Edit as EditIcon,
+    Lock as LockIcon,
     ExitToApp as LogoutIcon,
     Person as PersonIcon,
     Save as SaveIcon,
-    Lock as LockIcon
+    SwapHoriz as SwitchRoleIcon
 } from '@mui/icons-material';
 import {
+    Alert,
     Avatar,
     Box,
     Button,
     Card,
     CardContent,
+    Collapse,
     Grid,
     IconButton,
     TextField,
-    Typography,
-    Alert,
-    Collapse
+    Typography
 } from '@mui/material';
 import { useState } from 'react';
-import { SwapHoriz as SwitchRoleIcon } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { UserRole } from '../types/auth';
 import { t } from "../i18n";
-import { logger } from '../utils/logger';
 import { authService } from '../services/auth';
+import { logger } from '../utils/logger';
 
 const Perfil = () => {
     const { user, logout, switchRole } = useAuth();

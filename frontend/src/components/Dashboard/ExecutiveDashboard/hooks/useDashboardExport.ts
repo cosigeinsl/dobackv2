@@ -614,10 +614,10 @@ export const useDashboardExport = () => {
 
             const violationDetails: SpeedViolationDetail[] = violations.slice(0, MAX_SPEED_ROWS).map(violation => {
                 const locationLabel = `${violation.location.lat.toFixed(4)}, ${violation.location.lng.toFixed(4)}`;
-                // ✅ CORRECCIÓN: Usar función helper para formatear vehículo
+                // ✅ CORRECCIÓN: Usar función helper para formatear vehículo - usar vehicleId real, no violation.id
                 const vehicleLabel = formatVehicleLabel({
                     vehicleName: violation.vehicleName,
-                    vehicleId: violation.id,
+                    vehicleId: (violation as any).vehicleId || violation.id, // Usar vehicleId si existe, sino el id como fallback
                     identifier: violation.vehicleIdentifier
                 });
 
@@ -647,10 +647,10 @@ export const useDashboardExport = () => {
             };
 
             const topRows = violations.slice(0, Math.min(15, violations.length)).map((violation, index) => {
-                // ✅ CORRECCIÓN: Usar función helper para formatear vehículo
+                // ✅ CORRECCIÓN: Usar función helper para formatear vehículo - usar vehicleId real, no violation.id
                 const vehicleLabel = formatVehicleLabel({
                     vehicleName: violation.vehicleName,
-                    vehicleId: violation.id,
+                    vehicleId: (violation as any).vehicleId || violation.id, // Usar vehicleId si existe, sino el id como fallback
                     identifier: violation.vehicleIdentifier
                 });
                 return [
@@ -689,7 +689,7 @@ export const useDashboardExport = () => {
                     content: [
                         topExcess ? `Exceso máximo registrado: ${formatNumber(topExcess.excess, { maximumFractionDigits: 1 })} km/h por ${formatVehicleLabel({
                             vehicleName: topExcess.vehicleName,
-                            vehicleId: topExcess.id,
+                            vehicleId: (topExcess as any).vehicleId || topExcess.id, // Usar vehicleId si existe, sino el id como fallback
                             identifier: topExcess.vehicleIdentifier
                         })}.` : 'Sin registros destacados.',
                         `Promedio de exceso global: ${formatNumber(averageExcess, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km/h.`,
