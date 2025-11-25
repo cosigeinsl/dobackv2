@@ -336,6 +336,26 @@ class AuthService {
       throw error instanceof Error ? error : new Error('Error al cambiar el rol');
     }
   }
+
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    try {
+      logger.info('Solicitando cambio de contraseña');
+
+      const response = await post<{ success: boolean; message: string }>('/api/auth/change-password', {
+        currentPassword,
+        newPassword
+      });
+
+      if (!response.success) {
+        throw new Error(response.message || 'Error al cambiar la contraseña');
+      }
+
+      logger.info('Contraseña cambiada correctamente');
+    } catch (error) {
+      logger.error('Error cambiando contraseña', error);
+      throw error instanceof Error ? error : new Error('Error al cambiar la contraseña');
+    }
+  }
 }
 
 export const authService = new AuthService();
