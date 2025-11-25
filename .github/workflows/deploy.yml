@@ -81,32 +81,37 @@ jobs:
         
     - name: 🔐 Validar Secrets Requeridos
       run: |
-        echo "🔍 Validando secrets requeridos..."
+        echo "🔍 Validando secrets requeridos del environment 'production'..."
+        echo ""
+        echo "⚠️  IMPORTANTE: Los secrets deben estar en Environment Secrets, no Repository Secrets"
+        echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/production"
+        echo ""
         
         if [ -z "${{ secrets.SSH_PRIVATE_KEY }}" ]; then
-          echo "❌ ERROR: SSH_PRIVATE_KEY no está configurado"
-          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/secrets/actions"
+          echo "❌ ERROR: SSH_PRIVATE_KEY no está configurado en environment 'production'"
+          echo "📖 Debe ser la clave privada SSH completa (incluye -----BEGIN y -----END)"
+          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/production"
           exit 1
         fi
         
         if [ -z "${{ secrets.SSH_HOST }}" ]; then
-          echo "❌ ERROR: SSH_HOST no está configurado"
+          echo "❌ ERROR: SSH_HOST no está configurado en environment 'production'"
           echo "📖 Valor esperado: srv844849.hstgr.cloud"
-          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/secrets/actions"
+          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/production"
           exit 1
         fi
         
         if [ -z "${{ secrets.SSH_USER }}" ]; then
-          echo "❌ ERROR: SSH_USER no está configurado"
+          echo "❌ ERROR: SSH_USER no está configurado en environment 'production'"
           echo "📖 Valor esperado: root"
-          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/secrets/actions"
+          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/production"
           exit 1
         fi
         
         if [ -z "${{ secrets.APP_DIR }}" ]; then
-          echo "❌ ERROR: APP_DIR no está configurado"
+          echo "❌ ERROR: APP_DIR no está configurado en environment 'production'"
           echo "📖 Valor esperado: /root/dobacksoft"
-          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/secrets/actions"
+          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/production"
           exit 1
         fi
         
