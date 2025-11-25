@@ -1,9 +1,5 @@
 import {
-    DocumentArrowDownIcon,
-    FunnelIcon,
-    MapIcon,
-    ArrowsPointingOutIcon,
-    ArrowsPointingInIcon
+    MapIcon
 } from '@heroicons/react/24/outline';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -13,16 +9,15 @@ import {
     Tooltip as LeafletTooltip,
     MapContainer,
     Popup,
-    TileLayer,
-    ZoomControl
+    TileLayer
 } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
 import { HOTSPOT_ENDPOINTS, MAP_CONFIG } from '../../config/api';
+import { useAuth } from '../../contexts/AuthContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
-import { usePDFExport } from '../../hooks/usePDFExport';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
-import { useAuth } from '../../contexts/AuthContext';
+import { usePDFExport } from '../../hooks/usePDFExport';
 import { apiService } from '../../services/api';
 import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData } from '../../services/enhancedPDFExportService';
 import { logger } from '../../utils/logger';
@@ -31,8 +26,8 @@ import ClusterPopup from '../ClusterPopup';
 import EventDetailsErrorBoundary from '../EventDetailsErrorBoundary';
 import EventDetailsModal from '../EventDetailsModal';
 import LocationDisplay from '../LocationDisplay';
-import { MapUpdater } from '../maps/MapUpdater';
 import { MapControls } from '../maps/MapControls';
+import { MapUpdater } from '../maps/MapUpdater';
 
 interface BlackSpotsTabProps {
     onDataLoaded?: (data: { clusters: any[]; ranking: any[] }) => void; // Callback para compartir datos
@@ -113,7 +108,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     // ✅ P0 CRÍTICO: Usar useGlobalFilters() en lugar de recibir props
     const { user } = useAuth();
     const { filters, vehicles, filterVersion, updateTrigger } = useGlobalFilters();
-    
+
     const organizationId = user?.organizationId || '';
     const vehicleIds = filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : undefined;
     const startDate = filters.dateRange?.start;
@@ -284,19 +279,19 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 dataKeys: rankingResponse.data ? Object.keys(rankingResponse.data) : [],
                 rawData: rankingResponse.data
             });
-            
+
             if (rankingResponse.success && rankingResponse.data) {
                 const rootRank: any = rankingResponse as any;
                 // ✅ CORRECCIÓN: La respuesta puede venir en rankingResponse.data.data o rankingResponse.data
                 let dataRank: any = rankingResponse.data;
-                
+
                 // Si hay una estructura anidada data.data, usar esa
                 if (rootRank.data && rootRank.data.data) {
                     dataRank = rootRank.data.data;
                 } else if (rankingResponse.data.data) {
                     dataRank = rankingResponse.data.data;
                 }
-                
+
                 logger.info('Parseando ranking:', {
                     hasRootData: !!rootRank.data,
                     hasDataRank: !!dataRank,
@@ -308,9 +303,9 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     rankingValue: dataRank?.ranking,
                     rawDataRank: dataRank
                 });
-                
+
                 rankingData = Array.isArray(dataRank?.ranking) ? dataRank.ranking : [];
-                
+
                 // ✅ LOG CRÍTICO: Ver qué contiene realmente la respuesta
                 logger.info('🔍 DEBUGGING Ranking:', {
                     dataRank: dataRank,
@@ -322,7 +317,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     fullResponse: rankingResponse,
                     responseData: rankingResponse.data
                 });
-                
+
                 logger.info(`Ranking cargado: ${rankingData.length} zonas`, {
                     firstZone: rankingData[0],
                     allZones: rankingData.slice(0, 3),
@@ -330,7 +325,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     hasData: rankingData.length > 0,
                     rawResponse: rankingResponse
                 });
-                
+
                 // ✅ LOG ADICIONAL: Verificar si hay datos pero no se están mostrando
                 if (rankingData.length === 0 && clustersList.length > 0) {
                     logger.error('❌ CRÍTICO: Ranking vacío pero hay clusters en el mapa', {
@@ -462,7 +457,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             }
         }
     }, []);
-    
+
     // Manejar cuando se abre el popup del cluster (para expandir automáticamente)
     const handleClusterPopupOpen = useCallback((cluster: any) => {
         const clusterId = cluster.id || `cluster-${cluster.lat}-${cluster.lng}`;
@@ -531,9 +526,9 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         const parkCenter = getVehicleParkCenter(vehicles, vehicleIds);
         if (parkCenter) {
             setMapCenter(parkCenter);
-            logger.info('Centro del mapa actualizado según parque del vehículo', { 
+            logger.info('Centro del mapa actualizado según parque del vehículo', {
                 center: parkCenter,
-                vehicleIds 
+                vehicleIds
             });
         }
     }, [vehicles, vehicleIds]);
@@ -616,27 +611,27 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     const handleExportPDF = useCallback(async () => {
         try {
             // ✅ Permitir exportación aunque no haya datos (mostrar 0 en métricas)
-            logger.info('Exportando PDF de puntos negros', { 
+            logger.info('Exportando PDF de puntos negros', {
                 rankingLength: ranking?.length || 0,
                 clustersLength: clusters.length,
                 filters: { severity: severityFilter, rotativo: rotativoFilter }
             });
-            
-            logger.info('Exportando PDF de puntos negros', { 
+
+            logger.info('Exportando PDF de puntos negros', {
                 rankingLength: ranking.length,
                 clustersLength: clusters.length,
                 filters: { severity: severityFilter, rotativo: rotativoFilter }
             });
-            
+
             const totalEvents = ranking.reduce((sum, spot) => sum + (spot.totalEvents || 0), 0);
             const graveSpots = ranking.filter(spot => spot.grave > 0).length;
 
             // ✅ LOG adicional para debug
-            logger.info('Datos calculados para PDF', { 
-                totalEvents, 
-                graveSpots, 
+            logger.info('Datos calculados para PDF', {
+                totalEvents,
+                graveSpots,
                 rankingLength: ranking.length,
-                firstSpot: ranking[0] 
+                firstSpot: ranking[0]
             });
 
             const kpis: EnhancedKPIData[] = [
@@ -667,10 +662,10 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             ];
 
             // Incluir todos los puntos negros si se solicita, sino top 50
-            const spotsToInclude = exportOptions?.includeAllEvents 
-                ? ranking 
+            const spotsToInclude = exportOptions?.includeAllEvents
+                ? ranking
                 : ranking.slice(0, 50);
-            
+
             const blackSpotsDetails = spotsToInclude.map(spot => ({
                 rank: spot.rank,
                 location: spot.location || `${spot.lat?.toFixed(4)}, ${spot.lng?.toFixed(4)}`,
@@ -685,7 +680,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
             // Tablas detalladas
             const tables: EnhancedTableData[] = [];
-            
+
             // Tabla de ranking de puntos negros
             if (spotsToInclude.length > 0) {
                 const rankingRows = spotsToInclude.map(spot => [
@@ -697,7 +692,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     (spot.leve || 0).toString(),
                     spot.dominantSeverity || 'leve'
                 ]);
-                
+
                 tables.push({
                     title: `Ranking de Puntos Negros${exportOptions?.includeAllEvents ? ` (${spotsToInclude.length} zonas)` : ` (Top ${spotsToInclude.length})`}`,
                     subtitle: 'Zonas críticas ordenadas por frecuencia de eventos',
@@ -716,22 +711,22 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 try {
                     // ✅ CORRECCIÓN: Centrar el mapa en todos los puntos negros antes de capturar
                     if (mapRef.current && ranking.length > 0) {
-                        const validSpots = ranking.filter((spot: any) => 
-                            spot.lat && spot.lng && 
+                        const validSpots = ranking.filter((spot: any) =>
+                            spot.lat && spot.lng &&
                             !isNaN(spot.lat) && !isNaN(spot.lng) &&
                             spot.lat >= 36 && spot.lat <= 44 &&
                             spot.lng >= -10 && spot.lng <= 5
                         );
-                        
+
                         if (validSpots.length > 0) {
                             // Calcular bounds que incluyan todos los puntos negros
                             const bounds = L.latLngBounds(
                                 validSpots.map((spot: any) => [spot.lat, spot.lng] as [number, number])
                             );
-                            
+
                             // Expandir bounds para que no estén demasiado ajustados
                             const expandedBounds = bounds.pad(0.15); // 15% de padding
-                            
+
                             if (bounds.isValid()) {
                                 logger.info('Ajustando mapa para captura PDF', {
                                     spotsCount: validSpots.length,
@@ -742,20 +737,20 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                         west: bounds.getWest()
                                     }
                                 });
-                                
+
                                 // Ajustar vista del mapa para incluir todos los puntos negros
                                 mapRef.current.fitBounds(expandedBounds, {
                                     padding: [50, 50],
                                     maxZoom: 15,
                                     animate: false // Sin animación para captura más rápida
                                 });
-                                
+
                                 // Esperar a que el mapa se ajuste completamente
                                 await new Promise(resolve => setTimeout(resolve, 1500));
                             }
                         }
                     }
-                    
+
                     const mapElement = document.querySelector('.leaflet-container');
                     if (mapElement) {
                         logger.info('Capturando mapa de puntos negros...');
@@ -774,7 +769,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                         logger.warn('No se encontró elemento de mapa para capturar');
                     }
                 } catch (error: any) {
-                    logger.error('Error capturando mapa para PDF de puntos negros', { 
+                    logger.error('Error capturando mapa para PDF de puntos negros', {
                         error: error?.message || String(error),
                         stack: error?.stack
                     });
@@ -792,25 +787,25 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     if (validSpots.length > 0) {
                         const avgLat = validSpots.reduce((sum: number, spot: any) => sum + spot.lat, 0) / validSpots.length;
                         const avgLng = validSpots.reduce((sum: number, spot: any) => sum + spot.lng, 0) / validSpots.length;
-                        logger.info('Centro del mapa calculado desde puntos negros', { 
-                            avgLat, 
-                            avgLng, 
-                            spotsCount: validSpots.length 
+                        logger.info('Centro del mapa calculado desde puntos negros', {
+                            avgLat,
+                            avgLng,
+                            spotsCount: validSpots.length
                         });
                         return [avgLat, avgLng];
                     }
                 }
-                
+
                 // 2. ✅ CORRECCIÓN: Si el vehículo tiene parque asignado, usar sus coordenadas
                 const vehicleParkCenter = getVehicleParkCenter(vehicles, vehicleIds);
                 if (vehicleParkCenter) {
-                    logger.info('Usando ubicación del parque del vehículo', { 
+                    logger.info('Usando ubicación del parque del vehículo', {
                         center: vehicleParkCenter,
-                        vehicleIds 
+                        vehicleIds
                     });
                     return vehicleParkCenter;
                 }
-                
+
                 // 3. Fallback a Madrid centro
                 logger.warn('Usando centro por defecto (Madrid centro) - no hay puntos negros ni parque del vehículo');
                 return [40.5149, -3.7578];
@@ -864,7 +859,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             logger.info('PDF de puntos negros exportado exitosamente');
         } catch (error: any) {
             const errorMessage = error?.message || String(error);
-            logger.error('Error exportando PDF de puntos negros', { 
+            logger.error('Error exportando PDF de puntos negros', {
                 error: errorMessage,
                 stack: error?.stack,
                 rankingLength: ranking?.length,
@@ -908,32 +903,32 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 leveCount
             };
         }
-        
+
         // ✅ CORRECCIÓN CRÍTICA: Fallback a clusters - contar eventos totales, no solo clusters por severidad
         const totalClusters = apiTotals?.totalClusters ?? clusters.length;
-        
+
         // ✅ Contar eventos totales desde clusters (sumar frequency, no solo contar clusters)
         const totalEvents = apiTotals?.totalEvents ?? clusters.reduce((sum, c) => sum + (c.frequency || c.totalEvents || 0), 0);
-        
+
         // ✅ Contar eventos por severidad desde severity_counts de cada cluster (sumar, no solo contar clusters)
         let graveCount = 0;
         let moderadaCount = 0;
         let leveCount = 0;
-        
+
         clusters.forEach(cluster => {
             const counts = cluster.severity_counts || {};
             graveCount += counts.grave || 0;
             moderadaCount += counts.moderada || 0;
             leveCount += counts.leve || 0;
         });
-        
+
         // ✅ Si los conteos no suman el total, ajustar proporcionalmente
         const currentSum = graveCount + moderadaCount + leveCount;
         if (currentSum !== totalEvents && totalEvents > 0 && currentSum > 0) {
             // Mantener proporciones pero escalar al total
             const graveRatio = graveCount / currentSum;
             const moderadaRatio = moderadaCount / currentSum;
-            
+
             graveCount = Math.round(totalEvents * graveRatio);
             moderadaCount = Math.round(totalEvents * moderadaRatio);
             leveCount = totalEvents - graveCount - moderadaCount;
@@ -968,19 +963,19 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     // Calcular marcadores para el mapa (igual que velocidad)
     const mapMarkers = useMemo(() => {
         const filteredClusters = clusters.filter(cluster => cluster.lat && cluster.lng);
-        
+
         if (filteredClusters.length > 0 && filteredClusters[0].events) {
-            const firstClusterEvents = Array.isArray(filteredClusters[0].events) 
-                ? filteredClusters[0].events 
-                : (typeof filteredClusters[0].events === 'string' 
-                    ? JSON.parse(filteredClusters[0].events) 
+            const firstClusterEvents = Array.isArray(filteredClusters[0].events)
+                ? filteredClusters[0].events
+                : (typeof filteredClusters[0].events === 'string'
+                    ? JSON.parse(filteredClusters[0].events)
                     : []);
             console.log('🔵 Primer cluster tiene', firstClusterEvents.length, 'eventos', {
                 firstEvent: firstClusterEvents[0],
                 hasLatLng: firstClusterEvents[0]?.lat && (firstClusterEvents[0]?.lng || firstClusterEvents[0]?.lon)
             });
         }
-        
+
         const allMarkers = filteredClusters.flatMap((cluster, clusterIndex) => {
             // Parsear eventos si vienen como string JSON
             let clusterEvents: any[] = [];
@@ -995,24 +990,24 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     clusterEvents = cluster.events;
                 }
             }
-            
+
             // ✅ VALIDACIÓN: Solo renderizar si las coordenadas son válidas (dentro de España)
             const isValidCoordinate = (lat: number, lng: number): boolean => {
-                return lat && lng && 
-                       !isNaN(lat) && !isNaN(lng) &&
-                       lat >= 36 && lat <= 44 &&
-                       lng >= -10 && lng <= 5 &&
-                       lat !== 0 && lng !== 0;
+                return lat && lng &&
+                    !isNaN(lat) && !isNaN(lng) &&
+                    lat >= 36 && lat <= 44 &&
+                    lng >= -10 && lng <= 5 &&
+                    lat !== 0 && lng !== 0;
             };
 
             // Si no hay eventos individuales, crear un marcador para el cluster
             if (clusterEvents.length === 0) {
                 // Validar coordenadas antes de renderizar
                 if (!isValidCoordinate(cluster.lat, cluster.lng)) {
-                    logger.warn('Cluster con coordenadas inválidas omitido', { 
-                        clusterId: cluster.id, 
-                        lat: cluster.lat, 
-                        lng: cluster.lng 
+                    logger.warn('Cluster con coordenadas inválidas omitido', {
+                        clusterId: cluster.id,
+                        lat: cluster.lat,
+                        lng: cluster.lng
                     });
                     return [];
                 }
@@ -1045,7 +1040,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     </CircleMarker>
                 )];
             }
-            
+
             // Crear un marcador para cada evento individual (igual que velocidad)
             // ✅ VALIDACIÓN: Filtrar eventos con coordenadas válidas (dentro de España)
             return clusterEvents
@@ -1123,7 +1118,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     );
                 });
         });
-        
+
         return allMarkers;
     }, [clusters, getSeverityColor, handleClusterClick, handleShowEventDetails, handleEventClick]);
 
@@ -1345,7 +1340,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                             </div>
                         </div>
 
-                        <div 
+                        <div
                             ref={mapContainerRef}
                             className={`${isFullscreen ? 'fixed inset-0 z-[9999]' : 'h-[500px]'} rounded-lg border border-slate-300 overflow-hidden`}
                             style={isFullscreen ? { height: '100vh', width: '100vw' } : {}}
@@ -1364,7 +1359,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 />
 
                                 <MapUpdater center={mapCenter} zoom={mapZoom} />
-                                <MapControls 
+                                <MapControls
                                     onFullscreen={handleFullscreen}
                                     isFullscreen={isFullscreen}
                                     onResetView={handleResetView}
@@ -1407,54 +1402,54 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 </div>
                             ) : (
                                 ranking.map((zone, idx) => (
-                                <div
-                                    key={`zone-${zone.rank || idx}`}
-                                    className="border border-slate-200 rounded-lg p-4 cursor-pointer hover:shadow-md transition-all"
-                                    style={{ backgroundColor: '#dbeafe' }}
-                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#bfdbfe'}
-                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#dbeafe'}
-                                    onClick={() => handleRankingClick(zone)}
-                                >
-                                    <div className="flex items-start gap-3">
-                                        <div className={`text-2xl font-bold ${zone.rank === 1 ? 'text-yellow-500' :
-                                            zone.rank === 2 ? 'text-slate-400' :
-                                                zone.rank === 3 ? 'text-amber-600' :
-                                                    'text-slate-600'
-                                            }`}>
-                                            {zone.rank}
-                                        </div>
-
-                                        <div className="flex-1">
-                                            <div className="font-semibold text-slate-800 mb-1">
-                                                <LocationDisplay
-                                                    lat={zone.lat}
-                                                    lng={zone.lng}
-                                                    fallbackText={zone.location}
-                                                />
+                                    <div
+                                        key={`zone-${zone.rank || idx}`}
+                                        className="border border-slate-200 rounded-lg p-4 cursor-pointer hover:shadow-md transition-all"
+                                        style={{ backgroundColor: '#dbeafe' }}
+                                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#bfdbfe'}
+                                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#dbeafe'}
+                                        onClick={() => handleRankingClick(zone)}
+                                    >
+                                        <div className="flex items-start gap-3">
+                                            <div className={`text-2xl font-bold ${zone.rank === 1 ? 'text-yellow-500' :
+                                                zone.rank === 2 ? 'text-slate-400' :
+                                                    zone.rank === 3 ? 'text-amber-600' :
+                                                        'text-slate-600'
+                                                }`}>
+                                                {zone.rank}
                                             </div>
 
-                                            <div className="text-sm text-slate-600 space-y-1">
-                                                <div className="flex justify-between">
-                                                    <span>Total eventos:</span>
-                                                    <span className="font-bold">{zone.totalEvents}</span>
+                                            <div className="flex-1">
+                                                <div className="font-semibold text-slate-800 mb-1">
+                                                    <LocationDisplay
+                                                        lat={zone.lat}
+                                                        lng={zone.lng}
+                                                        fallbackText={zone.location}
+                                                    />
                                                 </div>
 
-                                                <div className="flex gap-2 mt-2">
-                                                    <span className="px-2 py-0.5 bg-red-100 text-red-700 rounded-lg text-xs font-medium">
-                                                        🔴 {zone.grave}
-                                                    </span>
-                                                    <span className="px-2 py-0.5 bg-orange-100 text-orange-700 rounded-lg text-xs font-medium">
-                                                        🟠 {zone.moderada}
-                                                    </span>
-                                                    <span className="px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded-lg text-xs font-medium">
-                                                        🟡 {zone.leve}
-                                                    </span>
+                                                <div className="text-sm text-slate-600 space-y-1">
+                                                    <div className="flex justify-between">
+                                                        <span>Total eventos:</span>
+                                                        <span className="font-bold">{zone.totalEvents}</span>
+                                                    </div>
+
+                                                    <div className="flex gap-2 mt-2">
+                                                        <span className="px-2 py-0.5 bg-red-100 text-red-700 rounded-lg text-xs font-medium">
+                                                            🔴 {zone.grave}
+                                                        </span>
+                                                        <span className="px-2 py-0.5 bg-orange-100 text-orange-700 rounded-lg text-xs font-medium">
+                                                            🟠 {zone.moderada}
+                                                        </span>
+                                                        <span className="px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded-lg text-xs font-medium">
+                                                            🟡 {zone.leve}
+                                                        </span>
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
-                                </div>
-                            ))
+                                ))
                             )}
                         </div>
                     </div>

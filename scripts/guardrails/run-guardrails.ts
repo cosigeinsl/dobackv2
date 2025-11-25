@@ -11,10 +11,10 @@ const { applyAllFixes } = require('./auto-fix/apply-fixes');
 async function main() {
   const args = process.argv.slice(2);
   const command = args[0] || 'scan';
-  
+
   console.log('🛡️  DOBACKSOFT GUARDRAILS SYSTEM\n');
   console.log('================================================\n');
-  
+
   switch (command) {
     case 'scan':
       console.log('📊 Running full scan...\n');
@@ -28,24 +28,24 @@ async function main() {
         process.exit(1);
       }
       break;
-      
+
     case 'fix':
       const dryRun = args.includes('--dry-run');
       console.log(`🔧 Running auto-fix${dryRun ? ' (dry run)' : ''}...\n`);
       await applyAllFixes(dryRun);
       break;
-      
+
     case 'scan-and-fix':
       console.log('🔍 Step 1: Scanning for violations...\n');
       await runAllScans();
-      
+
       console.log('\n🔧 Step 2: Applying auto-fixes...\n');
       await applyAllFixes(false);
-      
+
       console.log('\n🔍 Step 3: Re-scanning to verify...\n');
       await runAllScans();
       break;
-      
+
     case 'help':
     default:
       printHelp();
