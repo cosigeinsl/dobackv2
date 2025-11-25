@@ -54,7 +54,7 @@ export function formatRangeTZ(
         const formatter = new Intl.DateTimeFormat(locale, { timeZone: userTimezone, year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
         // @ts-expect-error: formatRange no está tipado en TS estándar
         if (typeof formatter.formatRange === 'function') {
-            // @ts-ignore
+            // @ts-expect-error: formatRange no está tipado en TS estándar
             return formatter.formatRange(start, end);
         }
     } catch { /* noop */ }

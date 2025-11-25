@@ -1,4 +1,3 @@
-/* eslint-disable no-restricted-globals */
 // Worker para procesar grandes volúmenes de mediciones de estabilidad sin bloquear el hilo principal.
 
 interface Measurement {
@@ -32,7 +31,7 @@ interface StabilityDataPoint {
     accmag: number;
 }
 
-// @ts-ignore: Web Worker global scope
+// @ts-expect-error: Web Worker global scope
 self.onmessage = (ev: MessageEvent) => {
     const { measurements } = ev.data as { measurements: Measurement[] };
 

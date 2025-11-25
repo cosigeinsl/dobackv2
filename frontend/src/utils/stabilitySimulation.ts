@@ -1,7 +1,7 @@
 import { format } from 'date-fns';
 import { StabilityDataPoint, StabilityEvent } from '../types/stability';
 // Función para añadir ruido controlado a un valor
-const addNoise = (value: number, amplitude: number = 0.1): number => {
+const addNoise = (value: number, amplitude = 0.1): number => {
     const noise = (Math.random() * 2 - 1) * amplitude;
     return value + noise * Math.abs(value * 0.05);
 };
@@ -15,7 +15,7 @@ const randomNormal = (mean: number, stdDev: number): number => {
 };
 
 // Función para generar un valor con tendencia y ruido
-const generateTrendValue = (time: number, baseValue: number, amplitude: number, noiseAmplitude: number, frequency: number = 0.1) => {
+const generateTrendValue = (time: number, baseValue: number, amplitude: number, noiseAmplitude: number, frequency = 0.1) => {
     // En autopista, los cambios son muy sutiles
     const slowTrend = Math.sin(time * frequency * 0.1) * amplitude * 0.3;
     const microVariation = Math.sin(time * frequency) * amplitude * 0.1;
@@ -206,7 +206,7 @@ const simulateTraffic = (_time: number, phase: string, _progress: number): { spe
 };
 
 // Función para simular comportamiento del conductor
-// @ts-ignore - unused but kept for future use
+// @ts-expect-error - unused but kept for future use
 const _simulateDriverBehavior = (_time: number, phase: string, isJammed: boolean, isStopped: boolean): number => {
     if (isStopped) return -999; // Parada completa
     if (isJammed) return randomNormal(-5, 1);
@@ -230,7 +230,7 @@ const _simulateDriverBehavior = (_time: number, phase: string, isJammed: boolean
 };
 
 // Función para generar velocidad según la fase
-// @ts-ignore - unused but kept for future use
+// @ts-expect-error - unused but kept for future use
 const _getTargetSpeedForPhase = (phase: string, time: number, progress: number): number => {
     let baseSpeed = 0;
     let currentSpeed = 0;
@@ -241,23 +241,25 @@ const _getTargetSpeedForPhase = (phase: string, time: number, progress: number):
             baseSpeed = TRAFFIC_CONSTANTS.CITY.NORMAL;
             break;
 
-        case 'highway_entry':
+        case 'highway_entry': {
             // Aceleración progresiva a la autovía (más rápida)
             const entryProgress = Math.min(1, (progress - 0.15) / 0.03); // 3% del trayecto
             baseSpeed = TRAFFIC_CONSTANTS.CITY.NORMAL +
                 (TRAFFIC_CONSTANTS.HIGHWAY.NORMAL - TRAFFIC_CONSTANTS.CITY.NORMAL) * entryProgress;
             break;
+        }
 
         case 'highway':
             baseSpeed = TRAFFIC_CONSTANTS.HIGHWAY.NORMAL;
             break;
 
-        case 'highway_exit':
+        case 'highway_exit': {
             // Desaceleración progresiva (más rápida)
             const exitProgress = Math.min(1, (progress - 0.85) / 0.03); // 3% del trayecto
             baseSpeed = TRAFFIC_CONSTANTS.HIGHWAY.NORMAL -
                 (TRAFFIC_CONSTANTS.HIGHWAY.NORMAL - TRAFFIC_CONSTANTS.CITY.NORMAL) * exitProgress;
             break;
+        }
     }
 
     const trafficLight = simulateTrafficLight(time, phase, progress);
@@ -297,7 +299,7 @@ const _getTargetSpeedForPhase = (phase: string, time: number, progress: number):
 };
 
 // Función para generar valores según la fase y el estado del vehículo
-// @ts-ignore - unused but kept for future use
+// @ts-expect-error - unused but kept for future use
 const _getPhaseParameters = (phase: string, speed: number, isStopped: boolean) => {
     const baseParams = {
         rollAmplitude: 0,
@@ -350,7 +352,7 @@ const _getPhaseParameters = (phase: string, speed: number, isStopped: boolean) =
                 eventProbability: baseEventProb
             };
 
-        case 'final_stop':
+        case 'final_stop': {
             const finalSpeedFactor = Math.min(1, speed / TRAFFIC_CONSTANTS.CITY.NORMAL);
             return {
                 rollAmplitude: baseRoll * finalSpeedFactor,
@@ -358,6 +360,7 @@ const _getPhaseParameters = (phase: string, speed: number, isStopped: boolean) =
                 noiseAmplitude: baseNoise * finalSpeedFactor,
                 eventProbability: 0
             };
+        }
 
         default:
             return baseParams;
@@ -365,7 +368,7 @@ const _getPhaseParameters = (phase: string, speed: number, isStopped: boolean) =
 };
 
 // Función para generar velocidad base con patrón realista de autopista
-// @ts-ignore - unused but kept for future use
+// @ts-expect-error - unused but kept for future use
 const _baseSpeed = (time: number): number => {
     const hourInSeconds = time / 3600;
     // Velocidad base de autopista (90-130 km/h)
@@ -386,7 +389,7 @@ const _baseSpeed = (time: number): number => {
 };
 
 // Función para calcular la próxima parada en ciudad
-// @ts-ignore - unused but kept for future use
+// @ts-expect-error - unused but kept for future use
 const _calculateNextStop = (currentPosition: number, phase: string): number => {
     if (!phase.includes('city')) return Infinity;
 

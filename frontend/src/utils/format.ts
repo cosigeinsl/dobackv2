@@ -2,7 +2,7 @@ export const formatDate = (date: string): string => {
     return new Date(date).toLocaleString();
 };
 
-export const formatNumber = (value: number, precision: number = 3): string => {
+export const formatNumber = (value: number, precision = 3): string => {
     return value.toFixed(precision);
 };
 
