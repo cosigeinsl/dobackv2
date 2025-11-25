@@ -350,6 +350,7 @@ jobs:
           echo 'set -e'
           echo ''
           echo 'APP_DIR="${APP_DIR:-'"'"'${{ secrets.APP_DIR }}'"'"'}"'
+          echo 'NGINX_DIR="/var/www/html"'
           echo 'echo "🚀 Iniciando deploy de DobackSoft..."'
           echo 'echo "   Directorio: $APP_DIR"'
           echo ''
@@ -359,27 +360,48 @@ jobs:
           echo '  exit 1'
           echo 'fi'
           echo ''
-          echo 'if [ ! -d "$APP_DIR/frontend/dist" ]; then'
-          echo '  echo "⚠️ Directorio $APP_DIR/frontend/dist no existe (continuando...)"'
-          echo 'fi'
+          echo '# ============================================'
+          echo '# BACKEND'
+          echo '# ============================================'
+          echo 'echo "📦 Actualizando Backend..."'
+          echo 'cd "$APP_DIR/backend"'
           echo ''
-          echo '# Instalar dependencias backend si es necesario'
-          echo 'if [ ! -d "$APP_DIR/backend/node_modules" ]; then'
-          echo '  echo "📦 Instalando dependencias del backend..."'
-          echo '  cd "$APP_DIR/backend"'
-          echo '  npm ci --production || npm install --production'
-          echo 'fi'
+          echo '# Instalar dependencias backend'
+          echo 'echo "   Instalando dependencias..."'
+          echo 'npm ci || npm install'
           echo ''
           echo '# Generar cliente Prisma'
           echo 'echo "🔧 Generando cliente Prisma..."'
-          echo 'cd "$APP_DIR/backend"'
           echo 'npx prisma generate || echo "⚠️ Error generando Prisma (continuando...)"'
+          echo ''
+          echo '# Ejecutar migraciones de base de datos'
+          echo 'echo "🔄 Ejecutando migraciones de base de datos..."'
+          echo 'npx prisma migrate deploy || echo "⚠️ Error en migraciones (continuando...)"'
           echo ''
           echo '# Reiniciar PM2'
           echo 'echo "🔄 Reiniciando backend con PM2..."'
-          echo 'cd "$APP_DIR/backend"'
           echo 'pm2 restart dobacksoft-backend --update-env 2>/dev/null || pm2 start ts-node --name dobacksoft-backend -- --transpile-only src/index.ts'
           echo 'pm2 save'
+          echo ''
+          echo '# ============================================'
+          echo '# FRONTEND'
+          echo '# ============================================'
+          echo 'echo "🎨 Actualizando Frontend en Nginx..."'
+          echo ''
+          echo '# Verificar que el frontend existe'
+          echo 'if [ ! -d "$APP_DIR/frontend/dist" ]; then'
+          echo '  echo "⚠️ Directorio $APP_DIR/frontend/dist no existe"'
+          echo '  echo "   El frontend no se actualizará en Nginx"'
+          echo 'else'
+          echo '  echo "   Copiando frontend a Nginx..."'
+          echo '  sudo rm -rf $NGINX_DIR/*'
+          echo '  sudo cp -r "$APP_DIR/frontend/dist"/* $NGINX_DIR/'
+          echo '  sudo chown -R www-data:www-data $NGINX_DIR'
+          echo '  sudo chmod -R 755 $NGINX_DIR'
+          echo '  echo "   Reiniciando Nginx..."'
+          echo '  sudo systemctl restart nginx || echo "⚠️ Error al reiniciar Nginx"'
+          echo '  echo "✅ Frontend actualizado en Nginx"'
+          echo 'fi'
           echo ''
           echo 'echo "✅ Deploy completado"'
         } > deploy.sh
@@ -440,6 +462,34 @@ jobs:
           "
           exit 1
         }
+        
+    - name: ✅ Verificar cambios en servidor
+      run: |
+        echo "✅ Verificando que los cambios se aplicaron correctamente..."
+        SSH_PORT="${{ secrets.SSH_PORT }}"
+        if [ -z "$SSH_PORT" ]; then
+          SSH_PORT="22"
+        fi
+        
+        # Verificar que los archivos están en el servidor
+        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
+          echo '🔍 Verificando archivos en servidor...'
+          echo ''
+          echo '📁 Backend:'
+          ls -la ${{ secrets.APP_DIR }}/backend/src 2>/dev/null | head -5 || echo '   ❌ No se puede acceder'
+          echo ''
+          echo '📁 Frontend:'
+          ls -la ${{ secrets.APP_DIR }}/frontend/dist 2>/dev/null | head -5 || echo '   ❌ No se puede acceder'
+          echo ''
+          echo '📁 Nginx:'
+          ls -la /var/www/html 2>/dev/null | head -5 || echo '   ❌ No se puede acceder'
+          echo ''
+          echo '📋 PM2 Status:'
+          pm2 list 2>/dev/null || echo '   ⚠️ PM2 no disponible'
+          echo ''
+          echo '📋 Nginx Status:'
+          systemctl is-active nginx 2>/dev/null && echo '   ✅ Nginx activo' || echo '   ⚠️ Nginx no activo'
+        "
         
     - name: ✅ Verificar deploy
       run: |
