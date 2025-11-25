@@ -188,10 +188,59 @@ jobs:
           exit 1
         }
         
-    - name: 📤 Copiar Backend al servidor
+    - name: 📦 Preparar Backend (excluir node_modules)
       run: |
-        echo "📤 Copiando Backend..."
-        echo "Destino: ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/backend/"
+        echo "📦 Preparando Backend para deploy (excluyendo node_modules y archivos innecesarios)..."
+        cd backend
+        
+        # Crear archivo temporal con lista de exclusiones
+        cat > /tmp/backend-exclude.txt << 'EOF'
+        node_modules/
+        .git/
+        logs/
+        *.log
+        .env
+        .env.*
+        dist/
+        coverage/
+        .nyc_output/
+        test-results/
+        *.tmp
+        *.cache
+        uploads/
+        temp/
+        *.db
+        *.sqlite
+        *.sqlite3
+        .DS_Store
+        Thumbs.db
+        *.swp
+        *.swo
+        .idea/
+        .vscode/
+        EOF
+        
+        # Crear tar.gz excluyendo archivos innecesarios
+        tar --exclude-from=/tmp/backend-exclude.txt \
+            -czf ../backend-deploy.tar.gz \
+            --exclude='node_modules' \
+            --exclude='.git' \
+            --exclude='logs' \
+            --exclude='*.log' \
+            --exclude='.env*' \
+            --exclude='dist' \
+            --exclude='coverage' \
+            --exclude='uploads' \
+            --exclude='temp' \
+            .
+        
+        cd ..
+        echo "✅ Backend preparado: $(du -h backend-deploy.tar.gz | cut -f1)"
+        
+    - name: 📤 Copiar Backend al servidor (comprimido)
+      run: |
+        echo "📤 Copiando Backend comprimido al servidor..."
+        echo "Destino: ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/"
         
         # SSH_PORT es opcional, por defecto 22
         SSH_PORT="${{ secrets.SSH_PORT }}"
@@ -202,11 +251,27 @@ jobs:
         # Verificar que el directorio existe en el servidor
         ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ${{ secrets.APP_DIR }}/backend"
         
-        # Copiar archivos
-        scp -P $SSH_PORT -r -o StrictHostKeyChecking=no -v backend/* ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/backend/ || {
+        # Copiar archivo comprimido
+        scp -P $SSH_PORT -o StrictHostKeyChecking=no backend-deploy.tar.gz ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/backend-deploy.tar.gz || {
           echo "❌ Error al copiar Backend"
           exit 1
         }
+        
+        echo "✅ Archivo copiado, descomprimiendo en servidor..."
+        
+        # Descomprimir en el servidor
+        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
+          cd ${{ secrets.APP_DIR }}/backend &&
+          tar -xzf ../backend-deploy.tar.gz &&
+          rm ../backend-deploy.tar.gz &&
+          echo '✅ Backend descomprimido'
+        " || {
+          echo "❌ Error al descomprimir Backend"
+          exit 1
+        }
+        
+        # Limpiar archivo local
+        rm -f backend-deploy.tar.gz
         
     - name: 📤 Copiar Frontend al servidor
       run: |
@@ -215,8 +280,38 @@ jobs:
         if [ -z "$SSH_PORT" ]; then
           SSH_PORT="22"
         fi
+        
+        # Verificar tamaño del frontend
+        FRONTEND_SIZE=$(du -sh frontend/dist | cut -f1)
+        echo "📊 Tamaño del frontend: $FRONTEND_SIZE"
+        
+        # Crear directorio en servidor
         ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ${{ secrets.APP_DIR }}/frontend/dist"
+        
+        # Copiar archivos (rsync sería mejor pero scp funciona)
+        echo "📤 Copiando archivos del frontend..."
         scp -P $SSH_PORT -r -o StrictHostKeyChecking=no frontend/dist/* ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/frontend/dist/
+        
+        echo "✅ Frontend copiado"
+        
+    - name: 🚀 Instalar dependencias Backend en servidor
+      run: |
+        echo "📦 Instalando dependencias del Backend en el servidor..."
+        SSH_PORT="${{ secrets.SSH_PORT }}"
+        if [ -z "$SSH_PORT" ]; then
+          SSH_PORT="22"
+        fi
+        
+        # Instalar dependencias (npm ci es más rápido que npm install)
+        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
+          cd ${{ secrets.APP_DIR }}/backend &&
+          echo '📦 Instalando dependencias...' &&
+          npm ci --production &&
+          echo '✅ Dependencias instaladas'
+        " || {
+          echo "❌ Error al instalar dependencias"
+          exit 1
+        }
         
     - name: 🚀 Ejecutar deploy en servidor
       run: |
