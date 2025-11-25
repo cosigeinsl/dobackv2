@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { AppError } from '../middleware/error';
-import { AuthService } from '../services/auth';
+import { AuthService } from '../services/AuthService';
 import { NotificationService } from '../services/NotificationService';
 import { AuthRequest, AuthResponse } from '../types/auth';
 import { ApiError } from '../utils/ApiError';
@@ -17,7 +17,7 @@ export class AuthController {
     public login = async (req: Request, res: Response) => {
         try {
             const { email, password } = req.body;
-            const result = await this.authService.login(email, password);
+            const result = await this.authService.login({ email, password });
 
             logger.info('AuthController login result', {
                 hasResult: !!result,
@@ -226,7 +226,7 @@ export class AuthController {
                 });
             }
 
-            await this.authService.updatePassword(req.user!.id, currentPassword, newPassword);
+            await this.authService.changePassword(req.user!.id, currentPassword, newPassword);
 
             res.json({
                 success: true,

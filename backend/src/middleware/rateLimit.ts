@@ -6,6 +6,7 @@ export const generalLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutos
     max: 100, // Límite de 100 peticiones por ventana
     message: 'Demasiadas peticiones desde esta IP, por favor intente más tarde',
+    trustProxy: true,
     handler: (req, res) => {
         logger.warn('Rate limit excedido', {
             ip: req.ip,
@@ -24,6 +25,7 @@ export const authLimiter = rateLimit({
     message: {
         error: 'Too many login attempts, please try again later.'
     },
+    trustProxy: true,
     handler: (req, res, next, options) => {
         logger.warn('Auth rate limit exceeded', {
             ip: req.ip,
@@ -42,6 +44,7 @@ export const apiLimiter = rateLimit({
     message: {
         error: 'Too many requests, please try again later.'
     },
+    trustProxy: true,
     handler: (req, res, next, options) => {
         logger.warn('Rate limit exceeded', {
             ip: req.ip,
@@ -60,6 +63,7 @@ export const webhookLimiter = rateLimit({
     message: {
         error: 'Too many webhook requests, please try again later.'
     },
+    trustProxy: true,
     handler: (req, res, next, options) => {
         logger.warn('Webhook rate limit exceeded', {
             ip: req.ip,
