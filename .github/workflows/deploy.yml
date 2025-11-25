@@ -72,7 +72,6 @@ jobs:
     needs: build
     environment:
       name: production
-      url: ${{ secrets.FRONTEND_URL }}
     
     steps:
     - name: 📥 Descargar artefacto
