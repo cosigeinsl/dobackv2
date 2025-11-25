@@ -13,7 +13,7 @@ html {
     overflow-x: hidden;
     overflow-y: auto;
     position: relative;
-    background-color: #dbeafe;
+    background-color: #ffffff;
 }
 
 body {
@@ -24,7 +24,7 @@ body {
     overflow-x: hidden;
     overflow-y: auto;
     position: relative;
-    background-color: #dbeafe;
+    background-color: #ffffff;
 }
 
 #root {
@@ -35,7 +35,7 @@ body {
     overflow-x: hidden;
     overflow-y: auto;
     position: relative;
-    background-color: #dbeafe;
+    background-color: #ffffff;
 }
 
 /* Layout fijo optimizado - Sin espacios */
@@ -50,7 +50,7 @@ body {
     margin: 0 !important;
     padding: 0 !important;
     gap: 0 !important;
-    background-color: #dbeafe;
+    background-color: #ffffff;
 }
 
 /* Navegación fija - Sin espacios */
@@ -80,7 +80,7 @@ body {
     overflow-y: auto;
     padding: 0 !important;
     margin: 0 !important;
-    background-color: #dbeafe;
+    background-color: #ffffff;
 }
 
 /* Filtros globales - Sin fondo, elementos bajados */
@@ -90,13 +90,13 @@ body {
     left: 0;
     right: 0;
     width: 100vw;
-    height: 40px;
-    z-index: 100;
+    height: 60px;
+    z-index: 1200;
     flex-shrink: 0;
     overflow: visible;
     background-color: transparent !important;
     box-shadow: none !important;
-    padding: 8px 20px 0 20px !important;
+    padding: 12px 24px 0 24px !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -106,13 +106,13 @@ body {
 /* Pestañas del dashboard */
 .tabs-container {
     position: fixed;
-    top: 100px;
-    /* Ajustado: 60px navigation + 40px filters */
+    top: 120px;
+    /* Ajustado: 60px navigation + 60px filters */
     left: 0;
     right: 0;
     width: 100vw;
-    height: 40px;
-    z-index: 101;
+    height: 50px;
+    z-index: 1100;
     flex-shrink: 0;
     overflow: visible;
 }
@@ -132,10 +132,10 @@ body {
 /* Contenido del dashboard */
 .dashboard-content {
     position: relative;
-    margin-top: 140px;
-    /* Ajustado: 60px navigation + 40px filters + 40px tabs */
+    margin-top: 180px;
+    /* Ajustado: 60px navigation + 60px filters + 50px tabs + 10px separación */
     width: 100%;
-    min-height: calc(100vh - 140px);
+    min-height: calc(100vh - 180px);
     overflow-x: hidden;
     overflow-y: auto;
     z-index: 1;

@@ -1,5 +1,6 @@
 import { Alert, Box, Tab, Tabs, useMediaQuery, useTheme } from '@mui/material';
 import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { logger } from '../utils/logger';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { DashboardErrorBoundary } from '../components/Dashboard/DashboardErrorBoundary';
 import FilteredPageWrapper from '../components/filters/FilteredPageWrapper';
@@ -55,7 +56,7 @@ function TabPanel(props: TabPanelProps) {
             aria-labelledby={`dashboard-tab-${index}`}
             {...other}
         >
-            {value === index && <Box sx={{ py: 0, px: 0, margin: 0, padding: 0, width: '100%', backgroundColor: '#dbeafe' }}>{children}</Box>}
+            {value === index && <Box sx={{ py: 0, px: 0, margin: 0, padding: 0, width: '100%', backgroundColor: '#ffffff' }}>{children}</Box>}
         </div>
     );
 }
@@ -246,7 +247,7 @@ const UnifiedDashboard: React.FC = () => {
                     margin: 0,
                     padding: 0,
                     width: '100%',
-                    backgroundColor: '#dbeafe'
+                    backgroundColor: '#ffffff'
                 }}>
                     {/* Pestañas solo para ADMIN (MANAGER las tiene en el menú superior) */}
                     {!isManager && (
