@@ -35,6 +35,7 @@ import SpeedViolationPopup from '../SpeedViolationPopup';
 // ✅ P0 CRÍTICO: Usar componentes compartidos en lugar de duplicados locales
 import { MapUpdater } from '../maps/MapUpdater';
 import { MapControls } from '../maps/MapControls';
+import SelectedFiltersBar from '../filters/SelectedFiltersBar';
 
 interface SpeedAnalysisTabProps {
     // ✅ P0 CRÍTICO: Props eliminadas, ahora usa useGlobalFilters()
@@ -249,7 +250,6 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
 
     // ✅ CORRECCIÓN: Calcular centro inicial según parque del vehículo seleccionado
     const initialCenterFromPark = useMemo(() => {
-        const { getVehicleParkCenter } = require('../../utils/mapHelpers');
         const parkCenter = getVehicleParkCenter(vehicles, vehicleIds);
         return parkCenter || [40.5149, -3.7578];
     }, [vehicles, vehicleIds]);
@@ -836,9 +836,13 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
     }
 
     return (
-        <div style={{ padding: '24px 0', backgroundColor: '#dbeafe' }}>
+        <div style={{ padding: '24px 0', backgroundColor: '#ffffff' }}>
+            {/* Barra de vehículos y filtros seleccionados */}
+            <div style={{ margin: '0 24px 16px 24px' }}>
+                <SelectedFiltersBar />
+            </div>
             {/* Filtros */}
-            <div className="rounded-xl shadow-sm border border-blue-300 p-2" style={{ margin: '4px 24px 0 24px', backgroundColor: '#dbeafe' }}>
+            <div className="rounded-xl shadow-sm border border-blue-300 p-2" style={{ margin: '4px 24px 0 24px', backgroundColor: '#ffffff' }}>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                     {/* Filtro de rotativo */}
                     <div>
@@ -982,7 +986,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" style={{ margin: '0 24px' }}>
                 {/* Mapa de calor con clustering */}
                 <div className="lg:col-span-2">
-                    <div className="rounded-xl shadow-sm border border-slate-200 p-6" style={{ backgroundColor: '#dbeafe' }}>
+                    <div className="rounded-xl shadow-sm border border-slate-200 p-6" style={{ backgroundColor: '#ffffff' }}>
                         <div className="flex items-center gap-2 mb-4" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px' }}>
                             <MapIcon className="h-5 w-5 text-white" />
                             <h3 className="text-lg font-semibold text-white">
@@ -1070,14 +1074,14 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
 
                 {/* Ranking de tramos con excesos */}
                 <div className="lg:col-span-1">
-                    <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#dbeafe' }}>
+                    <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#ffffff' }}>
                         <h3 className="text-base font-semibold text-white mb-3" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px', marginBottom: '12px' }}>
                             🏁 Ranking de Tramos con Excesos
                         </h3>
 
-                        <div className="space-y-3" style={{ backgroundColor: '#dbeafe' }}>
+                        <div className="space-y-3" style={{ backgroundColor: '#ffffff' }}>
                             {criticalZones.length === 0 ? (
-                                <div className="text-center py-8 text-slate-500" style={{ backgroundColor: '#dbeafe' }}>
+                                <div className="text-center py-8 text-slate-500" style={{ backgroundColor: '#ffffff' }}>
                                     <p>No hay tramos críticos para mostrar</p>
                                     {violations.length > 0 ? (
                                         <p className="text-sm mt-2">
@@ -1094,9 +1098,9 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                 <div
                                     key={zone.rank}
                                     className="border border-slate-200 rounded-xl p-4 cursor-pointer hover:shadow-md transition-all"
-                                    style={{ backgroundColor: '#dbeafe' }}
+                                    style={{ backgroundColor: '#ffffff' }}
                                     onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#bfdbfe'}
-                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#dbeafe'}
+                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#ffffff'}
                                     onClick={() => handleZoneClick(zone)}
                                 >
                                     <div className="flex items-start gap-3">
@@ -1151,7 +1155,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
             </div>
 
             {/* Información DGT */}
-            <div className="border border-blue-200 rounded-xl p-4" style={{ backgroundColor: '#dbeafe', margin: '0 24px' }}>
+            <div className="border border-blue-200 rounded-xl p-4" style={{ backgroundColor: '#ffffff', margin: '0 24px' }}>
                 <div className="flex items-start gap-3">
                     <div className="text-blue-600 text-xl">ℹ️</div>
                     <div className="flex-1">
@@ -1173,7 +1177,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
             {/* Modal de desglose de incidencias */}
             {showIncidentsModal && expandedCategory && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-                    <div className="rounded-xl shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden flex flex-col" style={{ backgroundColor: '#dbeafe' }}>
+                    <div className="rounded-xl shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden flex flex-col" style={{ backgroundColor: '#ffffff' }}>
                         <div className="p-4 border-b border-slate-200">
                             <div className="flex items-center justify-between">
                                 <h3 className="text-base font-bold text-slate-800">
@@ -1196,9 +1200,9 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                     <div
                                         key={`incident-${index}`}
                                         className="border border-slate-200 rounded-lg p-4 cursor-pointer hover:shadow-md transition-all"
-                                        style={{ backgroundColor: '#dbeafe' }}
+                                        style={{ backgroundColor: '#ffffff' }}
                                         onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#bfdbfe'}
-                                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#dbeafe'}
+                                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#ffffff'}
                                         onClick={() => handleIncidentClick(incident)}
                                     >
                                         <div className="flex items-start gap-3">

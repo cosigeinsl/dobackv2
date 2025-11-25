@@ -27,6 +27,7 @@ import {
 } from '../../../../services/kpiService';
 import { usePDFExport } from '../../../../hooks/usePDFExport';
 import { logger } from '../../../../utils/logger';
+import SelectedFiltersBar from '../../../../components/filters/SelectedFiltersBar';
 
 const KEY_OPTIONS: Array<{ key: string; label: string }> = [
     { key: 'clave1', label: 'Clave 1 (Parque)' },
@@ -794,16 +795,23 @@ export const GeofencesReportTab: React.FC = () => {
 
     if (!report || !selectedVehicle) {
         return (
-            <div className="flex items-center justify-center h-full">
-                <div className="text-center text-slate-600">
-                    <p>No hay datos disponibles</p>
+            <div className="h-full w-full p-6 overflow-auto" style={{ backgroundColor: '#ffffff' }}>
+                <SelectedFiltersBar className="mb-4" />
+                <div className="border border-blue-200 rounded-lg p-4" style={{ backgroundColor: '#ffffff' }}>
+                    <div className="flex items-center gap-2 text-blue-700">
+                        <svg className="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <p className="text-sm">No hay datos disponibles</p>
+                    </div>
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="h-full w-full p-6 overflow-auto" style={{ backgroundColor: '#dbeafe' }} id="geofences-report-tab-content">
+        <div className="h-full w-full p-6 overflow-auto" style={{ backgroundColor: '#ffffff' }} id="geofences-report-tab-content">
+            <SelectedFiltersBar className="mb-6" />
             <div className="mb-6 flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                     <div>
@@ -995,7 +1003,7 @@ export const GeofencesReportTab: React.FC = () => {
                     </section>
 
                     {selectedSession && sessionDiagnostics && (
-                        <section className="rounded-xl border border-slate-200 p-4 shadow-sm" style={{ backgroundColor: '#dbeafe' }}>
+                        <section className="rounded-xl border border-slate-200 p-4 shadow-sm" style={{ backgroundColor: '#ffffff' }}>
                             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-3">
                                 <div>
                                     <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-600">Sesión seleccionada · Diagnóstico</h3>
@@ -1039,7 +1047,7 @@ export const GeofencesReportTab: React.FC = () => {
             )}
 
             {unclassifiedDiagnostics && (
-                <section className="mb-8 space-y-4 rounded-xl border border-slate-200 p-4 shadow-sm" style={{ backgroundColor: '#dbeafe' }}>
+                <section className="mb-8 space-y-4 rounded-xl border border-slate-200 p-4 shadow-sm" style={{ backgroundColor: '#ffffff' }}>
                     <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-3">
                         <div>
                             <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-600">Depurador sin clasificar</h3>
@@ -1371,7 +1379,7 @@ export const GeofencesReportTab: React.FC = () => {
                                     ))}
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-200" style={{ backgroundColor: '#dbeafe' }}>
+                            <tbody className="divide-y divide-slate-200" style={{ backgroundColor: '#ffffff' }}>
                                 {sortedSegments.map((segment, idx) => (
                                     <tr
                                         key={`${segment.clave}-${segment.inicio}-${idx}`}
@@ -1406,7 +1414,7 @@ export const GeofencesReportTab: React.FC = () => {
                     const totalSamplesCount = detailView.samples.length;
                     return (
                         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                            <div className="w-full max-w-6xl rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[95vh]" style={{ backgroundColor: '#dbeafe' }}>
+                            <div className="w-full max-w-6xl rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[95vh]" style={{ backgroundColor: '#ffffff' }}>
                                 <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
                                     <div>
                                         <h4 className="text-lg font-semibold text-slate-800">{detailView.title}</h4>
@@ -1466,7 +1474,7 @@ export const GeofencesReportTab: React.FC = () => {
                                                             <th className="px-3 py-2 text-left">Σ km</th>
                                                         </tr>
                                                     </thead>
-                                                    <tbody className="divide-y divide-slate-100" style={{ backgroundColor: '#dbeafe' }}>
+                                                    <tbody className="divide-y divide-slate-100" style={{ backgroundColor: '#ffffff' }}>
                                                         {detailSamples.map((sample, idx) => (
                                                             <tr key={`${sample.timestamp}-${idx}`} className="hover:bg-slate-50">
                                                                 <td className="px-3 py-2 text-slate-600">{formatTimestamp(sample.timestamp)}</td>
@@ -1520,7 +1528,7 @@ export const GeofencesReportTab: React.FC = () => {
                                                             <th className="px-3 py-2 text-left">Archivo</th>
                                                         </tr>
                                                     </thead>
-                                                    <tbody className="divide-y divide-slate-100" style={{ backgroundColor: '#dbeafe' }}>
+                                                    <tbody className="divide-y divide-slate-100" style={{ backgroundColor: '#ffffff' }}>
                                                         {detailGpsLines.map((line, idx) => (
                                                             <tr key={`${line.timestamp}-${idx}`} className="hover:bg-slate-50">
                                                                 <td className="px-3 py-2 text-slate-600">{formatTimestamp(line.timestamp)}</td>
@@ -1555,7 +1563,7 @@ export const GeofencesReportTab: React.FC = () => {
                                                             <th className="px-3 py-2 text-left">Archivo</th>
                                                         </tr>
                                                     </thead>
-                                                    <tbody className="divide-y divide-slate-100" style={{ backgroundColor: '#dbeafe' }}>
+                                                    <tbody className="divide-y divide-slate-100" style={{ backgroundColor: '#ffffff' }}>
                                                         {detailRotativoLines.map((line, idx) => (
                                                             <tr key={`${line.timestamp}-${idx}`} className="hover:bg-slate-50">
                                                                 <td className="px-3 py-2 text-slate-600">{formatTimestamp(line.timestamp)}</td>

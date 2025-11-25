@@ -203,25 +203,25 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
     const dashboardTabs: NavItem[] = useMemo(() => [
         {
             text: 'Panel de Control',
-            path: '/dashboard?tab=0',
+            path: '/dashboard',
             icon: <DashboardIcon fontSize="small" />,
             allowedRoles: [UserRole.MANAGER],
         },
         {
             text: 'Puntos Negros',
-            path: '/dashboard?tab=2',
+            path: '/dashboard/puntos-negros',
             icon: <GeofenceIcon fontSize="small" />,
             allowedRoles: [UserRole.MANAGER],
         },
         {
             text: 'Velocidad',
-            path: '/dashboard?tab=3',
+            path: '/dashboard/velocidad',
             icon: <TelemetryIcon fontSize="small" />,
             allowedRoles: [UserRole.MANAGER],
         },
         {
             text: 'Sesiones & Recorridos',
-            path: '/dashboard?tab=4',
+            path: '/dashboard/sesiones',
             icon: <ReportIcon fontSize="small" />,
             allowedRoles: [UserRole.MANAGER],
         },
@@ -348,7 +348,8 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             padding: 0,
             top: '0 !important',
             left: 0,
-            right: 0
+            right: 0,
+            zIndex: 1000
         }}>
             <Toolbar variant="dense" sx={{
                 height: '100%',

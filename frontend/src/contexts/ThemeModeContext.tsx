@@ -38,8 +38,8 @@ export const ThemeModeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 main: '#0094FF'
             },
             background: {
-                default: mode === 'dark' ? '#121212' : '#dbeafe',
-                paper: mode === 'dark' ? '#1d1d1d' : '#dbeafe'
+                default: mode === 'dark' ? '#121212' : '#ffffff',
+                paper: mode === 'dark' ? '#1d1d1d' : '#ffffff'
             }
         },
         typography: {
@@ -55,15 +55,15 @@ export const ThemeModeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                         margin: 0,
                         padding: 0,
                         overflow: 'hidden',
-                        backgroundColor: mode === 'dark' ? '#121212' : '#dbeafe'
+                        backgroundColor: mode === 'dark' ? '#121212' : '#ffffff'
                     },
                     html: {
                         margin: 0,
                         padding: 0,
-                        backgroundColor: mode === 'dark' ? '#121212' : '#dbeafe'
+                        backgroundColor: mode === 'dark' ? '#121212' : '#ffffff'
                     },
                     '#root': {
-                        backgroundColor: mode === 'dark' ? '#121212' : '#dbeafe'
+                        backgroundColor: mode === 'dark' ? '#121212' : '#ffffff'
                     }
                 }
             }
@@ -71,7 +71,7 @@ export const ThemeModeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }), [mode]);
 
     React.useEffect(() => {
-        const bg = mode === 'dark' ? '#121212' : '#dbeafe';
+        const bg = mode === 'dark' ? '#121212' : '#ffffff';
         document.body.style.backgroundColor = bg;
         document.body.style.color = mode === 'dark' ? '#ffffff' : '#000000';
         document.documentElement.classList.toggle('dark', mode === 'dark');

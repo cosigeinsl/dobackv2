@@ -8,7 +8,10 @@ export interface KPICardProps {
     colorClass?: string;
     description?: string;
     subtitle?: string;
+    formula?: string;
     onClick?: () => void;
+    children?: React.ReactNode;
+    subtitleInline?: boolean;
 }
 
 /**
@@ -22,7 +25,10 @@ export const KPICard: React.FC<KPICardProps> = ({
     colorClass = 'text-slate-800',
     description,
     subtitle,
-    onClick
+    formula,
+    onClick,
+    children,
+    subtitleInline = true
 }) => {
     const getBackgroundClass = (color: string): string => {
         if (color.includes('red')) return 'bg-red-50 text-red-600';
@@ -94,14 +100,14 @@ export const KPICard: React.FC<KPICardProps> = ({
 
     return (
         <div
-            className={`${getCardBackgroundClass(colorClass)} p-3 rounded-xl ${getBorder3DStyles(colorClass)} hover:shadow-xl transition-all duration-200 min-h-[140px] flex flex-col justify-between ${onClick ? 'cursor-pointer' : ''} shadow-lg`}
+            className={`${getCardBackgroundClass(colorClass)} p-2.5 rounded-xl ${getBorder3DStyles(colorClass)} hover:shadow-lg transition-all duration-200 min-h-[115px] flex flex-col justify-between ${onClick ? 'cursor-pointer' : ''} shadow-md`}
             style={{
                 border: `2px solid ${getBorderColor(colorClass)}`
             }}
             onClick={onClick}
         >
-            <div className="flex items-center justify-between mb-3">
-                <div className={`p-2 rounded-lg ${getBackgroundClass(colorClass)}`}>
+            <div className="flex items-center justify-between mb-2">
+                <div className={`p-1.5 rounded-lg ${getBackgroundClass(colorClass)}`}>
                     {icon}
                 </div>
                 <div className="text-right">
@@ -111,9 +117,20 @@ export const KPICard: React.FC<KPICardProps> = ({
                     {unit && <span className="text-sm text-slate-500 ml-1">{unit}</span>}
                 </div>
             </div>
-            <h3 className="text-sm font-semibold text-slate-700">{title}</h3>
-            {subtitle && <p className="text-xs text-slate-500 mt-1">{subtitle}</p>}
-            {description && <p className="text-xs text-slate-500 mt-1">{description}</p>}
+            <h3 className="text-sm font-semibold text-slate-700">
+                {title}
+                {subtitleInline && subtitle && <span className="text-xs font-normal text-slate-500 ml-2">{subtitle}</span>}
+            </h3>
+            {!subtitleInline && subtitle && (
+                <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>
+            )}
+            {formula && (
+                <p className="text-[11px] font-mono italic text-slate-400 mt-0.5">
+                    {formula}
+                </p>
+            )}
+            {description && <p className="text-xs text-slate-500 mt-0.5">{description}</p>}
+            {children}
         </div>
     );
 };

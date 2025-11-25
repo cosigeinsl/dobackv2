@@ -350,6 +350,12 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     // Siempre modo día completo - no necesitamos sincronizar sesiones individuales
 
+    // ✅ Hash de dailySummaries para evitar recargas innecesarias
+    const dailySummariesHash = useMemo(() => {
+        if (!dailySummaries || dailySummaries.length === 0) return '';
+        return dailySummaries.map(s => `${s.vehicleId}-${s.date}-${s.sessionIds?.join(',') || ''}`).sort().join('|');
+    }, [dailySummaries]);
+
     useEffect(() => {
         if (!selectedVehicleId) {
             setSelectedDay('');
@@ -373,12 +379,6 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             }
         }
     }, [selectedVehicleId, dailySummariesHash]); // ✅ Usar hash en lugar de dailySummaries y remover selectedDay de dependencias
-
-    // ✅ Hash de dailySummaries para evitar recargas innecesarias
-    const dailySummariesHash = useMemo(() => {
-        if (!dailySummaries || dailySummaries.length === 0) return '';
-        return dailySummaries.map(s => `${s.vehicleId}-${s.date}-${s.sessionIds?.join(',') || ''}`).sort().join('|');
-    }, [dailySummaries]);
 
     // ✅ Usar useMemo para calcular el summary una sola vez y evitar recargas
     const currentSummary = useMemo(() => {
@@ -1389,7 +1389,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     }
 
     return (
-        <div className="space-y-6" id="sesiones-tab-content" style={{ padding: '24px 0', backgroundColor: '#dbeafe' }}>
+        <div className="space-y-6" id="sesiones-tab-content" style={{ padding: '24px 0', backgroundColor: '#ffffff' }}>
             {/* Barra de filtros unificada */}
             <div style={{ margin: '0 24px 24px 24px' }}>
                 <GlobalFiltersBar
@@ -1414,7 +1414,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" style={{ margin: '0 24px' }}>
                 {/* Mapa con ruta y eventos */}
                 <div className="lg:col-span-2">
-                    <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#dbeafe' }}>
+                    <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#ffffff' }}>
                         <div className="flex items-center gap-2 mb-3" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px' }}>
                             <MapIcon className="h-5 w-5 text-white" />
                             <h3 className="text-base font-semibold text-white">
@@ -1450,7 +1450,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                             vehicleName={`${currentDailySummary?.vehicleName || selectedSession?.vehicleName || 'Vehículo'} (${currentDailySummary?.displayDate || selectedDay})`}
                                         />
                                     ) : (
-                                        <div className="h-full flex items-center justify-center" style={{ backgroundColor: '#dbeafe' }}>
+                                        <div className="h-full flex items-center justify-center" style={{ backgroundColor: '#ffffff' }}>
                                             <div className="flex flex-col items-center gap-2 text-slate-600 p-3">
                                                 <Box sx={{ fontSize: 64 }}>
                                                     <Route />
@@ -1479,7 +1479,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                 </div>
                             </div>
                         ) : (
-                            <div className="h-[600px] flex items-center justify-center flex-col gap-2 text-slate-600" style={{ backgroundColor: '#dbeafe' }}>
+                            <div className="h-[600px] flex items-center justify-center flex-col gap-2 text-slate-600" style={{ backgroundColor: '#ffffff' }}>
                                 <Box sx={{ fontSize: 64 }}>
                                     <Route />
                                 </Box>
@@ -1496,13 +1496,13 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
                 {/* Panel de Ranking */}
                 <div className="lg:col-span-1">
-                    <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#dbeafe' }}>
+                    <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#ffffff' }}>
                         <h3 className="text-base font-semibold text-white mb-3" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px', marginBottom: '12px' }}>
                             🏆 Ranking de Días completos
                         </h3>
 
                         {/* Selector de métrica */}
-                        <div className="mb-4" style={{ backgroundColor: '#dbeafe' }}>
+                        <div className="mb-4" style={{ backgroundColor: '#ffffff' }}>
                             <p className="text-xs text-slate-600 mb-2">Ordenar por:</p>
                             <div className="flex gap-2 flex-wrap">
                                 {[
@@ -1527,11 +1527,11 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
                         {/* Lista de ranking */}
                         {isRankingLoading ? (
-                            <div className="flex justify-center p-3" style={{ backgroundColor: '#dbeafe' }}>
+                            <div className="flex justify-center p-3" style={{ backgroundColor: '#ffffff' }}>
                                 <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500"></div>
                             </div>
                         ) : (
-                            <div className="space-y-3 max-h-[600px] overflow-y-auto" style={{ backgroundColor: '#dbeafe' }}>
+                            <div className="space-y-3 max-h-[600px] overflow-y-auto" style={{ backgroundColor: '#ffffff' }}>
                                 {displayedRanking.map((session: any) => {
                                     const isDaily = Boolean(session.isDaily);
                                     const isSelected = isDaily && session.sessionDate === selectedDay && session.vehicleId === selectedVehicleId;
@@ -1589,7 +1589,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                                 transition: 'all 0.2s',
                                                 backgroundColor: isSelected
                                                     ? `${theme.palette.primary.main}14`
-                                                    : '#dbeafe',
+                                                    : '#ffffff',
                                                 '&:hover': {
                                                     backgroundColor: '#bfdbfe',
                                                     boxShadow: theme.shadows[2]
@@ -1695,7 +1695,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
             {/* Reporte diario debajo del mapa y ranking - Solo visible para ADMIN (no MANAGER) */}
             {user?.role === 'ADMIN' && (
-            <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ margin: '0 24px', backgroundColor: '#dbeafe' }}>
+            <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ margin: '0 24px', backgroundColor: '#ffffff' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                     <h3 className="text-base font-semibold text-white" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px', margin: 0 }}>
                         Informe diario

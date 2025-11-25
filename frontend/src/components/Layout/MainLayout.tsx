@@ -57,7 +57,7 @@ export const MainLayout: React.FC = () => {
             </div>
 
             {/* Contenido principal */}
-            <div className="main-content" style={{ margin: 0, padding: 0, width: '100%', backgroundColor: '#dbeafe' }}>
+            <div className="main-content" style={{ margin: 0, padding: 0, width: '100%', backgroundColor: '#ffffff' }}>
                 <Outlet key={outletKey} />
             </div>
         </div>

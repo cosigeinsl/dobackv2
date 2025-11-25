@@ -16,8 +16,8 @@ import OperationalKeysTab from '../../operations/OperationalKeysTab';
 import { SessionsAndRoutesView } from '../../sessions/SessionsAndRoutesView';
 import SpeedAnalysisTab from '../../speed/SpeedAnalysisTab';
 import BlackSpotsTab from '../../stability/BlackSpotsTab';
-import KPIsTab from './tabs/KPIsTab';
 import { GeofencesReportTab } from './tabs/GeofencesReportTab';
+import KPIsTab from './tabs/KPIsTab';
 
 /**
  * Dashboard Ejecutivo Refactorizado
@@ -142,9 +142,9 @@ export const ExecutiveDashboard: React.FC = () => {
     ];
 
     return (
-        <div className="h-full flex flex-col" style={{ backgroundColor: '#dbeafe', margin: 0, padding: 0, width: '100%' }}>
+        <div className="h-full flex flex-col" style={{ backgroundColor: '#ffffff', margin: 0, padding: 0, width: '100%' }}>
             {/* Header con tabs y botón exportar */}
-            <div className="border-b border-slate-200 px-4 py-2" style={{ margin: 0, backgroundColor: '#dbeafe' }}>
+            <div className="border-b border-slate-200 px-4 py-2" style={{ margin: 0, backgroundColor: '#ffffff' }}>
                 <div className="flex items-center justify-between">
                     {/* Tabs */}
                     <div className="flex gap-2">
@@ -177,14 +177,14 @@ export const ExecutiveDashboard: React.FC = () => {
                 </div>
 
                 {exportError && (
-                    <div className="mt-2 p-2 text-red-600 text-sm rounded" style={{ backgroundColor: '#dbeafe' }}>
+                    <div className="mt-2 p-2 text-red-600 text-sm rounded" style={{ backgroundColor: '#ffffff' }}>
                         {exportError}
                     </div>
                 )}
             </div>
 
             {/* Contenido de tabs */}
-            <div className="flex-1 overflow-hidden" style={{ margin: 0, padding: 0, width: '100%', backgroundColor: '#dbeafe' }}>
+            <div className="flex-1 overflow-hidden" style={{ margin: 0, padding: 0, width: '100%', backgroundColor: '#ffffff' }}>
                 {activeTab === 0 && (
                     <div style={{ overflow: 'hidden', height: '100%', margin: 0, padding: 0, width: '100%' }}>
                         <KPIsTab />
@@ -192,7 +192,7 @@ export const ExecutiveDashboard: React.FC = () => {
                 )}
 
                 {activeTab === 1 && (
-                    <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#dbeafe' }}>
+                    <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#ffffff' }}>
                         <BlackSpotsTab
                             organizationId={getOrganizationId(user?.organizationId)}
                             vehicleIds={filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : undefined}
@@ -203,7 +203,7 @@ export const ExecutiveDashboard: React.FC = () => {
                 )}
 
                 {activeTab === 2 && (
-                    <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#dbeafe' }}>
+                    <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#ffffff' }}>
                         <SpeedAnalysisTab
                             organizationId={getOrganizationId(user?.organizationId)}
                             vehicleIds={filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : undefined}
@@ -214,7 +214,7 @@ export const ExecutiveDashboard: React.FC = () => {
                 )}
 
                 {activeTab === 3 && (
-                    <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#dbeafe' }}>
+                    <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#ffffff' }}>
                         <OperationalKeysTab
                             organizationId={getOrganizationId(user?.organizationId)}
                             vehicleIds={filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : undefined}
@@ -225,7 +225,7 @@ export const ExecutiveDashboard: React.FC = () => {
                 )}
 
                 {activeTab === 4 && (
-                    <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#dbeafe' }}>
+                    <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#ffffff' }}>
                         <SessionsAndRoutesView
                             onSessionDataChange={(session, routeData) => {
                                 setSelectedSessionData({ session, routeData });
@@ -235,7 +235,7 @@ export const ExecutiveDashboard: React.FC = () => {
                 )}
 
                 {activeTab === 5 && (
-                    <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#dbeafe' }}>
+                    <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#ffffff' }}>
                         <GeofencesReportTab />
                     </div>
                 )}
