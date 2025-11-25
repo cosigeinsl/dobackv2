@@ -70,9 +70,9 @@ jobs:
     name: 🚀 Deploy a Producción
     runs-on: ubuntu-latest
     needs: build
-    environment:
-      name: production
-      url: ${{ secrets.FRONTEND_URL }}
+    # environment:
+    #   name: production
+    #   url: ${{ secrets.FRONTEND_URL }}
     
     steps:
     - name: 📥 Descargar artefacto
