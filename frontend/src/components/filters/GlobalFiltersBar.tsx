@@ -20,6 +20,7 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { es } from 'date-fns/locale';
 import React, { useMemo, useState, useCallback } from 'react';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
+import { useAuth } from '../../contexts/AuthContext';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { logger } from '../../utils/logger';
 import AdvancedPDFExportModal from '../export/AdvancedPDFExportModal';
@@ -58,6 +59,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     dailySummaries = [],
     sessions = []
 }) => {
+    const { user } = useAuth();
+    const isManager = user?.role === 'MANAGER';
     const {
         filters,
         vehicles,
@@ -1058,8 +1061,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                         {isExporting ? '...' : 'PDF'}
                     </Button>
                     
-                    {/* Botón Reportes del Mes */}
-                    {onGenerateMonthlyReports && selectedVehicleId && (
+                    {/* Botón Reportes del Mes - Solo para ADMIN */}
+                    {onGenerateMonthlyReports && selectedVehicleId && !isManager && (
                         <Button
                             variant="outlined"
                             size="small"
