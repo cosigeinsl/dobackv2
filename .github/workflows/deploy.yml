@@ -96,9 +96,19 @@ jobs:
         
         if [ -z "${{ secrets.SSH_HOST }}" ]; then
           echo "❌ ERROR: SSH_HOST no está configurado en environment 'production'"
-          echo "📖 Valor esperado: srv844849.hstgr.cloud"
+          echo "📖 Valor recomendado: 31.97.54.148 (IP directa)"
+          echo "📖 Alternativa: srv844849.hstgr.cloud (dominio)"
           echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/production"
           exit 1
+        fi
+        
+        # SSH_PORT es opcional, por defecto 22
+        SSH_PORT="${{ secrets.SSH_PORT }}"
+        if [ -z "$SSH_PORT" ]; then
+          SSH_PORT="22"
+          echo "ℹ️  SSH_PORT no configurado, usando puerto por defecto: 22"
+        else
+          echo "✅ SSH_PORT configurado: $SSH_PORT"
         fi
         
         if [ -z "${{ secrets.SSH_USER }}" ]; then
@@ -117,6 +127,7 @@ jobs:
         
         echo "✅ Todos los secrets requeridos están configurados"
         echo "🔍 SSH_HOST: ${{ secrets.SSH_HOST }}"
+        echo "🔍 SSH_PORT: ${SSH_PORT:-22} (por defecto si no está configurado)"
         echo "🔍 SSH_USER: ${{ secrets.SSH_USER }}"
         echo "🔍 APP_DIR: ${{ secrets.APP_DIR }}"
     
@@ -125,7 +136,15 @@ jobs:
         mkdir -p ~/.ssh
         echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
         chmod 600 ~/.ssh/id_ed25519
-        ssh-keyscan -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
+        
+        # SSH_PORT es opcional, por defecto 22
+        SSH_PORT="${{ secrets.SSH_PORT }}"
+        if [ -z "$SSH_PORT" ]; then
+          SSH_PORT="22"
+        fi
+        
+        # Agregar host a known_hosts con el puerto correcto
+        ssh-keyscan -p $SSH_PORT -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
         
         # Verificar que la clave se guardó correctamente
         echo "🔍 Verificando configuración SSH..."
@@ -136,7 +155,11 @@ jobs:
         
         # Probar conexión SSH
         echo "🔍 Probando conexión SSH..."
-        ssh -v -o ConnectTimeout=10 -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "echo 'Conexion SSH exitosa'" || {
+        SSH_PORT="${{ secrets.SSH_PORT }}"
+        if [ -z "$SSH_PORT" ]; then
+          SSH_PORT="22"
+        fi
+        ssh -p $SSH_PORT -v -o ConnectTimeout=10 -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "echo 'Conexion SSH exitosa'" || {
           echo "❌ Error en conexión SSH"
           echo "Verifica que:"
           echo "  1. SSH_PRIVATE_KEY está configurado correctamente en GitHub Secrets"
@@ -150,11 +173,17 @@ jobs:
         echo "📤 Copiando Backend..."
         echo "Destino: ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/backend/"
         
+        # SSH_PORT es opcional, por defecto 22
+        SSH_PORT="${{ secrets.SSH_PORT }}"
+        if [ -z "$SSH_PORT" ]; then
+          SSH_PORT="22"
+        fi
+        
         # Verificar que el directorio existe en el servidor
-        ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ${{ secrets.APP_DIR }}/backend"
+        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ${{ secrets.APP_DIR }}/backend"
         
         # Copiar archivos
-        scp -r -o StrictHostKeyChecking=no -v backend/* ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/backend/ || {
+        scp -P $SSH_PORT -r -o StrictHostKeyChecking=no -v backend/* ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/backend/ || {
           echo "❌ Error al copiar Backend"
           exit 1
         }
@@ -162,22 +191,31 @@ jobs:
     - name: 📤 Copiar Frontend al servidor
       run: |
         echo "📤 Copiando Frontend..."
-        ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ${{ secrets.APP_DIR }}/frontend/dist"
-        scp -r -o StrictHostKeyChecking=no frontend/dist/* ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/frontend/dist/
+        SSH_PORT="${{ secrets.SSH_PORT }}"
+        if [ -z "$SSH_PORT" ]; then
+          SSH_PORT="22"
+        fi
+        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ${{ secrets.APP_DIR }}/frontend/dist"
+        scp -P $SSH_PORT -r -o StrictHostKeyChecking=no frontend/dist/* ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/frontend/dist/
         
     - name: 🚀 Ejecutar deploy en servidor
       run: |
         echo "🚀 Ejecutando deploy en servidor..."
         echo "Directorio: ${{ secrets.APP_DIR }}"
         
+        SSH_PORT="${{ secrets.SSH_PORT }}"
+        if [ -z "$SSH_PORT" ]; then
+          SSH_PORT="22"
+        fi
+        
         # Verificar que deploy.sh existe
-        ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "ls -la ${{ secrets.APP_DIR }}/deploy.sh || echo '⚠️ deploy.sh no existe'"
+        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "ls -la ${{ secrets.APP_DIR }}/deploy.sh || echo '⚠️ deploy.sh no existe'"
         
         # Ejecutar deploy
-        ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "cd ${{ secrets.APP_DIR }} && chmod +x deploy.sh && ./deploy.sh" || {
+        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "cd ${{ secrets.APP_DIR }} && chmod +x deploy.sh && ./deploy.sh" || {
           echo "❌ Error al ejecutar deploy.sh"
           echo "Verificando logs del servidor..."
-          ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "cd ${{ secrets.APP_DIR }} && tail -50 logs/*.log 2>/dev/null || echo 'No hay logs disponibles'"
+          ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "cd ${{ secrets.APP_DIR }} && tail -50 logs/*.log 2>/dev/null || echo 'No hay logs disponibles'"
           exit 1
         }
         
