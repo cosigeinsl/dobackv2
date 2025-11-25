@@ -46,7 +46,6 @@ import Perfil from './pages/Perfil';
 import Settings from './pages/Settings';
 import UploadData from './pages/UploadData';
 import UploadPage from './pages/UploadPage';
-import IngestionDashboard from './pages/IngestionDashboard';
 
 // Loading component
 const PageLoadingSpinner = () => (
@@ -274,11 +273,6 @@ export const AppRoutes: React.FC = () => {
                 <Route path="/upload-single" element={
                     <ProtectedRoute>
                         <SingleSessionUpload />
-                    </ProtectedRoute>
-                } />
-                <Route path="/ingestion" element={
-                    <ProtectedRoute>
-                        <IngestionDashboard />
                     </ProtectedRoute>
                 } />
                 <Route path="/geofences" element={
