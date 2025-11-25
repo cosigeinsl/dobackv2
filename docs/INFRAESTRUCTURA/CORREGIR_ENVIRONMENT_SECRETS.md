@@ -43,6 +43,12 @@ El workflow "Deploy to Production" no encuentra los secrets porque:
 - **Alternativa:** `srv844849.hstgr.cloud` (dominio, también funciona)
 - **Acción:** Usar `31.97.54.148` para mayor confiabilidad
 
+#### Secret 2.5: SSH_PORT (Opcional)
+- **Valor recomendado:** `22` ✅ (puerto por defecto SSH)
+- **Nota:** Si no se configura, el workflow usará el puerto 22 automáticamente
+- **Solo configurar si:** Tu servidor usa un puerto SSH diferente (ej: 2222)
+- **Acción:** Dejar vacío o configurar `22` si usas el puerto estándar
+
 #### Secret 3: SSH_USER
 - **Valor actual:** `srv844849.hstgr.cloud` ❌ (incorrecto)
 - **Valor correcto:** `root`
@@ -106,6 +112,7 @@ Una vez corregidos todos los secrets:
 
 - [ ] `SSH_PRIVATE_KEY` - Clave privada completa (con BEGIN/END)
 - [ ] `SSH_HOST` - `31.97.54.148` ✅ (IP directa, más confiable)
+- [ ] `SSH_PORT` - `22` ✅ (opcional, por defecto 22)
 - [ ] `SSH_USER` - `root` (no `srv844849.hstgr.cloud`)
 - [ ] `APP_DIR` - `/root/dobacksoft` (no `srv844849.hstgr.cloud`)
 - [ ] `BACKEND_URL` - `http://31.97.54.148:9998` ✅ (IP directa)
