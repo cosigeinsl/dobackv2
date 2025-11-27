@@ -46,9 +46,9 @@ export const DEFAULT_FILTER_PRESETS: FilterPreset[] = [
         name: 'Hoy',
         filters: {
             dateRange: {
-                // cambio aquí: mapear "Hoy" al rango real de datos Doback
-                start: '2025-09-29',
-                end: '2025-10-08'
+                // cambio aquí: mapear "Hoy" al día actual dinámicamente
+                start: getToday(),
+                end: getToday()
             },
             rotativo: 'all',
             clave: ['0', '2', '5', 'other'],
