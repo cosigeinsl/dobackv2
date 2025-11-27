@@ -45,8 +45,17 @@ export class KPICalculationService {
                 where: {
                     organizationId,
                     vehicleId: vehicleIds ? { in: vehicleIds } : undefined,
-                    startTime: { gte: timeRange.start },
-                    endTime: { lte: timeRange.end }
+                    startTime: {
+                        lte: timeRange.end
+                    },
+                    OR: [
+                        {
+                            endTime: {
+                                gte: timeRange.start
+                            }
+                        },
+                        { endTime: null }
+                    ]
                 },
                 include: {
                     Vehicle: true,
@@ -75,23 +84,43 @@ export class KPICalculationService {
                 }
             });
 
-            // Calcular tiempo de conducción total
+            const sessionOverlapBounds = new Map<string, { start: Date; end: Date }>();
+
+            // Calcular tiempo de conducción total (solo porción dentro del rango solicitado)
             const totalDrivingSeconds = sessions.reduce((total, session) => {
-                const endTime = session.endTime || new Date();
-                const duration = endTime.getTime() - session.startTime.getTime();
+                const overlap = this.getSessionOverlapBounds(session, timeRange);
+                if (!overlap) {
+                    return total;
+                }
+
+                sessionOverlapBounds.set(session.id, overlap);
+
+                const duration = overlap.end.getTime() - overlap.start.getTime();
                 return total + Math.floor(duration / 1000);
             }, 0);
 
-            // ✅ CORREGIDO: Calcular distancia real usando Haversine
+            // ✅ CORREGIDO: Calcular distancia real usando Haversine (limitada al rango solicitado)
             const totalKm = sessions.reduce((total, session) => {
-                if (!session.GpsMeasurement || session.GpsMeasurement.length < 2) {
+                const overlap = sessionOverlapBounds.get(session.id) ?? this.getSessionOverlapBounds(session, timeRange);
+                if (!overlap) {
+                    return total;
+                }
+
+                const gpsPoints = (session.GpsMeasurement || [])
+                    .filter(point =>
+                        point.timestamp >= overlap.start &&
+                        point.timestamp <= overlap.end
+                    )
+                    .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+
+                if (gpsPoints.length < 2) {
                     return total;
                 }
                 
                 let sessionDistance = 0;
-                for (let i = 1; i < session.GpsMeasurement.length; i++) {
-                    const prev = session.GpsMeasurement[i - 1];
-                    const curr = session.GpsMeasurement[i];
+                for (let i = 1; i < gpsPoints.length; i++) {
+                    const prev = gpsPoints[i - 1];
+                    const curr = gpsPoints[i];
                     
                     // Calcular distancia entre puntos consecutivos con Haversine
                     sessionDistance += KPICalculationService.haversineDistance(
@@ -119,13 +148,13 @@ export class KPICalculationService {
             const incidents = await this.calculateIncidents(organizationId, timeRange, vehicleIds);
 
             // Calcular violaciones de velocidad
-            const speeding = this.calculateSpeedingViolations(sessions);
+            const speeding = this.calculateSpeedingViolations(sessions, timeRange);
 
             // Calcular tiempo por claves (2 y 5)
             const clave = await this.calculateClaveTimes(organizationId, timeRange, vehicleIds);
 
             // Calcular activaciones de clave 2
-            const activacionesClave2 = this.calculateClave2Activations(sessions);
+            const activacionesClave2 = this.calculateClave2Activations(sessions, timeRange);
 
             const result: KPICalculationResult = {
                 hoursDriving: this.formatDuration(totalDrivingSeconds),
@@ -157,8 +186,8 @@ export class KPICalculationService {
 
         sessions.forEach(session => {
             // Si hay mediciones GPS, calcular tiempo con velocidad < 5 km/h
-            if (session.gpsMeasurements && session.gpsMeasurements.length > 0) {
-                const lowSpeedMeasurements = session.gpsMeasurements.filter(
+            if (session.GpsMeasurement && session.GpsMeasurement.length > 0) {
+                const lowSpeedMeasurements = session.GpsMeasurement.filter(
                     (measurement: any) => measurement.speed < 5
                 );
 
@@ -319,7 +348,10 @@ export class KPICalculationService {
     /**
      * Calcula violaciones de velocidad
      */
-    private static calculateSpeedingViolations(sessions: any[]): {
+    private static calculateSpeedingViolations(
+        sessions: any[],
+        timeRange: { start: Date; end: Date }
+    ): {
         on: { count: number; duration: string };
         off: { count: number; duration: string };
     } {
@@ -329,9 +361,20 @@ export class KPICalculationService {
         let speedingOffDuration = 0;
 
         sessions.forEach(session => {
-            if (session.gpsMeasurements && session.gpsMeasurements.length > 0) {
+            const overlap = this.getSessionOverlapBounds(session, timeRange);
+            if (!overlap) {
+                return;
+            }
+
+            const gpsMeasurements = (session.GpsMeasurement || []).filter(
+                (measurement: any) =>
+                    measurement.timestamp >= overlap.start &&
+                    measurement.timestamp <= overlap.end
+            );
+
+            if (gpsMeasurements.length > 0) {
                 // Buscar mediciones con velocidad excesiva (> 50 km/h en urbano)
-                const speedingMeasurements = session.gpsMeasurements.filter(
+                const speedingMeasurements = gpsMeasurements.filter(
                     (measurement: any) => measurement.speed > 50
                 );
 
@@ -413,17 +456,27 @@ export class KPICalculationService {
     /**
      * Calcula activaciones de clave 2
      */
-    private static calculateClave2Activations(sessions: any[]): number {
+    private static calculateClave2Activations(
+        sessions: any[],
+        timeRange: { start: Date; end: Date }
+    ): number {
         let activations = 0;
 
         sessions.forEach(session => {
-            if (session.stabilityMeasurements) {
-                // Contar mediciones críticas que podrían indicar activación de clave 2
-                const criticalMeasurements = session.stabilityMeasurements.filter(
-                    (measurement: any) => measurement.isLTRCritical || measurement.isDRSHigh
-                );
-                activations += criticalMeasurements.length;
+            const overlap = this.getSessionOverlapBounds(session, timeRange);
+            if (!overlap || !session.StabilityMeasurement) {
+                return;
             }
+
+            // Contar mediciones con SI < 0.20 dentro del rango
+            const criticalMeasurements = session.StabilityMeasurement.filter(
+                (measurement: any) =>
+                    measurement.timestamp >= overlap.start &&
+                    measurement.timestamp <= overlap.end &&
+                    typeof measurement.si === 'number' &&
+                    measurement.si < 0.20
+            );
+            activations += criticalMeasurements.length;
         });
 
         return activations;
@@ -445,6 +498,30 @@ export class KPICalculationService {
         });
 
         return closestMeasurement.estado === 'ON' || closestMeasurement.estado === true;
+    }
+
+    /**
+     * Calcula el traslape real entre la sesión y el rango solicitado
+     */
+    private static getSessionOverlapBounds(
+        session: { startTime: Date; endTime: Date | null },
+        timeRange: { start: Date; end: Date }
+    ): { start: Date; end: Date } | null {
+        const sessionStart = session.startTime;
+        const sessionEnd = session.endTime || new Date();
+
+        if (sessionEnd <= timeRange.start || sessionStart >= timeRange.end) {
+            return null;
+        }
+
+        const overlapStart = sessionStart > timeRange.start ? sessionStart : timeRange.start;
+        const overlapEnd = sessionEnd < timeRange.end ? sessionEnd : timeRange.end;
+
+        if (overlapEnd <= overlapStart) {
+            return null;
+        }
+
+        return { start: overlapStart, end: overlapEnd };
     }
 
     /**

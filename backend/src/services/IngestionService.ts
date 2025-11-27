@@ -46,6 +46,8 @@ interface ProcessResult {
 export class IngestionService {
     private readonly dataFolder: string;
     private readonly processor: UnifiedFileProcessorV2;
+    private readonly minProcessingDateNumeric = 20251125; // 25/11/2025
+    private readonly minProcessingDateLabel = '2025-11-25';
 
     constructor() {
         this.dataFolder = getIngestionDataFolder();
@@ -259,6 +261,15 @@ export class IngestionService {
                         continue;
                     }
 
+                    if (!this.isOnOrAfterMinProcessingDate(parsed.date)) {
+                        logger.info('Archivo ignorado por estar antes del inicio de ingesta automática', {
+                            fileName,
+                            parsedDate: this.formatParsedDate(parsed.date),
+                            minProcessingDate: this.minProcessingDateLabel
+                        });
+                        continue;
+                    }
+
                     // Buscar vehículo por identifier
                     const vehicle = await prisma.vehicle.findFirst({
                         where: {
@@ -355,6 +366,24 @@ export class IngestionService {
                     const parsed = this.parseFileName(firstJob.fileName);
                     if (!parsed) {
                         throw new Error('No se pudo parsear nombre de archivo del primer job');
+                    }
+
+                    if (!this.isOnOrAfterMinProcessingDate(parsed.date)) {
+                        logger.info('Grupo de ingesta eliminado por estar antes del inicio automático configurado', {
+                            groupKey,
+                            parsedDate: this.formatParsedDate(parsed.date),
+                            minProcessingDate: this.minProcessingDateLabel,
+                            files: jobs.map(j => j.fileName)
+                        });
+
+                        await prisma.ingestionJob.deleteMany({
+                            where: {
+                                id: { in: jobs.map(j => j.id) }
+                            }
+                        });
+
+                        result.errors.push(`Jobs eliminados por estar antes del corte ${this.minProcessingDateLabel}: ${groupKey}`);
+                        continue;
                     }
 
                     // ✅ VALIDAR QUE EL GRUPO ESTÉ COMPLETO (ESTABILIDAD + GPS + ROTATIVO)
@@ -694,6 +723,33 @@ export class IngestionService {
         }
 
         return files;
+    }
+
+    /**
+     * Determina si la fecha del archivo está dentro del rango permitido (>= 25/11/2025)
+     */
+    private isOnOrAfterMinProcessingDate(dateStr: string): boolean {
+        if (!dateStr) {
+            return false;
+        }
+
+        const numericDate = parseInt(dateStr, 10);
+        if (Number.isNaN(numericDate)) {
+            return false;
+        }
+
+        return numericDate >= this.minProcessingDateNumeric;
+    }
+
+    /**
+     * Formatea string YYYYMMDD a YYYY-MM-DD para logging
+     */
+    private formatParsedDate(dateStr: string): string {
+        if (!dateStr || dateStr.length !== 8) {
+            return dateStr;
+        }
+
+        return `${dateStr.substring(0, 4)}-${dateStr.substring(4, 6)}-${dateStr.substring(6, 8)}`;
     }
 }
 

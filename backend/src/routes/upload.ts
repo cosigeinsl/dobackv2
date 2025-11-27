@@ -567,107 +567,141 @@ function validateRelatedFiles(files: Express.Multer.File[]) {
   return vehicleGroups;
 }
 
-// Endpoint para subida múltiple de archivos
-router.post('/multiple', upload.array('files', 10), async (req, res) => {
+// Endpoint para subida múltiple de archivos (usa el flujo unificado)
+router.post('/multiple', upload.array('files', 60), async (req, res) => {
+  const cleanupTempFiles = () => {
+    if (!req.files) return;
+    (req.files as Express.Multer.File[]).forEach((file: Express.Multer.File) => {
+      if (file?.path && fs.existsSync(file.path)) {
+        fs.unlinkSync(file.path);
+      }
+    });
+  };
+
   try {
-    if (!req.files || req.files.length === 0) {
+    if (!req.files || (req.files as Express.Multer.File[]).length === 0) {
       return res.status(400).json({ error: 'No se proporcionaron archivos' });
     }
 
     const userId = (req as any).user?.id || 'system';
-    const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+    const organizationId =
+      (req as any).orgId || (req as any).user?.organizationId || (req as any).user?.Organization?.id;
 
-    logger.info(`📁 Procesando ${req.files.length} archivos:`);
-    (req.files as Express.Multer.File[]).forEach((file: Express.Multer.File) => logger.info(`  - ${file.originalname}`));
+    if (!organizationId) {
+      throw new Error('organizationId no disponible para la subida manual');
+    }
 
-    // Validar archivos relacionados
+    logger.info('📁 Subida manual iniciada', {
+      userId,
+      organizationId,
+      files: (req.files as Express.Multer.File[]).map(file => file.originalname)
+    });
+
     const vehicleGroups = validateRelatedFiles(req.files as Express.Multer.File[]);
-
     const results: any[] = [];
-    const errors: any[] = [];
+    const errors: Array<{ file: string; error: string }> = [];
+    const allSessionIds: string[] = [];
 
-    // Procesar cada grupo de archivos por vehículo y fecha
     for (const [vehicleId, dates] of Object.entries(vehicleGroups)) {
       for (const [date, types] of Object.entries(dates)) {
-        const groupResult = {
-          vehicleId,
-          date,
-          files: {} as any,
-          sessions: {} as any,
-          totalSessions: 0,
-          totalMeasurements: 0
-        };
+        const archivos: Array<{ nombre: string; buffer: Buffer }> = [];
 
-        // Obtener o crear vehículo
-        const vehicleDbId = await getOrCreateVehicle(vehicleId, organizationId);
-
-        // Procesar cada tipo de archivo en el grupo
         for (const [type, file] of Object.entries(types)) {
+          if (!file?.path) continue;
+
           try {
-            const content = fs.readFileSync(file.path, 'utf8');
-            let sessions: any[] = [];
-
-            switch (type) {
-              case 'estabilidad':
-                sessions = parseStabilityFile(content);
-                break;
-              case 'gps':
-                sessions = parseGpsFile(content);
-                break;
-              case 'rotativo':
-                sessions = parseRotativoFile(content);
-                break;
-              case 'can':
-                sessions = parseCanFile(content);
-                break;
-            }
-
-            groupResult.files[type] = {
-              fileName: file.originalname,
-              sessionsCount: sessions.length,
-              measurementsCount: sessions.reduce((sum, s) => sum + s.measurements.length, 0),
-              fileSize: file.size
-            };
-
-            groupResult.sessions[type] = sessions.map(s => ({
-              sessionNumber: s.sessionNumber,
-              startTime: s.startTime,
-              measurementsCount: s.measurements.length
-            }));
-
-            groupResult.totalSessions += sessions.length;
-            groupResult.totalMeasurements += sessions.reduce((sum, s) => sum + s.measurements.length, 0);
-
-            // Guardar sesiones en base de datos
-            for (const session of sessions) {
-              session.tipo = type;
-              session.endTime = new Date(session.startTime.getTime() + (session.measurements.length * 1000));
-
-              await saveSession(session, vehicleDbId, userId, organizationId);
-            }
-
-            // Registrar archivo subido (simulado)
-            logger.info(`Archivo registrado: ${file.originalname} tipo: ${type}`);
-
-            logger.info(`✅ ${type.toUpperCase()}: ${sessions.length} sesiones, ${sessions.reduce((sum, s) => sum + s.measurements.length, 0)} mediciones`);
-
-          } catch (error) {
-            errors.push({
-              file: file.originalname,
-              error: (error as Error).message
-            });
-            logger.error(`❌ Error procesando ${file.originalname}:`, error);
+            const buffer = fs.readFileSync(file.path);
+            archivos.push({ nombre: file.originalname, buffer });
+          } catch (readError: any) {
+            logger.error(`❌ Error leyendo archivo temporal ${file.path}`, readError);
+            errors.push({ file: file.originalname, error: readError.message });
           }
         }
 
-        results.push(groupResult);
+        if (archivos.length === 0) {
+          errors.push({ file: `${vehicleId}_${date}`, error: 'Sin archivos válidos para procesar' });
+          continue;
+        }
 
-        // Limpiar archivos temporales
-        Object.values(types).forEach(file => {
-          if (fs.existsSync(file.path)) {
-            fs.unlinkSync(file.path);
+        try {
+          const processingResult = await unifiedFileProcessorV2.procesarArchivos(
+            archivos,
+            organizationId,
+            userId
+          );
+
+          allSessionIds.push(...processingResult.sessionIds);
+
+          if (processingResult.problemas?.length) {
+            processingResult.problemas.forEach(problem => {
+              errors.push({ file: problem.archivo, error: problem.error });
+            });
           }
+
+          const sessionDetails = processingResult.sessionDetails || [];
+
+          const summarizeFiles = () => {
+            const summary: Record<string, { fileName: string; sessionsCount: number; measurementsCount: number; fileSize: number }> = {};
+
+            sessionDetails.forEach(session => {
+              (['estabilidad', 'gps', 'rotativo'] as const).forEach(key => {
+                const detail = session[key];
+                if (!detail) return;
+                if (!summary[key]) {
+                  const originalFile = types[key as keyof typeof types];
+                  summary[key] = {
+                    fileName: detail.fileName,
+                    sessionsCount: 0,
+                    measurementsCount: 0,
+                    fileSize: originalFile?.size || 0
+                  };
+                }
+                summary[key].fileName = detail.fileName;
+                summary[key].sessionsCount += 1;
+                summary[key].measurementsCount += detail.measurements || 0;
+              });
+            });
+
+            return summary;
+          };
+
+          results.push({
+            vehicleId,
+            date,
+            files: summarizeFiles(),
+            sessions: sessionDetails.map(session => ({
+              sessionNumber: session.sessionNumber,
+              sessionId: session.sessionId,
+              startTime: session.startTime,
+              endTime: session.endTime,
+              durationSeconds: session.durationSeconds,
+              measurements: session.measurements,
+              status: session.status,
+              reason: session.reason
+            })),
+            totalSessions: processingResult.sesionesCreadas,
+            totalMeasurements: processingResult.estadisticas.totalMediciones
+          });
+        } catch (processingError: any) {
+          logger.error(`❌ Error procesando grupo ${vehicleId} ${date}`, processingError);
+          errors.push({ file: `${vehicleId}_${date}`, error: processingError.message });
+        }
+      }
+    }
+
+    cleanupTempFiles();
+
+    if (allSessionIds.length > 0) {
+      try {
+        const { UploadPostProcessor } = await import('../services/upload/UploadPostProcessor');
+        const postResult = await UploadPostProcessor.process(allSessionIds);
+        logger.info('✅ Post-procesamiento de subida manual completado', {
+          events: postResult.eventsGenerated,
+          segments: postResult.segmentsGenerated
         });
+      } catch (postError: any) {
+        logger.error('❌ Error en post-procesamiento de subida manual', postError);
+        errors.push({ file: 'post-processing', error: postError.message });
       }
     }
 
@@ -676,27 +710,17 @@ router.post('/multiple', upload.array('files', 10), async (req, res) => {
       message: `Procesados ${req.files.length} archivos exitosamente`,
       data: {
         totalFiles: req.files.length,
-        vehicleGroups: Object.keys(vehicleGroups).length,
+        vehicleGroups: results.length,
         results,
         errors: errors.length > 0 ? errors : undefined
       }
     });
-
-  } catch (error) {
-    logger.error('Error procesando archivos múltiples:', error);
-
-    // Limpiar archivos temporales
-    if (req.files) {
-      (req.files as Express.Multer.File[]).forEach((file: Express.Multer.File) => {
-        if (fs.existsSync(file.path)) {
-          fs.unlinkSync(file.path);
-        }
-      });
-    }
-
+  } catch (error: any) {
+    logger.error('❌ Error procesando archivos múltiples', error);
+    cleanupTempFiles();
     res.status(500).json({
       error: 'Error procesando archivos múltiples',
-      details: (error as Error).message
+      details: error.message
     });
   }
 });
