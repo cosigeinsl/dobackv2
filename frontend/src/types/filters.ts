@@ -29,6 +29,7 @@ export interface FilterState {
 
 // Helper function to get date strings (se llama una sola vez al importar)
 const getToday = () => new Date().toISOString().split('T')[0] || '';
+const getYesterday = () => new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0] || '';
 const getWeekAgo = () => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] || '';
 const getMonthAgo = () => new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] || '';
 const getYearAgo = () => {
@@ -42,13 +43,13 @@ const getYearAgo = () => {
 // Solo los presets marcados explícitamente con isDefault: true están protegidos
 export const DEFAULT_FILTER_PRESETS: FilterPreset[] = [
     {
-        id: 'today',
-        name: 'Hoy',
+        id: 'yesterday',
+        name: 'Ayer',
         filters: {
             dateRange: {
-                // cambio aquí: mapear "Hoy" al día actual dinámicamente
-                start: getToday(),
-                end: getToday()
+                // cambio aquí: el preset debe tomar los datos del día anterior cargado
+                start: getYesterday(),
+                end: getYesterday()
             },
             rotativo: 'all',
             clave: ['0', '2', '5', 'other'],
