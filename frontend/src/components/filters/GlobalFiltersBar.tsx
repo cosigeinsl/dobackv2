@@ -99,7 +99,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
             createPreset(presetName.trim(), filters);
             setPresetName('');
             setShowSaveDialog(false);
-            logger.info('Preset guardado:', presetName);
+            logger.info('Plantilla guardada:', presetName);
         }
     };
 
@@ -293,7 +293,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     }
                                 }}
                                 displayEmpty
-                                inputProps={{ 'aria-label': 'Presets' }}
+                                inputProps={{ 'aria-label': 'Plantillas' }}
                                 MenuProps={{
                                     PaperProps: {
                                         sx: {
@@ -305,7 +305,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 }}
                                 renderValue={(selected) => {
                                     if (!selected || selected === '') {
-                                        return 'Presets';
+                                        return 'Plantillas';
                                     }
                                     const preset = presets.find(p => p.id === selected);
                                     return preset?.name || selected;
@@ -399,7 +399,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     }
                                 }}
                             >
-                                <MenuItem value="" sx={{ fontSize: '0.75rem', display: 'none' }}>Seleccionar preset...</MenuItem>
+                                <MenuItem value="" sx={{ fontSize: '0.75rem', display: 'none' }}>Seleccionar plantilla...</MenuItem>
                                 {presets.map((preset) => (
                                     <MenuItem
                                         key={preset.id}
@@ -510,11 +510,16 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 displayEmpty
                                 inputProps={{ 'aria-label': 'Parque' }}
                                 MenuProps={{
+                                    disablePortal: false,
+                                    keepMounted: true,
                                     PaperProps: {
                                         sx: {
                                             '& .MuiMenuItem-root': {
                                                 color: '#000000'
-                                            }
+                                            },
+                                            zIndex: 2500,
+                                            maxHeight: 320,
+                                            overflowY: 'auto'
                                         }
                                     }
                                 }}
@@ -683,11 +688,16 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             displayEmpty
                             inputProps={{ 'aria-label': 'Vehículos' }}
                             MenuProps={{
+                                disablePortal: false,
+                                keepMounted: true,
                                 PaperProps: {
                                     sx: {
                                         '& .MuiMenuItem-root': {
                                             color: '#000000'
-                                        }
+                                        },
+                                        zIndex: 2500,
+                                        maxHeight: 320,
+                                        overflowY: 'auto'
                                     }
                                 }
                             }}
@@ -1179,12 +1189,12 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     fullWidth
                 >
                     <DialogTitle>
-                        Guardar Preset de Filtros
+                        Guardar Plantilla de Filtros
                     </DialogTitle>
                     <DialogContent>
                         <TextField
                             fullWidth
-                            label="Nombre del preset"
+                            label="Nombre de la plantilla"
                             placeholder="Ej: Las Rozas - Vehículo X - Noviembre"
                             value={presetName}
                             onChange={(e) => setPresetName(e.target.value)}
@@ -1231,11 +1241,11 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     fullWidth
                 >
                     <DialogTitle>
-                        Eliminar Preset
+                        Eliminar Plantilla
                     </DialogTitle>
                     <DialogContent>
                         <Typography>
-                            ¿Estás seguro de que quieres eliminar el preset "{presets.find(p => p.id === presetToDelete)?.name || ''}"?
+                            ¿Estás seguro de que quieres eliminar la plantilla "{presets.find(p => p.id === presetToDelete)?.name || ''}"?
                         </Typography>
                         <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
                             Esta acción no se puede deshacer.
