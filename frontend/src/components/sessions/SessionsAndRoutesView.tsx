@@ -5,12 +5,20 @@ import {
 import {
     Box,
     Button,
+    CircularProgress,
+    FormControl,
+    FormControlLabel,
+    InputLabel,
     LinearProgress,
+    MenuItem,
+    Select,
+    Switch,
+    Tooltip,
     Typography,
     useTheme
 } from '@mui/material';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SESSION_ENDPOINTS } from '../../config/api';
+import { SESSION_ENDPOINTS, SPEED_ENDPOINTS } from '../../config/api';
 import { getOrganizationId } from '../../config/organization';
 import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
 import { useAuth } from '../../hooks/useAuth';
@@ -78,7 +86,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     const sessionRouteCache = useRef<Map<string, {
         route: Array<{ lat: number; lng: number; speed: number; timestamp: Date }>;
-        events: Array<{ id: string; lat: number; lng: number; type: string; severity: string; timestamp: Date }>;
+        events: Array<Record<string, any>>;
         session: any;
         stats: any;
     }>>(new Map());
@@ -95,7 +103,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     const [selectedSessionId, setSelectedSessionId] = useState<string>('');
     const [routeData, setRouteData] = useState<{
         route: Array<{ lat: number; lng: number; speed: number; timestamp: Date }>;
-        events: Array<{ id: string; lat: number; lng: number; type: string; severity: string; timestamp: Date }>;
+        events: Array<Record<string, any>>;
         session: any;
         stats: {
             validRoutePoints: number;
@@ -125,6 +133,15 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     const [ranking, setRanking] = useState<any[]>([]);
     const [rankingMetric, setRankingMetric] = useState<'events' | 'distance' | 'duration' | 'speed'>('events');
     const [loadingRanking, setLoadingRanking] = useState(false);
+    // ✅ NUEVO: Selector de tipo de eventos a mostrar
+    type EventDisplayMode = 'none' | 'stability' | 'speed';
+    const [eventDisplayMode, setEventDisplayMode] = useState<EventDisplayMode>('none');
+    const [mapEvents, setMapEvents] = useState<Record<string, any>[]>([]);
+    const [mapEventsLoading, setMapEventsLoading] = useState(false);
+    const [mapEventsError, setMapEventsError] = useState<string | null>(null);
+    
+    // ✅ Mantener compatibilidad con código existente
+    const showEventsOnMap = eventDisplayMode !== 'none';
 
     // Sincronizar filtros globales con el estado local
     useEffect(() => {
@@ -177,38 +194,92 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     // Calendario eliminado - ahora se usa GlobalFiltersBar
 
-    // Cargar ranking de sesiones
+    // ✅ Cargar ranking de sesiones desde el API
     const loadRanking = useCallback(async () => {
         try {
             setLoadingRanking(true);
-            logger.info('Cargando ranking de sesiones');
+            logger.info('Cargando ranking de sesiones', {
+                metric: rankingMetric,
+                vehicleId: selectedVehicleId,
+                organizationId: getOrganizationId(user?.organizationId)
+            });
 
+            const orgId = getOrganizationId(user?.organizationId || '');
             const params = new URLSearchParams({
-                organizationId: getOrganizationId(user?.organizationId),
+                organizationId: orgId,
                 metric: rankingMetric,
                 limit: '10'
             });
 
-            if (selectedVehicleId) {
+            // ✅ Incluir filtros de fechas y vehículos desde filtros globales
+            if (filters.dateRange?.start) {
+                params.append('startDate', filters.dateRange.start);
+            }
+            if (filters.dateRange?.end) {
+                params.append('endDate', filters.dateRange.end);
+            }
+            // ✅ Priorizar filtros globales sobre selectedVehicleId
+            if (filters.vehicles && filters.vehicles.length > 0) {
+                params.append('vehicleIds', filters.vehicles.join(','));
+            } else if (selectedVehicleId) {
                 params.append('vehicleIds', selectedVehicleId);
             }
 
-            const response = await apiService.get<{ ranking: any[]; total: number }>(
-                `${SESSION_ENDPOINTS.RANKING}?${params.toString()}`
-            );
+            logger.info('Parámetros del ranking', { params: params.toString() });
+
+            const response = await apiService.get<{
+                ranking: any[];
+                total: number;
+                metric?: string;
+            }>(`${SESSION_ENDPOINTS.RANKING}?${params.toString()}`);
 
             if (response.success && response.data) {
-                setRanking(response.data.ranking || []);
-                logger.info(`Ranking cargado: ${response.data.ranking?.length || 0} sesiones`);
+                // ✅ CORRECCIÓN: Usar el mismo parsing que SpeedAnalysisTab y BlackSpotsTab
+                const root: any = response as any;
+                const dataRank: any = (root.data && root.data.data) ? root.data.data : response.data;
+                const rankingData = dataRank?.ranking || dataRank?.data?.ranking || response.data.ranking || [];
+                
+                // ✅ Adaptar formato del ranking del API al formato esperado por el renderizado
+                const adaptedRanking = rankingData.map((session: any) => ({
+                    ...session,
+                    // ✅ El ranking del API viene con sesiones individuales, no diarias
+                    isDaily: false,
+                    sessionDate: session.startTime ? new Date(session.startTime).toISOString().split('T')[0] : undefined,
+                    // ✅ Asegurar que tenga los campos necesarios
+                    sessionId: session.sessionId || session.id,
+                    vehicleName: session.vehicleName || 'Vehículo',
+                    vehicleId: session.vehicleId
+                }));
+                
+                logger.info('Ranking de sesiones cargado exitosamente', {
+                    success: response.success,
+                    hasData: !!response.data,
+                    rankingLength: adaptedRanking.length,
+                    firstSession: adaptedRanking[0],
+                    dataRankKeys: dataRank ? Object.keys(dataRank) : []
+                });
+                
+                setRanking(adaptedRanking);
+            } else {
+                logger.warn('No se pudo cargar ranking de sesiones', {
+                    success: response.success,
+                    hasData: !!response.data,
+                    error: response.error
+                });
+                setRanking([]);
             }
 
-        } catch (err) {
-            logger.error('Error cargando ranking de sesiones:', err);
+        } catch (err: any) {
+            logger.error('Error cargando ranking de sesiones', {
+                error: err?.message || String(err),
+                stack: err?.stack
+            });
+            setRanking([]);
         } finally {
             setLoadingRanking(false);
         }
-    }, [rankingMetric, selectedVehicleId]);
-
+    }, [rankingMetric, selectedVehicleId, user?.organizationId, filters]);
+    
     useEffect(() => {
         loadRanking();
     }, [loadRanking]);
@@ -335,6 +406,307 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
         loadDailySummaries();
     }, [sessionsDataHash, selectedVehicleId]); // ✅ Usar hash en lugar de sessionsData completo
+
+    const sessionDayIdentifier = useMemo(() => {
+        if (!selectedVehicleId || !selectedDay) {
+            return null;
+        }
+        return `day-${selectedVehicleId}-${selectedDay}`;
+    }, [selectedVehicleId, selectedDay]);
+
+    // ✅ Cargar eventos de velocidad
+    // NOTA: Este endpoint devuelve violaciones agrupadas por episodios (backend usa agruparPorEpisodios)
+    // La fuente de verdad es el backend que agrupa múltiples violaciones en episodios
+    // IMPORTANTE: Debe usar la misma normalización que SpeedAnalysisTab para consistencia
+    const loadSpeedEvents = useCallback(async () => {
+        if (!sessionDayIdentifier || !selectedVehicleId || !selectedDay) {
+            setMapEvents([]);
+            return;
+        }
+
+        try {
+            setMapEventsLoading(true);
+            setMapEventsError(null);
+
+            logger.info('Solicitando eventos de velocidad para mapa', {
+                sessionId: sessionDayIdentifier,
+                vehicleId: selectedVehicleId,
+                date: selectedDay
+            });
+
+            // Obtener organizationId desde user
+            const orgId = getOrganizationId(user?.organizationId || '');
+            
+            // ✅ Usar los mismos parámetros por defecto que SpeedAnalysisTab
+            // NOTA: SpeedAnalysisTab NO envía 'inPark' ni 'minSpeed', pero aquí los incluimos
+            // para mostrar TODAS las violaciones del día (sin filtros adicionales)
+            const params = new URLSearchParams({
+                organizationId: orgId,
+                rotativoOn: 'all',        // Igual que SpeedAnalysisTab (default: 'all')
+                violationType: 'all',      // Igual que SpeedAnalysisTab (default: 'all')
+                inPark: 'all',            // ✅ Extra: incluir también en parque
+                minSpeed: '0'              // ✅ Extra: sin filtro de velocidad mínima
+            });
+
+            if (selectedVehicleId) {
+                params.append('vehicleIds', selectedVehicleId);
+            }
+            if (selectedDay) {
+                params.append('startDate', selectedDay);
+                params.append('endDate', selectedDay);
+            }
+
+            // ✅ CORRECCIÓN: El tipo genérico debe ser el objeto data del backend
+            // El backend devuelve: { success: true, data: { violations: [...], stats: {...}, summary: {...} } }
+            // apiService.get devuelve: { success: true, data: { violations: [...], stats: {...}, summary: {...} }, error?: string }
+            // Entonces response.data es { violations: [...], stats: {...}, summary: {...} }
+            const response = await apiService.get<{
+                violations: any[];
+                stats?: any;
+                summary?: any;
+            }>(`${SPEED_ENDPOINTS.VIOLATIONS}?${params.toString()}`);
+
+            logger.info('Respuesta de eventos de velocidad', {
+                success: response.success,
+                hasData: !!response.data,
+                dataKeys: response.data ? Object.keys(response.data) : []
+            });
+
+            if (!response.success || !response.data) {
+                logger.warn('No se pudieron obtener eventos de velocidad', {
+                    success: response.success,
+                    hasData: !!response.data,
+                    error: response.error
+                });
+                setMapEvents([]);
+                setMapEventsError(response.error || 'No se pudieron obtener los eventos de velocidad.');
+                return;
+            }
+
+            // ✅ El backend devuelve { success: true, data: { violations: [...] } }
+            // apiService.get devuelve { success: true, data: { violations: [...] } }
+            // Entonces response.data es { violations: [...] } (igual que en SpeedAnalysisTab)
+            const violations = response.data.violations || [];
+            
+            logger.info('Violaciones extraídas', {
+                count: violations.length,
+                sample: violations[0] ? {
+                    id: violations[0].id,
+                    lat: violations[0].lat,
+                    lng: violations[0].lng,
+                    speed: violations[0].speed,
+                    hasValidCoords: violations[0].lat && violations[0].lng
+                } : null
+            });
+            
+            // ✅ NORMALIZACIÓN: Aplicar la misma lógica que SpeedAnalysisTab
+            // FUENTE DE VERDAD: El backend agrupa violaciones por episodios (agruparPorEpisodios)
+            // Cada episodio representa múltiples violaciones agrupadas espacial y temporalmente
+            // 
+            // Pasos de normalización (igual que SpeedAnalysisTab.normalizeBackendViolations):
+            // 1. Filtrar solo violaciones graves/moderadas/leves (excluir 'correcto')
+            //    - 'correcto' significa que no hay exceso de velocidad
+            // 2. Filtrar coordenadas válidas (lat/lng dentro de rangos válidos)
+            // 
+            // NOTA: No convertimos 'moderada' a 'moderado' aquí porque usamos 'severity' 
+            //       que ya está normalizado a 'critical'/'high'/'medium'
+            const normalizedViolations = violations
+                .filter((violation: any) =>
+                    violation.violationType === 'grave' ||
+                    violation.violationType === 'moderada' ||
+                    violation.violationType === 'leve'
+                )
+                .filter((v: any) => 
+                    v.lat && v.lng && 
+                    !isNaN(Number(v.lat)) && !isNaN(Number(v.lng)) &&
+                    Number(v.lat) >= -90 && Number(v.lat) <= 90 &&
+                    Number(v.lng) >= -180 && Number(v.lng) <= 180
+                );
+            
+            logger.info('Violaciones normalizadas y filtradas', {
+                totalFromBackend: violations.length,
+                afterFilteringCorrecto: violations.filter((v: any) => 
+                    v.violationType === 'grave' || v.violationType === 'moderada' || v.violationType === 'leve'
+                ).length,
+                afterFilteringCoords: normalizedViolations.length,
+                correctoExcluded: violations.filter((v: any) => v.violationType === 'correcto').length,
+                sampleViolation: normalizedViolations[0] ? {
+                    id: normalizedViolations[0].id,
+                    type: normalizedViolations[0].violationType,
+                    speed: normalizedViolations[0].speed,
+                    hasCoords: !!(normalizedViolations[0].lat && normalizedViolations[0].lng)
+                } : null
+            });
+            
+            const speedEvents = normalizedViolations.map((violation: any) => ({
+                id: violation.id,
+                lat: Number(violation.lat),
+                lng: Number(violation.lng),
+                type: 'SPEED_VIOLATION',
+                severity: violation.violationType === 'grave' ? 'critical' : 
+                         violation.violationType === 'moderada' ? 'high' : 'medium',
+                timestamp: violation.timestamp,
+                speed: violation.speed,
+                speedLimit: violation.speedLimit,
+                roadType: violation.roadType,
+                vehicleId: violation.vehicleId,
+                vehicleName: violation.vehicleName || violation.vehicleId,
+                eventType: 'speed', // ✅ Marcar como evento de velocidad
+                // ✅ Campos adicionales del backend para SpeedViolationPopup
+                rotativoOn: violation.rotativoOn,
+                inPark: violation.inPark,
+                excess: violation.excess,
+                durationSeconds: violation.durationSeconds,
+                distanceKm: violation.distanceKm,
+                totalViolations: violation.totalViolations,
+                avgExcess: violation.avgExcess,
+                avgSpeed: violation.avgSpeed
+            }));
+
+            setMapEvents(speedEvents);
+            logger.info('Eventos de velocidad cargados', {
+                count: speedEvents.length
+            });
+        } catch (error: any) {
+            logger.error('Error cargando eventos de velocidad', {
+                error: error?.message || String(error),
+                sessionId: sessionDayIdentifier
+            });
+            setMapEvents([]);
+            setMapEventsError(error?.message || 'Error desconocido cargando eventos de velocidad.');
+        } finally {
+            setMapEventsLoading(false);
+        }
+    }, [sessionDayIdentifier, selectedVehicleId, selectedDay, user?.organizationId]);
+
+    const loadAggregatedEvents = useCallback(async () => {
+        if (!sessionDayIdentifier) {
+            setMapEvents([]);
+            return;
+        }
+
+        try {
+            setMapEventsLoading(true);
+            setMapEventsError(null);
+
+            logger.info('Solicitando eventos agrupados para mapa', {
+                sessionId: sessionDayIdentifier
+            });
+
+            const response = await apiService.get<{
+                clusters: any[];
+                totalEvents: number;
+                stats: {
+                    grave: number;
+                    moderada: number;
+                    leve: number;
+                };
+            }>(SESSION_ENDPOINTS.EVENTS_SUMMARY, {
+                params: {
+                    sessionId: sessionDayIdentifier,
+                    clusterRadius: 30, // ✅ Mismo radio que Puntos Negros
+                    timeWindow: 60 // ✅ Misma ventana temporal que Puntos Negros
+                }
+            });
+
+            if (!response.success || !response.data) {
+                setMapEvents([]);
+                setMapEventsError(response.error || 'No se pudieron obtener los eventos agrupados.');
+                return;
+            }
+
+            const severityMap: Record<string, string> = {
+                grave: 'critical',
+                moderada: 'high',
+                leve: 'medium',
+                critical: 'critical',
+                high: 'high',
+                medium: 'medium'
+            };
+
+            const clusters = response.data.clusters || [];
+            const aggregated = clusters.map((cluster: any) => {
+                const representative = cluster.events?.[0];
+                const dominantSeverity = (cluster.dominantSeverity || representative?.severity || 'medium').toString().toLowerCase();
+                
+                // ✅ CORRECCIÓN: Extraer todos los eventos del cluster (no solo el representativo)
+                const allClusterEvents = cluster.events || [];
+                
+                // ✅ CORRECCIÓN: Extraer vehículos únicos de todos los eventos del cluster
+                const vehicleIds = new Set<string>();
+                const vehicleNames = new Set<string>();
+                allClusterEvents.forEach((evt: any) => {
+                    if (evt.vehicleId) vehicleIds.add(evt.vehicleId);
+                    if (evt.vehicleName) vehicleNames.add(evt.vehicleName);
+                    // También buscar en session_id si no hay vehicleId directo
+                    if (!evt.vehicleId && evt.session_id) {
+                        // El session_id puede contener información del vehículo
+                        vehicleIds.add(evt.session_id);
+                    }
+                });
+
+                return {
+                    id: cluster.id,
+                    clusterId: cluster.id,
+                    lat: cluster.lat,
+                    lng: cluster.lng,
+                    type: (representative?.type || 'Evento agrupado').toString().split(',')[0], // ✅ Solo primer tipo si hay múltiples
+                    severity: severityMap[dominantSeverity] || 'medium',
+                    timestamp: representative?.timestamp || cluster.timeSpan?.start || new Date().toISOString(),
+                    si: representative?.si,
+                    roll: representative?.roll,
+                    ay: representative?.ay,
+                    ax: representative?.ax,
+                    az: representative?.az,
+                    gx: representative?.gx,
+                    gy: representative?.gy,
+                    gz: representative?.gz,
+                    speed: representative?.speed,
+                    rotativoState: representative?.rotativoState,
+                    gpsTimeDiff: representative?.gpsTimeDiff,
+                    clusterFrequency: cluster.frequency,
+                    groupedCount: representative?._groupedCount || cluster.temporalFrequency || cluster.events?.length || 1,
+                    groupedEvents: representative?._groupedEvents || cluster.events?.map((evt: any) => evt.id),
+                    // ✅ CORRECCIÓN: Incluir todos los eventos del cluster y vehículos
+                    allClusterEvents: allClusterEvents, // Todos los eventos del cluster
+                    vehicleIds: Array.from(vehicleIds),
+                    vehicleNames: Array.from(vehicleNames),
+                    source: 'cluster',
+                    eventType: 'stability' // ✅ Marcar como evento de estabilidad
+                };
+            });
+
+            setMapEvents(aggregated);
+            logger.info('Eventos agrupados cargados', {
+                aggregatedCount: aggregated.length
+            });
+        } catch (error: any) {
+            logger.error('Error cargando eventos agrupados', {
+                error: error?.message || String(error),
+                sessionId: sessionDayIdentifier
+            });
+            setMapEvents([]);
+            setMapEventsError(error?.message || 'Error desconocido cargando eventos agrupados.');
+        } finally {
+            setMapEventsLoading(false);
+        }
+    }, [sessionDayIdentifier]);
+
+    // ✅ NUEVO: Cargar eventos según el modo seleccionado
+    useEffect(() => {
+        if (eventDisplayMode === 'none') {
+            setMapEvents([]);
+            setMapEventsError(null);
+            setMapEventsLoading(false);
+            return;
+        }
+        
+        if (eventDisplayMode === 'stability') {
+            loadAggregatedEvents();
+        } else if (eventDisplayMode === 'speed') {
+            loadSpeedEvents();
+        }
+    }, [eventDisplayMode, loadAggregatedEvents, loadSpeedEvents]);
 
     const formatDuration = (seconds: number): string => {
         const hours = Math.floor(seconds / 3600);
@@ -826,8 +1198,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         }
         : null;
 
-    const displayedRanking = dailyRanking;
-    const isRankingLoading = false;
+    // ✅ CORRECCIÓN: Usar ranking del API si está disponible, sino usar dailyRanking como fallback
+    const displayedRanking = ranking.length > 0 ? ranking : dailyRanking;
+    const isRankingLoading = loadingRanking;
 
     // Calendario eliminado - se usa GlobalFiltersBar
 
@@ -1415,11 +1788,30 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 {/* Mapa con ruta y eventos */}
                 <div className="lg:col-span-2">
                     <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#ffffff' }}>
-                        <div className="flex items-center gap-2 mb-3" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px' }}>
-                            <MapIcon className="h-5 w-5 text-white" />
-                            <h3 className="text-base font-semibold text-white">
-                                Resumen diario · {currentDailySummary?.vehicleName || ''}
-                            </h3>
+                        <div className="flex flex-col gap-3 mb-3 md:flex-row md:items-center md:justify-between">
+                            <div className="flex items-center gap-2" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px' }}>
+                                <MapIcon className="h-5 w-5 text-white" />
+                                <h3 className="text-base font-semibold text-white">
+                                    Resumen diario · {currentDailySummary?.vehicleName || ''}
+                                </h3>
+                            </div>
+                            <Tooltip
+                                title="Elige qué tipo de eventos mostrar en el mapa: solo el recorrido, con eventos de estabilidad, o con eventos de velocidad."
+                                placement="top"
+                            >
+                                <FormControl size="small" sx={{ minWidth: 250 }}>
+                                    <InputLabel>Eventos en el mapa</InputLabel>
+                                    <Select
+                                        value={eventDisplayMode}
+                                        label="Eventos en el mapa"
+                                        onChange={(e) => setEventDisplayMode(e.target.value as EventDisplayMode)}
+                                    >
+                                        <MenuItem value="none">Solo recorrido</MenuItem>
+                                        <MenuItem value="stability">Recorrido + Eventos Estabilidad</MenuItem>
+                                        <MenuItem value="speed">Recorrido + Eventos Velocidad</MenuItem>
+                                    </Select>
+                                </FormControl>
+                            </Tooltip>
                         </div>
 
                         {selectedVehicleId && selectedDay ? (
@@ -1446,7 +1838,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                             zoom={13}
                                             height="100%"
                                             route={routeData.route}
-                                            events={routeData.events}
+                                            events={showEventsOnMap ? mapEvents : []}
                                             vehicleName={`${currentDailySummary?.vehicleName || selectedSession?.vehicleName || 'Vehículo'} (${currentDailySummary?.displayDate || selectedDay})`}
                                         />
                                     ) : (
@@ -1474,6 +1866,26 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                                     </p>
                                                 )}
                                             </div>
+                                        </div>
+                                    )}
+                                    {showEventsOnMap && (
+                                        <div className="absolute top-4 right-4 flex flex-col gap-2 items-end">
+                                            {mapEventsLoading && (
+                                                <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 shadow border border-slate-200">
+                                                    <CircularProgress size={16} color="primary" />
+                                                    <span className="text-xs text-slate-600">Cargando eventos agrupados...</span>
+                                                </div>
+                                            )}
+                                            {!mapEventsLoading && mapEventsError && (
+                                                <div className="px-3 py-1.5 rounded-full bg-red-50 text-red-600 text-xs shadow border border-red-200">
+                                                    {mapEventsError}
+                                                </div>
+                                            )}
+                                            {!mapEventsLoading && !mapEventsError && (
+                                                <div className="px-3 py-1.5 rounded-full bg-white/95 text-slate-600 text-xs shadow border border-slate-200">
+                                                    Eventos agrupados: {mapEvents.length}
+                                                </div>
+                                            )}
                                         </div>
                                     )}
                                 </div>
@@ -1532,19 +1944,28 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                             </div>
                         ) : (
                             <div className="space-y-3 max-h-[600px] overflow-y-auto" style={{ backgroundColor: '#ffffff' }}>
-                                {displayedRanking.map((session: any) => {
-                                    const isDaily = Boolean(session.isDaily);
-                                    const isSelected = isDaily && session.sessionDate === selectedDay && session.vehicleId === selectedVehicleId;
+                                {displayedRanking.length === 0 ? (
+                                    <div className="text-center py-8 text-slate-500" style={{ backgroundColor: '#ffffff' }}>
+                                        <p>No hay sesiones en el ranking</p>
+                                        <p className="text-sm mt-2">Ajusta los filtros para ver más resultados</p>
+                                    </div>
+                                ) : (
+                                    displayedRanking.map((session: any) => {
+                                        const isDaily = Boolean(session.isDaily);
+                                        // ✅ Para sesiones del API (no diarias), verificar si coincide con la sesión seleccionada
+                                        const isSelected = isDaily 
+                                            ? (session.sessionDate === selectedDay && session.vehicleId === selectedVehicleId)
+                                            : (session.sessionId === selectedSessionId && session.vehicleId === selectedVehicleId);
 
-                                    const distanceValue = typeof session.distance === 'number'
-                                        ? session.distance.toFixed(2)
-                                        : session.distance ?? '--';
+                                        const distanceValue = typeof session.distance === 'number'
+                                            ? session.distance.toFixed(2)
+                                            : session.distance ?? '--';
 
-                                    const avgSpeedValue = typeof session.avgSpeed === 'number'
-                                        ? session.avgSpeed.toFixed(1)
-                                        : session.avgSpeed ?? '--';
+                                        const avgSpeedValue = typeof session.avgSpeed === 'number'
+                                            ? session.avgSpeed.toFixed(1)
+                                            : session.avgSpeed ?? '--';
 
-                                    return (
+                                        return (
                                         <Box
                                             key={session.sessionId}
                                             onClick={() => {
@@ -1558,6 +1979,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                                 // Actualizar estados locales
                                                 setSelectedVehicleId(session.vehicleId);
                                                 if (isDaily) {
+                                                    // ✅ Sesión diaria (del dailyRanking)
                                                     setSelectedDay(session.sessionDate);
                                                     setSelectedSessionId('');
                                                     
@@ -1570,14 +1992,33 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                                         }
                                                     });
                                                     
-                                                    logger.info('Filtros globales actualizados', {
+                                                    logger.info('Filtros globales actualizados (sesión diaria)', {
                                                         vehicleId: session.vehicleId,
                                                         date: session.sessionDate
                                                     });
                                                 } else {
-                                                    // Si no es diario, también actualizar filtros
+                                                    // ✅ Sesión individual del ranking del API
+                                                    const sessionDate = session.startTime ? new Date(session.startTime).toISOString().split('T')[0] : undefined;
+                                                    setSelectedSessionId(session.sessionId);
+                                                    if (sessionDate) {
+                                                        setSelectedDay(sessionDate);
+                                                    }
+                                                    
+                                                    // Actualizar filtros globales
                                                     updateFilters({
-                                                        vehicles: [session.vehicleId]
+                                                        vehicles: [session.vehicleId],
+                                                        ...(sessionDate && {
+                                                            dateRange: {
+                                                                start: sessionDate,
+                                                                end: sessionDate
+                                                            }
+                                                        })
+                                                    });
+                                                    
+                                                    logger.info('Filtros globales actualizados (sesión individual)', {
+                                                        vehicleId: session.vehicleId,
+                                                        sessionId: session.sessionId,
+                                                        date: sessionDate
                                                     });
                                                 }
                                             }}
@@ -1680,12 +2121,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                             </Box>
                                         </Box>
                                     );
-                                })}
-
-                                {displayedRanking.length === 0 && !isRankingLoading && (
-                                    <p className="text-center text-slate-600 py-3 text-sm">
-                                        No hay resúmenes diarios disponibles
-                                    </p>
+                                    })
                                 )}
                             </div>
                         )}
