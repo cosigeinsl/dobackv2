@@ -5,117 +5,30 @@ import {
 import { Box } from '@mui/material';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import React, { useEffect, useRef, useMemo, useState, useCallback } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+    CircleMarker,
+    Tooltip as LeafletTooltip,
+    MapContainer,
+    Marker,
+    Polyline,
+    Popup,
+    TileLayer,
+    useMap
+} from 'react-leaflet';
+import MarkerClusterGroup from 'react-leaflet-cluster';
 import { logger } from '../../utils/logger';
+import ClusterPopup from '../ClusterPopup';
+import EventDetailsErrorBoundary from '../EventDetailsErrorBoundary';
+import EventDetailsModal from '../EventDetailsModal';
+import SpeedViolationPopup from '../SpeedViolationPopup';
 
 // Extender la interfaz Window para incluir propiedades globales
 declare global {
     interface Window {
-        currentPopup?: L.Popup;
-        mapInstance?: L.Map;
         routeBounds?: L.LatLngBounds;
-        popupIsOpen?: boolean;
     }
 }
-
-// CSS personalizado para popups de eventos
-const customPopupStyles = `
-<style>
-.custom-event-popup .leaflet-popup-content-wrapper {
-    border-radius: 12px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.15);
-    border: 2px solid #e0e0e0;
-    padding: 0;
-    overflow: hidden;
-}
-
-.custom-event-popup .leaflet-popup-content {
-    margin: 0;
-    padding: 0;
-    width: auto !important;
-    max-width: 450px;
-    max-height: 600px;
-    overflow-y: auto;
-}
-
-.custom-event-popup .leaflet-popup-tip {
-    background: white;
-    border: 2px solid #e0e0e0;
-    border-top: none;
-    border-right: none;
-}
-
-.custom-event-popup .leaflet-popup-close-button {
-    display: none;
-}
-
-.segment-marker-container {
-    display: inline-flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-}
-
-.segment-label-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 2px 6px;
-    border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.95);
-    color: #1f2937;
-    font-size: 11px;
-    font-weight: 700;
-    border: 1px solid rgba(15, 23, 42, 0.12);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
-    min-width: 22px;
-}
-</style>
-`;
-
-// Inyectar estilos en el documento
-if (typeof document !== 'undefined' && !document.getElementById('custom-popup-styles')) {
-    const styleElement = document.createElement('div');
-    styleElement.id = 'custom-popup-styles';
-    styleElement.innerHTML = customPopupStyles;
-    document.head.appendChild(styleElement);
-}
-
-// Configuración de iconos personalizados para Leaflet
-const createCustomIcon = (color: string, iconType: 'route' | 'alert' | 'start' | 'end', label?: string) => {
-    const iconMap = {
-        route: '📍',
-        alert: '⚠️',
-        start: '⚪', // Cambiado de 🟢 a ⚪ para gris claro
-        end: '⚫' // Cambiado de 🔴 a ⚫ para gris oscuro
-    };
-
-    return L.divIcon({
-        className: 'custom-marker',
-        html: `
-            <div class="segment-marker-container">
-                <div style="
-                    background-color: ${color};
-                    width: 30px;
-                    height: 30px;
-                    border-radius: 50%;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    border: 3px solid white;
-                    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-                    font-size: 16px;
-                ">
-                    ${iconMap[iconType]}
-                </div>
-                ${label ? `<div class="segment-label-badge">${label}</div>` : ''}
-            </div>
-        `,
-        iconSize: [30, 30],
-        iconAnchor: [15, 15],
-        popupAnchor: [0, -15]
-    });
-};
 
 interface RoutePoint {
     lat: number;
@@ -126,7 +39,7 @@ interface RoutePoint {
 }
 
 interface EventPoint {
-    id: string;
+    id?: string;
     lat?: number;
     lng?: number;
     type: string;
@@ -139,6 +52,15 @@ interface EventPoint {
     speed?: number;
     rotativoState?: number;
     gpsTimeDiff?: number;
+    clusterFrequency?: number;
+    groupedCount?: number;
+    clusterId?: string;
+    allClusterEvents?: any[]; // ✅ Todos los eventos del cluster
+    vehicleIds?: string[]; // ✅ IDs de vehículos
+    vehicleNames?: string[]; // ✅ Nombres de vehículos
+    eventType?: 'stability' | 'speed'; // ✅ Tipo de evento
+    speedLimit?: number; // ✅ Límite de velocidad (para eventos de velocidad)
+    roadType?: string; // ✅ Tipo de vía (para eventos de velocidad)
 }
 
 interface RouteMapComponentProps {
@@ -150,134 +72,133 @@ interface RouteMapComponentProps {
     vehicleName: string;
 }
 
-interface RouteSegment {
-    startPoint: RoutePoint;
-    endPoint: RoutePoint;
-    startTime: Date;
-    endTime: Date;
-    durationMs: number;
-    distanceMeters: number;
-}
-
-const SEGMENT_TIME_GAP_MS = 15 * 60 * 1000; // 15 minutos
-
 const toDate = (value: Date | string | undefined): Date | null => {
-    if (!value) {
-        return null;
-    }
-    if (value instanceof Date) {
-        return new Date(value.getTime());
-    }
+    if (!value) return null;
+    if (value instanceof Date) return new Date(value.getTime());
     const parsed = new Date(value);
     return Number.isNaN(parsed.getTime()) ? null : parsed;
 };
 
-const getTimestamp = (point: RoutePoint | undefined): number | null => {
-    if (!point) {
-        return null;
-    }
-    const date = toDate(point.timestamp);
-    return date ? date.getTime() : null;
-};
+// Componente para actualizar el mapa
+const MapUpdater: React.FC<{ center: [number, number]; zoom: number }> = ({ center, zoom }) => {
+    const map = useMap();
 
-const haversineDistance = (a: RoutePoint, b: RoutePoint): number => {
-    const R = 6371000; // Radio de la Tierra en metros
-    const lat1 = a.lat * Math.PI / 180;
-    const lat2 = b.lat * Math.PI / 180;
-    const dLat = (b.lat - a.lat) * Math.PI / 180;
-    const dLon = (b.lng - a.lng) * Math.PI / 180;
-
-    const sinDLat = Math.sin(dLat / 2);
-    const sinDLon = Math.sin(dLon / 2);
-
-    const calc = sinDLat * sinDLat +
-        Math.cos(lat1) * Math.cos(lat2) *
-        sinDLon * sinDLon;
-    const c = 2 * Math.atan2(Math.sqrt(calc), Math.sqrt(1 - calc));
-    return R * c;
-};
-
-const formatDuration = (ms: number): string => {
-    const totalSeconds = Math.max(0, Math.floor(ms / 1000));
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-
-    if (hours > 0) {
-        return `${hours}h ${minutes.toString().padStart(2, '0')}m`;
-    }
-    if (minutes > 0) {
-        return `${minutes}m ${seconds.toString().padStart(2, '0')}s`;
-    }
-    return `${seconds}s`;
-};
-
-const formatDistance = (meters: number): string => {
-    if (meters >= 1000) {
-        return `${(meters / 1000).toFixed(1)} km`;
-    }
-    return `${Math.round(meters)} m`;
-};
-
-const buildRouteSegments = (route: RoutePoint[]): RouteSegment[] => {
-    if (!route || route.length === 0) {
-        return [];
-    }
-
-    const segments: RouteSegment[] = [];
-    let segmentStartIndex = 0;
-
-    const finalizeSegment = (startIndex: number, endIndex: number) => {
-        if (startIndex > endIndex || !route[startIndex] || !route[endIndex]) {
-            return;
+    React.useEffect(() => {
+        if (map && center && center[0] !== undefined && center[1] !== undefined && !isNaN(center[0]) && !isNaN(center[1])) {
+            map.setView(center, zoom, { animate: false });
         }
+    }, [center, zoom, map]);
 
-        const startPoint = route[startIndex];
-        const endPoint = route[endIndex];
-        const startTime = toDate(startPoint.timestamp);
-        const endTime = toDate(endPoint.timestamp);
+    return null;
+};
 
-        if (!startTime || !endTime) {
-            return;
-        }
+// Componente para controles del mapa
+const MapControls: React.FC<{
+    onFullscreen: () => void;
+    isFullscreen: boolean;
+    onResetView: () => void;
+}> = ({ onFullscreen, isFullscreen, onResetView }) => {
+    const map = useMap();
 
-        let distanceMeters = 0;
-        for (let i = startIndex + 1; i <= endIndex; i++) {
-            const prev = route[i - 1];
-            const curr = route[i];
-            if (!prev || !curr) {
-                continue;
-            }
-            distanceMeters += haversineDistance(prev, curr);
-        }
+    return (
+        <div className="leaflet-top leaflet-right" style={{ zIndex: 1000 }}>
+            <div className="leaflet-control leaflet-bar bg-white rounded-lg shadow-lg border border-slate-200 overflow-hidden">
+                <button
+                    onClick={() => map.zoomIn()}
+                    className="leaflet-control-zoom-in flex items-center justify-center w-10 h-10 hover:bg-slate-100 transition-colors"
+                    title="Acercar"
+                    type="button"
+                >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                    </svg>
+                </button>
+                <button
+                    onClick={() => map.zoomOut()}
+                    className="leaflet-control-zoom-out flex items-center justify-center w-10 h-10 hover:bg-slate-100 transition-colors border-t border-slate-200"
+                    title="Alejar"
+                    type="button"
+                >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
+                    </svg>
+                </button>
+                <button
+                    onClick={onResetView}
+                    className="flex items-center justify-center w-10 h-10 hover:bg-slate-100 transition-colors border-t border-slate-200"
+                    title="Restablecer vista"
+                    type="button"
+                >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                </button>
+                <button
+                    onClick={onFullscreen}
+                    className="flex items-center justify-center w-10 h-10 hover:bg-slate-100 transition-colors border-t border-slate-200"
+                    title={isFullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
+                    type="button"
+                >
+                    {isFullscreen ? (
+                        <ArrowsPointingInIcon className="w-5 h-5" />
+                    ) : (
+                        <ArrowsPointingOutIcon className="w-5 h-5" />
+                    )}
+                </button>
+            </div>
+        </div>
+    );
+};
 
-        segments.push({
-            startPoint,
-            endPoint,
-            startTime,
-            endTime,
-            durationMs: Math.max(0, endTime.getTime() - startTime.getTime()),
-            distanceMeters
-        });
+// Función para obtener color de severidad
+const getSeverityColor = (severity: string, eventType?: 'stability' | 'speed'): string => {
+    const sev = severity?.toLowerCase() || 'medium';
+
+    // ✅ Eventos de velocidad usan colores azules
+    if (eventType === 'speed') {
+        if (sev === 'grave' || sev === 'critical') return '#2563eb'; // Azul oscuro
+        if (sev === 'moderada' || sev === 'high') return '#3b82f6'; // Azul
+        return '#60a5fa'; // Azul claro
+    }
+
+    // Eventos de estabilidad usan colores naranjas/rojos
+    if (sev === 'grave' || sev === 'critical') return '#dc2626'; // Rojo
+    if (sev === 'moderada' || sev === 'high') return '#ea580c'; // Naranja
+    return '#ca8a04'; // Amarillo
+};
+
+// Función para obtener nombre del tipo de evento
+const getEventTypeName = (type: string): string => {
+    const eventType = (type || '').toString().toUpperCase();
+    const firstType = eventType.split(',')[0].trim();
+    if (firstType === 'ROLLOVER_RISK' || firstType === 'RIESGO_VUELCO') return 'Riesgo de Vuelco';
+    if (firstType === 'ROLLOVER_IMMINENT' || firstType === 'VUELCO_INMINENTE') return 'Vuelco Inminente';
+    if (firstType === 'DANGEROUS_DRIFT' || firstType === 'DERIVA_PELIGROSA') return 'Deriva Peligrosa';
+    if (firstType === 'ABRUPT_MANEUVER' || firstType === 'MANIOBRA_BRUSCA') return 'Maniobra Brusca';
+    if (firstType === 'HARSH_MANEUVER') return 'Maniobra Brusca';
+    return type || 'Evento';
+};
+
+// Función para obtener nombre de severidad
+const getSeverityName = (severity: string): string => {
+    const sev = severity?.toLowerCase() || 'medium';
+    if (sev === 'grave' || sev === 'critical') return 'CRÍTICA';
+    if (sev === 'moderada' || sev === 'high') return 'MODERADA';
+    return 'LEVE';
+};
+
+// ✅ Función para obtener texto del tipo de vía (igual que SpeedAnalysisTab)
+const getRoadTypeText = (roadType: string): string => {
+    const ROAD_TYPE_LABELS: Record<string, string> = {
+        'AUTOPISTA_AUTOVIA': 'Autovía',
+        'AUTOPISTA_URBANA': 'Autopista Urbana',
+        'CARRETERA_ARCEN_PAVIMENTADO': 'Carretera con arcén pavimentado',
+        'RESTO_VIAS_FUERA_POBLADO': 'Resto de vías fuera de poblado',
+        'CONVENCIONAL_SEPARACION_FISICA': 'Carretera convencional dividida',
+        'CONVENCIONAL_SIN_SEPARACION': 'Carretera convencional',
+        'VIA_SIN_PAVIMENTAR': 'Vía sin pavimentar'
     };
-
-    for (let i = 1; i < route.length; i++) {
-        const prevTimestamp = getTimestamp(route[i - 1]);
-        const currTimestamp = getTimestamp(route[i]);
-
-        if (prevTimestamp === null || currTimestamp === null) {
-            continue;
-        }
-
-        const timeDiff = Math.abs(currTimestamp - prevTimestamp);
-        if (timeDiff > SEGMENT_TIME_GAP_MS) {
-            finalizeSegment(segmentStartIndex, i - 1);
-            segmentStartIndex = i;
-        }
-    }
-
-    finalizeSegment(segmentStartIndex, route.length - 1);
-    return segments;
+    return ROAD_TYPE_LABELS[roadType] || roadType || 'Desconocido';
 };
 
 const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
@@ -288,42 +209,37 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
     events,
     vehicleName
 }) => {
-    const mapRef = useRef<L.Map | null>(null);
-    const mapContainerRef = useRef<HTMLDivElement | null>(null);
-    const isInitializingRef = useRef<boolean>(false);
-    const initTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-    const lastRouteHashRef = useRef<string>('');
     const [isFullscreen, setIsFullscreen] = useState(false);
-    const initialCenterRef = useRef<[number, number]>(center);
-    const initialZoomRef = useRef<number>(zoom);
+    const [mapCenter, setMapCenter] = useState<[number, number]>(center);
+    const [mapZoom, setMapZoom] = useState(zoom);
+    const mapRef = React.useRef<L.Map | null>(null);
 
-    // Crear un hash de los datos para detectar cambios reales
-    const routeHash = useMemo(() => {
-        if (!route || route.length === 0) return '';
-        // Usar longitud + primer punto + último punto como hash
-        const first = route[0];
-        const last = route[route.length - 1];
-        return `${route.length}-${first?.lat}-${first?.lng}-${last?.lat}-${last?.lng}-${events?.length || 0}`;
-    }, [route, events]);
+    // ✅ Estados para modal de detalles (igual que BlackSpotsTab)
+    const [selectedCluster, setSelectedCluster] = useState<any | null>(null);
+    const [showEventDetails, setShowEventDetails] = useState(false);
 
-    // Actualizar referencias de centro y zoom iniciales
-    useEffect(() => {
-        initialCenterRef.current = center;
-        initialZoomRef.current = zoom;
-    }, [center, zoom]);
+    // ✅ Handler para mostrar detalles del cluster
+    const handleShowEventDetails = useCallback((cluster: any) => {
+        setSelectedCluster(cluster);
+        setShowEventDetails(true);
+    }, []);
+
+    // ✅ Handler para cerrar modal
+    const handleCloseEventDetails = useCallback(() => {
+        setShowEventDetails(false);
+        setSelectedCluster(null);
+    }, []);
 
     // Manejar pantalla completa
     const handleFullscreen = useCallback(() => {
-        if (!mapContainerRef.current) return;
+        const container = document.querySelector('.route-map-container') as HTMLElement;
+        if (!container) return;
 
         if (!document.fullscreenElement) {
-            mapContainerRef.current.requestFullscreen().then(() => {
+            container.requestFullscreen().then(() => {
                 setIsFullscreen(true);
-                // Redimensionar mapa después de entrar en pantalla completa
                 setTimeout(() => {
-                    if (mapRef.current) {
-                        mapRef.current.invalidateSize();
-                    }
+                    mapRef.current?.invalidateSize();
                 }, 100);
             }).catch((err) => {
                 logger.error('Error entrando en pantalla completa:', err);
@@ -331,11 +247,8 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
         } else {
             document.exitFullscreen().then(() => {
                 setIsFullscreen(false);
-                // Redimensionar mapa después de salir de pantalla completa
                 setTimeout(() => {
-                    if (mapRef.current) {
-                        mapRef.current.invalidateSize();
-                    }
+                    mapRef.current?.invalidateSize();
                 }, 100);
             }).catch((err) => {
                 logger.error('Error saliendo de pantalla completa:', err);
@@ -346,15 +259,15 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
     // Manejar reset de vista
     const handleResetView = useCallback(() => {
         if (mapRef.current) {
-            mapRef.current.setView(initialCenterRef.current, initialZoomRef.current, {
+            mapRef.current.setView(center, zoom, {
                 animate: true,
                 duration: 0.5
             });
         }
-    }, []);
+    }, [center, zoom]);
 
     // Detectar cambios en fullscreen
-    useEffect(() => {
+    React.useEffect(() => {
         const handleFullscreenChange = () => {
             setIsFullscreen(!!document.fullscreenElement);
             if (mapRef.current) {
@@ -370,760 +283,604 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
         };
     }, []);
 
-    // Log de debugging
-    logger.info('RouteMapComponent renderizado', {
-        center,
-        zoom,
-        routeLength: route?.length,
-        eventsLength: events?.length,
-        vehicleName,
-        routeHash
-    });
-
-    useEffect(() => {
-        logger.info('RouteMapComponent useEffect ejecutado', {
-            hasRoute: !!route,
-            routeLength: route?.length,
-            hasMapContainer: !!mapContainerRef.current,
-            isInitializing: isInitializingRef.current,
-            routeHash,
-            lastRouteHash: lastRouteHashRef.current
-        });
-
-        // Solo inicializar si tenemos datos de ruta
-        if (!route || route.length === 0) {
-            logger.warn('RouteMapComponent: No hay datos de ruta, saltando inicialización');
-            // Limpiar mapa si había datos antes
-            if (mapRef.current) {
-                try {
-                    mapRef.current.remove();
-                } catch (e) {
-                    logger.warn('Error removing map:', e);
+    // Agrupar puntos por sesión
+    const sessionPointsMap = useMemo(() => {
+        const map = new Map<string, RoutePoint[]>();
+        if (route.length > 0) {
+            route.forEach(point => {
+                const sessionId = (point as any).sessionId || (route[0] as any).sessionId || 'default';
+                if (!map.has(sessionId)) {
+                    map.set(sessionId, []);
                 }
-                mapRef.current = null;
-            }
-            lastRouteHashRef.current = '';
-            return;
-        }
+                map.get(sessionId)?.push(point);
+            });
 
-        // Si el hash no cambió, no hacer nada (evitar re-inicializaciones innecesarias)
-        if (routeHash === lastRouteHashRef.current && mapRef.current) {
-            logger.info('RouteMapComponent: Datos no han cambiado, saltando re-inicialización');
-            return;
-        }
-
-        if (!mapContainerRef.current) {
-            logger.warn('RouteMapComponent: No hay contenedor del mapa');
-            return;
-        }
-
-        // Si está inicializando, esperar a que termine
-        if (isInitializingRef.current) {
-            logger.info('RouteMapComponent: Esperando a que termine la inicialización anterior');
-            // Cancelar timeout anterior y esperar un poco más
-            if (initTimeoutRef.current) {
-                clearTimeout(initTimeoutRef.current);
-            }
-            initTimeoutRef.current = setTimeout(() => {
-                // Reintentar después de un delay
-                if (routeHash !== lastRouteHashRef.current) {
-                    logger.info('RouteMapComponent: Reintentando después de esperar');
-                    // Forzar re-ejecución del efecto
-                    lastRouteHashRef.current = '';
-                }
-            }, 500);
-            return;
-        }
-
-        logger.info('RouteMapComponent: Iniciando creación del mapa');
-        // Marcar como inicializando y actualizar hash
-        isInitializingRef.current = true;
-        lastRouteHashRef.current = routeHash;
-
-        // Cancelar cualquier timeout pendiente
-        if (initTimeoutRef.current) {
-            clearTimeout(initTimeoutRef.current);
-            initTimeoutRef.current = null;
-        }
-
-        // Limpiar mapa existente con mejor manejo de errores
-        if (mapRef.current) {
-            try {
-                // Verificar si el mapa está en el DOM antes de removerlo
-                if (mapContainerRef.current && mapContainerRef.current.contains(mapRef.current.getContainer())) {
-                    mapRef.current.remove();
-                }
-            } catch (e) {
-                logger.warn('Error removing map:', e);
-            }
-            mapRef.current = null;
-        }
-
-        // Limpiar contenedor DOM
-        if (mapContainerRef.current) {
-            mapContainerRef.current.innerHTML = '';
-        }
-
-        // Pequeño delay para asegurar que el contenedor esté listo
-        initTimeoutRef.current = setTimeout(() => {
-            if (!mapContainerRef.current) {
-                isInitializingRef.current = false;
-                return;
-            }
-
-            try {
-                logger.info('RouteMapComponent: Creando instancia del mapa Leaflet');
-                // Crear mapa con configuración mejorada
-                mapRef.current = L.map(mapContainerRef.current, {
-                    center: center,
-                    zoom: zoom,
-                    zoomControl: true,
-                    attributionControl: true,
-                    scrollWheelZoom: true,
-                    doubleClickZoom: true,
-                    boxZoom: true,
-                    keyboard: true,
-                    dragging: true,
-                    touchZoom: true,
-                    zoomAnimation: true,
-                    fadeAnimation: true,
-                    markerZoomAnimation: true
+            // Ordenar puntos de cada sesión por timestamp
+            map.forEach((points) => {
+                points.sort((a, b) => {
+                    const timeA = toDate(a.timestamp)?.getTime() || 0;
+                    const timeB = toDate(b.timestamp)?.getTime() || 0;
+                    return timeA - timeB;
                 });
+            });
+        }
+        return map;
+    }, [route]);
 
-                // Agregar capa de tiles
-                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                    attribution: '© OpenStreetMap contributors',
-                    maxZoom: 19,
-                    minZoom: 1
-                }).addTo(mapRef.current);
+    // Paleta de colores para recorridos
+    const palette = [
+        '#1976d2', '#ef4444', '#16a34a', '#f97316', '#8b5cf6',
+        '#06b6d4', '#d97706', '#0ea5e9', '#dc2626', '#059669',
+        '#7c3aed', '#f43f5e', '#10b981', '#3b82f6', '#f59e0b', '#ec4899'
+    ];
 
-                logger.info('RouteMapComponent: Capa de tiles añadida al mapa');
+    // Crear marcadores de eventos (igual que Puntos Negros)
+    const eventMarkers = useMemo(() => {
+        const filteredEvents = events.filter(event => event.lat && event.lng);
 
-                // Agregar controles personalizados (zoom, reset, fullscreen)
-                const createControlButton = (onClick: () => void, title: string, icon: string) => {
-                    const button = L.DomUtil.create('button', 'leaflet-control-button');
-                    button.innerHTML = icon;
-                    button.title = title;
-                    button.style.cssText = `
-                        width: 40px;
-                        height: 40px;
-                        display: flex;
-                        align-items: center;
-                        justify-content: center;
-                        background: white;
-                        border: 1px solid #e2e8f0;
-                        cursor: pointer;
-                        transition: background-color 0.2s;
-                    `;
-                    button.onmouseover = () => { button.style.backgroundColor = '#f1f5f9'; };
-                    button.onmouseout = () => { button.style.backgroundColor = 'white'; };
-                    L.DomEvent.on(button, 'click', (e) => {
-                        L.DomEvent.stopPropagation(e);
-                        L.DomEvent.preventDefault(e);
-                        onClick();
-                    });
-                    L.DomEvent.disableClickPropagation(button);
-                    return button;
+        return filteredEvents.map((event, index) => {
+            const isCluster = (event.clusterFrequency && event.clusterFrequency > 1) || (event.groupedCount && event.groupedCount > 1);
+            const eventCount = event.clusterFrequency || event.groupedCount || 1;
+            const eventLat = event.lat!;
+            const eventLng = event.lng!;
+            const severityColor = getSeverityColor(event.severity, event.eventType);
+            const eventTimestamp = event.timestamp ?
+                (event.timestamp instanceof Date ?
+                    event.timestamp.toLocaleString() :
+                    new Date(event.timestamp).toLocaleString()) :
+                'N/A';
+
+            // ✅ Si es evento de velocidad, usar SpeedViolationPopup (igual que SpeedAnalysisTab)
+            if (event.eventType === 'speed') {
+                // ✅ Mapear evento al formato que espera SpeedViolationPopup
+                // El backend devuelve violationType: 'grave' | 'moderada' | 'leve'
+                // SpeedViolationPopup espera violationType: 'grave' | 'moderado' | 'leve'
+                // El evento viene con severity: 'critical' | 'high' | 'medium' (mapeado desde violationType)
+                const violationType = event.severity === 'critical' || event.severity === 'grave' ? 'grave' :
+                    event.severity === 'high' || event.severity === 'moderada' ? 'moderado' : 'leve';
+
+                // ✅ Extraer datos del evento (puede venir como objeto plano o con propiedades adicionales)
+                const eventData = event as any;
+                const violationData = {
+                    id: event.id || `speed-${index}`,
+                    lat: eventLat,
+                    lng: eventLng,
+                    speed: event.speed || 0,
+                    speedLimit: event.speedLimit || 0,
+                    violationType: violationType,
+                    rotativoOn: eventData.rotativoOn !== undefined ? eventData.rotativoOn : false, // Viene del backend
+                    inPark: eventData.inPark !== undefined ? eventData.inPark : false, // Viene del backend
+                    roadType: event.roadType || 'RESTO_VIAS_FUERA_POBLADO',
+                    timestamp: event.timestamp instanceof Date ? event.timestamp.toISOString() :
+                        typeof event.timestamp === 'string' ? event.timestamp : new Date().toISOString(),
+                    vehicleId: eventData.vehicleId || '',
+                    vehicleName: eventData.vehicleName || (event.vehicleNames && event.vehicleNames[0]) || vehicleName || 'Vehículo',
+                    excess: event.speed && event.speedLimit ? event.speed - event.speedLimit : 0,
+                    // ✅ Campos adicionales de episodios (si vienen del backend)
+                    durationSeconds: eventData.durationSeconds,
+                    distanceKm: eventData.distanceKm,
+                    totalViolations: eventData.totalViolations,
+                    avgExcess: eventData.avgExcess,
+                    avgSpeed: eventData.avgSpeed
                 };
 
-                const controlsContainer = L.DomUtil.create('div', 'leaflet-top leaflet-right');
-                controlsContainer.style.cssText = 'z-index: 1000;';
-                const controlsBar = L.DomUtil.create('div', 'leaflet-control leaflet-bar');
-                controlsBar.style.cssText = 'background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); border: 1px solid #e2e8f0; overflow: hidden;';
-
-                // Botón Zoom In
-                const zoomInButton = createControlButton(
-                    () => mapRef.current?.zoomIn(),
-                    'Acercar',
-                    '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>'
+                return (
+                    <CircleMarker
+                        key={`speed-event-${index}-${event.id || index}`}
+                        center={[eventLat, eventLng]}
+                        radius={8}
+                        pathOptions={{
+                            color: severityColor,
+                            fillColor: severityColor,
+                            fillOpacity: 0.7,
+                            weight: 2
+                        }}
+                    >
+                        <Popup maxWidth={400} autoPan={true} closeOnClick={false}>
+                            <SpeedViolationPopup
+                                violation={violationData}
+                                getRoadTypeText={getRoadTypeText}
+                            />
+                        </Popup>
+                        <LeafletTooltip>
+                            {violationData.vehicleName} - {violationData.speed.toFixed(1)} km/h ({violationType.toUpperCase()})
+                        </LeafletTooltip>
+                    </CircleMarker>
                 );
-                controlsBar.appendChild(zoomInButton);
+            }
 
-                // Botón Zoom Out
-                const zoomOutButton = createControlButton(
-                    () => mapRef.current?.zoomOut(),
-                    'Alejar',
-                    '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" /></svg>'
-                );
-                zoomOutButton.style.borderTop = '1px solid #e2e8f0';
-                controlsBar.appendChild(zoomOutButton);
+            // Si es un cluster, crear un cluster object para ClusterPopup
+            if (isCluster) {
+                // ✅ CORRECCIÓN: Usar todos los eventos del cluster si están disponibles
+                const allEvents = event.allClusterEvents || [event];
 
-                // Botón Reset View
-                const resetButton = createControlButton(
-                    handleResetView,
-                    'Restablecer vista',
-                    '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>'
-                );
-                resetButton.style.borderTop = '1px solid #e2e8f0';
-                controlsBar.appendChild(resetButton);
+                // ✅ CORRECCIÓN: Extraer vehículos de todos los eventos del cluster
+                const vehicleIdsSet = new Set<string>();
+                const vehicleNamesSet = new Set<string>();
 
-                // Botón Fullscreen
-                const fullscreenButton = createControlButton(
-                    () => {
-                        handleFullscreen();
-                    },
-                    isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa',
-                    isFullscreen 
-                        ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" /></svg>'
-                        : '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" /></svg>'
-                );
-                fullscreenButton.style.borderTop = '1px solid #e2e8f0';
-                controlsBar.appendChild(fullscreenButton);
+                allEvents.forEach((evt: any) => {
+                    // ✅ Extraer vehicleId y vehicleName de cada evento
+                    if (evt.vehicleId) vehicleIdsSet.add(evt.vehicleId);
+                    if (evt.vehicleName) vehicleNamesSet.add(evt.vehicleName);
 
-                controlsContainer.appendChild(controlsBar);
-                mapRef.current.getContainer().appendChild(controlsContainer);
-
-                // Función para actualizar el icono del botón fullscreen
-                const updateFullscreenButton = () => {
-                    const currentFullscreen = !!document.fullscreenElement;
-                    const fullscreenIcon = currentFullscreen 
-                        ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" /></svg>'
-                        : '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" /></svg>';
-                    fullscreenButton.innerHTML = fullscreenIcon;
-                    fullscreenButton.title = currentFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa';
-                };
-
-                // Actualizar botón fullscreen cuando cambie el estado del documento
-                const handleFullscreenChange = () => {
-                    updateFullscreenButton();
-                };
-                
-                document.addEventListener('fullscreenchange', handleFullscreenChange);
-
-                // Agrupar puntos por sesión ANTES de dibujar (para usar los mismos datos)
-                const sessionPointsMap = new Map<string, RoutePoint[]>();
-                if (route.length > 0) {
-                    route.forEach(point => {
-                        const sessionId = (point as any).sessionId || (route[0] as any).sessionId || 'default';
-                        if (!sessionPointsMap.has(sessionId)) {
-                            sessionPointsMap.set(sessionId, []);
-                        }
-                        sessionPointsMap.get(sessionId)?.push(point);
-                    });
-
-                    // Ordenar puntos de cada sesión por timestamp para asegurar orden correcto
-                    sessionPointsMap.forEach((points, sessionId) => {
-                        points.sort((a, b) => {
-                            const timeA = getTimestamp(a);
-                            const timeB = getTimestamp(b);
-                            if (timeA === null && timeB === null) return 0;
-                            if (timeA === null) return 1;
-                            if (timeB === null) return -1;
-                            return timeA - timeB;
-                        });
-                    });
-                }
-
-                // Agregar línea de ruta coloreada por sesión y marcadores de inicio/fin
-                if (route.length > 1 && sessionPointsMap.size > 0) {
-                    // Paleta de colores mejorada para asegurar que cada recorrido sea único
-                    const palette = [
-                        '#1976d2', // Azul
-                        '#ef4444', // Rojo
-                        '#16a34a', // Verde
-                        '#f97316', // Naranja
-                        '#8b5cf6', // Púrpura
-                        '#06b6d4', // Cian
-                        '#d97706', // Ámbar
-                        '#0ea5e9', // Azul claro
-                        '#dc2626', // Rojo oscuro
-                        '#059669', // Verde esmeralda
-                        '#7c3aed', // Violeta
-                        '#f43f5e', // Rosa
-                        '#10b981', // Verde esmeralda claro
-                        '#3b82f6', // Azul
-                        '#f59e0b', // Ámbar
-                        '#ec4899'  // Rosa
-                    ];
-                    const sessionPolylines: L.Polyline[] = [];
-
-                    let colorIndex = 0;
-                    let sessionIndex = 0;
-                    sessionPointsMap.forEach((points, sessionId) => {
-                        if (!points || points.length < 2) {
-                            return;
-                        }
-
-                        // Asignar color único a cada recorrido
-                        const color = palette[colorIndex % palette.length];
-                        colorIndex++;
-                        sessionIndex++;
-
-                        // Obtener hora de inicio y final del recorrido
-                        const firstPoint = points[0];
-                        const lastPoint = points[points.length - 1];
-                        const startTime = firstPoint.timestamp ? toDate(firstPoint.timestamp) : null;
-                        const endTime = lastPoint.timestamp ? toDate(lastPoint.timestamp) : null;
-                        
-                        const formatTime = (date: Date | null): string => {
-                            if (!date) return '--:--';
-                            return date.toLocaleTimeString('es-ES', {
-                                hour: '2-digit',
-                                minute: '2-digit'
-                            });
-                        };
-
-                        const tooltipText = startTime && endTime
-                            ? `${formatTime(startTime)} - ${formatTime(endTime)}`
-                            : `Recorrido ${sessionId.substring(0, 8)}...`;
-
-                        // Dibujar polyline del recorrido
-                        const coordinates = points.map(p => [p.lat, p.lng] as [number, number]);
-                        const polyline = L.polyline(coordinates, {
-                            color,
-                            weight: 3,
-                            opacity: 0.9,
-                            smoothFactor: 1.0
-                        }).addTo(mapRef.current);
-
-                        polyline.on('mouseover', () => polyline.setStyle({ weight: 5, opacity: 1 }));
-                        polyline.on('mouseout', () => polyline.setStyle({ weight: 3, opacity: 0.9 }));
-                        polyline.bindTooltip(tooltipText, {
-                            sticky: true,
-                            direction: 'top',
-                            opacity: 0.9,
-                        });
-
-                        sessionPolylines.push(polyline);
-
-                        // Marcar inicio de la sesión (gris claro)
-                        if (firstPoint && firstPoint.lat && firstPoint.lng && mapRef.current) {
-                            const formattedStartTime = startTime 
-                                ? startTime.toLocaleTimeString('es-ES', {
-                                    hour: '2-digit',
-                                    minute: '2-digit'
-                                })
-                                : '--';
-                            
-                            // Gris claro para inicio
-                            const startIcon = createCustomIcon('#d3d3d3', 'start', sessionIndex.toString());
-                            L.marker([firstPoint.lat, firstPoint.lng], { icon: startIcon })
-                                .addTo(mapRef.current)
-                                .bindPopup(`
-                                    <div>
-                                        <h4>⚪ Inicio Recorrido ${sessionIndex}</h4>
-                                        <p><strong>Vehículo:</strong> ${vehicleName || 'N/A'}</p>
-                                        <p><strong>Hora:</strong> ${formattedStartTime}</p>
-                                        <p><strong>Color:</strong> <span style="color: ${color};">●</span> ${color}</p>
-                                    </div>
-                                `);
-                        }
-
-                        // Marcar fin de la sesión (gris oscuro) - solo si es diferente del inicio
-                        const isSamePoint = firstPoint.lat === lastPoint.lat && firstPoint.lng === lastPoint.lng;
-                        if (lastPoint && lastPoint.lat && lastPoint.lng && mapRef.current && !isSamePoint) {
-                            const formattedEndTime = endTime 
-                                ? endTime.toLocaleTimeString('es-ES', {
-                                    hour: '2-digit',
-                                    minute: '2-digit'
-                                })
-                                : '--';
-                            
-                            // Gris oscuro para fin
-                            const endIcon = createCustomIcon('#696969', 'end', sessionIndex.toString());
-                            L.marker([lastPoint.lat, lastPoint.lng], { icon: endIcon })
-                                .addTo(mapRef.current)
-                                .bindPopup(`
-                                    <div>
-                                        <h4>⚫ Fin Recorrido ${sessionIndex}</h4>
-                                        <p><strong>Vehículo:</strong> ${vehicleName || 'N/A'}</p>
-                                        <p><strong>Hora:</strong> ${formattedEndTime}</p>
-                                        <p><strong>Color:</strong> <span style="color: ${color};">●</span> ${color}</p>
-                                    </div>
-                                `);
-                        }
-                    });
-
-                    logger.info('RouteMapComponent: Rutas por sesión añadidas con marcadores', {
-                        sessionCount: sessionPointsMap.size,
-                        totalPoints: route.length
-                    });
-
-                    if (sessionPolylines.length > 0) {
-                        const group = L.featureGroup(sessionPolylines);
-                        const routeBounds = group.getBounds().pad(0.1);
-                        mapRef.current.fitBounds(routeBounds);
-                        window.routeBounds = routeBounds;
+                    // Si el evento tiene vehicleIds o vehicleNames del cluster, usarlos
+                    if (evt.vehicleIds && Array.isArray(evt.vehicleIds)) {
+                        evt.vehicleIds.forEach((vid: string) => vehicleIdsSet.add(vid));
                     }
-                }
-
-                // Prevenir cierre automático de popups
-                if (mapRef.current) {
-                    // Desactivar scroll zoom cuando hay popup abierto
-                    mapRef.current.on('popupopen', () => {
-                        if (mapRef.current) {
-                            mapRef.current.scrollWheelZoom.disable();
-                        }
-                    });
-
-                    mapRef.current.on('popupclose', () => {
-                        if (mapRef.current) {
-                            mapRef.current.scrollWheelZoom.enable();
-                        }
-                    });
-                }
-
-                // Agregar eventos si existen
-                logger.info('RouteMapComponent: Añadiendo eventos al mapa', {
-                    eventsCount: events.length
+                    if (evt.vehicleNames && Array.isArray(evt.vehicleNames)) {
+                        evt.vehicleNames.forEach((vname: string) => vehicleNamesSet.add(vname));
+                    }
                 });
-                events.forEach(event => {
-                    if (event.lat && event.lng) {
-                        const eventIcon = createCustomIcon('#ff9800', 'alert');
-                        const eventTimestamp = event.timestamp ?
-                            (event.timestamp instanceof Date ?
-                                event.timestamp.toLocaleString() :
-                                new Date(event.timestamp).toLocaleString()) :
-                            'N/A';
 
-                        const marker = L.marker([event.lat, event.lng], { icon: eventIcon });
-                        if (mapRef.current) {
-                            marker.addTo(mapRef.current);
-                        }
+                // Si el evento tiene vehicleIds/vehicleNames directamente, usarlos
+                if (event.vehicleIds && Array.isArray(event.vehicleIds)) {
+                    event.vehicleIds.forEach((vid: string) => vehicleIdsSet.add(vid));
+                }
+                if (event.vehicleNames && Array.isArray(event.vehicleNames)) {
+                    event.vehicleNames.forEach((vname: string) => vehicleNamesSet.add(vname));
+                }
 
-                        const popup = L.popup({
-                            autoClose: false, // No cerrar automáticamente
-                            closeOnClick: false, // No cerrar al hacer clic en el mapa
-                            className: 'custom-event-popup', // Clase CSS personalizada
-                            maxWidth: 450, // Ancho máximo del popup
-                            maxHeight: 600, // Altura máxima del popup
-                            keepInView: true, // Mantener popup visible
-                            closeButton: false, // No mostrar botón X por defecto
-                            autoPan: false, // No mover el mapa automáticamente
-                            autoPanPaddingTopLeft: [0, 0],
-                            autoPanPaddingBottomRight: [0, 0]
-                        }).setContent(`
-                                <div style="
-                                    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-                                    max-width: 400px;
-                                    background: white;
-                                    border-radius: 12px;
-                                    box-shadow: 0 8px 32px rgba(0,0,0,0.15);
-                                    overflow: hidden;
-                                    border: 2px solid #e0e0e0;
-                                ">
-                                    <!-- Header con gradiente -->
-                                    <div style="
-                                        background: linear-gradient(135deg, 
-                                            ${event.severity === 'critical' ? '#ff4444' :
-                                event.severity === 'high' ? '#ff8800' : '#ffaa00'}, 
-                                            ${event.severity === 'critical' ? '#cc0000' :
-                                event.severity === 'high' ? '#cc6600' : '#cc8800'});
-                                        color: white;
-                                        padding: 16px 20px;
-                                        text-align: center;
-                                        font-weight: bold;
-                                        font-size: 18px;
-                                        text-shadow: 0 2px 4px rgba(0,0,0,0.3);
-                                    ">
-                                        🚨 ${event.type === 'rollover_risk' ? 'Riesgo de Vuelco' :
-                                event.type === 'rollover_imminent' ? 'Vuelco Inminente' :
-                                    event.type === 'dangerous_drift' ? 'Deriva Peligrosa' :
-                                        event.type === 'abrupt_maneuver' ? 'Maniobra Brusca' :
-                                            event.type}
-                                    </div>
-                                    
-                                    <!-- Severidad -->
-                                    <div style="
-                                        padding: 12px 20px;
-                                        text-align: center;
-                                        font-weight: bold;
-                                        font-size: 14px;
-                                        color: ${event.severity === 'critical' ? '#d32f2f' :
-                                event.severity === 'high' ? '#f57c00' : '#388e3c'};
-                                        background: ${event.severity === 'critical' ? '#ffebee' :
-                                event.severity === 'high' ? '#fff3e0' : '#e8f5e8'};
-                                        border-bottom: 1px solid #eee;
-                                    ">
-                                        Severidad: ${event.severity.toUpperCase()}
-                                    </div>
-                                    
-                                    <!-- Hora -->
-                                    <div style="
-                                        padding: 8px 20px;
-                                        text-align: center;
-                                        color: #666;
-                                        font-size: 13px;
-                                        border-bottom: 1px solid #eee;
-                                    ">
-                                        🕐 Hora: ${eventTimestamp}
-                                    </div>
-                                    
-                                    <!-- Datos técnicos en grid -->
-                                    <div style="
-                                        padding: 16px 20px;
-                                        display: grid;
-                                        grid-template-columns: 1fr 1fr;
-                                        gap: 12px;
-                                    ">
-                                        <!-- Índice Estabilidad -->
-                                        <div style="
-                                            padding: 8px 12px;
-                                            border-radius: 8px;
-                                            text-align: center;
-                                            background: ${(event.si || 0) < 0.30 ? '#ffebee' : (event.si || 0) < 0.50 ? '#fff3e0' : '#e8f5e8'};
-                                            border: 2px solid ${(event.si || 0) < 0.30 ? '#f44336' : (event.si || 0) < 0.50 ? '#ff9800' : '#4caf50'};
-                                        ">
-                                            <div style="font-size: 11px; color: #666; margin-bottom: 4px;">ÍNDICE ESTABILIDAD</div>
-                                            <div style="font-size: 16px; font-weight: bold; color: ${(event.si || 0) < 0.30 ? '#d32f2f' : (event.si || 0) < 0.50 ? '#f57c00' : '#388e3c'};">
-                                                ${((event.si || 0) * 100).toFixed(1)}%
-                                            </div>
-                                        </div>
-                                        
-                                        <!-- Roll -->
-                                        <div style="
-                                            padding: 8px 12px;
-                                            border-radius: 8px;
-                                            text-align: center;
-                                            background: ${Math.abs(event.roll || 0) > 10 ? '#ffebee' : '#f5f5f5'};
-                                            border: 2px solid ${Math.abs(event.roll || 0) > 10 ? '#f44336' : '#e0e0e0'};
-                                        ">
-                                            <div style="font-size: 11px; color: #666; margin-bottom: 4px;">ROLL</div>
-                                            <div style="font-size: 16px; font-weight: bold; color: ${Math.abs(event.roll || 0) > 10 ? '#d32f2f' : '#666'};">
-                                                ${(event.roll || 0).toFixed(1)}°
-                                            </div>
-                                        </div>
-                                        
-                                        <!-- Aceleración Lateral -->
-                                        <div style="
-                                            padding: 8px 12px;
-                                            border-radius: 8px;
-                                            text-align: center;
-                                            background: ${Math.abs(event.ay || 0) > 3000 ? '#ffebee' : '#f5f5f5'};
-                                            border: 2px solid ${Math.abs(event.ay || 0) > 3000 ? '#f44336' : '#e0e0e0'};
-                                        ">
-                                            <div style="font-size: 11px; color: #666; margin-bottom: 4px;">ACEL. LATERAL</div>
-                                            <div style="font-size: 16px; font-weight: bold; color: ${Math.abs(event.ay || 0) > 3000 ? '#d32f2f' : '#666'};">
-                                                ${(() => {
-                                const ayValue = event.ay || 0;
-                                // Validar valor físicamente posible (máximo 50 m/s² = 5g)
-                                if (Math.abs(ayValue) > 50000) {
-                                    return '❌ Error';
-                                }
-                                return (ayValue / 1000).toFixed(2) + ' m/s²';
-                            })()}
-                                            </div>
-                                        </div>
-                                        
-                                        <!-- Giro (gx) -->
-                                        <div style="
-                                            padding: 8px 12px;
-                                            border-radius: 8px;
-                                            text-align: center;
-                                            background: ${Math.abs(event.gx || 0) > 45 ? '#ffebee' : '#f5f5f5'};
-                                            border: 2px solid ${Math.abs(event.gx || 0) > 45 ? '#f44336' : '#e0e0e0'};
-                                        ">
-                                            <div style="font-size: 11px; color: #666; margin-bottom: 4px;">GIRO (gx)</div>
-                                            <div style="font-size: 16px; font-weight: bold; color: ${Math.abs(event.gx || 0) > 45 ? '#d32f2f' : '#666'};">
-                                                ${(() => {
-                                const gxValue = event.gx || 0;
-                                // ✅ CORRECCIÓN: Aumentar límite a 720°/s (2 vueltas por segundo) para casos extremos
-                                // Valores > 720°/s son físicamente imposibles para un vehículo
-                                if (Math.abs(gxValue) > 720) {
-                                    return '❌ Error';
-                                }
-                                return gxValue.toFixed(1) + '°/s';
-                            })()}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    
-                                    <!-- Velocidad y Rotativo -->
-                                    <div style="
-                                        padding: 16px 20px;
-                                        border-top: 1px solid #eee;
-                                        display: grid;
-                                        grid-template-columns: 1fr 1fr;
-                                        gap: 12px;
-                                    ">
-                                        <!-- Velocidad -->
-                                        <div style="
-                                            padding: 8px 12px;
-                                            border-radius: 8px;
-                                            text-align: center;
-                                            background: ${(event.speed || 0) > 80 ? '#ffebee' : '#e3f2fd'};
-                                            border: 2px solid ${(event.speed || 0) > 80 ? '#f44336' : '#2196f3'};
-                                        ">
-                                            <div style="font-size: 11px; color: #666; margin-bottom: 4px;">VELOCIDAD</div>
-                                            <div style="font-size: 16px; font-weight: bold; color: ${(event.speed || 0) > 80 ? '#d32f2f' : '#1976d2'};">
-                                                ${(event.speed || 0).toFixed(1)} km/h
-                                            </div>
-                                        </div>
-                                        
-                                        <!-- Rotativo -->
-                                        <div style="
-                                            padding: 8px 12px;
-                                            border-radius: 8px;
-                                            text-align: center;
-                                            background: ${event.rotativoState === 1 ? '#ffebee' : '#e8f5e8'};
-                                            border: 2px solid ${event.rotativoState === 1 ? '#f44336' : '#4caf50'};
-                                        ">
-                                            <div style="font-size: 11px; color: #666; margin-bottom: 4px;">ROTATIVO</div>
-                                            <div style="font-size: 16px; font-weight: bold; color: ${event.rotativoState === 1 ? '#d32f2f' : '#388e3c'};">
-                                                ${event.rotativoState === 1 ? '🔴 ENCENDIDO' : '🟢 APAGADO'}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    
-                                    <!-- GPS Correlacionado -->
-                                    <div style="
-                                        padding: 8px 20px;
-                                        text-align: center;
-                                        color: #666;
-                                        font-size: 12px;
-                                        border-top: 1px solid #eee;
-                                        background: #f8f9fa;
-                                        position: relative;
-                                    ">
-                                        📍 GPS correlacionado: ±${Math.floor((event.gpsTimeDiff || 0) / 1000)}s
-                                        
-                                        <!-- Botón cerrar -->
-                                        <button onclick="
-                                            try {
-                                                // Cerrar popup
-                                                if (window.currentPopup) {
-                                                    window.currentPopup.remove();
-                                                    window.currentPopup = null;
-                                                }
-                                                window.popupIsOpen = false;
-                                                
-                                                // Zoom out a la vista completa
-                                                setTimeout(() => {
-                                                    if (window.mapInstance && window.routeBounds && !window.mapInstance._removed) {
-                                                        window.mapInstance.fitBounds(window.routeBounds, { 
-                                                            padding: [20, 20],
-                                                            animate: true,
-                                                            duration: 0.8
-                                                        });
-                                                    }
-                                                }, 100);
-                                            } catch (error) {
-                                                logger.warn('Error cerrando popup:', error);
-                                            }
-                                        " style="
-                                            position: absolute;
-                                            top: 4px;
-                                            right: 8px;
-                                            background: #f44336;
-                                            color: white;
-                                            border: none;
-                                            border-radius: 50%;
-                                            width: 24px;
-                                            height: 24px;
-                                            cursor: pointer;
-                                            font-size: 14px;
-                                            font-weight: bold;
-                                            display: flex;
-                                            align-items: center;
-                                            justify-content: center;
-                                            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-                                        " title="Cerrar">×</button>
+                // ✅ Si no hay vehículos en los eventos, usar el vehicleName del componente como fallback
+                if (vehicleNamesSet.size === 0 && vehicleName) {
+                    vehicleNamesSet.add(vehicleName);
+                }
+
+                // Calcular severity_counts de todos los eventos
+                const severityCounts = {
+                    grave: 0,
+                    moderada: 0,
+                    leve: 0
+                };
+
+                allEvents.forEach((evt: any) => {
+                    const sev = (evt.severity || '').toLowerCase();
+                    if (sev === 'grave' || sev === 'critical') severityCounts.grave++;
+                    else if (sev === 'moderada' || sev === 'high') severityCounts.moderada++;
+                    else severityCounts.leve++;
+                });
+
+                const clusterData = {
+                    id: event.clusterId || `cluster-${index}`,
+                    lat: eventLat,
+                    lng: eventLng,
+                    frequency: eventCount,
+                    dominantSeverity: event.severity,
+                    location: `${eventLat.toFixed(4)}, ${eventLng.toFixed(4)}`,
+                    lastOccurrence: event.timestamp,
+                    severity_counts: severityCounts,
+                    events: allEvents, // ✅ Todos los eventos del cluster
+                    vehicleIds: Array.from(vehicleIdsSet), // ✅ IDs de vehículos únicos
+                    vehicleNames: Array.from(vehicleNamesSet) // ✅ Nombres de vehículos únicos
+                };
+
+                return (
+                    <CircleMarker
+                        key={`event-cluster-${index}-${event.id || index}`}
+                        center={[eventLat, eventLng]}
+                        radius={Math.max(8, Math.min(eventCount * 2, 30))}
+                        pathOptions={{
+                            color: severityColor,
+                            fillColor: severityColor,
+                            fillOpacity: 0.7,
+                            weight: 2
+                        }}
+                    >
+                        <Popup maxWidth={400} className="custom-popup" autoPan={true}>
+                            <ClusterPopup
+                                cluster={clusterData}
+                                onShowDetails={() => handleShowEventDetails(clusterData)}
+                            />
+                        </Popup>
+                        <LeafletTooltip>
+                            {getEventTypeName(event.type)} - {eventCount} eventos
+                        </LeafletTooltip>
+                    </CircleMarker>
+                );
+            }
+
+            // Evento individual - Popup detallado igual que antes
+            const severityGradient = event.severity === 'critical' || event.severity === 'grave'
+                ? 'linear-gradient(135deg, #ff4444, #cc0000)'
+                : event.severity === 'high' || event.severity === 'moderada'
+                    ? 'linear-gradient(135deg, #ff8800, #cc6600)'
+                    : 'linear-gradient(135deg, #ffaa00, #cc8800)';
+
+            return (
+                <CircleMarker
+                    key={`event-${index}-${event.id || index}`}
+                    center={[eventLat, eventLng]}
+                    radius={8}
+                    pathOptions={{
+                        color: severityColor,
+                        fillColor: severityColor,
+                        fillOpacity: 0.7,
+                        weight: 2
+                    }}
+                >
+                    <Popup maxWidth={450} className="custom-event-popup" autoPan={true} closeOnClick={false}>
+                        <div style={{
+                            fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
+                            maxWidth: '400px',
+                            background: 'white',
+                            borderRadius: '12px',
+                            boxShadow: '0 8px 32px rgba(0,0,0,0.15)',
+                            overflow: 'hidden',
+                            border: '2px solid #e0e0e0'
+                        }}>
+                            {/* Header con gradiente */}
+                            <div style={{
+                                background: severityGradient,
+                                color: 'white',
+                                padding: '16px 20px',
+                                textAlign: 'center',
+                                fontWeight: 'bold',
+                                fontSize: '18px',
+                                textShadow: '0 2px 4px rgba(0,0,0,0.3)'
+                            }}>
+                                🚨 {getEventTypeName(event.type)}
+                            </div>
+
+                            {/* Severidad */}
+                            <div style={{
+                                padding: '12px 20px',
+                                textAlign: 'center',
+                                fontWeight: 'bold',
+                                fontSize: '14px',
+                                color: event.severity === 'critical' || event.severity === 'grave' ? '#d32f2f' :
+                                    event.severity === 'high' || event.severity === 'moderada' ? '#f57c00' : '#388e3c',
+                                background: event.severity === 'critical' || event.severity === 'grave' ? '#ffebee' :
+                                    event.severity === 'high' || event.severity === 'moderada' ? '#fff3e0' : '#e8f5e8',
+                                borderBottom: '1px solid #eee'
+                            }}>
+                                Severidad: {getSeverityName(event.severity)}
+                            </div>
+
+                            {/* Hora */}
+                            <div style={{
+                                padding: '8px 20px',
+                                textAlign: 'center',
+                                color: '#666',
+                                fontSize: '13px',
+                                borderBottom: '1px solid #eee'
+                            }}>
+                                🕐 Hora: {eventTimestamp}
+                            </div>
+
+                            {/* Datos técnicos en grid */}
+                            <div style={{
+                                padding: '16px 20px',
+                                display: 'grid',
+                                gridTemplateColumns: '1fr 1fr',
+                                gap: '12px'
+                            }}>
+                                {/* Índice Estabilidad */}
+                                <div style={{
+                                    padding: '8px 12px',
+                                    borderRadius: '8px',
+                                    textAlign: 'center',
+                                    background: (event.si || 0) < 0.30 ? '#ffebee' : (event.si || 0) < 0.50 ? '#fff3e0' : '#e8f5e8',
+                                    border: `2px solid ${(event.si || 0) < 0.30 ? '#f44336' : (event.si || 0) < 0.50 ? '#ff9800' : '#4caf50'}`
+                                }}>
+                                    <div style={{ fontSize: '11px', color: '#666', marginBottom: '4px' }}>ÍNDICE ESTABILIDAD</div>
+                                    <div style={{
+                                        fontSize: '16px',
+                                        fontWeight: 'bold',
+                                        color: (event.si || 0) < 0.30 ? '#d32f2f' : (event.si || 0) < 0.50 ? '#f57c00' : '#388e3c'
+                                    }}>
+                                        {((event.si || 0) * 100).toFixed(1)}%
                                     </div>
                                 </div>
-                            `);
 
-                        // Vincular popup al marker con configuración mejorada
-                        marker.bindPopup(popup, {
-                            autoClose: false,
-                            closeOnClick: false,
-                            autoPan: true,
-                            keepInView: true,
-                            closeButton: false,
-                            maxWidth: 450,
-                            maxHeight: 600,
-                            className: 'custom-event-popup'
-                        });
+                                {/* Roll */}
+                                <div style={{
+                                    padding: '8px 12px',
+                                    borderRadius: '8px',
+                                    textAlign: 'center',
+                                    background: Math.abs(event.roll || 0) > 10 ? '#ffebee' : '#f5f5f5',
+                                    border: `2px solid ${Math.abs(event.roll || 0) > 10 ? '#f44336' : '#e0e0e0'}`
+                                }}>
+                                    <div style={{ fontSize: '11px', color: '#666', marginBottom: '4px' }}>ROLL</div>
+                                    <div style={{
+                                        fontSize: '16px',
+                                        fontWeight: 'bold',
+                                        color: Math.abs(event.roll || 0) > 10 ? '#d32f2f' : '#666'
+                                    }}>
+                                        {(event.roll || 0).toFixed(1)}°
+                                    </div>
+                                </div>
 
-                        // Manejar el evento de apertura del popup
-                        marker.on('popupopen', () => {
-                            try {
-                                // Guardar referencias globales
-                                window.currentPopup = popup;
-                                window.mapInstance = mapRef.current || undefined;
-                                window.popupIsOpen = true;
+                                {/* Aceleración Lateral */}
+                                <div style={{
+                                    padding: '8px 12px',
+                                    borderRadius: '8px',
+                                    textAlign: 'center',
+                                    background: Math.abs(event.ay || 0) > 3000 ? '#ffebee' : '#f5f5f5',
+                                    border: `2px solid ${Math.abs(event.ay || 0) > 3000 ? '#f44336' : '#e0e0e0'}`
+                                }}>
+                                    <div style={{ fontSize: '11px', color: '#666', marginBottom: '4px' }}>ACEL. LATERAL</div>
+                                    <div style={{
+                                        fontSize: '16px',
+                                        fontWeight: 'bold',
+                                        color: Math.abs(event.ay || 0) > 3000 ? '#d32f2f' : '#666'
+                                    }}>
+                                        {(() => {
+                                            const ayValue = event.ay || 0;
+                                            if (Math.abs(ayValue) > 50000) return '❌ Error';
+                                            return (ayValue / 1000).toFixed(2) + ' m/s²';
+                                        })()}
+                                    </div>
+                                </div>
 
-                                // Zoom al evento con mejor posicionamiento
-                                if (mapRef.current && event.lat && event.lng) {
-                                    // Pequeño delay para asegurar que el popup se renderice
-                                    setTimeout(() => {
-                                        if (mapRef.current) {
-                                            mapRef.current.setView([event.lat!, event.lng!], 16, {
-                                                animate: true,
-                                                duration: 0.5
-                                            });
-                                        }
-                                    }, 100);
-                                }
-                            } catch (error) {
-                                logger.warn('⚠️ Error en zoom al evento:', error);
-                            }
-                        });
+                                {/* Giro (gx) */}
+                                <div style={{
+                                    padding: '8px 12px',
+                                    borderRadius: '8px',
+                                    textAlign: 'center',
+                                    background: Math.abs(event.gx || 0) > 45 ? '#ffebee' : '#f5f5f5',
+                                    border: `2px solid ${Math.abs(event.gx || 0) > 45 ? '#f44336' : '#e0e0e0'}`
+                                }}>
+                                    <div style={{ fontSize: '11px', color: '#666', marginBottom: '4px' }}>GIRO (gx)</div>
+                                    <div style={{
+                                        fontSize: '16px',
+                                        fontWeight: 'bold',
+                                        color: Math.abs(event.gx || 0) > 45 ? '#d32f2f' : '#666'
+                                    }}>
+                                        {(() => {
+                                            const gxValue = event.gx || 0;
+                                            if (!gxValue || gxValue === 0 || Math.abs(gxValue) > 720) return 'N/A';
+                                            return gxValue.toFixed(1) + '°/s';
+                                        })()}
+                                    </div>
+                                </div>
+                            </div>
 
-                        // Manejar el evento de cierre del popup
-                        marker.on('popupclose', () => {
-                            try {
-                                // Limpiar referencias globales
-                                window.currentPopup = undefined;
-                                window.popupIsOpen = false;
-                            } catch (error) {
-                                logger.warn('⚠️ Error cerrando popup:', error);
-                            }
-                        });
-                    }
+                            {/* Velocidad y Rotativo */}
+                            <div style={{
+                                padding: '16px 20px',
+                                borderTop: '1px solid #eee',
+                                display: 'grid',
+                                gridTemplateColumns: '1fr 1fr',
+                                gap: '12px'
+                            }}>
+                                {/* Velocidad */}
+                                <div style={{
+                                    padding: '8px 12px',
+                                    borderRadius: '8px',
+                                    textAlign: 'center',
+                                    background: (event.speed || 0) > 80 ? '#ffebee' : '#e3f2fd',
+                                    border: `2px solid ${(event.speed || 0) > 80 ? '#f44336' : '#2196f3'}`
+                                }}>
+                                    <div style={{ fontSize: '11px', color: '#666', marginBottom: '4px' }}>VELOCIDAD</div>
+                                    <div style={{
+                                        fontSize: '16px',
+                                        fontWeight: 'bold',
+                                        color: (event.speed || 0) > 80 ? '#d32f2f' : '#1976d2'
+                                    }}>
+                                        {(event.speed || 0).toFixed(1)} km/h
+                                    </div>
+                                </div>
+
+                                {/* Rotativo */}
+                                <div style={{
+                                    padding: '8px 12px',
+                                    borderRadius: '8px',
+                                    textAlign: 'center',
+                                    background: event.rotativoState === 1 ? '#ffebee' : '#e8f5e8',
+                                    border: `2px solid ${event.rotativoState === 1 ? '#f44336' : '#4caf50'}`
+                                }}>
+                                    <div style={{ fontSize: '11px', color: '#666', marginBottom: '4px' }}>ROTATIVO</div>
+                                    <div style={{
+                                        fontSize: '16px',
+                                        fontWeight: 'bold',
+                                        color: event.rotativoState === 1 ? '#d32f2f' : '#388e3c'
+                                    }}>
+                                        {event.rotativoState === 1 ? '🔴 ENCENDIDO' : '🟢 APAGADO'}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* GPS Correlacionado */}
+                            {event.gpsTimeDiff !== undefined && (
+                                <div style={{
+                                    padding: '8px 20px',
+                                    textAlign: 'center',
+                                    color: '#666',
+                                    fontSize: '12px',
+                                    borderTop: '1px solid #eee',
+                                    background: '#f8f9fa'
+                                }}>
+                                    📍 GPS correlacionado: ±{Math.floor((event.gpsTimeDiff || 0) / 1000)}s
+                                </div>
+                            )}
+                        </div>
+                    </Popup>
+                    <LeafletTooltip>
+                        {getEventTypeName(event.type)} - {getSeverityName(event.severity)}
+                    </LeafletTooltip>
+                </CircleMarker>
+            );
+        });
+    }, [events]);
+
+    // Crear polylines y marcadores de inicio/fin
+    const routeElements = useMemo(() => {
+        const elements: React.ReactNode[] = [];
+
+        if (route.length < 2 || sessionPointsMap.size === 0) {
+            return elements;
+        }
+
+        let colorIndex = 0;
+        let sessionIndex = 0;
+
+        sessionPointsMap.forEach((points, sessionId) => {
+            if (!points || points.length < 2) return;
+
+            const color = palette[colorIndex % palette.length];
+            colorIndex++;
+            sessionIndex++;
+
+            const firstPoint = points[0];
+            const lastPoint = points[points.length - 1];
+            const startTime = toDate(firstPoint.timestamp);
+            const endTime = toDate(lastPoint.timestamp);
+
+            const formatTime = (date: Date | null): string => {
+                if (!date) return '--:--';
+                return date.toLocaleTimeString('es-ES', {
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            };
+
+            // Verificar si hay eventos en las posiciones de inicio/fin
+            const hasEventAtStartPoint = events.some((e: any) =>
+                e.lat && e.lng &&
+                Math.abs(e.lat - firstPoint.lat) < 0.0001 &&
+                Math.abs(e.lng - firstPoint.lng) < 0.0001
+            );
+
+            const hasEventAtEndPoint = events.some((e: any) =>
+                e.lat && e.lng &&
+                Math.abs(e.lat - lastPoint.lat) < 0.0001 &&
+                Math.abs(e.lng - lastPoint.lng) < 0.0001
+            );
+
+            const isSamePoint = firstPoint.lat === lastPoint.lat && firstPoint.lng === lastPoint.lng;
+
+            // Polyline del recorrido
+            const coordinates = points.map(p => [p.lat, p.lng] as [number, number]);
+            elements.push(
+                <Polyline
+                    key={`route-${sessionId}`}
+                    positions={coordinates}
+                    pathOptions={{
+                        color,
+                        weight: 3,
+                        opacity: 0.9
+                    }}
+                >
+                    <LeafletTooltip>
+                        {formatTime(startTime)} - {formatTime(endTime)}
+                    </LeafletTooltip>
+                </Polyline>
+            );
+
+            // Marcador de inicio
+            if (firstPoint.lat && firstPoint.lng && !hasEventAtStartPoint) {
+                const startIcon = L.divIcon({
+                    className: 'custom-marker',
+                    html: `
+                        <div style="
+                            background-color: #d3d3d3;
+                            width: 30px;
+                            height: 30px;
+                            border-radius: 50%;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            border: 3px solid white;
+                            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+                            font-size: 16px;
+                        ">
+                            ⚪
+                        </div>
+                    `,
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 15]
                 });
 
-                // Forzar redibujado del mapa con mejor manejo de errores
-                setTimeout(() => {
-                    try {
-                        if (mapRef.current) {
-                            mapRef.current.invalidateSize();
-                        }
-                    } catch (error) {
-                        logger.warn('Error invalidando tamaño del mapa', { error });
-                    }
-                }, 100);
-            } catch (error) {
-                logger.error('Error inicializando mapa', { error });
-            } finally {
-                logger.info('RouteMapComponent: Inicialización del mapa completada');
-                isInitializingRef.current = false;
-            }
-        }, 100);
-
-        // Cleanup
-        return () => {
-            logger.info('RouteMapComponent: Limpiando mapa');
-
-            // Cancelar timeout pendiente
-            if (initTimeoutRef.current) {
-                clearTimeout(initTimeoutRef.current);
-                initTimeoutRef.current = null;
+                elements.push(
+                    <Marker
+                        key={`start-${sessionId}`}
+                        position={[firstPoint.lat, firstPoint.lng]}
+                        icon={startIcon}
+                    >
+                        <Popup>
+                            <div>
+                                <h4>⚪ Inicio Recorrido {sessionIndex}</h4>
+                                <p><strong>Vehículo:</strong> {vehicleName || 'N/A'}</p>
+                                <p><strong>Hora:</strong> {formatTime(startTime)}</p>
+                                <p><strong>Color:</strong> <span style={{ color }}>●</span> {color}</p>
+                            </div>
+                        </Popup>
+                    </Marker>
+                );
             }
 
-            // Limpiar listener de fullscreen si existe
-            if (mapRef.current && (mapRef.current as any).__fullscreenHandler) {
-                document.removeEventListener('fullscreenchange', (mapRef.current as any).__fullscreenHandler);
-            }
+            // Marcador de fin
+            if (lastPoint.lat && lastPoint.lng && !isSamePoint && !hasEventAtEndPoint) {
+                const endIcon = L.divIcon({
+                    className: 'custom-marker',
+                    html: `
+                        <div style="
+                            background-color: #696969;
+                            width: 30px;
+                            height: 30px;
+                            border-radius: 50%;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            border: 3px solid white;
+                            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+                            font-size: 16px;
+                        ">
+                            ⚫
+                        </div>
+                    `,
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 15]
+                });
 
-            // Limpiar mapa
-            if (mapRef.current) {
-                try {
-                    mapRef.current.remove();
-                } catch (e) {
-                    logger.warn('Error removing map on cleanup:', e);
-                }
-                mapRef.current = null;
+                elements.push(
+                    <Marker
+                        key={`end-${sessionId}`}
+                        position={[lastPoint.lat, lastPoint.lng]}
+                        icon={endIcon}
+                    >
+                        <Popup>
+                            <div>
+                                <h4>⚫ Fin Recorrido {sessionIndex}</h4>
+                                <p><strong>Vehículo:</strong> {vehicleName || 'N/A'}</p>
+                                <p><strong>Hora:</strong> {formatTime(endTime)}</p>
+                                <p><strong>Color:</strong> <span style={{ color }}>●</span> {color}</p>
+                            </div>
+                        </Popup>
+                    </Marker>
+                );
             }
+        });
 
-            // Resetear el flag de inicialización para permitir re-inicialización
-            isInitializingRef.current = false;
-        };
-    }, [routeHash, center, zoom, vehicleName, isFullscreen, handleFullscreen, handleResetView]); // ✅ CORRECCIÓN: Usar hash en lugar de arrays para evitar re-renders innecesarios
+        return elements;
+    }, [route, sessionPointsMap, events, vehicleName, palette]);
+
+    // Calcular bounds para fitBounds
+    React.useEffect(() => {
+        if (route.length > 0 && mapRef.current) {
+            const bounds = L.latLngBounds(
+                route.map(p => [p.lat, p.lng] as [number, number])
+            );
+            mapRef.current.fitBounds(bounds.pad(0.1));
+            window.routeBounds = bounds;
+        }
+    }, [route]);
+
+    if (!route || route.length === 0) {
+        return (
+            <div className="h-full flex items-center justify-center" style={{ backgroundColor: '#ffffff' }}>
+                <div className="flex flex-col items-center gap-2 text-slate-600 p-3">
+                    <Box sx={{ fontSize: 64 }}>
+                        📍
+                    </Box>
+                    <h6 className="text-lg font-semibold">No hay datos de ruta</h6>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div
-            ref={mapContainerRef}
-            className={isFullscreen ? 'fixed inset-0 z-[9999]' : ''}
+            className={`route-map-container ${isFullscreen ? 'fixed inset-0 z-[9999]' : ''}`}
             style={{
                 width: '100%',
                 height: height,
@@ -1134,7 +891,59 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                     backgroundColor: 'white'
                 } : {})
             }}
-        />
+        >
+            <MapContainer
+                center={mapCenter}
+                zoom={mapZoom}
+                className="h-full w-full"
+                style={{ height: '100%', width: '100%' }}
+                zoomControl={false}
+                ref={mapRef}
+                whenReady={() => {
+                    // El mapa ya está listo, mapRef.current se establece automáticamente
+                }}
+            >
+                <TileLayer
+                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                    attribution='© OpenStreetMap contributors'
+                />
+
+                <MapUpdater center={mapCenter} zoom={mapZoom} />
+                <MapControls
+                    onFullscreen={handleFullscreen}
+                    isFullscreen={isFullscreen}
+                    onResetView={handleResetView}
+                />
+
+                {/* Rutas */}
+                {routeElements}
+
+                {/* Eventos con MarkerClusterGroup (igual que Puntos Negros) */}
+                {eventMarkers.length > 0 && (
+                    <MarkerClusterGroup
+                        chunkedLoading
+                        zoomToBoundsOnClick={false}
+                        spiderfyOnMaxZoom={true}
+                        maxClusterRadius={80}
+                    >
+                        {eventMarkers}
+                    </MarkerClusterGroup>
+                )}
+            </MapContainer>
+
+            {/* Modal de detalles de eventos (igual que BlackSpotsTab) */}
+            {selectedCluster && (
+                <EventDetailsErrorBoundary>
+                    <EventDetailsModal
+                        open={showEventDetails}
+                        onClose={handleCloseEventDetails}
+                        events={selectedCluster.events || []}
+                        location={selectedCluster.location || `${selectedCluster.lat?.toFixed(4)}, ${selectedCluster.lng?.toFixed(4)}`}
+                        coordinates={{ lat: selectedCluster.lat, lng: selectedCluster.lng }}
+                    />
+                </EventDetailsErrorBoundary>
+            )}
+        </div>
     );
 };
 

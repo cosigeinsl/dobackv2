@@ -273,84 +273,32 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             }
 
             let rankingData: any[] = [];
-            logger.info('Respuesta ranking completa:', {
-                success: rankingResponse.success,
-                hasData: !!rankingResponse.data,
-                dataType: typeof rankingResponse.data,
-                dataKeys: rankingResponse.data ? Object.keys(rankingResponse.data) : [],
-                rawData: rankingResponse.data
-            });
 
             if (rankingResponse.success && rankingResponse.data) {
-                const rootRank: any = rankingResponse as any;
-                // ✅ CORRECCIÓN: La respuesta puede venir en rankingResponse.data.data o rankingResponse.data
-                let dataRank: any = rankingResponse.data;
-
-                // Si hay una estructura anidada data.data, usar esa
-                if (rootRank.data && rootRank.data.data) {
-                    dataRank = rootRank.data.data;
-                } else if (rankingResponse.data.data) {
-                    dataRank = rankingResponse.data.data;
-                }
-
-                logger.info('Parseando ranking:', {
-                    hasRootData: !!rootRank.data,
-                    hasDataRank: !!dataRank,
-                    dataRankKeys: dataRank ? Object.keys(dataRank) : [],
-                    hasRanking: !!dataRank?.ranking,
-                    rankingType: typeof dataRank?.ranking,
-                    isArray: Array.isArray(dataRank?.ranking),
-                    rankingLength: Array.isArray(dataRank?.ranking) ? dataRank.ranking.length : 'N/A',
-                    rankingValue: dataRank?.ranking,
-                    rawDataRank: dataRank
-                });
-
-                rankingData = Array.isArray(dataRank?.ranking) ? dataRank.ranking : [];
-
-                // ✅ LOG CRÍTICO: Ver qué contiene realmente la respuesta
-                logger.info('🔍 DEBUGGING Ranking:', {
-                    dataRank: dataRank,
-                    hasRanking: !!dataRank?.ranking,
-                    rankingType: typeof dataRank?.ranking,
-                    rankingIsArray: Array.isArray(dataRank?.ranking),
-                    rankingLength: Array.isArray(dataRank?.ranking) ? dataRank.ranking.length : 'N/A',
-                    rankingValue: dataRank?.ranking,
-                    fullResponse: rankingResponse,
-                    responseData: rankingResponse.data
-                });
-
-                logger.info(`Ranking cargado: ${rankingData.length} zonas`, {
-                    firstZone: rankingData[0],
-                    allZones: rankingData.slice(0, 3),
-                    totalLength: rankingData.length,
-                    hasData: rankingData.length > 0,
-                    rawResponse: rankingResponse
+                // ✅ CORRECCIÓN: Usar el mismo parsing que SpeedAnalysisTab (que funciona)
+                const root: any = rankingResponse as any;
+                const dataRank: any = (root.data && root.data.data) ? root.data.data : rankingResponse.data;
+                rankingData = dataRank?.ranking || dataRank?.data?.ranking || rankingResponse.data.ranking || [];
+                
+                logger.info('Ranking de puntos negros cargado', {
+                    success: rankingResponse.success,
+                    hasData: !!rankingResponse.data,
+                    rankingLength: rankingData.length,
+                    firstZone: rankingData[0]
                 });
 
                 // ✅ LOG ADICIONAL: Verificar si hay datos pero no se están mostrando
                 if (rankingData.length === 0 && clustersList.length > 0) {
-                    logger.error('❌ CRÍTICO: Ranking vacío pero hay clusters en el mapa', {
+                    logger.warn('⚠️ Ranking vacío pero hay clusters en el mapa', {
                         clustersCount: clustersList.length,
-                        firstCluster: clustersList[0] ? {
-                            id: clustersList[0].id,
-                            frequency: clustersList[0].frequency,
-                            totalEvents: clustersList[0].totalEvents || clustersList[0].frequency,
-                            severity_counts: clustersList[0].severity_counts
-                        } : null,
-                        rankingParams: rankingParams.toString(),
-                        rankingResponse: {
-                            success: rankingResponse.success,
-                            hasData: !!rankingResponse.data,
-                            dataKeys: rankingResponse.data ? Object.keys(rankingResponse.data) : []
-                        }
+                        rankingParams: rankingParams.toString()
                     });
                 }
             } else {
                 logger.warn('No se pudo cargar ranking', {
                     success: rankingResponse.success,
                     hasData: !!rankingResponse.data,
-                    error: rankingResponse.error,
-                    fullResponse: rankingResponse
+                    error: rankingResponse.error
                 });
             }
             setRanking(rankingData);
