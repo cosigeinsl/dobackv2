@@ -67,10 +67,15 @@ router.get('/summary', async (req: Request, res: Response) => {
         }
 
         // Estadísticas del día
+        // "Archivos Detectados" = archivos que NO están completados (pendientes, procesando o fallidos)
+        // Esto evita contar archivos ya procesados como "detectados"
         const [totalDetected, totalProcessed, totalFailed, totalPending] = await Promise.all([
             prisma.ingestionJob.count({
                 where: {
                     organizationId: orgId,
+                    status: {
+                        not: 'COMPLETED'  // Solo contar archivos que NO están completados
+                    },
                     detectedAt: { gte: today, lt: tomorrow }
                 }
             }),
@@ -114,6 +119,9 @@ router.get('/summary', async (req: Request, res: Response) => {
                     where: {
                         organizationId: orgId,
                         fileType: type,
+                        status: {
+                            not: 'COMPLETED'  // Solo contar archivos que NO están completados
+                        },
                         detectedAt: { gte: today, lt: tomorrow }
                     }
                 }),
