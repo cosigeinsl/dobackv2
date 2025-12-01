@@ -374,6 +374,28 @@ jobs:
         
         echo "✅ Frontend copiado"
         
+    - name: 📤 Copiar iniciar-dobacksoft.sh al servidor
+      run: |
+        echo "📤 Copiando script de inicio al servidor..."
+        SSH_PORT="${{ secrets.SSH_PORT }}"
+        if [ -z "$SSH_PORT" ]; then
+          SSH_PORT="22"
+        fi
+        
+        # Verificar que el script existe localmente
+        if [ ! -f "iniciar-dobacksoft.sh" ]; then
+          echo "❌ Error: iniciar-dobacksoft.sh no se encuentra en el repositorio"
+          exit 1
+        fi
+        
+        # Copiar script al servidor
+        scp -P $SSH_PORT -o StrictHostKeyChecking=no iniciar-dobacksoft.sh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/iniciar-dobacksoft.sh
+        
+        # Dar permisos de ejecución
+        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "chmod +x ${{ secrets.APP_DIR }}/iniciar-dobacksoft.sh"
+        
+        echo "✅ Script de inicio copiado y con permisos de ejecución"
+        
     - name: 🚀 Instalar dependencias Backend en servidor
       run: |
         echo "📦 Instalando dependencias del Backend en el servidor..."
@@ -458,10 +480,23 @@ jobs:
           echo 'echo "🔄 Ejecutando migraciones de base de datos..."'
           echo 'npx prisma migrate deploy || echo "⚠️ Error en migraciones (continuando...)"'
           echo ''
-          echo '# Reiniciar PM2'
-          echo 'echo "🔄 Reiniciando backend con PM2..."'
-          echo 'pm2 restart dobacksoft-backend --update-env 2>/dev/null || pm2 start ts-node --name dobacksoft-backend -- --transpile-only src/index.ts'
-          echo 'pm2 save'
+          echo '# Reiniciar usando iniciar-dobacksoft.sh (con todas las verificaciones)'
+          echo 'echo "🔄 Reiniciando sistema con iniciar-dobacksoft.sh..."'
+          echo 'if [ -f "$APP_DIR/iniciar-dobacksoft.sh" ]; then'
+          echo '  echo "   Ejecutando script de inicio completo..."'
+          echo '  cd "$APP_DIR"'
+          echo '  bash iniciar-dobacksoft.sh || {'
+          echo '    echo "⚠️ Error ejecutando iniciar-dobacksoft.sh, usando método alternativo..."'
+          echo '    cd "$APP_DIR/backend"'
+          echo '    pm2 restart dobacksoft-backend --update-env 2>/dev/null || pm2 start ts-node --name dobacksoft-backend -- --transpile-only src/index.ts'
+          echo '    pm2 save'
+          echo '  }'
+          echo 'else'
+          echo '  echo "⚠️ iniciar-dobacksoft.sh no encontrado, usando método alternativo..."'
+          echo '  cd "$APP_DIR/backend"'
+          echo '  pm2 restart dobacksoft-backend --update-env 2>/dev/null || pm2 start ts-node --name dobacksoft-backend -- --transpile-only src/index.ts'
+          echo '  pm2 save'
+          echo 'fi'
           echo ''
           echo '# ============================================'
           echo '# FRONTEND'
@@ -575,14 +610,23 @@ jobs:
           echo '📁 Frontend:'
           ls -la ${{ secrets.APP_DIR }}/frontend/dist 2>/dev/null | head -5 || echo '   ❌ No se puede acceder'
           echo ''
-          echo '📁 Nginx:'
+          echo '📁 Script de inicio:'
+          ls -la ${{ secrets.APP_DIR }}/iniciar-dobacksoft.sh 2>/dev/null && echo '   ✅ iniciar-dobacksoft.sh existe' || echo '   ⚠️ iniciar-dobacksoft.sh no existe'
+          echo ''
+          echo '📁 Apache2/Nginx:'
           ls -la /var/www/html 2>/dev/null | head -5 || echo '   ❌ No se puede acceder'
           echo ''
           echo '📋 PM2 Status:'
           pm2 list 2>/dev/null || echo '   ⚠️ PM2 no disponible'
           echo ''
+          echo '📋 Apache2 Status:'
+          systemctl is-active apache2 2>/dev/null && echo '   ✅ Apache2 activo' || echo '   ⚠️ Apache2 no activo'
+          echo ''
           echo '📋 Nginx Status:'
           systemctl is-active nginx 2>/dev/null && echo '   ✅ Nginx activo' || echo '   ⚠️ Nginx no activo'
+          echo ''
+          echo '🔍 Verificando cron jobs de ingesta automática...'
+          pm2 logs dobacksoft-backend --lines 50 --nostream 2>/dev/null | grep -i 'cron jobs inicializados\|ingesta automática configurado' | head -2 || echo '   ⚠️ No se detectaron logs de cron jobs (puede ser normal si el backend acaba de iniciar)'
         "
         
     - name: ✅ Verificar deploy
