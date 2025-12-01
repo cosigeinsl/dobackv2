@@ -172,13 +172,14 @@ sleep 3
 
 # Verificar en los logs que los cron jobs se inicializaron
 echo "   Verificando inicialización de cron jobs..."
-CRON_INIT_CHECK=$(pm2 logs dobacksoft-backend --lines 50 --nostream 2>/dev/null | grep -i "cron jobs inicializados\|ingesta automática configurado" | wc -l)
+CRON_INIT_CHECK=$(pm2 logs dobacksoft-backend --lines 100 --nostream 2>/dev/null | grep -iE "cron jobs inicializados|Todos los cron jobs|ingesta automática configurado|initializeCronJobs" | wc -l)
 if [ "$CRON_INIT_CHECK" -gt 0 ]; then
     echo -e "${GREEN}✅ Cron jobs inicializados correctamente${NC}"
 else
     echo -e "${YELLOW}⚠️ No se detectó inicialización de cron jobs en los logs${NC}"
+    echo "   Esto puede ser normal si el backend acaba de iniciar"
     echo "   Mostrando últimas líneas de logs para diagnóstico:"
-    pm2 logs dobacksoft-backend --lines 30 --nostream | tail -10
+    pm2 logs dobacksoft-backend --lines 50 --nostream | tail -15
 fi
 echo ""
 
@@ -232,13 +233,14 @@ fi
 # Verificar que los cron jobs están activos
 echo "   Verificando cron jobs de ingesta automática..."
 sleep 2
-INGESTION_ACTIVE=$(pm2 logs dobacksoft-backend --lines 100 --nostream 2>/dev/null | grep -i "ingesta automática\|ejecutando ingesta automática" | wc -l)
+INGESTION_ACTIVE=$(pm2 logs dobacksoft-backend --lines 200 --nostream 2>/dev/null | grep -iE "ingesta automática|ejecutando ingesta automática|Ejecutando ingesta automática|⏰ Ejecutando ingesta" | wc -l)
 if [ "$INGESTION_ACTIVE" -gt 0 ]; then
     echo -e "${GREEN}✅ Cron job de ingesta automática detectado en logs${NC}"
+    echo "   Última ejecución detectada en los logs"
 else
-    echo -e "${YELLOW}⚠️ No se detectó actividad de ingesta automática${NC}"
-    echo "   Esto puede ser normal si aún no ha pasado el intervalo (cada 2 minutos)"
-    echo "   Los cron jobs deberían ejecutarse automáticamente cada 2 minutos"
+    echo -e "${YELLOW}⚠️ No se detectó actividad de ingesta automática aún${NC}"
+    echo "   Esto es normal - el cron job se ejecuta cada 2 minutos"
+    echo "   Espera 2-3 minutos y verifica con: pm2 logs dobacksoft-backend | grep -i ingesta"
 fi
 
 # Frontend health check

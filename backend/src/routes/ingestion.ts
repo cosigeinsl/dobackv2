@@ -332,11 +332,11 @@ router.post('/scan', async (req: Request, res: Response) => {
         }
 
         const orgId = (req as any).orgId;
-        const { folderPath } = req.body;
+        const { folderPath, startDate } = req.body;
 
-        logger.info('Ejecutando escaneo manual', { userId: user.id, orgId, folderPath });
+        logger.info('Ejecutando escaneo manual', { userId: user.id, orgId, folderPath, startDate });
 
-        const result = await ingestionService.scanAndEnqueue(folderPath, orgId);
+        const result = await ingestionService.scanAndEnqueue(folderPath, orgId, startDate);
 
         res.json({
             success: true,
@@ -411,11 +411,11 @@ router.post('/force-rescan', async (req: Request, res: Response) => {
         }
 
         const orgId = (req as any).orgId;
-        const { folderPath } = req.body;
+        const { folderPath, startDate } = req.body;
 
-        logger.info('Ejecutando force rescan', { userId: user.id, orgId, folderPath });
+        logger.info('Ejecutando force rescan', { userId: user.id, orgId, folderPath, startDate });
 
-        const result = await ingestionService.forceRescan(folderPath, orgId);
+        const result = await ingestionService.forceRescan(folderPath, orgId, startDate);
 
         res.json({
             success: true,
@@ -425,6 +425,43 @@ router.post('/force-rescan', async (req: Request, res: Response) => {
     } catch (error: any) {
         logger.error('Error ejecutando force rescan', error);
         res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+});
+
+/**
+ * DELETE /api/ingestion/cleanup-can
+ * Limpia jobs CAN antiguos (ya no se procesan)
+ */
+router.delete('/cleanup-can', async (req: Request, res: Response) => {
+    try {
+        const orgId = (req as any).orgId;
+
+        // Eliminar todos los jobs CAN con status PENDING o FAILED
+        const deleted = await prisma.ingestionJob.deleteMany({
+            where: {
+                organizationId: orgId,
+                fileType: 'CAN',
+                status: {
+                    in: ['PENDING', 'FAILED']
+                }
+            }
+        });
+
+        logger.info(`Jobs CAN eliminados: ${deleted.count}`, {
+            organizationId: orgId
+        });
+
+        return res.json({
+            success: true,
+            message: `Se eliminaron ${deleted.count} jobs CAN`,
+            deleted: deleted.count
+        });
+    } catch (error: any) {
+        logger.error('Error limpiando jobs CAN', error);
+        return res.status(500).json({
             success: false,
             error: error.message
         });

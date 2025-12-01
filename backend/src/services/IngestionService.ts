@@ -261,7 +261,13 @@ export class IngestionService {
                     });
 
                     if (existing) {
-                        logger.debug(`Archivo ya procesado: ${path.basename(filePath)}`);
+                        // Si el job está COMPLETED, ignorar completamente
+                        if (existing.status === 'COMPLETED') {
+                            logger.debug(`Archivo ya procesado exitosamente: ${path.basename(filePath)}`);
+                            continue;
+                        }
+                        // Si está PENDING o PROCESSING, también ignorar (ya está en cola)
+                        logger.debug(`Archivo ya en cola: ${path.basename(filePath)} (status: ${existing.status})`);
                         continue;
                     }
 
@@ -270,6 +276,11 @@ export class IngestionService {
                     const parsed = this.parseFileName(fileName);
 
                     if (!parsed) {
+                        // Si es un archivo CAN, ignorarlo silenciosamente (ya no se procesan)
+                        if (fileName.toUpperCase().includes('CAN_')) {
+                            logger.debug(`Archivo CAN ignorado: ${fileName}`);
+                            continue;
+                        }
                         logger.warn(`No se pudo parsear nombre de archivo: ${fileName}`);
                         continue;
                     }
