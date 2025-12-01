@@ -46,8 +46,8 @@ interface ProcessResult {
 export class IngestionService {
     private readonly dataFolder: string;
     private readonly processor: UnifiedFileProcessorV2;
-    private readonly minProcessingDateNumeric = 20251125; // 25/11/2025
-    private readonly minProcessingDateLabel = '2025-11-25';
+    private readonly minProcessingDateNumeric = 20251127; // 27/11/2025
+    private readonly minProcessingDateLabel = '2025-11-27';
 
     constructor() {
         this.dataFolder = getIngestionDataFolder();
@@ -60,8 +60,11 @@ export class IngestionService {
 
     /**
      * Escanea carpeta y crea jobs PENDING para archivos nuevos
+     * @param folderPath - Ruta de la carpeta a escanear (opcional)
+     * @param organizationId - ID de la organización (opcional)
+     * @param startDate - Fecha de inicio en formato YYYY-MM-DD (opcional, si no se proporciona usa la fecha mínima por defecto)
      */
-    async scanAndEnqueue(folderPath?: string, organizationId?: string): Promise<ScanResult> {
+    async scanAndEnqueue(folderPath?: string, organizationId?: string, startDate?: string): Promise<ScanResult> {
         const targetFolder = folderPath || this.dataFolder;
         const result: ScanResult = {
             filesDetected: 0,
@@ -115,10 +118,11 @@ export class IngestionService {
 
                     logger.info(`Escaneando carpeta de organización: ${orgData.name} -> ${folderName}`, {
                         organizationId: org.id,
-                        folderPath: orgFolder
+                        folderPath: orgFolder,
+                        startDate
                     });
 
-                    await this.scanOrganizationFolder(orgFolder, org.id, result);
+                    await this.scanOrganizationFolder(orgFolder, org.id, result, startDate);
                 } catch (error: any) {
                     logger.error(`Error escaneando organización ${org.id}`, error);
                     result.errors.push(`Error en organización ${org.id}: ${error.message}`);
@@ -136,8 +140,11 @@ export class IngestionService {
 
     /**
      * Fuerza el reprocesamiento eliminando jobs existentes y recreándolos
+     * @param folderPath - Ruta de la carpeta a escanear (opcional)
+     * @param organizationId - ID de la organización (opcional)
+     * @param startDate - Fecha de inicio en formato YYYY-MM-DD (opcional, si no se proporciona usa la fecha mínima por defecto)
      */
-    async forceRescan(folderPath?: string, organizationId?: string): Promise<ScanResult> {
+    async forceRescan(folderPath?: string, organizationId?: string, startDate?: string): Promise<ScanResult> {
         const targetFolder = folderPath || this.dataFolder;
         const result: ScanResult = {
             filesDetected: 0,
@@ -193,10 +200,11 @@ export class IngestionService {
 
                     logger.info(`Forzando rescan de carpeta: ${orgData.name} -> ${folderName}`, {
                         organizationId: org.id,
-                        folderPath: orgFolder
+                        folderPath: orgFolder,
+                        startDate
                     });
 
-                    await this.scanOrganizationFolder(orgFolder, org.id, result);
+                    await this.scanOrganizationFolder(orgFolder, org.id, result, startDate);
                 } catch (error: any) {
                     logger.error(`Error en forceRescan para organización ${org.id}`, error);
                     result.errors.push(`Error en organización ${org.id}: ${error.message}`);
@@ -214,11 +222,16 @@ export class IngestionService {
 
     /**
      * Escanea carpeta de una organización específica
+     * @param orgFolder - Ruta de la carpeta de la organización
+     * @param organizationId - ID de la organización
+     * @param result - Objeto de resultado para acumular estadísticas
+     * @param startDate - Fecha de inicio en formato YYYY-MM-DD (opcional, si no se proporciona usa la fecha mínima por defecto)
      */
     private async scanOrganizationFolder(
         orgFolder: string,
         organizationId: string,
-        result: ScanResult
+        result: ScanResult,
+        startDate?: string
     ): Promise<void> {
         // Escanear vehículos (subcarpetas)
         const entries = fs.readdirSync(orgFolder, { withFileTypes: true });
@@ -261,11 +274,15 @@ export class IngestionService {
                         continue;
                     }
 
-                    if (!this.isOnOrAfterMinProcessingDate(parsed.date)) {
-                        logger.info('Archivo ignorado por estar antes del inicio de ingesta automática', {
+                    // Usar fecha personalizada si se proporciona, sino usar la fecha mínima por defecto
+                    const minDate = startDate ? this.parseStartDate(startDate) : this.minProcessingDateNumeric;
+                    const minDateLabel = startDate || this.minProcessingDateLabel;
+
+                    if (!this.isOnOrAfterMinProcessingDate(parsed.date, minDate)) {
+                        logger.info('Archivo ignorado por estar antes de la fecha de inicio configurada', {
                             fileName,
                             parsedDate: this.formatParsedDate(parsed.date),
-                            minProcessingDate: this.minProcessingDateLabel
+                            minProcessingDate: minDateLabel
                         });
                         continue;
                     }
@@ -603,11 +620,17 @@ export class IngestionService {
      * - GPS_DOBACK001_20250115.txt
      * - ESTABILIDAD_DOBACK001_20250115.txt
      * - ROTATIVO_DOBACK001_20250115.txt
-     * - CAN_DOBACK001_20250115.txt
+     * 
+     * NOTA: Los archivos CAN se ignoran en la ingesta automática
      */
     parseFileName(fileName: string): ParsedFileName | null {
+        // Ignorar archivos CAN en la ingesta
+        if (fileName.toUpperCase().includes('CAN_')) {
+            return null;
+        }
+
         // Patrón: TIPO_DOBACKXXX_YYYYMMDD.txt
-        const pattern = /^(GPS|ESTABILIDAD|ROTATIVO|CAN)_(DOBACK\d+)_(\d{8})\.txt$/i;
+        const pattern = /^(GPS|ESTABILIDAD|ROTATIVO)_(DOBACK\d+)_(\d{8})\.txt$/i;
         const match = fileName.match(pattern);
 
         if (!match) {
@@ -620,8 +643,7 @@ export class IngestionService {
         const typeMap: Record<string, ProcessingFileType> = {
             'GPS': 'GPS',
             'ESTABILIDAD': 'ESTABILIDAD',
-            'ROTATIVO': 'ROTATIVO',
-            'CAN': 'CAN'
+            'ROTATIVO': 'ROTATIVO'
         };
 
         const type = typeMap[typeStr.toUpperCase()];
@@ -726,9 +748,11 @@ export class IngestionService {
     }
 
     /**
-     * Determina si la fecha del archivo está dentro del rango permitido (>= 25/11/2025)
+     * Determina si la fecha del archivo está dentro del rango permitido
+     * @param dateStr - Fecha del archivo en formato YYYYMMDD
+     * @param minDateNumeric - Fecha mínima en formato numérico YYYYMMDD (opcional, usa la fecha mínima por defecto si no se proporciona)
      */
-    private isOnOrAfterMinProcessingDate(dateStr: string): boolean {
+    private isOnOrAfterMinProcessingDate(dateStr: string, minDateNumeric?: number): boolean {
         if (!dateStr) {
             return false;
         }
@@ -738,7 +762,36 @@ export class IngestionService {
             return false;
         }
 
-        return numericDate >= this.minProcessingDateNumeric;
+        const minDate = minDateNumeric ?? this.minProcessingDateNumeric;
+        return numericDate >= minDate;
+    }
+
+    /**
+     * Convierte fecha en formato YYYY-MM-DD a formato numérico YYYYMMDD
+     * @param dateStr - Fecha en formato YYYY-MM-DD
+     * @returns Fecha en formato numérico YYYYMMDD o null si el formato es inválido
+     */
+    private parseStartDate(dateStr: string): number {
+        if (!dateStr) {
+            return this.minProcessingDateNumeric;
+        }
+
+        // Formato esperado: YYYY-MM-DD
+        const parts = dateStr.split('-');
+        if (parts.length !== 3) {
+            logger.warn(`Formato de fecha inválido: ${dateStr}, usando fecha mínima por defecto`);
+            return this.minProcessingDateNumeric;
+        }
+
+        const [year, month, day] = parts;
+        const numericDate = parseInt(`${year}${month}${day}`, 10);
+
+        if (Number.isNaN(numericDate)) {
+            logger.warn(`No se pudo parsear fecha: ${dateStr}, usando fecha mínima por defecto`);
+            return this.minProcessingDateNumeric;
+        }
+
+        return numericDate;
     }
 
     /**
