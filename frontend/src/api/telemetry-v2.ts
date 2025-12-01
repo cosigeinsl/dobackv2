@@ -56,8 +56,8 @@ export class TelemetryAPI {
         };
     })[]> {
         try {
-            const response = await apiService.get<{
-                data: (TelemetrySessionDTO & {
+            const response = await apiService.get<
+                (TelemetrySessionDTO & {
                     flags?: {
                         shortDuration: boolean;
                         lowDistance: boolean;
@@ -65,9 +65,19 @@ export class TelemetryAPI {
                         gpsPoor: boolean;
                         noEndTime: boolean;
                     };
-                })[];
-                total: number;
-            }>('/api/telemetry-v2/sessions/all', {
+                })[] | {
+                    data: (TelemetrySessionDTO & {
+                        flags?: {
+                            shortDuration: boolean;
+                            lowDistance: boolean;
+                            noMovement: boolean;
+                            gpsPoor: boolean;
+                            noEndTime: boolean;
+                        };
+                    })[];
+                    total?: number;
+                }
+            >('/api/telemetry-v2/sessions/all', {
                 params: {
                     from: params.from,
                     to: params.to,
@@ -79,7 +89,16 @@ export class TelemetryAPI {
                 throw new Error(response.error || 'No se pudieron obtener todas las sesiones');
             }
 
-            return response.data?.data || [];
+            const payload = response.data;
+            if (Array.isArray(payload)) {
+                return payload;
+            }
+
+            if (payload && Array.isArray((payload as any).data)) {
+                return (payload as any).data;
+            }
+
+            return [];
         } catch (error) {
             logger.error('Error obteniendo todas las sesiones', { error, params });
             throw error;

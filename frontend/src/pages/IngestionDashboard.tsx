@@ -26,6 +26,10 @@ import {
     Chip,
     CircularProgress,
     Container,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
     Grid,
     LinearProgress,
     Paper,
@@ -36,6 +40,7 @@ import {
     TableContainer,
     TableHead,
     TableRow,
+    TextField,
     Typography
 } from '@mui/material';
 import React, { useEffect, useState } from 'react';
@@ -84,6 +89,10 @@ const IngestionDashboard: React.FC = () => {
     const [scanning, setScanning] = useState(false);
     const [processing, setProcessing] = useState(false);
     const [forceRescanning, setForceRescanning] = useState(false);
+    const [scanDialogOpen, setScanDialogOpen] = useState(false);
+    const [forceRescanDialogOpen, setForceRescanDialogOpen] = useState(false);
+    const [scanStartDate, setScanStartDate] = useState<string>('');
+    const [forceStartDate, setForceStartDate] = useState<string>('');
     const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' }>({
         open: false,
         message: '',
@@ -140,10 +149,28 @@ const IngestionDashboard: React.FC = () => {
         }
     };
 
+    const getDefaultStartDate = () => {
+        const defaultDate = new Date();
+        defaultDate.setDate(defaultDate.getDate() - 7);
+        return defaultDate.toISOString().split('T')[0];
+    };
+
+    const handleScanClick = () => {
+        setScanStartDate(getDefaultStartDate());
+        setScanDialogOpen(true);
+    };
+
     const handleScan = async () => {
         try {
             setScanning(true);
-            const response = await apiService.post<{ success: boolean; data: any }>('/api/ingestion/scan', {});
+            setScanDialogOpen(false);
+
+            const payload: any = {};
+            if (scanStartDate) {
+                payload.startDate = scanStartDate;
+            }
+
+            const response = await apiService.post<{ success: boolean; data: any }>('/api/ingestion/scan', payload);
             
             if (response.success) {
                 setSnackbar({
@@ -194,10 +221,22 @@ const IngestionDashboard: React.FC = () => {
         }
     };
 
+    const handleForceRescanClick = () => {
+        setForceStartDate(getDefaultStartDate());
+        setForceRescanDialogOpen(true);
+    };
+
     const handleForceRescan = async () => {
         try {
             setForceRescanning(true);
-            const response = await apiService.post<{ success: boolean; data: any; message?: string }>('/api/ingestion/force-rescan', {});
+            setForceRescanDialogOpen(false);
+            
+            const payload: any = {};
+            if (forceStartDate) {
+                payload.startDate = forceStartDate;
+            }
+            
+            const response = await apiService.post<{ success: boolean; data: any; message?: string }>('/api/ingestion/force-rescan', payload);
             
             if (response.success) {
                 setSnackbar({
@@ -289,7 +328,7 @@ const IngestionDashboard: React.FC = () => {
                 <Button
                     variant="contained"
                     startIcon={scanning ? <CircularProgress size={20} /> : <RefreshIcon />}
-                    onClick={handleScan}
+                    onClick={handleScanClick}
                     disabled={scanning || processing || forceRescanning}
                 >
                     {scanning ? 'Escaneando...' : 'Ejecutar Escaneo Manual'}
@@ -307,7 +346,7 @@ const IngestionDashboard: React.FC = () => {
                     variant="contained"
                     color="warning"
                     startIcon={forceRescanning ? <CircularProgress size={20} /> : <RestartIcon />}
-                    onClick={handleForceRescan}
+                    onClick={handleForceRescanClick}
                     disabled={scanning || processing || forceRescanning}
                 >
                     {forceRescanning ? 'Forzando Reprocesamiento...' : 'Forzar Reprocesamiento'}
@@ -479,6 +518,95 @@ const IngestionDashboard: React.FC = () => {
                     </TableContainer>
                 </CardContent>
             </Card>
+
+            {/* Dialog para escaneo manual */}
+            <Dialog
+                open={scanDialogOpen}
+                onClose={() => !scanning && setScanDialogOpen(false)}
+                maxWidth="sm"
+                fullWidth
+            >
+                <DialogTitle>
+                    Ejecutar Escaneo Manual
+                </DialogTitle>
+                <DialogContent>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                        Selecciona el día a partir del cual buscar archivos al ejecutar el escaneo manual.
+                    </Typography>
+                    <TextField
+                        label="Fecha de inicio"
+                        type="date"
+                        value={scanStartDate}
+                        onChange={(e) => setScanStartDate(e.target.value)}
+                        fullWidth
+                        InputLabelProps={{
+                            shrink: true
+                        }}
+                        sx={{ mt: 1 }}
+                    />
+                </DialogContent>
+                <DialogActions>
+                    <Button
+                        onClick={() => setScanDialogOpen(false)}
+                        disabled={scanning}
+                    >
+                        Cancelar
+                    </Button>
+                    <Button
+                        onClick={handleScan}
+                        variant="contained"
+                        disabled={scanning || !scanStartDate}
+                        startIcon={scanning ? <CircularProgress size={20} /> : <RefreshIcon />}
+                    >
+                        {scanning ? 'Escaneando...' : 'Ejecutar Escaneo'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* Dialog para seleccionar fecha de inicio */}
+            <Dialog
+                open={forceRescanDialogOpen}
+                onClose={() => !forceRescanning && setForceRescanDialogOpen(false)}
+                maxWidth="sm"
+                fullWidth
+            >
+                <DialogTitle>
+                    Forzar Reprocesamiento
+                </DialogTitle>
+                <DialogContent>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                        Selecciona el día a partir del cual buscar archivos. Solo se procesarán archivos con fecha igual o posterior a la seleccionada.
+                    </Typography>
+                    <TextField
+                        label="Fecha de inicio"
+                        type="date"
+                        value={forceStartDate}
+                        onChange={(e) => setForceStartDate(e.target.value)}
+                        fullWidth
+                        InputLabelProps={{
+                            shrink: true,
+                        }}
+                        sx={{ mt: 1 }}
+                    />
+                </DialogContent>
+                <DialogActions>
+                    <Button
+                        onClick={() => setForceRescanDialogOpen(false)}
+                        disabled={forceRescanning}
+                    >
+                        Cancelar
+                    </Button>
+                    <Button
+                        onClick={handleForceRescan}
+                        variant="contained"
+                        color="warning"
+                        disabled={forceRescanning || !forceStartDate}
+                        startIcon={forceRescanning ? <CircularProgress size={20} /> : <RestartIcon />}
+                    >
+                        {forceRescanning ? 'Procesando...' : 'Forzar Reprocesamiento'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
 
             {/* Snackbar para notificaciones */}
             <Snackbar

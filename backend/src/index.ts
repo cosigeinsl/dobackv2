@@ -1,5 +1,6 @@
 import { createServer } from 'http';
 import { app } from './config/server';
+import { initializeCronJobs } from './cron';
 import { WebSocketService } from './services/WebSocketService';
 import { logger } from './utils/logger';
 import { AlertWebSocket } from './websocket/alertWebSocket';
@@ -78,6 +79,8 @@ server.listen(PORT, HOST, async () => {
     logger.info(`Ambiente: ${process.env.NODE_ENV || 'development'}`);
     logger.info(`URL: http://${HOST}:${PORT}`);
     logger.info(`Health: http://${HOST}:${PORT}/health`);
+    // Iniciar cron jobs (ingesta automática, verificaciones, etc.)
+    initializeCronJobs();
 
     // Ejecutar emparejador de sesiones al iniciar
     // await runSessionMatcher();
