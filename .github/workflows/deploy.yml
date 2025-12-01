@@ -74,6 +74,12 @@ jobs:
       name: production
     
     steps:
+    - name: 📥 Checkout código completo
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 1
+        submodules: false  # Ignorar submodules para evitar warnings
+        
     - name: 📥 Descargar artefacto
       uses: actions/download-artifact@v4
       with:
@@ -382,14 +388,24 @@ jobs:
           SSH_PORT="22"
         fi
         
-        # Verificar que el script existe localmente
-        if [ ! -f "iniciar-dobacksoft.sh" ]; then
-          echo "❌ Error: iniciar-dobacksoft.sh no se encuentra en el repositorio"
+        # Verificar que el script existe (debe estar en el checkout)
+        echo "🔍 Verificando ubicación del script..."
+        if [ -f "iniciar-dobacksoft.sh" ]; then
+          echo "✅ Script encontrado en raíz del repositorio"
+          SCRIPT_PATH="iniciar-dobacksoft.sh"
+        elif [ -f "${{ secrets.APP_DIR }}/iniciar-dobacksoft.sh" ]; then
+          echo "✅ Script encontrado en APP_DIR"
+          SCRIPT_PATH="${{ secrets.APP_DIR }}/iniciar-dobacksoft.sh"
+        else
+          echo "❌ Error: iniciar-dobacksoft.sh no se encuentra"
+          echo "📁 Listando archivos en raíz:"
+          ls -la | head -20
           exit 1
         fi
         
         # Copiar script al servidor
-        scp -P $SSH_PORT -o StrictHostKeyChecking=no iniciar-dobacksoft.sh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/iniciar-dobacksoft.sh
+        echo "📤 Copiando $SCRIPT_PATH al servidor..."
+        scp -P $SSH_PORT -o StrictHostKeyChecking=no "$SCRIPT_PATH" ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/iniciar-dobacksoft.sh
         
         # Dar permisos de ejecución
         ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "chmod +x ${{ secrets.APP_DIR }}/iniciar-dobacksoft.sh"
