@@ -1,8 +1,9 @@
 import { useCallback } from 'react';
-import { usePDFExport } from './usePDFExport';
 import { usePDFExportOptions } from '../contexts/PDFExportOptionsContext';
+import { useGlobalFilters } from '../hooks/useGlobalFilters';
 import { geocodingService } from '../services/geocodingService';
 import { logger } from '../utils/logger';
+import { usePDFExport } from './usePDFExport';
 
 interface Session {
     id: string;
@@ -11,6 +12,7 @@ interface Session {
     startTime: string;
     endTime: string;
     duration: string;
+    durationSeconds?: number; // ✅ Añadir durationSeconds al tipo
     distance: number;
     avgSpeed: number;
     maxSpeed: number;
@@ -24,87 +26,165 @@ interface Session {
 export const useRouteExportFunction = () => {
     const { exportRouteReport, captureElementEnhanced } = usePDFExport();
     const { options: exportOptions } = usePDFExportOptions();
+    const { vehicles = [] } = useGlobalFilters(); // ✅ CORRECCIÓN: Usar vehicles de useGlobalFilters como en BlackSpotsTab y SpeedAnalysisTab
 
-    return useCallback(async (selectedSession: any, routeData: any, viewMode?: 'session' | 'day', allSessions?: Session[]) => {
-        if (!selectedSession || !routeData) {
-            logger.warn('No hay sesión o ruta seleccionada para exportar');
-            return;
+    return useCallback(async (selectedSession: any, routeData: any, viewMode?: 'session' | 'day', allSessions?: Session[], eventDisplayMode?: 'none' | 'stability' | 'speed') => {
+        // ✅ CORRECCIÓN: Validación más robusta con logging detallado
+        logger.info('🔍 [useRouteExportFunction] Validando datos para exportación', {
+            hasSelectedSession: !!selectedSession,
+            hasRouteData: !!routeData,
+            routeDataIsArray: Array.isArray(routeData?.route),
+            routeDataRouteLength: routeData?.route?.length || 0,
+            routeDataEventsLength: routeData?.events?.length || 0,
+            selectedSessionId: selectedSession?.id,
+            viewMode,
+            eventDisplayMode,
+            routeDataKeys: routeData ? Object.keys(routeData) : []
+        });
+
+        if (!selectedSession) {
+            const errorMsg = 'No hay sesión seleccionada para exportar';
+            logger.warn('❌ [useRouteExportFunction] ' + errorMsg);
+            throw new Error(errorMsg);
+        }
+
+        if (!routeData) {
+            const errorMsg = 'No hay datos de ruta para exportar';
+            logger.warn('❌ [useRouteExportFunction] ' + errorMsg);
+            throw new Error(errorMsg);
+        }
+
+        // ✅ CORRECCIÓN: Verificar que routeData tenga puntos válidos
+        if (!Array.isArray(routeData.route) || routeData.route.length === 0) {
+            const errorMsg = 'La ruta no tiene puntos GPS válidos para exportar';
+            logger.warn('❌ [useRouteExportFunction] ' + errorMsg, {
+                routeDataType: typeof routeData.route,
+                routeDataRouteLength: routeData.route?.length || 0,
+                routeDataKeys: Object.keys(routeData)
+            });
+            throw new Error(errorMsg);
         }
 
         try {
-            logger.info('Iniciando exportación de recorrido', { sessionId: selectedSession.id });
+            logger.info('✅ [useRouteExportFunction] Iniciando exportación de recorrido', {
+                sessionId: selectedSession.id,
+                viewMode,
+                eventDisplayMode,
+                routePoints: routeData.route?.length || 0,
+                events: routeData.events?.length || 0
+            });
 
-            // Capturar mapa usando html2canvas directamente sin modificar el DOM
+            // ✅ CORRECCIÓN: Capturar el mapa específico de sesiones usando ID único
+            // ✅ CORRECCIÓN: Usar el mismo selector simple que BlackSpotsTab y SpeedAnalysisTab
             const mapElement = document.querySelector('.leaflet-container');
+
+            logger.info('Buscando elemento del mapa', {
+                hasSessionsRouteMap: !!document.querySelector('#sessions-route-map-container'),
+                hasRouteMapContainer: !!document.querySelector('.route-map-container'),
+                hasLeafletContainer: !!document.querySelector('.leaflet-container'),
+                foundMapElement: !!mapElement,
+                eventDisplayMode
+            });
+
+            // ✅ CORRECCIÓN: Log del contexto de eventos para debugging
+            logger.info('Capturando mapa según contexto', {
+                eventDisplayMode,
+                hasMapElement: !!mapElement,
+                routePoints: routeData.route?.length || 0,
+                eventsCount: routeData.events?.length || 0
+            });
             let mapImage: string | null = null;
 
-            if (mapElement) {
+            // ✅ SOLUCIÓN EXHAUSTIVA: Intentar múltiples métodos de captura
+            // El problema: html2canvas no captura correctamente Polylines SVG de Leaflet
+            // Solución: Probar TODOS los métodos posibles y usar el primero que funcione
+            if (routeData.route && routeData.route.length > 0) {
                 try {
-                    // Importar html2canvas dinámicamente
-                    const html2canvas = (await import('html2canvas')).default;
+                    const validPoints = routeData.route.filter((p: any) =>
+                        p.lat && p.lng &&
+                        !isNaN(p.lat) && !isNaN(p.lng) &&
+                        p.lat >= -90 && p.lat <= 90 &&
+                        p.lng >= -180 && p.lng <= 180
+                    );
 
-                    // Esperar a que el mapa esté completamente renderizado
-                    // Verificar que el mapa tenga contenido antes de capturar
-                    let attempts = 0;
-                    const maxAttempts = 10;
+                    if (validPoints.length > 0) {
+                        logger.info('🔬 Iniciando captura con múltiples métodos', {
+                            routePoints: validPoints.length,
+                            events: routeData.events?.length || 0
+                        });
 
-                    while (attempts < maxAttempts) {
-                        // Verificar que el mapa tenga tiles cargados
-                        const mapTiles = mapElement.querySelectorAll('.leaflet-tile');
-                        const routeLine = mapElement.querySelector('.leaflet-interactive');
-
-                        if (mapTiles.length > 0 && routeLine) {
-                            logger.info('Mapa completamente renderizado', {
-                                tiles: mapTiles.length,
-                                hasRoute: !!routeLine,
-                                attempt: attempts + 1
-                            });
-                            break;
-                        }
-
-                        logger.info(`Esperando renderizado del mapa... intento ${attempts + 1}/${maxAttempts}`);
-                        await new Promise(resolve => setTimeout(resolve, 500));
-                        attempts++;
-                    }
-
-                    // Esperar un poco más para asegurar que todo esté estable
-                    await new Promise(resolve => setTimeout(resolve, 1000));
-
-                    // ✅ Capturar el mapa con mejor configuración para que se ajuste correctamente
-                    const canvas = await html2canvas(mapElement as HTMLElement, {
-                        scale: 2,
-                        useCORS: true,
-                        allowTaint: true,
-                        backgroundColor: '#ffffff',
-                        logging: false,
-                        width: mapElement.clientWidth,
-                        height: mapElement.clientHeight,
-                        scrollX: 0,
-                        scrollY: 0,
-                        windowWidth: mapElement.clientWidth,
-                        windowHeight: mapElement.clientHeight,
-                        x: 0,
-                        y: 0,
-                        ignoreElements: (element) => {
-                            // Ignorar elementos que pueden causar problemas
-                            return element.classList.contains('leaflet-control') ||
-                                element.classList.contains('leaflet-popup') ||
-                                element.classList.contains('leaflet-zoom-animated');
-                        },
-                        onclone: (clonedDoc) => {
-                            // Asegurar que el mapa clonado tenga el tamaño correcto
-                            const clonedMap = clonedDoc.querySelector('.leaflet-container');
-                            if (clonedMap) {
-                                (clonedMap as HTMLElement).style.width = `${mapElement.clientWidth}px`;
-                                (clonedMap as HTMLElement).style.height = `${mapElement.clientHeight}px`;
+                        // Obtener instancia del mapa Leaflet
+                        let leafletMap: any = (window as any).sessionsRouteMap;
+                        if (!leafletMap && (window as any).L?.map?._instances) {
+                            const allMaps = (window as any).L.map._instances;
+                            for (const map of allMaps) {
+                                const container = map.getContainer();
+                                if (mapElement && (container === mapElement || container.contains(mapElement as Node))) {
+                                    leafletMap = map;
+                                    break;
+                                }
                             }
                         }
-                    });
 
-                    mapImage = canvas.toDataURL('image/png');
-                    logger.info('Mapa capturado exitosamente');
-                } catch (error) {
-                    logger.warn('Error capturando mapa', { error });
+                        // Ajustar mapa a los bounds de la ruta (para métodos que lo necesiten)
+                        if (leafletMap) {
+                            const bounds = (window as any).L.latLngBounds(
+                                validPoints.map((p: any) => [p.lat, p.lng] as [number, number])
+                            );
+                            if (bounds.isValid()) {
+                                leafletMap.fitBounds(bounds.pad(0.1), {
+                                    padding: [50, 50],
+                                    animate: false,
+                                    maxZoom: 15
+                                });
+                                leafletMap.invalidateSize();
+                                await new Promise(resolve => setTimeout(resolve, 1000));
+                            }
+                        }
+
+                        // Preparar eventos para los métodos
+                        const events = (routeData.events || []).map((e: any) => ({
+                            lat: e.lat,
+                            lng: e.lng,
+                            type: e.type,
+                            severity: e.severity
+                        })).filter((e: any) => e.lat && e.lng);
+
+                        // Preparar puntos de ruta
+                        const routePoints = validPoints.map((p: any) => ({
+                            lat: p.lat,
+                            lng: p.lng
+                        }));
+
+                        // Importar y usar el sistema de múltiples métodos
+                        const { captureWithAllMethods } = await import('../utils/mapCaptureMethods');
+
+                        mapImage = await captureWithAllMethods(
+                            routePoints,
+                            events,
+                            {
+                                width: 1200,
+                                height: 800,
+                                padding: 50,
+                                mapElement: mapElement as HTMLElement || null,
+                                leafletMap: leafletMap || null
+                            }
+                        );
+
+                        if (mapImage) {
+                            logger.info('✅✅✅ MAPA CAPTURADO EXITOSAMENTE ✅✅✅', {
+                                imageLength: mapImage.length,
+                                method: 'Sistema de múltiples métodos - ver logs anteriores para método específico'
+                            });
+                        } else {
+                            logger.warn('⚠️ Todos los métodos de captura fallaron, el PDF se generará sin mapa');
+                        }
+                    }
+                } catch (error: any) {
+                    logger.error('❌ Error en sistema de captura múltiple', {
+                        error: error?.message || error,
+                        stack: error?.stack
+                    });
                 }
             }
 
@@ -217,30 +297,217 @@ export const useRouteExportFunction = () => {
                 if (!dateStr) {
                     return fallbackDate ? fallbackDate.toISOString() : new Date().toISOString();
                 }
-                
+
                 try {
                     // Si es formato YYYY-MM-DD, crear fecha en hora local
                     if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
                         const date = new Date(`${dateStr}T00:00:00`);
                         return date.toISOString();
                     }
-                    
+
                     // Si ya es ISO, parsear y reformatear para evitar problemas UTC
                     const date = new Date(dateStr);
                     if (isNaN(date.getTime())) {
                         return fallbackDate ? fallbackDate.toISOString() : new Date().toISOString();
                     }
-                    
+
                     return date.toISOString();
                 } catch {
                     return fallbackDate ? fallbackDate.toISOString() : new Date().toISOString();
                 }
             };
-            
+
+            // ✅ CORRECCIÓN: Usar ID legible y asegurar formato de duración correcto
+            const normalizeDuration = (duration: string | number | undefined): string => {
+                if (!duration) return '00:00:00';
+
+                // Si es número (segundos), formatear
+                if (typeof duration === 'number') {
+                    const hours = Math.floor(duration / 3600);
+                    const minutes = Math.floor((duration % 3600) / 60);
+                    const seconds = duration % 60;
+                    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                }
+
+                // Si es string, verificar formato
+                if (typeof duration === 'string') {
+                    // Si ya está en formato HH:MM:SS, devolverlo
+                    if (duration.match(/^\d{2}:\d{2}:\d{2}$/)) {
+                        return duration;
+                    }
+                    // Si está en formato "Xh Ym", convertir
+                    if (duration.match(/^\d+h\s+\d+m$/)) {
+                        const match = duration.match(/(\d+)h\s+(\d+)m/);
+                        if (match) {
+                            const hours = parseInt(match[1]);
+                            const minutes = parseInt(match[2]);
+                            return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:00`;
+                        }
+                    }
+                    // Si está en formato "HH:MM:SS" con posibles espacios
+                    const cleaned = duration.trim();
+                    if (cleaned.match(/^\d{1,2}:\d{2}:\d{2}$/)) {
+                        const parts = cleaned.split(':');
+                        return `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}:${parts[2].padStart(2, '0')}`;
+                    }
+                }
+
+                return '00:00:00';
+            };
+
+            // ✅ CORRECCIÓN: Obtener nombre real del vehículo desde el contexto
+            const getVehicleName = (vehicleId: string): string => {
+                if (!vehicleId) {
+                    logger.warn('⚠️ [getVehicleName] vehicleId vacío');
+                    return 'Vehículo Desconocido';
+                }
+                const vehicle = vehicles.find(v => v.id === vehicleId);
+                const vehicleName = vehicle?.name;
+                logger.info('🔍 [getVehicleName] Buscando vehículo', {
+                    vehicleId,
+                    found: !!vehicle,
+                    vehicleName,
+                    totalVehicles: vehicles.length
+                });
+                if (!vehicleName) {
+                    logger.warn('⚠️ [getVehicleName] No se encontró vehículo con ID', { vehicleId, availableIds: vehicles.map(v => v.id) });
+                }
+                return vehicleName || `Vehículo ${vehicleId?.substring(0, 8) || 'Desconocido'}`;
+            };
+
+            // ✅ Formatear fecha legible
+            const formatDateReadable = (dateStr: string): string => {
+                try {
+                    const date = new Date(dateStr);
+                    return date.toLocaleDateString('es-ES', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric'
+                    });
+                } catch {
+                    return dateStr;
+                }
+            };
+
+            // ✅ CORRECCIÓN: SIEMPRE usar getVehicleName directamente, no confiar en selectedSession.vehicleName
+            const vehicleNameReal = getVehicleName(selectedSession.vehicleId);
+            const sessionDate = selectedSession.startTime ? formatDateReadable(selectedSession.startTime) :
+                (selectedSession.endTime ? formatDateReadable(selectedSession.endTime) : '');
+            const sessionId = sessionDate ? `${vehicleNameReal}_${sessionDate}` : vehicleNameReal;
+
+            // ✅ CORRECCIÓN: Calcular duración correctamente - verificar todos los casos
+            let finalDuration = '00:00:00';
+
+            // Log para debugging
+            logger.info('🔍 Calculando duración', {
+                hasDurationSeconds: selectedSession.durationSeconds !== undefined,
+                durationSeconds: selectedSession.durationSeconds,
+                hasDuration: !!selectedSession.duration,
+                duration: selectedSession.duration,
+                isDailyMode,
+                allSessionsCount: allSessions?.length || 0,
+                routeDataPoints: routeData.route?.length || 0
+            });
+
+            // ✅ PRIORIDAD 1: Calcular desde timestamps GPS si durationSeconds es 0 o no está disponible
+            if (routeData.route && routeData.route.length > 0) {
+                // ✅ CORRECCIÓN: Ordenar puntos por timestamp y usar el mínimo y máximo, no el primero y último
+                const pointsWithTimestamps = routeData.route
+                    .filter((p: any) => p.timestamp)
+                    .map((p: any) => ({
+                        ...p,
+                        timestamp: new Date(p.timestamp)
+                    }))
+                    .filter((p: any) => !isNaN(p.timestamp.getTime()))
+                    .sort((a: any, b: any) => a.timestamp.getTime() - b.timestamp.getTime());
+
+                logger.info('🔍 Intentando calcular duración desde GPS', {
+                    totalPoints: routeData.route.length,
+                    pointsWithTimestamps: pointsWithTimestamps.length,
+                    firstTimestamp: pointsWithTimestamps[0]?.timestamp,
+                    lastTimestamp: pointsWithTimestamps[pointsWithTimestamps.length - 1]?.timestamp
+                });
+
+                if (pointsWithTimestamps.length >= 2) {
+                    try {
+                        const startTime = pointsWithTimestamps[0].timestamp;
+                        const endTime = pointsWithTimestamps[pointsWithTimestamps.length - 1].timestamp;
+                        const durationSeconds = Math.max(0, Math.floor((endTime.getTime() - startTime.getTime()) / 1000));
+                        logger.info('🔍 Duración calculada desde timestamps ordenados', {
+                            startTime: startTime.toISOString(),
+                            endTime: endTime.toISOString(),
+                            durationSeconds,
+                            isValid: !isNaN(durationSeconds) && durationSeconds > 0
+                        });
+                        if (durationSeconds > 0 && !isNaN(durationSeconds)) {
+                            finalDuration = normalizeDuration(durationSeconds);
+                            logger.info('✅ Duración calculada desde timestamps GPS', {
+                                durationSeconds,
+                                finalDuration,
+                                startTime: startTime.toISOString(),
+                                endTime: endTime.toISOString()
+                            });
+                        } else {
+                            logger.warn('⚠️ Duración calculada desde GPS es inválida', { durationSeconds });
+                        }
+                    } catch (error) {
+                        logger.error('❌ Error calculando duración desde timestamps GPS', { error });
+                    }
+                } else {
+                    logger.warn('⚠️ No hay suficientes puntos con timestamps válidos', {
+                        totalPoints: routeData.route.length,
+                        pointsWithTimestamps: pointsWithTimestamps.length
+                    });
+                }
+            }
+
+            // ✅ PRIORIDAD 2: Si no se calculó desde GPS y hay durationSeconds válido, usarlo
+            if (finalDuration === '00:00:00' && selectedSession.durationSeconds !== undefined && selectedSession.durationSeconds > 0) {
+                finalDuration = normalizeDuration(selectedSession.durationSeconds);
+                logger.info('✅ Duración calculada desde durationSeconds', { durationSeconds: selectedSession.durationSeconds, finalDuration });
+            }
+            // ✅ PRIORIDAD 3: Si no se calculó y hay duration string válido, usarlo
+            else if (finalDuration === '00:00:00' && selectedSession.duration && selectedSession.duration !== '00:00:00' && selectedSession.duration !== '0h 0m') {
+                finalDuration = normalizeDuration(selectedSession.duration);
+                logger.info('✅ Duración calculada desde duration', { duration: selectedSession.duration, finalDuration });
+            }
+            // ✅ PRIORIDAD 4: Si es modo día completo, calcular desde todas las sesiones
+            else if (finalDuration === '00:00:00' && isDailyMode && allSessions && allSessions.length > 0) {
+                const totalSeconds = allSessions.reduce((total, s) => {
+                    if (s.durationSeconds !== undefined && s.durationSeconds > 0) {
+                        return total + s.durationSeconds;
+                    }
+                    if (s.duration) {
+                        const parts = s.duration.split(':');
+                        const seconds = (parseInt(parts[0]) || 0) * 3600 +
+                            (parseInt(parts[1]) || 0) * 60 +
+                            (parseInt(parts[2]) || 0);
+                        return total + seconds;
+                    }
+                    return total;
+                }, 0);
+                if (totalSeconds > 0) {
+                    finalDuration = normalizeDuration(totalSeconds);
+                    logger.info('✅ Duración calculada desde todas las sesiones', { totalSeconds, finalDuration });
+                }
+            }
+
+            if (finalDuration === '00:00:00') {
+                logger.warn('⚠️ No se pudo calcular la duración, usando 00:00:00', {
+                    selectedSession: {
+                        duration: selectedSession.duration,
+                        durationSeconds: selectedSession.durationSeconds,
+                        hasStartTime: !!selectedSession.startTime,
+                        hasEndTime: !!selectedSession.endTime
+                    },
+                    routeDataPoints: routeData.route?.length || 0
+                });
+            }
+
             const exportData = {
-                sessionId: selectedSession.id || `day-${selectedSession.vehicleId || 'unknown'}`,
-                vehicleName: selectedSession.vehicleName || `Vehículo ${selectedSession.vehicleId || 'Desconocido'}`,
-                startTime: formatDateForExport(selectedSession.startTime, 
+                sessionId, // ✅ ID legible
+                vehicleName: sessionDate ? `${vehicleNameReal} - ${sessionDate}` : vehicleNameReal, // ✅ Nombre real + fecha legible
+                startTime: formatDateForExport(selectedSession.startTime,
                     isDailyMode && allSessions && allSessions.length > 0
                         ? new Date(allSessions[0].startTime)
                         : undefined),
@@ -248,10 +515,7 @@ export const useRouteExportFunction = () => {
                     isDailyMode && allSessions && allSessions.length > 0
                         ? new Date(allSessions[allSessions.length - 1].endTime)
                         : undefined),
-                duration: selectedSession.duration || (isDailyMode && allSessions && allSessions.length > 0
-                    ? allSessions.reduce((total, s) => total + (parseInt(s.duration?.split(':')[0]) || 0) * 3600 +
-                        (parseInt(s.duration?.split(':')[1]) || 0) * 60 + (parseInt(s.duration?.split(':')[2]) || 0), 0)
-                    : '00:00:00'),
+                duration: finalDuration, // ✅ Duración normalizada en formato HH:MM:SS
                 distance: selectedSession.distance || (isDailyMode && allSessions && allSessions.length > 0
                     ? allSessions.reduce((total, s) => total + (s.distance || 0), 0)
                     : routeData.route.reduce((total: number, point: any) => total + (point.distance || 0), 0)),
@@ -263,7 +527,7 @@ export const useRouteExportFunction = () => {
                     const rawMaxSpeed = selectedSession.maxSpeed || (isDailyMode && allSessions && allSessions.length > 0
                         ? Math.max(...allSessions.map(s => s.maxSpeed || 0))
                         : 0);
-                    
+
                     // Si la velocidad máxima es > 200 km/h, calcular desde puntos GPS reales
                     if (rawMaxSpeed > 200 && routeData.route && routeData.route.length > 0) {
                         let realMaxSpeed = 0;
@@ -274,7 +538,7 @@ export const useRouteExportFunction = () => {
                         }
                         return realMaxSpeed > 0 ? realMaxSpeed : 0;
                     }
-                    
+
                     return rawMaxSpeed > 0 && rawMaxSpeed < 200 ? rawMaxSpeed : 0;
                 })(),
                 route: routeData.route.map((point: any) => ({
@@ -291,6 +555,8 @@ export const useRouteExportFunction = () => {
                     totalEvents: routeData.stats?.totalEvents || routeData.events?.length || 0
                 },
                 mapImage: (exportOptions?.includeFullDayMap && fullDayMapImage) ? fullDayMapImage : (mapImage || undefined),
+                // ✅ Pasar todas las imágenes de mapa para comparación
+                allMapImages: (routeData as any).allMapImages || undefined,
                 // Si se solicita análisis de sesiones, incluir información adicional
                 ...(exportOptions?.includeSessionAnalysis && allSessions ? {
                     dailyMode: true,
@@ -312,22 +578,48 @@ export const useRouteExportFunction = () => {
             logger.info('Llamando a exportRouteReport', {
                 sessionId: exportData.sessionId,
                 vehicleName: exportData.vehicleName,
+                duration: exportData.duration,
+                durationSeconds: selectedSession.durationSeconds,
                 routePoints: exportData.route?.length || 0,
-                eventsCount: exportData.events?.length || 0
+                eventsCount: exportData.events?.length || 0,
+                selectedSessionDuration: selectedSession.duration,
+                selectedSessionDurationSeconds: selectedSession.durationSeconds
             });
 
             await exportRouteReport(exportData);
 
             logger.info('Recorrido exportado exitosamente', { sessionId: exportData.sessionId });
         } catch (error) {
-            logger.error('Error exportando recorrido', { 
-                error: error instanceof Error ? error.message : String(error),
-                stack: error instanceof Error ? error.stack : undefined,
-                sessionId: selectedSession?.id
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            const errorStack = error instanceof Error ? error.stack : undefined;
+
+            logger.error('❌ [useRouteExportFunction] Error exportando recorrido', {
+                error: errorMessage,
+                stack: errorStack,
+                sessionId: selectedSession?.id,
+                hasRouteData: !!routeData,
+                routeDataRouteLength: routeData?.route?.length || 0,
+                viewMode,
+                eventDisplayMode
             });
+
+            console.error('❌ [useRouteExportFunction] Error completo:', {
+                message: errorMessage,
+                stack: errorStack,
+                error,
+                sessionId: selectedSession?.id,
+                routeData: routeData ? {
+                    hasRoute: !!routeData.route,
+                    routeLength: routeData.route?.length || 0,
+                    hasEvents: !!routeData.events,
+                    eventsLength: routeData.events?.length || 0,
+                    keys: Object.keys(routeData)
+                } : null
+            });
+
             // Re-lanzar el error para que se muestre al usuario
             throw error;
         }
-    }, [captureElementEnhanced, exportRouteReport, exportOptions]);
+    }, [captureElementEnhanced, exportRouteReport, exportOptions, vehicles]);
 };
 
