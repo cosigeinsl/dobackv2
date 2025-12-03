@@ -92,6 +92,32 @@ const MapUpdater: React.FC<{ center: [number, number]; zoom: number }> = ({ cent
     return null;
 };
 
+// Componente para crear y exponer el Canvas Renderer
+const CanvasRendererProvider: React.FC<{ onRendererReady: (renderer: any) => void }> = ({ onRendererReady }) => {
+    const map = useMap();
+    
+    React.useEffect(() => {
+        try {
+            // Crear renderer de Canvas dentro del contexto del mapa
+            // Nota: L.canvas puede no estar disponible en todas las versiones de Leaflet
+            if (L && typeof (L as any).canvas === 'function') {
+                const renderer = (L as any).canvas({ padding: 0.5 });
+                onRendererReady(renderer);
+                logger.info('✅ Canvas renderer creado dentro del contexto del mapa');
+            } else {
+                // Si no está disponible, usar undefined (SVG por defecto)
+                logger.info('ℹ️ L.canvas no está disponible, usando SVG por defecto');
+                onRendererReady(undefined);
+            }
+        } catch (error) {
+            logger.error('❌ Error creando canvas renderer, usando SVG por defecto', { error });
+            onRendererReady(undefined);
+        }
+    }, [map, onRendererReady]);
+    
+    return null;
+};
+
 // Componente para controles del mapa
 const MapControls: React.FC<{
     onFullscreen: () => void;
@@ -209,6 +235,9 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
     events,
     vehicleName
 }) => {
+    // ✅ SOLUCIÓN DEFINITIVA: Estado para el Canvas Renderer
+    // Se creará dentro del contexto del mapa usando CanvasRendererProvider
+    const [canvasRenderer, setCanvasRenderer] = React.useState<any>(undefined);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [mapCenter, setMapCenter] = useState<[number, number]>(center);
     const [mapZoom, setMapZoom] = useState(zoom);
@@ -332,12 +361,11 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
 
             // ✅ Si es evento de velocidad, usar SpeedViolationPopup (igual que SpeedAnalysisTab)
             if (event.eventType === 'speed') {
-                // ✅ Mapear evento al formato que espera SpeedViolationPopup
+                // ✅ CORRECCIÓN P0: Mapear evento al formato estandarizado
                 // El backend devuelve violationType: 'grave' | 'moderada' | 'leve'
-                // SpeedViolationPopup espera violationType: 'grave' | 'moderado' | 'leve'
-                // El evento viene con severity: 'critical' | 'high' | 'medium' (mapeado desde violationType)
+                // El evento puede venir con severity: 'critical' | 'high' | 'medium' o 'grave' | 'moderada' | 'leve'
                 const violationType = event.severity === 'critical' || event.severity === 'grave' ? 'grave' :
-                    event.severity === 'high' || event.severity === 'moderada' ? 'moderado' : 'leve';
+                    event.severity === 'high' || event.severity === 'moderada' ? 'moderada' : 'leve';
 
                 // ✅ Extraer datos del evento (puede venir como objeto plano o con propiedades adicionales)
                 const eventData = event as any;
@@ -703,6 +731,7 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
     }, [events]);
 
     // Crear polylines y marcadores de inicio/fin
+    // ✅ Incluir canvasRenderer en las dependencias para re-renderizar cuando esté disponible
     const routeElements = useMemo(() => {
         const elements: React.ReactNode[] = [];
 
@@ -749,16 +778,33 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
             const isSamePoint = firstPoint.lat === lastPoint.lat && firstPoint.lng === lastPoint.lng;
 
             // Polyline del recorrido
+            // ✅ SOLUCIÓN DEFINITIVA: Usar Canvas Renderer en lugar de SVG si está disponible
+            // Esto elimina las transformaciones CSS que causan desplazamiento en la captura
             const coordinates = points.map(p => [p.lat, p.lng] as [number, number]);
+            
+            // Crear props del Polyline (SIN key, se pasa directamente)
+            const polylineProps: any = {
+                positions: coordinates,
+                pathOptions: {
+                    color,
+                    weight: 3,
+                    opacity: 0.9
+                }
+            };
+            
+            // Solo añadir renderer si está disponible y es válido
+            if (canvasRenderer && typeof canvasRenderer === 'object') {
+                try {
+                    polylineProps.renderer = canvasRenderer;
+                } catch (e) {
+                    logger.warn('Error asignando canvas renderer, usando SVG por defecto', { e });
+                }
+            }
+            
             elements.push(
                 <Polyline
                     key={`route-${sessionId}`}
-                    positions={coordinates}
-                    pathOptions={{
-                        color,
-                        weight: 3,
-                        opacity: 0.9
-                    }}
+                    {...polylineProps}
                 >
                     <LeafletTooltip>
                         {formatTime(startTime)} - {formatTime(endTime)}
@@ -852,16 +898,40 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
         });
 
         return elements;
-    }, [route, sessionPointsMap, events, vehicleName, palette]);
+    }, [route, sessionPointsMap, events, vehicleName, palette, canvasRenderer]);
 
-    // Calcular bounds para fitBounds
+    // Calcular bounds para fitBounds - ESPERAR a que el Polyline se renderice
     React.useEffect(() => {
         if (route.length > 0 && mapRef.current) {
-            const bounds = L.latLngBounds(
-                route.map(p => [p.lat, p.lng] as [number, number])
-            );
-            mapRef.current.fitBounds(bounds.pad(0.1));
-            window.routeBounds = bounds;
+            // ✅ CORRECCIÓN: Esperar a que el Polyline se renderice antes de hacer fitBounds
+            // Esto evita que el mapa se desplace cuando el Polyline se renderiza después
+            const waitForPolylineAndFitBounds = async () => {
+                // Esperar un frame para que React renderice el Polyline
+                await new Promise(resolve => requestAnimationFrame(resolve));
+                // Esperar otro frame para asegurar que el Polyline esté en el DOM
+                await new Promise(resolve => requestAnimationFrame(resolve));
+                // Esperar un poco más para que Leaflet procese el Polyline
+                await new Promise(resolve => setTimeout(resolve, 100));
+                
+                if (mapRef.current) {
+                    const bounds = L.latLngBounds(
+                        route.map(p => [p.lat, p.lng] as [number, number])
+                    );
+                    
+                    // Invalidar tamaño antes de fitBounds
+                    mapRef.current.invalidateSize();
+                    
+                    // Hacer fitBounds con padding
+                    mapRef.current.fitBounds(bounds.pad(0.1), {
+                        animate: false,
+                        padding: [50, 50]
+                    });
+                    
+                    window.routeBounds = bounds;
+                }
+            };
+            
+            waitForPolylineAndFitBounds();
         }
     }, [route]);
 
@@ -881,6 +951,7 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
     return (
         <div
             className={`route-map-container ${isFullscreen ? 'fixed inset-0 z-[9999]' : ''}`}
+            id="sessions-route-map-container"
             style={{
                 width: '100%',
                 height: height,
@@ -899,8 +970,12 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                 style={{ height: '100%', width: '100%' }}
                 zoomControl={false}
                 ref={mapRef}
-                whenReady={() => {
-                    // El mapa ya está listo, mapRef.current se establece automáticamente
+                whenReady={(map) => {
+                    // ✅ CORRECCIÓN: Exponer instancia del mapa en window para acceso desde useRouteExportFunction
+                    if (map.target && !(window as any).sessionsRouteMap) {
+                        (window as any).sessionsRouteMap = map.target;
+                        logger.info('Instancia del mapa de sesiones expuesta en window');
+                    }
                 }}
             >
                 <TileLayer
@@ -909,6 +984,7 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                 />
 
                 <MapUpdater center={mapCenter} zoom={mapZoom} />
+                <CanvasRendererProvider onRendererReady={setCanvasRenderer} />
                 <MapControls
                     onFullscreen={handleFullscreen}
                     isFullscreen={isFullscreen}
