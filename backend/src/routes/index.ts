@@ -81,9 +81,9 @@ import telemetryV2Routes from './telemetry-v2';
 import uploadRoutes from './upload';
 import uploadUnifiedRoutes from './upload-unified';
 import uploadsRoutes from './uploads';
+import mapRoutes from './mapRoutes';
 import vehicleRoutes from './vehicles';
 import zonesRoutes from './zones';
-import ingestionRoutes from './ingestion';
 
 const router = Router();
 
@@ -155,7 +155,16 @@ const telemetryV2Controller = new TelemetryV2Controller();
 router.get('/sessions', authenticate, attachOrg, telemetryV2Controller.getSessions);
 router.get('/sessions/ranking', authenticate, attachOrg, async (req, res) => {
     try {
-        const orgId = (req as any).user?.organizationId || (req as any).orgId || req.query.organizationId as string;
+        // ✅ CORRECCIÓN P1: Eliminar fallback a req.query.organizationId - usar solo req.user.organizationId
+        const orgId = (req as any).user?.organizationId || (req as any).orgId;
+        if (!orgId) {
+            logger.error('Organization ID no encontrado en /sessions/ranking');
+            return res.status(400).json({
+                success: false,
+                error: 'Organization ID requerido'
+            });
+        }
+
         const limit = parseInt(req.query.limit as string) || 10;
         const metric = (req.query.metric as string) || 'events'; // events, distance, duration, speed
         const vehicleIds = req.query.vehicleIds ? (req.query.vehicleIds as string).split(',') : undefined;
@@ -169,11 +178,6 @@ router.get('/sessions/ranking', authenticate, attachOrg, async (req, res) => {
             user: (req as any).user,
             orgIdFromReq: (req as any).orgId
         });
-
-        if (!orgId) {
-            logger.error('No se pudo obtener organizationId');
-            return res.status(400).json({ success: false, error: 'Organization ID requerido' });
-        }
 
         // Construir filtros
         const whereClause: any = {
@@ -1689,7 +1693,8 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
                 // ✅ CORRECCIÓN: Determinar severidad basándose en tipo Y SI (después de parsear details)
                 // Manejar tipos múltiples separados por coma (ej: "DERIVA_PELIGROSA,MANIOBRA_BRUSCA")
                 const eventTypes = (e.type || '').toString().toUpperCase().split(',').map(t => t.trim());
-                let severity = 'medium';
+                // ✅ CORRECCIÓN P0: Estandarizar severidad a 'grave', 'moderada', 'leve' (consistente con otros endpoints)
+                let severity = 'leve';
                 
                 // Primero verificar por tipo de evento (más crítico)
                 // Tipos críticos: VUELCO_INMINENTE, RIESGO_VUELCO, DERIVA_PELIGROSA, dangerous_drift, rollover_imminent, rollover_risk
@@ -1710,13 +1715,13 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
                 );
                 
                 if (hasCriticalType) {
-                    severity = 'critical';
+                    severity = 'grave';
                 } else if (hasModerateType) {
-                    severity = 'high';
+                    severity = 'moderada';
                 } else {
                     // Si no hay tipo crítico, usar SI
-                    if (si < 0.20) severity = 'critical';
-                    else if (si < 0.35) severity = 'high';
+                    if (si < 0.20) severity = 'grave';
+                    else if (si < 0.35) severity = 'moderada';
                 }
                 
                 // ✅ CORRECCIÓN: Validar y corregir gx si es inválido
@@ -2156,10 +2161,17 @@ router.use('/park-kpi', parkKPIRoutes);
 // Rutas de KPIs avanzados
 // router.use('/advanced-kpi', advancedKPIRoutes);
 
-// Rutas del dashboard ejecutivo con filtros globales (con caché)
+/**
+ * ⚠️ DEPRECATED: Endpoint MOCK no usado por el frontend actual.
+ * Genera datos mock para pruebas o desarrollo.
+ * Pendiente de eliminación o mover a ruta /api/dev/mock/...
+ * 
+ * Rutas del dashboard ejecutivo con filtros globales (con caché)
+ */
 router.get('/executive-dashboard', dashboardCacheMiddleware, (req, res) => {
     logger.info('🎯 Ejecutando endpoint executive-dashboard desde index');
 
+    // ⚠️ DEPRECATED: Endpoint mock - usa req.query.organizationId sin validación
     // Extraer filtros globales
     const filters = {
         vehicles: req.query.vehicles ? (req.query.vehicles as string).split(',') : [],
@@ -2170,7 +2182,7 @@ router.get('/executive-dashboard', dashboardCacheMiddleware, (req, res) => {
         severity: req.query.severity ? (req.query.severity as string).split(',') : [],
         roadType: req.query.roadType ? (req.query.roadType as string).split(',') : [],
         sessionType: req.query.sessionType as string,
-        organizationId: req.query.organizationId as string
+        organizationId: req.query.organizationId as string // ⚠️ DEPRECATED: Sin validación
     };
 
     logger.info('📊 Filtros aplicados al dashboard:', filters);
@@ -2301,6 +2313,9 @@ router.use('/pdf-export', pdfExportRoutes);
 
 // Rutas de exportación CSV
 router.use('/export', csvExportRoutes);
+
+// Rutas de mapas estáticos
+router.use('/map', mapRoutes);
 
 // Rutas de generación de eventos
 router.use('/generate-events', generateEventsRoutes);
