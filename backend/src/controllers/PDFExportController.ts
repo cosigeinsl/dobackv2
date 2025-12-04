@@ -6,6 +6,8 @@ import { kpiCalculator } from '../services/kpiCalculator';
 import { PDFExportService } from '../services/PDFExportService';
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
+// ✅ CORRECCIÓN P1: Importar límites unificados para PDFs
+import { PDF_EVENT_LIMITS } from '../utils/pdfLimits';
 
 export class PDFExportController {
     /**
@@ -137,7 +139,7 @@ export class PDFExportController {
                     ${filters.from ? Prisma.sql`AND timestamp >= ${filters.from}` : Prisma.empty}
                     ${filters.to ? Prisma.sql`AND timestamp <= ${filters.to}` : Prisma.empty}
                 ORDER BY timestamp DESC
-                LIMIT 1000
+                LIMIT ${PDF_EVENT_LIMITS.MAX_EVENTS_FROM_DB}
             `;
 
             // Configurar PDF
@@ -271,7 +273,7 @@ export class PDFExportController {
                         ? Prisma.sql`AND severity = ANY(${filters.severity}::text[])` 
                         : Prisma.empty}
                 ORDER BY timestamp DESC
-                LIMIT 1000
+                LIMIT ${PDF_EVENT_LIMITS.MAX_EVENTS_FROM_DB}
             `;
 
             // Configurar PDF

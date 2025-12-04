@@ -3,10 +3,9 @@ import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { validateOrganization } from '../middleware/validateOrganization';
-import { logger } from '../utils/logger';
 import { mapDataCache } from '../services/CacheService';
 import { EventDetectionService } from '../services/EventDetectionService';
-import { ReportCommentService } from '../services/ReportCommentService';
+import { logger } from '../utils/logger';
 
 const router = Router();
 
@@ -651,7 +650,15 @@ function clusterEventsFallback(events: any[], radiusMeters: number = 20, timeWin
  */
 router.get('/critical-points', authenticate, validateOrganization, async (req, res) => {
     try {
-        const organizationId = (req.query.organizationId as string) || 'default-org';
+        // ✅ CORRECCIÓN P0: Usar organizationId validado por middleware (sin fallback)
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        if (!organizationId) {
+            logger.error('Organization ID no encontrado en /critical-points');
+            return res.status(400).json({
+                success: false,
+                error: 'Organization ID requerido'
+            });
+        }
         const vehicleIds = normalizeVehicleIdsParam(req.query.vehicleIds);
         const severityFilter = (req.query.severity as string) || 'all';
         const minFrequency = Number.isFinite(parseInt(req.query.minFrequency as string))
@@ -979,7 +986,15 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
  */
 router.get('/ranking', authenticate, validateOrganization, async (req, res) => {
     try {
-        const organizationId = (req.query.organizationId as string) || 'default-org';
+        // ✅ CORRECCIÓN P0: Usar organizationId validado por middleware (sin fallback)
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        if (!organizationId) {
+            logger.error('Organization ID no encontrado en /ranking');
+            return res.status(400).json({
+                success: false,
+                error: 'Organization ID requerido'
+            });
+        }
         const limit = parseInt(req.query.limit as string) || 10;
         const severityFilter = (req.query.severity as string) || 'all';
         const rotativoFilter = (req.query.rotativoOn as string) || 'all';
@@ -1302,12 +1317,34 @@ router.get('/ranking', authenticate, validateOrganization, async (req, res) => {
                 }
             }
         });
+
+        // ✅ CORRECCIÓN P1: Calcular estadísticas agregadas en el backend (evitar cálculos redundantes en frontend)
+        const totalEvents = ranking.reduce((sum, item) => sum + (item.totalEvents || 0), 0);
+        const totalGrave = ranking.reduce((sum, item) => sum + (item.grave || 0), 0);
+        const totalModerada = ranking.reduce((sum, item) => sum + (item.moderada || 0), 0);
+        const totalLeve = ranking.reduce((sum, item) => sum + (item.leve || 0), 0);
+        const totalClusters = ranking.length;
         
         const responsePayload = {
             success: true,
             data: {
                 ranking,
-                total: clusters.length
+                total: clusters.length,
+                // ✅ CORRECCIÓN P1: Incluir estadísticas agregadas para evitar cálculos en frontend
+                statistics: {
+                    totalEvents,
+                    totalClusters,
+                    grave: totalGrave,
+                    moderada: totalModerada,
+                    leve: totalLeve
+                },
+                filters: {
+                    severity: severityFilter,
+                    minFrequency,
+                    rotativo: rotativoFilter,
+                    clusterRadius,
+                    limit
+                }
             }
         };
         mapDataCache.set(cacheKey, responsePayload, 5 * 60 * 1000);

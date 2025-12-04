@@ -705,8 +705,8 @@ router.get('/summary',
                 }
             };
 
-        let timeOutside = 0;
-        let movementSeconds = 0;
+            let timeOutside = 0;
+            let movementSeconds = 0;
 
             // Asegurar que el cálculo de estabilidad se ejecute siempre
             if (sessionIds.length > 0) {
@@ -1520,12 +1520,18 @@ router.get('/summary',
                 } catch (e: any) {
                     logger.error('❌ Error calculando métricas de estabilidad:', e);
                     logger.error('❌ Stack trace:', e.stack);
-                    // Asegurar que stability tenga valores por defecto
+                    // ✅ CORRECCIÓN: Asegurar que stability tenga valores por defecto incluyendo eventos_detallados
                     summary.stability = {
                         total_incidents: 0,
                         critical: 0,
                         moderate: 0,
-                        light: 0
+                        light: 0,
+                        por_tipo: {},
+                        eventos_detallados: {
+                            critical: [],
+                            moderate: [],
+                            light: []
+                        }
                     };
                 }
             }
