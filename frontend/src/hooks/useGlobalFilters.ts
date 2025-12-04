@@ -84,6 +84,24 @@ export const useGlobalFilters = () => {
                 setVehicles(vehiclesWithPark);
                 setAllVehicles(vehiclesWithPark); // Guardar todos los vehículos
 
+                // ✅ NUEVO: Si no hay vehículos seleccionados, seleccionar todos automáticamente
+                setState(prev => {
+                    const currentVehicles = prev.filters.vehicles || [];
+                    if (currentVehicles.length === 0 && vehiclesWithPark.length > 0) {
+                        // Obtener todos los IDs de vehículos disponibles
+                        const allVehicleIds = vehiclesWithPark.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean);
+                        logger.info('✅ Auto-seleccionando todos los vehículos:', allVehicleIds.length);
+                        return {
+                            ...prev,
+                            filters: {
+                                ...prev.filters,
+                                vehicles: allVehicleIds
+                            }
+                        };
+                    }
+                    return prev;
+                });
+
                 // Cargar parques
                 try {
                     const parksResponse = await apiService.get('/api/parks');
@@ -242,6 +260,30 @@ export const useGlobalFilters = () => {
         }
     }, [user]);
 
+    // ✅ NUEVO: Auto-seleccionar todos los vehículos cuando no hay selección
+    useEffect(() => {
+        // Solo ejecutar si hay vehículos disponibles y no hay selección
+        if (vehicles.length > 0 && state.filters.vehicles.length === 0) {
+            const allVehicleIds = vehicles.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean);
+            if (allVehicleIds.length > 0) {
+                logger.info('✅ Auto-seleccionando todos los vehículos (useEffect):', allVehicleIds.length);
+                setState(prev => {
+                    // Verificar que realmente no hay vehículos seleccionados para evitar loops
+                    if (prev.filters.vehicles.length === 0) {
+                        return {
+                            ...prev,
+                            filters: {
+                                ...prev.filters,
+                                vehicles: allVehicleIds
+                            }
+                        };
+                    }
+                    return prev;
+                });
+            }
+        }
+    }, [vehicles.length, state.filters.vehicles.length]);
+
     // Guardar filtros en localStorage
     const saveFilters = useCallback((filters: GlobalFilters) => {
         if (user?.id) {
@@ -254,10 +296,24 @@ export const useGlobalFilters = () => {
         logger.info('🔧 UPDATE FILTERS LLAMADO CON:', newFilters);
 
         setState(prev => {
+            // ✅ NUEVO: Si se intenta establecer un array vacío de vehículos, seleccionar todos automáticamente
+            let finalVehicles = newFilters.vehicles;
+            if (newFilters.vehicles !== undefined && newFilters.vehicles.length === 0 && vehicles.length > 0) {
+                const allVehicleIds = vehicles.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean);
+                if (allVehicleIds.length > 0) {
+                    logger.info('✅ Auto-seleccionando todos los vehículos (updateFilters):', allVehicleIds.length);
+                    finalVehicles = allVehicleIds;
+                }
+            } else if (newFilters.vehicles === undefined) {
+                // Si no se especifica vehicles, mantener los actuales
+                finalVehicles = prev.filters.vehicles;
+            }
+
             // Crear SIEMPRE un nuevo objeto con propiedades completamente nuevas
             const updatedFilters = {
                 ...prev.filters,
                 ...newFilters,
+                vehicles: finalVehicles || prev.filters.vehicles,
                 // Agregar timestamp para garantizar objeto único
                 _timestamp: Date.now()
             };
@@ -297,7 +353,7 @@ export const useGlobalFilters = () => {
             logger.info('🚀 INCREMENTANDO UPDATE TRIGGER', { prev, newTrigger });
             return newTrigger;
         });
-    }, [saveFilters]);
+    }, [saveFilters, vehicles]);
 
     // Filtrar vehículos por parque de bomberos
     const selectFireStation = useCallback((fireStationId: string, preserveVehicles: boolean = false) => {
@@ -307,6 +363,23 @@ export const useGlobalFilters = () => {
             // Si no hay parque seleccionado, mostrar todos
             setVehicles(allVehicles);
             logger.info('Mostrando todos los vehículos:', allVehicles.length);
+            
+            // ✅ NUEVO: Si no hay vehículos seleccionados, seleccionar todos automáticamente
+            setState(prev => {
+                const currentVehicles = prev.filters.vehicles || [];
+                if (currentVehicles.length === 0 && allVehicles.length > 0) {
+                    const allVehicleIds = allVehicles.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean);
+                    logger.info('✅ Auto-seleccionando todos los vehículos tras cambiar parque:', allVehicleIds.length);
+                    return {
+                        ...prev,
+                        filters: {
+                            ...prev.filters,
+                            vehicles: allVehicleIds
+                        }
+                    };
+                }
+                return prev;
+            });
         } else {
             // Log de debug para ver los datos
             logger.info('Filtrando por parque:', fireStationId);
@@ -325,13 +398,18 @@ export const useGlobalFilters = () => {
 
             // ✅ CORREGIDO: Solo limpiar vehículos seleccionados si NO se están preservando (aplicación manual vs preset)
             if (!preserveVehicles) {
-                setState(prev => ({
-                    ...prev,
-                    filters: {
-                        ...prev.filters,
-                        vehicles: []
-                    }
-                }));
+                setState(prev => {
+                    // ✅ NUEVO: Si se limpian los vehículos, seleccionar todos los del parque filtrado
+                    const allFilteredVehicleIds = filtered.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean);
+                    logger.info('✅ Auto-seleccionando todos los vehículos del parque:', allFilteredVehicleIds.length);
+                    return {
+                        ...prev,
+                        filters: {
+                            ...prev.filters,
+                            vehicles: allFilteredVehicleIds
+                        }
+                    };
+                });
             }
 
             // Incrementar versión para forzar actualización
@@ -474,12 +552,25 @@ export const useGlobalFilters = () => {
         const query: any = {};
 
         // Vehículos
-        if (state.filters.vehicles.length > 0) {
+        // ✅ NUEVO: Solo enviar filtro de vehículos si hay selección específica
+        // Si todos los vehículos disponibles están seleccionados, no enviar filtro (equivalente a "todos")
+        const currentVehicles = state.filters.vehicles || [];
+        const availableVehicleIds = vehicles.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean);
+        
+        // Verificar si todos los vehículos disponibles están seleccionados
+        const allVehiclesSelected = currentVehicles.length > 0 && 
+            availableVehicleIds.length > 0 &&
+            currentVehicles.length === availableVehicleIds.length &&
+            currentVehicles.every(id => availableVehicleIds.includes(id));
+        
+        // Solo enviar filtro si hay selección específica (no todos)
+        if (currentVehicles.length > 0 && !allVehiclesSelected) {
             // Compatibilidad hacia atrás para endpoints antiguos
-            query.vehicles = state.filters.vehicles.join(',');
+            query.vehicles = currentVehicles.join(',');
             // Convención del backend actual: vehicleIds[]
-            query['vehicleIds[]'] = state.filters.vehicles;
+            query['vehicleIds[]'] = currentVehicles;
         }
+        // Si todos están seleccionados o no hay selección, no enviar filtro (backend devuelve todos)
 
         // Rango de fechas (respetar exactamente lo seleccionado por el usuario)
         const normalizedRange = (() => {
@@ -534,7 +625,7 @@ export const useGlobalFilters = () => {
         }
 
         return query;
-    }, [state.filters, user]);
+    }, [state.filters, user, vehicles]);
 
     // Verificar si hay filtros activos
     const hasActiveFilters = useMemo(() => {
