@@ -149,3 +149,9 @@ ESTABILIDAD_DOBACK*.txt
 # PDFs generados
 data/pdfs/
 docs/PDFs/
+
+# Archivos de configuración sensibles (ya en .env)
+config.env
+config.env.backup
+*.env
+!.env.example
