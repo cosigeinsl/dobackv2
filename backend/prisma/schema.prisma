@@ -15,7 +15,7 @@ model AccionDisparada {
   resultado       String
   ejecutadoEn     DateTime        @default(now())
   createdAt       DateTime        @default(now())
-  updatedAt       DateTime  @updatedAt
+  updatedAt       DateTime        @updatedAt
   EjecucionEvento EjecucionEvento @relation(fields: [ejecucionId], references: [id])
 }
 
@@ -66,7 +66,7 @@ model AdvancedVehicleKPI {
   eventsHigh                           Int          @default(0)
   eventsModerate                       Int          @default(0)
   createdAt                            DateTime     @default(now())
-  updatedAt                            DateTime  @updatedAt
+  updatedAt                            DateTime     @updatedAt
   calculatedAt                         DateTime     @default(now())
   isValid                              Boolean      @default(true)
   calculationVersion                   String       @default("1.0")
@@ -92,7 +92,7 @@ model ArchivoSubido {
   errores             String?
   extraMetadata       Json?
   createdAt           DateTime @default(now())
-  updatedAt           DateTime  @updatedAt
+  updatedAt           DateTime @updatedAt
   lineasTotales       Int?     @default(0)
   lineasValidas       Int?     @default(0)
   lineasInvalidas     Int?     @default(0)
@@ -111,7 +111,7 @@ model CanMeasurement {
   sessionId        String
   createdAt        DateTime @default(now())
   temperature      Float?
-  updatedAt        DateTime  @updatedAt
+  updatedAt        DateTime @updatedAt
   absActive        Boolean?
   brakePressure    Float?
   espActive        Boolean?
@@ -170,7 +170,7 @@ model EjecucionEvento {
   location        Json?
   status          EventStatus       @default(ACTIVE)
   createdAt       DateTime          @default(now())
-  updatedAt       DateTime  @updatedAt
+  updatedAt       DateTime          @updatedAt
   AccionDisparada AccionDisparada[]
   GestorDeEvento  GestorDeEvento    @relation(fields: [eventId], references: [id])
   Session         Session?          @relation(fields: [sessionId], references: [id])
@@ -187,7 +187,7 @@ model Event {
   data           Json
   displayData    Json
   createdAt      DateTime       @default(now())
-  updatedAt      DateTime  @updatedAt
+  updatedAt      DateTime       @updatedAt
   confidence     Float?
   source         String?
   zoneId         String?
@@ -213,7 +213,7 @@ model EventCondition {
   value2         Float?
   unit           String?
   createdAt      DateTime               @default(now())
-  updatedAt      DateTime  @updatedAt
+  updatedAt      DateTime               @updatedAt
   GestorDeEvento GestorDeEvento         @relation(fields: [eventId], references: [id])
 }
 
@@ -222,7 +222,7 @@ model EventVehicle {
   eventId   String
   vehicleId String
   createdAt DateTime @default(now())
-  updatedAt DateTime  @updatedAt
+  updatedAt DateTime @updatedAt
   Event     Event    @relation(fields: [eventId], references: [id])
   Vehicle   Vehicle  @relation(fields: [vehicleId], references: [id])
 
@@ -237,7 +237,7 @@ model EventoVariableVisible {
   nombre         String
   orden          Int
   createdAt      DateTime       @default(now())
-  updatedAt      DateTime  @updatedAt
+  updatedAt      DateTime       @updatedAt
   GestorDeEvento GestorDeEvento @relation(fields: [eventoId], references: [id])
 }
 
@@ -257,7 +257,7 @@ model FileState {
   processingErrors String[]
   metadata         Json?
   createdAt        DateTime     @default(now())
-  updatedAt        DateTime  @updatedAt
+  updatedAt        DateTime     @updatedAt
   Organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   Vehicle          Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
@@ -281,7 +281,7 @@ model Geofence {
   ip                               Json?
   organizationId                   String
   createdAt                        DateTime                 @default(now())
-  updatedAt                        DateTime  @updatedAt
+  updatedAt                        DateTime                 @updatedAt
   geometry_postgis                 Unsupported("geometry")?
   Organization                     Organization             @relation(fields: [organizationId], references: [id])
   GeofenceEvent                    GeofenceEvent[]
@@ -308,7 +308,7 @@ model GeofenceEvent {
   data           Json?
   processed      Boolean             @default(false)
   createdAt      DateTime            @default(now())
-  updatedAt      DateTime  @updatedAt
+  updatedAt      DateTime            @updatedAt
   Geofence       Geofence            @relation(fields: [geofenceId], references: [id])
   Vehicle        Vehicle             @relation(fields: [vehicleId], references: [id])
   Organization   Organization        @relation(fields: [organizationId], references: [id])
@@ -333,7 +333,7 @@ model GeofenceRule {
   isActive       Boolean      @default(true)
   priority       Int          @default(1)
   createdAt      DateTime     @default(now())
-  updatedAt      DateTime  @updatedAt
+  updatedAt      DateTime     @updatedAt
   Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   Park           Park?        @relation(fields: [parkId], references: [id], onDelete: Cascade)
   Zone           Zone?        @relation(fields: [zoneId], references: [id], onDelete: Cascade)
@@ -349,7 +349,7 @@ model GeofenceVehicleState {
   lastUpdate     DateTime     @default(now())
   ruleStates     Json         @default("{}")
   createdAt      DateTime     @default(now())
-  updatedAt      DateTime  @updatedAt
+  updatedAt      DateTime     @updatedAt
   Geofence       Geofence?    @relation(fields: [geofenceId], references: [id])
   Vehicle        Vehicle      @relation(fields: [vehicleId], references: [id])
   Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -369,7 +369,7 @@ model GestorDeEvento {
   timeWindowEnd         DateTime?
   createdById           String
   createdAt             DateTime                @default(now())
-  updatedAt             DateTime  @updatedAt
+  updatedAt             DateTime                @updatedAt
   version               String                  @default("1.0.0")
   autoEvaluate          Boolean                 @default(false)
   organizationId        String                  @db.VarChar(255)
@@ -386,7 +386,7 @@ model GestorDeEventoVehicle {
   gestorDeEventoId String
   vehicleId        String
   createdAt        DateTime       @default(now())
-  updatedAt        DateTime  @updatedAt
+  updatedAt        DateTime       @updatedAt
   GestorDeEvento   GestorDeEvento @relation(fields: [gestorDeEventoId], references: [id])
   Vehicle          Vehicle        @relation(fields: [vehicleId], references: [id])
 
@@ -407,7 +407,7 @@ model GpsMeasurement {
   createdAt  DateTime                  @default(now())
   hdop       Float?
   timestamp  DateTime
-  updatedAt  DateTime  @updatedAt
+  updatedAt  DateTime                  @updatedAt
   fix        String?
   heading    Float?
   accuracy   Float?
@@ -432,7 +432,7 @@ model InformeGenerado {
   urlPdf            String
   generadoEn        DateTime         @default(now())
   createdAt         DateTime         @default(now())
-  updatedAt         DateTime  @updatedAt
+  updatedAt         DateTime         @updatedAt
   EjecucionEvento   EjecucionEvento? @relation(fields: [ejecucionEventoId], references: [id])
   Session           Session?         @relation(fields: [sessionId], references: [id])
   SugerenciaIA      SugerenciaIA?    @relation(fields: [sugerenciaIAId], references: [id])
@@ -465,7 +465,7 @@ model MaintenanceRecord {
   notas       String?
   partes      Json?
   createdAt   DateTime            @default(now())
-  updatedAt   DateTime  @updatedAt
+  updatedAt   DateTime            @updatedAt
   User        User?               @relation(fields: [userId], references: [id])
   Vehicle     Vehicle             @relation(fields: [vehicleId], references: [id])
 }
@@ -486,7 +486,7 @@ model MissingFileAlert {
   resolvedBy      String?
   resolutionNotes String?
   createdAt       DateTime      @default(now())
-  updatedAt       DateTime  @updatedAt
+  updatedAt       DateTime      @updatedAt
   Organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   User            User?         @relation(fields: [resolvedBy], references: [id])
   Vehicle         Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
@@ -498,26 +498,26 @@ model MissingFileAlert {
 }
 
 model IngestionJob {
-  id              String              @id @default(dbgenerated("gen_random_uuid()"))
-  organizationId  String
-  vehicleId       String?
-  filePath        String
-  fileName        String
-  fileType        ProcessingFileType
-  fileHash        String
-  status          IngestionJobStatus @default(PENDING)
-  priority        Int                 @default(0)
-  sessionIds      String[]            @default([])
-  errorMessage    String?
-  errorDetails    Json?
-  detectedAt      DateTime            @default(now())
-  startedAt       DateTime?
-  completedAt     DateTime?
-  processedBy     String?
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime  @updatedAt
-  Organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  Vehicle         Vehicle?            @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  id             String             @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId String
+  vehicleId      String?
+  filePath       String
+  fileName       String
+  fileType       ProcessingFileType
+  fileHash       String
+  status         IngestionJobStatus @default(PENDING)
+  priority       Int                @default(0)
+  sessionIds     String[]           @default([])
+  errorMessage   String?
+  errorDetails   Json?
+  detectedAt     DateTime           @default(now())
+  startedAt      DateTime?
+  completedAt    DateTime?
+  processedBy    String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  Organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Vehicle        Vehicle?           @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
 
   @@unique([fileHash, organizationId])
   @@index([status, priority])
@@ -536,7 +536,7 @@ model Notification {
   sentAt     DateTime?
   receivedAt DateTime?
   createdAt  DateTime            @default(now())
-  updatedAt  DateTime  @updatedAt
+  updatedAt  DateTime            @updatedAt
   User       User                @relation(fields: [userId], references: [id])
 }
 
@@ -573,7 +573,7 @@ model Organization {
   name                  String
   apiKey                String                  @unique
   createdAt             DateTime                @default(now())
-  updatedAt             DateTime  @updatedAt
+  updatedAt             DateTime                @updatedAt
   AdvancedVehicleKPI    AdvancedVehicleKPI[]
   DailyProcessingReport DailyProcessingReport[]
   Event                 Event[]
@@ -606,7 +606,7 @@ model OrganizationConfig {
   stabilityThresholds  Json
   telemetryThresholds  Json
   createdAt            DateTime       @default(now())
-  updatedAt            DateTime  @updatedAt
+  updatedAt            DateTime       @updatedAt
   Organization         Organization   @relation(fields: [organizationId], references: [id])
 }
 
@@ -617,7 +617,7 @@ model Park {
   geometry         Json
   organizationId   String
   createdAt        DateTime       @default(now())
-  updatedAt        DateTime  @updatedAt
+  updatedAt        DateTime       @updatedAt
   geometry_postgis String?
   Event            Event[]
   GeofenceRule     GeofenceRule[]
@@ -637,7 +637,7 @@ model ParkKPI {
   totalEventsHigh     Int
   totalEventsModerate Int
   createdAt           DateTime @default(now())
-  updatedAt           DateTime  @updatedAt
+  updatedAt           DateTime @updatedAt
   Park                Park     @relation(fields: [parkId], references: [id])
 }
 
@@ -656,7 +656,7 @@ model ProcessingEvent {
   metadata            Json?
   timestamp           DateTime           @default(now())
   createdAt           DateTime           @default(now())
-  updatedAt           DateTime  @updatedAt
+  updatedAt           DateTime           @updatedAt
   Organization        Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   Vehicle             Vehicle            @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
@@ -747,7 +747,7 @@ model Report {
   status         ReportStatus @default(PENDING)
   expiresAt      DateTime
   createdAt      DateTime     @default(now())
-  updatedAt      DateTime  @updatedAt
+  updatedAt      DateTime     @updatedAt
   sha256         String?
   Organization   Organization @relation(fields: [organizationId], references: [id])
   User           User         @relation(fields: [requestedById], references: [id])
@@ -795,7 +795,7 @@ model ScheduledReport {
   lastStatus                           String?
   lastError                            String?
   createdAt                            DateTime        @default(now())
-  updatedAt                            DateTime  @updatedAt
+  updatedAt                            DateTime        @updatedAt
   createdBy                            String
   User_ScheduledReport_createdByToUser User            @relation("ScheduledReport_createdByToUser", fields: [createdBy], references: [id])
   Organization                         Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -816,7 +816,7 @@ model Session {
   sequence                   Int
   sessionNumber              Int
   status                     SessionStatus                @default(ACTIVE)
-  updatedAt                  DateTime  @updatedAt
+  updatedAt                  DateTime                     @updatedAt
   type                       SessionType                  @default(ROUTINE)
   weatherConditions          Json?
   organizationId             String
@@ -873,7 +873,7 @@ model SessionProcessingReport {
   processingEnded    DateTime
   processingDuration Int
   createdAt          DateTime @default(now())
-  updatedAt          DateTime  @updatedAt
+  updatedAt          DateTime @updatedAt
   Session            Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@index([createdAt])
@@ -912,7 +912,7 @@ model StabilityMeasurement {
   isLTRCritical       Boolean  @default(false)
   isLateralGForceHigh Boolean  @default(false)
   temperature         Float?
-  updatedAt           DateTime  @updatedAt
+  updatedAt           DateTime @updatedAt
   accmag              Float    @default(0)
   microsds            Float    @default(0)
   si                  Float    @default(0)
@@ -939,7 +939,7 @@ model SugerenciaIA {
   sugerencia      String
   generadoEn      DateTime          @default(now())
   createdAt       DateTime          @default(now())
-  updatedAt       DateTime  @updatedAt
+  updatedAt       DateTime          @updatedAt
   InformeGenerado InformeGenerado[]
   Session         Session?          @relation(fields: [sessionId], references: [id])
   Vehicle         Vehicle?          @relation(fields: [vehicleId], references: [id])
@@ -953,7 +953,7 @@ model User {
   googleId                                        String?             @unique
   organizationId                                  String?
   createdAt                                       DateTime            @default(now())
-  updatedAt                                       DateTime  @updatedAt
+  updatedAt                                       DateTime            @updatedAt
   role                                            UserRole            @default(VIEWER)
   status                                          String              @default("ACTIVE")
   permissions                                     String[]            @default([])
@@ -991,7 +991,7 @@ model UserConfig {
   language                String   @default("es")
   timezone                String   @default("UTC")
   createdAt               DateTime @default(now())
-  updatedAt               DateTime  @updatedAt
+  updatedAt               DateTime @updatedAt
   User                    User     @relation(fields: [userId], references: [id])
 }
 
@@ -1003,7 +1003,7 @@ model Vehicle {
   brand                 String?
   organizationId        String
   createdAt             DateTime                @default(now())
-  updatedAt             DateTime  @updatedAt
+  updatedAt             DateTime                @updatedAt
   userId                String?
   identifier            String                  @unique
   type                  VehicleType
@@ -1044,7 +1044,7 @@ model VehicleConfiguration {
   telemetryThresholds Json
   maintenanceSchedule Json
   createdAt           DateTime @default(now())
-  updatedAt           DateTime  @updatedAt
+  updatedAt           DateTime @updatedAt
   cgHeight            Float?   @default(1.6)
   mass                Float?   @default(12000)
   maxSpeed            Float?   @default(120)
@@ -1064,7 +1064,7 @@ model VehicleKPI {
   eventsModerate   Int
   timeInWorkshop   Int
   createdAt        DateTime @default(now())
-  updatedAt        DateTime  @updatedAt
+  updatedAt        DateTime @updatedAt
   Vehicle          Vehicle  @relation(fields: [vehicleId], references: [id])
 }
 
@@ -1076,7 +1076,7 @@ model Zone {
   organizationId   String
   parkId           String?
   createdAt        DateTime       @default(now())
-  updatedAt        DateTime  @updatedAt
+  updatedAt        DateTime       @updatedAt
   geometry_postgis String?
   Event            Event[]
   GeofenceRule     GeofenceRule[]
@@ -1115,7 +1115,7 @@ model daily_kpi {
   clave4Minutes        Int          @default(0)
   clave5Minutes        Int          @default(0)
   createdAt            DateTime     @default(now())
-  updatedAt            DateTime  @updatedAt
+  updatedAt            DateTime     @updatedAt
   Organization         Organization @relation(fields: [organizationId], references: [id])
   Vehicle              Vehicle      @relation(fields: [vehicleId], references: [id])
 
@@ -1164,7 +1164,7 @@ model operational_state_segments {
   durationSeconds Int
   metadata        Json?
   createdAt       DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime  @updatedAt @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @db.Timestamptz(6)
   Session         Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_operational_state_segments_session")
 
   @@index([sessionId], map: "idx_operational_state_segments_session")
