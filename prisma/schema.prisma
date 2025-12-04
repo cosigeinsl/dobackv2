@@ -170,6 +170,11 @@ model Session {
   OperationalStateSegments OperationalStateSegment[]
   ProcessingLogs           ProcessingLog[]
   speedViolations          SpeedViolation[]
+
+  // ✅ CORRECCIÓN P1: Añadir índices faltantes para optimizar queries frecuentes
+  @@index([organizationId])
+  @@index([organizationId, startTime])
+  @@index([vehicleId, startTime])
 }
 
 model Geofence {
@@ -890,6 +895,8 @@ model stability_events {
 
   @@index([session_id], map: "idx_stability_events_session")
   @@index([session_id, timestamp(sort: Desc)], map: "idx_stability_events_session_time")
+  // ✅ CORRECCIÓN P1: Añadir índice adicional sin sort para queries que no requieren orden descendente
+  @@index([session_id, timestamp], map: "idx_stability_events_session_timestamp")
   @@index([timestamp], map: "idx_stability_events_time")
   @@index([type], map: "idx_stability_events_type")
   @@index([speed], map: "idx_stability_events_speed")
