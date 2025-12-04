@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useAuth } from '../../../../hooks/useAuth';
+import { useGlobalFilters } from '../../../../hooks/useGlobalFilters';
 import { useKPIs } from '../../../../hooks/useKPIs';
 import { usePDFExport } from '../../../../hooks/usePDFExport';
-import { useGlobalFilters } from '../../../../hooks/useGlobalFilters';
-import { useAuth } from '../../../../hooks/useAuth';
 import { apiService } from '../../../../services/api';
 import {
     BlackSpotDetail,
@@ -17,7 +17,6 @@ import {
     GeofencesInsightSeverity,
     GeofencesReport,
     GeofencesReportSummaryEntry,
-    GeofencesReportVehicle,
     StateInterval,
     kpiService
 } from '../../../../services/kpiService';
@@ -120,34 +119,35 @@ const formatVehicleLabel = (vehicle: {
     // Intentar obtener nombre y matrícula
     const name = vehicle.vehicleName || vehicle.name || '';
     const plate = vehicle.plate || vehicle.licensePlate || '';
-    
+
     // Si tenemos nombre y matrícula, mostrar ambos
     if (name && plate) {
         return `${name} (${plate})`;
     }
-    
+
     // Si solo tenemos nombre
     if (name) {
         return name;
     }
-    
+
     // Si solo tenemos matrícula
     if (plate) {
         return plate;
     }
-    
+
     // Si tenemos identifier (DOBACK024, etc.)
     if (vehicle.identifier) {
         return vehicle.identifier;
     }
-    
+
     // Último recurso: nunca mostrar IDs UUID, mostrar mensaje genérico
     return 'Vehículo sin identificar';
 };
 
-const classifySpeedViolation = (excess: number): 'grave' | 'moderado' | 'leve' => {
+// ✅ CORRECCIÓN P0: Estandarizar a 'moderada' (consistente con backend)
+const classifySpeedViolation = (excess: number): 'grave' | 'moderada' | 'leve' => {
     if (excess > 20) return 'grave';
-    if (excess > 10) return 'moderado';
+    if (excess > 10) return 'moderada';
     return 'leve';
 };
 
@@ -350,7 +350,7 @@ export const useDashboardExport = () => {
                 }
                 params.append('limit', 'all'); // Obtener todas las incidencias
 
-                logger.info('Obteniendo todas las incidencias para PDF', { 
+                logger.info('Obteniendo todas las incidencias para PDF', {
                     startDate: filters.dateRange?.start,
                     endDate: filters.dateRange?.end,
                     vehicleCount: filters.vehicles?.length || 0
@@ -397,7 +397,7 @@ export const useDashboardExport = () => {
                     columnWidths: [45, 90, 36, 9] // Total: 180mm exacto, más espacio para primeras columnas
                 });
             }
-            
+
             // ✅ CORRECCIÓN: Reemplazar tabla de resumen por tabla con TODAS las incidencias individuales
             if (allIncidentsRows.length > 0) {
                 tables.push({
@@ -563,7 +563,8 @@ export const useDashboardExport = () => {
             const total = violations.length;
 
             const graveCount = violations.filter(v => classifySpeedViolation(v.excess) === 'grave').length;
-            const moderadoCount = violations.filter(v => classifySpeedViolation(v.excess) === 'moderado').length;
+            // ✅ CORRECCIÓN P0: Usar 'moderada' en lugar de 'moderado'
+            const moderadaCount = violations.filter(v => classifySpeedViolation(v.excess) === 'moderada').length;
             const leveCount = violations.filter(v => classifySpeedViolation(v.excess) === 'leve').length;
             const withRotativo = violations.filter(v => Boolean(v.rotativoOn)).length;
             // ✅ FASE 10.6: Para excesos de velocidad, el porcentaje de rotativo debería venir del backend
@@ -605,7 +606,7 @@ export const useDashboardExport = () => {
                 },
                 {
                     title: 'Excesos moderados (10-20 km/h)',
-                    value: moderadoCount,
+                    value: moderadaCount,
                     description: 'Situaciones de riesgo medio con potencial de repetición.',
                     icon: '🟠',
                     category: 'warning'
@@ -640,7 +641,7 @@ export const useDashboardExport = () => {
                 headers: ['Severidad', 'Eventos'],
                 rows: [
                     ['Graves (>20 km/h)', formatNumber(graveCount)],
-                    ['Moderados (10-20 km/h)', formatNumber(moderadoCount)],
+                    ['Moderados (10-20 km/h)', formatNumber(moderadaCount)],
                     ['Leves (0-10 km/h)', formatNumber(leveCount)]
                 ],
                 footerText: `Total analizado: ${formatNumber(total)}`
@@ -977,7 +978,7 @@ export const useDashboardExport = () => {
                 const detail = Number.isFinite(numericKey)
                     ? getOperationalKeyDetail(numericKey)
                     : { label: clave.toUpperCase(), description: 'Clave combinada o sin identificar.' };
-                
+
                 // ✅ FASE 10.6: Usar rotativoMeasuredPercentageByKey del backend
                 // Mapear clave a índice en rotativoMeasuredPercentageByKey
                 let rotativoRatio = 0;

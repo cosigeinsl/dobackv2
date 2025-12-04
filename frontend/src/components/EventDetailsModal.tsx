@@ -82,7 +82,7 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
             case 'grave':
             case 'critical':
                 return '#d32f2f';
-            case 'moderado':
+            // ✅ CORRECCIÓN P0: Estandarizar a 'moderada'
             case 'moderada':
             case 'high':
                 return '#f57c00';
@@ -101,7 +101,7 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
             case 'grave':
             case 'critical':
                 return '🔴';
-            case 'moderado':
+            // ✅ CORRECCIÓN P0: Estandarizar a 'moderada'
             case 'moderada':
             case 'high':
                 return '🟠';
@@ -157,7 +157,8 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
         return acc;
     }, {} as Record<string, EventDetail[]>);
 
-    const severityOrder = ['grave', 'critical', 'moderado', 'moderada', 'high', 'leve', 'low'];
+    // ✅ CORRECCIÓN P0: Estandarizar orden de severidad (eliminar duplicados)
+    const severityOrder = ['grave', 'critical', 'moderada', 'high', 'leve', 'low'];
 
     return (
         <Dialog

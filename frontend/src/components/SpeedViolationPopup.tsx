@@ -32,7 +32,7 @@ const SpeedViolationPopup: React.FC<SpeedViolationPopupProps> = ({ violation, ge
         switch (type) {
             case 'grave':
                 return '#EF4444'; // Rojo
-            case 'moderado':
+            case 'moderada':
                 return '#F97316'; // Naranja
             case 'leve':
                 return '#F59E0B'; // Amarillo
@@ -79,7 +79,7 @@ const SpeedViolationPopup: React.FC<SpeedViolationPopupProps> = ({ violation, ge
                 fontSize: '14px',
                 color: violationColor,
                 background: violation.violationType === 'grave' ? '#ffebee' :
-                    violation.violationType === 'moderado' ? '#fff3e0' : '#fef3c7',
+                    violation.violationType === 'moderada' ? '#fff3e0' : '#fef3c7',
                 borderBottom: '1px solid #eee'
             }}>
                 Clasificación: {violation.violationType.toUpperCase()}

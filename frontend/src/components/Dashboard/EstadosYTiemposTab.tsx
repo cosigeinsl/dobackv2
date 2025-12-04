@@ -28,6 +28,7 @@ import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData, PDFSection }
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import { normalizeKPI } from '../../utils/normalizeKPIs';
+import { formatDuration, formatPercentage } from '../../utils/formatters';
 import SelectedFiltersBar from '../filters/SelectedFiltersBar';
 import { KPICard } from '../Dashboard/ExecutiveDashboard/components/KPICard';
 import OperationalKeysTab from '../operations/OperationalKeysTab';
@@ -213,7 +214,7 @@ const EstadosYTiemposTab: React.FC = () => {
         'PARQUE': 'Clave 1 (Parque)',
         'TALLER': 'Clave 0 (Taller)',
         'EMERGENCIA': 'Clave 2 (Emergencia)',
-        'INCENDIO': 'Clave 3 (Siniestro)',
+        'INCENDIO': 'Clave 3: Emergencia Detenida',
         'REGRESO': 'Clave 5 (Fuera Parque sin Rotativo)',
         'SIN_DATOS': 'Sin Datos',
         'OTRO': 'Otro'
@@ -372,29 +373,20 @@ const EstadosYTiemposTab: React.FC = () => {
             includeEventDetails: true
         };
 
-        const formatTime = (seconds: number): string => {
-            const hours = Math.floor(seconds / 3600);
-            const minutes = Math.floor((seconds % 3600) / 60);
-            return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:00`;
-        };
-
-        const formatPercent = (value: number): string => {
-            return `${value.toFixed(1)}%`;
-        };
-
+        // ✅ FASE 4 - PUNTO 8: Usar formateadores globales (eliminadas funciones locales duplicadas)
         // KPIs principales
         const kpis: EnhancedKPIData[] = [
             {
                 title: 'Emergencias Atendidas',
                 value: numEmergencias,
                 category: numEmergencias > 0 ? 'danger' : 'success',
-                description: `Total de emergencias atendidas. Tiempo total acumulado: ${formatTime(tiempoTotalEmergencias)}`,
+                description: `Total de emergencias atendidas. Tiempo total acumulado: ${formatDuration(tiempoTotalEmergencias)}`,
                 icon: '🔥',
-                subtitle: `${formatTime(tiempoTotalEmergencias)} total`
+                subtitle: `${formatDuration(tiempoTotalEmergencias)} total`
             },
             {
-                title: 'Tiempo Promedio en Incidencia',
-                value: numEmergencias > 0 ? formatTime(tiempoPromedioIncidencia) : '00:00:00',
+                title: 'Tiempo Promedio por Emergencia',
+                value: numEmergencias > 0 ? formatDuration(tiempoPromedioIncidencia) : '00:00:00',
                 category: 'warning',
                 description: `Tiempo promedio que se tarda en atender cada emergencia. Calculado desde ${numEmergencias} emergencia(s).`,
                 icon: '⏱️',
@@ -406,11 +398,11 @@ const EstadosYTiemposTab: React.FC = () => {
                 category: 'info',
                 description: 'Número total de sesiones operativas registradas en el período seleccionado.',
                 icon: '📊',
-                subtitle: `${formatTime(data?.summary?.totalDuration || 0)} total`
+                subtitle: `${formatDuration(data?.summary?.totalDuration || 0)} total`
             },
             {
                 title: 'Duración Total',
-                value: formatTime(data?.summary?.totalDuration || 0),
+                value: formatDuration(data?.summary?.totalDuration || 0),
                 category: 'info',
                 description: 'Tiempo total acumulado de todas las sesiones operativas.',
                 icon: '🕐',
@@ -424,8 +416,8 @@ const EstadosYTiemposTab: React.FC = () => {
             if (!stats) return null;
             return [
                 stateNames[state] || state,
-                formatTime(stats.duration),
-                formatPercent(stats.percentage),
+                formatDuration(stats.duration),
+                formatPercentage(stats.percentage, { decimals: 1 }),
                 stats.count.toString()
             ];
         }).filter(row => row !== null) as string[][];
@@ -449,11 +441,11 @@ const EstadosYTiemposTab: React.FC = () => {
                 const dateStr = date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
                 return [
                     dateStr,
-                    d.parque ? formatTime(d.parque * 3600) : '00:00:00',
-                    d.taller ? formatTime(d.taller * 3600) : '00:00:00',
-                    d.emergencia ? formatTime(d.emergencia * 3600) : '00:00:00',
-                    d.incendio ? formatTime(d.incendio * 3600) : '00:00:00',
-                    d.regreso ? formatTime(d.regreso * 3600) : '00:00:00'
+                    d.parque ? formatDuration(d.parque * 3600) : '00:00:00',
+                    d.taller ? formatDuration(d.taller * 3600) : '00:00:00',
+                    d.emergencia ? formatDuration(d.emergencia * 3600) : '00:00:00',
+                    d.incendio ? formatDuration(d.incendio * 3600) : '00:00:00',
+                    d.regreso ? formatDuration(d.regreso * 3600) : '00:00:00'
                 ];
             });
 
@@ -501,7 +493,7 @@ const EstadosYTiemposTab: React.FC = () => {
             {
                 title: 'Resumen Ejecutivo',
                 type: 'analysis',
-                content: `El sistema registró ${data?.summary?.totalSessions || 0} sesiones operativas con una duración total de ${formatTime(data?.summary?.totalDuration || 0)}. Se atendieron ${numEmergencias} emergencias con un tiempo promedio de ${formatTime(tiempoPromedioIncidencia)} por incidencia.`
+                content: `El sistema registró ${data?.summary?.totalSessions || 0} sesiones operativas con una duración total de ${formatDuration(data?.summary?.totalDuration || 0)}. Se atendieron ${numEmergencias} emergencias con un tiempo promedio de ${formatDuration(tiempoPromedioIncidencia)} por incidencia.`
             },
             {
                 title: 'Distribución de Estados',
@@ -509,7 +501,7 @@ const EstadosYTiemposTab: React.FC = () => {
                 content: statesInData.map(state => {
                     const stats = data.summary.byState[state];
                     if (!stats) return '';
-                    return `${stateNames[state]}: ${formatTime(stats.duration)} (${formatPercent(stats.percentage)}) - ${stats.count} evento(s)`;
+                    return `${stateNames[state]}: ${formatDuration(stats.duration)} (${formatPercentage(stats.percentage, { decimals: 1 })}) - ${stats.count} evento(s)`;
                 }).filter(item => item !== '')
             }
         ];
@@ -532,6 +524,8 @@ const EstadosYTiemposTab: React.FC = () => {
             setContextExporting(true);
             try {
                 const exportData = await buildEstadosTiemposExportData();
+                // ✅ CORRECCIÓN: Pasar opciones de exportación al exportData
+                exportData.exportOptions = exportOptions;
                 await exportEnhancedTabToPDF(exportData);
                 logger.info('PDF de estados y tiempos exportado exitosamente');
             } catch (error) {
@@ -563,6 +557,8 @@ const EstadosYTiemposTab: React.FC = () => {
                         setContextExporting(true);
                         try {
                             const exportData = await buildEstadosTiemposExportData();
+                            // ✅ CORRECCIÓN: Pasar opciones de exportación al exportData
+                            exportData.exportOptions = exportOptions;
                             await exportEnhancedTabToPDF(exportData);
                             logger.info('PDF de estados y tiempos exportado exitosamente');
                         } catch (error) {
@@ -599,9 +595,9 @@ const EstadosYTiemposTab: React.FC = () => {
             {/* FILA 1: Gráficos con altura fija - Layout Modular */}
             <Grid container spacing={2}>
                 <Grid item xs={12} md={6}>
-                    <Card sx={{ height: 400, minHeight: 400 }}>
-                        <CardContent>
-                            <Typography variant="h6" gutterBottom className="text-slate-700 font-semibold">
+                    <Card sx={{ height: 400, minHeight: 400, border: '1px solid', borderColor: 'divider' }}>
+                        <CardContent sx={{ p: 3 }}>
+                            <Typography variant="h6" gutterBottom className="text-slate-700 font-semibold" sx={{ mb: 2 }}>
                                 Distribución por Estado
                             </Typography>
                             <Box sx={{ height: 340 }}>
@@ -645,15 +641,15 @@ const EstadosYTiemposTab: React.FC = () => {
             </Grid>
 
             {/* Timeline de Claves Operacionales (Con Scroll) */}
-            <Card sx={{ mt: 2 }}>
+            <Card sx={{ mt: 2, border: '1px solid', borderColor: 'divider' }}>
                 <Tabs value={activeTab} onChange={handleTabChange} aria-label="estados tabs">
                     <Tab label="Resumen Estados" />
-                    <Tab label="Timeline Detallado" />
+                    <Tab label="Cronología Detallada" />
                 </Tabs>
 
                 {/* Panel 1: Resumen de estados */}
                 <TabPanel value={activeTab} index={0}>
-                    <Box sx={{ height: 300, overflow: 'auto' }}>
+                    <Box sx={{ height: 300, overflow: 'auto', p: 3 }}>
                         {statesInData.length > 0 ? (
                             <Grid container spacing={2}>
                                 {statesInData.map((state) => {
@@ -696,7 +692,7 @@ const EstadosYTiemposTab: React.FC = () => {
 
                 {/* Panel 2: Timeline detallado de claves */}
                 <TabPanel value={activeTab} index={1}>
-                    <Box sx={{ height: 400, overflow: 'auto' }}>
+                    <Box sx={{ height: 400, overflow: 'auto', p: 3 }}>
                         <OperationalKeysTab organizationId={user?.organizationId || ''} />
                     </Box>
                 </TabPanel>

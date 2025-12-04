@@ -748,7 +748,8 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
 
                 case 2: // Velocidad - MEJORADO CON TABLA DE EVENTOS
                     const graveViolations = speedViolations.filter((v: any) => v.violationType === 'grave');
-                    const moderadoViolations = speedViolations.filter((v: any) => v.violationType === 'moderado');
+                    // ✅ CORRECCIÓN P0: Usar 'moderada' en lugar de 'moderado'
+                    const moderadaViolations = speedViolations.filter((v: any) => v.violationType === 'moderada');
                     const leveViolations = speedViolations.filter((v: any) => v.violationType === 'leve');
                     const avgExcess = speedViolations.length > 0
                         ? speedViolations.reduce((sum: number, v: any) => sum + (v.speed - v.speedLimit), 0) / speedViolations.length
@@ -769,7 +770,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                         },
                         {
                             title: 'Excesos Moderados (10-20 km/h)',
-                            value: moderadoViolations.length,
+                            value: moderadaViolations.length,
                             category: 'warning',
                             description: 'Excesos entre 10-20 km/h. Situaciones de riesgo medio que deben monitorearse para evitar recurrencia.'
                         },
@@ -843,7 +844,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                             {
                                 title: 'Analisis de Resultados',
                                 type: 'text',
-                                content: `Se detectaron ${speedViolations.length} excesos de velocidad en el periodo analizado. ${graveViolations.length} fueron clasificados como graves (>20 km/h), ${moderadoViolations.length} como moderados y ${leveViolations.length} como leves. El exceso promedio fue de ${avgExcess.toFixed(2)} km/h. ${speedViolations.filter((v: any) => v.rotativoOn).length} excesos ocurrieron con rotativo encendido durante emergencias.`
+                                content: `Se detectaron ${speedViolations.length} excesos de velocidad en el periodo analizado. ${graveViolations.length} fueron clasificados como graves (>20 km/h), ${moderadaViolations.length} como moderados y ${leveViolations.length} como leves. El exceso promedio fue de ${avgExcess.toFixed(2)} km/h. ${speedViolations.filter((v: any) => v.rotativoOn).length} excesos ocurrieron con rotativo encendido durante emergencias.`
                             }
                         ],
                         filters: {
@@ -1393,7 +1394,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                                                 routePoints: selectedSessionData.routeData?.route?.length || 0
                                             });
                                             await exportRouteFunction(
-                                                selectedSessionData.session, 
+                                                selectedSessionData.session,
                                                 selectedSessionData.routeData,
                                                 'session'
                                             );
