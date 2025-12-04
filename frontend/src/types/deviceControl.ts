@@ -80,7 +80,8 @@ export interface SpeedViolation {
     lng: number;
     speed: number;
     speedLimit: number;
-    violationType: 'grave' | 'moderado' | 'leve';
+    // ✅ CORRECCIÓN P0: Estandarizar a 'moderada' (consistente con backend)
+    violationType: 'grave' | 'moderada' | 'leve';
     rotativoOn: boolean;
     inPark: boolean;
     roadType: SpeedViolationRoadType;
