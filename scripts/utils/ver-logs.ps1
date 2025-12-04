@@ -1,76 +1,54 @@
-# Script PowerShell para ver logs del backend y frontend
-# Ejecutar desde la raíz del proyecto: powershell -ExecutionPolicy Bypass -File scripts/utils/ver-logs.ps1
+# Script para ver logs del sistema en tiempo real
 
-$SERVER_IP = "31.97.54.148"
-$SSH_USER = "root"
-# Obtener el path de la clave SSH usando Join-Path para manejar espacios correctamente
-$SSH_KEY_PATH = Join-Path $env:USERPROFILE ".ssh\id_ed25519"
+param(
+    [string]$Servicio = "ambos"
+)
 
-# Cambiar al directorio del script si es necesario
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$ProjectRoot = Split-Path -Parent (Split-Path -Parent $ScriptDir)
-Set-Location $ProjectRoot
+Write-Host "`n========================================" -ForegroundColor Cyan
+Write-Host "  VISOR DE LOGS - DOBACKSOFT" -ForegroundColor Cyan
+Write-Host "========================================`n" -ForegroundColor Cyan
 
-Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "  VER LOGS DOBACKSOFT" -ForegroundColor Cyan
-Write-Host "========================================" -ForegroundColor Cyan
-Write-Host ""
-Write-Host "Opciones:" -ForegroundColor Yellow
-Write-Host "  1. Logs del Backend (PM2)" -ForegroundColor White
-Write-Host "  2. Logs del Frontend/Apache2" -ForegroundColor White
-Write-Host "  3. Ambos (en ventanas separadas)" -ForegroundColor White
-Write-Host "  4. Salir" -ForegroundColor White
-Write-Host ""
+if (-not (Test-Path "logs")) {
+    Write-Host "❌ No existe la carpeta logs" -ForegroundColor Red
+    exit 1
+}
 
-$opcion = Read-Host "Selecciona una opción (1-4)"
+$backendLogs = Get-ChildItem logs -Filter "backend_*.log" | Sort-Object LastWriteTime -Descending
+$frontendLogs = Get-ChildItem logs -Filter "frontend_*.log" | Sort-Object LastWriteTime -Descending
 
-switch ($opcion) {
-    "1" {
-        Write-Host ""
-        Write-Host "Mostrando logs del Backend (PM2)..." -ForegroundColor Yellow
-        Write-Host "Presiona Ctrl+C para salir" -ForegroundColor Gray
-        Write-Host ""
-        # Usar argumentos separados para evitar problemas con espacios en el path
-        & ssh -i $SSH_KEY_PATH "${SSH_USER}@${SERVER_IP}" "pm2 logs dobacksoft-backend --lines 50 --raw"
+if ($Servicio -eq "backend" -or $Servicio -eq "ambos") {
+    if ($backendLogs.Count -gt 0) {
+        $latestBackend = $backendLogs[0]
+        Write-Host "📊 BACKEND LOG (últimas 30 líneas):" -ForegroundColor Yellow
+        Write-Host "Archivo: $($latestBackend.Name)" -ForegroundColor Gray
+        Write-Host "----------------------------------------" -ForegroundColor Gray
+        Get-Content $latestBackend.FullName | Select-Object -Last 30
+        Write-Host "`n" -ForegroundColor Gray
     }
-    "2" {
-        Write-Host ""
-        Write-Host "Mostrando logs del Frontend/Apache2..." -ForegroundColor Yellow
-        Write-Host "Presiona Ctrl+C para salir" -ForegroundColor Gray
-        Write-Host ""
-        # Usar comillas simples para el comando bash completo para evitar que PowerShell lo interprete
-        $apacheLogCmd = 'if [ -f /var/log/apache2/access.log ] && [ -f /var/log/apache2/error.log ]; then tail -f /var/log/apache2/access.log /var/log/apache2/error.log; else tail -f /var/log/apache2/*.log; fi'
-        # Usar argumentos separados para evitar problemas con espacios en el path
-        & ssh -i $SSH_KEY_PATH "${SSH_USER}@${SERVER_IP}" $apacheLogCmd
-    }
-    "3" {
-        Write-Host ""
-        Write-Host "Abriendo logs en ventanas separadas..." -ForegroundColor Yellow
-        Write-Host ""
-        
-        # Backend logs
-        # Usar comillas simples para el comando remoto y escapar correctamente el path
-        $backendRemoteCmd = 'pm2 logs dobacksoft-backend --lines 50 --raw'
-        # Construir el comando completo escapando correctamente el path
-        $backendCmd = "ssh -i '$SSH_KEY_PATH' ${SSH_USER}@${SERVER_IP} '$backendRemoteCmd'"
-        Start-Process powershell -ArgumentList "-NoExit", "-Command", $backendCmd -WindowStyle Normal
-        
-        Start-Sleep -Seconds 2
-        
-        # Frontend logs - usar comillas simples para el comando bash completo
-        $apacheLogCmd = 'if [ -f /var/log/apache2/access.log ] && [ -f /var/log/apache2/error.log ]; then tail -f /var/log/apache2/access.log /var/log/apache2/error.log; else tail -f /var/log/apache2/*.log; fi'
-        # Construir el comando completo escapando correctamente el path
-        $frontendCmd = "ssh -i '$SSH_KEY_PATH' ${SSH_USER}@${SERVER_IP} '$apacheLogCmd'"
-        Start-Process powershell -ArgumentList "-NoExit", "-Command", $frontendCmd -WindowStyle Normal
-        
-        Write-Host "   Ventanas abiertas" -ForegroundColor Green
-    }
-    "4" {
-        Write-Host "Saliendo..." -ForegroundColor Yellow
-        exit 0
-    }
-    default {
-        Write-Host "Opción inválida" -ForegroundColor Red
-        exit 1
+    else {
+        Write-Host "⚠️ No hay logs de backend" -ForegroundColor Yellow
     }
 }
+
+if ($Servicio -eq "frontend" -or $Servicio -eq "ambos") {
+    if ($frontendLogs.Count -gt 0) {
+        $latestFrontend = $frontendLogs[0]
+        Write-Host "📊 FRONTEND LOG (últimas 30 líneas):" -ForegroundColor Magenta
+        Write-Host "Archivo: $($latestFrontend.Name)" -ForegroundColor Gray
+        Write-Host "----------------------------------------" -ForegroundColor Gray
+        Get-Content $latestFrontend.FullName | Select-Object -Last 30
+        Write-Host "`n" -ForegroundColor Gray
+    }
+    else {
+        Write-Host "⚠️ No hay logs de frontend" -ForegroundColor Yellow
+    }
+}
+
+Write-Host "========================================" -ForegroundColor Cyan
+Write-Host "USO:" -ForegroundColor Yellow
+Write-Host "  .\ver-logs.ps1           # Ver ambos logs" -ForegroundColor White
+Write-Host "  .\ver-logs.ps1 backend   # Solo backend" -ForegroundColor White
+Write-Host "  .\ver-logs.ps1 frontend  # Solo frontend" -ForegroundColor White
+Write-Host "`nPara seguir en tiempo real:" -ForegroundColor Yellow
+Write-Host "  Get-Content logs\backend_*.log -Wait -Tail 50" -ForegroundColor White
+Write-Host "========================================`n" -ForegroundColor Cyan
