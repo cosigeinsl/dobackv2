@@ -603,7 +603,7 @@ export const useRouteExportFunction = () => {
                 eventDisplayMode
             });
 
-            console.error('❌ [useRouteExportFunction] Error completo:', {
+            logger.error('❌ [useRouteExportFunction] Error completo:', {
                 message: errorMessage,
                 stack: errorStack,
                 error,

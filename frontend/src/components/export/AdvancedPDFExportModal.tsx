@@ -197,9 +197,11 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
 
     const handleExport = async () => {
         try {
-            logger.info('Iniciando exportación PDF avanzada', { 
+            logger.info('🔵 [MODAL] Iniciando exportación PDF avanzada', { 
                 page: pageName, 
-                options 
+                options,
+                hasExportPDF: !!exportPDF,
+                exportPDFType: typeof exportPDF
             });
 
             // Guardar opciones en el contexto para que los componentes las usen
@@ -207,81 +209,95 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
 
             // Ejecutar la función de exportación registrada
             // Los componentes deberían leer las opciones del contexto
-            if (exportPDF) {
-                await exportPDF();
+            if (!exportPDF) {
+                const errorMsg = 'No hay función de exportación registrada';
+                logger.error('❌ [MODAL] ' + errorMsg);
+                alert(`Error: ${errorMsg}. Por favor, recarga la página.`);
+                return;
             }
 
-            logger.info('Exportación PDF avanzada completada');
+            logger.info('🔵 [MODAL] Llamando a exportPDF del contexto');
+            await exportPDF();
+            logger.info('✅ [MODAL] Exportación PDF avanzada completada');
             onClose();
-        } catch (error) {
-            logger.error('Error en exportación PDF avanzada', { error });
-            alert('Error al exportar PDF. Por favor, inténtelo de nuevo.');
+        } catch (error: any) {
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            const errorStack = error instanceof Error ? error.stack : undefined;
+            
+            logger.error('❌ [MODAL] Error en exportación PDF avanzada', { 
+                error: errorMessage,
+                stack: errorStack,
+                page: pageName,
+                hasExportPDF: !!exportPDF
+            });
+            
+            logger.error('❌ [MODAL] Error completo en exportación PDF avanzada:', {
+                message: errorMessage,
+                stack: errorStack,
+                error,
+                page: pageName,
+                options
+            });
+            
+            // ✅ Mensaje más informativo
+            let userMessage = `Error al exportar PDF: ${errorMessage}`;
+            if (errorMessage.includes('ruta no tiene puntos GPS')) {
+                userMessage += '\n\nPor favor, asegúrate de que la ruta tenga puntos GPS válidos.';
+            } else if (errorMessage.includes('sesión') || errorMessage.includes('ruta seleccionada')) {
+                userMessage += '\n\nPor favor, selecciona un vehículo y un día con datos disponibles.';
+            } else {
+                userMessage += '\n\nPor favor, revisa la consola (F12) para más detalles.';
+            }
+            
+            alert(userMessage);
         }
     };
 
-    // Obtener descripción de opciones según la página
-    const getPageSpecificOptions = () => {
+    // ✅ CORRECCIÓN: Obtener descripción específica según la página
+    const getPageSpecificDescription = () => {
         const path = location.pathname;
         const search = location.search;
         const fullPath = `${path}${search}`;
 
         if (path === '/dashboard/estados-tiempos' || fullPath.includes('dashboard?tab=1') || path === '/estados-tiempos') {
-            return (
-                <Box sx={{ mt: 2 }}>
-                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                        <strong>Estados y Tiempos:</strong> Incluye análisis completo de estados operacionales, distribuciones temporales y gráficas detalladas.
-                    </Typography>
-                    <Alert severity="info" sx={{ mt: 1 }}>
-                        Se incluirán <strong>todos los estados</strong>, claves operacionales, eventos completos y gráficas de distribución temporal.
-                    </Alert>
-                </Box>
-            );
+            return 'Estados y Tiempos: Análisis completo de estados operacionales, distribuciones temporales y gráficas detalladas.';
         } else if (path === '/dashboard/puntos-negros' || fullPath.includes('dashboard?tab=2') || path === '/puntos-negros') {
-            return (
-                <Box sx={{ mt: 2 }}>
-                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                        <strong>Puntos Negros:</strong> Ranking completo de zonas críticas con análisis detallado.
-                    </Typography>
-                    <Alert severity="info" sx={{ mt: 1 }}>
-                        Se incluirá el <strong>ranking completo</strong> de puntos negros, mapa de calor, análisis por severidad y estadísticas detalladas.
-                    </Alert>
-                </Box>
-            );
+            return 'Puntos Negros: Ranking completo de zonas críticas con análisis detallado.';
         } else if (path === '/dashboard/velocidad' || fullPath.includes('dashboard?tab=3') || path === '/velocidad') {
-            return (
-                <Box sx={{ mt: 2 }}>
-                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                        <strong>Velocidad:</strong> Análisis completo de excesos de velocidad con todos los detalles.
-                    </Typography>
-                    <Alert severity="info" sx={{ mt: 1 }}>
-                        Se incluirán <strong>todos los excesos de velocidad</strong>, análisis por vehículo, mapa de violaciones y estadísticas detalladas.
-                    </Alert>
-                </Box>
-            );
+            return 'Velocidad: Análisis completo de excesos de velocidad con todos los detalles.';
         } else if (path === '/dashboard/sesiones' || fullPath.includes('dashboard?tab=4') || path === '/sesiones') {
-            return (
-                <Box sx={{ mt: 2 }}>
-                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                        <strong>Sesiones y Recorridos:</strong> Análisis completo del día con mapa día completo y análisis de cada salida.
-                    </Typography>
-                    <Alert severity="info" sx={{ mt: 1 }}>
-                        Se incluirá el <strong>mapa del día completo</strong> con todos los tramos, análisis individual de cada salida, eventos por sesión y estadísticas detalladas.
-                    </Alert>
-                </Box>
-            );
+            return 'Sesiones y Recorridos: Análisis completo del día con mapa día completo y análisis de cada salida.';
         } else {
-            return (
-                <Box sx={{ mt: 2 }}>
-                    <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                        <strong>Panel de Control:</strong> Reporte completo con todos los KPIs, claves operacionales y eventos.
-                    </Typography>
-                    <Alert severity="info" sx={{ mt: 1 }}>
-                        Se incluirán <strong>todos los KPIs</strong>, claves operacionales completas, todos los eventos detectados, gráficas y tablas detalladas.
-                    </Alert>
-                </Box>
-            );
+            return 'Panel de Control: Reporte completo con todos los KPIs, claves operacionales y eventos.';
         }
     };
+
+    // ✅ CORRECCIÓN: Obtener opciones visibles según la página
+    const getVisibleOptions = () => {
+        const path = location.pathname;
+        const search = location.search;
+        const fullPath = `${path}${search}`;
+        const isEstadosTiempos = path === '/dashboard/estados-tiempos' || fullPath.includes('dashboard?tab=1') || path === '/estados-tiempos';
+        const isPuntosNegros = path === '/dashboard/puntos-negros' || fullPath.includes('dashboard?tab=2') || path === '/puntos-negros';
+        const isVelocidad = path === '/dashboard/velocidad' || fullPath.includes('dashboard?tab=3') || path === '/velocidad';
+        const isSesiones = path === '/dashboard/sesiones' || fullPath.includes('dashboard?tab=4') || path === '/sesiones';
+        const isPanelControl = !isEstadosTiempos && !isPuntosNegros && !isVelocidad && !isSesiones;
+
+        return {
+            showKPIs: true, // Siempre visible
+            showCharts: true, // Siempre visible
+            showMaps: !isEstadosTiempos && !isPanelControl, // No en Estados y Tiempos ni Panel de Control
+            showEvents: true, // Siempre visible
+            showAllEvents: true, // Siempre visible
+            showTables: true, // Siempre visible
+            showOperationalKeys: isPanelControl || isEstadosTiempos, // Solo Panel de Control y Estados y Tiempos
+            showEventDetails: true, // Siempre visible
+            showFullDayMap: isSesiones, // Solo Sesiones
+            showSessionAnalysis: isSesiones // Solo Sesiones
+        };
+    };
+
+    const visibleOptions = getVisibleOptions();
 
     return (
         <Dialog
@@ -323,7 +339,11 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
             </DialogTitle>
 
             <DialogContent sx={{ pt: 3 }}>
-                {getPageSpecificOptions()}
+                <Box sx={{ mb: 2, p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                    <Typography variant="body2" color="text.secondary">
+                        {getPageSpecificDescription()}
+                    </Typography>
+                </Box>
 
                 <Divider sx={{ my: 3 }} />
 
@@ -332,6 +352,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                         Opciones de Contenido
                     </Typography>
 
+                    {visibleOptions.showKPIs && (
                     <FormControlLabel
                         control={
                             <Checkbox
@@ -351,7 +372,9 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                         }
                         sx={{ mb: 1.5 }}
                     />
+                    )}
 
+                    {visibleOptions.showCharts && (
                     <FormControlLabel
                         control={
                             <Checkbox
@@ -371,13 +394,14 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                         }
                         sx={{ mb: 1.5 }}
                     />
+                    )}
 
+                    {visibleOptions.showMaps && (
                     <FormControlLabel
                         control={
                             <Checkbox
                                 checked={options.includeMaps}
                                 onChange={() => handleOptionChange('includeMaps')}
-                                disabled={pageName === 'Estados y Tiempos' || pageName === 'Panel de Control'}
                             />
                         }
                         label={
@@ -392,7 +416,9 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                         }
                         sx={{ mb: 1.5 }}
                     />
+                    )}
 
+                    {visibleOptions.showEvents && (
                     <FormControlLabel
                         control={
                             <Checkbox
@@ -412,7 +438,9 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                         }
                         sx={{ mb: 1.5 }}
                     />
+                    )}
 
+                    {visibleOptions.showAllEvents && (
                     <FormControlLabel
                         control={
                             <Checkbox
@@ -432,7 +460,9 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                         }
                         sx={{ mb: 1.5 }}
                     />
+                    )}
 
+                    {visibleOptions.showTables && (
                     <FormControlLabel
                         control={
                             <Checkbox
@@ -452,8 +482,9 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                         }
                         sx={{ mb: 1.5 }}
                     />
+                    )}
 
-                    {(pageName === 'Panel de Control' || pageName === 'Estados y Tiempos') && (
+                    {visibleOptions.showOperationalKeys && (
                         <FormControlLabel
                             control={
                                 <Checkbox
@@ -475,6 +506,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                         />
                     )}
 
+                    {visibleOptions.showEventDetails && (
                     <FormControlLabel
                         control={
                             <Checkbox
@@ -494,9 +526,9 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                         }
                         sx={{ mb: 1.5 }}
                     />
+                    )}
 
-                    {(pageName === 'Sesiones y Recorridos') && (
-                        <>
+                    {visibleOptions.showFullDayMap && (
                             <FormControlLabel
                                 control={
                                     <Checkbox
@@ -516,7 +548,9 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                                 }
                                 sx={{ mb: 1.5 }}
                             />
+                    )}
 
+                    {visibleOptions.showSessionAnalysis && (
                             <FormControlLabel
                                 control={
                                     <Checkbox
@@ -536,7 +570,6 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                                 }
                                 sx={{ mb: 1.5 }}
                             />
-                        </>
                     )}
                 </FormGroup>
 

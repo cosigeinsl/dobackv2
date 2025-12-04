@@ -21,14 +21,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SESSION_ENDPOINTS, SPEED_ENDPOINTS } from '../../config/api';
 import { getOrganizationId } from '../../config/organization';
 import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
+import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { usePDFExport } from '../../hooks/usePDFExport';
 import { useRouteExportFunction } from '../../hooks/useRouteExportFunction';
 import { useTelemetryData } from '../../hooks/useTelemetryData';
+import { useVehicles } from '../../hooks/useVehicles';
 import { apiService } from '../../services/api';
 import { geocodingService } from '../../services/geocodingService';
 import { logger } from '../../utils/logger';
+import { formatDuration, formatDistance, formatTimestamp } from '../../utils/formatters';
 import GlobalFiltersBar from '../filters/GlobalFiltersBar';
 import RouteMapComponent from '../maps/RouteMapComponent';
 
@@ -83,6 +86,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     const { useAllSessions } = useTelemetryData();
     const exportFunction = useRouteExportFunction();  // ✅ Usar función de exportar
     const { filters, updateFilters } = useGlobalFilters();
+    const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
+    const { data: vehicles = [] } = useVehicles(); // ✅ Obtener lista de vehículos para nombres
 
     const sessionRouteCache = useRef<Map<string, {
         route: Array<{ lat: number; lng: number; speed: number; timestamp: Date }>;
@@ -708,11 +713,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         }
     }, [eventDisplayMode, loadAggregatedEvents, loadSpeedEvents]);
 
-    const formatDuration = (seconds: number): string => {
-        const hours = Math.floor(seconds / 3600);
-        const minutes = Math.floor((seconds % 3600) / 60);
-        return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
-    };
+    // ✅ FASE 4 - PUNTO 8: Usar formateador global de duración (eliminada función local duplicada)
 
     const getSessionStatus = (session: any): 'completed' | 'active' | 'interrupted' => {
         if (session.status === 'completed') return 'completed';
@@ -1171,7 +1172,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     // ✅ Log de depuración para verificar condiciones del botón
     useEffect(() => {
-        console.log('🔍 Estado para botón PDF:', {
+        logger.debug('🔍 Estado para botón PDF:', {
             selectedVehicleId,
             selectedDay,
             hasCurrentDailySummary: !!currentDailySummary,
@@ -1229,6 +1230,330 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             );
         }
     }, [selectedSession, routeData, onSessionDataChange, viewMode, currentDailySummary]);
+
+    // ✅ CORRECCIÓN: Usar refs para acceder a los valores más recientes cuando se ejecuta la función
+    // Nota: sessionsRef ya existe más arriba (línea 100), no duplicar
+    const routeDataRef = useRef(routeData);
+    const currentDailySummaryRef = useRef(currentDailySummary);
+    const selectedSessionRef = useRef(selectedSession);
+    const selectedVehicleIdRef = useRef(selectedVehicleId);
+    const selectedDayRef = useRef(selectedDay);
+    const eventDisplayModeRef = useRef(eventDisplayMode);
+    
+    // ✅ Actualizar refs cuando cambian los valores
+    // Nota: sessionsRef.current ya se actualiza en otro useEffect (línea 102)
+    useEffect(() => {
+        routeDataRef.current = routeData;
+        currentDailySummaryRef.current = currentDailySummary;
+        selectedSessionRef.current = selectedSession;
+        selectedVehicleIdRef.current = selectedVehicleId;
+        selectedDayRef.current = selectedDay;
+        eventDisplayModeRef.current = eventDisplayMode;
+        
+        // ✅ Log para verificar que los refs se actualizan correctamente
+        logger.debug('🔄 Refs actualizados', {
+            hasRouteData: !!routeData,
+            routeDataLength: routeData?.route?.length || 0,
+            hasCurrentDailySummary: !!currentDailySummary,
+            hasSelectedSession: !!selectedSession,
+            selectedVehicleId,
+            selectedDay
+        });
+    }, [routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, eventDisplayMode]);
+
+    // ✅ CORRECCIÓN: Registrar función de exportación en el contexto para el modal
+    useEffect(() => {
+        const handleExport = async () => {
+            // ✅ CORRECCIÓN: Leer valores actuales desde refs Y desde el estado directamente como fallback
+            // Nota: Usar nombres diferentes para evitar colisión con variables del scope externo
+            const currentRouteData = routeDataRef.current || routeData;
+            const dailySummaryForExport = currentDailySummaryRef.current || currentDailySummary;
+            const sessionForExport = selectedSessionRef.current || selectedSession;
+            const vehicleIdForExport = selectedVehicleIdRef.current || selectedVehicleId;
+            const dayForExport = selectedDayRef.current || selectedDay;
+            const sessionsForExport = sessionsRef.current || sessions;
+            const eventModeForExport = eventDisplayModeRef.current || eventDisplayMode;
+            
+            // ✅ CORRECCIÓN: Validación más robusta - verificar que routeData tenga puntos válidos
+            // Permitir exportar si hay routeData válido Y (sesión explícita O vehículo+día seleccionados)
+            const hasSession = dailySummaryForExport || sessionForExport;
+            const hasVehicleAndDay = vehicleIdForExport && dayForExport;
+            // ✅ Verificar que routeData exista Y que tenga al menos un punto en route
+            const hasRouteData = currentRouteData && 
+                                Array.isArray(currentRouteData.route) && 
+                                currentRouteData.route.length > 0;
+            // ✅ Permitir exportar si hay routeData Y (sesión explícita O vehículo+día)
+            const hasData = hasRouteData && (hasSession || hasVehicleAndDay);
+            
+            // ✅ Log detallado para debugging
+            logger.info('🔍 [MODAL] Validando datos para exportación desde handleExport', {
+                hasCurrentDailySummary: !!dailySummaryForExport,
+                hasSelectedSession: !!sessionForExport,
+                hasSession,
+                hasRouteData: !!currentRouteData,
+                routeDataIsArray: Array.isArray(currentRouteData?.route),
+                routeDataRouteLength: currentRouteData?.route?.length || 0,
+                routeDataEventsLength: currentRouteData?.events?.length || 0,
+                hasData,
+                selectedVehicleId: vehicleIdForExport,
+                selectedDay: dayForExport,
+                routeDataType: typeof currentRouteData,
+                routeRouteType: currentRouteData?.route ? (Array.isArray(currentRouteData.route) ? 'array' : typeof currentRouteData.route) : 'undefined',
+                // ✅ Agregar información sobre valores desde estado directo (fallback)
+                routeDataFromState: !!routeData,
+                routeDataFromStateLength: routeData?.route?.length || 0,
+                currentDailySummaryFromState: !!currentDailySummary
+            });
+            
+            if (!hasData) {
+                const errorDetails = {
+                    hasCurrentDailySummary: !!dailySummaryForExport,
+                    hasSelectedSession: !!sessionForExport,
+                    hasSession,
+                    hasRouteData: !!currentRouteData,
+                    routeDataIsArray: Array.isArray(currentRouteData?.route),
+                    routeDataRouteLength: currentRouteData?.route?.length || 0,
+                    routeDataEventsLength: currentRouteData?.events?.length || 0,
+                    selectedVehicleId: vehicleIdForExport,
+                    selectedDay: dayForExport,
+                    routeDataKeys: currentRouteData ? Object.keys(currentRouteData) : [],
+                    // ✅ Agregar información sobre valores desde estado directo
+                    routeDataFromState: !!routeData,
+                    routeDataFromStateLength: routeData?.route?.length || 0,
+                    currentDailySummaryFromState: !!currentDailySummary,
+                    routeDataFromStateKeys: routeData ? Object.keys(routeData) : []
+                };
+                
+                logger.warn('❌ [MODAL] No hay datos para exportar en Sesiones y Recorridos', errorDetails);
+                
+                // ✅ Mensaje más específico según qué falta
+                let errorMessage = 'No hay datos disponibles para exportar.';
+                if (!hasRouteData) {
+                    errorMessage += ' La ruta no tiene puntos GPS válidos.';
+                } else if (!hasSession && !hasVehicleAndDay) {
+                    errorMessage += ' Por favor, seleccione un vehículo y un día.';
+                }
+                
+                alert(errorMessage);
+                return;
+            }
+            
+            // ✅ Usar currentDailySummary si está disponible, sino usar selectedSession
+            const sessionToExport = currentDailySummary || selectedSession;
+
+            setContextExporting(true);
+            try {
+                // Calcular velocidad máxima real desde los puntos GPS (filtrar valores incorrectos)
+                const calculateRealMaxSpeed = (routePoints: any[]): number => {
+                    if (!routePoints || routePoints.length === 0) {
+                        return 0;
+                    }
+                    
+                    let maxSpeed = 0;
+                    for (const point of routePoints) {
+                        if (point.speed && point.speed > 0 && point.speed < 200) { // Filtrar velocidades > 200 km/h
+                            maxSpeed = Math.max(maxSpeed, point.speed);
+                        }
+                    }
+                    
+                    return maxSpeed;
+                };
+                
+                const realMaxSpeed = calculateRealMaxSpeed(currentRouteData.route);
+                
+                // Formatear fechas correctamente (usar hora local, no UTC)
+                const formatDateForPDF = (dateStr: string): string => {
+                    try {
+                        // Si es formato YYYY-MM-DD, agregar hora local
+                        if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
+                            const date = new Date(`${dateStr}T00:00:00`);
+                            // Ajustar a zona horaria local
+                            const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+                            return localDate.toISOString();
+                        }
+                        return dateStr;
+                    } catch {
+                        return dateStr;
+                    }
+                };
+                
+                // ✅ CORRECCIÓN: Construir exportContext según el tipo de sesión disponible
+                // Si hay dailySummaryForExport, usarlo; si no, usar sessionForExport; si no hay ninguno pero hay routeData, construir desde routeData
+                // ✅ Obtener nombre real del vehículo para todos los casos
+                const getVehicleName = (vehicleId: string): string => {
+                    const vehicle = vehicles.find(v => v.id === vehicleId);
+                    return vehicle?.name || `Vehículo ${vehicleId.substring(0, 8)}...`;
+                };
+                
+                // ✅ Formatear fecha en formato legible (DD/MM/YYYY)
+                const formatDateReadable = (dateStr: string): string => {
+                    try {
+                        const date = new Date(dateStr);
+                        return date.toLocaleDateString('es-ES', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric'
+                        });
+                    } catch {
+                        return dateStr;
+                    }
+                };
+                
+                const exportContext = dailySummaryForExport ? {
+                    id: `${getVehicleName(dailySummaryForExport.vehicleId)}_${formatDateReadable(dailySummaryForExport.date)}`, // ✅ ID legible
+                    vehicleId: dailySummaryForExport.vehicleId,
+                    vehicleName: `${getVehicleName(dailySummaryForExport.vehicleId)} - ${formatDateReadable(dailySummaryForExport.date)}`, // ✅ Nombre real + fecha legible
+                    startTime: formatDateForPDF(`${dailySummaryForExport.date}T00:00:00`),
+                    endTime: formatDateForPDF(`${dailySummaryForExport.date}T23:59:59`),
+                    duration: formatDuration(dailySummaryForExport.totalDurationSeconds || 0), // ✅ Formato "HH:MM:SS", asegurar que no sea undefined
+                    durationSeconds: dailySummaryForExport.totalDurationSeconds || 0,
+                    distance: Number(dailySummaryForExport.totalDistanceKm.toFixed(2)),
+                    status: 'completed' as const,
+                    events: [],
+                    avgSpeed: Number(dailySummaryForExport.avgSpeed.toFixed(1)),
+                    maxSpeed: realMaxSpeed > 0 ? realMaxSpeed : (dailySummaryForExport.maxSpeed < 200 ? dailySummaryForExport.maxSpeed : 0)
+                } : (sessionForExport ? {
+                    id: `${getVehicleName(sessionForExport.vehicleId)}_${formatDateReadable(sessionForExport.startTime)}`, // ✅ ID legible con nombre real
+                    vehicleId: sessionForExport.vehicleId,
+                    vehicleName: `${getVehicleName(sessionForExport.vehicleId)} - ${formatDateReadable(sessionForExport.startTime)}`, // ✅ SIEMPRE usar nombre real, no el que viene en sessionForExport.vehicleName
+                    startTime: sessionForExport.startTime,
+                    endTime: sessionForExport.endTime,
+                    duration: sessionForExport.durationSeconds ? formatDuration(sessionForExport.durationSeconds) : (sessionForExport.duration || '00:00:00'), // ✅ Priorizar durationSeconds, luego duration
+                    durationSeconds: sessionForExport.durationSeconds || (() => {
+                        // ✅ Si no hay durationSeconds, calcularlo desde duration string
+                        if (sessionForExport.duration) {
+                            const parts = sessionForExport.duration.split(':');
+                            if (parts.length === 3) {
+                                return (parseInt(parts[0]) || 0) * 3600 + (parseInt(parts[1]) || 0) * 60 + (parseInt(parts[2]) || 0);
+                            }
+                            // Intentar formato "Xh Ym"
+                            const match = sessionForExport.duration.match(/(\d+)h\s+(\d+)m/);
+                            if (match) {
+                                return (parseInt(match[1]) || 0) * 3600 + (parseInt(match[2]) || 0) * 60;
+                            }
+                        }
+                        return 0;
+                    })(),
+                    distance: sessionForExport.distance,
+                    status: (sessionForExport.status || 'completed') as const,
+                    events: [],
+                    avgSpeed: sessionForExport.avgSpeed || 0,
+                    maxSpeed: realMaxSpeed > 0 ? realMaxSpeed : (sessionForExport.maxSpeed && sessionForExport.maxSpeed < 200 ? sessionForExport.maxSpeed : 0)
+                } : (hasVehicleAndDay && hasRouteData ? (() => {
+                    // ✅ Construir contexto desde routeData si no hay sesión explícita pero hay datos válidos
+                    // Calcular métricas desde routeData
+                    const routePoints = currentRouteData.route;
+                    const validSpeeds = routePoints.filter((p: any) => p.speed && p.speed > 0 && p.speed < 200).map((p: any) => p.speed);
+                    const avgSpeed = validSpeeds.length > 0 
+                        ? validSpeeds.reduce((sum: number, s: number) => sum + s, 0) / validSpeeds.length 
+                        : 0;
+                    
+                    // ✅ Calcular duración desde timestamps si están disponibles
+                    let duration = '00:00:00';
+                    let durationSeconds = 0;
+                    if (routePoints.length > 0) {
+                        const firstPoint = routePoints[0];
+                        const lastPoint = routePoints[routePoints.length - 1];
+                        const startTime = firstPoint.timestamp ? new Date(firstPoint.timestamp) : new Date(`${dayForExport}T00:00:00`);
+                        const endTime = lastPoint.timestamp ? new Date(lastPoint.timestamp) : new Date(`${dayForExport}T23:59:59`);
+                        durationSeconds = Math.max(0, Math.floor((endTime.getTime() - startTime.getTime()) / 1000));
+                        duration = formatDuration(durationSeconds); // Devuelve "HH:MM:SS"
+                    }
+                    
+                    // Calcular distancia aproximada desde coordenadas GPS (fórmula simplificada)
+                    let distance = 0;
+                    if (routePoints.length > 1) {
+                        for (let i = 1; i < routePoints.length; i++) {
+                            const prev = routePoints[i - 1];
+                            const curr = routePoints[i];
+                            if (prev.lat && prev.lng && curr.lat && curr.lng) {
+                                // Fórmula de Haversine simplificada (aproximación)
+                                const R = 6371; // Radio de la Tierra en km
+                                const dLat = (curr.lat - prev.lat) * Math.PI / 180;
+                                const dLon = (curr.lng - prev.lng) * Math.PI / 180;
+                                const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                                    Math.cos(prev.lat * Math.PI / 180) * Math.cos(curr.lat * Math.PI / 180) *
+                                    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+                                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+                                distance += R * c;
+                            }
+                        }
+                    }
+                    
+                    // ✅ Obtener nombre real del vehículo (ya está definido arriba)
+                    const vehicleName = getVehicleName(vehicleIdForExport);
+                    const readableDate = formatDateReadable(dayForExport);
+                    
+                    return {
+                        id: `${vehicleName}_${readableDate}`, // ✅ ID legible en lugar de ID técnico
+                        vehicleId: vehicleIdForExport,
+                        vehicleName: `${vehicleName} - ${readableDate}`,
+                        startTime: routePoints.length > 0 && routePoints[0].timestamp 
+                            ? formatDateForPDF(new Date(routePoints[0].timestamp).toISOString())
+                            : formatDateForPDF(`${dayForExport}T00:00:00`),
+                        endTime: routePoints.length > 0 && routePoints[routePoints.length - 1].timestamp
+                            ? formatDateForPDF(new Date(routePoints[routePoints.length - 1].timestamp).toISOString())
+                            : formatDateForPDF(`${dayForExport}T23:59:59`),
+                        duration, // ✅ Ya está en formato "HH:MM:SS"
+                        durationSeconds, // ✅ Añadir también en segundos para cálculos
+                        distance: Number(distance.toFixed(2)),
+                        status: 'completed' as const,
+                        events: [],
+                        avgSpeed: Number(avgSpeed.toFixed(1)),
+                        maxSpeed: realMaxSpeed
+                    };
+                })() : null));
+                
+                // ✅ CORRECCIÓN: Validar que exportContext se construyó correctamente
+                if (!exportContext) {
+                    logger.error('No se pudo construir exportContext', {
+                        hasCurrentDailySummary: !!dailySummaryForExport,
+                        hasSelectedSession: !!sessionForExport
+                    });
+                    alert('Error: No se pudo construir el contexto de exportación. Por favor, seleccione un vehículo y un día.');
+                    return;
+                }
+
+                // ✅ Determinar viewMode según el tipo de sesión
+                const exportViewMode: 'session' | 'day' = dailySummaryForExport ? 'day' : 'session';
+                
+                // ✅ Filtrar sesiones según el tipo
+                const sessionsToInclude = dailySummaryForExport 
+                    ? sessionsForExport.filter(s => s.vehicleId === dailySummaryForExport.vehicleId && s.dateKey === dailySummaryForExport.date)
+                    : [sessionForExport].filter(Boolean);
+
+                logger.info('Exportando reporte desde modal de exportación avanzada', {
+                    exportContextId: exportContext.id,
+                    routeDataPoints: currentRouteData.route?.length || 0,
+                    viewMode: exportViewMode,
+                    eventDisplayMode: eventModeForExport // ✅ Pasar el modo de eventos para capturar el mapa correcto
+                });
+
+                // ✅ CORRECCIÓN: Pasar eventDisplayMode para que capture el mapa correcto según el contexto
+                await exportFunction(exportContext, currentRouteData, exportViewMode, sessionsToInclude, eventModeForExport);
+                
+                logger.info('Reporte exportado exitosamente desde modal');
+            } catch (error: any) {
+                const errorMsg = error?.message || String(error);
+                logger.error('Error exportando PDF desde modal', {
+                    error: errorMsg,
+                    stack: error?.stack
+                });
+                alert(`Error al exportar PDF: ${errorMsg}`);
+            } finally {
+                setContextExporting(false);
+            }
+        };
+
+        registerExportFunction(handleExport);
+        return () => {
+            unregisterExportFunction();
+        };
+        // ✅ CORRECCIÓN: registerExportFunction y unregisterExportFunction son estables (useCallback),
+        // no necesitan estar en las dependencias. exportFunction tampoco cambia la referencia.
+        // Solo incluir dependencias que realmente necesitan re-registrar la función
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []); // ✅ CORRECCIÓN: Dependencias vacías porque handleExport usa refs que siempre tienen los valores actuales
 
     useEffect(() => {
         // ✅ Solo cargar informe diario para ADMIN
@@ -1338,7 +1663,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         };
     }, [viewMode, selectedVehicleId, selectedDay, user?.role]);
 
-    const formatTime = (dateString: string) => {
+    // ✅ FASE 4 - PUNTO 8: Usar formateador global de timestamp (eliminada función local duplicada)
+    // Helper para formatear solo hora:minuto (sin fecha)
+    const formatTimeOnly = (dateString: string) => {
         const dateObj = new Date(dateString);
         return dateObj.toLocaleTimeString('es-ES', {
             hour: '2-digit',
@@ -1351,15 +1678,15 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             case 'departure':
                 return 'Salida';
             case 'arrival':
-                return 'Llegada a emergencia';
+                return 'Llegada a Emergencia';
             case 'transfer':
-                return 'Traslado a otra emergencia';
+                return 'Traslado a Otra Emergencia';
             case 'return':
-                return 'Regreso al parque';
+                return 'Regreso al Parque';
             case 'idle':
                 return 'Parada';
             default:
-                return 'Segmento';
+                return 'Sección del Recorrido';
         }
     };
 
@@ -1429,7 +1756,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                 }}
                             >
                                 <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
-                                    {formatSegmentType(segment.type)} · {formatTime(segment.startTime)} - {formatTime(segment.endTime)} ({formatDuration(segment.durationSeconds)})
+                                    {formatSegmentType(segment.type)} · {formatTimeOnly(segment.startTime)} - {formatTimeOnly(segment.endTime)} ({formatDuration(segment.durationSeconds)})
                                 </Typography>
                                 <Typography variant="body2" color="text.secondary">
                                     Desde {formatAddress(segment.startLocation)} → {formatAddress(segment.endLocation)}
@@ -1722,7 +2049,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         dailyMissions: dailyMissionsForExport
                     };
                     
-                    await exportFunction(exportContextWithMissions, dayRouteData, 'day', sessionsForDay);
+                    await exportFunction(exportContextWithMissions, dayRouteData, 'day', sessionsForDay, eventDisplayMode);
                     logger.info(`PDF generado exitosamente para ${dayInfo.date}`);
                 } catch (error) {
                     logger.error(`Error generando PDF para el día ${dayInfo.date}`, { error });
@@ -2141,7 +2468,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         const hasExportFunc = typeof exportFunction === 'function';
                         
                         // ✅ Logs detallados para debugging
-                        console.log('🔍 Verificando condiciones para botón PDF:', {
+                        logger.debug('🔍 Verificando condiciones para botón PDF:', {
                             hasCurrentDailySummary: !!currentDailySummary,
                             hasRouteData: !!routeData,
                             hasData: hasData,
@@ -2157,7 +2484,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         });
                         
                         if (!hasData) {
-                            console.warn('🔴 Botón PDF NO visible - faltan datos:', {
+                            logger.debug('🔴 Botón PDF NO visible - faltan datos:', {
                                 hasCurrentDailySummary: !!currentDailySummary,
                                 hasRouteData: !!routeData
                             });
@@ -2165,28 +2492,45 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         }
                         
                         if (!hasExportFunc) {
-                            console.error('🔴 Botón PDF NO visible - exportFunction no disponible:', {
+                            logger.error('🔴 Botón PDF NO visible - exportFunction no disponible:', {
                                 exportFunctionType: typeof exportFunction,
                                 exportFunctionValue: exportFunction
                             });
                             return false;
                         }
                         
-                        console.log('✅ Botón PDF visible - todas las condiciones cumplidas');
+                        logger.debug('✅ Botón PDF visible - todas las condiciones cumplidas');
                         return true;
                     })() && (
                         <Button
                             variant="contained"
                             size="small"
                             onClick={async (e) => {
-                                // ✅ Log inmediato para verificar que el onClick se ejecuta
-                                console.log('🔵🔵🔵 BOTÓN EXPORTAR PDF CLICKEADO - INICIO', {
+                                // ✅ Log inmediato MUY VISIBLE para verificar que el onClick se ejecuta
+                                logger.info('========================================');
+                                logger.info('🔵🔵🔵 BOTÓN EXPORTAR PDF CLICKEADO - INICIO');
+                                logger.info('========================================');
+                                logger.info('🔵🔵🔵 BOTÓN EXPORTAR PDF CLICKEADO - INICIO', {
                                     timestamp: new Date().toISOString(),
                                     currentDailySummary: !!currentDailySummary,
                                     routeData: !!routeData,
                                     selectedVehicleId,
                                     selectedDay,
-                                    hasExportFunction: typeof exportFunction === 'function'
+                                    hasExportFunction: typeof exportFunction === 'function',
+                                    routeDataRouteLength: routeData?.route?.length || 0,
+                                    routeDataIsArray: Array.isArray(routeData?.route)
+                                });
+                                
+                                logger.info('🔵🔵🔵 [BOTÓN] CLICKEADO - INICIO', {
+                                    timestamp: new Date().toISOString(),
+                                    currentDailySummary: !!currentDailySummary,
+                                    routeData: !!routeData,
+                                    selectedVehicleId,
+                                    selectedDay,
+                                    hasExportFunction: typeof exportFunction === 'function',
+                                    routeDataRouteLength: routeData?.route?.length || 0,
+                                    routeDataIsArray: Array.isArray(routeData?.route),
+                                    routeDataKeys: routeData ? Object.keys(routeData) : []
                                 });
                                 
                                 e.preventDefault();
@@ -2196,7 +2540,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                     // ✅ Validar que exportFunction existe
                                     if (typeof exportFunction !== 'function') {
                                         const errorMsg = 'exportFunction no está definido o no es una función';
-                                        console.error('❌ ERROR CRÍTICO:', errorMsg);
+                                        logger.error('❌ ERROR CRÍTICO:', errorMsg);
                                         logger.error('❌ exportFunction no disponible', { 
                                             exportFunctionType: typeof exportFunction,
                                             exportFunctionValue: exportFunction
@@ -2205,22 +2549,50 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                         return;
                                     }
                                     
-                                    logger.info('🔵 Exportando reporte diario individual - INICIO', {
+                                    logger.info('🔵 [BOTÓN] Exportando reporte diario individual - INICIO', {
                                         vehicleId: selectedVehicleId,
                                         date: selectedDay,
                                         hasRouteData: !!routeData,
                                         hasDailySummary: !!currentDailySummary,
                                         routePoints: routeData?.route?.length || 0,
+                                        routeDataIsArray: Array.isArray(routeData?.route),
                                         eventsCount: routeData?.events?.length || 0,
-                                        hasExportFunction: typeof exportFunction === 'function'
+                                        hasExportFunction: typeof exportFunction === 'function',
+                                        routeDataKeys: routeData ? Object.keys(routeData) : []
                                     });
                                     
-                                    if (!currentDailySummary || !routeData) {
-                                        logger.warn('❌ No hay datos para exportar', {
+                                    // ✅ CORRECCIÓN: Validación más robusta - verificar que routeData tenga puntos válidos
+                                    const hasSession = currentDailySummary || selectedSession;
+                                    const hasRouteData = routeData && 
+                                                        Array.isArray(routeData.route) && 
+                                                        routeData.route.length > 0;
+                                    const hasData = hasSession && hasRouteData;
+                                    
+                                    if (!hasData) {
+                                        const errorDetails = {
                                             hasCurrentDailySummary: !!currentDailySummary,
-                                            hasRouteData: !!routeData
-                                        });
-                                        alert('No hay datos disponibles para exportar');
+                                            hasSelectedSession: !!selectedSession,
+                                            hasSession,
+                                            hasRouteData: !!routeData,
+                                            routeDataIsArray: Array.isArray(routeData?.route),
+                                            routeDataRouteLength: routeData?.route?.length || 0,
+                                            routeDataEventsLength: routeData?.events?.length || 0,
+                                            selectedVehicleId,
+                                            selectedDay,
+                                            routeDataKeys: routeData ? Object.keys(routeData) : []
+                                        };
+                                        
+                                        logger.warn('❌ [BOTÓN] No hay datos para exportar', errorDetails);
+                                        
+                                        // ✅ Mensaje más específico según qué falta
+                                        let errorMessage = 'No hay datos disponibles para exportar.';
+                                        if (!hasSession) {
+                                            errorMessage += ' Por favor, seleccione un vehículo y un día.';
+                                        } else if (!hasRouteData) {
+                                            errorMessage += ' La ruta no tiene puntos GPS válidos.';
+                                        }
+                                        
+                                        alert(errorMessage);
                                         return;
                                     }
                                     
@@ -2280,7 +2652,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                         exportFunctionType: typeof exportFunction
                                     });
                                     
-                                    console.log('📤 Llamando a exportFunction con:', {
+                                    logger.info('📤 Llamando a exportFunction con:', {
                                         exportContext: exportContext.id,
                                         routePoints: routeData.route?.length || 0
                                     });
@@ -2292,32 +2664,62 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                         exportFunctionType: typeof exportFunction
                                     });
                                     
-                                    await exportFunction(exportContext, routeData, 'day', sessions.filter(s => s.vehicleId === selectedVehicleId && s.dateKey === selectedDay));
+                                    await exportFunction(exportContext, routeData, 'day', sessions.filter(s => s.vehicleId === selectedVehicleId && s.dateKey === selectedDay), eventDisplayMode);
                                     
                                     logger.info('✅ Reporte diario exportado exitosamente');
-                                    console.log('✅ PDF generado y descargado');
+                                    logger.info('✅ PDF generado y descargado');
                                 } catch (error: any) {
                                     const errorMsg = error?.message || String(error);
-                                    logger.error('❌ Error completo al exportar PDF', {
+                                    const errorStack = error?.stack;
+                                    const errorName = error?.name;
+                                    
+                                    logger.error('❌ [BOTÓN] Error completo al exportar PDF', {
                                         error: errorMsg,
-                                        stack: error?.stack,
-                                        errorName: error?.name,
-                                        exportContextId: exportContext?.id
+                                        stack: errorStack,
+                                        errorName: errorName,
+                                        exportContextId: exportContext?.id,
+                                        hasRouteData: !!routeData,
+                                        routeDataRouteLength: routeData?.route?.length || 0,
+                                        hasCurrentDailySummary: !!currentDailySummary,
+                                        selectedVehicleId,
+                                        selectedDay
                                     });
-                                    logger.error('❌ Error exportando reporte diario', { 
-                                        error: errorMsg,
-                                        stack: error?.stack,
-                                        errorName: error?.name,
-                                        errorString: String(error)
-                                    });
-                                    console.error('❌ Error al exportar PDF:', error);
-                                    console.error('❌ Error completo:', {
+                                    
+                                    logger.error('❌ [BOTÓN] Error al exportar PDF - Detalles completos:', {
                                         message: errorMsg,
-                                        stack: error?.stack,
-                                        name: error?.name,
-                                        toString: String(error)
+                                        stack: errorStack,
+                                        name: errorName,
+                                        error,
+                                        exportContext: exportContext ? {
+                                            id: exportContext.id,
+                                            vehicleId: exportContext.vehicleId,
+                                            vehicleName: exportContext.vehicleName
+                                        } : null,
+                                        routeData: routeData ? {
+                                            hasRoute: !!routeData.route,
+                                            routeLength: routeData.route?.length || 0,
+                                            hasEvents: !!routeData.events,
+                                            eventsLength: routeData.events?.length || 0,
+                                            keys: Object.keys(routeData)
+                                        } : null,
+                                        currentDailySummary: currentDailySummary ? {
+                                            vehicleId: currentDailySummary.vehicleId,
+                                            date: currentDailySummary.date,
+                                            vehicleName: currentDailySummary.vehicleName
+                                        } : null
                                     });
-                                    alert(`Error al exportar PDF: ${errorMsg}\n\nPor favor, revisa la consola para más detalles.`);
+                                    
+                                    // ✅ Mensaje de error más informativo
+                                    let userMessage = `Error al exportar PDF: ${errorMsg}`;
+                                    if (errorMsg.includes('ruta no tiene puntos GPS')) {
+                                        userMessage += '\n\nPor favor, asegúrate de que la ruta tenga puntos GPS válidos.';
+                                    } else if (errorMsg.includes('sesión') || errorMsg.includes('ruta seleccionada')) {
+                                        userMessage += '\n\nPor favor, selecciona un vehículo y un día con datos disponibles.';
+                                    } else {
+                                        userMessage += '\n\nPor favor, revisa la consola (F12) para más detalles.';
+                                    }
+                                    
+                                    alert(userMessage);
                                 }
                             }}
                             sx={{
