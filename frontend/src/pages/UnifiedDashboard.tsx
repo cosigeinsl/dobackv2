@@ -24,6 +24,9 @@ const GeofencesReportTab = lazy(() =>
 const KPIDocumentationTab = lazy(() =>
     import('../components/kpi/KPIDocumentationTab').then(module => ({ default: module.KPIDocumentationTab }))
 );
+const DailyOperativeReportTab = lazy(() =>
+    import('../components/Dashboard/DailyOperativeReportTab').then(module => ({ default: module.DailyOperativeReportTab }))
+);
 
 // Import directo de SessionsAndRoutesView (no lazy por named export)
 import { SessionsAndRoutesView } from '../components/sessions/SessionsAndRoutesView';
@@ -38,6 +41,7 @@ const DASHBOARD_ROUTES = {
     '/dashboard/sesiones': { tabIndex: 4, permission: Permission.SESSIONS_VIEW },
     '/dashboard/documentacion-kpis': { tabIndex: 5, permission: Permission.DASHBOARD_VIEW_MANAGER, fallbackPermission: Permission.DASHBOARD_VIEW_EXECUTIVE },
     '/dashboard/geocercas': { tabIndex: 6, permission: Permission.GEOFENCES_VIEW },
+    '/dashboard/informe-diario': { tabIndex: 7, permission: Permission.SESSIONS_VIEW, fallbackPermission: Permission.DASHBOARD_VIEW_MANAGER },
 } as const;
 
 interface TabPanelProps {
@@ -122,13 +126,32 @@ const UnifiedDashboard: React.FC = () => {
                 ? hasPermission(routeConfig.fallbackPermission)
                 : false;
             
+            logger.info('Verificando permisos para ruta', {
+                currentPath,
+                tabIndex: routeConfig.tabIndex,
+                hasRequiredPermission,
+                hasFallbackPermission,
+                permission: routeConfig.permission,
+                fallbackPermission: routeConfig.fallbackPermission,
+                isManager: isManager(),
+                isAdmin: isAdmin()
+            });
+            
             if (!hasRequiredPermission && !hasFallbackPermission) {
                 // Sin permisos: redirigir a dashboard principal
+                logger.warn('Sin permisos para acceder a ruta, redirigiendo', {
+                    currentPath,
+                    tabIndex: routeConfig.tabIndex
+                });
                 navigate('/dashboard', { replace: true });
                 setActiveTab(0);
                 return;
             }
             
+            logger.info('Permisos OK, estableciendo tab', {
+                currentPath,
+                tabIndex: routeConfig.tabIndex
+            });
             setActiveTab(routeConfig.tabIndex);
             return;
         }
@@ -137,7 +160,7 @@ const UnifiedDashboard: React.FC = () => {
         const tabFromUrl = searchParams.get('tab');
         if (tabFromUrl) {
             const tabIndex = parseInt(tabFromUrl, 10);
-            if (!isNaN(tabIndex) && tabIndex >= 0 && tabIndex <= 6) {
+            if (!isNaN(tabIndex) && tabIndex >= 0 && tabIndex <= 7) {
                 // Validar permisos para tabs accedidos por query params
                 if (tabIndex === 1 && !isAdmin()) {
                     // Tab 1 (Estados & Tiempos) solo para ADMIN
@@ -275,6 +298,7 @@ const UnifiedDashboard: React.FC = () => {
                             <Tab label={isMobile ? "Sesiones" : "Sesiones & Recorridos"} />
                             <Tab label={isMobile ? "Docs" : "Documentación KPIs"} />
                             <Tab label={isMobile ? "Geocercas" : "Geocercas + Rotativo + GPS"} />
+                            <Tab label={isMobile ? "Informe" : "Informe Diario Operativo"} />
                         </Tabs>
                     )}
 
@@ -324,6 +348,13 @@ const UnifiedDashboard: React.FC = () => {
                     <TabPanel value={activeTab} index={6}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando reporte de geocercas..." variant="skeleton" />}>
                             <GeofencesReportTab />
+                        </Suspense>
+                    </TabPanel>
+
+                    {/* Panel 8: Informe Diario Operativo */}
+                    <TabPanel value={activeTab} index={7}>
+                        <Suspense fallback={<OptimizedLoadingSpinner message="Cargando informe diario..." variant="skeleton" />}>
+                            <DailyOperativeReportTab />
                         </Suspense>
                     </TabPanel>
                 </Box>

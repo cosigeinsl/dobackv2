@@ -5,6 +5,7 @@ import { authenticate } from '../middleware/auth';
 import { validateOrganization } from '../middleware/validateOrganization';
 import { mapDataCache } from '../services/CacheService';
 import { EventDetectionService } from '../services/EventDetectionService';
+import { tomtomSpeedLimitsService } from '../services/TomTomSpeedLimitsService';
 import { logger } from '../utils/logger';
 
 const router = Router();
@@ -782,9 +783,72 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
                     }
                 });
 
-                const eventos = eventosDB.map(e => {
+                // ✅ CORRECCIÓN: Procesar eventos de forma asíncrona para obtener límites de velocidad
+                const eventos = await Promise.all(eventosDB.map(async (e) => {
                     const details = e.details as any || {};
                     const si = details.valores?.si ?? details.si ?? 0;
+                    
+                    // ✅ CORRECCIÓN: Extraer velocidad del evento (puede estar en e.speed o details.velocity)
+                    let eventSpeed = e.speed || 0;
+                    if (!eventSpeed || eventSpeed === 0) {
+                        eventSpeed = details.velocity || details.valores?.velocity || 0;
+                    }
+                    // ✅ Si la velocidad es < 100, puede estar en m/s, convertir a km/h
+                    if (eventSpeed > 0 && eventSpeed < 100) {
+                        eventSpeed = eventSpeed * 3.6;
+                    }
+                    
+                    // ✅ CORRECCIÓN: Obtener límite de velocidad para esta ubicación
+                    let speedLimit = 0;
+                    let speedExcess = 0;
+                    let speedViolationType: 'grave' | 'moderada' | 'leve' | null = null;
+                    
+                    if (e.lat && e.lon && eventSpeed > 0) {
+                        try {
+                            const limitInfo = await tomtomSpeedLimitsService.obtenerLimiteVelocidad(e.lat, e.lon);
+                            speedLimit = limitInfo.speedLimit || 0;
+                            
+                            // ✅ Si no hay límite de TomTom, usar fallback según tipo de vía
+                            if (!speedLimit || speedLimit <= 0) {
+                                // Detectar tipo de vía por velocidad
+                                const inPark = false; // TODO: implementar detección de parque
+                                let roadType: 'urban' | 'interurban' | 'highway' = 'urban';
+                                if (eventSpeed > 100) roadType = 'highway';
+                                else if (eventSpeed > 70) roadType = 'interurban';
+                                
+                                // Límites DGT para vehículos de emergencia
+                                const rotativoOn = e.rotativoState === 1;
+                                if (inPark) {
+                                    speedLimit = 20;
+                                } else if (rotativoOn) {
+                                    speedLimit = roadType === 'highway' ? 140 : roadType === 'interurban' ? 120 : 80;
+                                } else {
+                                    speedLimit = roadType === 'highway' ? 120 : roadType === 'interurban' ? 90 : 50;
+                                }
+                            }
+                            
+                            // ✅ Calcular exceso de velocidad
+                            if (speedLimit > 0 && eventSpeed > speedLimit) {
+                                speedExcess = eventSpeed - speedLimit;
+                                
+                                // Clasificar según normativa DGT
+                                if (speedExcess > 20) {
+                                    speedViolationType = 'grave';
+                                } else if (speedExcess > 10) {
+                                    speedViolationType = 'moderada';
+                                } else if (speedExcess > 0) {
+                                    speedViolationType = 'leve';
+                                }
+                            }
+                        } catch (error) {
+                            logger.warn('Error obteniendo límite de velocidad para evento', {
+                                eventId: e.id,
+                                lat: e.lat,
+                                lon: e.lon,
+                                error: error instanceof Error ? error.message : error
+                            });
+                        }
+                    }
                     
                     // ✅ MEJORADO: Usar clasificación mejorada del servicio de detección
                     let severity = 'leve';
@@ -837,9 +901,15 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
                         categoryDescription, // ✅ NUEVO: Descripción de categoría
                         rotativo: e.rotativoState === 1,
                         location: `${e.lat?.toFixed(4) ?? '0.0000'}, ${e.lon?.toFixed(4) ?? '0.0000'}`,
-                        si: si // ✅ NUEVO: Incluir SI para análisis posterior
+                        si: si, // ✅ NUEVO: Incluir SI para análisis posterior
+                        // ✅ CORRECCIÓN: Incluir información de velocidad y violación
+                        speed: eventSpeed,
+                        speedLimit: speedLimit,
+                        speedExcess: speedExcess,
+                        speedViolationType: speedViolationType,
+                        hasSpeedViolation: speedViolationType !== null
                     };
-                });
+                }));
 
                 let filteredEvents = eventos;
                 if (rotativoFilter !== 'all') {

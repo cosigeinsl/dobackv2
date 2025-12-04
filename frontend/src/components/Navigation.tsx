@@ -15,7 +15,8 @@ import {
     Person as ProfileIcon,
     Assignment as ReportIcon,
     ShowChart as StabilityIcon,
-    Memory as TelemetryIcon
+    Memory as TelemetryIcon,
+    Assessment as AssessmentIcon
 } from '@mui/icons-material';
 import {
     AppBar,
@@ -224,6 +225,13 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             path: '/dashboard/sesiones',
             icon: <ReportIcon fontSize="small" />,
             allowedRoles: [UserRole.MANAGER],
+        },
+        {
+            text: 'Informe Diario Operativo',
+            path: '/dashboard/informe-diario',
+            icon: <AssessmentIcon fontSize="small" />,
+            allowedRoles: [UserRole.MANAGER],
+            requiredPermission: Permission.SESSIONS_VIEW,
         },
         {
             text: 'Ingesta Automática',

@@ -1063,24 +1063,48 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                             <strong>Vehículo:</strong> {event.vehicleName}
                                         </div>
                                     )}
+                                    {/* ✅ CORRECCIÓN: Botón para ver detalles del evento individual */}
                                     <button
-                                        onClick={() => {
-                                            handleShowEventDetails(cluster);
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleEventClick({ ...event, cluster }, undefined);
                                         }}
                                         style={{
                                             marginTop: '8px',
                                             padding: '6px 12px',
-                                            background: '#3b82f6',
+                                            background: '#10b981',
                                             color: 'white',
                                             border: 'none',
                                             borderRadius: '4px',
                                             cursor: 'pointer',
                                             fontSize: '12px',
-                                            width: '100%'
+                                            width: '100%',
+                                            marginBottom: '4px'
                                         }}
                                     >
-                                        Ver todos los eventos del cluster
+                                        Ver detalles del evento
                                     </button>
+                                    {/* ✅ Botón para ver todos los eventos del cluster */}
+                                    {cluster.events && cluster.events.length > 1 && (
+                                        <button
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleShowEventDetails(cluster);
+                                            }}
+                                            style={{
+                                                padding: '6px 12px',
+                                                background: '#3b82f6',
+                                                color: 'white',
+                                                border: 'none',
+                                                borderRadius: '4px',
+                                                cursor: 'pointer',
+                                                fontSize: '12px',
+                                                width: '100%'
+                                            }}
+                                        >
+                                            Ver todos los eventos del cluster ({cluster.events.length})
+                                        </button>
+                                    )}
                                 </div>
                             </Popup>
                             <LeafletTooltip>
