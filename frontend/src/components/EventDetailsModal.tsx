@@ -26,6 +26,7 @@ import {
 import React, { useState } from 'react';
 import { useGeocoding } from '../hooks/useGeocoding';
 import { logger } from '../utils/logger';
+import StabilityEventDetailModal from './StabilityEventDetailModal';
 
 interface EventDetail {
     id: string;
@@ -38,11 +39,21 @@ interface EventDetail {
     vehicleId?: string;
     details?: any;
     speed?: number;
+    speedLimit?: number;
+    speedExcess?: number;
+    speedViolationType?: 'grave' | 'moderada' | 'leve' | null;
+    hasSpeedViolation?: boolean;
     si?: number;
     roll?: number;
     ay?: number;
     gx?: number;
+    gy?: number;
+    gz?: number;
+    ax?: number;
+    az?: number;
     rotativoState?: number;
+    category?: string;
+    categoryDescription?: string;
 }
 
 interface EventDetailsModalProps {
@@ -61,6 +72,7 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
     coordinates
 }) => {
     const [expandedSeverity, setExpandedSeverity] = useState<string | null>(null);
+    const [selectedEventDetail, setSelectedEventDetail] = useState<EventDetail | null>(null);
     const { address, loading: geocodingLoading } = useGeocoding(coordinates.lat, coordinates.lng, {
         fallbackToCoords: true
     });
@@ -145,6 +157,47 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
         } catch {
             return timestamp;
         }
+    };
+
+    // ✅ CORRECCIÓN: Normalizar velocidad desde diferentes fuentes
+    const getEventSpeed = (event: EventDetail): number | null => {
+        // Intentar obtener velocidad desde diferentes fuentes
+        let speed: number | null = null;
+
+        // 1. Desde campo directo speed
+        if (event.speed !== undefined && event.speed !== null) {
+            speed = Number(event.speed);
+        }
+
+        // 2. Desde details.velocity (eventos de estabilidad)
+        if ((speed === null || speed === 0) && event.details) {
+            const details = event.details as any;
+            if (details.velocity !== undefined && details.velocity !== null) {
+                speed = Number(details.velocity);
+            }
+            // También verificar si está en details.can.vehicleSpeed
+            if ((speed === null || speed === 0) && details.can?.vehicleSpeed !== undefined && details.can?.vehicleSpeed !== null) {
+                speed = Number(details.can.vehicleSpeed);
+            }
+        }
+
+        // ✅ Validar que la velocidad sea válida (entre 0 y 200 km/h)
+        if (speed !== null && (!Number.isFinite(speed) || speed < 0 || speed > 200)) {
+            logger.warn('Velocidad inválida en evento', { 
+                eventId: event.id, 
+                speed, 
+                rawSpeed: event.speed,
+                details: event.details 
+            });
+            return null;
+        }
+
+        // ✅ Si la velocidad es muy baja (< 1 km/h), probablemente es un error
+        if (speed !== null && speed < 1) {
+            return null;
+        }
+
+        return speed;
     };
 
     // Agrupar eventos por severidad
@@ -273,8 +326,14 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                                                     borderRadius: 1,
                                                     mb: 1,
                                                     border: '1px solid',
-                                                    borderColor: 'grey.200'
+                                                    borderColor: 'grey.200',
+                                                    cursor: 'pointer',
+                                                    '&:hover': {
+                                                        bgcolor: 'grey.50',
+                                                        borderColor: 'primary.main'
+                                                    }
                                                 }}
+                                                onClick={() => setSelectedEventDetail(event)}
                                             >
                                                 <ListItemIcon>
                                                     <WarningIcon sx={{ color: getSeverityColor(event.severity) }} />
@@ -311,24 +370,47 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                                                                         variant="outlined"
                                                                     />
                                                                 )}
-                                                                {event.speed !== undefined && event.speed !== null && Number(event.speed) > 0 && (
-                                                                    <Chip
-                                                                        label={`${Number(event.speed).toFixed(1)} km/h`}
-                                                                        size="small"
-                                                                        color="warning"
-                                                                        variant="outlined"
-                                                                    />
-                                                                )}
+                                                                {(() => {
+                                                                    const speed = getEventSpeed(event);
+                                                                    return speed !== null && speed > 0 ? (
+                                                                        <Chip
+                                                                            label={`${speed.toFixed(1)} km/h`}
+                                                                            size="small"
+                                                                            color="warning"
+                                                                            variant="outlined"
+                                                                        />
+                                                                    ) : null;
+                                                                })()}
                                                             </Box>
                                                         </Box>
                                                     }
                                                     secondary={
                                                         <Box sx={{ mt: 1 }}>
-                                                            {event.si !== undefined && event.si !== null && (
-                                                                <Typography variant="body2" color="text.secondary">
-                                                                    📊 Índice Estabilidad: {(Number(event.si) * 100).toFixed(1)}%
-                                                                </Typography>
-                                                            )}
+                                                            {(() => {
+                                                                // ✅ CORRECCIÓN: Obtener SI desde diferentes fuentes
+                                                                let si: number | null = null;
+                                                                if (event.si !== undefined && event.si !== null) {
+                                                                    si = Number(event.si);
+                                                                } else if (event.details) {
+                                                                    const details = event.details as any;
+                                                                    if (details.si !== undefined && details.si !== null) {
+                                                                        si = Number(details.si);
+                                                                    } else if (details.valores?.si !== undefined && details.valores?.si !== null) {
+                                                                        si = Number(details.valores.si);
+                                                                    }
+                                                                }
+                                                                
+                                                                // ✅ SI está en formato 0-1, multiplicar por 100 para mostrar como porcentaje
+                                                                if (si !== null && Number.isFinite(si)) {
+                                                                    const siPercent = si > 1 ? si : si * 100;
+                                                                    return (
+                                                                        <Typography variant="body2" color="text.secondary">
+                                                                            📊 Índice Estabilidad: {siPercent.toFixed(1)}%
+                                                                        </Typography>
+                                                                    );
+                                                                }
+                                                                return null;
+                                                            })()}
                                                             {event.rotativoState !== undefined && event.rotativoState !== null && (
                                                                 <Typography variant="body2" color="text.secondary">
                                                                     🚨 Rotativo: {
@@ -339,11 +421,14 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                                                                     }
                                                                 </Typography>
                                                             )}
-                                                            {event.speed !== undefined && event.speed !== null && Number(event.speed) > 0 && (
-                                                                <Typography variant="body2" color="text.secondary">
-                                                                    🚗 Velocidad: {Number(event.speed).toFixed(1)} km/h
-                                                                </Typography>
-                                                            )}
+                                                            {(() => {
+                                                                const speed = getEventSpeed(event);
+                                                                return speed !== null && speed > 0 ? (
+                                                                    <Typography variant="body2" color="text.secondary">
+                                                                        🚗 Velocidad: {speed.toFixed(1)} km/h
+                                                                    </Typography>
+                                                                ) : null;
+                                                            })()}
                                                         </Box>
                                                     }
                                                 />
@@ -362,6 +447,13 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                     Cerrar
                 </Button>
             </DialogActions>
+
+            {/* Modal de detalle individual del evento */}
+            <StabilityEventDetailModal
+                open={selectedEventDetail !== null}
+                onClose={() => setSelectedEventDetail(null)}
+                event={selectedEventDetail}
+            />
         </Dialog>
     );
 };

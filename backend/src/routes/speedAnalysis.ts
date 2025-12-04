@@ -754,6 +754,7 @@ router.get('/statistics', async (req, res) => {
 /**
  * GET /api/speed/critical-zones
  * Obtiene ranking de tramos con más excesos de velocidad
+ * ✅ CORRECCIÓN CRÍTICA: Usa los mismos episodios que /violations para consistencia
  * ✅ CHATGPT P0 CRÍTICO: Validar organizationId antes de procesar
  */
 router.get('/critical-zones',
@@ -777,160 +778,159 @@ router.get('/critical-zones',
             const startDate = req.query.startDate as string;
             const endDate = req.query.endDate as string;
 
-            logger.info('Obteniendo zonas críticas de velocidad', { organizationId, limit });
+            logger.info('Obteniendo zonas críticas de velocidad (usando episodios)', { organizationId, limit });
 
-            // Construir filtros para obtener datos GPS con velocidad
-            const whereClause: any = {
-                Session: {  // ✅ Mayúscula
-                    organizationId
-                }
+            // ✅ CORRECCIÓN CRÍTICA: Usar los mismos filtros y lógica que /violations
+            const from = startDate;
+            const to = endDate;
+            const dateFrom = from ? new Date(from) : undefined;
+            const dateToExclusive = to ? (() => { const d = new Date(to as string); d.setDate(d.getDate() + 1); return d; })() : undefined;
+
+            const filters: SpeedFilters = {
+                rotativoFilter: rotativoFilter as any || 'all',
+                violationFilter: violationFilter as any || 'all',
+                vehicleIds: vehicleIds,
+                startDate: from,
+                endDate: to
             };
 
-            // Filtro de vehículos
-            if (vehicleIds && vehicleIds.length > 0) {
-                whereClause.Session.vehicleId = { in: vehicleIds };  // ✅ Mayúscula
+            // ✅ CORRECCIÓN CRÍTICA: Obtener episodios usando la misma lógica que /violations
+            const sessionsWhere: any = { organizationId };
+            if (filters.vehicleIds && filters.vehicleIds.length > 0) {
+                sessionsWhere.vehicleId = { in: filters.vehicleIds };
             }
 
-            // Filtro de fechas
-            if (startDate || endDate) {
-                whereClause.timestamp = {};
-                if (startDate) whereClause.timestamp.gte = new Date(startDate);
-                if (endDate) whereClause.timestamp.lte = new Date(endDate);
-            }
-
-            // Obtener datos GPS con velocidad
-
-            const gpsDataRaw = await prisma.gpsMeasurement.findMany({
-                where: whereClause,
-                orderBy: { timestamp: 'asc' },
-                take: 10000 // Limitar para rendimiento
-            });
-
-            logger.info(`GPS data recuperados: ${gpsDataRaw.length} puntos`);
-
-            // Obtener información de sesiones y vehículos relacionados
-            const uniqueSessionIds = new Set(gpsDataRaw.map(gps => gps.sessionId));
-            const sessionIds = Array.from(uniqueSessionIds);
-            const sessions = await prisma.session.findMany({
-                where: { id: { in: sessionIds } },
-                include: { Vehicle: true }  // ✅ Mayúscula
-            });
-
-            const sessionMap = new Map(sessions.map(s => [s.id, s]));
-
-            // Enriquecer datos GPS con información de sesión y vehículo
-            const gpsData = gpsDataRaw.map((gps: any) => {
-                const session = sessionMap.get(gps.sessionId);
-                return {
-                    ...gps,
-                    Session: session ? {
-                        vehicleId: session.vehicleId,
-                        Vehicle: session.Vehicle
-                    } : null
-                };
-            });
-
-            // Filtrar por rotativo si se especifica
-            let filteredGpsData = gpsData;
-            if (rotativoFilter === 'on') {
-                filteredGpsData = gpsData.filter((gps: any) => gps.rotativoState && gps.rotativoState > 0);
-            } else if (rotativoFilter === 'off') {
-                filteredGpsData = gpsData.filter((gps: any) => !gps.rotativoState || gps.rotativoState === 0);
-            }
-
-            // Utilidades de saneo
-            const isValidSpeed = (s: number) => Number.isFinite(s) && s > 0 && s <= 160;
-            const toRad = (deg: number) => (deg * Math.PI) / 180;
-            const haversineKm = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
-                const R = 6371; // km
-                const dLat = toRad(lat2 - lat1);
-                const dLon = toRad(lon2 - lon1);
-                const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-                    Math.sin(dLon / 2) * Math.sin(dLon / 2);
-                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-                return R * c;
+            const gpsSessionWhere: any = {
+                timestamp: {},
+                Session: { organizationId }
             };
+            if (dateFrom) (gpsSessionWhere.timestamp as any).gte = dateFrom;
+            if (dateToExclusive) (gpsSessionWhere.timestamp as any).lt = dateToExclusive;
+            if (filters.vehicleIds && filters.vehicleIds.length > 0) {
+                (gpsSessionWhere.Session as any).vehicleId = { in: filters.vehicleIds };
+            }
 
-            // Convertir a eventos de velocidad con clasificación
-            const speedEvents = filteredGpsData
-                .filter((gps: any) => gps.latitude !== null && gps.longitude !== null)
-                .map((gps: any, idx: number, arr: any[]) => {
-                    const inPark = isInPark(gps.latitude, gps.longitude);
-                    // calcular velocidad por Haversine si no viene o es inválida
-                    let speedVal: number = Number(gps.speed) || 0;
-                    if (!isValidSpeed(speedVal) && idx > 0 && arr[idx - 1].sessionId === gps.sessionId) {
-                        const prev = arr[idx - 1];
-                        const dtSec = Math.max(0, Math.floor((new Date(gps.timestamp).getTime() - new Date(prev.timestamp).getTime()) / 1000));
-                        if (dtSec > 0 && dtSec <= 120) {
-                            const dKm = haversineKm(prev.latitude as number, prev.longitude as number, gps.latitude as number, gps.longitude as number);
-                            const calcKmh = dKm * (3600 / dtSec);
-                            if (Number.isFinite(calcKmh)) speedVal = calcKmh;
+            const gpsSessions = await prisma.gpsMeasurement.findMany({
+                where: gpsSessionWhere,
+                select: { sessionId: true },
+                distinct: ['sessionId']
+            });
+
+            const sessionIds = gpsSessions.map(r => r.sessionId);
+
+            if (sessionIds.length === 0) {
+                return res.json({
+                    success: true,
+                    data: {
+                        ranking: [],
+                        total: 0,
+                        filters: {
+                            rotativo: rotativoFilter,
+                            violationType: violationFilter,
+                            limit
                         }
                     }
-                    if (!isValidSpeed(speedVal)) speedVal = 0;
-                    const roadType = getRoadType(speedVal || 0, inPark);
-                    const speedLimit = getSpeedLimit(
-                        gps.session?.vehicleId || '',
-                        roadType,
-                        gps.rotativoState ? gps.rotativoState > 0 : false,
-                        inPark
-                    );
-                    const violationType = classifySpeedViolation(speedVal, speedLimit);
-                    const excess = Math.max(0, speedVal - speedLimit);
+                });
+            }
+
+            // ✅ CORRECCIÓN CRÍTICA: Usar speedAnalyzer para obtener episodios (igual que /violations)
+            const analisisVelocidad = await speedAnalyzer.analizarVelocidades(
+                sessionIds,
+                dateFrom,
+                dateToExclusive ? new Date(dateToExclusive.getTime() - 1) : undefined
+            );
+            const dateToIncl = dateToExclusive ? new Date(dateToExclusive.getTime() - 1) : undefined;
+            const excesosFiltrados = (analisisVelocidad.excesos || []).filter(ex => {
+                if (!dateFrom || !dateToIncl) return true;
+                const ts = ex.timestamp instanceof Date ? ex.timestamp : new Date(ex.timestamp);
+                return ts >= dateFrom && ts < (dateToExclusive as Date);
+            });
+
+            // ✅ CORRECCIÓN CRÍTICA: Agrupar en episodios (igual que /violations)
+            logger.info(`Agrupando ${excesosFiltrados.length} excesos en episodios para ranking...`);
+            const episodios = agruparPorEpisodios(excesosFiltrados);
+            logger.info(`Episodios generados para ranking: ${episodios.length}`);
+
+            // Obtener nombres de vehículos
+            const vehiculos = await prisma.vehicle.findMany({
+                where: { organizationId },
+                select: { id: true, name: true, identifier: true }
+            });
+            const vehiculosMap = new Map(vehiculos.map(v => [v.id, v.name || v.identifier]));
+
+            // Convertir episodios a violaciones (igual que /violations)
+            const minLatMadrid = 40.15;
+            const maxLatMadrid = 40.80;
+            const minLonMadrid = -4.10;
+            const maxLonMadrid = -3.30;
+
+            const isWithinMadridBounds = (lat: number, lon: number) =>
+                Number.isFinite(lat) &&
+                Number.isFinite(lon) &&
+                lat >= minLatMadrid &&
+                lat <= maxLatMadrid &&
+                lon >= minLonMadrid &&
+                lon <= maxLonMadrid;
+
+            const speedViolations: SpeedViolation[] = episodios
+                .filter(episodio => {
+                    return isWithinMadridBounds(episodio.lat, episodio.lon);
+                })
+                .map(episodio => {
+                    const inPark = isInPark(episodio.lat, episodio.lon);
+                    const roadType = isRoadTypeCode(episodio.tipoVia) ? episodio.tipoVia : 'RESTO_VIAS_FUERA_POBLADO';
 
                     return {
-                        lat: gps.latitude,
-                        lng: gps.longitude,
-                        speed: speedVal,
-                        speedLimit,
-                        violationType,
-                        excess,
-                        rotativo: gps.rotativoState ? gps.rotativoState > 0 : false,
-                        vehicleId: gps.session?.vehicleId || '',
-                        vehicleName: gps.session?.Vehicle?.name || '',
-                        timestamp: gps.timestamp,
-                        inPark
-                    };
+                        id: episodio.id,
+                        sessionId: episodio.sessionId,
+                        vehicleId: episodio.vehicleId,
+                        vehicleName: vehiculosMap.get(episodio.vehicleId) || episodio.vehicleId,
+                        timestamp: episodio.startTime.toISOString(),
+                        lat: episodio.lat,
+                        lng: episodio.lon,
+                        speed: episodio.maxSpeed,
+                        speedLimit: episodio.speedLimit,
+                        violationType: episodio.violationType,
+                        rotativoOn: episodio.rotativoOn,
+                        inPark,
+                        roadType,
+                        excess: episodio.maxExcess,
+                        durationSeconds: episodio.durationSeconds,
+                        distanceKm: episodio.distanceKm,
+                        totalViolations: episodio.totalViolations,
+                        avgExcess: episodio.avgExcess,
+                        avgSpeed: episodio.avgSpeed
+                    } as any;
                 });
 
-            logger.info(`Eventos de velocidad procesados: ${speedEvents.length}`);
+            // ✅ CORRECCIÓN CRÍTICA: Aplicar filtros (igual que /violations)
+            const filteredViolations = applyViolationFilters(speedViolations, filters);
 
-            // Agrupar eventos por proximidad (clustering)
+            logger.info(`Violaciones filtradas para ranking: ${filteredViolations.length} de ${speedViolations.length} episodios`);
+
+            // ✅ CORRECCIÓN CRÍTICA: Agrupar violaciones por proximidad geográfica (clustering de episodios)
             const clusterRadius = 0.01; // ~1km en grados
             const clusters: Array<{
                 lat: number;
                 lng: number;
                 location: string;
-                events: typeof speedEvents;
+                violations: typeof filteredViolations;
             }> = [];
 
-            // Filtrar eventos con coordenadas válidas antes del clustering
-            const validSpeedEvents = speedEvents.filter((event: any) =>
-                event.lat !== undefined &&
-                event.lat !== null &&
-                event.lng !== undefined &&
-                event.lng !== null &&
-                !isNaN(event.lat) &&
-                !isNaN(event.lng)
-            );
-
-            logger.info(`Eventos con coordenadas válidas: ${validSpeedEvents.length} de ${speedEvents.length}`);
-
-            validSpeedEvents.forEach((event: any) => {
+            filteredViolations.forEach((violation: SpeedViolation) => {
                 let addedToCluster = false;
 
                 for (const cluster of clusters) {
                     const distance = Math.sqrt(
-                        Math.pow(event.lat - cluster.lat, 2) +
-                        Math.pow(event.lng - cluster.lng, 2)
+                        Math.pow(violation.lat - cluster.lat, 2) +
+                        Math.pow(violation.lng - cluster.lng, 2)
                     );
 
                     if (distance < clusterRadius) {
-                        cluster.events.push(event);
+                        cluster.violations.push(violation);
                         // Actualizar centro del cluster (promedio)
-                        cluster.lat = cluster.events.reduce((sum: any, e: any) => sum + e.lat, 0) / cluster.events.length;
-                        cluster.lng = cluster.events.reduce((sum: any, e: any) => sum + e.lng, 0) / cluster.events.length;
+                        cluster.lat = cluster.violations.reduce((sum: any, v: any) => sum + v.lat, 0) / cluster.violations.length;
+                        cluster.lng = cluster.violations.reduce((sum: any, v: any) => sum + v.lng, 0) / cluster.violations.length;
                         addedToCluster = true;
                         break;
                     }
@@ -938,27 +938,28 @@ router.get('/critical-zones',
 
                 if (!addedToCluster) {
                     clusters.push({
-                        lat: event.lat,
-                        lng: event.lng,
-                        location: `${event.lat.toFixed(4)}, ${event.lng.toFixed(4)}`,
-                        events: [event]
+                        lat: violation.lat,
+                        lng: violation.lng,
+                        location: `${violation.lat.toFixed(4)}, ${violation.lng.toFixed(4)}`,
+                        violations: [violation]
                     });
                 }
             });
 
-            logger.info(`Clusters creados: ${clusters.length}`);
+            logger.info(`Clusters de episodios creados: ${clusters.length}`);
 
             // Procesar clusters para obtener estadísticas
             const zonesWithStats = clusters.map(cluster => {
-                const graveCount = cluster.events.filter((e: any) => e.violationType === 'grave').length;
-                const leveCount = cluster.events.filter((e: any) => e.violationType === 'leve').length;
-                const correctoCount = cluster.events.filter((e: any) => e.violationType === 'correcto').length;
-                const totalViolations = graveCount + leveCount;
+                const graveCount = cluster.violations.filter((v: any) => v.violationType === 'grave').length;
+                const moderadaCount = cluster.violations.filter((v: any) => v.violationType === 'moderada').length;
+                const leveCount = cluster.violations.filter((v: any) => v.violationType === 'leve').length;
+                const totalViolations = graveCount + moderadaCount + leveCount;
 
+                // ✅ CORRECCIÓN: Calcular exceso promedio desde episodios (no desde puntos individuales)
                 const avgExcess = totalViolations > 0
-                    ? cluster.events
-                        .filter((e: any) => e.violationType !== 'correcto')
-                        .reduce((sum: any, e: any) => sum + e.excess, 0) / totalViolations
+                    ? cluster.violations
+                        .filter((v: any) => v.violationType !== 'correcto')
+                        .reduce((sum: any, v: any) => sum + (v.avgExcess || v.excess || 0), 0) / totalViolations
                     : 0;
 
                 return {
@@ -967,10 +968,10 @@ router.get('/critical-zones',
                     location: cluster.location,
                     totalViolations,
                     grave: graveCount,
+                    moderada: moderadaCount,
                     leve: leveCount,
-                    correcto: correctoCount,
                     avgExcess: Math.round(avgExcess * 10) / 10,
-                    totalEvents: cluster.events.length
+                    totalEvents: cluster.violations.length
                 };
             });
 
@@ -979,10 +980,12 @@ router.get('/critical-zones',
 
             if (violationFilter === 'grave') {
                 filteredZones = filteredZones.filter(zone => zone.grave > 0);
+            } else if (violationFilter === 'moderada') {
+                filteredZones = filteredZones.filter(zone => zone.moderada > 0);
             } else if (violationFilter === 'leve') {
                 filteredZones = filteredZones.filter(zone => zone.leve > 0);
             } else if (violationFilter === 'correcto') {
-                filteredZones = zonesWithStats.filter(zone => zone.correcto > 0);
+                filteredZones = zonesWithStats.filter(zone => zone.totalEvents > 0 && zone.totalViolations === 0);
             }
 
             // Ordenar por total de violaciones y asignar ranking
@@ -993,7 +996,7 @@ router.get('/critical-zones',
                 ...zone
             }));
 
-            logger.info(`Zonas críticas procesadas: ${ranking.length} zonas`);
+            logger.info(`Zonas críticas procesadas: ${ranking.length} zonas de ${filteredZones.length} totales`);
 
             res.json({
                 success: true,
