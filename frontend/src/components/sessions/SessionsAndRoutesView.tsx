@@ -2235,13 +2235,13 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
                 {/* Panel de Ranking */}
                 <div className="lg:col-span-1">
-                    <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#ffffff' }}>
-                        <h3 className="text-base font-semibold text-white mb-3" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px', marginBottom: '12px' }}>
+                    <div className="rounded-lg shadow-md border border-slate-200 p-6" style={{ backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', height: '100%' }}>
+                        <h3 className="text-base font-semibold text-white mb-4 border-b border-slate-200 pb-4" style={{ backgroundColor: '#1e3a8a', padding: '16px 24px', borderRadius: '8px 8px 0 0', marginBottom: '16px', flexShrink: 0 }}>
                             🏆 Ranking de Días completos
                         </h3>
 
                         {/* Selector de métrica */}
-                        <div className="mb-4" style={{ backgroundColor: '#ffffff' }}>
+                        <div className="mb-4" style={{ backgroundColor: '#ffffff', flexShrink: 0 }}>
                             <p className="text-xs text-slate-600 mb-2">Ordenar por:</p>
                             <div className="flex gap-2 flex-wrap">
                                 {[
@@ -2266,11 +2266,11 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
                         {/* Lista de ranking */}
                         {isRankingLoading ? (
-                            <div className="flex justify-center p-3" style={{ backgroundColor: '#ffffff' }}>
+                            <div className="flex justify-center p-3" style={{ backgroundColor: '#ffffff', flex: '1 1 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                 <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500"></div>
                             </div>
                         ) : (
-                            <div className="space-y-3 max-h-[600px] overflow-y-auto" style={{ backgroundColor: '#ffffff' }}>
+                            <div className="space-y-3 h-[500px] overflow-y-auto pr-2" style={{ backgroundColor: '#ffffff', flex: '1 1 auto' }}>
                                 {displayedRanking.length === 0 ? (
                                     <div className="text-center py-8 text-slate-500" style={{ backgroundColor: '#ffffff' }}>
                                         <p>No hay sesiones en el ranking</p>
@@ -2352,7 +2352,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                             sx={{
                                                 border: `1px solid ${theme.palette.divider}`,
                                                 borderRadius: 2,
-                                                p: 1.5,
+                                                p: 2,
                                                 cursor: 'pointer',
                                                 transition: 'all 0.2s',
                                                 backgroundColor: isSelected
@@ -2364,7 +2364,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                                 }
                                             }}
                                         >
-                                            <Box sx={{ display: 'flex', alignItems: 'start', gap: 1.5 }}>
+                                            <Box sx={{ display: 'flex', alignItems: 'start', gap: 3 }}>
                                                 {/* Ranking número */}
                                                 <Typography
                                                     sx={{
@@ -2376,8 +2376,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                                                 ? theme.palette.text.disabled :
                                                                 session.rank === 3
                                                                     ? theme.palette.warning.dark :
-                                                                    theme.palette.text.secondary,
-                                                        minWidth: '30px'
+                                                                    theme.palette.text.secondary
                                                     }}
                                                 >
                                                     {session.rank}
@@ -2385,40 +2384,42 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
                                                 {/* Info de la sesión */}
                                                 <Box sx={{ flex: 1 }}>
-                                                    <Typography variant="subtitle2" sx={{ fontWeight: 'bold', fontSize: '0.875rem' }}>
+                                                    <Typography variant="subtitle2" sx={{ fontWeight: 'bold', fontSize: '0.875rem', mb: 0.5, color: 'text.primary' }}>
                                                         {session.vehicleName}
                                                     </Typography>
 
-                                                    <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+                                                    <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 1, fontSize: '0.75rem' }}>
                                                         {session.startTime ? new Date(session.startTime).toLocaleDateString('es-ES') : '--'}
                                                     </Typography>
 
                                                     {/* Métricas */}
-                                                    <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'text.secondary' }}>
-                                                        <span>{isDaily ? 'Eventos totales del día:' : 'Total eventos:'}</span>
-                                                        <span style={{ fontWeight: 'bold', color: theme.palette.text.primary }}>{session.totalEvents ?? 0}</span>
+                                                    <Box sx={{ fontSize: '0.875rem', color: 'text.secondary', mb: 1 }}>
+                                                        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                                                            <span>{isDaily ? 'Total eventos:' : 'Total eventos:'}</span>
+                                                            <span style={{ fontWeight: 'bold', color: theme.palette.text.primary }}>{session.totalEvents ?? 0}</span>
+                                                        </Box>
+
+                                                        {rankingMetric === 'distance' && (
+                                                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                                                                <span>Distancia:</span>
+                                                                <span style={{ fontWeight: 'bold', color: '#1E293B' }}>{distanceValue} km</span>
+                                                            </Box>
+                                                        )}
+
+                                                        {rankingMetric === 'duration' && session.duration && (
+                                                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                                                                <span>Duración:</span>
+                                                                <span style={{ fontWeight: 'bold', color: '#1E293B' }}>{session.duration}</span>
+                                                            </Box>
+                                                        )}
+
+                                                        {rankingMetric === 'speed' && (
+                                                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                                                                <span>Exceso promedio:</span>
+                                                                <span style={{ fontWeight: 'bold', color: '#f97316' }}>{avgSpeedValue} km/h</span>
+                                                            </Box>
+                                                        )}
                                                     </Box>
-
-                                                    {rankingMetric === 'distance' && (
-                                                        <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'text.secondary' }}>
-                                                            <span>Distancia:</span>
-                                                            <span style={{ fontWeight: 'bold', color: '#1E293B' }}>{distanceValue} km</span>
-                                                        </Box>
-                                                    )}
-
-                                                    {rankingMetric === 'duration' && session.duration && (
-                                                        <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'text.secondary' }}>
-                                                            <span>Duración:</span>
-                                                            <span style={{ fontWeight: 'bold', color: '#1E293B' }}>{session.duration}</span>
-                                                        </Box>
-                                                    )}
-
-                                                    {rankingMetric === 'speed' && (
-                                                        <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'text.secondary' }}>
-                                                            <span>Vel. promedio:</span>
-                                                            <span style={{ fontWeight: 'bold', color: '#1E293B' }}>{avgSpeedValue} km/h</span>
-                                                        </Box>
-                                                    )}
 
                                                     {/* Eventos por severidad */}
                                                     <Box sx={{ display: 'flex', gap: 0.5, mt: 1 }}>
@@ -2440,9 +2441,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                                     </Box>
 
                                                     {isDaily && (
-                                                        <Box sx={{ mt: 1, fontSize: '0.7rem', color: theme.palette.text.secondary }}>
-                                                            <span>{session.sessionsCount} sesiones en el día</span>
-                                                        </Box>
+                                                        <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', mt: 0.5 }}>
+                                                            {session.sessionsCount} sesiones en el día
+                                                        </Typography>
                                                     )}
                                                 </Box>
                                             </Box>

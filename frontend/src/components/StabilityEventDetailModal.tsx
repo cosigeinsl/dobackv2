@@ -1,25 +1,4 @@
-import {
-    Close as CloseIcon,
-    LocationOn as LocationIcon,
-    Schedule as ScheduleIcon,
-    Warning as WarningIcon,
-    Speed as SpeedIcon,
-    DirectionsCar as CarIcon
-} from '@mui/icons-material';
-import {
-    Box,
-    Button,
-    Chip,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    Divider,
-    Grid,
-    IconButton,
-    Typography
-} from '@mui/material';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useGeocoding } from '../hooks/useGeocoding';
 import { logger } from '../utils/logger';
 
@@ -62,13 +41,18 @@ const StabilityEventDetailModal: React.FC<StabilityEventDetailModalProps> = ({
     onClose,
     event
 }) => {
+    const coords = useMemo(() => ({
+        lat: event?.lat || 0,
+        lng: event?.lng || 0
+    }), [event?.lat, event?.lng]);
+
     const { address, loading: geocodingLoading } = useGeocoding(
-        event?.lat || 0,
-        event?.lng || 0,
+        coords.lat,
+        coords.lng,
         { fallbackToCoords: true }
     );
 
-    if (!event) return null;
+    if (!event || !open) return null;
 
     // ✅ Obtener velocidad desde diferentes fuentes
     const getEventSpeed = (): number | null => {
@@ -85,8 +69,9 @@ const StabilityEventDetailModal: React.FC<StabilityEventDetailModalProps> = ({
                 speed = Number(details.can.vehicleSpeed);
             }
         }
+        // ✅ Si la velocidad es < 100, puede estar en m/s, convertir a km/h
         if (speed !== null && speed < 100) {
-            speed = speed * 3.6; // Convertir m/s a km/h
+            speed = speed * 3.6;
         }
         if (speed !== null && (!Number.isFinite(speed) || speed < 0 || speed > 200)) {
             return null;
@@ -140,31 +125,15 @@ const StabilityEventDetailModal: React.FC<StabilityEventDetailModalProps> = ({
         switch (severity?.toLowerCase()) {
             case 'grave':
             case 'critical':
-                return '#d32f2f';
+                return '#EF4444'; // Rojo
             case 'moderada':
             case 'high':
-                return '#f57c00';
+                return '#F97316'; // Naranja
             case 'leve':
             case 'low':
-                return '#fbc02d';
+                return '#F59E0B'; // Amarillo
             default:
-                return '#757575';
-        }
-    };
-
-    const getSeverityIcon = (severity: string): string => {
-        switch (severity?.toLowerCase()) {
-            case 'grave':
-            case 'critical':
-                return '🔴';
-            case 'moderada':
-            case 'high':
-                return '🟠';
-            case 'leve':
-            case 'low':
-                return '🟡';
-            default:
-                return '⚪';
+                return '#9CA3AF'; // Gris
         }
     };
 
@@ -197,328 +166,353 @@ const StabilityEventDetailModal: React.FC<StabilityEventDetailModalProps> = ({
     };
 
     const severityColor = getSeverityColor(event.severity);
-    const severityIcon = getSeverityIcon(event.severity);
     const siPercent = si !== null ? (si > 1 ? si : si * 100) : null;
+    const displayLocation = useMemo(() => {
+        return geocodingLoading ? 'Cargando dirección...' : (address || `${event.lat?.toFixed(4)}, ${event.lng?.toFixed(4)}`);
+    }, [geocodingLoading, address, event.lat, event.lng]);
 
     return (
-        <Dialog
-            open={open}
-            onClose={onClose}
-            maxWidth="md"
-            fullWidth
-            PaperProps={{
-                sx: {
-                    borderRadius: 2,
-                    maxHeight: '90vh'
-                }
-            }}
-        >
-            <DialogTitle sx={{
+        <div
+            style={{
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                backgroundColor: 'rgba(0,0,0,0.5)',
                 display: 'flex',
-                justifyContent: 'space-between',
                 alignItems: 'center',
-                pb: 1,
-                background: `linear-gradient(135deg, ${severityColor}, ${severityColor}dd)`,
-                color: 'white'
-            }}>
-                <Box>
-                    <Typography variant="h6" component="div" sx={{ color: 'white' }}>
-                        {severityIcon} Detalle del Evento de Estabilidad
-                    </Typography>
-                    <Typography variant="body2" sx={{ mt: 0.5, color: 'rgba(255,255,255,0.9)' }}>
-                        {geocodingLoading ? 'Cargando dirección...' : (address || `${event.lat?.toFixed(4)}, ${event.lng?.toFixed(4)}`)}
-                    </Typography>
-                </Box>
-                <IconButton onClick={onClose} size="small" sx={{ color: 'white' }}>
-                    <CloseIcon />
-                </IconButton>
-            </DialogTitle>
+                justifyContent: 'center',
+                zIndex: 10000,
+                padding: '20px'
+            }}
+            onClick={onClose}
+        >
+            <div
+                style={{
+                    fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
+                    maxWidth: '500px',
+                    width: '100%',
+                    maxHeight: '90vh',
+                    background: 'white',
+                    borderRadius: '12px',
+                    overflow: 'hidden',
+                    boxShadow: '0 8px 32px rgba(0,0,0,0.15)',
+                    overflowY: 'auto'
+                }}
+                onClick={(e) => e.stopPropagation()}
+            >
+                {/* Header - igual que velocidad */}
+                <div style={{
+                    background: `linear-gradient(135deg, ${severityColor}, ${severityColor}dd)`,
+                    color: 'white',
+                    padding: '16px 20px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    fontSize: '18px',
+                    textShadow: '0 2px 4px rgba(0,0,0,0.3)',
+                    position: 'relative'
+                }}>
+                    🚨 Evento de Estabilidad
+                    <button
+                        onClick={onClose}
+                        style={{
+                            position: 'absolute',
+                            top: '8px',
+                            right: '8px',
+                            background: 'rgba(255,255,255,0.2)',
+                            border: 'none',
+                            borderRadius: '50%',
+                            width: '32px',
+                            height: '32px',
+                            color: 'white',
+                            cursor: 'pointer',
+                            fontSize: '20px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center'
+                        }}
+                    >
+                        ×
+                    </button>
+                </div>
 
-            <Divider />
+                {/* Severidad */}
+                <div style={{
+                    padding: '12px 20px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    fontSize: '14px',
+                    color: severityColor,
+                    background: event.severity === 'grave' ? '#ffebee' :
+                        event.severity === 'moderada' ? '#fff3e0' : '#fef3c7',
+                    borderBottom: '1px solid #eee'
+                }}>
+                    Clasificación: {event.severity?.toUpperCase() || 'DESCONOCIDA'}
+                </div>
 
-            <DialogContent sx={{ pt: 2 }}>
-                {/* Información básica */}
-                <Box sx={{ mb: 3 }}>
-                    <Typography variant="h6" gutterBottom>
-                        📋 Información General
-                    </Typography>
-                    <Grid container spacing={2}>
-                        <Grid item xs={6}>
-                            <Typography variant="body2" color="text.secondary">
-                                Tipo de Evento
-                            </Typography>
-                            <Typography variant="body1" fontWeight="bold">
-                                {getEventTypeText(event.type)}
-                            </Typography>
-                        </Grid>
-                        <Grid item xs={6}>
-                            <Typography variant="body2" color="text.secondary">
-                                Severidad
-                            </Typography>
-                            <Chip
-                                label={event.severity?.toUpperCase() || 'DESCONOCIDA'}
-                                size="small"
-                                sx={{
-                                    bgcolor: severityColor,
-                                    color: 'white',
-                                    fontWeight: 'bold'
-                                }}
-                            />
-                        </Grid>
-                        <Grid item xs={6}>
-                            <Typography variant="body2" color="text.secondary">
-                                Fecha/Hora
-                            </Typography>
-                            <Typography variant="body1">
-                                {formatTimestamp(event.timestamp)}
-                            </Typography>
-                        </Grid>
-                        <Grid item xs={6}>
-                            <Typography variant="body2" color="text.secondary">
-                                Vehículo
-                            </Typography>
-                            <Typography variant="body1" fontWeight="bold">
-                                {event.vehicleName || event.vehicleId || 'Desconocido'}
-                            </Typography>
-                        </Grid>
-                    </Grid>
-                </Box>
+                {/* Ubicación */}
+                <div style={{
+                    padding: '12px 20px',
+                    textAlign: 'center',
+                    color: '#374151',
+                    fontSize: '14px',
+                    fontWeight: '500',
+                    borderBottom: '1px solid #eee',
+                    background: '#f8fafc'
+                }}>
+                    📍 {displayLocation}
+                </div>
 
-                <Divider sx={{ my: 2 }} />
+                {/* Hora */}
+                <div style={{
+                    padding: '8px 20px',
+                    textAlign: 'center',
+                    color: '#666',
+                    fontSize: '13px',
+                    borderBottom: '1px solid #eee'
+                }}>
+                    🕐 {formatTimestamp(event.timestamp)}
+                </div>
 
-                {/* Velocidad y violación */}
-                {speed !== null && speed > 0 && (
-                    <Box sx={{ mb: 3 }}>
-                        <Typography variant="h6" gutterBottom>
-                            🚗 Información de Velocidad
-                        </Typography>
-                        <Grid container spacing={2}>
-                            <Grid item xs={4}>
-                                <Box sx={{
-                                    p: 2,
-                                    borderRadius: 2,
-                                    bgcolor: '#ffebee',
-                                    border: '2px solid #f44336',
-                                    textAlign: 'center'
-                                }}>
-                                    <Typography variant="caption" color="text.secondary">
-                                        VELOCIDAD
-                                    </Typography>
-                                    <Typography variant="h6" fontWeight="bold" color="error">
-                                        {speed.toFixed(1)} km/h
-                                    </Typography>
-                                </Box>
-                            </Grid>
-                            {event.speedLimit && event.speedLimit > 0 && (
-                                <>
-                                    <Grid item xs={4}>
-                                        <Box sx={{
-                                            p: 2,
-                                            borderRadius: 2,
-                                            bgcolor: '#f5f5f5',
-                                            border: '2px solid #e0e0e0',
-                                            textAlign: 'center'
-                                        }}>
-                                            <Typography variant="caption" color="text.secondary">
-                                                LÍMITE
-                                            </Typography>
-                                            <Typography variant="h6" fontWeight="bold">
-                                                {event.speedLimit} km/h
-                                            </Typography>
-                                        </Box>
-                                    </Grid>
-                                    {event.speedExcess && event.speedExcess > 0 && (
-                                        <Grid item xs={4}>
-                                            <Box sx={{
-                                                p: 2,
-                                                borderRadius: 2,
-                                                bgcolor: '#fff3e0',
-                                                border: '2px solid #ff9800',
-                                                textAlign: 'center'
-                                            }}>
-                                                <Typography variant="caption" color="text.secondary">
-                                                    EXCESO
-                                                </Typography>
-                                                <Typography variant="h6" fontWeight="bold" color="warning.main">
-                                                    +{event.speedExcess.toFixed(1)} km/h
-                                                </Typography>
-                                                {event.speedViolationType && (
-                                                    <Chip
-                                                        label={event.speedViolationType.toUpperCase()}
-                                                        size="small"
-                                                        sx={{ mt: 0.5 }}
-                                                        color={event.speedViolationType === 'grave' ? 'error' : event.speedViolationType === 'moderada' ? 'warning' : 'default'}
-                                                    />
-                                                )}
-                                            </Box>
-                                        </Grid>
-                                    )}
-                                </>
-                            )}
-                        </Grid>
-                    </Box>
-                )}
-
-                {/* Índice de Estabilidad */}
-                {siPercent !== null && (
-                    <Box sx={{ mb: 3 }}>
-                        <Typography variant="h6" gutterBottom>
-                            📊 Índice de Estabilidad (SI)
-                        </Typography>
-                        <Box sx={{
-                            p: 3,
-                            borderRadius: 2,
-                            bgcolor: siPercent < 30 ? '#ffebee' : siPercent < 50 ? '#fff3e0' : '#e8f5e9',
-                            border: `2px solid ${siPercent < 30 ? '#f44336' : siPercent < 50 ? '#ff9800' : '#4caf50'}`,
-                            textAlign: 'center'
+                {/* Datos técnicos en grid - igual que velocidad */}
+                <div style={{
+                    padding: '16px 20px',
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: '12px'
+                }}>
+                    {/* Velocidad */}
+                    {speed !== null && speed > 0 && (
+                        <div style={{
+                            padding: '8px 12px',
+                            borderRadius: '8px',
+                            textAlign: 'center',
+                            background: '#ffebee',
+                            border: '2px solid #f44336'
                         }}>
-                            <Typography variant="h4" fontWeight="bold" color={siPercent < 30 ? 'error.main' : siPercent < 50 ? 'warning.main' : 'success.main'}>
+                            <div style={{ fontSize: '11px', color: '#666', marginBottom: '4px' }}>VELOCIDAD</div>
+                            <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#d32f2f' }}>
+                                {speed.toFixed(1)} km/h
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Límite */}
+                    {event.speedLimit && event.speedLimit > 0 && (
+                        <div style={{
+                            padding: '8px 12px',
+                            borderRadius: '8px',
+                            textAlign: 'center',
+                            background: '#f5f5f5',
+                            border: '2px solid #e0e0e0'
+                        }}>
+                            <div style={{ fontSize: '11px', color: '#666', marginBottom: '4px' }}>LÍMITE DGT</div>
+                            <div style={{ fontSize: '16px', fontWeight: 'bold', color: '#666' }}>
+                                {event.speedLimit} km/h
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Exceso */}
+                    {event.speedExcess && event.speedExcess > 0 && (
+                        <div style={{
+                            padding: '8px 12px',
+                            borderRadius: '8px',
+                            textAlign: 'center',
+                            background: '#fff3e0',
+                            border: '2px solid #ff9800',
+                            gridColumn: 'span 2'
+                        }}>
+                            <div style={{ fontSize: '11px', color: '#666', marginBottom: '4px' }}>EXCESO</div>
+                            <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#f57c00' }}>
+                                +{event.speedExcess.toFixed(1)} km/h
+                            </div>
+                            {event.speedViolationType && (
+                                <div style={{ fontSize: '10px', color: '#888', marginTop: '4px' }}>
+                                    Tipo: {event.speedViolationType.toUpperCase()}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Índice de Estabilidad (SI) */}
+                    {siPercent !== null && (
+                        <div style={{
+                            padding: '8px 12px',
+                            borderRadius: '8px',
+                            textAlign: 'center',
+                            background: siPercent < 30 ? '#ffebee' : siPercent < 50 ? '#fff3e0' : '#e8f5e9',
+                            border: `2px solid ${siPercent < 30 ? '#f44336' : siPercent < 50 ? '#ff9800' : '#4caf50'}`,
+                            gridColumn: speed !== null && speed > 0 && event.speedLimit && event.speedLimit > 0 && event.speedExcess && event.speedExcess > 0 ? 'span 2' : 'span 2'
+                        }}>
+                            <div style={{ fontSize: '11px', color: '#666', marginBottom: '4px' }}>ÍNDICE ESTABILIDAD (SI)</div>
+                            <div style={{ fontSize: '20px', fontWeight: 'bold', color: siPercent < 30 ? '#d32f2f' : siPercent < 50 ? '#f57c00' : '#388e3c' }}>
                                 {siPercent.toFixed(1)}%
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                            </div>
+                            <div style={{ fontSize: '10px', color: '#888', marginTop: '4px' }}>
                                 {siPercent < 30 ? '🔴 Riesgo Crítico' : siPercent < 50 ? '🟠 Riesgo Moderado' : '🟢 Estabilidad Aceptable'}
-                            </Typography>
-                        </Box>
-                    </Box>
-                )}
+                            </div>
+                        </div>
+                    )}
+                </div>
 
                 {/* Datos de estabilidad */}
-                <Box sx={{ mb: 3 }}>
-                    <Typography variant="h6" gutterBottom>
-                        📐 Datos de Estabilidad
-                    </Typography>
-                    <Grid container spacing={2}>
-                        {roll !== null && (
-                            <Grid item xs={6} md={3}>
-                                <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: 'grey.100', textAlign: 'center' }}>
-                                    <Typography variant="caption" color="text.secondary">Roll</Typography>
-                                    <Typography variant="body1" fontWeight="bold">{roll.toFixed(2)}°</Typography>
-                                </Box>
-                            </Grid>
-                        )}
-                        {ay !== null && (
-                            <Grid item xs={6} md={3}>
-                                <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: 'grey.100', textAlign: 'center' }}>
-                                    <Typography variant="caption" color="text.secondary">Acel. Lateral (Ay)</Typography>
-                                    <Typography variant="body1" fontWeight="bold">{ay.toFixed(2)} m/s²</Typography>
-                                </Box>
-                            </Grid>
-                        )}
-                        {gx !== null && (
-                            <Grid item xs={6} md={3}>
-                                <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: 'grey.100', textAlign: 'center' }}>
-                                    <Typography variant="caption" color="text.secondary">Giro X (Gx)</Typography>
-                                    <Typography variant="body1" fontWeight="bold">{gx.toFixed(2)}</Typography>
-                                </Box>
-                            </Grid>
-                        )}
-                        {gy !== null && (
-                            <Grid item xs={6} md={3}>
-                                <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: 'grey.100', textAlign: 'center' }}>
-                                    <Typography variant="caption" color="text.secondary">Giro Y (Gy)</Typography>
-                                    <Typography variant="body1" fontWeight="bold">{gy.toFixed(2)}</Typography>
-                                </Box>
-                            </Grid>
-                        )}
-                        {gz !== null && (
-                            <Grid item xs={6} md={3}>
-                                <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: 'grey.100', textAlign: 'center' }}>
-                                    <Typography variant="caption" color="text.secondary">Giro Z (Gz)</Typography>
-                                    <Typography variant="body1" fontWeight="bold">{gz.toFixed(2)}</Typography>
-                                </Box>
-                            </Grid>
-                        )}
-                        {ax !== null && (
-                            <Grid item xs={6} md={3}>
-                                <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: 'grey.100', textAlign: 'center' }}>
-                                    <Typography variant="caption" color="text.secondary">Acel. X (Ax)</Typography>
-                                    <Typography variant="body1" fontWeight="bold">{ax.toFixed(2)} m/s²</Typography>
-                                </Box>
-                            </Grid>
-                        )}
-                        {az !== null && (
-                            <Grid item xs={6} md={3}>
-                                <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: 'grey.100', textAlign: 'center' }}>
-                                    <Typography variant="caption" color="text.secondary">Acel. Z (Az)</Typography>
-                                    <Typography variant="body1" fontWeight="bold">{az.toFixed(2)} m/s²</Typography>
-                                </Box>
-                            </Grid>
-                        )}
-                    </Grid>
-                </Box>
+                {(roll !== null || ay !== null || gx !== null || gy !== null || gz !== null || ax !== null || az !== null) && (
+                    <div style={{
+                        padding: '16px 20px',
+                        borderTop: '1px solid #eee',
+                        borderBottom: '1px solid #eee',
+                        background: '#f8fafc'
+                    }}>
+                        <div style={{
+                            fontSize: '12px',
+                            fontWeight: 'bold',
+                            color: '#475569',
+                            marginBottom: '12px',
+                            textAlign: 'center'
+                        }}>
+                            📐 DATOS DE ESTABILIDAD
+                        </div>
+                        <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))',
+                            gap: '8px'
+                        }}>
+                            {roll !== null && (
+                                <div style={{
+                                    padding: '8px',
+                                    borderRadius: '6px',
+                                    background: 'white',
+                                    textAlign: 'center',
+                                    border: '1px solid #e0e0e0'
+                                }}>
+                                    <div style={{ fontSize: '10px', color: '#666', marginBottom: '4px' }}>Roll</div>
+                                    <div style={{ fontSize: '14px', fontWeight: 'bold' }}>{roll.toFixed(2)}°</div>
+                                </div>
+                            )}
+                            {ay !== null && (
+                                <div style={{
+                                    padding: '8px',
+                                    borderRadius: '6px',
+                                    background: 'white',
+                                    textAlign: 'center',
+                                    border: '1px solid #e0e0e0'
+                                }}>
+                                    <div style={{ fontSize: '10px', color: '#666', marginBottom: '4px' }}>Ay</div>
+                                    <div style={{ fontSize: '14px', fontWeight: 'bold' }}>{ay.toFixed(2)} m/s²</div>
+                                </div>
+                            )}
+                            {gx !== null && (
+                                <div style={{
+                                    padding: '8px',
+                                    borderRadius: '6px',
+                                    background: 'white',
+                                    textAlign: 'center',
+                                    border: '1px solid #e0e0e0'
+                                }}>
+                                    <div style={{ fontSize: '10px', color: '#666', marginBottom: '4px' }}>Gx</div>
+                                    <div style={{ fontSize: '14px', fontWeight: 'bold' }}>{gx.toFixed(2)}</div>
+                                </div>
+                            )}
+                            {gy !== null && (
+                                <div style={{
+                                    padding: '8px',
+                                    borderRadius: '6px',
+                                    background: 'white',
+                                    textAlign: 'center',
+                                    border: '1px solid #e0e0e0'
+                                }}>
+                                    <div style={{ fontSize: '10px', color: '#666', marginBottom: '4px' }}>Gy</div>
+                                    <div style={{ fontSize: '14px', fontWeight: 'bold' }}>{gy.toFixed(2)}</div>
+                                </div>
+                            )}
+                            {gz !== null && (
+                                <div style={{
+                                    padding: '8px',
+                                    borderRadius: '6px',
+                                    background: 'white',
+                                    textAlign: 'center',
+                                    border: '1px solid #e0e0e0'
+                                }}>
+                                    <div style={{ fontSize: '10px', color: '#666', marginBottom: '4px' }}>Gz</div>
+                                    <div style={{ fontSize: '14px', fontWeight: 'bold' }}>{gz.toFixed(2)}</div>
+                                </div>
+                            )}
+                            {ax !== null && (
+                                <div style={{
+                                    padding: '8px',
+                                    borderRadius: '6px',
+                                    background: 'white',
+                                    textAlign: 'center',
+                                    border: '1px solid #e0e0e0'
+                                }}>
+                                    <div style={{ fontSize: '10px', color: '#666', marginBottom: '4px' }}>Ax</div>
+                                    <div style={{ fontSize: '14px', fontWeight: 'bold' }}>{ax.toFixed(2)} m/s²</div>
+                                </div>
+                            )}
+                            {az !== null && (
+                                <div style={{
+                                    padding: '8px',
+                                    borderRadius: '6px',
+                                    background: 'white',
+                                    textAlign: 'center',
+                                    border: '1px solid #e0e0e0'
+                                }}>
+                                    <div style={{ fontSize: '10px', color: '#666', marginBottom: '4px' }}>Az</div>
+                                    <div style={{ fontSize: '14px', fontWeight: 'bold' }}>{az.toFixed(2)} m/s²</div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                )}
 
-                {/* Estado del rotativo */}
-                {event.rotativoState !== undefined && event.rotativoState !== null && (
-                    <Box sx={{ mb: 3 }}>
-                        <Typography variant="h6" gutterBottom>
-                            🚨 Estado del Rotativo
-                        </Typography>
-                        <Chip
-                            label={
+                {/* Info adicional - igual que velocidad */}
+                <div style={{
+                    padding: '12px 20px',
+                    background: '#f8fafc',
+                    borderTop: '1px solid #eee',
+                    fontSize: '12px',
+                    color: '#475569'
+                }}>
+                    <div style={{ marginBottom: '6px' }}>
+                        📍 <strong>Vehículo:</strong> {event.vehicleName || event.vehicleId || 'Desconocido'}
+                    </div>
+                    {event.rotativoState !== undefined && event.rotativoState !== null && (
+                        <div style={{ marginBottom: '6px' }}>
+                            🚨 <strong>Rotativo:</strong> {
                                 event.rotativoState === 1 ? '🔴 Encendido' :
                                 event.rotativoState === 2 ? '🟢 Clave 2' :
                                 event.rotativoState === 5 ? '🟣 Clave 5' :
                                 '⚪ Apagado'
                             }
-                            color={event.rotativoState > 0 ? 'error' : 'default'}
-                            sx={{ fontSize: '14px', p: 1 }}
-                        />
-                    </Box>
-                )}
+                        </div>
+                    )}
+                    {event.category && (
+                        <div style={{ marginBottom: '6px' }}>
+                            📝 <strong>Categoría:</strong> {event.category}
+                        </div>
+                    )}
+                    {event.categoryDescription && (
+                        <div>
+                            📄 <strong>Descripción:</strong> {event.categoryDescription}
+                        </div>
+                    )}
+                </div>
 
-                {/* Coordenadas */}
-                <Box sx={{ mb: 2 }}>
-                    <Typography variant="h6" gutterBottom>
-                        📍 Ubicación
-                    </Typography>
-                    <Box sx={{
-                        p: 2,
-                        borderRadius: 1,
-                        bgcolor: 'grey.50',
-                        fontFamily: 'monospace',
-                        fontSize: '12px'
-                    }}>
-                        <Typography variant="body2">
-                            <strong>Latitud:</strong> {event.lat?.toFixed(6)}
-                        </Typography>
-                        <Typography variant="body2">
-                            <strong>Longitud:</strong> {event.lng?.toFixed(6)}
-                        </Typography>
-                        {address && (
-                            <Typography variant="body2" sx={{ mt: 1 }}>
-                                <strong>Dirección:</strong> {address}
-                            </Typography>
-                        )}
-                    </Box>
-                </Box>
-
-                {/* Categoría y descripción */}
-                {event.category && (
-                    <Box>
-                        <Typography variant="h6" gutterBottom>
-                            📝 Clasificación
-                        </Typography>
-                        <Chip
-                            label={event.category}
-                            sx={{ mb: 1 }}
-                        />
-                        {event.categoryDescription && (
-                            <Typography variant="body2" color="text.secondary">
-                                {event.categoryDescription}
-                            </Typography>
-                        )}
-                    </Box>
-                )}
-            </DialogContent>
-
-            <DialogActions sx={{ p: 2 }}>
-                <Button onClick={onClose} variant="contained">
-                    Cerrar
-                </Button>
-            </DialogActions>
-        </Dialog>
+                {/* Coordenadas - igual que velocidad */}
+                <div style={{
+                    padding: '8px 20px',
+                    background: '#f1f5f9',
+                    fontSize: '11px',
+                    color: '#64748b',
+                    textAlign: 'center'
+                }}>
+                    📍 {event.lat?.toFixed(6)}, {event.lng?.toFixed(6)}
+                </div>
+            </div>
+        </div>
     );
 };
 
 export default StabilityEventDetailModal;
-

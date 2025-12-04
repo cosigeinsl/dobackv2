@@ -226,13 +226,14 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             icon: <ReportIcon fontSize="small" />,
             allowedRoles: [UserRole.MANAGER],
         },
-        {
-            text: 'Informe Diario Operativo',
-            path: '/dashboard/informe-diario',
-            icon: <AssessmentIcon fontSize="small" />,
-            allowedRoles: [UserRole.MANAGER],
-            requiredPermission: Permission.SESSIONS_VIEW,
-        },
+        // ✅ OCULTADO TEMPORALMENTE: Informe Diario Operativo
+        // {
+        //     text: 'Informe Diario Operativo',
+        //     path: '/dashboard/informe-diario',
+        //     icon: <AssessmentIcon fontSize="small" />,
+        //     allowedRoles: [UserRole.MANAGER],
+        //     requiredPermission: Permission.SESSIONS_VIEW,
+        // },
         {
             text: 'Ingesta Automática',
             path: '/ingestion',

@@ -1096,12 +1096,12 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
 
                 {/* Ranking de tramos con excesos */}
                 <div className="lg:col-span-1">
-                    <div className="rounded-lg shadow-md border border-slate-200 p-6" style={{ backgroundColor: '#ffffff' }}>
-                        <h3 className="text-base font-semibold text-white mb-4 border-b border-slate-200 pb-4" style={{ backgroundColor: '#1e3a8a', padding: '16px 24px', borderRadius: '8px 8px 0 0', marginBottom: '16px' }}>
+                    <div className="rounded-lg shadow-md border border-slate-200 p-6" style={{ backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', height: '100%' }}>
+                        <h3 className="text-base font-semibold text-white mb-4 border-b border-slate-200 pb-4" style={{ backgroundColor: '#1e3a8a', padding: '16px 24px', borderRadius: '8px 8px 0 0', marginBottom: '16px', flexShrink: 0 }}>
                             🏁 Ranking de Tramos con Excesos
                         </h3>
 
-                        <div className="space-y-3" style={{ backgroundColor: '#ffffff' }}>
+                        <div className="space-y-3 h-[500px] overflow-y-auto pr-2" style={{ backgroundColor: '#ffffff', flex: '1 1 auto' }}>
                             {criticalZones.length === 0 ? (
                                 <div className="text-center py-8 text-slate-500" style={{ backgroundColor: '#ffffff' }}>
                                     <p>No hay tramos críticos para mostrar</p>

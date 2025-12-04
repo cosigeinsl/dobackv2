@@ -662,32 +662,13 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                                 </div>
                             </div>
 
-                            {/* Velocidad y Rotativo */}
+                            {/* Rotativo - velocidad quitada por ahora */}
                             <div style={{
                                 padding: '16px 20px',
                                 borderTop: '1px solid #eee',
-                                display: 'grid',
-                                gridTemplateColumns: '1fr 1fr',
-                                gap: '12px'
+                                display: 'flex',
+                                justifyContent: 'center'
                             }}>
-                                {/* Velocidad */}
-                                <div style={{
-                                    padding: '8px 12px',
-                                    borderRadius: '8px',
-                                    textAlign: 'center',
-                                    background: (event.speed || 0) > 80 ? '#ffebee' : '#e3f2fd',
-                                    border: `2px solid ${(event.speed || 0) > 80 ? '#f44336' : '#2196f3'}`
-                                }}>
-                                    <div style={{ fontSize: '11px', color: '#666', marginBottom: '4px' }}>VELOCIDAD</div>
-                                    <div style={{
-                                        fontSize: '16px',
-                                        fontWeight: 'bold',
-                                        color: (event.speed || 0) > 80 ? '#d32f2f' : '#1976d2'
-                                    }}>
-                                        {(event.speed || 0).toFixed(1)} km/h
-                                    </div>
-                                </div>
-
                                 {/* Rotativo */}
                                 <div style={{
                                     padding: '8px 12px',
