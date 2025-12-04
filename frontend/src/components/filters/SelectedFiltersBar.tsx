@@ -3,6 +3,7 @@ import { Chip, Box, Typography } from '@mui/material';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { logger } from '../../utils/logger';
 
 interface SelectedFiltersBarProps {
     className?: string;
@@ -34,7 +35,7 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className }) =>
         
         // Debug: verificar qué campos tienen los vehículos
         if (selectedVehiclesList.length > 0 && process.env.NODE_ENV === 'development') {
-            console.log('🔍 SelectedFiltersBar - Vehículo ejemplo:', {
+            logger.debug('🔍 SelectedFiltersBar - Vehículo ejemplo:', {
                 name: selectedVehiclesList[0].name,
                 model: selectedVehiclesList[0].model,
                 brand: selectedVehiclesList[0].brand,

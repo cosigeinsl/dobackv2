@@ -20,15 +20,16 @@ import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { usePDFExport } from '../../hooks/usePDFExport';
 import { apiService } from '../../services/api';
 import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData } from '../../services/enhancedPDFExportService';
+import { getSeverityColor } from '../../utils/formatters';
 import { logger } from '../../utils/logger';
 import { getVehicleParkCenter } from '../../utils/mapHelpers';
 import ClusterPopup from '../ClusterPopup';
 import EventDetailsErrorBoundary from '../EventDetailsErrorBoundary';
 import EventDetailsModal from '../EventDetailsModal';
+import SelectedFiltersBar from '../filters/SelectedFiltersBar';
 import LocationDisplay from '../LocationDisplay';
 import { MapControls } from '../maps/MapControls';
 import { MapUpdater } from '../maps/MapUpdater';
-import SelectedFiltersBar from '../filters/SelectedFiltersBar';
 
 interface BlackSpotsTabProps {
     onDataLoaded?: (data: { clusters: any[]; ranking: any[] }) => void; // Callback para compartir datos
@@ -125,20 +126,28 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     // Estados de datos
     const [clusters, setClusters] = useState<any[]>([]);
     const [ranking, setRanking] = useState<any[]>([]);
+    // ✅ CORRECCIÓN P1: Estado para estadísticas agregadas del backend (evitar cálculos redundantes)
+    const [rankingStatistics, setRankingStatistics] = useState<{
+        totalEvents?: number;
+        totalClusters?: number;
+        grave?: number;
+        moderada?: number;
+        leve?: number;
+    } | null>(null);
     const [apiTotals, setApiTotals] = useState<{ totalEvents: number; totalClusters: number } | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
     // ✅ CORRECCIÓN: Calcular centro inicial según parque del vehículo seleccionado
-    const initialCenterFromPark = useMemo(() => {
+    const initialCenterFromPark = useMemo((): [number, number] => {
         const parkCenter = getVehicleParkCenter(vehicles, vehicleIds);
         return parkCenter || [40.5149, -3.7578];
     }, [vehicles, vehicleIds]);
 
     // Estados del mapa
-    const [mapCenter, setMapCenter] = useState<[number, number]>(initialCenterFromPark);
+    const [mapCenter, setMapCenter] = useState<[number, number]>(() => initialCenterFromPark);
     const [mapZoom, setMapZoom] = useState(12);
-    const [initialCenter] = useState<[number, number]>(initialCenterFromPark);
+    const [initialCenter] = useState<[number, number]>(() => initialCenterFromPark);
     const [initialZoom] = useState(12);
     const mapRef = useRef<L.Map | null>(null);
     const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -238,7 +247,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 apiService.get<{ clusters: any[]; total_events?: number; totalClusters?: number; totalEvents?: number }>(
                     `${HOTSPOT_ENDPOINTS.CRITICAL_POINTS}?${params.toString()}`
                 ),
-                apiService.get<{ ranking: any[]; total: number }>(
+                apiService.get<{ ranking: any[]; total: number; statistics?: { totalEvents: number; totalClusters: number; grave: number; moderada: number; leve: number } }>(
                     `${HOTSPOT_ENDPOINTS.RANKING}?${rankingParams.toString()}`
                 )
             ]);
@@ -258,10 +267,11 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     : (typeof dataAny?.totalEvents === 'number' ? dataAny.totalEvents : undefined);
                 const tc = typeof dataAny?.totalClusters === 'number' ? dataAny.totalClusters : undefined;
 
+                // ✅ CORRECCIÓN P1: Usar valores del backend directamente (sin cálculos redundantes)
                 if (typeof te === 'number' || typeof tc === 'number') {
                     setApiTotals({
-                        totalEvents: te ?? clustersList.reduce((sum: number, c: any) => sum + (c.frequency || 0), 0),
-                        totalClusters: tc ?? clustersList.length
+                        totalEvents: te ?? 0, // Usar valor del backend directamente
+                        totalClusters: tc ?? 0 // Usar valor del backend directamente
                     });
                 } else {
                     setApiTotals(null);
@@ -279,12 +289,21 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 const root: any = rankingResponse as any;
                 const dataRank: any = (root.data && root.data.data) ? root.data.data : rankingResponse.data;
                 rankingData = dataRank?.ranking || dataRank?.data?.ranking || rankingResponse.data.ranking || [];
-                
+
+                // ✅ CORRECCIÓN P1: Guardar estadísticas del backend (evitar cálculos redundantes)
+                const stats = dataRank?.statistics || rankingResponse.data?.statistics;
+                if (stats) {
+                    setRankingStatistics(stats);
+                } else {
+                    setRankingStatistics(null);
+                }
+
                 logger.info('Ranking de puntos negros cargado', {
                     success: rankingResponse.success,
                     hasData: !!rankingResponse.data,
                     rankingLength: rankingData.length,
-                    firstZone: rankingData[0]
+                    firstZone: rankingData[0],
+                    hasStatistics: !!stats
                 });
 
                 // ✅ LOG ADICIONAL: Verificar si hay datos pero no se están mostrando
@@ -482,6 +501,20 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         }
     }, [vehicles, vehicleIds]);
 
+    // ✅ CORRECCIÓN: Inicializar mapa después del montaje
+    useEffect(() => {
+        if (mapRef.current && !loading) {
+            // Pequeño delay para asegurar que el contenedor tiene tamaño
+            const timer = setTimeout(() => {
+                if (mapRef.current) {
+                    mapRef.current.invalidateSize();
+                    logger.info('Mapa inicializado y tamaño validado');
+                }
+            }, 100);
+            return () => clearTimeout(timer);
+        }
+    }, [loading]);
+
     // Manejar reset de vista
     const handleResetView = useCallback(() => {
         const parkCenter = getVehicleParkCenter(vehicles, vehicleIds);
@@ -572,7 +605,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 filters: { severity: severityFilter, rotativo: rotativoFilter }
             });
 
-            const totalEvents = ranking.reduce((sum, spot) => sum + (spot.totalEvents || 0), 0);
+            // ✅ CORRECCIÓN P1: Usar estadísticas del backend directamente (evitar cálculos redundantes)
+            const totalEvents = rankingStatistics?.totalEvents ?? ranking.reduce((sum, spot) => sum + (spot.totalEvents || 0), 0);
             const graveSpots = ranking.filter(spot => spot.grave > 0).length;
 
             // ✅ LOG adicional para debug
@@ -585,7 +619,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
             const kpis: EnhancedKPIData[] = [
                 {
-                    title: 'Zonas Criticas Identificadas',
+                    title: 'Zonas Críticas Identificadas',
                     value: ranking.length,
                     category: ranking.length > 10 ? 'warning' : 'success',
                     description: 'Numero total de zonas identificadas como puntos negros. Areas con alta concentracion de eventos de inestabilidad que requieren atencion especial.'
@@ -627,29 +661,9 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 coordinates: { lat: spot.lat, lng: spot.lng }
             }));
 
+            // ✅ CORRECCIÓN: Eliminar tabla de ranking redundante (ya está en el desglose individual)
             // Tablas detalladas
             const tables: EnhancedTableData[] = [];
-
-            // Tabla de ranking de puntos negros
-            if (spotsToInclude.length > 0) {
-                const rankingRows = spotsToInclude.map(spot => [
-                    spot.rank?.toString() || '-',
-                    spot.location || `${spot.lat?.toFixed(4)}, ${spot.lng?.toFixed(4)}`,
-                    spot.totalEvents?.toString() || '0',
-                    (spot.grave || 0).toString(),
-                    (spot.moderada || 0).toString(),
-                    (spot.leve || 0).toString(),
-                    spot.dominantSeverity || 'leve'
-                ]);
-
-                tables.push({
-                    title: `Ranking de Puntos Negros${exportOptions?.includeAllEvents ? ` (${spotsToInclude.length} zonas)` : ` (Top ${spotsToInclude.length})`}`,
-                    subtitle: 'Zonas críticas ordenadas por frecuencia de eventos',
-                    headers: ['Rank', 'Ubicación', 'Total Eventos', 'Graves', 'Moderadas', 'Leves', 'Severidad Dominante'],
-                    rows: rankingRows,
-                    columnWidths: [8, 35, 12, 12, 12, 12, 9]
-                });
-            }
 
             // Capturar gráficas si se solicitan
             const charts: any[] = [];
@@ -804,6 +818,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 ]
             };
 
+            // ✅ CORRECCIÓN: Las opciones de exportación ya se pasan automáticamente por el contexto
             await exportEnhancedTabToPDF(exportData);
             logger.info('PDF de puntos negros exportado exitosamente');
         } catch (error: any) {
@@ -834,9 +849,20 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         };
     }, [handleExportPDF, registerExportFunction, unregisterExportFunction, setIsExporting]);
 
-    // Estadísticas - ✅ CORRECCIÓN: Usar ranking como fuente principal para consistencia
+    // Estadísticas - ✅ CORRECCIÓN P1: Usar estadísticas del backend directamente (evitar cálculos redundantes)
     const stats = useMemo(() => {
-        // ✅ Usar ranking como fuente principal (tiene los conteos correctos de graves/moderadas/leves)
+        // ✅ CORRECCIÓN P1: Usar estadísticas del backend si están disponibles (evitar cálculos redundantes)
+        if (rankingStatistics) {
+            return {
+                totalClusters: rankingStatistics.totalClusters ?? 0,
+                totalEvents: rankingStatistics.totalEvents ?? 0,
+                graveCount: rankingStatistics.grave ?? 0,
+                moderadaCount: rankingStatistics.moderada ?? 0,
+                leveCount: rankingStatistics.leve ?? 0
+            };
+        }
+
+        // ✅ Fallback: Calcular desde ranking si no hay estadísticas del backend
         if (ranking && ranking.length > 0) {
             const totalClusters = ranking.length;
             const totalEvents = ranking.reduce((sum, spot) => sum + (spot.totalEvents || 0), 0);
@@ -893,20 +919,17 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             moderadaCount,
             leveCount
         };
-    }, [clusters, apiTotals, ranking]);
+    }, [clusters, apiTotals, ranking, rankingStatistics]);
 
-    // Obtener color según severidad (memoizado)
-    const getSeverityColor = useCallback((severity: string): string => {
-        switch (severity) {
-            case 'grave':
-                return '#EF4444'; // Rojo
-            case 'moderada':
-                return '#F97316'; // Naranja
-            case 'leve':
-                return '#F59E0B'; // Amarillo
-            default:
-                return '#9CA3AF'; // Gris
+    // ✅ FASE 4 - PUNTO 8: Usar formateador global de severidad (eliminada función local duplicada)
+    // Helper para convertir string genérico a tipo de severidad válido
+    const getSeverityColorSafe = useCallback((severity: string | undefined): string => {
+        if (!severity) return '#757575'; // Gris por defecto
+        const normalized = severity.toLowerCase();
+        if (normalized === 'grave' || normalized === 'moderada' || normalized === 'leve') {
+            return getSeverityColor(normalized as 'grave' | 'moderada' | 'leve');
         }
+        return '#757575'; // Gris por defecto para valores no reconocidos
     }, []);
 
     // Calcular marcadores para el mapa (igual que velocidad)
@@ -919,7 +942,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 : (typeof filteredClusters[0].events === 'string'
                     ? JSON.parse(filteredClusters[0].events)
                     : []);
-            console.log('🔵 Primer cluster tiene', firstClusterEvents.length, 'eventos', {
+            logger.debug('🔵 Primer cluster tiene', firstClusterEvents.length, 'eventos', {
                 firstEvent: firstClusterEvents[0],
                 hasLatLng: firstClusterEvents[0]?.lat && (firstClusterEvents[0]?.lng || firstClusterEvents[0]?.lon)
             });
@@ -966,8 +989,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                         center={[cluster.lat, cluster.lng]}
                         radius={Math.max(8, Math.min(cluster.frequency * 2, 30))}
                         pathOptions={{
-                            color: getSeverityColor(cluster.dominantSeverity),
-                            fillColor: getSeverityColor(cluster.dominantSeverity),
+                            color: getSeverityColorSafe(cluster.dominantSeverity),
+                            fillColor: getSeverityColorSafe(cluster.dominantSeverity),
                             fillOpacity: 0.7,
                             weight: 2
                         }}
@@ -1007,8 +1030,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                             center={[eventLat, eventLng]}
                             radius={8}
                             pathOptions={{
-                                color: getSeverityColor(event.severity || cluster.dominantSeverity),
-                                fillColor: getSeverityColor(event.severity || cluster.dominantSeverity),
+                                color: getSeverityColorSafe(event.severity || cluster.dominantSeverity),
+                                fillColor: getSeverityColorSafe(event.severity || cluster.dominantSeverity),
                                 fillOpacity: 0.7,
                                 weight: 2
                             }}
@@ -1144,7 +1167,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     {/* Frecuencia mínima */}
                     <div>
                         <label className="block text-xs font-medium text-slate-700 mb-1">
-                            Frec. Mín: {minFrequency}
+                            Frecuencia Mínima: {minFrequency}
                         </label>
                         <input
                             type="range"
@@ -1160,7 +1183,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     {/* Radio de cluster */}
                     <div>
                         <label className="block text-xs font-medium text-slate-700 mb-1">
-                            Radio: {clusterRadius}m
+                            Radio de Agrupación: {clusterRadius}m
                         </label>
                         <input
                             type="range"
@@ -1184,13 +1207,13 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 onClick={() => setIndividualMode(false)}
                                 className={`px-2 py-1 rounded-lg text-xs font-medium transition-colors flex-1 ${!individualMode ? 'bg-blue-600 text-white' : 'bg-white text-slate-700 border border-slate-300'}`}
                             >
-                                Clusters
+                                Agrupaciones
                             </button>
                             <button
                                 onClick={() => setIndividualMode(true)}
                                 className={`px-2 py-1 rounded-lg text-xs font-medium transition-colors flex-1 ${individualMode ? 'bg-blue-600 text-white' : 'bg-white text-slate-700 border border-slate-300'}`}
                             >
-                                Individuales
+                                Eventos Individuales
                             </button>
                         </div>
                     </div>
@@ -1271,11 +1294,11 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" style={{ margin: '0 24px' }}>
                 {/* Mapa de calor con clustering */}
                 <div className="lg:col-span-2">
-                    <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#ffffff' }}>
-                        <div className="flex items-center gap-2 mb-3" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px' }}>
+                    <div className="rounded-lg shadow-md border border-slate-200 p-6" style={{ backgroundColor: '#ffffff' }}>
+                        <div className="flex items-center gap-2 mb-4 border-b border-slate-200 pb-4" style={{ backgroundColor: '#1e3a8a', padding: '16px 24px', borderRadius: '8px 8px 0 0' }}>
                             <MapIcon className="h-5 w-5 text-white" />
                             <h3 className="text-base font-semibold text-white">
-                                Mapa de Calor - Puntos Negros
+                                Mapa de Puntos Negros
                             </h3>
                         </div>
 
@@ -1297,7 +1320,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                         <div
                             ref={mapContainerRef}
                             className={`${isFullscreen ? 'fixed inset-0 z-[9999]' : 'h-[500px]'} rounded-lg border border-slate-300 overflow-hidden`}
-                            style={isFullscreen ? { height: '100vh', width: '100vw' } : {}}
+                            style={isFullscreen ? { height: '100vh', width: '100vw' } : { height: '500px' }}
                         >
                             <MapContainer
                                 center={mapCenter}
@@ -1306,6 +1329,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 style={{ height: '100%', width: '100%' }}
                                 zoomControl={false}
                                 ref={mapRef}
+                                key={`map-${mapCenter[0]}-${mapCenter[1]}`}
                             >
                                 <TileLayer
                                     url={`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${MAP_CONFIG.TOMTOM_KEY}`}
@@ -1335,8 +1359,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
                 {/* Ranking de zonas críticas */}
                 <div className="lg:col-span-1">
-                    <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#ffffff' }}>
-                        <h3 className="text-sm font-semibold text-white mb-2" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px', marginBottom: '12px' }}>
+                    <div className="rounded-lg shadow-md border border-slate-200 p-6" style={{ backgroundColor: '#ffffff' }}>
+                        <h3 className="text-sm font-semibold text-white mb-4 border-b border-slate-200 pb-4" style={{ backgroundColor: '#1e3a8a', padding: '16px 24px', borderRadius: '8px 8px 0 0', marginBottom: '16px' }}>
                             🏆 Ranking de Zonas Críticas
                         </h3>
 
