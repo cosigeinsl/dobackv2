@@ -476,5 +476,47 @@ router.delete('/cleanup-can', async (req: Request, res: Response) => {
     }
 });
 
+/**
+ * POST /api/ingestion/fix-pending
+ * Corrige archivos PENDING que deberían estar COMPLETED
+ * (archivos que pertenecen a grupos ya procesados)
+ */
+router.post('/fix-pending', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        
+        // Verificar que sea ADMIN o MANAGER con email permitido
+        const isAdmin = user.role === 'ADMIN';
+        const isManager = user.role === 'MANAGER';
+        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+        
+        if (!isAdmin && !(isManager && isAllowedEmail)) {
+            return res.status(403).json({
+                success: false,
+                error: 'No tienes permisos para ejecutar esta corrección'
+            });
+        }
+
+        logger.info('Ejecutando corrección de archivos PENDING en grupos COMPLETED...', {
+            userId: user.id
+        });
+
+        const result = await ingestionService.fixPendingFilesInCompletedGroups();
+
+        return res.json({
+            success: true,
+            message: `Corrección completada: ${result.fixed} archivos corregidos`,
+            data: result
+        });
+    } catch (error: any) {
+        logger.error('Error ejecutando corrección de archivos PENDING', error);
+        return res.status(500).json({
+            success: false,
+            error: error.message,
+            details: process.env.NODE_ENV === 'development' ? error.stack : undefined
+        });
+    }
+});
+
 export default router;
 
