@@ -41,8 +41,9 @@ const OPERATIONAL_KEY_DETAILS: Record<number, { label: string; description: stri
     },
     3: { 
         label: 'Clave 3 · Emergencia detenida', 
-        description: 'Intervención fija fuera de cualquier geocerca. Consideramos detenido si velocidad_kmh < 5 durante ≥60 s aunque el GPS genere micro-variaciones.',
-        formula: '0 ≤ velocidad_kmh < 5 (promedio 60s) Y rotativo_encendido = verdadero Y geocerca = falso'
+        // ✅ CORRECCIÓN: Reemplazar caracteres especiales que causan problemas de encoding
+        description: 'Intervención fija fuera de cualquier geocerca. Consideramos detenido si velocidad_kmh < 5 durante >=60 s aunque el GPS genere micro-variaciones.',
+        formula: '0 <= velocidad_kmh < 5 (promedio 60s) Y rotativo_encendido = verdadero Y geocerca = falso'
     },
     5: { 
         label: 'Clave 5 · Fuera de parque sin rotativo', 
@@ -152,7 +153,16 @@ const buildKPIsExportData = async (
             category: 'info'
         },
         {
-            title: 'Rotativo activo',
+            // ✅ CORRECCIÓN: Añadir Velocidad Promedio a los KPIs
+            title: 'Velocidad Promedio',
+            value: `${avgSpeed.toFixed(1)} km/h`,
+            subtitle: 'Velocidad media de la flota',
+            description: 'Velocidad promedio calculada sobre todas las sesiones del periodo.',
+            icon: '📊',
+            category: 'info'
+        },
+        {
+            title: 'Tiempo con Rotativo',
             value: formatPercent(rotativoPercentage),
             subtitle: 'Uso de prioridad',
             description: 'Porcentaje del tiempo de conducción con rotativo encendido.',
@@ -160,30 +170,29 @@ const buildKPIsExportData = async (
             category: rotativoPercentage >= 60 ? 'success' : 'warning'
         },
         {
-            title: 'Incidencias detectadas',
+            title: 'Incidencias Detectadas',
             value: formatNumber(totalIncidents),
-            subtitle: 'SI < 0.50',
+            subtitle: 'Eventos de inestabilidad detectados',
             description: `Críticas: ${formatNumber(criticalIncidents)} · Moderadas: ${formatNumber(moderateIncidents)} · Leves: ${formatNumber(lightIncidents)}`,
             icon: '⚠️',
             category: totalIncidents > 0 ? 'danger' : 'success'
         },
         {
-            title: 'Tiempo fuera de parque',
+            title: 'Tiempo Fuera de Parque',
             value: outsideTime,
-            subtitle: 'Claves 2 + 5',
+            subtitle: 'Tiempo en Operaciones Fuera de Parque',
             description: 'Tiempo acumulado en operaciones fuera de base sin estar en taller.',
             icon: '📍',
             category: 'warning'
         }
     ];
 
+    // ✅ CORRECCIÓN: Eliminar columna "Descripción" y "Ocurrencias" de la tabla de claves operacionales
     const keyRows = stateIntervals.map(interval => {
         const detail = getOperationalKeyDetail(interval.key);
         return [
             detail.label,
-            detail.description,
-            interval.duration_formatted,
-            formatNumber(interval.count)
+            interval.duration_formatted
         ];
     });
 
@@ -203,7 +212,7 @@ const buildKPIsExportData = async (
             type: 'list',
             content: [
                 dominantDetail
-                    ? `Clave dominante: ${dominantDetail.label} (${dominantKey?.duration_formatted ?? '00:00:00'} y ${formatNumber(dominantKey?.count ?? 0)} activaciones).`
+                    ? `Clave dominante: ${dominantDetail.label} (${dominantKey?.duration_formatted ?? '00:00:00'}).`
                     : 'Aún no se registran claves operativas en el periodo seleccionado.',
                 `Rotativo activo el ${formatPercent(rotativoPercentage)} del tiempo de conducción.`,
                 `Tiempo fuera de parque acumulado (claves 2+5): ${outsideTime}.`
@@ -218,9 +227,10 @@ const buildKPIsExportData = async (
         tables.push({
             title: 'Distribución por Clave Operacional',
             subtitle: 'Todos los estados operacionales registrados',
-            headers: ['Clave', 'Descripción', 'Duración Acumulada', 'Ocurrencias'],
+            // ✅ CORRECCIÓN: Eliminar columnas "Descripción" y "Ocurrencias"
+            headers: ['Clave', 'Duración Acumulada'],
             rows: keyRows,
-            columnWidths: [25, 45, 15, 15]
+            columnWidths: [50, 50] // Ajustar anchos sin las columnas eliminadas
         });
     }
     
@@ -236,8 +246,19 @@ const buildKPIsExportData = async (
         });
     }
 
-    // Tabla detallada de eventos críticos (si se solicitan todos los eventos)
-    if (exportOptions?.includeAllEvents && stability.eventos_detallados) {
+    // ✅ CORRECCIÓN: Incluir eventos detallados siempre que estén disponibles (no depender del checkbox)
+    // Tabla detallada de eventos críticos
+    // ✅ DIAGNÓSTICO: Log para verificar disponibilidad de eventos_detallados
+    if (stability.eventos_detallados) {
+        logger.info('📊 Eventos detallados disponibles para PDF', {
+            hasCritical: (stability.eventos_detallados.critical?.length || 0) > 0,
+            hasModerate: (stability.eventos_detallados.moderate?.length || 0) > 0,
+            hasLight: (stability.eventos_detallados.light?.length || 0) > 0,
+            criticalCount: stability.eventos_detallados.critical?.length || 0,
+            moderateCount: stability.eventos_detallados.moderate?.length || 0,
+            lightCount: stability.eventos_detallados.light?.length || 0
+        });
+        
         // Eventos críticos
         const criticalEvents = stability.eventos_detallados.critical || [];
         if (criticalEvents.length > 0) {
@@ -271,7 +292,8 @@ const buildKPIsExportData = async (
             
             tables.push({
                 title: `Eventos Moderados Detallados (${moderateEvents.length} eventos)`,
-                subtitle: 'Todos los eventos con 0.20 ≤ SI < 0.35 (severidad moderada)',
+                // ✅ CORRECCIÓN: Reemplazar caracteres especiales que causan problemas de encoding
+                subtitle: 'Todos los eventos con 0.20 <= SI < 0.35 (severidad moderada)',
                 headers: ['Vehículo', 'Tipo', 'Índice SI', 'Hora Evento', 'Fecha Sesión'],
                 rows: moderateRows,
                 columnWidths: [20, 25, 15, 20, 20]
@@ -291,7 +313,8 @@ const buildKPIsExportData = async (
             
             tables.push({
                 title: `Eventos Leves Detallados (${lightEvents.length} eventos)`,
-                subtitle: 'Todos los eventos con 0.35 ≤ SI < 0.50 (severidad leve)',
+                // ✅ CORRECCIÓN: Reemplazar caracteres especiales que causan problemas de encoding
+                subtitle: 'Todos los eventos con 0.35 <= SI < 0.50 (severidad leve)',
                 headers: ['Vehículo', 'Tipo', 'Índice SI', 'Hora Evento', 'Fecha Sesión'],
                 rows: lightRows,
                 columnWidths: [20, 25, 15, 20, 20]
@@ -484,7 +507,17 @@ export const KPIsTab: React.FC = () => {
         maintainAspectRatio: false,
         plugins: {
             legend: {
-                position: 'right' as const
+                position: 'right' as const,
+                // ✅ CORRECCIÓN: Aumentar tamaño de fuente de leyendas para mayor profesionalidad
+                labels: {
+                    font: {
+                        size: 16,
+                        weight: 'bold'
+                    },
+                    padding: 15,
+                    usePointStyle: true,
+                    pointStyle: 'circle'
+                }
             },
             tooltip: {
                 callbacks: {
@@ -525,10 +558,37 @@ export const KPIsTab: React.FC = () => {
         }]
     }), [stabilityNormalized, theme]);
 
-    const barOptions = {
+    const barOptions = useMemo(() => ({
         responsive: true,
         maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                display: false
+            },
+            tooltip: {
+                enabled: true,
+                callbacks: {
+                    label: function (context: any) {
+                        return `Eventos: ${context.parsed.y}`;
+                    }
+                }
+            }
+        },
         scales: {
+            x: {
+                ticks: {
+                    // ✅ CORRECCIÓN: Aumentar tamaño de fuente de labels para mayor profesionalidad
+                    font: {
+                        size: 16,
+                        weight: 'bold'
+                    },
+                    // ✅ CORRECCIÓN: Forzar los labels correctos
+                    callback: function(value: any, index: number) {
+                        const labels = ['Críticos', 'Moderados', 'Leves'];
+                        return labels[index] || '';
+                    }
+                }
+            },
             y: {
                 beginAtZero: true,
                 title: {
@@ -536,20 +596,8 @@ export const KPIsTab: React.FC = () => {
                     text: 'Número de Eventos'
                 }
             }
-        },
-        plugins: {
-            legend: {
-                display: false
-            },
-            tooltip: {
-                callbacks: {
-                    label: function (context: any) {
-                        return `Eventos: ${context.parsed.y}`;
-                    }
-                }
-            }
         }
-    };
+    }), [theme]);
 
     // Datos para gráfica de barras temporal (distribución por día)
     const hasTimeDistribution = timeDistribution && Array.isArray(timeDistribution) && timeDistribution.length > 0;
@@ -654,6 +702,8 @@ export const KPIsTab: React.FC = () => {
                     exportOptions,
                     captureElementEnhanced
                 );
+                // ✅ CORRECCIÓN: Pasar opciones de exportación al exportData
+                exportData.exportOptions = exportOptions;
                 await exportEnhancedTabToPDF(exportData);
                 logger.info('PDF de KPIs ejecutivos exportado exitosamente');
             } catch (error) {
@@ -855,14 +905,10 @@ export const KPIsTab: React.FC = () => {
             >
                 {/* COLUMNA 1: MÉTRICAS GENERALES */}
                 <div 
-                    className="rounded-lg shadow-md overflow-hidden flex flex-col"
-                    style={{
-                        backgroundColor: 'rgba(186, 230, 253, 0.4)',
-                        border: '1px solid rgba(14, 165, 233, 0.3)'
-                    }}
+                    className="rounded-lg shadow-md overflow-hidden flex flex-col bg-white border border-slate-200"
                 >
                     <div 
-                        className="px-4 py-3 flex items-center gap-2 flex-shrink-0"
+                        className="px-6 py-4 flex items-center gap-2 flex-shrink-0 border-b border-slate-200"
                         style={{
                             backgroundColor: '#1e3a8a',
                             color: '#ffffff'
@@ -874,7 +920,7 @@ export const KPIsTab: React.FC = () => {
                     </h3>
                     </div>
                     <div 
-                        className="grid grid-cols-1 gap-3 flex-1 overflow-hidden p-4"
+                        className="grid grid-cols-1 gap-4 flex-1 overflow-hidden p-6"
                     >
                         {(() => {
                             const clave2Interval = stateIntervals.find(s => s.key === 2);
@@ -969,16 +1015,12 @@ export const KPIsTab: React.FC = () => {
                     </div>
                 </div>
 
-                {/* COLUMNA 2: CLAVES OPERACIONALES */}
+                {/* COLUMNA 2: ESTADOS OPERACIONALES */}
                 <div 
-                    className="rounded-lg shadow-md overflow-hidden flex flex-col"
-                    style={{
-                        backgroundColor: 'rgba(186, 230, 253, 0.4)',
-                        border: '1px solid rgba(14, 165, 233, 0.3)'
-                    }}
+                    className="rounded-lg shadow-md overflow-hidden flex flex-col bg-white border border-slate-200"
                 >
                     <div 
-                        className="px-4 py-3 flex items-center gap-2 flex-shrink-0"
+                        className="px-6 py-4 flex items-center gap-2 flex-shrink-0 border-b border-slate-200"
                         style={{
                             backgroundColor: '#1e3a8a',
                             color: '#ffffff'
@@ -986,7 +1028,7 @@ export const KPIsTab: React.FC = () => {
                     >
                         <KeyIcon className="h-5 w-5" />
                         <h3 className="text-sm font-semibold uppercase tracking-wide text-white">
-                        Claves Operacionales
+                        Estados Operacionales
                     </h3>
                     </div>
                     <div 
@@ -1057,14 +1099,10 @@ export const KPIsTab: React.FC = () => {
 
                 {/* COLUMNA 3: INCIDENCIAS */}
                 <div 
-                    className="rounded-lg shadow-md overflow-hidden flex flex-col"
-                    style={{
-                        backgroundColor: 'rgba(186, 230, 253, 0.4)',
-                        border: '1px solid rgba(14, 165, 233, 0.3)'
-                    }}
+                    className="rounded-lg shadow-md overflow-hidden flex flex-col bg-white border border-slate-200"
                 >
                     <div 
-                        className="px-4 py-3 flex items-center gap-2 flex-shrink-0"
+                        className="px-6 py-4 flex items-center gap-2 flex-shrink-0 border-b border-slate-200"
                         style={{
                             backgroundColor: '#1e3a8a',
                             color: '#ffffff'
@@ -1076,7 +1114,7 @@ export const KPIsTab: React.FC = () => {
                     </h3>
                     </div>
                     <div 
-                        className="grid grid-cols-1 gap-3 flex-1 overflow-hidden p-4"
+                        className="grid grid-cols-1 gap-4 flex-1 overflow-hidden p-6"
                     >
                         <KPICard
                             title="Graves (SI < 0.20)"
