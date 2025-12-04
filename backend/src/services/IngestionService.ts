@@ -815,6 +815,161 @@ export class IngestionService {
 
         return `${dateStr.substring(0, 4)}-${dateStr.substring(4, 6)}-${dateStr.substring(6, 8)}`;
     }
+
+    /**
+     * Corrige archivos PENDING que deberían estar COMPLETED
+     * Busca archivos PENDING que pertenecen a grupos ya procesados (mismo vehículo y fecha)
+     * y los marca como COMPLETED si el grupo tiene al menos 2 archivos COMPLETED
+     */
+    async fixPendingFilesInCompletedGroups(): Promise<{
+        fixed: number;
+        errors: string[];
+        details: Array<{
+            fileName: string;
+            vehicleId: string;
+            date: string;
+            reason: string;
+        }>;
+    }> {
+        const result = {
+            fixed: 0,
+            errors: [] as string[],
+            details: [] as Array<{
+                fileName: string;
+                vehicleId: string;
+                date: string;
+                reason: string;
+            }>
+        };
+
+        try {
+            logger.info('🔧 Iniciando corrección de archivos PENDING en grupos COMPLETED...');
+
+            // Obtener todos los archivos PENDING
+            const pendingJobs = await prisma.ingestionJob.findMany({
+                where: { status: 'PENDING' },
+                include: {
+                    Vehicle: true,
+                    Organization: true
+                }
+            });
+
+            logger.info(`📋 Encontrados ${pendingJobs.length} archivos PENDING`);
+
+            // Agrupar por vehículo y fecha
+            const pendingByGroup = new Map<string, typeof pendingJobs>();
+
+            for (const job of pendingJobs) {
+                const parsed = this.parseFileName(job.fileName);
+                if (!parsed) {
+                    logger.warn(`No se pudo parsear nombre de archivo: ${job.fileName}`);
+                    continue;
+                }
+
+                const groupKey = `${job.organizationId}_${parsed.vehicleId}_${parsed.date}`;
+                if (!pendingByGroup.has(groupKey)) {
+                    pendingByGroup.set(groupKey, []);
+                }
+                pendingByGroup.get(groupKey)!.push(job);
+            }
+
+            logger.info(`📦 Agrupados en ${pendingByGroup.size} grupos`);
+
+            // Para cada grupo PENDING, verificar si hay archivos COMPLETED del mismo grupo
+            for (const [groupKey, pendingJobsInGroup] of pendingByGroup) {
+                try {
+                    if (pendingJobsInGroup.length === 0) continue;
+
+                    const firstJob = pendingJobsInGroup[0];
+                    const parsed = this.parseFileName(firstJob.fileName);
+                    if (!parsed) continue;
+
+                    // Obtener o crear vehículo para buscar por vehicleId
+                    let vehicle = null;
+                    if (parsed.vehicleId) {
+                        vehicle = await this.getOrCreateVehicle(parsed.vehicleId, firstJob.organizationId);
+                    }
+
+                    // Buscar archivos COMPLETED del mismo grupo (mismo vehículo y fecha)
+                    const completedJobs = await prisma.ingestionJob.findMany({
+                        where: {
+                            organizationId: firstJob.organizationId,
+                            status: 'COMPLETED',
+                            vehicleId: vehicle?.id
+                        }
+                    });
+
+                    // Filtrar por fecha del nombre de archivo
+                    const completedInSameGroup = completedJobs.filter(completedJob => {
+                        const completedParsed = this.parseFileName(completedJob.fileName);
+                        return completedParsed?.date === parsed.date && 
+                               completedParsed?.vehicleId === parsed.vehicleId;
+                    });
+
+                    // Si hay al menos 2 archivos COMPLETED del mismo grupo, marcar los PENDING como COMPLETED
+                    if (completedInSameGroup.length >= 2) {
+                        const completedTypes = new Set(
+                            completedInSameGroup.map(j => {
+                                const p = this.parseFileName(j.fileName);
+                                return p?.type;
+                            }).filter(Boolean)
+                        );
+
+                        logger.info(`✅ Grupo ${groupKey} tiene ${completedInSameGroup.length} archivos COMPLETED. Corrigiendo ${pendingJobsInGroup.length} archivos PENDING...`, {
+                            completedTypes: Array.from(completedTypes),
+                            pendingFiles: pendingJobsInGroup.map(j => j.fileName)
+                        });
+
+                        // Obtener sessionIds de los archivos COMPLETED (usar los del primer archivo COMPLETED)
+                        const firstCompleted = completedInSameGroup[0];
+                        const sessionIds = firstCompleted.sessionIds || [];
+
+                        // Marcar todos los PENDING del grupo como COMPLETED
+                        await prisma.ingestionJob.updateMany({
+                            where: {
+                                id: { in: pendingJobsInGroup.map(j => j.id) }
+                            },
+                            data: {
+                                status: 'COMPLETED',
+                                completedAt: firstCompleted.completedAt || new Date(),
+                                sessionIds: sessionIds,
+                                startedAt: firstCompleted.startedAt || new Date()
+                            }
+                        });
+
+                        result.fixed += pendingJobsInGroup.length;
+                        for (const job of pendingJobsInGroup) {
+                            result.details.push({
+                                fileName: job.fileName,
+                                vehicleId: parsed.vehicleId,
+                                date: parsed.date,
+                                reason: `Grupo ya procesado (${completedInSameGroup.length} archivos COMPLETED)`
+                            });
+                        }
+
+                        logger.info(`✅ Corregidos ${pendingJobsInGroup.length} archivos del grupo ${groupKey}`);
+                    } else {
+                        logger.debug(`⏳ Grupo ${groupKey} no tiene suficientes archivos COMPLETED (${completedInSameGroup.length}/2). Manteniendo PENDING.`);
+                    }
+                } catch (error: any) {
+                    const errorMsg = `Error procesando grupo ${groupKey}: ${error.message}`;
+                    logger.error(errorMsg, error);
+                    result.errors.push(errorMsg);
+                }
+            }
+
+            logger.info(`✅ Corrección completada: ${result.fixed} archivos corregidos`, {
+                fixed: result.fixed,
+                errors: result.errors.length
+            });
+
+            return result;
+        } catch (error: any) {
+            logger.error('Error en fixPendingFilesInCompletedGroups', error);
+            result.errors.push(`Error general: ${error.message}`);
+            return result;
+        }
+    }
 }
 
 // Exportar instancia singleton
