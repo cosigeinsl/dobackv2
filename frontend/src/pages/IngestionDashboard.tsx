@@ -89,6 +89,7 @@ const IngestionDashboard: React.FC = () => {
     const [scanning, setScanning] = useState(false);
     const [processing, setProcessing] = useState(false);
     const [forceRescanning, setForceRescanning] = useState(false);
+    const [fixingPending, setFixingPending] = useState(false);
     const [scanDialogOpen, setScanDialogOpen] = useState(false);
     const [forceRescanDialogOpen, setForceRescanDialogOpen] = useState(false);
     const [scanStartDate, setScanStartDate] = useState<string>('');
@@ -260,6 +261,35 @@ const IngestionDashboard: React.FC = () => {
         }
     };
 
+    const handleFixPending = async () => {
+        try {
+            setFixingPending(true);
+            
+            const response = await apiService.post<{ success: boolean; data: any; message?: string }>('/api/ingestion/fix-pending', {});
+            
+            if (response.success) {
+                const fixedCount = response.data?.fixed || 0;
+                setSnackbar({
+                    open: true,
+                    message: response.message || `Corrección completada: ${fixedCount} archivos corregidos`,
+                    severity: 'success'
+                });
+                await loadData();
+            } else {
+                throw new Error(response.error || 'Error en corrección');
+            }
+        } catch (err: any) {
+            logger.error('Error ejecutando corrección de PENDING', err);
+            setSnackbar({
+                open: true,
+                message: `Error: ${err.message}`,
+                severity: 'error'
+            });
+        } finally {
+            setFixingPending(false);
+        }
+    };
+
     const getStatusColor = (status: string) => {
         switch (status) {
             case 'COMPLETED': return 'success';
@@ -350,6 +380,15 @@ const IngestionDashboard: React.FC = () => {
                     disabled={scanning || processing || forceRescanning}
                 >
                     {forceRescanning ? 'Forzando Reprocesamiento...' : 'Forzar Reprocesamiento'}
+                </Button>
+                <Button
+                    variant="outlined"
+                    color="info"
+                    startIcon={<CheckIcon />}
+                    onClick={handleFixPending}
+                    disabled={scanning || processing || forceRescanning || fixingPending}
+                >
+                    {fixingPending ? 'Corrigiendo...' : 'Corregir PENDING Huérfanos'}
                 </Button>
                 <Button
                     variant="outlined"

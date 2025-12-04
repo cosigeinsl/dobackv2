@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, ReactNode, useCallback, useContext, useRef, useState } from 'react';
 
 interface PDFExportFunction {
     (): void | Promise<void>;
@@ -15,22 +15,24 @@ interface PDFExportContextType {
 const PDFExportContext = createContext<PDFExportContextType | undefined>(undefined);
 
 export const PDFExportProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-    const [exportFunction, setExportFunction] = useState<PDFExportFunction | null>(null);
+    // ✅ CORRECCIÓN: Usar useRef en lugar de useState para evitar re-renders infinitos
+    const exportFunctionRef = useRef<PDFExportFunction | null>(null);
     const [isExporting, setIsExporting] = useState(false);
 
-    const registerExportFunction = (fn: PDFExportFunction) => {
-        setExportFunction(() => fn);
-    };
+    // ✅ CORRECCIÓN: Usar useCallback para estabilizar las funciones
+    const registerExportFunction = useCallback((fn: PDFExportFunction) => {
+        exportFunctionRef.current = fn;
+    }, []);
 
-    const unregisterExportFunction = () => {
-        setExportFunction(null);
-    };
+    const unregisterExportFunction = useCallback(() => {
+        exportFunctionRef.current = null;
+    }, []);
 
-    const exportPDF = () => {
-        if (exportFunction) {
-            return exportFunction();
+    const exportPDF = useCallback(() => {
+        if (exportFunctionRef.current) {
+            return exportFunctionRef.current();
         }
-    };
+    }, []);
 
     return (
         <PDFExportContext.Provider
@@ -52,11 +54,11 @@ export const usePDFExportContext = () => {
     if (!context) {
         // Retornar valores por defecto si no hay provider (para compatibilidad)
         return {
-            registerExportFunction: () => {},
-            unregisterExportFunction: () => {},
-            exportPDF: () => {},
+            registerExportFunction: () => { },
+            unregisterExportFunction: () => { },
+            exportPDF: () => { },
             isExporting: false,
-            setIsExporting: () => {}
+            setIsExporting: () => { }
         };
     }
     return context;
