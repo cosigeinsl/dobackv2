@@ -170,6 +170,9 @@ export class UnifiedFileProcessorV2 {
                 rotativoValido: 0,
                 totalMediciones: 0
             };
+            
+            // ✅ NUEVO: Contador total de sesiones rechazadas por filtro automático
+            let totalSesionesRechazadasPorFiltro = 0;
 
             for (const grupo of grupos) {
                 try {
@@ -182,6 +185,11 @@ export class UnifiedFileProcessorV2 {
 
                     totalSesionesCreadas += resultado.sesionesCreadas;
                     sessionIds.push(...resultado.sessionIds);
+                    
+                    // ✅ NUEVO: Acumular sesiones rechazadas por filtro
+                    if (resultado.sesionesRechazadasPorFiltro) {
+                        totalSesionesRechazadasPorFiltro += resultado.sesionesRechazadasPorFiltro;
+                    }
 
                     // ✅ NUEVO: Acumular sessionDetails de cada grupo
                     if (resultado.sessionDetails && resultado.sessionDetails.length > 0) {
@@ -209,12 +217,16 @@ export class UnifiedFileProcessorV2 {
 
             logger.info(`✅ Procesamiento completado en ${processingTimeMs}ms`);
             logger.info(`   → ${totalSesionesCreadas} sesiones creadas`);
+            if (totalSesionesRechazadasPorFiltro > 0) {
+                logger.info(`   → 🚫 ${totalSesionesRechazadasPorFiltro} sesión(es) rechazada(s) por filtro automático (distancia < 500m o velocidad < 8 km/h)`);
+            }
             logger.info(`   → ${problemas.length} problemas encontrados`);
 
             return {
                 filesProcessed: archivos.length,
                 sesionesCreadas: totalSesionesCreadas,
                 sesionesOmitidas: 0, // V2 no omite, crea sesiones únicas
+                sesionesRechazadasPorFiltro: totalSesionesRechazadasPorFiltro, // ✅ NUEVO: Total rechazadas por filtro
                 sessionIds,
                 sessionDetails, // ✅ NUEVO: Devolver detalles de sesiones
                 estadisticas,
@@ -379,7 +391,7 @@ export class UnifiedFileProcessorV2 {
             }
         }
 
-        logger.info(`   → ${validationResult.validSessions.length} válidas, ${validationResult.invalidSessions.length} inválidas`);
+        logger.info(`   → ${validationResult.validSessions.length} válidas (estructura), ${validationResult.invalidSessions.length} inválidas (estructura)`);
 
         // PASO 3.5: Guardar sesiones válidas en BD
         const sessionIds: string[] = [];
@@ -392,6 +404,15 @@ export class UnifiedFileProcessorV2 {
             rotativoValido: 0,
             totalMediciones: 0
         };
+        
+        // ✅ NUEVO: Contador de sesiones rechazadas por filtro automático
+        let sesionesRechazadasPorFiltro = 0;
+        const sesionesRechazadasDetalle: Array<{
+            sessionNumber: number;
+            razon: string;
+            distancia?: number;
+            velocidad?: number;
+        }> = [];
 
         for (const session of validationResult.validSessions) {
             try {
@@ -505,8 +526,45 @@ export class UnifiedFileProcessorV2 {
                 }
 
             } catch (error: any) {
-                logger.error(`Error guardando sesión ${session.sessionNumber}`, error);
+                // Distinguir entre errores de filtro automático y otros errores
+                if (error.message && error.message.includes('Filtro automático')) {
+                    sesionesRechazadasPorFiltro++;
+                    // Extraer razón del error
+                    const razonMatch = error.message.match(/Filtro automático: (.+)/);
+                    const razon = razonMatch ? razonMatch[1] : error.message;
+                    
+                    sesionesRechazadasDetalle.push({
+                        sessionNumber: session.sessionNumber,
+                        razon
+                    });
+                    
+                    logger.warn(`   ⚠️ Sesión ${session.sessionNumber} omitida por filtro automático: ${razon}`, {
+                        sessionNumber: session.sessionNumber,
+                        startTime: session.startTime.toISOString(),
+                        endTime: session.endTime.toISOString(),
+                        tipoError: 'FILTRO_AUTOMATICO',
+                        totalRechazadas: sesionesRechazadasPorFiltro
+                    });
+                } else {
+                    logger.error(`   ❌ Error guardando sesión ${session.sessionNumber}:`, {
+                        error: error.message,
+                        stack: error.stack,
+                        sessionNumber: session.sessionNumber,
+                        tipoError: 'ERROR_PROCESAMIENTO'
+                    });
+                }
             }
+        }
+
+        // ✅ NUEVO: Resumen de sesiones rechazadas por filtro automático
+        if (sesionesRechazadasPorFiltro > 0) {
+            logger.info(`   📊 RESUMEN FILTRO AUTOMÁTICO: ${sesionesRechazadasPorFiltro} sesión(es) rechazada(s)`, {
+                totalRechazadas: sesionesRechazadasPorFiltro,
+                detalles: sesionesRechazadasDetalle.map(s => ({
+                    sesion: s.sessionNumber,
+                    razon: s.razon
+                }))
+            });
         }
 
         // ✅ NUEVO: Agregar sesiones inválidas al reporte para mostrar "por qué no se procesaron"
@@ -543,13 +601,22 @@ export class UnifiedFileProcessorV2 {
             ].filter(Boolean).length,
             sesionesCreadas: sessionIds.length,
             sesionesOmitidas: validationResult.invalidSessions.length,
+            sesionesRechazadasPorFiltro, // ✅ NUEVO: Sesiones rechazadas por filtro automático
             sessionIds,
             sessionDetails, // ✅ AHORA incluye sesiones válidas + inválidas con razones
             estadisticas,
-            problemas: validationResult.invalidSessions.map(s => ({
-                archivo: `Sesión ${s.sessionNumber}`,
-                error: s.invalidReason || 'Desconocido'
-            })),
+            problemas: [
+                ...validationResult.invalidSessions.map(s => ({
+                    archivo: `Sesión ${s.sessionNumber}`,
+                    error: s.invalidReason || 'Desconocido',
+                    tipo: 'INVALIDA_ESTRUCTURA'
+                })),
+                ...sesionesRechazadasDetalle.map(s => ({
+                    archivo: `Sesión ${s.sessionNumber}`,
+                    error: s.razon,
+                    tipo: 'RECHAZADA_FILTRO_AUTOMATICO'
+                }))
+            ],
             warnings: correlationResult.warnings
         };
     }
@@ -640,6 +707,34 @@ export class UnifiedFileProcessorV2 {
                 lastKnownPosition: persistedState.lastPosition,
                 lastEndTime: persistedState.lastSeenAt ?? vehicleState.lastEndTime ?? null
             };
+        }
+
+        // ✅ NUEVO: Validar distancia/velocidad ANTES de crear sesión
+        // NOTA: Si falla la validación, lanzamos error que será capturado en el try-catch del bucle
+        // para que no falle todo el grupo, solo se omite esa sesión específica
+        const validationResult = await this.validarDistanciaVelocidad(session, grupo, baseDate);
+        if (!validationResult.valida) {
+            const duracionSegundos = Math.floor((session.endTime.getTime() - session.startTime.getTime()) / 1000);
+            logger.warn(`   🚫 FILTRO AUTOMÁTICO: Sesión ${session.sessionNumber} RECHAZADA`, {
+                razon: validationResult.razon,
+                distanciaMetros: validationResult.distanciaMetros?.toFixed(2) || 'N/A',
+                velocidadMaximaKmh: validationResult.velocidadMaximaKmh?.toFixed(2) || 'N/A',
+                sessionNumber: session.sessionNumber,
+                duracionSegundos,
+                duracionFormato: `${Math.floor(duracionSegundos / 60)}m ${duracionSegundos % 60}s`,
+                startTime: session.startTime.toISOString(),
+                endTime: session.endTime.toISOString(),
+                tieneGPS: !!session.gps,
+                tieneEstabilidad: !!session.estabilidad,
+                tieneRotativo: !!session.rotativo
+            });
+            // Lanzar error para que se capture en el try-catch del bucle y se omita esta sesión
+            throw new Error(`Sesión inválida - Filtro automático: ${validationResult.razon}`);
+        } else {
+            // Log de sesión válida (solo si tiene datos GPS)
+            if (validationResult.distanciaMetros !== undefined) {
+                logger.debug(`   ✅ Sesión ${session.sessionNumber} válida (distancia: ${validationResult.distanciaMetros.toFixed(0)}m, velocidad: ${validationResult.velocidadMaximaKmh?.toFixed(1)} km/h)`);
+            }
         }
 
         const gpsInferenceNotes: string[] = [];
@@ -1317,6 +1412,144 @@ export class UnifiedFileProcessorV2 {
             logger.error(`❌ Error crítico en post-procesamiento para sesión ${sessionId}:`, error?.message);
             // No lanzar error para no fallar la subida completa
         }
+    }
+
+    /**
+     * ✅ NUEVO: Valida distancia y velocidad de una sesión ANTES de crearla
+     * Filtro automático: 
+     * - Sin GPS → INVALIDA
+     * - < 2 puntos GPS → INVALIDA
+     * - Distancia < 500m OR velocidad máxima < 8 km/h → INVALIDA
+     */
+    private async validarDistanciaVelocidad(
+        session: CorrelatedSession,
+        grupo: GrupoArchivos,
+        baseDate: Date
+    ): Promise<{
+        valida: boolean;
+        razon?: string;
+        distanciaMetros?: number;
+        velocidadMaximaKmh?: number;
+    }> {
+        // ✅ Si no hay GPS, sesión inválida
+        if (!session.gps || !grupo.archivos.gps) {
+            return {
+                valida: false,
+                razon: 'Sin archivo GPS (sesión inválida)'
+            };
+        }
+
+        try {
+            // Parsear GPS solo para validar
+            const result = parseGPSRobust(grupo.archivos.gps, baseDate);
+            const puntosSesion = result.puntos.filter(p =>
+                p.timestamp >= session.startTime && p.timestamp <= session.endTime
+            );
+
+            // ✅ Si hay menos de 2 puntos GPS, sesión inválida
+            if (puntosSesion.length < 2) {
+                return {
+                    valida: false,
+                    razon: `Menos de 2 puntos GPS (${puntosSesion.length} puntos) - sesión inválida`
+                };
+            }
+
+            // Calcular distancia total (en metros)
+            let distanciaTotalMetros = 0;
+            let velocidadMaximaKmh = 0;
+
+            for (let i = 1; i < puntosSesion.length; i++) {
+                const prev = puntosSesion[i - 1];
+                const curr = puntosSesion[i];
+
+                // Filtrar puntos GPS inválidos
+                if (prev.latitude === 0 && prev.longitude === 0) continue;
+                if (curr.latitude === 0 && curr.longitude === 0) continue;
+                if (prev.latitude < 35 || prev.latitude > 45) continue;
+                if (curr.latitude < 35 || curr.latitude > 45) continue;
+                if (prev.longitude < -10 || prev.longitude > 5) continue;
+                if (curr.longitude < -10 || curr.longitude > 5) continue;
+
+                // Calcular distancia usando Haversine
+                const distanciaKm = this.calculateHaversineDistance(
+                    prev.latitude, prev.longitude,
+                    curr.latitude, curr.longitude
+                );
+
+                // Filtrar saltos > 10 km entre puntos consecutivos
+                if (distanciaKm <= 10) {
+                    distanciaTotalMetros += distanciaKm * 1000; // Convertir a metros
+                }
+
+                // Calcular velocidad máxima
+                if (curr.speed !== null && curr.speed !== undefined) {
+                    velocidadMaximaKmh = Math.max(velocidadMaximaKmh, curr.speed);
+                }
+            }
+
+            // ✅ FILTRO AUTOMÁTICO: Distancia < 500m OR Velocidad máxima < 8 km/h
+            const DISTANCIA_MINIMA_METROS = 500;
+            const VELOCIDAD_MINIMA_KMH = 8;
+
+            // Log detallado antes de aplicar filtro
+            logger.debug(`   🔍 Validando sesión ${session.sessionNumber}: distancia=${distanciaTotalMetros.toFixed(0)}m, velocidad=${velocidadMaximaKmh.toFixed(1)} km/h, puntos=${puntosSesion.length}`);
+
+            if (distanciaTotalMetros < DISTANCIA_MINIMA_METROS) {
+                logger.debug(`   ❌ Filtro: distancia ${distanciaTotalMetros.toFixed(0)}m < ${DISTANCIA_MINIMA_METROS}m`);
+                return {
+                    valida: false,
+                    razon: `Distancia recorrida < ${DISTANCIA_MINIMA_METROS}m (${distanciaTotalMetros.toFixed(0)}m)`,
+                    distanciaMetros: distanciaTotalMetros,
+                    velocidadMaximaKmh
+                };
+            }
+
+            if (velocidadMaximaKmh < VELOCIDAD_MINIMA_KMH) {
+                logger.debug(`   ❌ Filtro: velocidad ${velocidadMaximaKmh.toFixed(1)} km/h < ${VELOCIDAD_MINIMA_KMH} km/h`);
+                return {
+                    valida: false,
+                    razon: `Velocidad máxima < ${VELOCIDAD_MINIMA_KMH} km/h (${velocidadMaximaKmh.toFixed(1)} km/h)`,
+                    distanciaMetros: distanciaTotalMetros,
+                    velocidadMaximaKmh
+                };
+            }
+
+            // Sesión válida
+            return {
+                valida: true,
+                distanciaMetros: distanciaTotalMetros,
+                velocidadMaximaKmh
+            };
+
+        } catch (error: any) {
+            logger.warn(`⚠️ Error validando distancia/velocidad para sesión ${session.sessionNumber}:`, error);
+            // Si hay error al validar, permitir la sesión (no bloquear por error técnico)
+            return { valida: true };
+        }
+    }
+
+    /**
+     * Calcula la distancia entre dos puntos GPS usando la fórmula de Haversine
+     */
+    private calculateHaversineDistance(
+        lat1: number,
+        lon1: number,
+        lat2: number,
+        lon2: number
+    ): number {
+        const R = 6371; // Radio de la Tierra en km
+        const toRad = (deg: number) => (deg * Math.PI) / 180;
+        
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        
+        return R * c; // Distancia en km
     }
 }
 

@@ -285,17 +285,31 @@ export class IngestionService {
                         continue;
                     }
 
-                    // Usar fecha personalizada si se proporciona, sino usar la fecha mínima por defecto
-                    const minDate = startDate ? this.parseStartDate(startDate) : this.minProcessingDateNumeric;
-                    const minDateLabel = startDate || this.minProcessingDateLabel;
-
-                    if (!this.isOnOrAfterMinProcessingDate(parsed.date, minDate)) {
-                        logger.info('Archivo ignorado por estar antes de la fecha de inicio configurada', {
-                            fileName,
-                            parsedDate: this.formatParsedDate(parsed.date),
-                            minProcessingDate: minDateLabel
-                        });
-                        continue;
+                    // ✅ DESACTIVADO: Filtro de fecha mínima eliminado para permitir procesar todas las fechas
+                    // Si se proporciona startDate, se respeta, pero si no, se procesan todas las fechas
+                    // const minDate = startDate ? this.parseStartDate(startDate) : this.minProcessingDateNumeric;
+                    // const minDateLabel = startDate || this.minProcessingDateLabel;
+                    //
+                    // if (!this.isOnOrAfterMinProcessingDate(parsed.date, minDate)) {
+                    //     logger.info('Archivo ignorado por estar antes de la fecha de inicio configurada', {
+                    //         fileName,
+                    //         parsedDate: this.formatParsedDate(parsed.date),
+                    //         minProcessingDate: minDateLabel
+                    //     });
+                    //     continue;
+                    // }
+                    
+                    // Solo aplicar filtro si se proporciona startDate explícitamente
+                    if (startDate) {
+                        const minDate = this.parseStartDate(startDate);
+                        if (!this.isOnOrAfterMinProcessingDate(parsed.date, minDate)) {
+                            logger.info('Archivo ignorado por estar antes de la fecha de inicio especificada', {
+                                fileName,
+                                parsedDate: this.formatParsedDate(parsed.date),
+                                minProcessingDate: startDate
+                            });
+                            continue;
+                        }
                     }
 
                     // Buscar vehículo por identifier
@@ -396,23 +410,24 @@ export class IngestionService {
                         throw new Error('No se pudo parsear nombre de archivo del primer job');
                     }
 
-                    if (!this.isOnOrAfterMinProcessingDate(parsed.date)) {
-                        logger.info('Grupo de ingesta eliminado por estar antes del inicio automático configurado', {
-                            groupKey,
-                            parsedDate: this.formatParsedDate(parsed.date),
-                            minProcessingDate: this.minProcessingDateLabel,
-                            files: jobs.map(j => j.fileName)
-                        });
-
-                        await prisma.ingestionJob.deleteMany({
-                            where: {
-                                id: { in: jobs.map(j => j.id) }
-                            }
-                        });
-
-                        result.errors.push(`Jobs eliminados por estar antes del corte ${this.minProcessingDateLabel}: ${groupKey}`);
-                        continue;
-                    }
+                    // ✅ DESACTIVADO: Filtro de fecha mínima eliminado para permitir procesar todas las fechas
+                    // if (!this.isOnOrAfterMinProcessingDate(parsed.date)) {
+                    //     logger.info('Grupo de ingesta eliminado por estar antes del inicio automático configurado', {
+                    //         groupKey,
+                    //         parsedDate: this.formatParsedDate(parsed.date),
+                    //         minProcessingDate: this.minProcessingDateLabel,
+                    //         files: jobs.map(j => j.fileName)
+                    //     });
+                    //
+                    //     await prisma.ingestionJob.deleteMany({
+                    //         where: {
+                    //             id: { in: jobs.map(j => j.id) }
+                    //         }
+                    //     });
+                    //
+                    //     result.errors.push(`Jobs eliminados por estar antes del corte ${this.minProcessingDateLabel}: ${groupKey}`);
+                    //     continue;
+                    // }
 
                     // ✅ VALIDAR QUE EL GRUPO ESTÉ COMPLETO (ESTABILIDAD + GPS + ROTATIVO)
                     const fileTypes = new Set(jobs.map(job => {

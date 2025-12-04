@@ -699,6 +699,12 @@ export async function generateStabilityEventsForSession(sessionId: string): Prom
         const [allGpsPoints, allRotativoPoints] = await Promise.all([
             prisma.gpsMeasurement.findMany({
                 where: { sessionId },
+                select: {
+                    timestamp: true,
+                    latitude: true,
+                    longitude: true,
+                    speed: true  // ✅ CRÍTICO: Incluir campo speed
+                },
                 orderBy: { timestamp: 'asc' }
             }),
             prisma.rotativoMeasurement.findMany({
@@ -708,6 +714,20 @@ export async function generateStabilityEventsForSession(sessionId: string): Prom
         ]);
 
         logger.info(`📡 Datos cargados: ${allGpsPoints.length} GPS, ${allRotativoPoints.length} Rotativo`);
+        
+        // ✅ DIAGNÓSTICO: Verificar si los puntos GPS tienen velocidad
+        const gpsWithSpeed = allGpsPoints.filter(gps => gps.speed && gps.speed > 0);
+        logger.info(`📊 GPS con velocidad válida: ${gpsWithSpeed.length}/${allGpsPoints.length}`);
+        if (gpsWithSpeed.length === 0 && allGpsPoints.length > 0) {
+            logger.warn(`⚠️ ADVERTENCIA: Los puntos GPS no tienen velocidad almacenada. Primeros 3 puntos:`, 
+                allGpsPoints.slice(0, 3).map(gps => ({
+                    timestamp: gps.timestamp,
+                    speed: gps.speed,
+                    lat: gps.latitude,
+                    lon: gps.longitude
+                }))
+            );
+        }
 
         /**
          * FASE 2: Búsqueda binaria optimizada para puntos GPS ordenados
@@ -769,16 +789,23 @@ export async function generateStabilityEventsForSession(sessionId: string): Prom
 
         // 4. Correlacionar con GPS y obtener velocidad (max ±30 segundos)
         let gpsCorrelated = 0;
+        let speedCorrelated = 0;
         for (const evento of eventos) {
             const closest = findClosestPoint(allGpsPoints, evento.timestamp, 30000);
             if (closest) {
                 evento.lat = closest.latitude;
                 evento.lon = closest.longitude;
-                evento.valores.velocity = closest.speed;
+                // ✅ CORRECCIÓN: Solo asignar velocidad si es válida (> 0 y no null/undefined)
+                if (closest.speed !== null && closest.speed !== undefined && closest.speed > 0) {
+                    // ✅ Convertir de m/s a km/h si es necesario (si speed < 100, asumir m/s)
+                    const speedKmh = closest.speed < 100 ? closest.speed * 3.6 : closest.speed;
+                    evento.valores.velocity = speedKmh;
+                    speedCorrelated++;
+                }
                 gpsCorrelated++;
             }
         }
-        logger.info(`📍 GPS correlacionado en ${gpsCorrelated}/${eventos.length} eventos`);
+        logger.info(`📍 GPS correlacionado en ${gpsCorrelated}/${eventos.length} eventos (velocidad: ${speedCorrelated})`);
 
         // 5. Correlacionar con estado del rotativo (max ±60 segundos)
         const stateMap: Record<string, number> = {
@@ -828,7 +855,8 @@ export async function generateStabilityEventsForSession(sessionId: string): Prom
         // 8. Guardar eventos en BD con TODOS los campos
         for (const e of eventos) {
             const rotativoState = (e as any).rotativoState ?? null; // Usar ?? en lugar de || para permitir 0
-            const speed = e.valores.velocity ?? null;
+            // ✅ CORRECCIÓN: Solo guardar velocidad si es válida (> 0)
+            const speed = (e.valores.velocity && e.valores.velocity > 0) ? e.valores.velocity : null;
             const interpolatedGPS = !e.lat; // Si no hay GPS, marca como interpolado (aunque aquí es NULL)
 
             await prisma.$executeRaw`

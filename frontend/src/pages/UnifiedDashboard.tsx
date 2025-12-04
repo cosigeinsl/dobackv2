@@ -24,9 +24,10 @@ const GeofencesReportTab = lazy(() =>
 const KPIDocumentationTab = lazy(() =>
     import('../components/kpi/KPIDocumentationTab').then(module => ({ default: module.KPIDocumentationTab }))
 );
-const DailyOperativeReportTab = lazy(() =>
-    import('../components/Dashboard/DailyOperativeReportTab').then(module => ({ default: module.DailyOperativeReportTab }))
-);
+// ✅ OCULTADO TEMPORALMENTE: Informe Diario Operativo
+// const DailyOperativeReportTab = lazy(() =>
+//     import('../components/Dashboard/DailyOperativeReportTab').then(module => ({ default: module.DailyOperativeReportTab }))
+// );
 
 // Import directo de SessionsAndRoutesView (no lazy por named export)
 import { SessionsAndRoutesView } from '../components/sessions/SessionsAndRoutesView';
@@ -41,7 +42,8 @@ const DASHBOARD_ROUTES = {
     '/dashboard/sesiones': { tabIndex: 4, permission: Permission.SESSIONS_VIEW },
     '/dashboard/documentacion-kpis': { tabIndex: 5, permission: Permission.DASHBOARD_VIEW_MANAGER, fallbackPermission: Permission.DASHBOARD_VIEW_EXECUTIVE },
     '/dashboard/geocercas': { tabIndex: 6, permission: Permission.GEOFENCES_VIEW },
-    '/dashboard/informe-diario': { tabIndex: 7, permission: Permission.SESSIONS_VIEW, fallbackPermission: Permission.DASHBOARD_VIEW_MANAGER },
+    // ✅ OCULTADO TEMPORALMENTE: Informe Diario Operativo
+    // '/dashboard/informe-diario': { tabIndex: 7, permission: Permission.SESSIONS_VIEW, fallbackPermission: Permission.DASHBOARD_VIEW_MANAGER },
 } as const;
 
 interface TabPanelProps {
@@ -298,7 +300,8 @@ const UnifiedDashboard: React.FC = () => {
                             <Tab label={isMobile ? "Sesiones" : "Sesiones & Recorridos"} />
                             <Tab label={isMobile ? "Docs" : "Documentación KPIs"} />
                             <Tab label={isMobile ? "Geocercas" : "Geocercas + Rotativo + GPS"} />
-                            <Tab label={isMobile ? "Informe" : "Informe Diario Operativo"} />
+                            {/* ✅ OCULTADO TEMPORALMENTE: Informe Diario Operativo */}
+                            {/* <Tab label={isMobile ? "Informe" : "Informe Diario Operativo"} /> */}
                         </Tabs>
                     )}
 
@@ -351,12 +354,12 @@ const UnifiedDashboard: React.FC = () => {
                         </Suspense>
                     </TabPanel>
 
-                    {/* Panel 8: Informe Diario Operativo */}
-                    <TabPanel value={activeTab} index={7}>
+                    {/* ✅ OCULTADO TEMPORALMENTE: Panel 8: Informe Diario Operativo */}
+                    {/* <TabPanel value={activeTab} index={7}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando informe diario..." variant="skeleton" />}>
                             <DailyOperativeReportTab />
                         </Suspense>
-                    </TabPanel>
+                    </TabPanel> */}
                 </Box>
             </DashboardErrorBoundary>
         </FilteredPageWrapper>

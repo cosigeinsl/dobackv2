@@ -26,6 +26,8 @@ import { getVehicleParkCenter } from '../../utils/mapHelpers';
 import ClusterPopup from '../ClusterPopup';
 import EventDetailsErrorBoundary from '../EventDetailsErrorBoundary';
 import EventDetailsModal from '../EventDetailsModal';
+import StabilityEventDetailModal from '../StabilityEventDetailModal';
+import StabilityEventPopup from '../StabilityEventPopup';
 import SelectedFiltersBar from '../filters/SelectedFiltersBar';
 import LocationDisplay from '../LocationDisplay';
 import { MapControls } from '../maps/MapControls';
@@ -159,6 +161,9 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     const [selectedCluster, setSelectedCluster] = useState<any | null>(null);
     const [showEventDetails, setShowEventDetails] = useState(false);
     const [selectedEvent, setSelectedEvent] = useState<any | null>(null);
+    // ✅ CORRECCIÓN: Estado para modal de detalle individual
+    const [selectedIndividualEvent, setSelectedIndividualEvent] = useState<any | null>(null);
+    const [showIndividualEventDetail, setShowIndividualEventDetail] = useState(false);
 
     // Estados para desglose de incidencias
     const [expandedCategory, setExpandedCategory] = useState<'grave' | 'moderada' | 'leve' | null>(null);
@@ -433,29 +438,20 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         logger.info('Popup de cluster abierto, expandiendo', { clusterId });
     }, []);
 
-    // Manejar click en evento individual
+    // Manejar click en evento individual - solo abrir popup del mapa, NO el modal
     const handleEventClick = useCallback((event: any, e?: L.LeafletMouseEvent) => {
         if (e) {
             e.originalEvent.stopPropagation();
         }
-        setSelectedEvent(event);
-        // Si el evento tiene un cluster asociado, mostrar los detalles del cluster
-        if (event.cluster) {
-            setSelectedCluster(event.cluster);
-            setShowEventDetails(true);
-        } else {
-            // Si no tiene cluster pero tiene datos, crear un cluster temporal para mostrar detalles
-            setSelectedCluster({
-                id: `event-${event.id || Date.now()}`,
-                lat: event.lat,
-                lng: event.lng,
-                events: [event],
-                frequency: 1,
-                dominantSeverity: event.severity || 'leve'
-            });
-            setShowEventDetails(true);
-        }
-        logger.info('Evento clickeado', { eventId: event.id, lat: event.lat, lng: event.lng });
+        // ✅ CORRECCIÓN: NO abrir el modal automáticamente, solo abrir el popup del mapa
+        // El modal solo se abre cuando el usuario hace clic en "Ver detalles completos"
+        logger.info('Evento individual clickeado', { eventId: event.id, lat: event.lat, lng: event.lng });
+    }, []);
+
+    // Manejar cerrar modal de detalle individual
+    const handleCloseIndividualEventDetail = useCallback(() => {
+        setShowIndividualEventDetail(false);
+        setSelectedIndividualEvent(null);
     }, []);
 
     // Manejar pantalla completa
@@ -1045,50 +1041,17 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 }
                             }}
                         >
-                            <Popup maxWidth={300} autoPan={true}>
-                                <div style={{ padding: '8px' }}>
-                                    <div style={{ fontWeight: 'bold', marginBottom: '8px' }}>
-                                        Evento Individual
-                                    </div>
-                                    <div style={{ fontSize: '12px', marginBottom: '4px' }}>
-                                        <strong>Severidad:</strong> {event.severity || cluster.dominantSeverity}
-                                    </div>
-                                    {event.timestamp && (
-                                        <div style={{ fontSize: '12px', marginBottom: '4px' }}>
-                                            <strong>Fecha:</strong> {new Date(event.timestamp).toLocaleString('es-ES')}
-                                        </div>
-                                    )}
-                                    {event.vehicleName && (
-                                        <div style={{ fontSize: '12px', marginBottom: '4px' }}>
-                                            <strong>Vehículo:</strong> {event.vehicleName}
-                                        </div>
-                                    )}
-                                    {/* ✅ CORRECCIÓN: Botón para ver detalles del evento individual */}
-                                    <button
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleEventClick({ ...event, cluster }, undefined);
-                                        }}
-                                        style={{
-                                            marginTop: '8px',
-                                            padding: '6px 12px',
-                                            background: '#10b981',
-                                            color: 'white',
-                                            border: 'none',
-                                            borderRadius: '4px',
-                                            cursor: 'pointer',
-                                            fontSize: '12px',
-                                            width: '100%',
-                                            marginBottom: '4px'
-                                        }}
-                                    >
-                                        Ver detalles del evento
-                                    </button>
-                                    {/* ✅ Botón para ver todos los eventos del cluster */}
-                                    {cluster.events && cluster.events.length > 1 && (
+                            <Popup maxWidth={320} autoPan={true}>
+                                {/* ✅ CORRECCIÓN: Usar StabilityEventPopup con formato igual a velocidad */}
+                                <StabilityEventPopup event={event} />
+                                {/* ✅ Botones de acción debajo del popup */}
+                                {cluster.events && cluster.events.length > 1 && (
+                                    <div style={{ padding: '8px', borderTop: '1px solid #eee', background: '#f8fafc' }}>
+                                        {/* ✅ Botón para ver todos los eventos del cluster */}
                                         <button
                                             onClick={(e) => {
                                                 e.stopPropagation();
+                                                e.preventDefault();
                                                 handleShowEventDetails(cluster);
                                             }}
                                             style={{
@@ -1104,8 +1067,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                         >
                                             Ver todos los eventos del cluster ({cluster.events.length})
                                         </button>
-                                    )}
-                                </div>
+                                    </div>
+                                )}
                             </Popup>
                             <LeafletTooltip>
                                 {event.vehicleName || 'Evento'} - {event.severity || cluster.dominantSeverity}
@@ -1383,12 +1346,12 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
                 {/* Ranking de zonas críticas */}
                 <div className="lg:col-span-1">
-                    <div className="rounded-lg shadow-md border border-slate-200 p-6" style={{ backgroundColor: '#ffffff' }}>
-                        <h3 className="text-sm font-semibold text-white mb-4 border-b border-slate-200 pb-4" style={{ backgroundColor: '#1e3a8a', padding: '16px 24px', borderRadius: '8px 8px 0 0', marginBottom: '16px' }}>
+                    <div className="rounded-lg shadow-md border border-slate-200 p-6" style={{ backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', height: '100%' }}>
+                        <h3 className="text-sm font-semibold text-white mb-4 border-b border-slate-200 pb-4" style={{ backgroundColor: '#1e3a8a', padding: '16px 24px', borderRadius: '8px 8px 0 0', marginBottom: '16px', flexShrink: 0 }}>
                             🏆 Ranking de Zonas Críticas
                         </h3>
 
-                        <div className="space-y-3" style={{ backgroundColor: '#ffffff' }}>
+                        <div className="space-y-3 h-[500px] overflow-y-auto pr-2" style={{ backgroundColor: '#ffffff', flex: '1 1 auto' }}>
                             {ranking.length === 0 ? (
                                 <div className="text-center py-8 text-slate-500" style={{ backgroundColor: '#ffffff' }}>
                                     <p>No hay zonas críticas para mostrar</p>
@@ -1534,7 +1497,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 </div>
             )}
 
-            {/* Modal de detalles de eventos */}
+            {/* Modal de detalles de eventos (cluster completo) */}
             {selectedCluster && (
                 <EventDetailsErrorBoundary>
                     <EventDetailsModal
@@ -1543,6 +1506,17 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                         events={selectedCluster.events || []}
                         location={selectedCluster.location || `${selectedCluster.lat?.toFixed(4)}, ${selectedCluster.lng?.toFixed(4)}`}
                         coordinates={{ lat: selectedCluster.lat, lng: selectedCluster.lng }}
+                    />
+                </EventDetailsErrorBoundary>
+            )}
+
+            {/* ✅ CORRECCIÓN: Modal de detalle individual del evento */}
+            {selectedIndividualEvent && (
+                <EventDetailsErrorBoundary>
+                    <StabilityEventDetailModal
+                        open={showIndividualEventDetail}
+                        onClose={handleCloseIndividualEventDetail}
+                        event={selectedIndividualEvent}
                     />
                 </EventDetailsErrorBoundary>
             )}

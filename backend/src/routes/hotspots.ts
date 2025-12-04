@@ -144,6 +144,7 @@ async function clusterEventsPostGIS(
                 se.details,
                 se."rotativoState",
                 se.severity,
+                se.speed,
                 s."vehicleId",
                 v.name as "vehicleName",
                 v.identifier as "vehicleIdentifier"
@@ -210,7 +211,8 @@ async function clusterEventsPostGIS(
                         'rotativoState', sub."rotativoState",
                         'vehicleId', sub."vehicleId",
                         'vehicleName', sub."vehicleName",
-                        'details', sub.details
+                        'speed', sub.speed,
+                        'details', COALESCE(sub.details, '{}'::jsonb)
                     ) ORDER BY sub.timestamp DESC)
                     FROM (
                         SELECT 
@@ -224,6 +226,7 @@ async function clusterEventsPostGIS(
                             "vehicleId",
                             "vehicleName",
                             "vehicleIdentifier",
+                            speed,
                             details
                         FROM clustered
                         WHERE cluster_id = base.cluster_id
@@ -243,7 +246,77 @@ async function clusterEventsPostGIS(
         if (cluster.grave_count > 0) dominantSeverity = 'grave';
         else if (cluster.moderada_count > 0) dominantSeverity = 'moderada';
 
-        const events = cluster.events || [];
+        const events = (cluster.events || []).map((event: any) => {
+            // ✅ CORRECCIÓN: Parsear details PRIMERO (siempre, no solo si no hay velocidad)
+            let details = event.details;
+            if (typeof details === 'string') {
+                try {
+                    details = JSON.parse(details);
+                } catch (e) {
+                    details = {};
+                }
+            }
+            details = details || {};
+            
+            // ✅ CORRECCIÓN: Extraer velocidad del evento si no está en el campo directo
+            let eventSpeed = event.speed ?? null;
+            
+            // ✅ Si speed es null o 0, intentar extraer de details
+            if (!eventSpeed || eventSpeed === 0) {
+                // 1. Intentar desde details.velocity
+                if (details.velocity !== undefined && details.velocity !== null) {
+                    const velocityVal = Number(details.velocity);
+                    if (Number.isFinite(velocityVal) && velocityVal > 0) {
+                        eventSpeed = velocityVal;
+                    }
+                }
+                
+                // 2. Intentar desde details.valores.velocity
+                if ((!eventSpeed || eventSpeed === 0) && details.valores?.velocity !== undefined && details.valores?.velocity !== null) {
+                    const velocityVal = Number(details.valores.velocity);
+                    if (Number.isFinite(velocityVal) && velocityVal > 0) {
+                        eventSpeed = velocityVal;
+                    }
+                }
+                
+                // 3. Intentar desde details.can.vehicleSpeed
+                if ((!eventSpeed || eventSpeed === 0) && details.can?.vehicleSpeed !== undefined && details.can?.vehicleSpeed !== null) {
+                    const vehicleSpeedVal = Number(details.can.vehicleSpeed);
+                    if (Number.isFinite(vehicleSpeedVal) && vehicleSpeedVal > 0) {
+                        eventSpeed = vehicleSpeedVal;
+                    }
+                }
+            }
+            
+            // ✅ Si la velocidad es < 100, puede estar en m/s, convertir a km/h
+            if (eventSpeed && eventSpeed > 0 && eventSpeed < 100) {
+                eventSpeed = eventSpeed * 3.6;
+            }
+            
+            // ✅ Logging para depuración (solo para el primer evento del primer cluster)
+            if (idx === 0 && events.indexOf(event) === 0) {
+                logger.debug('🔍 Procesando velocidad del evento', {
+                    eventId: event.id,
+                    speedDirect: event.speed,
+                    speedExtracted: eventSpeed,
+                    detailsType: typeof event.details,
+                    detailsIsUndefined: event.details === undefined,
+                    detailsIsNull: event.details === null,
+                    detailsRaw: event.details,
+                    detailsParsed: details,
+                    detailsVelocity: details?.velocity,
+                    detallesValoresVelocity: details?.valores?.velocity,
+                    detailsCanVehicleSpeed: details?.can?.vehicleSpeed
+                });
+            }
+            
+            // ✅ Añadir velocidad al evento si se encontró, y SIEMPRE preservar details parseado
+            return {
+                ...event,
+                speed: eventSpeed && eventSpeed > 0 ? eventSpeed : null,
+                details: details  // ✅ CRÍTICO: Usar details parseado, no event.details
+            };
+        });
         
         // ✅ AGRUPACIÓN TEMPORAL MEJORADA: Agrupar eventos que ocurren en el mismo momento
         // Si múltiples eventos ocurren dentro de una ventana temporal (timeWindowSeconds),
@@ -768,6 +841,7 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
                         timestamp: true,
                         type: true,
                         details: true,
+                        speed: true,  // ✅ CRÍTICO: Incluir campo speed
                         rotativoState: true,
                         Session: {
                             select: {
@@ -789,12 +863,13 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
                     const si = details.valores?.si ?? details.si ?? 0;
                     
                     // ✅ CORRECCIÓN: Extraer velocidad del evento (puede estar en e.speed o details.velocity)
-                    let eventSpeed = e.speed || 0;
+                    // ✅ NO usar || 0 porque convierte null en 0, usar ?? null
+                    let eventSpeed: number | null = e.speed ?? null;
                     if (!eventSpeed || eventSpeed === 0) {
-                        eventSpeed = details.velocity || details.valores?.velocity || 0;
+                        eventSpeed = details.velocity ?? details.valores?.velocity ?? null;
                     }
                     // ✅ Si la velocidad es < 100, puede estar en m/s, convertir a km/h
-                    if (eventSpeed > 0 && eventSpeed < 100) {
+                    if (eventSpeed && eventSpeed > 0 && eventSpeed < 100) {
                         eventSpeed = eventSpeed * 3.6;
                     }
                     
@@ -803,7 +878,7 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
                     let speedExcess = 0;
                     let speedViolationType: 'grave' | 'moderada' | 'leve' | null = null;
                     
-                    if (e.lat && e.lon && eventSpeed > 0) {
+                    if (e.lat && e.lon && eventSpeed && eventSpeed > 0) {
                         try {
                             const limitInfo = await tomtomSpeedLimitsService.obtenerLimiteVelocidad(e.lat, e.lon);
                             speedLimit = limitInfo.speedLimit || 0;
@@ -903,7 +978,7 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
                         location: `${e.lat?.toFixed(4) ?? '0.0000'}, ${e.lon?.toFixed(4) ?? '0.0000'}`,
                         si: si, // ✅ NUEVO: Incluir SI para análisis posterior
                         // ✅ CORRECCIÓN: Incluir información de velocidad y violación
-                        speed: eventSpeed,
+                        speed: eventSpeed && eventSpeed > 0 ? eventSpeed : null,  // ✅ Devolver null en lugar de 0
                         speedLimit: speedLimit,
                         speedExcess: speedExcess,
                         speedViolationType: speedViolationType,
