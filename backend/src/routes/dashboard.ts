@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import { DashboardController } from '../controllers/DashboardController';
+import { attachOrg } from '../middleware/attachOrg';
 import { authenticate } from '../middleware/auth';
 import { logger } from '../utils/logger';
 
@@ -8,8 +9,9 @@ const router = Router();
 const dashboardController = new DashboardController();
 const prisma = new PrismaClient();
 
-// Middleware de autenticación para todas las rutas del dashboard
+// Middleware de autenticación y organización para todas las rutas del dashboard
 router.use(authenticate);
+router.use(attachOrg);
 
 // Middleware de logging para todas las rutas del dashboard
 router.use((req, res, next) => {
@@ -21,7 +23,9 @@ router.use((req, res, next) => {
     next();
 });
 
-// Endpoint temporal para listar todos los vehicleId de VehicleKPI
+// ⚠️ DEPRECATED: Endpoint legacy no usado por el frontend actual.
+// Pendiente de eliminación en una fase futura.
+// Solo accesible por ADMIN si tiene algún uso residual interno del equipo.
 router.get('/metrics/vehicles-ids', async (req, res) => {
     try {
         const kpis = await prisma.vehicleKPI.findMany({ select: { vehicleId: true } });
@@ -32,7 +36,9 @@ router.get('/metrics/vehicles-ids', async (req, res) => {
     }
 });
 
-// Endpoint para obtener el KPI de un vehículo por vehicleId
+// ⚠️ DEPRECATED: Endpoint legacy no usado por el frontend actual.
+// Pendiente de eliminación en una fase futura.
+// Solo accesible por ADMIN si tiene algún uso residual interno del equipo.
 router.get('/metrics/vehicles/:vehicleId', async (req, res) => {
     try {
         const { vehicleId } = req.params;
@@ -49,9 +55,11 @@ router.get('/metrics/vehicles/:vehicleId', async (req, res) => {
     }
 });
 
+// ✅ FASE 4 - PUNTO 9: Endurecer endpoint OFICIAL
 // Ruta para obtener estadísticas generales con filtros globales
 router.get('/stats', async (req, res) => {
     try {
+        // ✅ CORRECCIÓN P9: Eliminar req.query.organizationId - el controlador usa req.user.organizationId
         // Aplicar filtros globales si están presentes
         const filters = {
             vehicles: req.query.vehicles ? (req.query.vehicles as string).split(',') : [],
@@ -61,8 +69,7 @@ router.get('/stats', async (req, res) => {
             clave: req.query.clave ? (req.query.clave as string).split(',') : [],
             severity: req.query.severity ? (req.query.severity as string).split(',') : [],
             roadType: req.query.roadType ? (req.query.roadType as string).split(',') : [],
-            sessionType: req.query.sessionType as string,
-            organizationId: req.query.organizationId as string
+            sessionType: req.query.sessionType as string
         };
 
         logger.info('Dashboard stats with filters:', filters);

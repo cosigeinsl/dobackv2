@@ -29,7 +29,15 @@ router.get('/estados-summary', authenticate, async (req: Request, res: Response)
         const prismaModule = require('../lib/prisma');
         const prisma = prismaModule.prisma || prismaModule.default;
 
-        const organizationId = req.user?.organizationId || 'default-org';
+        // ✅ CORRECCIÓN P0: Validación estricta de organizationId (sin fallback)
+        const organizationId = (req as any).user?.organizationId;
+        if (!organizationId) {
+            logger.error('Organization ID no encontrado en /estados-summary');
+            return res.status(400).json({
+                success: false,
+                error: 'Organization ID requerido'
+            });
+        }
         const from = req.query.from as string;
         const to = req.query.to as string;
 
@@ -93,7 +101,7 @@ router.get('/estados-summary', authenticate, async (req: Request, res: Response)
         // ✅ Obtener claves de esas sesiones (usando operational_state_segments, NO OperationalKey)
         // ✅ P0 CRÍTICO: Filtrar segmentos que se solapan con el rango de fechas
         const clavesRaw = await prisma.operational_state_segments.findMany({
-            where: { 
+            where: {
                 sessionId: { in: sessionIds },
                 ...(dateFrom && dateToExclusive ? {
                     AND: [
@@ -109,11 +117,11 @@ router.get('/estados-summary', authenticate, async (req: Request, res: Response)
             const segStart = segment.startTime > rangeStart ? segment.startTime : rangeStart;
             const segEndRaw = segment.endTime || segment.startTime;
             const segEnd = segEndRaw < rangeEnd ? segEndRaw : rangeEnd;
-            
+
             if (segEnd <= segStart) {
                 return 0; // Segmento fuera del rango
             }
-            
+
             return Math.floor((segEnd.getTime() - segStart.getTime()) / 1000); // Duración en segundos
         };
 
@@ -126,8 +134,8 @@ router.get('/estados-summary', authenticate, async (req: Request, res: Response)
                     durationSeconds: clippedDuration,
                     // Ajustar startTime y endTime para el segmento recortado
                     startTime: clave.startTime > dateFrom ? clave.startTime : dateFrom,
-                    endTime: clave.endTime && clave.endTime < dateToExclusive 
-                        ? clave.endTime 
+                    endTime: clave.endTime && clave.endTime < dateToExclusive
+                        ? clave.endTime
                         : dateToExclusive
                 };
             }).filter(clave => clave.durationSeconds > 0) // Filtrar segmentos vacíos después del recorte
@@ -253,7 +261,15 @@ router.get('/summary', authenticate, async (req: Request, res: Response) => {
         const prismaModule = require('../lib/prisma');
         const prisma = prismaModule.prisma || prismaModule.default;
 
-        const organizationId = req.user?.organizationId || 'default-org';
+        // ✅ CORRECCIÓN P0: Validación estricta de organizationId (sin fallback)
+        const organizationId = (req as any).user?.organizationId;
+        if (!organizationId) {
+            logger.error('Organization ID no encontrado en /summary');
+            return res.status(400).json({
+                success: false,
+                error: 'Organization ID requerido'
+            });
+        }
         const from = req.query.from as string;
         const to = req.query.to as string;
 
@@ -376,7 +392,15 @@ router.get('/timeline', authenticate, async (req: Request, res: Response) => {
         // ✅ Obtener prisma dinámicamente en runtime (evita undefined en tiempo de carga)
         const { prisma } = require('../lib/prisma');
 
-        const organizationId = req.user?.organizationId || 'default-org';
+        // ✅ CORRECCIÓN P0: Validación estricta de organizationId (sin fallback)
+        const organizationId = (req as any).user?.organizationId;
+        if (!organizationId) {
+            logger.error('Organization ID no encontrado en /timeline');
+            return res.status(400).json({
+                success: false,
+                error: 'Organization ID requerido'
+            });
+        }
         const from = req.query.from as string;
         const to = req.query.to as string;
         const vehicleId = req.query.vehicleId as string;
@@ -470,7 +494,7 @@ router.get('/:sessionId', authenticate, async (req: Request, res: Response) => {
             return res.status(404).json({ error: 'Sesión no encontrada' });
         }
 
-        if (sesion.organizationId !== req.user?.organizationId) {
+        if (sesion.organizationId !== (req as any).user?.organizationId) {
             return res.status(403).json({ error: 'Acceso denegado' });
         }
 
