@@ -19,45 +19,58 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className }) =>
 
     // Formatear vehículos seleccionados
     const selectedVehiclesDisplay = useMemo(() => {
+        // Si no hay vehículos disponibles, no mostrar nada
+        if (vehicles.length === 0) {
+            return null;
+        }
+        
+        // ✅ SIEMPRE mostrar "Todos los vehículos" si no hay selección o el array está vacío
         if (!filters.vehicles || filters.vehicles.length === 0) {
-            return null;
+            logger.info('✅ SelectedFiltersBar: No hay selección, mostrando todos:', vehicles.length);
+            return `Todos los vehículos (${vehicles.length})`;
         }
         
-        const selectedVehiclesList = vehicles.filter(v => 
-            filters.vehicles.includes(v.id) || 
-            filters.vehicles.includes(v.identifier) || 
-            filters.vehicles.includes(v.dobackId)
-        );
+        // Obtener todos los IDs posibles de cada vehículo
+        const getAllVehicleIds = (v: any): string[] => {
+            const ids: string[] = [];
+            if (v.id) ids.push(String(v.id));
+            if (v.identifier) ids.push(String(v.identifier));
+            if (v.dobackId) ids.push(String(v.dobackId));
+            return ids.filter(Boolean);
+        };
         
+        // Filtrar vehículos seleccionados usando todos los campos posibles
+        const selectedVehiclesList = vehicles.filter(v => {
+            const vehicleIds = getAllVehicleIds(v);
+            const selectedIds = filters.vehicles.map(id => String(id));
+            return vehicleIds.some(vId => selectedIds.includes(vId));
+        });
+        
+        // Si no se encontraron vehículos, mostrar "Todos los vehículos"
         if (selectedVehiclesList.length === 0) {
-            return null;
+            logger.info('✅ SelectedFiltersBar: No se encontraron vehículos, mostrando todos:', vehicles.length);
+            return `Todos los vehículos (${vehicles.length})`;
         }
         
-        // Debug: verificar qué campos tienen los vehículos
-        if (selectedVehiclesList.length > 0 && process.env.NODE_ENV === 'development') {
-            logger.debug('🔍 SelectedFiltersBar - Vehículo ejemplo:', {
-                name: selectedVehiclesList[0].name,
-                model: selectedVehiclesList[0].model,
-                brand: selectedVehiclesList[0].brand,
-                identifier: selectedVehiclesList[0].identifier,
-                allFields: Object.keys(selectedVehiclesList[0])
-            });
+        // ✅ Verificar si todos los vehículos están seleccionados
+        if (selectedVehiclesList.length === vehicles.length) {
+            logger.info('✅ SelectedFiltersBar: Todos los vehículos seleccionados');
+            return `Todos los vehículos (${vehicles.length})`;
         }
         
+        // Si hay un solo vehículo seleccionado
         if (selectedVehiclesList.length === 1) {
             const vehicle = selectedVehiclesList[0];
-            // Mostrar name seguido del model si está disponible (ej: "41.11 BRP Rozas")
             const vehicleId = vehicle.name || vehicle.dobackId || vehicle.identifier || vehicle.id;
-            // Intentar obtener model de diferentes formas posibles
             const model = vehicle.model ? String(vehicle.model).trim() : '';
             return model && model.length > 0 ? `${vehicleId} ${model}` : vehicleId;
         }
         
+        // Si hay múltiples vehículos seleccionados (pero no todos)
         const vehicleNames = selectedVehiclesList
             .slice(0, 3)
             .map(v => {
                 const vehicleId = v.name || v.dobackId || v.identifier || v.id;
-                // Intentar obtener model de diferentes formas posibles
                 const model = v.model ? String(v.model).trim() : '';
                 return model && model.length > 0 ? `${vehicleId} ${model}` : vehicleId;
             })
@@ -147,10 +160,13 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className }) =>
         return station?.name || selectedFireStation;
     }, [selectedFireStation, fireStations]);
 
+    // ✅ GARANTIZAR: Si hay vehículos disponibles, SIEMPRE mostrar la información
+    const finalSelectedVehiclesDisplay = selectedVehiclesDisplay || (vehicles.length > 0 ? `Todos los vehículos (${vehicles.length})` : null);
+    
     // Verificar si hay algún filtro activo
     const hasActiveFilters = useMemo(() => {
         return !!(
-            selectedVehiclesDisplay ||
+            finalSelectedVehiclesDisplay ||
             dateRangeDisplay ||
             rotativoDisplay ||
             clavesDisplay ||
@@ -158,10 +174,11 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className }) =>
             roadTypeDisplay ||
             fireStationDisplay
         );
-    }, [selectedVehiclesDisplay, dateRangeDisplay, rotativoDisplay, clavesDisplay, severityDisplay, roadTypeDisplay, fireStationDisplay]);
+    }, [finalSelectedVehiclesDisplay, dateRangeDisplay, rotativoDisplay, clavesDisplay, severityDisplay, roadTypeDisplay, fireStationDisplay]);
 
-    // Si no hay filtros activos, no mostrar nada
-    if (!hasActiveFilters) {
+    // ✅ SIEMPRE mostrar si hay vehículos disponibles O si hay otros filtros activos
+    // Solo ocultar si no hay vehículos Y no hay otros filtros
+    if (!hasActiveFilters && vehicles.length === 0) {
         return null;
     }
 
@@ -183,16 +200,16 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className }) =>
             style={{ backgroundColor: '#ffffff' }}
         >
             <div style={{ display: 'flex', flexDirection: 'row', gap: '12px', alignItems: 'center', flexWrap: 'nowrap' }}>
-                {/* Columna 1: Vehículos seleccionados */}
-                {selectedVehiclesDisplay && (
+                {/* Columna 1: Vehículos seleccionados - SIEMPRE mostrar si hay vehículos */}
+                {finalSelectedVehiclesDisplay && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0, whiteSpace: 'nowrap' }}>
                         <span style={{ fontWeight: 600, color: '#1e40af', fontSize: '0.75rem' }}>
-                            {filters.vehicles && filters.vehicles.length > 1 
-                                ? `Vehículos (${filters.vehicles.length}):` 
+                            {finalSelectedVehiclesDisplay.includes('Todos los vehículos') || (filters.vehicles && filters.vehicles.length > 1)
+                                ? 'Vehículos:' 
                                 : 'Vehículo:'}
                         </span>
                         <span style={{ color: '#1e3a8a', fontSize: '0.75rem' }}>
-                            {selectedVehiclesDisplay}
+                            {finalSelectedVehiclesDisplay}
                         </span>
                     </div>
                 )}
@@ -226,4 +243,3 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className }) =>
 };
 
 export default SelectedFiltersBar;
-
