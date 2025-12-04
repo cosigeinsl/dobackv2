@@ -390,7 +390,10 @@ jobs:
         
         # Verificar que el script existe (debe estar en el checkout)
         echo "🔍 Verificando ubicación del script..."
-        if [ -f "iniciar-dobacksoft.sh" ]; then
+        if [ -f "scripts/utils/iniciar-dobacksoft.sh" ]; then
+          echo "✅ Script encontrado en scripts/utils/"
+          SCRIPT_PATH="scripts/utils/iniciar-dobacksoft.sh"
+        elif [ -f "iniciar-dobacksoft.sh" ]; then
           echo "✅ Script encontrado en raíz del repositorio"
           SCRIPT_PATH="iniciar-dobacksoft.sh"
         elif [ -f "${{ secrets.APP_DIR }}/iniciar-dobacksoft.sh" ]; then
@@ -400,6 +403,8 @@ jobs:
           echo "❌ Error: iniciar-dobacksoft.sh no se encuentra"
           echo "📁 Listando archivos en raíz:"
           ls -la | head -20
+          echo "📁 Listando scripts/utils:"
+          ls -la scripts/utils/ 2>/dev/null || echo "   Directorio scripts/utils no existe"
           exit 1
         fi
         
