@@ -11,6 +11,7 @@ async function quickChartFetch(chartConfig: any): Promise<Buffer> {
             width: 800,
             height: 400,
             format: 'png',
+            backgroundColor: 'transparent', // ✅ OPTIMIZADO P1: Transparente para mejor compresión
             version: '3', // asegúrate de usar Chart.js v3 para compatibilidad con options.plugins
             chart: chartConfig
         })

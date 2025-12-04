@@ -1,8 +1,18 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import PDFDocument from 'pdfkit';
+import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { OrganizationService } from './OrganizationService';
+// ✅ CORRECCIÓN P0: Importar utilidades para generar gráficas y mapas reales
+import { fetchStaticMap } from '../utils/report/staticMap';
+// ✅ CORRECCIÓN P1: Importar formateadores de fechas
+import { formatDate, formatDateTime, formatDateTimeForCover } from '../utils/dateFormatters';
+// ✅ CORRECCIÓN P1: Importar límites unificados para PDFs
+import { PDF_EVENT_LIMITS, PDF_OPERATIONAL_KEY_LIMITS } from '../utils/pdfLimits';
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore falta tipos
+import fetch from 'node-fetch';
 
 export interface PDFExportConfig {
     type: string;
@@ -43,6 +53,216 @@ export interface KPIsConfig {
     organizationId?: string;
 }
 
+// ✅ CORRECCIÓN P0: Funciones auxiliares para generar gráficas reales
+/**
+ * Genera gráfica de distribución por severidad usando QuickChart
+ */
+async function generateSeverityDistributionChart(stats: { grave: number; moderada: number; leve: number }): Promise<Buffer | null> {
+    try {
+        const chartConfig = {
+            type: 'doughnut',
+            data: {
+                labels: ['Graves', 'Moderadas', 'Leves'],
+                datasets: [{
+                    data: [stats.grave, stats.moderada, stats.leve],
+                    backgroundColor: ['rgba(220, 38, 38, 0.8)', 'rgba(251, 146, 60, 0.8)', 'rgba(234, 179, 8, 0.8)'],
+                    borderColor: ['rgb(220, 38, 38)', 'rgb(251, 146, 60)', 'rgb(234, 179, 8)'],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                plugins: {
+                    legend: { position: 'bottom' },
+                    title: { display: true, text: 'Distribución por Severidad' }
+                }
+            }
+        };
+
+        const res = await fetch('https://quickchart.io/chart', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                width: 600,
+                height: 400,
+                format: 'png',
+                version: '3',
+                chart: chartConfig
+            })
+        });
+
+        if (!res.ok) {
+            logger.warn('Error generando gráfica de severidad', { status: res.status });
+            return null;
+        }
+
+        return Buffer.from(await res.arrayBuffer());
+    } catch (error) {
+        logger.error('Error generando gráfica de severidad', error);
+        return null;
+    }
+}
+
+/**
+ * Genera gráfica de evolución temporal de eventos
+ */
+async function generateTemporalEvolutionChart(events: any[]): Promise<Buffer | null> {
+    try {
+        // Agrupar eventos por día
+        const grouped: Record<string, number> = {};
+        events.forEach(event => {
+            const date = new Date(event.timestamp || event.last_occurrence || Date.now()).toISOString().slice(0, 10);
+            grouped[date] = (grouped[date] || 0) + 1;
+        });
+
+        const labels = Object.keys(grouped).sort();
+        const data = labels.map(k => grouped[k]);
+
+        if (labels.length === 0) {
+            return null;
+        }
+
+        const chartConfig = {
+            type: 'line',
+            data: {
+                labels: labels.map(d => new Date(d).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' })),
+                datasets: [{
+                    label: 'Eventos por día',
+                    data: data,
+                    borderColor: 'rgba(59, 130, 246, 0.8)',
+                    backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                plugins: {
+                    legend: { display: true, position: 'bottom' },
+                    title: { display: true, text: 'Evolución Temporal de Eventos' }
+                },
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        };
+
+        const res = await fetch('https://quickchart.io/chart', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                width: 800,
+                height: 400,
+                format: 'png',
+                version: '3',
+                chart: chartConfig
+            })
+        });
+
+        if (!res.ok) {
+            logger.warn('Error generando gráfica temporal', { status: res.status });
+            return null;
+        }
+
+        return Buffer.from(await res.arrayBuffer());
+    } catch (error) {
+        logger.error('Error generando gráfica temporal', error);
+        return null;
+    }
+}
+
+/**
+ * Genera gráfica de distribución de velocidad por tipo de vía
+ */
+async function generateSpeedByRoadTypeChart(events: any[]): Promise<Buffer | null> {
+    try {
+        const roadTypes: Record<string, number> = {};
+        events.forEach(event => {
+            const roadType = event.roadType || 'DESCONOCIDO';
+            roadTypes[roadType] = (roadTypes[roadType] || 0) + 1;
+        });
+
+        const labels = Object.keys(roadTypes);
+        const data = labels.map(k => roadTypes[k]);
+
+        if (labels.length === 0) {
+            return null;
+        }
+
+        const chartConfig = {
+            type: 'bar',
+            data: {
+                labels: labels.map(l => l.replace(/_/g, ' ').substring(0, 20)),
+                datasets: [{
+                    label: 'Eventos por tipo de vía',
+                    data: data,
+                    backgroundColor: 'rgba(59, 130, 246, 0.6)',
+                    borderColor: 'rgba(59, 130, 246, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                plugins: {
+                    legend: { display: false },
+                    title: { display: true, text: 'Distribución por Tipo de Vía' }
+                },
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        };
+
+        const res = await fetch('https://quickchart.io/chart', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                width: 800,
+                height: 400,
+                format: 'png',
+                version: '3',
+                chart: chartConfig
+            })
+        });
+
+        if (!res.ok) {
+            logger.warn('Error generando gráfica de tipo de vía', { status: res.status });
+            return null;
+        }
+
+        return Buffer.from(await res.arrayBuffer());
+    } catch (error) {
+        logger.error('Error generando gráfica de tipo de vía', error);
+        return null;
+    }
+}
+
+/**
+ * Genera mapa estático con marcadores de eventos
+ */
+async function generateEventsMap(events: any[]): Promise<Buffer | null> {
+    try {
+        // Filtrar eventos con coordenadas válidas
+        const validEvents = events.filter(e =>
+            e.lat && e.lng &&
+            !isNaN(Number(e.lat)) && !isNaN(Number(e.lng)) &&
+            e.lat >= -90 && e.lat <= 90 &&
+            e.lng >= -180 && e.lng <= 180
+        );
+
+        if (validEvents.length === 0) {
+            return null;
+        }
+
+        // Calcular centro promedio
+        const avgLat = validEvents.reduce((sum, e) => sum + Number(e.lat), 0) / validEvents.length;
+        const avgLng = validEvents.reduce((sum, e) => sum + Number(e.lng), 0) / validEvents.length;
+
+        // Generar mapa estático centrado en el promedio
+        return await fetchStaticMap(avgLat, avgLng, 13, 800, 400);
+    } catch (error) {
+        logger.error('Error generando mapa de eventos', error);
+        return null;
+    }
+}
+
 export class PDFExportService {
     private static readonly REPORTS_DIR = process.env.REPORTS_DIR || path.resolve('./reports');
 
@@ -52,6 +272,11 @@ export class PDFExportService {
     static async generateDashboardPDF(config: PDFExportConfig): Promise<Buffer> {
         try {
             logger.info('Generando PDF del dashboard', { config });
+
+            // ✅ VALIDACIÓN: Verificar que hay datos para generar PDF
+            if (!config.organizationId) {
+                throw new Error('OrganizationId es requerido para generar PDF del dashboard');
+            }
 
             // Crear directorio de reportes si no existe
             await this.ensureReportsDirectory();
@@ -88,14 +313,14 @@ export class PDFExportService {
 
             // Construir contenido del PDF
             this.buildDashboardCover(doc, { ...config, organizationName });
-            this.buildDashboardKPIs(doc, config);
+            await this.buildDashboardKPIs(doc, config);
 
             if (config.includeCharts) {
-                this.buildDashboardCharts(doc, config);
+                await this.buildDashboardCharts(doc, config);
             }
 
             if (config.includeEvents) {
-                this.buildDashboardEvents(doc, config);
+                await this.buildDashboardEvents(doc, config);
             }
 
             // ✅ NUEVO: Sección de claves operacionales
@@ -128,6 +353,11 @@ export class PDFExportService {
         try {
             logger.info('Generando PDF del análisis de velocidad', { eventsCount: config.events.length });
 
+            // ✅ VALIDACIÓN: Verificar que hay eventos para generar PDF
+            if (!config.events || config.events.length === 0) {
+                throw new Error('No hay eventos de velocidad disponibles para generar el PDF. Por favor, seleccione un período con datos.');
+            }
+
             await this.ensureReportsDirectory();
 
             const doc = new PDFDocument({
@@ -146,14 +376,14 @@ export class PDFExportService {
 
             // Construir contenido del PDF
             this.buildSpeedAnalysisCover(doc, config);
-            this.buildSpeedAnalysisSummary(doc, config);
+            await this.buildSpeedAnalysisSummary(doc, config);
 
             if (config.includeCharts) {
-                this.buildSpeedAnalysisCharts(doc, config);
+                await this.buildSpeedAnalysisCharts(doc, config);
             }
 
             if (config.includeMaps) {
-                this.buildSpeedAnalysisMaps(doc, config);
+                await this.buildSpeedAnalysisMaps(doc, config);
             }
 
             if (config.includeRecommendations) {
@@ -175,6 +405,11 @@ export class PDFExportService {
     static async generateEventsPDF(config: EventsConfig): Promise<Buffer> {
         try {
             logger.info('Generando PDF de eventos', { eventsCount: config.events.length });
+
+            // ✅ VALIDACIÓN: Verificar que hay eventos para generar PDF
+            if (!config.events || config.events.length === 0) {
+                throw new Error('No hay eventos disponibles para generar el PDF. Por favor, seleccione un período con datos.');
+            }
 
             await this.ensureReportsDirectory();
 
@@ -198,11 +433,11 @@ export class PDFExportService {
             this.buildEventsTable(doc, config);
 
             if (config.includeMaps) {
-                this.buildEventsMaps(doc, config);
+                await this.buildEventsMaps(doc, config);
             }
 
             if (config.includeCharts) {
-                this.buildEventsCharts(doc, config);
+                await this.buildEventsCharts(doc, config);
             }
 
             doc.end();
@@ -220,6 +455,11 @@ export class PDFExportService {
     static async generateKPIsPDF(config: KPIsConfig): Promise<Buffer> {
         try {
             logger.info('Generando PDF de KPIs avanzados', { config });
+
+            // ✅ VALIDACIÓN: Verificar que hay organización para generar PDF
+            if (!config.organizationId) {
+                throw new Error('OrganizationId es requerido para generar PDF de KPIs');
+            }
 
             await this.ensureReportsDirectory();
 
@@ -239,10 +479,10 @@ export class PDFExportService {
 
             // Construir contenido del PDF
             this.buildKPIsCover(doc, config);
-            this.buildKPIsSummary(doc, config);
+            await this.buildKPIsSummary(doc, config);
 
             if (config.includeCharts) {
-                this.buildKPIsCharts(doc, config);
+                await this.buildKPIsCharts(doc, config);
             }
 
             if (config.includeRecommendations) {
@@ -276,7 +516,7 @@ export class PDFExportService {
         doc.moveDown();
         doc.fontSize(16).text('Sistema de Gestión de Flotas DobackSoft', { align: 'center' });
         doc.moveDown();
-        doc.fontSize(12).text(`Generado el: ${new Date().toLocaleString('es-ES')}`, { align: 'center' });
+        doc.fontSize(12).text(`Generado el: ${formatDateTimeForCover(new Date())}`, { align: 'center' });
         doc.moveDown();
         // ✅ CORRECCIÓN: Mostrar nombre de organización en lugar de ID
         doc.fontSize(12).text(`Organización: ${config.organizationName || 'N/A'}`, { align: 'center' });
@@ -286,18 +526,12 @@ export class PDFExportService {
     /**
      * Construye la sección de KPIs del dashboard
      */
-    private static buildDashboardKPIs(doc: PDFKit.PDFDocument, config: PDFExportConfig): void {
+    private static async buildDashboardKPIs(doc: PDFKit.PDFDocument, config: PDFExportConfig): Promise<void> {
         doc.fontSize(18).text('Indicadores Clave de Rendimiento', { underline: true });
         doc.moveDown();
 
-        // KPIs simulados (en producción vendrían de la base de datos)
-        const kpis = [
-            { name: 'Horas de Conducción', value: '109:30', unit: 'horas' },
-            { name: 'Kilómetros Recorridos', value: '292.5', unit: 'km' },
-            { name: 'Tiempo en Parque', value: '45:20', unit: 'horas' },
-            { name: 'Tiempo con Rotativo', value: '67.8', unit: '%' },
-            { name: 'Total de Incidencias', value: '347', unit: 'eventos' }
-        ];
+        // ✅ CORRECCIÓN P0: Obtener KPIs reales desde la base de datos
+        const kpis = await this.getRealKPIs(config);
 
         kpis.forEach((kpi, index) => {
             doc.fontSize(12).text(`${kpi.name}: ${kpi.value} ${kpi.unit}`);
@@ -309,29 +543,88 @@ export class PDFExportService {
 
     /**
      * Construye la sección de gráficos del dashboard
+     * ✅ CORRECCIÓN P0: Generar gráficas reales en lugar de solo texto
      */
-    private static buildDashboardCharts(doc: PDFKit.PDFDocument, config: PDFExportConfig): void {
+    private static async buildDashboardCharts(doc: PDFKit.PDFDocument, config: PDFExportConfig): Promise<void> {
         doc.fontSize(18).text('Análisis Gráfico', { underline: true });
         doc.moveDown();
-        doc.fontSize(12).text('Los gráficos muestran las tendencias de los KPIs principales:');
+
+        try {
+            // Obtener estadísticas de eventos para gráfica de severidad
+            const eventStats = await this.getRealEventStatistics(config);
+
+            // Generar gráfica de distribución por severidad
+            const severityChart = await generateSeverityDistributionChart(eventStats);
+            if (severityChart) {
+                doc.fontSize(12).text('Distribución de Eventos por Severidad:', { underline: true });
+                doc.moveDown(0.5);
+                doc.image(severityChart, {
+                    fit: [500, 300],
+                    align: 'center'
+                });
         doc.moveDown();
-        doc.fontSize(12).text('• Distribución de tiempo por estado del vehículo');
-        doc.fontSize(12).text('• Evolución de incidencias por severidad');
-        doc.fontSize(12).text('• Análisis de velocidad por tipo de vía');
+            }
+
+            // Obtener eventos para gráfica temporal
+            const startDate = config.filters?.dateRange?.start ? new Date(config.filters.dateRange.start) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+            const endDate = config.filters?.dateRange?.end ? new Date(config.filters.dateRange.end) : new Date();
+
+            const sessions = await prisma.session.findMany({
+                where: {
+                    organizationId: config.organizationId,
+                    startTime: { gte: startDate, lte: endDate }
+                },
+                select: { id: true }
+            });
+
+            if (sessions.length > 0) {
+                const sessionIds = sessions.map(s => s.id);
+                const events = await prisma.stability_events.findMany({
+                    where: { session_id: { in: sessionIds } },
+                    select: { timestamp: true },
+                    take: 1000 // Limitar para performance
+                });
+
+                if (events.length > 0) {
+                    const temporalChart = await generateTemporalEvolutionChart(events);
+                    if (temporalChart) {
+                        doc.fontSize(12).text('Evolución Temporal de Eventos:', { underline: true });
+                        doc.moveDown(0.5);
+                        doc.image(temporalChart, {
+                            fit: [500, 300],
+                            align: 'center'
+                        });
+                        doc.moveDown();
+                    }
+                }
+            }
+        } catch (error) {
+            logger.error('Error generando gráficas del dashboard', error);
+            this.renderChartFallback(doc, 'Gráficas del Dashboard', [
+                'Distribución de tiempo por estado del vehículo',
+                'Evolución de incidencias por severidad',
+                'Análisis de velocidad por tipo de vía'
+            ]);
+        }
+
         doc.moveDown(2);
     }
 
     /**
      * Construye la sección de eventos del dashboard
      */
-    private static buildDashboardEvents(doc: PDFKit.PDFDocument, config: PDFExportConfig): void {
+    private static async buildDashboardEvents(doc: PDFKit.PDFDocument, config: PDFExportConfig): Promise<void> {
         doc.fontSize(18).text('Eventos Relevantes', { underline: true });
         doc.moveDown();
         doc.fontSize(12).text('Resumen de eventos críticos detectados:');
         doc.moveDown();
-        doc.fontSize(12).text('• 63 eventos graves identificados');
-        doc.fontSize(12).text('• 114 eventos moderados');
-        doc.fontSize(12).text('• 170 eventos leves');
+
+        // ✅ CORRECCIÓN P0: Obtener estadísticas reales de eventos desde la base de datos
+        const eventStats = await this.getRealEventStatistics(config);
+
+        doc.fontSize(12).text(`• ${eventStats.grave} eventos graves identificados`);
+        doc.fontSize(12).text(`• ${eventStats.moderada} eventos moderados`);
+        doc.fontSize(12).text(`• ${eventStats.leve} eventos leves`);
         doc.moveDown(2);
     }
 
@@ -357,7 +650,7 @@ export class PDFExportService {
         doc.moveDown();
         doc.fontSize(16).text('Sistema de Gestión de Flotas DobackSoft', { align: 'center' });
         doc.moveDown();
-        doc.fontSize(12).text(`Generado el: ${new Date().toLocaleString()}`, { align: 'center' });
+        doc.fontSize(12).text(`Generado el: ${formatDateTimeForCover(new Date())}`, { align: 'center' });
         doc.moveDown();
         doc.fontSize(12).text(`Eventos analizados: ${config.events.length}`, { align: 'center' });
         doc.moveDown(2);
@@ -366,43 +659,117 @@ export class PDFExportService {
     /**
      * Construye el resumen del análisis de velocidad
      */
-    private static buildSpeedAnalysisSummary(doc: PDFKit.PDFDocument, config: SpeedAnalysisConfig): void {
+    private static async buildSpeedAnalysisSummary(doc: PDFKit.PDFDocument, config: SpeedAnalysisConfig): Promise<void> {
         doc.fontSize(18).text('Resumen del Análisis', { underline: true });
         doc.moveDown();
         doc.fontSize(12).text(`Total de eventos de velocidad: ${config.events.length}`);
         doc.moveDown();
         doc.fontSize(12).text('Distribución por severidad:');
-        doc.fontSize(12).text('• Graves: 15 eventos');
-        doc.fontSize(12).text('• Moderados: 8 eventos');
-        doc.fontSize(12).text('• Leves: 12 eventos');
+
+        // ✅ CORRECCIÓN P0: Calcular distribución real desde eventos proporcionados
+        const speedStats = this.calculateSpeedStatisticsFromEvents(config.events);
+
+        doc.fontSize(12).text(`• Graves: ${speedStats.grave} eventos`);
+        doc.fontSize(12).text(`• Moderados: ${speedStats.moderada} eventos`);
+        doc.fontSize(12).text(`• Leves: ${speedStats.leve} eventos`);
         doc.moveDown(2);
     }
 
     /**
      * Construye la sección de gráficos del análisis de velocidad
+     * ✅ CORRECCIÓN P0: Generar gráficas reales en lugar de solo texto
      */
-    private static buildSpeedAnalysisCharts(doc: PDFKit.PDFDocument, config: SpeedAnalysisConfig): void {
+    private static async buildSpeedAnalysisCharts(doc: PDFKit.PDFDocument, config: SpeedAnalysisConfig): Promise<void> {
         doc.fontSize(18).text('Análisis Gráfico', { underline: true });
         doc.moveDown();
-        doc.fontSize(12).text('Gráficos incluidos:');
+
+        try {
+            // Gráfica de distribución por severidad
+            const speedStats = this.calculateSpeedStatisticsFromEvents(config.events);
+            const severityChart = await generateSeverityDistributionChart(speedStats);
+            if (severityChart) {
+                doc.fontSize(12).text('Distribución de Excesos por Severidad:', { underline: true });
+                doc.moveDown(0.5);
+                doc.image(severityChart, {
+                    fit: [500, 300],
+                    align: 'center'
+                });
         doc.moveDown();
-        doc.fontSize(12).text('• Distribución de velocidad por tipo de vía');
-        doc.fontSize(12).text('• Evolución temporal de eventos de velocidad');
-        doc.fontSize(12).text('• Análisis de correlación velocidad-estabilidad');
+            }
+
+            // Gráfica de distribución por tipo de vía
+            if (config.events.length > 0) {
+                const roadTypeChart = await generateSpeedByRoadTypeChart(config.events);
+                if (roadTypeChart) {
+                    doc.fontSize(12).text('Distribución por Tipo de Vía:', { underline: true });
+                    doc.moveDown(0.5);
+                    doc.image(roadTypeChart, {
+                        fit: [500, 300],
+                        align: 'center'
+                    });
+                    doc.moveDown();
+                }
+
+                // Gráfica de evolución temporal
+                const temporalChart = await generateTemporalEvolutionChart(config.events);
+                if (temporalChart) {
+                    doc.fontSize(12).text('Evolución Temporal de Excesos:', { underline: true });
+                    doc.moveDown(0.5);
+                    doc.image(temporalChart, {
+                        fit: [500, 300],
+                        align: 'center'
+                    });
+                    doc.moveDown();
+                }
+            }
+        } catch (error) {
+            logger.error('Error generando gráficas de velocidad', error);
+            this.renderChartFallback(doc, 'Gráficas de Velocidad', [
+                'Distribución de velocidad por tipo de vía',
+                'Evolución temporal de eventos de velocidad',
+                'Análisis de correlación velocidad-estabilidad'
+            ]);
+        }
+
         doc.moveDown(2);
     }
 
     /**
      * Construye la sección de mapas del análisis de velocidad
+     * ✅ CORRECCIÓN P0: Generar mapas reales en lugar de solo texto
      */
-    private static buildSpeedAnalysisMaps(doc: PDFKit.PDFDocument, config: SpeedAnalysisConfig): void {
+    private static async buildSpeedAnalysisMaps(doc: PDFKit.PDFDocument, config: SpeedAnalysisConfig): Promise<void> {
         doc.fontSize(18).text('Análisis Geográfico', { underline: true });
         doc.moveDown();
-        doc.fontSize(12).text('Mapas incluidos:');
+
+        try {
+            if (config.events && config.events.length > 0) {
+                const mapBuffer = await generateEventsMap(config.events);
+                if (mapBuffer) {
+                    doc.fontSize(12).text('Mapa de Ubicaciones de Excesos de Velocidad:', { underline: true });
+                    doc.moveDown(0.5);
+                    doc.image(mapBuffer, {
+                        fit: [500, 300],
+                        align: 'center'
+                    });
+                    doc.moveDown();
+                } else {
+                    doc.fontSize(12).text('No se pudo generar el mapa (sin coordenadas válidas)');
+                    doc.moveDown();
+                }
+            } else {
+                doc.fontSize(12).text('No hay eventos disponibles para generar mapa');
+                doc.moveDown();
+            }
+        } catch (error) {
+            logger.error('Error generando mapa de velocidad', error);
+            doc.fontSize(12).text('Error al generar mapa. Mostrando información textual:', { underline: true });
         doc.moveDown();
         doc.fontSize(12).text('• Mapa de calor de eventos de velocidad');
         doc.fontSize(12).text('• Ubicaciones de puntos críticos');
         doc.fontSize(12).text('• Rutas con mayor incidencia');
+        }
+
         doc.moveDown(2);
     }
 
@@ -428,7 +795,7 @@ export class PDFExportService {
         doc.moveDown();
         doc.fontSize(16).text('Sistema de Gestión de Flotas DobackSoft', { align: 'center' });
         doc.moveDown();
-        doc.fontSize(12).text(`Generado el: ${new Date().toLocaleString()}`, { align: 'center' });
+        doc.fontSize(12).text(`Generado el: ${formatDateTimeForCover(new Date())}`, { align: 'center' });
         doc.moveDown();
         doc.fontSize(12).text(`Total de eventos: ${config.events.length}`, { align: 'center' });
         doc.moveDown(2);
@@ -443,9 +810,13 @@ export class PDFExportService {
         doc.fontSize(12).text(`Total de eventos analizados: ${config.events.length}`);
         doc.moveDown();
         doc.fontSize(12).text('Distribución por tipo:');
-        doc.fontSize(12).text('• Eventos de estabilidad: 85%');
-        doc.fontSize(12).text('• Eventos de velocidad: 10%');
-        doc.fontSize(12).text('• Eventos de rotativo: 5%');
+
+        // ✅ CORRECCIÓN P0: Calcular distribución real desde eventos proporcionados
+        const typeDistribution = this.calculateEventTypeDistribution(config.events);
+
+        doc.fontSize(12).text(`• Eventos de estabilidad: ${typeDistribution.stability}%`);
+        doc.fontSize(12).text(`• Eventos de velocidad: ${typeDistribution.speed}%`);
+        doc.fontSize(12).text(`• Eventos de rotativo: ${typeDistribution.rotativo}%`);
         doc.moveDown(2);
     }
 
@@ -469,13 +840,14 @@ export class PDFExportService {
         doc.moveDown();
 
         // Eventos de ejemplo
-        const sampleEvents = config.events.slice(0, 10); // Mostrar solo los primeros 10
+        // ✅ CORRECCIÓN P1: Usar límite unificado
+        const sampleEvents = config.events.slice(0, PDF_EVENT_LIMITS.MAX_SAMPLE_EVENTS);
         sampleEvents.forEach((event, index) => {
             if (doc.y > 700) { // Nueva página si se acerca al final
                 doc.addPage();
             }
 
-            doc.text(new Date(event.timestamp || Date.now()).toLocaleDateString(), 50, doc.y);
+            doc.text(formatDate(event.timestamp || Date.now()), 50, doc.y);
             doc.text(event.type || 'Estabilidad', 150, doc.y);
             doc.text(event.severity || 'M', 250, doc.y);
             doc.text(event.location || 'N/A', 350, doc.y);
@@ -487,29 +859,109 @@ export class PDFExportService {
 
     /**
      * Construye la sección de mapas de eventos
+     * ✅ CORRECCIÓN P0: Generar mapas reales en lugar de solo texto
      */
-    private static buildEventsMaps(doc: PDFKit.PDFDocument, config: EventsConfig): void {
+    private static async buildEventsMaps(doc: PDFKit.PDFDocument, config: EventsConfig): Promise<void> {
         doc.fontSize(18).text('Análisis Geográfico', { underline: true });
         doc.moveDown();
-        doc.fontSize(12).text('Mapas incluidos:');
+
+        try {
+            if (config.events && config.events.length > 0) {
+                const mapBuffer = await generateEventsMap(config.events);
+                if (mapBuffer) {
+                    doc.fontSize(12).text('Mapa de Ubicaciones de Eventos:', { underline: true });
+                    doc.moveDown(0.5);
+                    doc.image(mapBuffer, {
+                        fit: [500, 300],
+                        align: 'center'
+                    });
+                    doc.moveDown();
+                } else {
+                    doc.fontSize(12).text('No se pudo generar el mapa (sin coordenadas válidas)');
+                    doc.moveDown();
+                }
+            } else {
+                doc.fontSize(12).text('No hay eventos disponibles para generar mapa');
+                doc.moveDown();
+            }
+        } catch (error) {
+            logger.error('Error generando mapa de eventos', error);
+            doc.fontSize(12).text('Error al generar mapa. Mostrando información textual:', { underline: true });
         doc.moveDown();
         doc.fontSize(12).text('• Mapa de calor de eventos');
         doc.fontSize(12).text('• Ubicaciones críticas');
         doc.fontSize(12).text('• Rutas con mayor incidencia');
+        }
+
         doc.moveDown(2);
     }
 
     /**
      * Construye la sección de gráficos de eventos
+     * ✅ CORRECCIÓN P0: Generar gráficas reales en lugar de solo texto
      */
-    private static buildEventsCharts(doc: PDFKit.PDFDocument, config: EventsConfig): void {
+    private static async buildEventsCharts(doc: PDFKit.PDFDocument, config: EventsConfig): Promise<void> {
         doc.fontSize(18).text('Análisis Gráfico', { underline: true });
         doc.moveDown();
-        doc.fontSize(12).text('Gráficos incluidos:');
+
+        try {
+            if (config.events && config.events.length > 0) {
+                // Calcular estadísticas de severidad desde los eventos
+                let grave = 0;
+                let moderada = 0;
+                let leve = 0;
+
+                config.events.forEach(event => {
+                    const severity = (event.severity || '').toString().toLowerCase();
+                    if (severity === 'grave' || severity === 'critical') {
+                        grave++;
+                    } else if (severity === 'moderada' || severity === 'high') {
+                        moderada++;
+                    } else {
+                        leve++;
+                    }
+                });
+
+                const severityChart = await generateSeverityDistributionChart({
+                    grave,
+                    moderada,
+                    leve
+                });
+
+                if (severityChart) {
+                    doc.fontSize(12).text('Distribución de Eventos por Severidad:', { underline: true });
+                    doc.moveDown(0.5);
+                    doc.image(severityChart, {
+                        fit: [500, 300],
+                        align: 'center'
+                    });
         doc.moveDown();
-        doc.fontSize(12).text('• Distribución por severidad');
-        doc.fontSize(12).text('• Evolución temporal');
-        doc.fontSize(12).text('• Análisis por vehículo');
+                }
+
+                // Gráfica de evolución temporal
+                const temporalChart = await generateTemporalEvolutionChart(config.events);
+                if (temporalChart) {
+                    doc.fontSize(12).text('Evolución Temporal de Eventos:', { underline: true });
+                    doc.moveDown(0.5);
+                    doc.image(temporalChart, {
+                        fit: [500, 300],
+                        align: 'center'
+                    });
+                    doc.moveDown();
+                }
+            } else {
+                doc.fontSize(12).text('No hay eventos disponibles para generar gráficas');
+                doc.moveDown();
+            }
+        } catch (error) {
+            logger.error('Error generando gráficas de eventos', error);
+            this.renderChartFallback(doc, 'Gráficas de Eventos', [
+                'Distribución por severidad',
+                'Evolución temporal',
+                'Análisis por vehículo'
+            ]);
+        }
+
         doc.moveDown(2);
     }
 
@@ -521,7 +973,7 @@ export class PDFExportService {
         doc.moveDown();
         doc.fontSize(16).text('Sistema de Gestión de Flotas DobackSoft', { align: 'center' });
         doc.moveDown();
-        doc.fontSize(12).text(`Generado el: ${new Date().toLocaleString()}`, { align: 'center' });
+        doc.fontSize(12).text(`Generado el: ${formatDateTimeForCover(new Date())}`, { align: 'center' });
         doc.moveDown();
         doc.fontSize(12).text(`Período: ${config.dateRange?.start || 'N/A'} - ${config.dateRange?.end || 'N/A'}`, { align: 'center' });
         doc.moveDown(2);
@@ -530,29 +982,95 @@ export class PDFExportService {
     /**
      * Construye el resumen de KPIs
      */
-    private static buildKPIsSummary(doc: PDFKit.PDFDocument, config: KPIsConfig): void {
+    private static async buildKPIsSummary(doc: PDFKit.PDFDocument, config: KPIsConfig): Promise<void> {
         doc.fontSize(18).text('Resumen de KPIs', { underline: true });
         doc.moveDown();
         doc.fontSize(12).text('Indicadores clave analizados:');
         doc.moveDown();
-        doc.fontSize(12).text('• Eficiencia operativa: 87.5%');
-        doc.fontSize(12).text('• Disponibilidad de vehículos: 94.2%');
-        doc.fontSize(12).text('• Tiempo de respuesta promedio: 12.3 min');
-        doc.fontSize(12).text('• Coste por kilómetro: €0.45');
+
+        // ✅ CORRECCIÓN P0: Obtener KPIs reales desde la base de datos
+        const kpis = await this.getRealKPIs(config);
+
+        // Mostrar KPIs relevantes (si están disponibles)
+        if (kpis.length > 0) {
+            kpis.forEach((kpi) => {
+                doc.fontSize(12).text(`• ${kpi.name}: ${kpi.value} ${kpi.unit}`);
+            });
+        } else {
+            doc.fontSize(12).text('• No hay datos disponibles para el período seleccionado');
+        }
         doc.moveDown(2);
     }
 
     /**
      * Construye la sección de gráficos de KPIs
+     * ✅ CORRECCIÓN P0: Generar gráficas reales en lugar de solo texto
      */
-    private static buildKPIsCharts(doc: PDFKit.PDFDocument, config: KPIsConfig): void {
+    private static async buildKPIsCharts(doc: PDFKit.PDFDocument, config: KPIsConfig): Promise<void> {
         doc.fontSize(18).text('Análisis Gráfico', { underline: true });
         doc.moveDown();
-        doc.fontSize(12).text('Gráficos incluidos:');
+
+        try {
+            // Obtener eventos para gráfica temporal de KPIs
+            const startDate = config.dateRange?.start ? new Date(config.dateRange.start) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+            const endDate = config.dateRange?.end ? new Date(config.dateRange.end) : new Date();
+
+            const sessions = await prisma.session.findMany({
+                where: {
+                    organizationId: config.organizationId,
+                    startTime: { gte: startDate, lte: endDate }
+                },
+                select: { id: true }
+            });
+
+            if (sessions.length > 0) {
+                const sessionIds = sessions.map(s => s.id);
+                const events = await prisma.stability_events.findMany({
+                    where: { session_id: { in: sessionIds } },
+                    select: { timestamp: true },
+                    take: 1000 // Limitar para performance
+                });
+
+                if (events.length > 0) {
+                    const temporalChart = await generateTemporalEvolutionChart(events);
+                    if (temporalChart) {
+                        doc.fontSize(12).text('Evolución Temporal de Eventos (KPIs):', { underline: true });
+                        doc.moveDown(0.5);
+                        doc.image(temporalChart, {
+                            fit: [500, 300],
+                            align: 'center'
+                        });
         doc.moveDown();
-        doc.fontSize(12).text('• Evolución de KPIs principales');
-        doc.fontSize(12).text('• Comparativa entre vehículos');
-        doc.fontSize(12).text('• Análisis de tendencias');
+                    }
+                }
+            }
+
+            // Obtener estadísticas de eventos para gráfica de severidad
+            // ✅ CORRECCIÓN: Convertir KPIsConfig a PDFExportConfig para getRealEventStatistics
+            const eventStats = await this.getRealEventStatistics({
+                type: 'kpis',
+                organizationId: config.organizationId,
+                filters: config.filters || { dateRange: config.dateRange }
+            });
+            const severityChart = await generateSeverityDistributionChart(eventStats);
+            if (severityChart) {
+                doc.fontSize(12).text('Distribución de Eventos por Severidad:', { underline: true });
+                doc.moveDown(0.5);
+                doc.image(severityChart, {
+                    fit: [500, 300],
+                    align: 'center'
+                });
+                doc.moveDown();
+            }
+        } catch (error) {
+            logger.error('Error generando gráficas de KPIs', error);
+            this.renderChartFallback(doc, 'Gráficas de KPIs', [
+                'Evolución de KPIs principales',
+                'Comparativa entre vehículos',
+                'Análisis de tendencias'
+            ]);
+        }
+
         doc.moveDown(2);
     }
 
@@ -610,8 +1128,9 @@ export class PDFExportService {
             doc.fontSize(16).text('Claves Recientes:');
             doc.moveDown(0.5);
 
-            operationalKeys.claves_recientes.slice(0, 10).forEach((clave: any, idx: number) => {
-                const inicio = new Date(clave.inicio).toLocaleString('es-ES');
+            // ✅ CORRECCIÓN P1: Usar límite unificado
+            operationalKeys.claves_recientes.slice(0, PDF_OPERATIONAL_KEY_LIMITS.MAX_RECENT_KEYS).forEach((clave: any, idx: number) => {
+                const inicio = formatDateTime(new Date(clave.inicio));
                 doc.fontSize(10).text(
                     `${idx + 1}. ${clave.tipoNombre || `Clave ${clave.tipo}`} - ` +
                     `${inicio} - ${clave.duracion ? Math.round(clave.duracion / 60) : 0} min` +
@@ -655,5 +1174,376 @@ export class PDFExportService {
 
         doc.fontSize(12).text(interpretacion);
         doc.moveDown(2);
+    }
+
+    /**
+     * ✅ CORRECCIÓN P0: Obtiene KPIs reales desde la base de datos
+     */
+    private static async getRealKPIs(config: PDFExportConfig | KPIsConfig): Promise<Array<{ name: string; value: string; unit: string }>> {
+        try {
+            if (!config.organizationId) {
+                logger.warn('No organizationId provided for KPIs, returning empty array');
+                return [];
+            }
+
+            // Obtener filtros de fecha
+            const filters = config.filters || {};
+            const dateFrom = filters.from || filters.startDate || ((config as KPIsConfig).dateRange?.start);
+            const dateTo = filters.to || filters.endDate || ((config as KPIsConfig).dateRange?.end);
+            const vehicleIds = filters.vehicleIds || filters.vehicles;
+
+            // Si no hay fechas, usar últimos 30 días
+            const endDate = dateTo ? new Date(dateTo) : new Date();
+            const startDate = dateFrom ? new Date(dateFrom) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+            // Obtener sesiones en el rango
+            const sessionsWhere: any = {
+                organizationId: config.organizationId,
+                startTime: {
+                    gte: startDate,
+                    lte: endDate
+                }
+            };
+
+            if (vehicleIds && Array.isArray(vehicleIds) && vehicleIds.length > 0) {
+                sessionsWhere.vehicleId = { in: vehicleIds };
+            }
+
+            const sessions = await prisma.session.findMany({
+                where: sessionsWhere,
+                select: {
+                    id: true,
+                    startTime: true,
+                    endTime: true,
+                    vehicleId: true
+                }
+            });
+
+            if (sessions.length === 0) {
+                logger.warn('No hay sesiones disponibles para calcular KPIs', {
+                    organizationId: config.organizationId,
+                    dateRange: { startDate, endDate }
+                });
+                return [];
+            }
+
+            const sessionIds = sessions.map(s => s.id);
+
+            // Calcular horas de conducción
+            let totalDrivingSeconds = 0;
+            sessions.forEach(session => {
+                const start = session.startTime;
+                const end = session.endTime || new Date();
+                const duration = Math.max(0, end.getTime() - start.getTime());
+                totalDrivingSeconds += Math.floor(duration / 1000);
+            });
+
+            const hours = Math.floor(totalDrivingSeconds / 3600);
+            const minutes = Math.floor((totalDrivingSeconds % 3600) / 60);
+            const drivingHoursFormatted = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+
+            // Calcular kilómetros recorridos
+            const gpsPoints = await prisma.gpsMeasurement.findMany({
+                where: { sessionId: { in: sessionIds } },
+                select: {
+                    latitude: true,
+                    longitude: true,
+                    timestamp: true,
+                    sessionId: true
+                },
+                orderBy: { timestamp: 'asc' }
+            });
+
+            let totalKm = 0;
+            const gpsBySession = new Map<string, typeof gpsPoints>();
+            gpsPoints.forEach(point => {
+                if (!gpsBySession.has(point.sessionId)) {
+                    gpsBySession.set(point.sessionId, []);
+                }
+                gpsBySession.get(point.sessionId)!.push(point);
+            });
+
+            // Calcular distancia usando Haversine
+            gpsBySession.forEach((points, sessionId) => {
+                if (points.length < 2) return;
+                for (let i = 1; i < points.length; i++) {
+                    const prev = points[i - 1];
+                    const curr = points[i];
+                    const distance = this.haversineDistance(
+                        prev.latitude,
+                        prev.longitude,
+                        curr.latitude,
+                        curr.longitude
+                    );
+                    totalKm += distance;
+                }
+            });
+
+            // Calcular tiempo en parque (Clave 1)
+            const parkSegments = await prisma.operational_state_segments.findMany({
+                where: {
+                    sessionId: { in: sessionIds },
+                    clave: 1
+                },
+                select: {
+                    durationSeconds: true
+                }
+            });
+
+            let totalParkSeconds = 0;
+            parkSegments.forEach(seg => {
+                totalParkSeconds += seg.durationSeconds || 0;
+            });
+
+            const parkHours = Math.floor(totalParkSeconds / 3600);
+            const parkMinutes = Math.floor((totalParkSeconds % 3600) / 60);
+            const parkTimeFormatted = `${parkHours.toString().padStart(2, '0')}:${parkMinutes.toString().padStart(2, '0')}`;
+
+            // Calcular tiempo con rotativo (porcentaje)
+            const rotativoMeasurements = await prisma.rotativoMeasurement.findMany({
+                where: { sessionId: { in: sessionIds } },
+                select: { state: true }
+            });
+
+            const rotativoOnCount = rotativoMeasurements.filter(m => m.state === '1' || m.state === 'ON' || m.state === 'on').length;
+            const rotativoPercentage = rotativoMeasurements.length > 0
+                ? ((rotativoOnCount / rotativoMeasurements.length) * 100).toFixed(1)
+                : '0.0';
+
+            // Calcular total de incidencias (eventos de estabilidad)
+            const totalEvents = await prisma.stability_events.count({
+                where: {
+                    session_id: { in: sessionIds }
+                }
+            });
+
+            return [
+                { name: 'Horas de Conducción', value: drivingHoursFormatted, unit: 'horas' },
+                { name: 'Kilómetros Recorridos', value: totalKm.toFixed(1), unit: 'km' },
+                { name: 'Tiempo en Parque', value: parkTimeFormatted, unit: 'horas' },
+                { name: 'Tiempo con Rotativo', value: rotativoPercentage, unit: '%' },
+                { name: 'Total de Incidencias', value: totalEvents.toString(), unit: 'eventos' }
+            ];
+        } catch (error) {
+            logger.error('Error obteniendo KPIs reales para PDF', { error, config });
+            return [];
+        }
+    }
+
+    /**
+     * ✅ CORRECCIÓN P0: Obtiene estadísticas reales de eventos desde la base de datos
+     */
+    private static async getRealEventStatistics(config: PDFExportConfig): Promise<{ grave: number; moderada: number; leve: number }> {
+        try {
+            if (!config.organizationId) {
+                logger.warn('No organizationId provided for event statistics, returning zeros');
+                return { grave: 0, moderada: 0, leve: 0 };
+            }
+
+            // Obtener filtros de fecha
+            const filters = config.filters || {};
+            const dateFrom = filters.from || filters.startDate;
+            const dateTo = filters.to || filters.endDate;
+            const vehicleIds = filters.vehicleIds || filters.vehicles;
+
+            // Si no hay fechas, usar últimos 30 días
+            const endDate = dateTo ? new Date(dateTo) : new Date();
+            const startDate = dateFrom ? new Date(dateFrom) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+            // Obtener sesiones en el rango
+            const sessionsWhere: any = {
+                organizationId: config.organizationId,
+                startTime: {
+                    gte: startDate,
+                    lte: endDate
+                }
+            };
+
+            if (vehicleIds && Array.isArray(vehicleIds) && vehicleIds.length > 0) {
+                sessionsWhere.vehicleId = { in: vehicleIds };
+            }
+
+            const sessions = await prisma.session.findMany({
+                where: sessionsWhere,
+                select: { id: true }
+            });
+
+            if (sessions.length === 0) {
+                return { grave: 0, moderada: 0, leve: 0 };
+            }
+
+            const sessionIds = sessions.map(s => s.id);
+
+            // Obtener eventos y contar por severidad
+            const events = await prisma.stability_events.findMany({
+                where: {
+                    session_id: { in: sessionIds },
+                    timestamp: {
+                        gte: startDate,
+                        lte: endDate
+                    }
+                },
+                select: {
+                    severity: true,
+                    details: true
+                }
+            });
+
+            let grave = 0;
+            let moderada = 0;
+            let leve = 0;
+
+            events.forEach(event => {
+                const severity = (event.severity || '').toString().toUpperCase();
+                const details = event.details as any;
+                const si = details?.si ?? details?.valores?.si ?? null;
+
+                // Determinar severidad desde SI si está disponible, sino desde severity
+                if (si !== null && si !== undefined) {
+                    if (si < 0.20) grave++;
+                    else if (si < 0.35) moderada++;
+                    else leve++;
+                } else {
+                    if (severity === 'GRAVE' || severity === 'CRITICAL' || severity === 'HIGH') {
+                        grave++;
+                    } else if (severity === 'MODERADA' || severity === 'MODERATE' || severity === 'MEDIUM') {
+                        moderada++;
+                    } else {
+                        leve++;
+                    }
+                }
+            });
+
+            return { grave, moderada, leve };
+        } catch (error) {
+            logger.error('Error obteniendo estadísticas de eventos para PDF', { error, config });
+            return { grave: 0, moderada: 0, leve: 0 };
+        }
+    }
+
+    /**
+     * ✅ CORRECCIÓN P0: Calcula estadísticas de velocidad desde eventos proporcionados
+     */
+    private static calculateSpeedStatisticsFromEvents(events: any[]): { grave: number; moderada: number; leve: number } {
+        let grave = 0;
+        let moderada = 0;
+        let leve = 0;
+
+        events.forEach(event => {
+            const violationType = (event.violationType || '').toString().toLowerCase();
+            if (violationType === 'grave' || violationType === 'critical' || violationType === 'high') {
+                grave++;
+            } else if (violationType === 'moderada' || violationType === 'moderado' || violationType === 'moderate' || violationType === 'medium') {
+                moderada++;
+            } else if (violationType === 'leve' || violationType === 'leve' || violationType === 'low') {
+                leve++;
+            }
+        });
+
+        return { grave, moderada, leve };
+    }
+
+    /**
+     * ✅ CORRECCIÓN P0: Calcula distribución por tipo de eventos desde eventos proporcionados
+     */
+    private static calculateEventTypeDistribution(events: any[]): { stability: number; speed: number; rotativo: number } {
+        if (events.length === 0) {
+            return { stability: 0, speed: 0, rotativo: 0 };
+        }
+
+        let stability = 0;
+        let speed = 0;
+        let rotativo = 0;
+
+        events.forEach(event => {
+            const type = (event.type || '').toString().toLowerCase();
+            if (type.includes('speed') || type.includes('velocidad') || type.includes('violation')) {
+                speed++;
+            } else if (type.includes('rotativo') || type.includes('sirena')) {
+                rotativo++;
+            } else {
+                stability++;
+            }
+        });
+
+        const total = events.length;
+        return {
+            stability: total > 0 ? Math.round((stability / total) * 100) : 0,
+            speed: total > 0 ? Math.round((speed / total) * 100) : 0,
+            rotativo: total > 0 ? Math.round((rotativo / total) * 100) : 0
+        };
+    }
+
+    /**
+     * Calcula distancia entre dos puntos usando fórmula de Haversine
+     */
+    private static haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+        const R = 6371; // Radio de la Tierra en km
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a =
+            Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
+    }
+
+    /**
+     * ✅ CORRECCIÓN P1: Renderiza un fallback visual profesional cuando falla la generación de gráficas
+     */
+    private static renderChartFallback(
+        doc: PDFKit.PDFDocument,
+        sectionTitle: string,
+        items: string[]
+    ): void {
+        const startY = doc.y;
+        const margin = 50;
+        const pageWidth = 595; // A4 width in points
+        const contentWidth = pageWidth - (margin * 2);
+        const boxHeight = 80;
+        const boxPadding = 15;
+
+        // Fondo gris claro con borde
+        doc.rect(margin, startY, contentWidth, boxHeight)
+            .fillColor('#f8fafc') // slate-50
+            .fill()
+            .strokeColor('#cbd5e1') // slate-300
+            .lineWidth(1)
+            .stroke();
+
+        // Línea decorativa superior
+        doc.rect(margin, startY, contentWidth, 3)
+            .fillColor('#94a3b8') // slate-400
+            .fill();
+
+        // Título de la sección
+        doc.fontSize(12)
+            .fillColor('#475569') // slate-600
+            .text(`${sectionTitle} - No disponible`, margin + boxPadding, startY + boxPadding, {
+                width: contentWidth - (boxPadding * 2),
+                align: 'left'
+            });
+
+        // Icono/texto decorativo
+        doc.fontSize(10)
+            .fillColor('#94a3b8') // slate-400
+            .text('⚠️', margin + boxPadding, startY + boxPadding + 15);
+
+        // Lista de items que se intentaron generar
+        let itemY = startY + boxPadding + 25;
+        items.forEach((item) => {
+            if (itemY + 12 > startY + boxHeight - boxPadding) {
+                return; // No más espacio
+            }
+            doc.fontSize(9)
+                .fillColor('#64748b') // slate-500
+                .text(`• ${item}`, margin + boxPadding + 15, itemY, {
+                    width: contentWidth - (boxPadding * 2) - 15
+                });
+            itemY += 12;
+        });
+
+        doc.y = startY + boxHeight + 10;
     }
 }
