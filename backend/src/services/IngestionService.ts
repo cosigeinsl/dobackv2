@@ -368,13 +368,15 @@ export class IngestionService {
      * Agrupa archivos por vehículo y fecha para procesarlos juntos
      */
     async processPendingJobs(limit?: number): Promise<ProcessResult> {
-        // ✅ CRÍTICO: Log explícito del límite recibido
+        // ✅ CRÍTICO: Log explícito del límite recibido + stack trace para identificar origen
+        const stackTrace = new Error().stack;
         logger.info('🚀 INICIANDO processPendingJobs', {
             limitReceived: limit,
             limitType: typeof limit,
             limitIsUndefined: limit === undefined,
             limitIsNull: limit === null,
-            limitValue: limit !== undefined && limit !== null ? limit : 'NO HAY LÍMITE'
+            limitValue: limit !== undefined && limit !== null ? limit : 'NO HAY LÍMITE',
+            stackTrace: stackTrace?.split('\n').slice(0, 10) // Primeras 10 líneas del stack
         });
 
         // ✅ NUEVO: Acumulador de logs detallados para el archivo
