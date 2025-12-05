@@ -334,19 +334,58 @@ jobs:
           SSH_PORT="22"
         fi
         
-        # Verificar que el directorio existe en el servidor
-        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ${{ secrets.APP_DIR }}/backend"
+        # ✅ MEJORA: Aumentar timeout y reintentos para conexiones SSH
+        SSH_OPTS="-o StrictHostKeyChecking=no -o ConnectTimeout=30 -o ServerAliveInterval=60 -o ServerAliveCountMax=3"
         
-        # Copiar archivo comprimido
-        scp -P $SSH_PORT -o StrictHostKeyChecking=no backend-deploy.tar.gz ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/backend-deploy.tar.gz || {
-          echo "❌ Error al copiar Backend"
-          exit 1
-        }
+        # Verificar que el directorio existe en el servidor (con reintentos)
+        echo "🔍 Verificando conexión SSH antes de copiar..."
+        for i in 1 2 3; do
+          echo "   Intento $i/3..."
+          if ssh -p $SSH_PORT $SSH_OPTS ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ${{ secrets.APP_DIR }}/backend" 2>&1; then
+            echo "✅ Conexión SSH exitosa"
+            break
+          else
+            if [ $i -eq 3 ]; then
+              echo "❌ ERROR: No se pudo conectar al servidor después de 3 intentos"
+              echo "📋 Diagnóstico:"
+              echo "   - SSH_HOST: ${{ secrets.SSH_HOST }}"
+              echo "   - SSH_PORT: $SSH_PORT"
+              echo "   - SSH_USER: ${{ secrets.SSH_USER }}"
+              echo ""
+              echo "📖 Verifica:"
+              echo "   1. Que el servidor esté accesible: ping ${{ secrets.SSH_HOST }}"
+              echo "   2. Que el puerto $SSH_PORT esté abierto"
+              echo "   3. Que el firewall no bloquee conexiones desde GitHub Actions"
+              echo "   4. Prueba la conexión manualmente: ssh -p $SSH_PORT ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}"
+              exit 1
+            fi
+            echo "   ⚠️ Intento fallido, esperando 5 segundos..."
+            sleep 5
+          fi
+        done
+        
+        # Copiar archivo comprimido (con reintentos)
+        echo "📤 Copiando archivo comprimido..."
+        for i in 1 2 3; do
+          echo "   Intento $i/3..."
+          if scp -P $SSH_PORT $SSH_OPTS backend-deploy.tar.gz ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/backend-deploy.tar.gz 2>&1; then
+            echo "✅ Archivo copiado exitosamente"
+            break
+          else
+            if [ $i -eq 3 ]; then
+              echo "❌ ERROR: No se pudo copiar el archivo después de 3 intentos"
+              exit 1
+            fi
+            echo "   ⚠️ Intento fallido, esperando 5 segundos..."
+            sleep 5
+          fi
+        done
         
         echo "✅ Archivo copiado, descomprimiendo en servidor..."
         
-        # Descomprimir en el servidor
-        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
+        # Descomprimir en el servidor (con opciones SSH mejoradas)
+        SSH_OPTS="-o StrictHostKeyChecking=no -o ConnectTimeout=30 -o ServerAliveInterval=60 -o ServerAliveCountMax=3"
+        ssh -p $SSH_PORT $SSH_OPTS ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
           cd ${{ secrets.APP_DIR }}/backend &&
           tar -xzf ../backend-deploy.tar.gz &&
           rm ../backend-deploy.tar.gz &&
