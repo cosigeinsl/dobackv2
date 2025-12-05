@@ -379,11 +379,16 @@ router.post('/process', async (req: Request, res: Response) => {
             });
         }
 
-        const { limit = 10 } = req.body;
+        // ✅ CAMBIO: No pasar límite por defecto - procesar TODOS los archivos disponibles
+        // Si el usuario quiere un límite, puede especificarlo explícitamente en el body
+        const limit = req.body.limit ? parseInt(req.body.limit, 10) : undefined;
 
-        logger.info('Ejecutando procesamiento manual', { userId: user.id, limit });
+        logger.info('Ejecutando procesamiento manual', { 
+            userId: user.id, 
+            limit: limit || 'SIN LÍMITE (procesar todos)' 
+        });
 
-        const result = await ingestionService.processPendingJobs(parseInt(limit, 10));
+        const result = await ingestionService.processPendingJobs(limit);
 
         res.json({
             success: true,
