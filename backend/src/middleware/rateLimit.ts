@@ -7,6 +7,10 @@ export const generalLimiter = rateLimit({
     max: 100, // Límite de 100 peticiones por ventana
     message: 'Demasiadas peticiones desde esta IP, por favor intente más tarde',
     trustProxy: true,
+    keyGenerator: (req) => {
+        // Usar IP del request o una clave por defecto si no está disponible
+        return req.ip || req.socket.remoteAddress || 'unknown';
+    },
     handler: (req, res) => {
         logger.warn('Rate limit excedido', {
             ip: req.ip,
@@ -26,6 +30,10 @@ export const authLimiter = rateLimit({
         error: 'Too many login attempts, please try again later.'
     },
     trustProxy: true,
+    keyGenerator: (req) => {
+        // Usar IP del request o una clave por defecto si no está disponible
+        return req.ip || req.socket.remoteAddress || 'unknown';
+    },
     handler: (req, res, next, options) => {
         logger.warn('Auth rate limit exceeded', {
             ip: req.ip,
@@ -45,6 +53,10 @@ export const apiLimiter = rateLimit({
         error: 'Too many requests, please try again later.'
     },
     trustProxy: true,
+    keyGenerator: (req) => {
+        // Usar IP del request o una clave por defecto si no está disponible
+        return req.ip || req.socket.remoteAddress || 'unknown';
+    },
     handler: (req, res, next, options) => {
         logger.warn('Rate limit exceeded', {
             ip: req.ip,
@@ -64,6 +76,10 @@ export const webhookLimiter = rateLimit({
         error: 'Too many webhook requests, please try again later.'
     },
     trustProxy: true,
+    keyGenerator: (req) => {
+        // Usar IP del request o una clave por defecto si no está disponible
+        return req.ip || req.socket.remoteAddress || 'unknown';
+    },
     handler: (req, res, next, options) => {
         logger.warn('Webhook rate limit exceeded', {
             ip: req.ip,
