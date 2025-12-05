@@ -198,7 +198,9 @@ const IngestionDashboard: React.FC = () => {
     const handleProcess = async () => {
         try {
             setProcessing(true);
-            const response = await apiService.post<{ success: boolean; data: any }>('/api/ingestion/process', { limit: 10 });
+            // ✅ CAMBIO: No enviar límite - procesar TODOS los archivos disponibles
+            // Esto permite encontrar todos los grupos completos de una vez
+            const response = await apiService.post<{ success: boolean; data: any }>('/api/ingestion/process', {});
             
             if (response.success) {
                 setSnackbar({
