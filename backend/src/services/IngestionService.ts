@@ -441,8 +441,7 @@ export class IngestionService {
             // Si NO hay límite (undefined), procesar TODOS los grupos
             let gruposAProcesar: Array<[string, Array<{ job: typeof pendingJobs[0]; parsed: NonNullable<ReturnType<typeof this.parseFileName>> }>]>;
             
-            // ✅ VERIFICACIÓN EXPLÍCITA DEL LÍMITE
-            const hasLimit = limit !== undefined && limit !== null && limit > 0;
+            // ✅ VERIFICACIÓN EXPLÍCITA DEL LÍMITE (reutilizando hasLimit ya declarado arriba)
             logger.info('🔍 VERIFICANDO LÍMITE', {
                 limit,
                 limitType: typeof limit,
