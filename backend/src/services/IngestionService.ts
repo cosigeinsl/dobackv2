@@ -368,6 +368,15 @@ export class IngestionService {
      * Agrupa archivos por vehículo y fecha para procesarlos juntos
      */
     async processPendingJobs(limit?: number): Promise<ProcessResult> {
+        // ✅ CRÍTICO: Log explícito del límite recibido
+        logger.info('🚀 INICIANDO processPendingJobs', {
+            limitReceived: limit,
+            limitType: typeof limit,
+            limitIsUndefined: limit === undefined,
+            limitIsNull: limit === null,
+            limitValue: limit !== undefined && limit !== null ? limit : 'NO HAY LÍMITE'
+        });
+
         const result: ProcessResult = {
             jobsProcessed: 0,
             jobsCompleted: 0,
@@ -395,10 +404,12 @@ export class IngestionService {
 
             logger.info(`📊 Total de jobs pendientes encontrados: ${pendingJobs.length} (TODOS los disponibles)`);
             
-            if (limit) {
-                logger.info(`⚠️ LÍMITE ACTIVO: Se procesarán máximo ${limit} grupos`);
+            // ✅ CRÍTICO: Verificación explícita del límite
+            const hasLimit = limit !== undefined && limit !== null && limit > 0;
+            if (hasLimit) {
+                logger.warn(`⚠️⚠️⚠️ LÍMITE ACTIVO: Se procesarán máximo ${limit} grupos ⚠️⚠️⚠️`);
             } else {
-                logger.info(`✅ SIN LÍMITE: Se procesarán TODOS los grupos encontrados`);
+                logger.info(`✅✅✅ SIN LÍMITE: Se procesarán TODOS los grupos encontrados ✅✅✅`);
             }
 
             // ✅ MEJORA: Parsear nombres una sola vez y guardar resultado
@@ -430,18 +441,25 @@ export class IngestionService {
             // Si NO hay límite (undefined), procesar TODOS los grupos
             let gruposAProcesar: Array<[string, Array<{ job: typeof pendingJobs[0]; parsed: NonNullable<ReturnType<typeof this.parseFileName>> }>]>;
             
-            if (limit !== undefined && limit !== null && limit > 0) {
+            // ✅ VERIFICACIÓN EXPLÍCITA DEL LÍMITE
+            const hasLimit = limit !== undefined && limit !== null && limit > 0;
+            logger.info('🔍 VERIFICANDO LÍMITE', {
+                limit,
+                limitType: typeof limit,
+                isUndefined: limit === undefined,
+                isNull: limit === null,
+                isGreaterThanZero: limit !== undefined && limit !== null ? limit > 0 : false,
+                hasLimit
+            });
+            
+            if (hasLimit) {
                 // Hay un límite explícito
                 gruposAProcesar = Array.from(groupedJobs.entries()).slice(0, limit);
-                if (gruposAProcesar.length < groupedJobs.size) {
-                    logger.warn(`⚠️ LÍMITE APLICADO: Procesando ${gruposAProcesar.length} de ${groupedJobs.size} grupos (límite: ${limit})`);
-                } else {
-                    logger.info(`✅ Procesando todos los ${gruposAProcesar.length} grupos (límite no aplicado porque hay menos grupos)`);
-                }
+                logger.warn(`⚠️⚠️⚠️ LÍMITE APLICADO: Procesando ${gruposAProcesar.length} de ${groupedJobs.size} grupos (límite: ${limit}) ⚠️⚠️⚠️`);
             } else {
                 // NO hay límite - procesar TODOS
                 gruposAProcesar = Array.from(groupedJobs.entries());
-                logger.info(`✅ SIN LÍMITE: Procesando TODOS los ${gruposAProcesar.length} grupos encontrados`);
+                logger.info(`✅✅✅ SIN LÍMITE: Procesando TODOS los ${gruposAProcesar.length} grupos encontrados ✅✅✅`);
             }
 
             // ✅ MEJORA: Cachear admin users por organización para evitar queries repetidas
