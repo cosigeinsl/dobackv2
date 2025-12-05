@@ -102,12 +102,13 @@ export function initializeCronJobs(): void {
                         jobsCreated: scanResult.jobsCreated
                     });
 
-                    // 2. Procesar jobs pendientes (límite 10 por ejecución)
-                    const processResult = await ingestionService.processPendingJobs(10);
+                    // 2. Procesar TODOS los jobs pendientes (sin límite para encontrar todos los grupos completos)
+                    const processResult = await ingestionService.processPendingJobs(); // Sin límite = procesar todos
                     logger.info('✅ Procesamiento completado', {
                         jobsProcessed: processResult.jobsProcessed,
                         jobsCompleted: processResult.jobsCompleted,
-                        jobsFailed: processResult.jobsFailed
+                        jobsFailed: processResult.jobsFailed,
+                        sessionsCreated: processResult.sessionIds.length
                     });
                 } catch (error) {
                     logger.error('❌ Error en ingesta automática', error);

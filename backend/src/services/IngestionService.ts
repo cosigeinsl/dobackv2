@@ -302,13 +302,13 @@ export class IngestionService {
                     // Solo aplicar filtro si se proporciona startDate explícitamente
                     if (startDate) {
                         const minDate = this.parseStartDate(startDate);
-                        if (!this.isOnOrAfterMinProcessingDate(parsed.date, minDate)) {
+                    if (!this.isOnOrAfterMinProcessingDate(parsed.date, minDate)) {
                             logger.info('Archivo ignorado por estar antes de la fecha de inicio especificada', {
-                                fileName,
-                                parsedDate: this.formatParsedDate(parsed.date),
+                            fileName,
+                            parsedDate: this.formatParsedDate(parsed.date),
                                 minProcessingDate: startDate
-                            });
-                            continue;
+                        });
+                        continue;
                         }
                     }
 
@@ -354,7 +354,7 @@ export class IngestionService {
      * Procesa jobs PENDING
      * Agrupa archivos por vehículo y fecha para procesarlos juntos
      */
-    async processPendingJobs(limit: number = 10): Promise<ProcessResult> {
+    async processPendingJobs(limit?: number): Promise<ProcessResult> {
         const result: ProcessResult = {
             jobsProcessed: 0,
             jobsCompleted: 0,
@@ -364,51 +364,73 @@ export class IngestionService {
         };
 
         try {
-            // Obtener jobs PENDING ordenados por prioridad
+            // ✅ CAMBIO: Obtener TODOS los jobs PENDING (sin límite) para poder agrupar correctamente
+            // Esto evita que grupos completos queden separados entre diferentes ejecuciones
             const pendingJobs = await prisma.ingestionJob.findMany({
                 where: { status: 'PENDING' },
                 orderBy: [
                     { priority: 'desc' },
                     { detectedAt: 'asc' }
                 ],
-                take: limit * 3, // Obtener más para agrupar
+                // ✅ Sin límite: procesar todos los archivos disponibles de una vez
+                // Esto permite encontrar todos los grupos completos
                 include: {
                     Organization: true,
                     Vehicle: true
                 }
             });
 
-            logger.info(`Procesando ${pendingJobs.length} jobs pendientes`);
+            logger.info(`Procesando ${pendingJobs.length} jobs pendientes (TODOS los disponibles)`);
+
+            // ✅ MEJORA: Parsear nombres una sola vez y guardar resultado
+            const jobsWithParsed = pendingJobs.map(job => {
+                const parsed = this.parseFileName(job.fileName);
+                return { job, parsed };
+            }).filter(item => {
+                if (!item.parsed) {
+                    logger.warn(`No se pudo parsear nombre de archivo: ${item.job.fileName}`);
+                    return false;
+                }
+                return true;
+            });
 
             // Agrupar jobs por vehículo y fecha
-            const groupedJobs = new Map<string, typeof pendingJobs>();
+            const groupedJobs = new Map<string, Array<{ job: typeof pendingJobs[0]; parsed: NonNullable<ReturnType<typeof this.parseFileName>> }>>();
 
-            for (const job of pendingJobs) {
-                const parsed = this.parseFileName(job.fileName);
-                if (!parsed) {
-                    logger.warn(`No se pudo parsear nombre de archivo: ${job.fileName}`);
-                    continue;
-                }
-
+            for (const { job, parsed } of jobsWithParsed) {
                 const groupKey = `${job.organizationId}_${parsed.vehicleId}_${parsed.date}`;
                 if (!groupedJobs.has(groupKey)) {
                     groupedJobs.set(groupKey, []);
                 }
-                groupedJobs.get(groupKey)!.push(job);
+                groupedJobs.get(groupKey)!.push({ job, parsed });
             }
 
             logger.info(`Agrupados en ${groupedJobs.size} grupos (vehículo + fecha)`);
 
-            // Procesar cada grupo
-            for (const [groupKey, jobs] of groupedJobs) {
-                try {
-                    if (jobs.length === 0) continue;
+            // ✅ Si hay un límite, procesar solo los primeros N grupos
+            const gruposAProcesar = limit 
+                ? Array.from(groupedJobs.entries()).slice(0, limit)
+                : Array.from(groupedJobs.entries());
 
+            if (limit && gruposAProcesar.length < groupedJobs.size) {
+                logger.info(`Procesando ${gruposAProcesar.length} de ${groupedJobs.size} grupos (límite: ${limit})`);
+            }
+
+            // ✅ MEJORA: Cachear admin users por organización para evitar queries repetidas
+            const adminUsersCache = new Map<string, string>();
+
+            // ✅ MEJORA: Contador real de grupos completados
+            let gruposCompletadosReal = 0;
+            let gruposFallidosReal = 0;
+
+            // Procesar cada grupo
+            for (const [groupKey, jobsWithParsed] of gruposAProcesar) {
+                try {
+                    if (jobsWithParsed.length === 0) continue;
+
+                    const jobs = jobsWithParsed.map(item => item.job);
                     const firstJob = jobs[0];
-                    const parsed = this.parseFileName(firstJob.fileName);
-                    if (!parsed) {
-                        throw new Error('No se pudo parsear nombre de archivo del primer job');
-                    }
+                    const parsed = jobsWithParsed[0].parsed;
 
                     // ✅ DESACTIVADO: Filtro de fecha mínima eliminado para permitir procesar todas las fechas
                     // if (!this.isOnOrAfterMinProcessingDate(parsed.date)) {
@@ -429,36 +451,32 @@ export class IngestionService {
                     //     continue;
                     // }
 
-                    // ✅ VALIDAR QUE EL GRUPO ESTÉ COMPLETO (ESTABILIDAD + GPS + ROTATIVO)
-                    const fileTypes = new Set(jobs.map(job => {
-                        const parsed = this.parseFileName(job.fileName);
-                        return parsed?.type;
-                    }).filter(Boolean));
+                    // ✅ CAMBIO: Procesar grupos aunque estén incompletos (igual que el procesamiento masivo)
+                    // El UnifiedFileProcessorV2 puede manejar grupos incompletos
+                    // ✅ MEJORA: Usar parsed ya calculado (no volver a parsear)
+                    const fileTypes = new Set(jobsWithParsed.map(item => item.parsed.type).filter(Boolean));
 
                     const hasEstabilidad = fileTypes.has('ESTABILIDAD');
                     const hasGPS = fileTypes.has('GPS');
                     const hasRotativo = fileTypes.has('ROTATIVO');
 
+                    // Advertir si falta algún archivo, pero procesar igual (como hace el procesamiento masivo)
                     if (!hasEstabilidad || !hasGPS || !hasRotativo) {
                         const missing = [];
                         if (!hasEstabilidad) missing.push('ESTABILIDAD');
                         if (!hasGPS) missing.push('GPS');
                         if (!hasRotativo) missing.push('ROTATIVO');
 
-                        logger.info(`Grupo ${groupKey} incompleto. Faltan: ${missing.join(', ')}. Esperando más archivos...`, {
+                        logger.warn(`⚠️ Grupo ${groupKey} incompleto. Faltan: ${missing.join(', ')}. Procesando con archivos disponibles...`, {
                             groupKey,
                             filesInGroup: jobs.map(j => j.fileName),
                             missingTypes: missing
                         });
-
-                        // NO procesar este grupo todavía, dejarlo como PENDING
-                        // Los archivos se procesarán cuando llegue el grupo completo
-                        continue;
+                    } else {
+                        logger.info(`✅ Grupo ${groupKey} completo. Procesando ${jobs.length} archivos...`, {
+                            files: jobs.map(j => j.fileName)
+                        });
                     }
-
-                    logger.info(`Grupo ${groupKey} completo. Procesando ${jobs.length} archivos...`, {
-                        files: jobs.map(j => j.fileName)
-                    });
 
                     // Marcar todos los jobs del grupo como PROCESSING
                     await prisma.ingestionJob.updateMany({
@@ -510,24 +528,29 @@ export class IngestionService {
                         files: archivosSubida.map(a => a.nombre)
                     });
 
-                    // Obtener usuario ADMIN
-                    const adminUser = await prisma.user.findFirst({
-                        where: {
-                            organizationId: firstJob.organizationId,
-                            role: 'ADMIN'
-                        },
-                        select: { id: true }
-                    });
+                    // ✅ MEJORA: Obtener usuario ADMIN desde cache (evitar queries repetidas)
+                    let adminUserId = adminUsersCache.get(firstJob.organizationId);
+                    if (!adminUserId) {
+                        const adminUser = await prisma.user.findFirst({
+                            where: {
+                                organizationId: firstJob.organizationId,
+                                role: 'ADMIN'
+                            },
+                            select: { id: true }
+                        });
 
-                    if (!adminUser) {
-                        throw new Error('No se encontró usuario ADMIN para la organización');
+                        if (!adminUser) {
+                            throw new Error('No se encontró usuario ADMIN para la organización');
+                        }
+                        adminUserId = adminUser.id;
+                        adminUsersCache.set(firstJob.organizationId, adminUserId);
                     }
 
                     // Procesar todos los archivos del grupo juntos
                     const processingResult = await this.processor.procesarArchivos(
                         archivosSubida,
                         firstJob.organizationId,
-                        adminUser.id
+                        adminUserId
                     );
 
                     // Actualizar todos los jobs del grupo como COMPLETED
@@ -544,16 +567,18 @@ export class IngestionService {
 
                     result.jobsCompleted += jobs.length;
                     result.sessionIds.push(...processingResult.sessionIds);
+                    gruposCompletadosReal++;
 
-                    // Enviar email de éxito (uno por grupo)
-                    await emailService.sendIngestionSuccess({
-                        fileName: `${jobs.length} archivos del vehículo ${parsed.vehicleId}`,
-                        vehicleName: vehicle?.name,
-                        vehicleId: vehicle?.id,
-                        sessionCount: processingResult.sesionesCreadas || processingResult.sessionIds.length,
-                        sessionIds: processingResult.sessionIds,
-                        processedAt: new Date()
-                    });
+                    // ✅ MEJORA: Deshabilitar emails en ingesta automática (solo log)
+                    // Los emails se enviarán en un resumen al final si es necesario
+                    // await emailService.sendIngestionSuccess({
+                    //     fileName: `${jobs.length} archivos del vehículo ${parsed.vehicleId}`,
+                    //     vehicleName: vehicle?.name,
+                    //     vehicleId: vehicle?.id,
+                    //     sessionCount: processingResult.sesionesCreadas || processingResult.sessionIds.length,
+                    //     sessionIds: processingResult.sessionIds,
+                    //     processedAt: new Date()
+                    // });
 
                     logger.info(`Grupo completado: ${groupKey}`, {
                         filesProcessed: jobs.length,
@@ -562,6 +587,7 @@ export class IngestionService {
                 } catch (error: any) {
                     // Marcar todos los jobs del grupo como FAILED
                     result.jobsFailed += jobs.length;
+                    gruposFallidosReal++;
                     result.errors.push(`Grupo ${groupKey}: ${error.message}`);
 
                     await prisma.ingestionJob.updateMany({
@@ -578,20 +604,47 @@ export class IngestionService {
                         }
                     });
 
-                    // Enviar email de error
-                    const firstJob = jobs[0];
-                    await emailService.sendIngestionError({
-                        fileName: `${jobs.length} archivos del grupo ${groupKey}`,
-                        vehicleName: firstJob.Vehicle?.name,
-                        vehicleId: firstJob.vehicleId || undefined,
-                        errorMessage: error.message,
-                        errorDetails: error,
-                        detectedAt: firstJob.detectedAt
-                    });
+                    // ✅ MEJORA: Deshabilitar emails de error en ingesta automática (solo log)
+                    // Los errores se reportan en el resumen final
+                    // await emailService.sendIngestionError({
+                    //     fileName: `${jobs.length} archivos del grupo ${groupKey}`,
+                    //     vehicleName: firstJob.Vehicle?.name,
+                    //     vehicleId: firstJob.vehicleId || undefined,
+                    //     errorMessage: error.message,
+                    //     errorDetails: error,
+                    //     detectedAt: firstJob.detectedAt
+                    // });
 
                     logger.error(`Grupo falló: ${groupKey}`, error);
                 }
             }
+
+            // ✅ NUEVO: Generar reporte detallado al final
+            const totalSesiones = result.sessionIds.length;
+            const gruposProcesados = gruposAProcesar.length;
+            const gruposCompletados = gruposCompletadosReal; // ✅ MEJORA: Contador real, no aproximado
+            const gruposFallidos = gruposFallidosReal; // ✅ MEJORA: Contador real
+
+            logger.info('========================================');
+            logger.info('📊 REPORTE DE INGESTA AUTOMÁTICA');
+            logger.info('========================================');
+            logger.info(`Archivos procesados: ${result.jobsProcessed}`);
+            logger.info(`Archivos completados: ${result.jobsCompleted}`);
+            logger.info(`Archivos fallidos: ${result.jobsFailed}`);
+            logger.info(`Sesiones creadas: ${totalSesiones}`);
+            logger.info(`Grupos encontrados: ${gruposProcesados}`);
+            logger.info(`Grupos completados: ${gruposCompletados}`);
+            logger.info(`Grupos fallidos: ${gruposFallidos}`);
+            if (result.errors.length > 0) {
+                logger.warn(`Errores encontrados: ${result.errors.length}`);
+                result.errors.slice(0, 5).forEach((error, idx) => {
+                    logger.warn(`  ${idx + 1}. ${error}`);
+                });
+                if (result.errors.length > 5) {
+                    logger.warn(`  ... y ${result.errors.length - 5} errores más`);
+                }
+            }
+            logger.info('========================================');
 
             logger.info('Procesamiento completado', result);
             return result;
