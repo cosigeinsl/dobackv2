@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Subida Backend
+Comment=Actualizar y reiniciar backend DobackSoft
+Exec=gnome-terminal -- bash -c 'cd /root/dobacksoft && bash /home/doback/Desktop/subida.sh; echo ""; echo "Presiona Enter para cerrar..."; read'
+Icon=utilities-terminal
+Terminal=false
+Categories=Utility;
+StartupNotify=true
+
