@@ -379,16 +379,28 @@ router.post('/process', async (req: Request, res: Response) => {
             });
         }
 
-        // ✅ CAMBIO: No pasar límite por defecto - procesar TODOS los archivos disponibles
+        // ✅ CRÍTICO: No pasar límite por defecto - procesar TODOS los archivos disponibles
         // Si el usuario quiere un límite, puede especificarlo explícitamente en el body
-        const limit = req.body.limit ? parseInt(req.body.limit, 10) : undefined;
+        // Solo aceptar límite si es un número válido y mayor que 0
+        let limit: number | undefined = undefined;
+        if (req.body.limit !== undefined && req.body.limit !== null) {
+            const parsedLimit = parseInt(req.body.limit, 10);
+            if (!isNaN(parsedLimit) && parsedLimit > 0) {
+                limit = parsedLimit;
+            } else {
+                logger.warn('⚠️ Límite inválido recibido, ignorando y procesando todos los archivos', {
+                    receivedLimit: req.body.limit,
+                    parsedLimit
+                });
+            }
+        }
 
         logger.info('🔧 Ejecutando procesamiento manual', { 
             userId: user.id,
             bodyReceived: req.body,
             limitValue: limit,
             limitType: typeof limit,
-            limitFinal: limit || 'SIN LÍMITE (procesar todos)' 
+            limitFinal: limit !== undefined ? `LÍMITE: ${limit} grupos` : 'SIN LÍMITE (procesar todos)' 
         });
 
         const result = await ingestionService.processPendingJobs(limit);

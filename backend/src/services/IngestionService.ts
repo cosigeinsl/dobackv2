@@ -426,18 +426,21 @@ export class IngestionService {
 
             logger.info(`📦 Agrupados en ${groupedJobs.size} grupos (vehículo + fecha)`);
 
-            // ✅ Si hay un límite, procesar solo los primeros N grupos
-            const gruposAProcesar = limit 
-                ? Array.from(groupedJobs.entries()).slice(0, limit)
-                : Array.from(groupedJobs.entries());
-
-            if (limit) {
+            // ✅ CRÍTICO: Si hay un límite, procesar solo los primeros N grupos
+            // Si NO hay límite (undefined), procesar TODOS los grupos
+            let gruposAProcesar: Array<[string, Array<{ job: typeof pendingJobs[0]; parsed: NonNullable<ReturnType<typeof this.parseFileName>> }>]>;
+            
+            if (limit !== undefined && limit !== null && limit > 0) {
+                // Hay un límite explícito
+                gruposAProcesar = Array.from(groupedJobs.entries()).slice(0, limit);
                 if (gruposAProcesar.length < groupedJobs.size) {
-                    logger.info(`⚠️ LÍMITE APLICADO: Procesando ${gruposAProcesar.length} de ${groupedJobs.size} grupos (límite: ${limit})`);
+                    logger.warn(`⚠️ LÍMITE APLICADO: Procesando ${gruposAProcesar.length} de ${groupedJobs.size} grupos (límite: ${limit})`);
                 } else {
                     logger.info(`✅ Procesando todos los ${gruposAProcesar.length} grupos (límite no aplicado porque hay menos grupos)`);
                 }
             } else {
+                // NO hay límite - procesar TODOS
+                gruposAProcesar = Array.from(groupedJobs.entries());
                 logger.info(`✅ SIN LÍMITE: Procesando TODOS los ${gruposAProcesar.length} grupos encontrados`);
             }
 
