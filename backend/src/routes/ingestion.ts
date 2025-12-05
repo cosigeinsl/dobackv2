@@ -379,20 +379,43 @@ router.post('/process', async (req: Request, res: Response) => {
             });
         }
 
+        // ✅ CRÍTICO: Log detallado de lo que se recibe ANTES de procesar
+        logger.info('🔍 DEBUG: Request recibido en /api/ingestion/process', {
+            body: req.body,
+            bodyType: typeof req.body,
+            bodyKeys: Object.keys(req.body || {}),
+            hasLimit: 'limit' in (req.body || {}),
+            limitValue: req.body?.limit,
+            limitType: typeof req.body?.limit,
+            bodyStringified: JSON.stringify(req.body)
+        });
+
         // ✅ CRÍTICO: No pasar límite por defecto - procesar TODOS los archivos disponibles
         // Si el usuario quiere un límite, puede especificarlo explícitamente en el body
         // Solo aceptar límite si es un número válido y mayor que 0
         let limit: number | undefined = undefined;
-        if (req.body.limit !== undefined && req.body.limit !== null) {
+        
+        // ✅ CRÍTICO: Verificar explícitamente si existe la propiedad limit
+        if ('limit' in req.body && req.body.limit !== undefined && req.body.limit !== null) {
             const parsedLimit = parseInt(req.body.limit, 10);
             if (!isNaN(parsedLimit) && parsedLimit > 0) {
                 limit = parsedLimit;
+                logger.warn('⚠️⚠️⚠️ LÍMITE RECIBIDO EN REQUEST: Se aplicará límite', {
+                    receivedLimit: req.body.limit,
+                    parsedLimit,
+                    limitFinal: limit
+                });
             } else {
                 logger.warn('⚠️ Límite inválido recibido, ignorando y procesando todos los archivos', {
                     receivedLimit: req.body.limit,
                     parsedLimit
                 });
             }
+        } else {
+            logger.info('✅✅✅ NO HAY LÍMITE EN REQUEST: Procesando todos los archivos', {
+                bodyHasLimit: 'limit' in req.body,
+                limitValue: req.body?.limit
+            });
         }
 
         logger.info('🔧 Ejecutando procesamiento manual', { 
