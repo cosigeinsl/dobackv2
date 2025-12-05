@@ -377,6 +377,25 @@ export class IngestionService {
             limitValue: limit !== undefined && limit !== null ? limit : 'NO HAY LÍMITE'
         });
 
+        // ✅ NUEVO: Acumulador de logs detallados para el archivo
+        const detailedLogs: string[] = [];
+        const addLog = (message: string, data?: any) => {
+            const timestamp = new Date().toISOString();
+            if (data) {
+                detailedLogs.push(`[${timestamp}] ${message} ${JSON.stringify(data, null, 2)}`);
+            } else {
+                detailedLogs.push(`[${timestamp}] ${message}`);
+            }
+        };
+
+        addLog('🚀 INICIANDO processPendingJobs', {
+            limitReceived: limit,
+            limitType: typeof limit,
+            limitIsUndefined: limit === undefined,
+            limitIsNull: limit === null,
+            limitValue: limit !== undefined && limit !== null ? limit : 'NO HAY LÍMITE'
+        });
+
         const result: ProcessResult = {
             jobsProcessed: 0,
             jobsCompleted: 0,
@@ -403,13 +422,16 @@ export class IngestionService {
             });
 
             logger.info(`📊 Total de jobs pendientes encontrados: ${pendingJobs.length} (TODOS los disponibles)`);
+            addLog(`📊 Total de jobs pendientes encontrados: ${pendingJobs.length} (TODOS los disponibles)`);
             
             // ✅ CRÍTICO: Verificación explícita del límite
             const hasLimit = limit !== undefined && limit !== null && limit > 0;
             if (hasLimit) {
                 logger.warn(`⚠️⚠️⚠️ LÍMITE ACTIVO: Se procesarán máximo ${limit} grupos ⚠️⚠️⚠️`);
+                addLog(`⚠️⚠️⚠️ LÍMITE ACTIVO: Se procesarán máximo ${limit} grupos ⚠️⚠️⚠️`);
             } else {
                 logger.info(`✅✅✅ SIN LÍMITE: Se procesarán TODOS los grupos encontrados ✅✅✅`);
+                addLog(`✅✅✅ SIN LÍMITE: Se procesarán TODOS los grupos encontrados ✅✅✅`);
             }
 
             // ✅ MEJORA: Parsear nombres una sola vez y guardar resultado
@@ -436,6 +458,7 @@ export class IngestionService {
             }
 
             logger.info(`📦 Agrupados en ${groupedJobs.size} grupos (vehículo + fecha)`);
+            addLog(`📦 Agrupados en ${groupedJobs.size} grupos (vehículo + fecha)`);
 
             // ✅ CRÍTICO: Si hay un límite, procesar solo los primeros N grupos
             // Si NO hay límite (undefined), procesar TODOS los grupos
@@ -527,10 +550,17 @@ export class IngestionService {
                             filesInGroup: jobs.map(j => j.fileName),
                             missingTypes: missing
                         });
+                        addLog(`⚠️ [${vehicleId}] [${dateFormatted}] Grupo incompleto. Faltan: ${missing.join(', ')}`, {
+                            filesInGroup: jobs.map(j => j.fileName),
+                            missingTypes: missing
+                        });
                     } else {
                         logger.info(`✅ [${vehicleId}] [${dateFormatted}] Grupo completo. Procesando ${jobs.length} archivos...`, {
                             vehicleId,
                             date: dateFormatted,
+                            files: jobs.map(j => j.fileName)
+                        });
+                        addLog(`✅ [${vehicleId}] [${dateFormatted}] Grupo completo. Procesando ${jobs.length} archivos`, {
                             files: jobs.map(j => j.fileName)
                         });
                     }
@@ -584,6 +614,9 @@ export class IngestionService {
                     logger.info(`📦 [${vehicleId}] [${dateFormatted}] Procesando ${archivosSubida.length} archivos...`, {
                         vehicleId,
                         date: dateFormatted,
+                        files: archivosSubida.map(a => a.nombre)
+                    });
+                    addLog(`📦 [${vehicleId}] [${dateFormatted}] Procesando ${archivosSubida.length} archivos`, {
                         files: archivosSubida.map(a => a.nombre)
                     });
 
@@ -670,6 +703,12 @@ export class IngestionService {
                         sessionsRejected,
                         sessionIds: processingResult.sessionIds
                     });
+                    addLog(`✅ [${vehicleId}] [${dateFormatted}] Grupo completado`, {
+                        filesProcessed: jobs.length,
+                        sessionsCreated,
+                        sessionsRejected,
+                        sessionIds: processingResult.sessionIds
+                    });
                 } catch (error: any) {
                     // Marcar todos los jobs del grupo como FAILED
                     result.jobsFailed += jobs.length;
@@ -730,6 +769,11 @@ export class IngestionService {
                         error: error.message,
                         files: jobs.map(j => j.fileName)
                     });
+                    addLog(`❌ [${vehicleId}] [${dateFormatted}] Grupo falló: ${error.message}`, {
+                        error: error.message,
+                        files: jobs.map(j => j.fileName),
+                        stack: error.stack
+                    });
                 }
             }
 
@@ -760,6 +804,17 @@ export class IngestionService {
             logLines.push('📊 REPORTE DETALLADO DE INGESTA AUTOMÁTICA');
             logLines.push('='.repeat(80));
             logLines.push(`Fecha: ${new Date().toISOString()}`);
+            logLines.push('');
+            logLines.push('='.repeat(80));
+            logLines.push('📋 LOGS DETALLADOS DEL PROCESAMIENTO');
+            logLines.push('='.repeat(80));
+            logLines.push('');
+            // ✅ NUEVO: Agregar todos los logs detallados capturados durante el procesamiento
+            logLines.push(...detailedLogs);
+            logLines.push('');
+            logLines.push('='.repeat(80));
+            logLines.push('📊 RESUMEN FINAL');
+            logLines.push('='.repeat(80));
             logLines.push(`Archivos procesados: ${result.jobsProcessed}`);
             logLines.push(`Archivos completados: ${result.jobsCompleted}`);
             logLines.push(`Archivos fallidos: ${result.jobsFailed}`);
