@@ -383,9 +383,12 @@ router.post('/process', async (req: Request, res: Response) => {
         // Si el usuario quiere un límite, puede especificarlo explícitamente en el body
         const limit = req.body.limit ? parseInt(req.body.limit, 10) : undefined;
 
-        logger.info('Ejecutando procesamiento manual', { 
-            userId: user.id, 
-            limit: limit || 'SIN LÍMITE (procesar todos)' 
+        logger.info('🔧 Ejecutando procesamiento manual', { 
+            userId: user.id,
+            bodyReceived: req.body,
+            limitValue: limit,
+            limitType: typeof limit,
+            limitFinal: limit || 'SIN LÍMITE (procesar todos)' 
         });
 
         const result = await ingestionService.processPendingJobs(limit);

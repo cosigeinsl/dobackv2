@@ -380,7 +380,13 @@ export class IngestionService {
                 }
             });
 
-            logger.info(`Procesando ${pendingJobs.length} jobs pendientes (TODOS los disponibles)`);
+            logger.info(`📊 Total de jobs pendientes encontrados: ${pendingJobs.length} (TODOS los disponibles)`);
+            
+            if (limit) {
+                logger.info(`⚠️ LÍMITE ACTIVO: Se procesarán máximo ${limit} grupos`);
+            } else {
+                logger.info(`✅ SIN LÍMITE: Se procesarán TODOS los grupos encontrados`);
+            }
 
             // ✅ MEJORA: Parsear nombres una sola vez y guardar resultado
             const jobsWithParsed = pendingJobs.map(job => {
@@ -405,15 +411,21 @@ export class IngestionService {
                 groupedJobs.get(groupKey)!.push({ job, parsed });
             }
 
-            logger.info(`Agrupados en ${groupedJobs.size} grupos (vehículo + fecha)`);
+            logger.info(`📦 Agrupados en ${groupedJobs.size} grupos (vehículo + fecha)`);
 
             // ✅ Si hay un límite, procesar solo los primeros N grupos
             const gruposAProcesar = limit 
                 ? Array.from(groupedJobs.entries()).slice(0, limit)
                 : Array.from(groupedJobs.entries());
 
-            if (limit && gruposAProcesar.length < groupedJobs.size) {
-                logger.info(`Procesando ${gruposAProcesar.length} de ${groupedJobs.size} grupos (límite: ${limit})`);
+            if (limit) {
+                if (gruposAProcesar.length < groupedJobs.size) {
+                    logger.info(`⚠️ LÍMITE APLICADO: Procesando ${gruposAProcesar.length} de ${groupedJobs.size} grupos (límite: ${limit})`);
+                } else {
+                    logger.info(`✅ Procesando todos los ${gruposAProcesar.length} grupos (límite no aplicado porque hay menos grupos)`);
+                }
+            } else {
+                logger.info(`✅ SIN LÍMITE: Procesando TODOS los ${gruposAProcesar.length} grupos encontrados`);
             }
 
             // ✅ MEJORA: Cachear admin users por organización para evitar queries repetidas
