@@ -41,6 +41,19 @@ interface ProcessResult {
     jobsFailed: number;
     sessionIds: string[];
     errors: string[];
+    vehicleSummary?: VehicleProcessingSummary[]; // ✅ NUEVO: Resumen por vehículo
+}
+
+interface VehicleProcessingSummary {
+    vehicleId: string;
+    vehicleName?: string;
+    date: string; // YYYYMMDD
+    filesProcessed: number;
+    sessionsCreated: number;
+    sessionsRejected: number;
+    sessionsFailed: number;
+    sessionIds: string[];
+    errors: string[];
 }
 
 export class IngestionService {
@@ -435,6 +448,9 @@ export class IngestionService {
             let gruposCompletadosReal = 0;
             let gruposFallidosReal = 0;
 
+            // ✅ NUEVO: Resumen detallado por vehículo y fecha
+            const vehicleSummaryMap = new Map<string, VehicleProcessingSummary>();
+
             // Procesar cada grupo
             for (const [groupKey, jobsWithParsed] of gruposAProcesar) {
                 try {
@@ -443,6 +459,11 @@ export class IngestionService {
                     const jobs = jobsWithParsed.map(item => item.job);
                     const firstJob = jobs[0];
                     const parsed = jobsWithParsed[0].parsed;
+
+                    // ✅ NUEVO: Extraer información del vehículo y fecha para logs detallados
+                    const vehicleId = parsed.vehicleId;
+                    const dateFormatted = this.formatParsedDate(parsed.date); // YYYY-MM-DD
+                    const summaryKey = `${vehicleId}_${parsed.date}`;
 
                     // ✅ DESACTIVADO: Filtro de fecha mínima eliminado para permitir procesar todas las fechas
                     // if (!this.isOnOrAfterMinProcessingDate(parsed.date)) {
@@ -479,13 +500,17 @@ export class IngestionService {
                         if (!hasGPS) missing.push('GPS');
                         if (!hasRotativo) missing.push('ROTATIVO');
 
-                        logger.warn(`⚠️ Grupo ${groupKey} incompleto. Faltan: ${missing.join(', ')}. Procesando con archivos disponibles...`, {
+                        logger.warn(`⚠️ [${vehicleId}] [${dateFormatted}] Grupo incompleto. Faltan: ${missing.join(', ')}. Procesando con archivos disponibles...`, {
+                            vehicleId,
+                            date: dateFormatted,
                             groupKey,
                             filesInGroup: jobs.map(j => j.fileName),
                             missingTypes: missing
                         });
                     } else {
-                        logger.info(`✅ Grupo ${groupKey} completo. Procesando ${jobs.length} archivos...`, {
+                        logger.info(`✅ [${vehicleId}] [${dateFormatted}] Grupo completo. Procesando ${jobs.length} archivos...`, {
+                            vehicleId,
+                            date: dateFormatted,
                             files: jobs.map(j => j.fileName)
                         });
                     }
@@ -536,7 +561,9 @@ export class IngestionService {
                         };
                     });
 
-                    logger.info(`Procesando grupo ${groupKey}: ${archivosSubida.length} archivos`, {
+                    logger.info(`📦 [${vehicleId}] [${dateFormatted}] Procesando ${archivosSubida.length} archivos...`, {
+                        vehicleId,
+                        date: dateFormatted,
                         files: archivosSubida.map(a => a.nombre)
                     });
 
@@ -581,6 +608,29 @@ export class IngestionService {
                     result.sessionIds.push(...processingResult.sessionIds);
                     gruposCompletadosReal++;
 
+                    // ✅ NUEVO: Actualizar resumen por vehículo
+                    const sessionsCreated = processingResult.sesionesCreadas || processingResult.sessionIds.length;
+                    const sessionsRejected = processingResult.sesionesRechazadasPorFiltro || 0;
+                    
+                    if (!vehicleSummaryMap.has(summaryKey)) {
+                        vehicleSummaryMap.set(summaryKey, {
+                            vehicleId,
+                            vehicleName: vehicle?.name,
+                            date: parsed.date,
+                            filesProcessed: 0,
+                            sessionsCreated: 0,
+                            sessionsRejected: 0,
+                            sessionsFailed: 0,
+                            sessionIds: [],
+                            errors: []
+                        });
+                    }
+                    const summary = vehicleSummaryMap.get(summaryKey)!;
+                    summary.filesProcessed += jobs.length;
+                    summary.sessionsCreated += sessionsCreated;
+                    summary.sessionsRejected += sessionsRejected;
+                    summary.sessionIds.push(...processingResult.sessionIds);
+
                     // ✅ MEJORA: Deshabilitar emails en ingesta automática (solo log)
                     // Los emails se enviarán en un resumen al final si es necesario
                     // await emailService.sendIngestionSuccess({
@@ -592,15 +642,42 @@ export class IngestionService {
                     //     processedAt: new Date()
                     // });
 
-                    logger.info(`Grupo completado: ${groupKey}`, {
+                    logger.info(`✅ [${vehicleId}] [${dateFormatted}] Grupo completado: ${sessionsCreated} sesiones creadas, ${sessionsRejected} sesiones rechazadas`, {
+                        vehicleId,
+                        date: dateFormatted,
                         filesProcessed: jobs.length,
-                        sessionCount: processingResult.sesionesCreadas || processingResult.sessionIds.length
+                        sessionsCreated,
+                        sessionsRejected,
+                        sessionIds: processingResult.sessionIds
                     });
                 } catch (error: any) {
                     // Marcar todos los jobs del grupo como FAILED
                     result.jobsFailed += jobs.length;
                     gruposFallidosReal++;
                     result.errors.push(`Grupo ${groupKey}: ${error.message}`);
+
+                    // ✅ NUEVO: Actualizar resumen por vehículo (error)
+                    const vehicleId = parsed.vehicleId;
+                    const dateFormatted = this.formatParsedDate(parsed.date);
+                    const summaryKey = `${vehicleId}_${parsed.date}`;
+                    
+                    if (!vehicleSummaryMap.has(summaryKey)) {
+                        vehicleSummaryMap.set(summaryKey, {
+                            vehicleId,
+                            vehicleName: firstJob.Vehicle?.name,
+                            date: parsed.date,
+                            filesProcessed: 0,
+                            sessionsCreated: 0,
+                            sessionsRejected: 0,
+                            sessionsFailed: 0,
+                            sessionIds: [],
+                            errors: []
+                        });
+                    }
+                    const summary = vehicleSummaryMap.get(summaryKey)!;
+                    summary.filesProcessed += jobs.length;
+                    summary.sessionsFailed += 1;
+                    summary.errors.push(error.message);
 
                     await prisma.ingestionJob.updateMany({
                         where: {
@@ -627,7 +704,12 @@ export class IngestionService {
                     //     detectedAt: firstJob.detectedAt
                     // });
 
-                    logger.error(`Grupo falló: ${groupKey}`, error);
+                    logger.error(`❌ [${vehicleId}] [${dateFormatted}] Grupo falló: ${error.message}`, {
+                        vehicleId,
+                        date: dateFormatted,
+                        error: error.message,
+                        files: jobs.map(j => j.fileName)
+                    });
                 }
             }
 
@@ -637,16 +719,135 @@ export class IngestionService {
             const gruposCompletados = gruposCompletadosReal; // ✅ MEJORA: Contador real, no aproximado
             const gruposFallidos = gruposFallidosReal; // ✅ MEJORA: Contador real
 
-            logger.info('========================================');
+            // ✅ NUEVO: Convertir resumen por vehículo a array
+            const vehicleSummary = Array.from(vehicleSummaryMap.values());
+            result.vehicleSummary = vehicleSummary;
+
+            // ✅ NUEVO: Calcular totales de sesiones rechazadas
+            const totalSesionesRechazadas = vehicleSummary.reduce((sum, v) => sum + v.sessionsRejected, 0);
+            const totalSesionesFallidas = vehicleSummary.reduce((sum, v) => sum + v.sessionsFailed, 0);
+
+            // ✅ NUEVO: Generar archivo de log detallado
+            const logFileName = `ingestion_${new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5)}.log`;
+            const logFilePath = path.join(this.dataFolder, 'logs', logFileName);
+            const logDir = path.dirname(logFilePath);
+            if (!fs.existsSync(logDir)) {
+                fs.mkdirSync(logDir, { recursive: true });
+            }
+
+            const logLines: string[] = [];
+            logLines.push('='.repeat(80));
+            logLines.push('📊 REPORTE DETALLADO DE INGESTA AUTOMÁTICA');
+            logLines.push('='.repeat(80));
+            logLines.push(`Fecha: ${new Date().toISOString()}`);
+            logLines.push(`Archivos procesados: ${result.jobsProcessed}`);
+            logLines.push(`Archivos completados: ${result.jobsCompleted}`);
+            logLines.push(`Archivos fallidos: ${result.jobsFailed}`);
+            logLines.push(`Sesiones creadas: ${totalSesiones}`);
+            logLines.push(`Sesiones rechazadas: ${totalSesionesRechazadas}`);
+            logLines.push(`Sesiones fallidas: ${totalSesionesFallidas}`);
+            logLines.push(`Grupos encontrados: ${gruposProcesados}`);
+            logLines.push(`Grupos completados: ${gruposCompletados}`);
+            logLines.push(`Grupos fallidos: ${gruposFallidos}`);
+            logLines.push('');
+            logLines.push('='.repeat(80));
+            logLines.push('📋 RESUMEN POR VEHÍCULO Y FECHA');
+            logLines.push('='.repeat(80));
+            
+            // Agrupar por vehículo para mejor legibilidad
+            const byVehicle = new Map<string, VehicleProcessingSummary[]>();
+            for (const summary of vehicleSummary) {
+                if (!byVehicle.has(summary.vehicleId)) {
+                    byVehicle.set(summary.vehicleId, []);
+                }
+                byVehicle.get(summary.vehicleId)!.push(summary);
+            }
+
+            for (const [vehicleId, summaries] of byVehicle.entries()) {
+                const vehicleName = summaries[0].vehicleName || vehicleId;
+                logLines.push('');
+                logLines.push(`🚚 VEHÍCULO: ${vehicleName} (${vehicleId})`);
+                logLines.push('-'.repeat(80));
+                
+                let vehicleTotalFiles = 0;
+                let vehicleTotalSessions = 0;
+                let vehicleTotalRejected = 0;
+                let vehicleTotalFailed = 0;
+
+                for (const summary of summaries.sort((a, b) => a.date.localeCompare(b.date))) {
+                    const dateFormatted = this.formatParsedDate(summary.date);
+                    vehicleTotalFiles += summary.filesProcessed;
+                    vehicleTotalSessions += summary.sessionsCreated;
+                    vehicleTotalRejected += summary.sessionsRejected;
+                    vehicleTotalFailed += summary.sessionsFailed;
+
+                    logLines.push(`  📅 Fecha: ${dateFormatted}`);
+                    logLines.push(`     Archivos: ${summary.filesProcessed}`);
+                    logLines.push(`     Sesiones creadas: ${summary.sessionsCreated}`);
+                    if (summary.sessionsRejected > 0) {
+                        logLines.push(`     Sesiones rechazadas: ${summary.sessionsRejected}`);
+                    }
+                    if (summary.sessionsFailed > 0) {
+                        logLines.push(`     Sesiones fallidas: ${summary.sessionsFailed}`);
+                    }
+                    if (summary.sessionIds.length > 0) {
+                        logLines.push(`     IDs de sesiones: ${summary.sessionIds.join(', ')}`);
+                    }
+                    if (summary.errors.length > 0) {
+                        logLines.push(`     Errores:`);
+                        summary.errors.forEach(err => logLines.push(`       - ${err}`));
+                    }
+                    logLines.push('');
+                }
+
+                logLines.push(`  📊 TOTALES VEHÍCULO ${vehicleName}:`);
+                logLines.push(`     Archivos: ${vehicleTotalFiles}`);
+                logLines.push(`     Sesiones creadas: ${vehicleTotalSessions}`);
+                if (vehicleTotalRejected > 0) {
+                    logLines.push(`     Sesiones rechazadas: ${vehicleTotalRejected}`);
+                }
+                if (vehicleTotalFailed > 0) {
+                    logLines.push(`     Sesiones fallidas: ${vehicleTotalFailed}`);
+                }
+            }
+
+            logLines.push('');
+            logLines.push('='.repeat(80));
+            if (result.errors.length > 0) {
+                logLines.push(`⚠️ ERRORES ENCONTRADOS: ${result.errors.length}`);
+                logLines.push('='.repeat(80));
+                result.errors.forEach((error, idx) => {
+                    logLines.push(`  ${idx + 1}. ${error}`);
+                });
+            }
+            logLines.push('='.repeat(80));
+
+            // Escribir archivo de log
+            fs.writeFileSync(logFilePath, logLines.join('\n'), 'utf-8');
+            logger.info(`📄 Log detallado guardado en: ${logFilePath}`);
+
+            // ✅ NUEVO: Mostrar resumen en consola también
+            logger.info('='.repeat(80));
             logger.info('📊 REPORTE DE INGESTA AUTOMÁTICA');
-            logger.info('========================================');
+            logger.info('='.repeat(80));
             logger.info(`Archivos procesados: ${result.jobsProcessed}`);
             logger.info(`Archivos completados: ${result.jobsCompleted}`);
             logger.info(`Archivos fallidos: ${result.jobsFailed}`);
             logger.info(`Sesiones creadas: ${totalSesiones}`);
+            logger.info(`Sesiones rechazadas: ${totalSesionesRechazadas}`);
+            logger.info(`Sesiones fallidas: ${totalSesionesFallidas}`);
             logger.info(`Grupos encontrados: ${gruposProcesados}`);
             logger.info(`Grupos completados: ${gruposCompletados}`);
             logger.info(`Grupos fallidos: ${gruposFallidos}`);
+            logger.info('');
+            logger.info('📋 RESUMEN POR VEHÍCULO:');
+            for (const [vehicleId, summaries] of byVehicle.entries()) {
+                const vehicleName = summaries[0].vehicleName || vehicleId;
+                const vehicleTotalSessions = summaries.reduce((sum, s) => sum + s.sessionsCreated, 0);
+                const vehicleTotalRejected = summaries.reduce((sum, s) => sum + s.sessionsRejected, 0);
+                const vehicleTotalFailed = summaries.reduce((sum, s) => sum + s.sessionsFailed, 0);
+                logger.info(`  🚚 ${vehicleName} (${vehicleId}): ${vehicleTotalSessions} creadas, ${vehicleTotalRejected} rechazadas, ${vehicleTotalFailed} fallidas`);
+            }
             if (result.errors.length > 0) {
                 logger.warn(`Errores encontrados: ${result.errors.length}`);
                 result.errors.slice(0, 5).forEach((error, idx) => {
@@ -656,7 +857,7 @@ export class IngestionService {
                     logger.warn(`  ... y ${result.errors.length - 5} errores más`);
                 }
             }
-            logger.info('========================================');
+            logger.info('='.repeat(80));
 
             logger.info('Procesamiento completado', result);
             return result;
