@@ -170,7 +170,7 @@ export class UnifiedFileProcessorV2 {
                 rotativoValido: 0,
                 totalMediciones: 0
             };
-            
+
             // ✅ NUEVO: Contador total de sesiones rechazadas por filtro automático
             let totalSesionesRechazadasPorFiltro = 0;
 
@@ -552,7 +552,7 @@ export class UnifiedFileProcessorV2 {
                         sessionNumber: session.sessionNumber,
                         tipoError: 'ERROR_PROCESAMIENTO'
                     });
-                }
+            }
             }
         }
 
@@ -607,10 +607,10 @@ export class UnifiedFileProcessorV2 {
             estadisticas,
             problemas: [
                 ...validationResult.invalidSessions.map(s => ({
-                    archivo: `Sesión ${s.sessionNumber}`,
+                archivo: `Sesión ${s.sessionNumber}`,
                     error: s.invalidReason || 'Desconocido',
                     tipo: 'INVALIDA_ESTRUCTURA'
-                })),
+            })),
                 ...sesionesRechazadasDetalle.map(s => ({
                     archivo: `Sesión ${s.sessionNumber}`,
                     error: s.razon,
