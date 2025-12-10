@@ -95,7 +95,7 @@ export interface EpisodioExceso {
  * Determinar tipo de vía por velocidad observada (heurística conservadora)
  * Nota: Sustituir por integración con TomTom cuando esté disponible
  */
-function detectarTipoVia(velocidadObservada?: number): TipoVia {
+export function detectarTipoVia(velocidadObservada?: number): TipoVia {
     const v = Number(velocidadObservada) || 0;
     if (v >= 100) return 'AUTOPISTA_AUTOVIA'; // límite base 90
     if (v >= 80) return 'CONVENCIONAL_SEPARACION_FISICA'; // límite base 80
@@ -104,7 +104,7 @@ function detectarTipoVia(velocidadObservada?: number): TipoVia {
 }
 
 // Resolver límite efectivo considerando rotativo y parque
-function resolverLimiteVelocidad(
+export function resolverLimiteVelocidad(
     tipoVia: TipoVia,
     rotativoOn: boolean,
     inPark: boolean
@@ -116,7 +116,7 @@ function resolverLimiteVelocidad(
 }
 
 // Validar velocidad (km/h)
-function esVelocidadValida(speed: number): boolean {
+export function esVelocidadValida(speed: number): boolean {
     if (!isFinite(speed)) return false;
     if (speed <= 0) return false;
     if (speed > 160) return false; // descartar outliers
@@ -156,7 +156,7 @@ const SPEED_LIMIT_CACHE_MAX_AGE_MS = 120_000; // 2 minutos
 
 let lastSpeedLimitEntry: SpeedLimitCacheEntry | null = null;
 
-async function obtenerLimiteVelocidadOptimizado(
+export async function obtenerLimiteVelocidadOptimizado(
     lat: number,
     lon: number
 ): Promise<SpeedLimitCacheEntry | null> {
@@ -336,7 +336,44 @@ export async function detectarExcesosSesion(
         // Detectar exceso
         if (!esVelocidadValida(speed)) continue;
 
-        if (esVelocidadValida(speed) && speed > limiteReal) {
+        // ✅ BUG FIX: Filtrar outliers de velocidad (picos aislados en cualquier contexto)
+        // Un outlier es un pico de velocidad que no tiene contexto (puntos anteriores/posteriores con velocidades similares)
+        const esOutlier = (): boolean => {
+            if (speed < 50) return false; // Solo verificar picos altos
+            
+            const currentIdx = processedSpeedData.findIndex(d => 
+                d.gps.timestamp.getTime() === gps.timestamp.getTime() &&
+                d.gps.latitude === gps.latitude &&
+                d.gps.longitude === gps.longitude
+            );
+            if (currentIdx < 0) return false;
+            
+            // Verificar puntos anteriores (últimos 3 puntos, últimos ~10 segundos)
+            let puntosAnterioresSimilares = 0;
+            for (let j = Math.max(0, currentIdx - 3); j < currentIdx; j++) {
+                const prevSpeed = processedSpeedData[j]?.speed || 0;
+                // Si la velocidad anterior está dentro del 30% del pico, es similar
+                if (prevSpeed > 0 && Math.abs(prevSpeed - speed) / speed < 0.3) {
+                    puntosAnterioresSimilares++;
+                }
+            }
+            
+            // Verificar puntos posteriores (próximos 3 puntos, próximos ~10 segundos)
+            let puntosPosterioresSimilares = 0;
+            for (let j = currentIdx + 1; j < Math.min(processedSpeedData.length, currentIdx + 4); j++) {
+                const nextSpeed = processedSpeedData[j]?.speed || 0;
+                // Si la velocidad posterior está dentro del 30% del pico, es similar
+                if (nextSpeed > 0 && Math.abs(nextSpeed - speed) / speed < 0.3) {
+                    puntosPosterioresSimilares++;
+                }
+            }
+            
+            // Si NO hay al menos 1 punto anterior Y 1 posterior con velocidad similar, es un outlier
+            // (pico aislado sin contexto)
+            return puntosAnterioresSimilares === 0 || puntosPosterioresSimilares === 0;
+        };
+
+        if (esVelocidadValida(speed) && speed > limiteReal && !esOutlier()) {
             const exceso = speed - limiteReal;
             const porcentajeExceso = (exceso / limiteReal) * 100;
 
@@ -383,6 +420,338 @@ export async function detectarExcesosSesion(
     }
 
     return excesos;
+}
+
+/**
+ * ✅ NUEVO: Procesa arrays de GPS para análisis de velocidad (para debug)
+ * Usa exactamente la misma lógica que detectarExcesosSesion pero con datos en memoria
+ */
+export async function processGPSArrayForSpeedAnalysis(
+    gpsPoints: Array<{ timestamp: Date; latitude: number | null; longitude: number | null; speed: number | null }>,
+    rotativoPoints?: Array<{ timestamp: Date; state: string | number }>
+): Promise<{
+    velocidadMaxima: number;
+    velocidadMedia: number;
+    velocidadMediaEnMovimiento: number;
+    distanciaTotal: number;
+    tiempoEnMovimiento: number;
+    tiempoParado: number;
+    violaciones: Array<{
+        timestamp: Date;
+        velocidad: number;
+        limite: number;
+        exceso: number;
+        tipoVia: TipoVia;
+        lat: number;
+        lon: number;
+        tipo: 'EXCESO_LEVE' | 'EXCESO_MODERADO' | 'EXCESO_GRAVE';
+        contexto?: {
+            anterior?: {
+                timestamp: string;
+                velocidad: number;
+                lat?: number;
+                lon?: number;
+            };
+            posterior?: {
+                timestamp: string;
+                velocidad: number;
+                lat?: number;
+                lon?: number;
+            };
+        };
+    }>;
+    excesosLeves: number;
+    excesosModerados: number;
+    excesosGraves: number;
+    limitesUsados: Record<string, number>;
+    // ✅ NUEVO: Contexto de velocidad máxima para auditoría
+    velocidadMaximaContexto?: {
+        anterior?: {
+            timestamp: string;
+            velocidad: number;
+            lat?: number;
+            lon?: number;
+        };
+        posterior?: {
+            timestamp: string;
+            velocidad: number;
+            lat?: number;
+            lon?: number;
+        };
+    };
+}> {
+    const UMBRAL_MOVIMIENTO = 5; // km/h
+    const TOLERANCIA_EMERGENCIA = 0; // Sin tolerancia
+
+    // Crear mapa de estado rotativo si está disponible
+    const rotativoMap = new Map<number, number>();
+    if (rotativoPoints) {
+        for (const rot of rotativoPoints) {
+            const normalizedState = rot.state === 'ON' || rot.state === '1' || Number(rot.state) === 1 ? 1 : 0;
+            rotativoMap.set(rot.timestamp.getTime(), normalizedState);
+        }
+    }
+
+    // Precomputar velocidades si faltan usando Haversine entre puntos consecutivos
+    const speedData: Array<{ timestamp: Date; speed: number; gps: typeof gpsPoints[0] }> = [];
+
+    for (let i = 0; i < gpsPoints.length; i++) {
+        const gps = gpsPoints[i];
+        const prev = i > 0 ? gpsPoints[i - 1] : null;
+
+        // Velocidad observada o calculada
+        let speed = Number(gps.speed) || 0;
+        if (!esVelocidadValida(speed) && prev && prev.latitude && prev.longitude && gps.latitude && gps.longitude) {
+            const dtSec = Math.max(0, Math.floor((gps.timestamp.getTime() - prev.timestamp.getTime()) / 1000));
+            if (dtSec > 0 && dtSec <= 120) {
+                const dKm = haversineKm(prev.latitude, prev.longitude, gps.latitude, gps.longitude);
+                const calcKmh = dKm * (3600 / dtSec);
+                if (isFinite(calcKmh)) speed = calcKmh;
+            }
+        }
+
+        if (esVelocidadValida(speed) && gps.latitude && gps.longitude) {
+            speedData.push({ timestamp: gps.timestamp, speed, gps });
+        }
+    }
+
+    // Calcular estadísticas básicas
+    let velocidadMaxima = 0;
+    let velocidadMaximaIndex = -1; // ✅ NUEVO: Índice del punto con velocidad máxima para contexto
+    let sumaVelocidad = 0;
+    let sumaVelocidadMovimiento = 0;
+    let countMovimiento = 0;
+    let distanciaTotal = 0;
+    let tiempoEnMovimiento = 0;
+    let tiempoParado = 0;
+    const limitesUsados: Record<string, number> = {};
+
+    // ✅ MEJORADO: Verificar si la velocidad máxima es un outlier antes de reportarla
+    const verificarOutlierVelocidad = (idx: number, speed: number): boolean => {
+        if (speed < 50) return false; // Solo verificar velocidades altas
+        
+        let puntosAnterioresSimilares = 0;
+        for (let j = Math.max(0, idx - 5); j < idx; j++) {
+            const prevSpeed = speedData[j]?.speed || 0;
+            if (prevSpeed > 0 && Math.abs(prevSpeed - speed) / speed < 0.3) {
+                puntosAnterioresSimilares++;
+            }
+        }
+        
+        let puntosPosterioresSimilares = 0;
+        for (let j = idx + 1; j < Math.min(speedData.length, idx + 6); j++) {
+            const nextSpeed = speedData[j]?.speed || 0;
+            if (nextSpeed > 0 && Math.abs(nextSpeed - speed) / speed < 0.3) {
+                puntosPosterioresSimilares++;
+            }
+        }
+        
+        // Si NO hay al menos 2 puntos anteriores Y 2 posteriores con velocidad similar, es un outlier
+        return puntosAnterioresSimilares < 2 || puntosPosterioresSimilares < 2;
+    };
+
+    for (let i = 0; i < speedData.length; i++) {
+        const { speed, timestamp, gps } = speedData[i];
+        const prev = i > 0 ? speedData[i - 1] : null;
+
+        // ✅ MEJORADO: Velocidades - verificar si es outlier antes de considerar como máxima
+        if (speed > velocidadMaxima) {
+            // Solo considerar como máxima si no es un outlier obvio
+            if (!verificarOutlierVelocidad(i, speed)) {
+                velocidadMaxima = speed;
+                velocidadMaximaIndex = i;
+            }
+        }
+        sumaVelocidad += speed;
+
+        if (speed > UMBRAL_MOVIMIENTO) {
+            sumaVelocidadMovimiento += speed;
+            countMovimiento++;
+        }
+
+        // Tiempo y distancia
+        if (prev && gps.latitude && gps.longitude && prev.gps.latitude && prev.gps.longitude) {
+            const deltaTime = (timestamp.getTime() - prev.timestamp.getTime()) / 1000;
+
+            if (speed > UMBRAL_MOVIMIENTO) {
+                tiempoEnMovimiento += deltaTime;
+            } else {
+                tiempoParado += deltaTime;
+            }
+
+            // Calcular distancia
+            const dist = haversineKm(prev.gps.latitude, prev.gps.longitude, gps.latitude, gps.longitude);
+            if (dist < 10) { // Filtrar saltos > 10km
+                distanciaTotal += dist;
+            }
+        }
+    }
+
+    // Detectar excesos usando la misma lógica que detectarExcesosSesion
+    const violaciones: Array<{
+        timestamp: Date;
+        velocidad: number;
+        limite: number;
+        exceso: number;
+        tipoVia: TipoVia;
+        lat: number;
+        lon: number;
+        tipo: 'EXCESO_LEVE' | 'EXCESO_MODERADO' | 'EXCESO_GRAVE';
+        // ✅ NUEVO: Contexto de registros anteriores/posteriores para auditoría
+        contexto?: {
+            anterior?: {
+                timestamp: string;
+                velocidad: number;
+                lat?: number;
+                lon?: number;
+            };
+            posterior?: {
+                timestamp: string;
+                velocidad: number;
+                lat?: number;
+                lon?: number;
+            };
+        };
+    }> = [];
+    let ultimoExceso: typeof violaciones[0] | null = null;
+
+    for (const { speed, timestamp, gps } of speedData) {
+        if (!gps.latitude || !gps.longitude) continue;
+
+        // Obtener estado rotativo
+        const rotativoOn = rotativoMap.get(timestamp.getTime()) === 1;
+
+        // Obtener límite de velocidad
+        const limiteInfo = await obtenerLimiteVelocidadOptimizado(gps.latitude, gps.longitude);
+        let limiteReal = limiteInfo?.speedLimit ?? 0;
+
+        // Si TomTom devuelve 0 o falla, usar fallback estático
+        if (!limiteReal || limiteReal <= 0) {
+            const tipo = detectarTipoVia(speed);
+            limiteReal = resolverLimiteVelocidad(tipo, rotativoOn, false); // No detectamos parque aquí
+        }
+
+        const tipoVia = detectarTipoVia(speed);
+        limitesUsados[tipoVia] = limiteReal;
+
+        // Detectar outliers (misma lógica que producción)
+        const esOutlier = (): boolean => {
+            if (speed < 50) return false;
+            const idx = speedData.findIndex(d => d.timestamp === timestamp);
+            if (idx < 0) return false;
+
+            let puntosAnterioresSimilares = 0;
+            for (let j = Math.max(0, idx - 3); j < idx; j++) {
+                const prevSpeed = speedData[j]?.speed || 0;
+                if (prevSpeed > 0 && Math.abs(prevSpeed - speed) / speed < 0.3) {
+                    puntosAnterioresSimilares++;
+                }
+            }
+
+            let puntosPosterioresSimilares = 0;
+            for (let j = idx + 1; j < Math.min(speedData.length, idx + 4); j++) {
+                const nextSpeed = speedData[j]?.speed || 0;
+                if (nextSpeed > 0 && Math.abs(nextSpeed - speed) / speed < 0.3) {
+                    puntosPosterioresSimilares++;
+                }
+            }
+
+            return puntosAnterioresSimilares === 0 || puntosPosterioresSimilares === 0;
+        };
+
+        // Detectar exceso
+        if (esVelocidadValida(speed) && speed > limiteReal && !esOutlier()) {
+            const exceso = speed - limiteReal;
+            const porcentajeExceso = (exceso / limiteReal) * 100;
+
+            // Determinar severidad según normativa DGT
+            let severidad: 'GRAVE' | 'MODERADA' | 'LEVE';
+            if (exceso > 20) severidad = 'GRAVE';
+            else if (exceso > 10) severidad = 'MODERADA';
+            else severidad = 'LEVE';
+
+            const tipo: 'EXCESO_LEVE' | 'EXCESO_MODERADO' | 'EXCESO_GRAVE' = 
+                severidad === 'GRAVE' ? 'EXCESO_GRAVE' :
+                severidad === 'MODERADA' ? 'EXCESO_MODERADO' : 'EXCESO_LEVE';
+
+            // ✅ NUEVO: Agregar contexto de registros anteriores/posteriores
+            const idx = speedData.findIndex(d => d.timestamp === timestamp);
+            const contexto: { anterior?: any; posterior?: any } = {};
+            
+            if (idx >= 0) {
+                // Buscar registro anterior (hasta 5 segundos antes)
+                for (let j = idx - 1; j >= Math.max(0, idx - 10); j--) {
+                    const prev = speedData[j];
+                    const diffMs = Math.abs(prev.timestamp.getTime() - timestamp.getTime());
+                    if (diffMs <= 5000 && diffMs > 0) {
+                        contexto.anterior = {
+                            timestamp: prev.timestamp.toISOString(),
+                            velocidad: Math.round(prev.speed * 10) / 10,
+                            lat: prev.gps.latitude,
+                            lon: prev.gps.longitude
+                        };
+                        break;
+                    }
+                }
+                
+                // Buscar registro posterior (hasta 5 segundos después)
+                for (let j = idx + 1; j < Math.min(speedData.length, idx + 10); j++) {
+                    const next = speedData[j];
+                    const diffMs = Math.abs(next.timestamp.getTime() - timestamp.getTime());
+                    if (diffMs <= 5000 && diffMs > 0) {
+                        contexto.posterior = {
+                            timestamp: next.timestamp.toISOString(),
+                            velocidad: Math.round(next.speed * 10) / 10,
+                            lat: next.gps.latitude,
+                            lon: next.gps.longitude
+                        };
+                        break;
+                    }
+                }
+            }
+
+            const nuevo = {
+                timestamp,
+                velocidad: Math.round(speed * 10) / 10,
+                limite: limiteReal,
+                exceso: Math.round(exceso * 10) / 10,
+                tipoVia,
+                lat: gps.latitude,
+                lon: gps.longitude,
+                tipo,
+                contexto: Object.keys(contexto).length > 0 ? contexto : undefined
+            };
+
+            // Deduplicación: dentro de 3s y proximidad ~50m
+            if (
+                ultimoExceso &&
+                Math.abs(nuevo.timestamp.getTime() - ultimoExceso.timestamp.getTime()) <= 3000 &&
+                distancia2(nuevo.lat, nuevo.lon, ultimoExceso.lat, ultimoExceso.lon) < 2.5e-7
+            ) {
+                if (nuevo.exceso > ultimoExceso.exceso) {
+                    violaciones[violaciones.length - 1] = nuevo;
+                    ultimoExceso = nuevo;
+                }
+            } else {
+                violaciones.push(nuevo);
+                ultimoExceso = nuevo;
+            }
+        }
+    }
+
+    return {
+        velocidadMaxima: Math.round(velocidadMaxima * 10) / 10,
+        velocidadMedia: speedData.length > 0 ? Math.round(sumaVelocidad / speedData.length * 10) / 10 : 0,
+        velocidadMediaEnMovimiento: countMovimiento > 0 ? Math.round(sumaVelocidadMovimiento / countMovimiento * 10) / 10 : 0,
+        distanciaTotal: Math.round(distanciaTotal * 10) / 10,
+        tiempoEnMovimiento: Math.round(tiempoEnMovimiento),
+        tiempoParado: Math.round(tiempoParado),
+        violaciones,
+        excesosLeves: violaciones.filter(v => v.tipo === 'EXCESO_LEVE').length,
+        excesosModerados: violaciones.filter(v => v.tipo === 'EXCESO_MODERADO').length,
+        excesosGraves: violaciones.filter(v => v.tipo === 'EXCESO_GRAVE').length,
+        limitesUsados
+    };
 }
 
 // ============================================================================

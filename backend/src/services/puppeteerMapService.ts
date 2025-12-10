@@ -241,9 +241,3 @@ export class PuppeteerMapService {
         }
     }
 }
-
-
-
-
-
-

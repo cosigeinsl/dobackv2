@@ -656,10 +656,79 @@ export async function generateStabilityEventsForSession(sessionId: string): Prom
 
         logger.info(`📊 Analizando ${measurements.length} mediciones`);
 
-        // 2. Detectar eventos
+        // ✅ BUG FIX: Filtrar outliers (líneas mal formadas) antes de procesar eventos
+        // Agrupar mediciones por timestamp (mismo milisegundo)
+        const medicionesPorTimestamp = new Map<number, typeof measurements>();
+        for (const m of measurements) {
+            const ts = m.timestamp.getTime();
+            if (!medicionesPorTimestamp.has(ts)) {
+                medicionesPorTimestamp.set(ts, []);
+            }
+            medicionesPorTimestamp.get(ts)!.push(m);
+        }
+        
+        // Filtrar mediciones con valores anómalos
+        const medicionesValidas: typeof measurements = [];
+        for (const [ts, grupo] of medicionesPorTimestamp.entries()) {
+            if (grupo.length === 1) {
+                // Si solo hay una medición, validar valores básicos
+                if (esMedicionValida(grupo[0])) {
+                    medicionesValidas.push(grupo[0]);
+                }
+            } else {
+                // Si hay múltiples mediciones en el mismo timestamp, detectar outliers
+                const valores = grupo.map(m => ({
+                    ax: Math.abs(Number(m.ax) || 0),
+                    ay: Math.abs(Number(m.ay) || 0),
+                    gx: Math.abs(Number(m.gx) || 0),
+                    roll: Math.abs(Number(m.roll) || 0)
+                }));
+                
+                // Calcular medianas para detectar outliers
+                const medianas = {
+                    ax: valores.map(v => v.ax).sort((a, b) => a - b)[Math.floor(valores.length / 2)],
+                    ay: valores.map(v => v.ay).sort((a, b) => a - b)[Math.floor(valores.length / 2)],
+                    gx: valores.map(v => v.gx).sort((a, b) => a - b)[Math.floor(valores.length / 2)],
+                    roll: valores.map(v => v.roll).sort((a, b) => a - b)[Math.floor(valores.length / 2)]
+                };
+                
+                // Descartar mediciones con valores > 3x la mediana (outliers claros)
+                for (const m of grupo) {
+                    const ax = Math.abs(Number(m.ax) || 0);
+                    const ay = Math.abs(Number(m.ay) || 0);
+                    const gx = Math.abs(Number(m.gx) || 0);
+                    const roll = Math.abs(Number(m.roll) || 0);
+                    
+                    const esOutlier = 
+                        (medianas.ax > 0 && ax > medianas.ax * 3) ||
+                        (medianas.ay > 0 && ay > medianas.ay * 3) ||
+                        (medianas.gx > 0 && gx > medianas.gx * 3) ||
+                        (medianas.roll > 0 && roll > medianas.roll * 3);
+                    
+                    if (!esOutlier && esMedicionValida(m)) {
+                        medicionesValidas.push(m);
+                    }
+                }
+            }
+        }
+        
+        // Función auxiliar para validar valores básicos
+        function esMedicionValida(m: typeof measurements[0]): boolean {
+            const ax = Math.abs(Number(m.ax) || 0);
+            const ay = Math.abs(Number(m.ay) || 0);
+            const gx = Math.abs(Number(m.gx) || 0);
+            const roll = Math.abs(Number(m.roll) || 0);
+            
+            // Valores razonables: ax/ay < 20 m/s², gx < 10000°/s, roll < 90°
+            return ax < 20 && ay < 20 && gx < 10000 && roll < 90;
+        }
+        
+        logger.info(`📊 ${medicionesValidas.length} mediciones válidas (${measurements.length - medicionesValidas.length} outliers descartados)`);
+
+        // 2. Detectar eventos solo en mediciones válidas
         const eventos: EventoDetectado[] = [];
 
-        for (const measurement of measurements) {
+        for (const measurement of medicionesValidas) {
             // Ejecutar detectores
             const riesgoVuelco = detectarRiesgoVuelco(measurement);
             if (riesgoVuelco) {

@@ -54,7 +54,8 @@ async function postProcessSessions(options: PostProcessOptions) {
         // 1. Construir condiciones de búsqueda
         const whereConditions: any = {};
 
-        if (options.vehicleId) {
+        // ... existing code ...
+        if (options.vehicleId && options.vehicleId !== 'ALL') {
             // Buscar el vehículo por identifier
             const vehicle = await prisma.vehicle.findFirst({
                 where: { identifier: options.vehicleId },
@@ -291,7 +292,7 @@ if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
 
 // Opciones de procesamiento (modificables)
 const options: PostProcessOptions = {
-    vehicleId,
+    vehicleId: vehicleId === 'ALL' ? undefined : vehicleId,
     startDate,
     endDate,
     enableSpeedViolations: true,    // ✅ Habilitar violaciones de velocidad
