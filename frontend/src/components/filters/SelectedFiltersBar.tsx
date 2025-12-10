@@ -85,7 +85,8 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className }) =>
 
     // Formatear rango de fechas
     const dateRangeDisplay = useMemo(() => {
-        if (!filters.dateRange?.start || !filters.dateRange?.end) {
+        if (!filters.dateRange?.start || !filters.dateRange?.end || 
+            filters.dateRange.start === '' || filters.dateRange.end === '') {
             return null;
         }
         try {

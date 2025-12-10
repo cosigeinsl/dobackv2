@@ -153,9 +153,3 @@ Solución exhaustiva para captura de mapas con rutas en PDF - Resolución del pr
 - Optimizar rendimiento de captura de mapas
 - Mejorar calidad de imágenes capturadas
 - Añadir más opciones de personalización de mapas en PDF
-
-
-
-
-
-

@@ -789,6 +789,77 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
 
         let filteredClusters: any[] = [];
         let eventosProcesados: any[] = [];
+        
+        // ✅ CORRECCIÓN: Contar eventos totales que cumplen con los filtros (excepto minFrequency) ANTES del clustering
+        let totalEventsBeforeClustering = 0;
+        let totalEventsBySeverity = { grave: 0, moderada: 0, leve: 0 };
+        
+        try {
+            const uniqueVehicleIds = vehicleIds && vehicleIds.length > 0
+                ? Array.from(new Set(vehicleIds.filter(Boolean)))
+                : [];
+            
+            // ✅ Usar dateFrom y dateToExclusive ya definidas arriba (líneas 753-758)
+            const severityValue = mapSeverityFilter(severityFilter);
+            
+            const countConditions: Prisma.Sql[] = [
+                Prisma.sql`se.lat != 0 AND se.lon != 0`,
+                Prisma.sql`s."organizationId" = ${organizationId}`
+            ];
+            
+            if (dateFrom) {
+                countConditions.push(Prisma.sql`se.timestamp >= ${dateFrom}`);
+            }
+            if (dateToExclusive) {
+                countConditions.push(Prisma.sql`se.timestamp <= ${dateToExclusive}`);
+            }
+            if (uniqueVehicleIds.length > 0) {
+                const placeholders = uniqueVehicleIds.map(id => Prisma.sql`${id}`);
+                countConditions.push(Prisma.sql`s."vehicleId" IN (${Prisma.join(placeholders, Prisma.sql`, `)})`);
+            }
+            if (severityValue) {
+                countConditions.push(Prisma.sql`UPPER(se.severity) = ${severityValue}`);
+            }
+            if (rotativoFilter && rotativoFilter !== 'all') {
+                const rotativoValue = rotativoFilter === 'on' ? 1 : 0;
+                countConditions.push(Prisma.sql`COALESCE(se."rotativoState", 0) = ${rotativoValue}`);
+            }
+            
+            const countWhereClause = Prisma.join(countConditions, Prisma.sql` AND `);
+            
+            // Contar eventos totales y por severidad
+            const eventCounts = await prisma.$queryRaw<Array<{
+                total: bigint;
+                grave: bigint;
+                moderada: bigint;
+                leve: bigint;
+            }>>(Prisma.sql`
+                SELECT 
+                    COUNT(*)::bigint as total,
+                    SUM(CASE WHEN UPPER(COALESCE(se.severity, '')) IN ('CRÍTICA', 'CRITICA', 'GRAVE', 'G') THEN 1 ELSE 0 END)::bigint as grave,
+                    SUM(CASE WHEN UPPER(COALESCE(se.severity, '')) IN ('MODERADA', 'MODERADO', 'M') THEN 1 ELSE 0 END)::bigint as moderada,
+                    SUM(CASE WHEN UPPER(COALESCE(se.severity, '')) IN ('LEVE', 'L') OR se.severity IS NULL OR se.severity = '' THEN 1 ELSE 0 END)::bigint as leve
+                FROM stability_events se
+                JOIN "Session" s ON se."session_id" = s.id
+                WHERE ${countWhereClause}
+            `);
+            
+            if (eventCounts && eventCounts.length > 0) {
+                totalEventsBeforeClustering = Number(eventCounts[0].total);
+                totalEventsBySeverity = {
+                    grave: Number(eventCounts[0].grave),
+                    moderada: Number(eventCounts[0].moderada),
+                    leve: Number(eventCounts[0].leve)
+                };
+            }
+            
+            logger.info('Eventos totales antes del clustering', {
+                total: totalEventsBeforeClustering,
+                bySeverity: totalEventsBySeverity
+            });
+        } catch (countError) {
+            logger.warn('Error contando eventos antes del clustering', { error: countError });
+        }
 
         if (mode !== 'single') {
             try {
@@ -1094,12 +1165,38 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
         const totalEventos = eventosProcesados.length;
         logger.info(`Clusters creados: ${filteredClusters.length} de ${totalEventos} eventos procesados`);
 
+        // ✅ CORRECCIÓN: Usar el total de eventos ANTES del clustering para las estadísticas
+        // Esto muestra el total real de eventos que cumplen con los filtros, no solo los que forman clusters
+        const totalEventsForStats = totalEventsBeforeClustering > 0 ? totalEventsBeforeClustering : totalEventos;
+        const severityStatsForResponse = totalEventsBeforeClustering > 0 ? totalEventsBySeverity : {
+            grave: eventosProcesados.filter(e => {
+                const sev = e.severity?.toLowerCase() || 'leve';
+                return sev === 'grave' || sev === 'crítica';
+            }).length,
+            moderada: eventosProcesados.filter(e => {
+                const sev = e.severity?.toLowerCase() || 'leve';
+                return sev === 'moderada' || sev === 'moderado';
+            }).length,
+            leve: eventosProcesados.filter(e => {
+                const sev = e.severity?.toLowerCase() || 'leve';
+                return sev === 'leve' || !sev;
+            }).length
+        };
+
         const responsePayload = {
             success: true,
             data: {
                 clusters: filteredClusters,
-                total_events: totalEventos,
+                total_events: totalEventsForStats, // ✅ Total de eventos que cumplen filtros (no solo los que forman clusters)
                 totalClusters: filteredClusters.length,
+                // ✅ CORRECCIÓN: Incluir estadísticas por severidad del total de eventos
+                statistics: {
+                    totalEvents: totalEventsForStats,
+                    totalClusters: filteredClusters.length,
+                    grave: severityStatsForResponse.grave,
+                    moderada: severityStatsForResponse.moderada,
+                    leve: severityStatsForResponse.leve
+                },
                 filters: {
                     severity: severityFilter,
                     minFrequency,

@@ -368,8 +368,12 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const getApiQuery = useCallback(() => {
         const query: any = {};
         if (state.filters.vehicles.length > 0) query.vehicles = state.filters.vehicles.join(',');
-        if (state.filters.dateRange.start) query.startDate = state.filters.dateRange.start;
-        if (state.filters.dateRange.end) query.endDate = state.filters.dateRange.end;
+        if (state.filters.dateRange?.start && state.filters.dateRange.start !== '') {
+            query.startDate = state.filters.dateRange.start;
+        }
+        if (state.filters.dateRange?.end && state.filters.dateRange.end !== '') {
+            query.endDate = state.filters.dateRange.end;
+        }
         if (state.filters.rotativo !== 'all') query.rotativo = state.filters.rotativo;
         if (user?.organizationId) query.organizationId = user.organizationId;
         return query;

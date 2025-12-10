@@ -1,0 +1,634 @@
+/**
+ * 📝 NarrativeGenerator - Generación de narrativas de salidas
+ * 
+ * Extrae la lógica de generación de narrativas del analizador diario.
+ * 
+ * @version 1.0
+ * @date 2025-12-09
+ */
+
+import { haversineDistance } from '../parsers/gpsUtils';
+import { logger } from '../../utils/logger';
+
+export interface Intervencion {
+    hora: string;
+    ubicacion: string;
+    duracionMinutos: number;
+}
+
+export interface Segmento {
+    tipo: 'departure' | 'arrival' | 'transfer' | 'return' | 'idle';
+    tipoNombre: string;
+    horaInicio: string;
+    horaFin: string;
+    duracionSegundos: number;
+    distanciaMetros: number;
+    rotativoOn: boolean;
+    coordInicio: { lat: number; lng: number };
+    coordFin: { lat: number; lng: number };
+}
+
+export interface Salida {
+    numero: number;
+    titulo: string;
+    horaInicio: string;
+    horaFin: string;
+    duracionMinutos: number;
+    distanciaKm: number;
+    intervenciones: Intervencion[];
+    segmentos: Segmento[];
+    timeline: string[];
+    rotativoInicio: boolean;
+    rotativoFin: boolean;
+}
+
+export interface NarrativasResult {
+    salidas: Salida[];
+    resumenDia: string[];
+    totalSalidas: number;
+    totalIntervenciones: number;
+}
+
+type GeocodeFunction = (lat: number, lng: number) => Promise<string>;
+
+export class NarrativeGenerator {
+    /**
+     * Genera narrativas de salidas desde sesiones correlacionadas
+     */
+    static async generar(
+        correlatedSessions: Array<{
+            startTime: string;
+            endTime: string;
+            durationSeconds: number;
+        }>,
+        gpsPuntos: Array<{
+            timestamp: Date;
+            latitude: number;
+            longitude: number;
+            speed?: number;
+        }>,
+        rotMediciones: Array<{
+            timestamp: Date;
+            state: string | number;
+        }>,
+        geocodificar?: boolean,
+        geocodeFn?: GeocodeFunction
+    ): Promise<NarrativasResult> {
+        const salidas: Salida[] = [];
+        let totalIntervenciones = 0;
+
+        for (let sesionIdx = 0; sesionIdx < correlatedSessions.length; sesionIdx++) {
+            const sesion = correlatedSessions[sesionIdx];
+            const sesionStart = new Date(sesion.startTime);
+            const sesionEnd = new Date(sesion.endTime);
+
+            // Filtrar GPS y rotativo de esta sesión
+            const gpsEnSesion = gpsPuntos.filter(p =>
+                p.timestamp >= sesionStart && p.timestamp <= sesionEnd
+            );
+            const rotEnSesion = rotMediciones.filter(r =>
+                r.timestamp >= sesionStart && r.timestamp <= sesionEnd
+            );
+
+            if (gpsEnSesion.length === 0) continue;
+
+            // Determinar estado del rotativo
+            const rotativoInicio = rotEnSesion.length > 0 &&
+                (rotEnSesion[0].state === 'ON' || rotEnSesion[0].state === '1');
+            const rotativoFin = rotEnSesion.length > 0 &&
+                (rotEnSesion[rotEnSesion.length - 1].state === 'ON' || rotEnSesion[rotEnSesion.length - 1].state === '1');
+
+            // Calcular distancia
+            let distanciaMetros = 0;
+            for (let i = 1; i < gpsEnSesion.length; i++) {
+                const prev = gpsEnSesion[i - 1];
+                const curr = gpsEnSesion[i];
+                if (prev.latitude && prev.longitude && curr.latitude && curr.longitude) {
+                    const dist = haversineDistance(
+                        prev.latitude, prev.longitude,
+                        curr.latitude, curr.longitude
+                    );
+                    if (dist < 10000) distanciaMetros += dist;
+                }
+            }
+
+            // Detectar intervenciones (paradas con rotativo encendido)
+            const intervencionesTemp: Array<{ hora: string; lat: number; lng: number; duracionMinutos: number }> = [];
+            let enIntervencion = false;
+            let inicioIntervencion: Date | null = null;
+            let latIntervencion = 0;
+            let lngIntervencion = 0;
+
+            for (let i = 0; i < gpsEnSesion.length; i++) {
+                const gps = gpsEnSesion[i];
+                const speed = gps.speed || 0;
+
+                // Buscar estado de rotativo más cercano
+                const rotMasCercano = rotEnSesion.find(r =>
+                    Math.abs(r.timestamp.getTime() - gps.timestamp.getTime()) < 60000
+                );
+                const rotativoOn = rotMasCercano &&
+                    (rotMasCercano.state === 'ON' || rotMasCercano.state === '1');
+
+                // Detectar intervenciones (paradas con rotativo encendido)
+                // Intervención = velocidad < 5 km/h Y rotativo ON durante al menos 1 minuto
+                if (speed < 5 && rotativoOn && !enIntervencion) {
+                    enIntervencion = true;
+                    inicioIntervencion = gps.timestamp;
+                    latIntervencion = gps.latitude;
+                    lngIntervencion = gps.longitude;
+                } else if ((speed >= 5 || !rotativoOn) && enIntervencion && inicioIntervencion) {
+                    const duracion = (gps.timestamp.getTime() - inicioIntervencion.getTime()) / 60000;
+                    if (duracion >= 1) {
+                        intervencionesTemp.push({
+                            hora: inicioIntervencion.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+                            lat: latIntervencion,
+                            lng: lngIntervencion,
+                            duracionMinutos: Math.round(duracion)
+                        });
+                        totalIntervenciones++;
+                    }
+                    enIntervencion = false;
+                    inicioIntervencion = null;
+                }
+            }
+
+            // Cerrar última intervención si quedó abierta
+            if (enIntervencion && inicioIntervencion && gpsEnSesion.length > 0) {
+                const ultimoGps = gpsEnSesion[gpsEnSesion.length - 1];
+                const duracion = (ultimoGps.timestamp.getTime() - inicioIntervencion.getTime()) / 60000;
+                if (duracion >= 1) {
+                    intervencionesTemp.push({
+                        hora: inicioIntervencion.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+                        lat: latIntervencion,
+                        lng: lngIntervencion,
+                        duracionMinutos: Math.round(duracion)
+                    });
+                    totalIntervenciones++;
+                }
+            }
+
+            // Geocodificar intervenciones si está activado
+            const intervenciones: Intervencion[] = [];
+            for (const intTemp of intervencionesTemp) {
+                let ubicacion = `${intTemp.lat.toFixed(4)}, ${intTemp.lng.toFixed(4)}`;
+                if (geocodificar && geocodeFn) {
+                    try {
+                        ubicacion = await geocodeFn(intTemp.lat, intTemp.lng);
+                    } catch (e) {
+                        // Mantener coordenadas si falla
+                    }
+                }
+                intervenciones.push({
+                    hora: intTemp.hora,
+                    ubicacion,
+                    duracionMinutos: intTemp.duracionMinutos
+                });
+            }
+
+            // Detectar segmentos
+            const segments = this.detectarSegmentos(gpsEnSesion, rotEnSesion);
+
+            // Normalizar primer segmento a departure
+            if (segments.length > 0 && (segments[0].type === 'return' || segments[0].type === 'idle')) {
+                segments[0].type = 'departure';
+            }
+
+            // Geocodificar cambios de rotativo si está activado
+            const cambiosRotativo = await this.geocodificarCambiosRotativo(
+                segments,
+                rotativoInicio,
+                geocodificar,
+                geocodeFn
+            );
+
+            // Generar narrativa
+            const timeline = this.generarTimeline(
+                sesionStart,
+                sesionEnd,
+                rotativoInicio,
+                rotativoFin,
+                segments,
+                intervenciones,
+                distanciaMetros,
+                sesion.durationSeconds,
+                cambiosRotativo
+            );
+
+            // Convertir segmentos al formato de salida
+            const segmentosFormateados: Segmento[] = segments.map(seg => {
+                const tipoNombre = {
+                    'departure': 'Salida del parque',
+                    'arrival': 'Llegada a emergencia',
+                    'transfer': 'Traslado',
+                    'return': 'Regreso al parque',
+                    'idle': 'Parada'
+                }[seg.type] || 'Segmento';
+
+                return {
+                    tipo: seg.type,
+                    tipoNombre,
+                    horaInicio: seg.startTime.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+                    horaFin: seg.endTime.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+                    duracionSegundos: Math.round(seg.durationSeconds),
+                    distanciaMetros: Math.round(seg.distanceMeters),
+                    rotativoOn: seg.rotativoOn,
+                    coordInicio: seg.startCoord,
+                    coordFin: seg.endCoord
+                };
+            });
+
+            const ordinal = (n: number): string => {
+                switch (n) {
+                    case 1: return 'Primera';
+                    case 2: return 'Segunda';
+                    case 3: return 'Tercera';
+                    case 4: return 'Cuarta';
+                    case 5: return 'Quinta';
+                    default: return `${n}ª`;
+                }
+            };
+
+            salidas.push({
+                numero: sesionIdx + 1,
+                titulo: `${ordinal(sesionIdx + 1)} salida`,
+                horaInicio: sesionStart.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+                horaFin: sesionEnd.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+                duracionMinutos: Math.round(sesion.durationSeconds / 60),
+                distanciaKm: Math.round(distanciaMetros / 100) / 10,
+                intervenciones,
+                segmentos: segmentosFormateados,
+                timeline,
+                rotativoInicio,
+                rotativoFin
+            });
+        }
+
+        // Generar resumen del día
+        const resumenDia = this.generarResumenDia(salidas, totalIntervenciones);
+
+        logger.info(`  📝 NARRATIVAS: ${salidas.length} salidas, ${totalIntervenciones} intervenciones`);
+
+        return {
+            salidas,
+            resumenDia,
+            totalSalidas: salidas.length,
+            totalIntervenciones
+        };
+    }
+
+    /**
+     * Detecta segmentos del recorrido
+     */
+    private static detectarSegmentos(
+        gpsEnSesion: Array<{ timestamp: Date; latitude: number; longitude: number; speed?: number }>,
+        rotEnSesion: Array<{ timestamp: Date; state: string | number }>
+    ): Array<{
+        type: 'departure' | 'arrival' | 'transfer' | 'return' | 'idle';
+        startTime: Date;
+        endTime: Date;
+        durationSeconds: number;
+        distanceMeters: number;
+        rotativoOn: boolean;
+        startCoord: { lat: number; lng: number };
+        endCoord: { lat: number; lng: number };
+    }> {
+        const segments: Array<{
+            type: 'departure' | 'arrival' | 'transfer' | 'return' | 'idle';
+            startTime: Date;
+            endTime: Date;
+            durationSeconds: number;
+            distanceMeters: number;
+            rotativoOn: boolean;
+            startCoord: { lat: number; lng: number };
+            endCoord: { lat: number; lng: number };
+        }> = [];
+
+        const SPEED_STOP = 5; // km/h
+        const STOP_DIST = 50; // metros
+        const MIN_STOP_DUR = 120; // segundos
+
+        // Función para encontrar estado de rotativo en un timestamp
+        const findRotativoAt = (ts: Date): boolean => {
+            let state = false;
+            for (const r of rotEnSesion) {
+                if (r.timestamp <= ts) {
+                    state = r.state === 'ON' || r.state === '1' || Number(r.state) === 1;
+                } else break;
+            }
+            return state;
+        };
+
+        // Detectar segmentos basado en cambios de velocidad y rotativo
+        if (gpsEnSesion.length > 1) {
+            let segStart = gpsEnSesion[0];
+            let segPoints: typeof gpsEnSesion = [segStart];
+            let segRotativo = findRotativoAt(segStart.timestamp);
+            let segMoving = (segStart.speed || 0) >= SPEED_STOP;
+
+            for (let i = 1; i < gpsEnSesion.length; i++) {
+                const curr = gpsEnSesion[i];
+                const currRotativo = findRotativoAt(curr.timestamp);
+                const currMoving = (curr.speed || 0) >= SPEED_STOP;
+                const timeDiff = (curr.timestamp.getTime() - gpsEnSesion[i - 1].timestamp.getTime()) / 1000;
+
+                // Cambio de estado = nuevo segmento
+                if (currRotativo !== segRotativo || currMoving !== segMoving || timeDiff > 600) {
+                    // Guardar segmento anterior
+                    if (segPoints.length >= 2) {
+                        const segEnd = segPoints[segPoints.length - 1];
+                        const dur = (segEnd.timestamp.getTime() - segStart.timestamp.getTime()) / 1000;
+                        let dist = 0;
+                        for (let j = 1; j < segPoints.length; j++) {
+                            const d = haversineDistance(
+                                segPoints[j - 1].latitude, segPoints[j - 1].longitude,
+                                segPoints[j].latitude, segPoints[j].longitude
+                            );
+                            if (d < 1200) dist += d;
+                        }
+
+                        const avgSpeed = dur > 0 ? (dist / 1000) / (dur / 3600) : 0;
+                        const isStopped = dist <= STOP_DIST && avgSpeed < SPEED_STOP && dur >= MIN_STOP_DUR;
+
+                        let segType: 'departure' | 'arrival' | 'transfer' | 'return' | 'idle';
+                        if (segRotativo && isStopped) segType = 'arrival';
+                        else if (segRotativo && !isStopped) segType = 'transfer';
+                        else if (!segRotativo && isStopped) segType = 'idle';
+                        else if (!segRotativo && !isStopped) segType = 'return';
+                        else segType = isStopped ? 'idle' : 'transfer';
+
+                        segments.push({
+                            type: segType,
+                            startTime: segStart.timestamp,
+                            endTime: segEnd.timestamp,
+                            durationSeconds: dur,
+                            distanceMeters: dist,
+                            rotativoOn: segRotativo,
+                            startCoord: { lat: segStart.latitude, lng: segStart.longitude },
+                            endCoord: { lat: segEnd.latitude, lng: segEnd.longitude }
+                        });
+                    }
+
+                    // Nuevo segmento
+                    segStart = curr;
+                    segPoints = [curr];
+                    segRotativo = currRotativo;
+                    segMoving = currMoving;
+                } else {
+                    segPoints.push(curr);
+                }
+            }
+
+            // Segmento final
+            if (segPoints.length >= 2) {
+                const segEnd = segPoints[segPoints.length - 1];
+                const dur = (segEnd.timestamp.getTime() - segStart.timestamp.getTime()) / 1000;
+                let dist = 0;
+                for (let j = 1; j < segPoints.length; j++) {
+                    const d = haversineDistance(
+                        segPoints[j - 1].latitude, segPoints[j - 1].longitude,
+                        segPoints[j].latitude, segPoints[j].longitude
+                    );
+                    if (d < 1200) dist += d;
+                }
+
+                const avgSpeed = dur > 0 ? (dist / 1000) / (dur / 3600) : 0;
+                const isStopped = dist <= STOP_DIST && avgSpeed < SPEED_STOP && dur >= MIN_STOP_DUR;
+
+                let segType: 'departure' | 'arrival' | 'transfer' | 'return' | 'idle';
+                if (segRotativo && isStopped) segType = 'arrival';
+                else if (segRotativo && !isStopped) segType = 'transfer';
+                else if (!segRotativo && isStopped) segType = 'idle';
+                else if (!segRotativo && !isStopped) segType = 'return';
+                else segType = isStopped ? 'idle' : 'transfer';
+
+                segments.push({
+                    type: segType,
+                    startTime: segStart.timestamp,
+                    endTime: segEnd.timestamp,
+                    durationSeconds: dur,
+                    distanceMeters: dist,
+                    rotativoOn: segRotativo,
+                    startCoord: { lat: segStart.latitude, lng: segStart.longitude },
+                    endCoord: { lat: segEnd.latitude, lng: segEnd.longitude }
+                });
+            }
+        }
+
+        return segments;
+    }
+
+    /**
+     * ✅ MEJORADO: Genera timeline narrativo de una salida (basado en DailyMissionAnalyzer)
+     * Formato más claro y estructurado, similar a producción
+     */
+    private static generarTimeline(
+        sesionStart: Date,
+        sesionEnd: Date,
+        rotativoInicio: boolean,
+        rotativoFin: boolean,
+        segments: Array<{
+            type: 'departure' | 'arrival' | 'transfer' | 'return' | 'idle';
+            startTime: Date;
+            endTime: Date;
+            durationSeconds: number;
+            rotativoOn: boolean;
+            startCoord?: { lat: number; lng: number };
+            endCoord?: { lat: number; lng: number };
+        }>,
+        intervenciones: Intervencion[],
+        distanciaMetros: number,
+        duracionSegundos: number,
+        cambiosRotativo: Array<{ hora: string; timestamp: Date; encendido: boolean; ubicacion: string }>
+    ): string[] {
+        const timeline: string[] = [];
+        const timeFormatter = new Intl.DateTimeFormat('es-ES', {
+            hour: '2-digit',
+            minute: '2-digit',
+        });
+
+        const formatDur = (s: number) => {
+            const min = Math.round(s / 60);
+            if (min < 60) return `${min} min`;
+            const horas = Math.floor(min / 60);
+            const minutos = min % 60;
+            return minutos > 0 ? `${horas}h ${minutos}min` : `${horas}h`;
+        };
+
+        // Calcular tiempo total con rotativo encendido/apagado
+        let tiempoRotativoOn = 0;
+        let tiempoRotativoOff = 0;
+
+        for (const seg of segments) {
+            const dur = seg.durationSeconds;
+            if (seg.rotativoOn) {
+                tiempoRotativoOn += dur;
+            } else {
+                tiempoRotativoOff += dur;
+            }
+        }
+
+        // ✅ MEJORADO: Timeline cronológico ordenado (como DailyMissionAnalyzer)
+        interface TimelineEvent {
+            time: Date;
+            text: string;
+        }
+
+        const timelineEvents: TimelineEvent[] = [];
+
+        // Estado inicial del rotativo
+        if (rotativoInicio) {
+            timelineEvents.push({
+                time: sesionStart,
+                text: 'Rotativo encendido al inicio'
+            });
+        } else {
+            timelineEvents.push({
+                time: sesionStart,
+                text: 'Rotativo apagado al inicio'
+            });
+        }
+
+        // Cambios de estado del rotativo (con ubicación)
+        // ✅ CORRECCIÓN: Usar el timestamp completo del cambio en lugar de parsear el string
+        for (const cambio of cambiosRotativo) {
+            // Validar que el timestamp sea válido
+            if (!cambio.timestamp || isNaN(cambio.timestamp.getTime())) {
+                logger.warn(`Timestamp inválido para cambio de rotativo: ${cambio.hora}`);
+                continue;
+            }
+            
+            if (cambio.encendido) {
+                timelineEvents.push({
+                    time: cambio.timestamp,
+                    text: `Encendió el rotativo en ${cambio.ubicacion}`
+                });
+            } else {
+                timelineEvents.push({
+                    time: cambio.timestamp,
+                    text: `Apagó el rotativo en ${cambio.ubicacion}`
+                });
+            }
+        }
+
+        // Segmentos del recorrido (solo los más relevantes)
+        for (const seg of segments) {
+            const tipoNombre = {
+                'departure': 'Salida del parque',
+                'arrival': 'Llegada a emergencia',
+                'transfer': 'Traslado',
+                'return': 'Regreso al parque',
+                'idle': 'Parada'
+            }[seg.type] || 'Segmento';
+
+            // Solo agregar segmentos significativos (más de 30 segundos)
+            if (seg.durationSeconds >= 30) {
+                timelineEvents.push({
+                    time: seg.startTime,
+                    text: `${tipoNombre}${seg.rotativoOn ? ' (rotativo encendido)' : ''}`
+                });
+            }
+        }
+
+        // Estado final del rotativo
+        if (rotativoFin !== rotativoInicio) {
+            timelineEvents.push({
+                time: sesionEnd,
+                text: `Rotativo ${rotativoFin ? 'encendido' : 'apagado'} al final`
+            });
+        }
+
+        // Ordenar cronológicamente
+        timelineEvents.sort((a, b) => a.time.getTime() - b.time.getTime());
+
+        // Convertir a líneas de texto con formato claro
+        timelineEvents.forEach(event => {
+            timeline.push(`${timeFormatter.format(event.time)} – ${event.text}`);
+        });
+
+        // Agregar resumen al final
+        timeline.push('');
+        timeline.push(`Tiempo con rotativo encendido: ${formatDur(tiempoRotativoOn)}`);
+        timeline.push(`Tiempo con rotativo apagado: ${formatDur(tiempoRotativoOff)}`);
+
+        // Intervenciones (paradas con rotativo encendido)
+        if (intervenciones.length > 0) {
+            timeline.push('');
+            timeline.push(`Intervenciones:`);
+            for (const int of intervenciones) {
+                timeline.push(`  • ${int.hora} en ${int.ubicacion} (${int.duracionMinutos} min)`);
+            }
+        }
+
+        // Resumen del recorrido
+        timeline.push('');
+        const distanciaKm = (distanciaMetros / 1000).toFixed(2);
+        timeline.push(`Distancia total: ${distanciaKm} km`);
+        timeline.push(`Duración total: ${formatDur(duracionSegundos)}`);
+
+        return timeline;
+    }
+
+    /**
+     * Geocodifica cambios de rotativo en segmentos
+     * ✅ MEJORADO: Incluir timestamp completo para evitar errores de parsing
+     */
+    private static async geocodificarCambiosRotativo(
+        segments: Array<{
+            startTime: Date;
+            rotativoOn: boolean;
+            startCoord: { lat: number; lng: number };
+        }>,
+        rotativoInicio: boolean,
+        geocodificar?: boolean,
+        geocodeFn?: GeocodeFunction
+    ): Promise<Array<{ hora: string; timestamp: Date; encendido: boolean; ubicacion: string }>> {
+        const cambiosRotativo: Array<{ hora: string; timestamp: Date; encendido: boolean; ubicacion: string }> = [];
+        let rotativoAnterior = rotativoInicio;
+
+        for (const seg of segments) {
+            if (seg.rotativoOn !== rotativoAnterior) {
+                let ubicacion = `${seg.startCoord.lat.toFixed(4)}, ${seg.startCoord.lng.toFixed(4)}`;
+                if (geocodificar && geocodeFn) {
+                    try {
+                        ubicacion = await geocodeFn(seg.startCoord.lat, seg.startCoord.lng);
+                    } catch (e) {
+                        // Mantener coordenadas si falla
+                    }
+                }
+                cambiosRotativo.push({
+                    hora: seg.startTime.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+                    timestamp: seg.startTime, // ✅ NUEVO: Incluir timestamp completo
+                    encendido: seg.rotativoOn,
+                    ubicacion
+                });
+                rotativoAnterior = seg.rotativoOn;
+            }
+        }
+
+        return cambiosRotativo;
+    }
+
+    /**
+     * Genera resumen del día
+     */
+    private static generarResumenDia(salidas: Salida[], totalIntervenciones: number): string[] {
+        const resumenDia: string[] = [];
+        resumenDia.push(`🚒 Resumen operativo del día`);
+        resumenDia.push(``);
+        resumenDia.push(`${salidas.length} salida(s) registrada(s)`);
+        resumenDia.push(`${totalIntervenciones} intervención(es) detectada(s)`);
+
+        const distanciaTotalKm = salidas.reduce((sum, s) => sum + s.distanciaKm, 0);
+        const duracionTotalMin = salidas.reduce((sum, s) => sum + s.duracionMinutos, 0);
+        const horas = Math.floor(duracionTotalMin / 60);
+        const minutos = duracionTotalMin % 60;
+
+        resumenDia.push(``);
+        resumenDia.push(`Distancia total recorrida: ${distanciaTotalKm.toFixed(2)} km`);
+        resumenDia.push(`Tiempo operativo total: ${horas}h ${minutos}min`);
+
+        return resumenDia;
+    }
+}
+

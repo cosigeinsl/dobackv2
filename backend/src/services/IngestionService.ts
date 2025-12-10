@@ -368,6 +368,9 @@ export class IngestionService {
      * Agrupa archivos por vehículo y fecha para procesarlos juntos
      */
     async processPendingJobs(limit?: number): Promise<ProcessResult> {
+        // ✅ CRÍTICO: Verificación explícita del límite (declarar UNA SOLA VEZ al inicio)
+        const hasLimit = limit !== undefined && limit !== null && limit > 0;
+        
         // ✅ CRÍTICO: Log explícito del límite recibido + stack trace para identificar origen
         const stackTrace = new Error().stack;
         logger.info('🚀 INICIANDO processPendingJobs', {
@@ -426,8 +429,7 @@ export class IngestionService {
             logger.info(`📊 Total de jobs pendientes encontrados: ${pendingJobs.length} (TODOS los disponibles)`);
             addLog(`📊 Total de jobs pendientes encontrados: ${pendingJobs.length} (TODOS los disponibles)`);
             
-            // ✅ CRÍTICO: Verificación explícita del límite
-            const hasLimit = limit !== undefined && limit !== null && limit > 0;
+            // ✅ hasLimit ya está declarado al inicio del método
             if (hasLimit) {
                 logger.warn(`⚠️⚠️⚠️ LÍMITE ACTIVO: Se procesarán máximo ${limit} grupos ⚠️⚠️⚠️`);
                 addLog(`⚠️⚠️⚠️ LÍMITE ACTIVO: Se procesarán máximo ${limit} grupos ⚠️⚠️⚠️`);
