@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import * as fs from 'fs';
+import * as path from 'path';
 import { prisma } from '../lib/prisma';
 import { attachOrg } from '../middleware/attachOrg';
 import { authenticate } from '../middleware/auth';
@@ -87,9 +89,14 @@ import zonesRoutes from './zones';
 // Import opcional de debug (puede no existir en producción)
 let debugRoutes: Router | null = null;
 try {
-    debugRoutes = require('./debug').default;
+    const debugPath = path.join(__dirname, 'debug.ts');
+    const debugPathJs = path.join(__dirname, 'debug.js');
+    if (fs.existsSync(debugPath) || fs.existsSync(debugPathJs)) {
+        debugRoutes = require('./debug').default;
+    }
 } catch (error) {
     // Módulo debug no disponible, continuar sin él
+    debugRoutes = null;
 }
 
 const router = Router();
