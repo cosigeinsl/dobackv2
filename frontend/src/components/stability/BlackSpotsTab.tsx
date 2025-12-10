@@ -225,8 +225,13 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             if (vehicleIds && vehicleIds.length > 0) {
                 params.append('vehicleIds', vehicleIds.join(','));
             }
-            if (startDate) params.append('startDate', startDate);
-            if (endDate) params.append('endDate', endDate);
+            // ✅ CORRECCIÓN: Enviar fechas solo si no están vacías
+            if (startDate && startDate !== '') {
+                params.append('startDate', startDate);
+            }
+            if (endDate && endDate !== '') {
+                params.append('endDate', endDate);
+            }
 
             logger.info(`URL completa: ${HOTSPOT_ENDPOINTS.CRITICAL_POINTS}?${params.toString()}`);
 
@@ -234,8 +239,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             const rankingParams = new URLSearchParams({
                 organizationId,
                 limit: '15',
-                severity: severityFilter,
-                rotativoOn: rotativoFilter,
+                severity: severity, // ✅ Usar valor del filtersSnapshot, no del estado
+                rotativoOn: rotativo, // ✅ Usar valor del filtersSnapshot, no del estado
                 minFrequency: minFrequencyFilter.toString(), // ✅ Mismo minFrequency
                 clusterRadius: radiusFilter.toString(), // ✅ Mismo clusterRadius
                 force: 'true' // ✅ Forzar recarga sin cache para debugging
@@ -243,13 +248,18 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             if (vehicleIds && vehicleIds.length > 0) {
                 rankingParams.append('vehicleIds', vehicleIds.join(','));
             }
-            if (startDate) rankingParams.append('startDate', startDate);
-            if (endDate) rankingParams.append('endDate', endDate);
+            // ✅ CORRECCIÓN: Enviar fechas solo si no están vacías
+            if (startDate && startDate !== '') {
+                rankingParams.append('startDate', startDate);
+            }
+            if (endDate && endDate !== '') {
+                rankingParams.append('endDate', endDate);
+            }
 
             logger.info(`URL ranking: ${HOTSPOT_ENDPOINTS.RANKING}?${rankingParams.toString()}`);
 
             const [clustersResponse, rankingResponse] = await Promise.all([
-                apiService.get<{ clusters: any[]; total_events?: number; totalClusters?: number; totalEvents?: number }>(
+                apiService.get<{ clusters: any[]; total_events?: number; totalClusters?: number; totalEvents?: number; statistics?: { totalEvents: number; totalClusters: number; grave: number; moderada: number; leve: number } }>(
                     `${HOTSPOT_ENDPOINTS.CRITICAL_POINTS}?${params.toString()}`
                 ),
                 apiService.get<{ ranking: any[]; total: number; statistics?: { totalEvents: number; totalClusters: number; grave: number; moderada: number; leve: number } }>(
@@ -267,19 +277,36 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 setClusters(clustersList);
                 clustersRef.current = clustersList;
 
-                const te = typeof dataAny?.total_events === 'number'
-                    ? dataAny.total_events
-                    : (typeof dataAny?.totalEvents === 'number' ? dataAny.totalEvents : undefined);
-                const tc = typeof dataAny?.totalClusters === 'number' ? dataAny.totalClusters : undefined;
-
-                // ✅ CORRECCIÓN P1: Usar valores del backend directamente (sin cálculos redundantes)
-                if (typeof te === 'number' || typeof tc === 'number') {
+                // ✅ CORRECCIÓN: Priorizar statistics del backend si está disponible
+                const stats = dataAny?.statistics;
+                if (stats) {
                     setApiTotals({
-                        totalEvents: te ?? 0, // Usar valor del backend directamente
-                        totalClusters: tc ?? 0 // Usar valor del backend directamente
+                        totalEvents: stats.totalEvents ?? 0,
+                        totalClusters: stats.totalClusters ?? 0
+                    });
+                    // ✅ Guardar estadísticas por severidad del backend
+                    setRankingStatistics({
+                        totalEvents: stats.totalEvents,
+                        totalClusters: stats.totalClusters,
+                        grave: stats.grave,
+                        moderada: stats.moderada,
+                        leve: stats.leve
                     });
                 } else {
-                    setApiTotals(null);
+                    const te = typeof dataAny?.total_events === 'number'
+                        ? dataAny.total_events
+                        : (typeof dataAny?.totalEvents === 'number' ? dataAny.totalEvents : undefined);
+                    const tc = typeof dataAny?.totalClusters === 'number' ? dataAny.totalClusters : undefined;
+
+                    // ✅ CORRECCIÓN P1: Usar valores del backend directamente (sin cálculos redundantes)
+                    if (typeof te === 'number' || typeof tc === 'number') {
+                        setApiTotals({
+                            totalEvents: te ?? 0, // Usar valor del backend directamente
+                            totalClusters: tc ?? 0 // Usar valor del backend directamente
+                        });
+                    } else {
+                        setApiTotals(null);
+                    }
                 }
             } else {
                 setClusters([]);
@@ -1354,15 +1381,34 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                         <div className="space-y-3 h-[500px] overflow-y-auto pr-2" style={{ backgroundColor: '#ffffff', flex: '1 1 auto' }}>
                             {ranking.length === 0 ? (
                                 <div className="text-center py-8 text-slate-500" style={{ backgroundColor: '#ffffff' }}>
-                                    <p>No hay zonas críticas para mostrar</p>
+                                    <p className="font-semibold">No hay zonas críticas para mostrar</p>
                                     {stats.totalEvents > 0 ? (
-                                        <p className="text-sm mt-2">
-                                            Hay {stats.totalEvents} evento(s) pero no se formaron clusters con los filtros actuales.
-                                            <br />
-                                            Intenta reducir la frecuencia mínima o ajustar los filtros.
-                                        </p>
+                                        <div className="text-sm mt-3 space-y-2">
+                                            <p>
+                                                Hay <strong>{stats.totalEvents} evento(s)</strong> pero no se formaron clusters con los filtros actuales.
+                                            </p>
+                                            <div className="bg-yellow-50 border border-yellow-200 rounded p-3 text-left">
+                                                <p className="font-medium text-yellow-800 mb-2">Filtros activos:</p>
+                                                <ul className="text-xs text-yellow-700 space-y-1">
+                                                    <li>• Frecuencia mínima: <strong>{minFrequency}</strong> (intenta reducir a 1)</li>
+                                                    <li>• Severidad: <strong>{severityFilter === 'all' ? 'Todas' : severityFilter}</strong></li>
+                                                    <li>• Rotativo: <strong>{rotativoFilter === 'all' ? 'Todos' : rotativoFilter === 'on' ? 'ON' : 'OFF'}</strong></li>
+                                                    <li>• Radio de clustering: <strong>{clusterRadius}m</strong> (intenta aumentar)</li>
+                                                </ul>
+                                            </div>
+                                            <p className="text-xs mt-2 text-slate-600">
+                                                💡 <strong>Sugerencia:</strong> Reduce la frecuencia mínima a 1 o aumenta el radio de clustering para ver más zonas.
+                                            </p>
+                                        </div>
                                     ) : (
-                                        <p className="text-sm mt-2">Ajusta los filtros para ver más resultados</p>
+                                        <div className="text-sm mt-2">
+                                            <p>Ajusta los filtros para ver más resultados</p>
+                                            {(!startDate || !endDate) && (
+                                                <p className="text-xs mt-1 text-amber-600">
+                                                    ⚠️ Selecciona un rango de fechas para ver datos
+                                                </p>
+                                            )}
+                                        </div>
                                     )}
                                 </div>
                             ) : (

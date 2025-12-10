@@ -117,7 +117,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
 
     // ✅ CORREGIDO: Memoizar valores de fecha para evitar recálculos que bloquean la navegación
     const startDateValue = useMemo(() => {
-        if (!filters.dateRange?.start) return null;
+        if (!filters.dateRange?.start || filters.dateRange.start === '') return null;
         try {
             const date = new Date(filters.dateRange.start + 'T00:00:00');
             return isNaN(date.getTime()) ? null : date;
@@ -127,7 +127,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     }, [filters.dateRange?.start]);
 
     const endDateValue = useMemo(() => {
-        if (!filters.dateRange?.end) return null;
+        if (!filters.dateRange?.end || filters.dateRange.end === '') return null;
         try {
             const date = new Date(filters.dateRange.end + 'T00:00:00');
             return isNaN(date.getTime()) ? null : date;
@@ -1069,9 +1069,73 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     )}
                 </Box>
 
-                {/* Botones PDF y Reportes del Mes */}
+                {/* Botones de limpieza de filtros y PDF */}
                 {!hidePDFButton && (
                     <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexShrink: 0 }}>
+                        {/* Botón Limpiar fecha */}
+                        <Button
+                            variant="outlined"
+                            size="small"
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                logger.info('Limpiando fecha de filtros');
+                                updateFilters({
+                                    dateRange: {
+                                        start: '',
+                                        end: ''
+                                    }
+                                });
+                            }}
+                            sx={{
+                                fontSize: '0.7rem',
+                                height: '32px',
+                                minWidth: 'auto',
+                                textTransform: 'none',
+                                borderColor: '#f97316',
+                                color: '#f97316',
+                                '&:hover': {
+                                    borderColor: '#ea580c',
+                                    backgroundColor: '#fff7ed'
+                                }
+                            }}
+                        >
+                            Limpiar fecha
+                        </Button>
+
+                        {/* Botón Limpiar todo */}
+                        <Button
+                            variant="outlined"
+                            size="small"
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                logger.info('Limpiando todos los filtros (fechas y vehículos vacíos)');
+                                // ✅ Limpiar todo: fechas vacías y vehículos vacíos (no carga datos)
+                                updateFilters({
+                                    vehicles: [],
+                                    dateRange: {
+                                        start: '',
+                                        end: ''
+                                    }
+                                });
+                            }}
+                            sx={{
+                                fontSize: '0.7rem',
+                                height: '32px',
+                                minWidth: 'auto',
+                                textTransform: 'none',
+                                borderColor: '#ef4444',
+                                color: '#ef4444',
+                                '&:hover': {
+                                    borderColor: '#dc2626',
+                                    backgroundColor: '#fef2f2'
+                                }
+                            }}
+                        >
+                            Limpiar todo
+                        </Button>
+
                         {/* Botón PDF */}
                         <Button
                             variant="outlined"

@@ -35,6 +35,7 @@ const ManagerAdministration = lazy(() => import('./pages/ManagerAdministration')
 const SystemStatusPage = lazy(() => import('./pages/SystemStatusPage'));
 const IngestionDashboard = lazy(() => import('./pages/IngestionDashboard'));
 const DataConsistencyChecker = lazy(() => import('./pages/DataConsistencyChecker'));
+const DebugDailyAnalysis = lazy(() => import('./pages/DebugDailyAnalysis'));
 
 // Regular imports for frequently used pages
 import { ObservabilityPage } from './components/observability/ObservabilityPage';
@@ -202,6 +203,13 @@ export const AppRoutes: React.FC = () => {
                     <ProtectedRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <IngestionDashboard />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/debug/daily" element={
+                    <ProtectedRoute>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <DebugDailyAnalysis />
                         </Suspense>
                     </ProtectedRoute>
                 } />
