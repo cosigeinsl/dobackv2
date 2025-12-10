@@ -84,7 +84,13 @@ import uploadsRoutes from './uploads';
 import mapRoutes from './mapRoutes';
 import vehicleRoutes from './vehicles';
 import zonesRoutes from './zones';
-import debugRoutes from './debug';
+// Import opcional de debug (puede no existir en producción)
+let debugRoutes: Router | null = null;
+try {
+    debugRoutes = require('./debug').default;
+} catch (error) {
+    // Módulo debug no disponible, continuar sin él
+}
 
 const router = Router();
 
@@ -2136,7 +2142,10 @@ router.use('/upload', uploadRoutes);
 router.use('/upload-unified', uploadUnifiedRoutes); // NUEVO: Sistema unificado de subida
 router.use('/ai', aiCacheMiddleware, aiRoutes);
 router.use('/admin', adminRoutes);
-router.use('/debug', debugRoutes); // DEBUG: Análisis de ingestión diaria
+// Ruta de debug (solo si el módulo está disponible)
+if (debugRoutes) {
+    router.use('/debug', debugRoutes); // DEBUG: Análisis de ingestión diaria
+}
 router.use('/observability', observabilityRoutes);
 router.use('/sesion', sessionsUploadRoutes);
 router.use('/organization-processor', organizationProcessorRoutes);
