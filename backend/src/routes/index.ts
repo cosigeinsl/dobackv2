@@ -88,15 +88,18 @@ import vehicleRoutes from './vehicles';
 import zonesRoutes from './zones';
 // Import opcional de debug (puede no existir en producción)
 let debugRoutes: Router | null = null;
-try {
-    const debugPath = path.join(__dirname, 'debug.ts');
-    const debugPathJs = path.join(__dirname, 'debug.js');
-    if (fs.existsSync(debugPath) || fs.existsSync(debugPathJs)) {
-        debugRoutes = require('./debug').default;
+// Verificar si el archivo existe ANTES de intentar require()
+const debugPath = path.join(__dirname, 'debug.ts');
+const debugPathJs = path.join(__dirname, 'debug.js');
+if (fs.existsSync(debugPath) || fs.existsSync(debugPathJs)) {
+    try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const debugModule = require('./debug');
+        debugRoutes = debugModule.default || debugModule;
+    } catch (error) {
+        // Módulo debug no disponible, continuar sin él
+        debugRoutes = null;
     }
-} catch (error) {
-    // Módulo debug no disponible, continuar sin él
-    debugRoutes = null;
 }
 
 const router = Router();
