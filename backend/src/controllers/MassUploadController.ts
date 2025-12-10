@@ -1,20 +1,17 @@
+/**
+ * 🔄 MASS UPLOAD CONTROLLER - ACTUALIZADO
+ * 
+ * Ahora usa UnifiedFileProcessorV2 para procesamiento correcto
+ * con correlación de sesiones y validación completa.
+ * 
+ * @version 2.0
+ * @date 2025-12-09
+ */
 
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
 import { TokenPayload } from '../types/auth';
 import { logger } from '../utils/logger';
-import {
-    parseCANFile,
-    parseGPSFile,
-    parseRotativoFile,
-    parseStabilityFile,
-    translateCANIfNeeded,
-    ParsedFileResult,
-    ParsedSession
-} from '../utils/sessionParsers';
-import { normalizeUploadedSi } from '../repositories/StabilityMeasurementRepository';
-
-
+import { unifiedFileProcessorV2 } from '../services/upload/UnifiedFileProcessorV2';
 
 interface FileInfo {
     originalname: string;
@@ -27,24 +24,27 @@ interface AuthenticatedRequest extends Request {
     user?: TokenPayload;
 }
 
-interface VehicleSession {
-    vehicleId: string;
+interface VehicleGroup {
     vehicleName: string;
     date: string;
     files: {
-        CAN?: FileInfo[];
-        GPS?: FileInfo[];
-        ESTABILIDAD?: FileInfo[];
-        ROTATIVO?: FileInfo[];
+        [type: string]: FileInfo[];
     };
 }
 
 export class MassUploadController {
+    /**
+     * Subida masiva de archivos usando UnifiedFileProcessorV2
+     * 
+     * ✅ ACTUALIZADO: Ahora usa el procesador unificado moderno
+     * - Correlaciona sesiones GPS + Estabilidad + Rotativo
+     * - Valida distancia y velocidad
+     * - Genera eventos y segmentos automáticamente
+     */
     async uploadMultipleFiles(req: AuthenticatedRequest, res: Response) {
         try {
-            logger.info('Iniciando subida masiva de archivos', {
-                files: req.files,
-                user: req.user
+            logger.info('📤 Iniciando subida masiva de archivos (UnifiedFileProcessorV2)', {
+                user: req.user?.email
             });
 
             if (!req.user?.organizationId) {
@@ -63,479 +63,155 @@ export class MassUploadController {
                 });
             }
 
-            // Agrupar archivos por vehículo y sesión
-            const vehicleSessions = this.groupFilesByVehicle(files);
+            // Contar archivos totales
+            let totalFilesReceived = 0;
+            for (const [type, fileList] of Object.entries(files)) {
+                totalFilesReceived += fileList.length;
+                logger.info(`  📁 ${type}: ${fileList.length} archivo(s)`);
+            }
 
-            logger.info(`Archivos agrupados en ${vehicleSessions.length} sesiones de vehículos`);
+            logger.info(`📦 Total archivos recibidos: ${totalFilesReceived}`);
 
-            const results = [];
-            let totalSessionsCreated = 0;
-            let totalFilesProcessed = 0;
+            // Convertir archivos a formato esperado por UnifiedFileProcessorV2
+            const archivosParaProcesar: Array<{ nombre: string; buffer: Buffer }> = [];
 
-            // Procesar cada sesión de vehículo
-            for (const session of vehicleSessions) {
-                try {
-                    const result = await this.processVehicleSession(
-                        session,
-                        req.user.organizationId,
-                        req.user?.id
-                    );
-                    results.push(result);
-
-                    if (result.success) {
-                        totalSessionsCreated += result.sessionsCreated;
-                        totalFilesProcessed += result.filesProcessed;
-                    }
-                } catch (error) {
-                    logger.error(`Error procesando sesión ${session.vehicleName}:`, error);
-                    results.push({
-                        vehicleName: session.vehicleName,
-                        success: false,
-                        error: error instanceof Error ? error.message : 'Error desconocido',
-                        sessionsCreated: 0,
-                        filesProcessed: 0
+            for (const [type, fileList] of Object.entries(files)) {
+                for (const file of fileList) {
+                    archivosParaProcesar.push({
+                        nombre: file.originalname,
+                        buffer: file.buffer
                     });
                 }
             }
+
+            logger.info(`🔄 Procesando ${archivosParaProcesar.length} archivos con UnifiedFileProcessorV2...`);
+
+            // ✅ Procesar con UnifiedFileProcessorV2 (correlación correcta)
+            const resultado = await unifiedFileProcessorV2.procesarArchivos(
+                archivosParaProcesar,
+                req.user.organizationId,
+                req.user.id
+            );
+
+            // Preparar resultados por vehículo para mantener compatibilidad con frontend
+            const vehicleResults = this.agruparResultadosPorVehiculo(resultado.sessionDetails || []);
+
+            logger.info(`✅ Procesamiento completado`, {
+                archivos: resultado.filesProcessed,
+                sesionesCreadas: resultado.sesionesCreadas,
+                sesionesOmitidas: resultado.sesionesOmitidas,
+                sesionesRechazadas: resultado.sesionesRechazadasPorFiltro
+            });
 
             return res.json({
                 success: true,
-                message: `Procesamiento completado: ${totalSessionsCreated} sesiones creadas, ${totalFilesProcessed} archivos procesados`,
-                results,
+                message: `Procesamiento completado: ${resultado.sesionesCreadas} sesiones creadas, ${resultado.sesionesOmitidas || 0} omitidas`,
+                results: vehicleResults,
                 summary: {
-                    totalSessionsCreated,
-                    totalFilesProcessed,
-                    totalVehicles: vehicleSessions.length,
-                    successfulVehicles: results.filter((r) => r.success).length
-                }
+                    totalSessionsCreated: resultado.sesionesCreadas,
+                    totalFilesProcessed: resultado.filesProcessed,
+                    totalVehicles: vehicleResults.length,
+                    successfulVehicles: vehicleResults.filter(r => r.success).length,
+                    totalSessionsOmitted: resultado.sesionesOmitidas || 0,
+                    totalSessionsRejected: resultado.sesionesRechazadasPorFiltro || 0,
+                    processingTimeMs: resultado.processingTimeMs
+                },
+                // Datos adicionales para debug
+                estadisticas: resultado.estadisticas,
+                problemas: resultado.problemas,
+                warnings: resultado.warnings
             });
+
         } catch (error) {
-            logger.error('Error en subida masiva:', error);
+            logger.error('❌ Error en subida masiva:', error);
             return res.status(500).json({
                 success: false,
-                error: 'Error interno del servidor'
+                error: 'Error interno del servidor',
+                details: error instanceof Error ? error.message : 'Error desconocido'
             });
         }
     }
 
-    private groupFilesByVehicle(files: Record<string, FileInfo[]>): VehicleSession[] {
-        const vehicleSessions: Map<string, VehicleSession> = new Map();
+    /**
+     * Agrupa los resultados de sessionDetails por vehículo
+     * para mantener compatibilidad con el frontend existente
+     */
+    private agruparResultadosPorVehiculo(sessionDetails: any[]): Array<{
+        vehicleName: string;
+        success: boolean;
+        error?: string;
+        sessionsCreated: number;
+        filesProcessed: number;
+        sessionDetails: any[];
+    }> {
+        const vehicleMap = new Map<string, {
+            vehicleName: string;
+            success: boolean;
+            sessionsCreated: number;
+            filesProcessed: number;
+            sessionDetails: any[];
+            errors: string[];
+        }>();
 
-        // Procesar cada tipo de archivo
-        for (const [fileType, fileList] of Object.entries(files)) {
-            for (const file of fileList) {
-                const fileInfo = this.extractFileInfo(file.originalname);
+        for (const session of sessionDetails) {
+            // Extraer nombre de vehículo del archivo
+            const vehicleName = this.extractVehicleName(session);
 
-                if (!fileInfo) {
-                    logger.warn(`No se pudo extraer información del archivo: ${file.originalname}`);
-                    continue;
-                }
-
-                const { vehicleName, date } = fileInfo;
-                const key = `${vehicleName}_${date}`;
-
-                if (!vehicleSessions.has(key)) {
-                    vehicleSessions.set(key, {
-                        vehicleId: '', // Se asignará después
+            if (!vehicleMap.has(vehicleName)) {
+                vehicleMap.set(vehicleName, {
                         vehicleName,
-                        date,
-                        files: {}
-                    });
-                }
-
-                const session = vehicleSessions.get(key)!;
-
-                // Agrupar por tipo de archivo
-                if (!session.files[fileType as keyof typeof session.files]) {
-                    session.files[fileType as keyof typeof session.files] = [];
-                }
-
-                session.files[fileType as keyof typeof session.files]!.push(file);
-            }
-        }
-
-        return Array.from(vehicleSessions.values());
-    }
-
-    private extractFileInfo(filename: string): { vehicleName: string; date: string } | null {
-        // Patrón: TIPO_DOBACK<vehículo>_<YYYYMMDD>_<secuencia>
-        const match = filename.match(/_(DOBACK\d+)_(\d{8})_/);
-
-        if (match) {
-            const vehicleName = match[1].toLowerCase(); // doback022
-            const dateStr = match[2];
-            const date = `${dateStr.slice(0, 4)}-${dateStr.slice(4, 6)}-${dateStr.slice(6, 8)}`;
-
-            return { vehicleName, date };
-        }
-
-        return null;
-    }
-
-    private async processVehicleSession(
-        session: VehicleSession,
-        organizationId: string,
-        userId?: string
-    ) {
-        logger.info(`Procesando sesión: ${session.vehicleName} - ${session.date}`);
-
-        // Buscar o crear vehículo
-        let vehicle = await prisma.vehicle.findFirst({
-            where: {
-                name: session.vehicleName,
-                organizationId
-            }
-        });
-
-        if (!vehicle) {
-            logger.info(`Creando vehículo: ${session.vehicleName}`);
-            vehicle = await prisma.vehicle.create({
-                data: {
-                    name: session.vehicleName,
-                    organizationId,
-                    type: 'TRUCK',
-                    status: 'ACTIVE',
-                    model: 'DOBACK',
-                    licensePlate: session.vehicleName.toUpperCase(),
-                    identifier: session.vehicleName
-                }
-            });
-        }
-
-        session.vehicleId = vehicle.id;
-
-        let sessionsCreated = 0;
-        let filesProcessed = 0;
-        const createdSessionIds = new Set<string>(); // Para evitar duplicados
-
-        // Procesar cada tipo de archivo
-        for (const [fileType, fileList] of Object.entries(session.files)) {
-            if (!fileList || fileList.length === 0) continue;
-
-            logger.info(`Procesando ${fileList.length} archivos de tipo ${fileType}`);
-
-            for (const file of fileList) {
-                try {
-                    const result = await this.processFile(
-                        file,
-                        fileType,
-                        session,
-                        organizationId,
-                        userId
-                    );
-                    filesProcessed++;
-                    // Contar sesiones nuevas creadas
-                    if (result.sessionIds) {
-                        result.sessionIds.forEach(id => {
-                            if (!createdSessionIds.has(id)) {
-                                createdSessionIds.add(id);
-                                sessionsCreated++;
-                            }
-                        });
-                    }
-                } catch (error) {
-                    logger.error(`Error procesando archivo ${file.originalname}:`, error);
-                }
-            }
-        }
-
-        return {
-            vehicleName: session.vehicleName,
             success: true,
-            sessionsCreated,
-            filesProcessed
-        };
-    }
-
-    private async processFile(
-        file: FileInfo,
-        fileType: string,
-        session: VehicleSession,
-        organizationId: string,
-        userId?: string
-    ): Promise<{ sessionIds: string[] }> {
-        logger.info(`Procesando archivo: ${file.originalname} (${fileType})`);
-
-        const descartes: Record<string, any[]> = {
-            CAN: [],
-            GPS: [],
-            ESTABILIDAD: [],
-            ROTATIVO: []
-        };
-
-        let parsedData: any[] = [];
-        let parsedResult: ParsedFileResult<any> | null = null;
-        
-        switch (fileType.toUpperCase()) {
-            case 'CAN':
-                // Si es archivo .txt, traducir automáticamente
-                if (file.originalname.endsWith('.txt')) {
-                    const translatedBuffer = translateCANIfNeeded(file.buffer);
-                    parsedResult = parseCANFile(translatedBuffer, descartes);
-                } else {
-                    parsedResult = parseCANFile(file.buffer, descartes);
-                }
-                parsedData = parsedResult.sessions.flatMap(s => s.data);
-                logger.info(`CAN: ${parsedResult.metadata.totalSessions} sesiones, ${parsedResult.metadata.totalMeasurements} puntos`);
-                if (parsedResult.warnings.length > 0) {
-                    logger.warn(`CAN warnings: ${parsedResult.warnings.join('; ')}`);
-                }
-                if (parsedResult.errors.length > 0) {
-                    logger.error(`CAN errors: ${parsedResult.errors.join('; ')}`);
-                }
-                break;
-            case 'GPS':
-                parsedResult = parseGPSFile(file.buffer, descartes);
-                parsedData = parsedResult.sessions.flatMap(s => s.data);
-                logger.info(`GPS: ${parsedResult.metadata.totalSessions} sesiones, ${parsedResult.metadata.totalMeasurements} puntos`);
-                if (parsedResult.warnings.length > 0) {
-                    logger.warn(`GPS warnings: ${parsedResult.warnings.join('; ')}`);
-                }
-                if (parsedResult.errors.length > 0) {
-                    logger.error(`GPS errors: ${parsedResult.errors.join('; ')}`);
-                }
-                break;
-            case 'ESTABILIDAD':
-                parsedResult = parseStabilityFile(file.buffer, descartes);
-                parsedData = parsedResult.sessions.flatMap(s => s.data);
-                logger.info(`ESTABILIDAD: ${parsedResult.metadata.totalSessions} sesiones, ${parsedResult.metadata.totalMeasurements} puntos`);
-                if (parsedResult.warnings.length > 0) {
-                    logger.warn(`ESTABILIDAD warnings: ${parsedResult.warnings.join('; ')}`);
-                }
-                if (parsedResult.errors.length > 0) {
-                    logger.error(`ESTABILIDAD errors: ${parsedResult.errors.join('; ')}`);
-                }
-                break;
-            case 'ROTATIVO':
-                parsedResult = parseRotativoFile(file.buffer, descartes);
-                parsedData = parsedResult.sessions.flatMap(s => s.data);
-                logger.info(`ROTATIVO: ${parsedResult.metadata.totalSessions} sesiones, ${parsedResult.metadata.totalMeasurements} puntos`);
-                if (parsedResult.warnings.length > 0) {
-                    logger.warn(`ROTATIVO warnings: ${parsedResult.warnings.join('; ')}`);
-                }
-                if (parsedResult.errors.length > 0) {
-                    logger.error(`ROTATIVO errors: ${parsedResult.errors.join('; ')}`);
-                }
-                break;
-            default:
-                logger.warn(`Tipo de archivo no reconocido: ${fileType}`);
-                return { sessionIds: [] };
-        }
-
-        // Guardar datos en la base de datos según el tipo
-        const sessionIds = await this.saveParsedData(
-            parsedResult,
-            parsedData,
-            fileType,
-            session,
-            organizationId,
-            userId
-        );
-
-        return { sessionIds };
-    }
-
-    private async saveParsedData(
-        parsedResult: ParsedFileResult<any> | null,
-        data: any[],
-        fileType: string,
-        session: VehicleSession,
-        organizationId: string,
-        userId?: string
-    ): Promise<string[]> {
-        const createdSessionIds: string[] = [];
-
-        // ✅ NUEVO: Si tenemos información de sesiones (GPS, ESTABILIDAD, ROTATIVO)
-        if (parsedResult && parsedResult.sessions.length > 0) {
-            // Crear o buscar una sesión por cada ParsedSession detectada
-            for (const parsedSession of parsedResult.sessions) {
-                // Buscar si ya existe una sesión con estos metadatos
-                let dbSession = await prisma.session.findFirst({
-                    where: {
-                        vehicleId: session.vehicleId,
-                        sessionNumber: parsedSession.sessionNumber,
-                        startTime: {
-                            gte: new Date(parsedSession.startTime.getTime() - 60000), // -1 minuto de margen
-                            lte: new Date(parsedSession.startTime.getTime() + 60000)  // +1 minuto de margen
-                        }
-                    }
+                    sessionsCreated: 0,
+                    filesProcessed: 0,
+                    sessionDetails: [],
+                    errors: []
                 });
-
-                // Si no existe, crear nueva sesión
-                if (!dbSession) {
-                    dbSession = await prisma.session.create({
-                        data: {
-                            vehicleId: session.vehicleId,
-                            userId: userId || 'system',
-                            organizationId,
-                            startTime: parsedSession.startTime,
-                            endTime: parsedSession.endTime,
-                            status: 'COMPLETED',
-                            sessionNumber: parsedSession.sessionNumber,
-                            sequence: parsedSession.sessionNumber
-                        }
-                    });
-                    logger.info(
-                        `✅ Sesión creada: ${dbSession.id} (sesión #${parsedSession.sessionNumber}) ` +
-                        `para ${session.vehicleName} - ${parsedSession.startTime.toISOString()}`
-                    );
-                } else {
-                    logger.info(
-                        `ℹ️ Sesión existente encontrada: ${dbSession.id} (sesión #${parsedSession.sessionNumber})`
-                    );
-                }
-
-                createdSessionIds.push(dbSession.id);
-
-                // Guardar datos de esta sesión específica
-                switch (fileType.toUpperCase()) {
-                    case 'GPS':
-                        await this.saveGPSData(parsedSession.data, dbSession.id);
-                        break;
-                    case 'ESTABILIDAD':
-                        await this.saveStabilityData(parsedSession.data, dbSession.id);
-                        break;
-                    case 'ROTATIVO':
-                        await this.saveRotativoData(parsedSession.data, dbSession.id);
-                        break;
-                }
-            }
-        } else {
-            // ✅ CAN o archivos sin información de sesiones: usar sesión diaria única
-            // Buscar o crear sesión principal del día
-            let mainSession = await prisma.session.findFirst({
-                where: {
-                    vehicleId: session.vehicleId,
-                    startTime: {
-                        gte: new Date(`${session.date}T00:00:00Z`),
-                        lt: new Date(`${session.date}T23:59:59Z`)
-                    },
-                    sessionNumber: 1 // CAN usa sesión #1 por defecto
-                }
-            });
-
-            if (!mainSession) {
-                mainSession = await prisma.session.create({
-                    data: {
-                        vehicleId: session.vehicleId,
-                        userId: userId || 'system',
-                        organizationId,
-                        startTime: new Date(`${session.date}T00:00:00Z`),
-                        endTime: new Date(`${session.date}T23:59:59Z`),
-                        status: 'COMPLETED',
-                        sessionNumber: 1,
-                        sequence: 1
-                    });
-                logger.info(`✅ Sesión diaria creada: ${mainSession.id} para ${session.vehicleName}`);
             }
 
-            createdSessionIds.push(mainSession.id);
+            const vehicle = vehicleMap.get(vehicleName)!;
+            vehicle.sessionDetails.push(session);
 
-            // Guardar datos CAN
-            if (fileType.toUpperCase() === 'CAN' && data.length > 0) {
-                await this.saveCANData(data, mainSession.id);
+            if (session.status === 'CREADA') {
+                vehicle.sessionsCreated++;
+            }
+
+            // Contar archivos únicos procesados
+            const archivos = session.archivos || {};
+            if (archivos.estabilidad) vehicle.filesProcessed++;
+            if (archivos.gps) vehicle.filesProcessed++;
+            if (archivos.rotativo) vehicle.filesProcessed++;
+
+            // Registrar errores si los hay
+            if (session.status === 'OMITIDA' && session.reason) {
+                vehicle.errors.push(session.reason);
             }
         }
 
-        return createdSessionIds;
-    }
-
-    private async saveCANData(data: any[], sessionId: string) {
-        const canInserts = data.map((item) => ({
-            sessionId,
-            timestamp: new Date(item.timestamp),
-            engineRpm: item.engineRpm || 0,
-            vehicleSpeed: item.vehicleSpeed || 0,
-            fuelSystemStatus: item.fuelSystemStatus || 'UNKNOWN'
+        // Convertir a array y marcar éxito/fallo
+        return Array.from(vehicleMap.values()).map(v => ({
+            vehicleName: v.vehicleName.toUpperCase(),
+            success: v.sessionsCreated > 0 || v.errors.length === 0,
+            error: v.errors.length > 0 ? v.errors[0] : undefined,
+            sessionsCreated: v.sessionsCreated,
+            filesProcessed: v.filesProcessed,
+            sessionDetails: v.sessionDetails
         }));
-
-        await prisma.canMeasurement.createMany({
-            data: canInserts,
-            skipDuplicates: true
-        });
-
-        logger.info(`Guardados ${canInserts.length} registros CAN`);
     }
 
-    private async saveGPSData(data: any[], sessionId: string) {
-        const gpsInserts = data.map((item) => ({
-            sessionId,
-            timestamp: new Date(item.timestamp),
-            latitude: item.latitude,
-            longitude: item.longitude,
-            altitude: item.altitude || 0,
-            speed: item.speed || 0,
-            satellites: item.satellites || 0,
-            heading: item.heading || 0,
-            accuracy: item.accuracy || 0
-        }));
-
-        await prisma.gpsMeasurement.createMany({
-            data: gpsInserts,
-            skipDuplicates: true
-        });
-
-        logger.info(`Guardados ${gpsInserts.length} registros GPS`);
-    }
-
-    private async saveStabilityData(data: any[], sessionId: string) {
-        const stabilityInserts = data
-            .filter((item) => {
-                // Validar que todos los campos requeridos estén presentes
-                const requiredFields = ['ax', 'ay', 'az', 'gx', 'gy', 'gz'];
-                const hasAllFields = requiredFields.every(
-                    (field) => item[field] !== undefined && item[field] !== null
-                );
-
-                if (!hasAllFields) {
-                    logger.warn(
-                        `⚠️ Datos de estabilidad incompletos en MassUpload, omitiendo: ${JSON.stringify(
-                            item
-                        )}`
-                    );
-                    return false;
-                }
-
-                return true;
-            })
-            .map((item) => ({
-                sessionId,
-                timestamp: new Date(item.timestamp),
-                ax: Number(item.ax),
-                ay: Number(item.ay),
-                az: Number(item.az),
-                gx: Number(item.gx),
-                gy: Number(item.gy),
-                gz: Number(item.gz),
-                si: normalizeUploadedSi(item.si),
-                accmag: item.accmag ? Number(item.accmag) : 0
-            }));
-
-        if (stabilityInserts.length > 0) {
-            await prisma.stabilityMeasurement.createMany({
-                data: stabilityInserts,
-                skipDuplicates: true
-            });
+    /**
+     * Extrae el nombre del vehículo de una sesión procesada
+     */
+    private extractVehicleName(session: any): string {
+        // Intentar extraer de los archivos
+        const archivos = session.archivos || {};
+        const fileName = archivos.estabilidad || archivos.gps || archivos.rotativo || '';
+        
+        // Patrón: TIPO_DOBACK###_YYYYMMDD.txt
+        const match = fileName.match(/_(DOBACK\d+)_/i);
+        if (match) {
+            return match[1].toLowerCase();
         }
 
-        logger.info(
-            `Guardados ${stabilityInserts.length} registros de estabilidad (filtrados de ${data.length} total)`
-        );
-    }
-
-    private async saveRotativoData(data: any[], sessionId: string) {
-        const rotativoInserts = data.map((item) => ({
-            sessionId,
-            timestamp: new Date(item.timestamp),
-            value: item.value || 0,
-            state: item.status || 'UNKNOWN'
-        }));
-
-        await prisma.rotativoMeasurement.createMany({
-            data: rotativoInserts,
-            skipDuplicates: true
-        });
-
-        logger.info(`Guardados ${rotativoInserts.length} registros rotativos`);
+        return 'desconocido';
     }
 }

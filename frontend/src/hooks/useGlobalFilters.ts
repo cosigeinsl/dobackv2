@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useFiltersContext } from '../contexts/FiltersContext';
 import { apiService } from '../services/api';
-import { DEFAULT_FILTERS, DEFAULT_FILTER_PRESETS, FilterPreset, FilterState, GlobalFilters } from '../types/filters';
+import { DEFAULT_FILTERS, DEFAULT_FILTER_PRESETS, FilterPreset, FilterState, GlobalFilters, limitDateRange } from '../types/filters';
 import { logger } from '../utils/logger';
 
 export const useGlobalFilters = () => {
@@ -197,17 +197,34 @@ export const useGlobalFilters = () => {
                 if (savedFilters) {
                     try {
                         const parsed = JSON.parse(savedFilters);
-                        // ✅ CORREGIDO: Si las fechas guardadas están vacías o no existen, usar fechas dinámicas actuales
-                        const getTodayString = () => new Date().toISOString().split('T')[0] || '';
-                        const getLastWeekString = () => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] || '';
+                        
+                        // ✅ OPTIMIZACIÓN: Si el rango guardado es muy amplio (>30 días), limpiarlo para evitar cargas lentas
+                        const savedDateRange = parsed.dateRange || {};
+                        let finalDateRange = { start: '', end: '' };
+                        
+                        if (savedDateRange.start && savedDateRange.end) {
+                            const startDate = new Date(savedDateRange.start);
+                            const endDate = new Date(savedDateRange.end);
+                            const diffTime = Math.abs(endDate.getTime() - startDate.getTime());
+                            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                            
+                            // Si el rango es mayor a 30 días, limpiarlo (no cargar datos)
+                            if (diffDays > 30) {
+                                logger.info(`⚠️ Rango de fechas guardado muy amplio (${diffDays} días), limpiando para optimizar rendimiento`);
+                                finalDateRange = { start: '', end: '' };
+                            } else {
+                                // Si el rango es razonable, mantenerlo
+                                finalDateRange = {
+                                    start: savedDateRange.start || '',
+                                    end: savedDateRange.end || ''
+                                };
+                            }
+                        }
 
                         const finalFilters = {
                             ...DEFAULT_FILTERS,
                             ...parsed,
-                            dateRange: {
-                                start: parsed.dateRange?.start || getLastWeekString(),
-                                end: parsed.dateRange?.end || getTodayString()
-                            }
+                            dateRange: finalDateRange
                         };
 
                         setState(prev => ({
@@ -217,35 +234,19 @@ export const useGlobalFilters = () => {
                         logger.info('✅ Filtros cargados desde localStorage:', finalFilters);
                     } catch (error) {
                         logger.warn('Error parsing saved filters:', error);
-                        // Si hay error, usar filtros por defecto con fechas actuales
-                        const getTodayString = () => new Date().toISOString().split('T')[0] || '';
-                        const getLastWeekString = () => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] || '';
+                        // Si hay error, usar filtros por defecto (día anterior)
                         setState(prev => ({
                             ...prev,
-                            filters: {
-                                ...DEFAULT_FILTERS,
-                                dateRange: {
-                                    start: getLastWeekString(),
-                                    end: getTodayString()
-                                }
-                            }
+                            filters: DEFAULT_FILTERS
                         }));
                     }
                 } else {
-                    // ✅ CORREGIDO: Si no hay filtros guardados, usar fechas dinámicas actuales
-                    const getTodayString = () => new Date().toISOString().split('T')[0] || '';
-                    const getLastWeekString = () => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] || '';
+                    // ✅ OPTIMIZADO: Si no hay filtros guardados, usar filtros por defecto (día anterior - solo 1 día)
                     setState(prev => ({
                         ...prev,
-                        filters: {
-                            ...DEFAULT_FILTERS,
-                            dateRange: {
-                                start: getLastWeekString(),
-                                end: getTodayString()
-                            }
-                        }
+                        filters: DEFAULT_FILTERS
                     }));
-                    logger.info('✅ Filtros por defecto inicializados con fechas actuales');
+                    logger.info('✅ Filtros por defecto inicializados (día anterior - carga rápida con 1 día)');
                 }
 
             } catch (error) {

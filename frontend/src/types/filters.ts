@@ -145,17 +145,47 @@ export const DEFAULT_FILTER_PRESETS: FilterPreset[] = [
     }
 ];
 
-// Filtros por defecto (calculados una vez al cargar el módulo)
-// ✅ CORREGIDO: Usar fechas dinámicas basadas en la fecha actual
-const getTodayString = () => new Date().toISOString().split('T')[0] || '';
-const getLastWeekString = () => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] || '';
+// ✅ Helper para limitar rangos de fechas a un máximo de días (optimización de rendimiento)
+export const limitDateRange = (dateRange: { start?: string; end?: string }, maxDays: number = 7): { start: string; end: string } => {
+    if (!dateRange.start || !dateRange.end) {
+        const today = new Date().toISOString().split('T')[0] || '';
+        const daysAgo = new Date(Date.now() - maxDays * 24 * 60 * 60 * 1000).toISOString().split('T')[0] || '';
+        return { start: daysAgo, end: today };
+    }
 
+    const startDate = new Date(dateRange.start);
+    const endDate = new Date(dateRange.end);
+    const diffTime = Math.abs(endDate.getTime() - startDate.getTime());
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    // Si el rango es mayor al máximo, limitarlo a los últimos maxDays días desde la fecha final
+    if (diffDays > maxDays) {
+        const limitedStart = new Date(endDate);
+        limitedStart.setDate(limitedStart.getDate() - maxDays);
+        return {
+            start: limitedStart.toISOString().split('T')[0] || dateRange.start,
+            end: dateRange.end
+        };
+    }
+
+    return { start: dateRange.start, end: dateRange.end };
+};
+
+// Helper para obtener día anterior (ayer)
+const getYesterdayString = (): string => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    return yesterday.toISOString().split('T')[0] || '';
+};
+
+// Filtros por defecto (calculados una vez al cargar el módulo)
+// ✅ OPTIMIZADO: Día anterior por defecto para carga rápida (solo 1 día de datos)
 export const DEFAULT_FILTERS: GlobalFilters = {
     vehicles: [],
     dateRange: {
-        // Usar última semana por defecto (dinámico, no hardcodeado)
-        start: getLastWeekString(),
-        end: getTodayString()
+        // Día anterior (ayer) por defecto - carga rápida con solo 1 día de datos
+        start: getYesterdayString(),
+        end: getYesterdayString()
     },
     rotativo: 'all',
     clave: ['0', '2', '5', 'other'],

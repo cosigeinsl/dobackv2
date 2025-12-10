@@ -145,7 +145,7 @@ export const DailyOperativeReportTab: React.FC = () => {
     }, [filters.vehicles]);
 
     const selectedDate = useMemo(() => {
-        if (!filters.dateRange?.start) return null;
+        if (!filters.dateRange?.start || filters.dateRange.start === '') return null;
         try {
             const date = new Date(filters.dateRange.start + 'T00:00:00');
             return isNaN(date.getTime()) ? null : date;
