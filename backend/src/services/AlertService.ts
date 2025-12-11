@@ -61,7 +61,7 @@ export class AlertService {
                 // Verificar archivos subidos ayer
                 const uploadedFiles = await prisma.archivoSubido.findMany({
                     where: {
-                        vehicleId: vehicle.id,
+                        vehiculoId: vehicle.id,
                         uploadedAt: {
                             gte: yesterday,
                             lte: endOfYesterday
