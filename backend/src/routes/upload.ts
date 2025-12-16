@@ -22,6 +22,7 @@ import fs from 'fs';
 import jwt from 'jsonwebtoken';
 import multer from 'multer';
 import path from 'path';
+import crypto from 'crypto';
 import { config } from '../config/env';
 import { getCMadridPath } from '../config/paths';
 import { prisma } from '../lib/prisma';
@@ -226,7 +227,8 @@ function parseGpsFile(content: string) {
               accuracy: 0
             };
             currentSession.measurements.push(measurement);
-            logger.info(`✅ GPS real procesado: ${lat}, ${lng} a las ${timeStr}`);
+            // ✅ CORRECCIÓN: Cambiar a debug para reducir verbosidad
+            logger.debug(`✅ GPS real procesado: ${lat}, ${lng} a las ${timeStr}`);
           }
         } catch (error) {
           logger.warn(`Error parseando línea GPS: ${line}`);
@@ -568,6 +570,27 @@ function validateRelatedFiles(files: Express.Multer.File[]) {
 }
 
 // Endpoint para subida múltiple de archivos (usa el flujo unificado)
+// ✅ MEJORA: Validación de integridad con hash SHA256
+async function calculateFileHash(buffer: Buffer): Promise<string> {
+    return crypto.createHash('sha256').update(buffer).digest('hex');
+}
+
+// ✅ MEJORA: Detectar encoding del archivo
+function detectEncoding(buffer: Buffer): string {
+    // Detectar BOM (Byte Order Mark)
+    if (buffer.length >= 3 && buffer[0] === 0xEF && buffer[1] === 0xBB && buffer[2] === 0xBF) {
+        return 'utf8';
+    }
+    if (buffer.length >= 2 && buffer[0] === 0xFF && buffer[1] === 0xFE) {
+        return 'utf16le';
+    }
+    if (buffer.length >= 2 && buffer[0] === 0xFE && buffer[1] === 0xFF) {
+        return 'utf16be';
+    }
+    // Por defecto UTF-8 (archivos Doback son UTF-8)
+    return 'utf8';
+}
+
 router.post('/multiple', upload.array('files', 60), async (req, res) => {
   const cleanupTempFiles = () => {
     if (!req.files) return;
@@ -581,6 +604,29 @@ router.post('/multiple', upload.array('files', 60), async (req, res) => {
   try {
     if (!req.files || (req.files as Express.Multer.File[]).length === 0) {
       return res.status(400).json({ error: 'No se proporcionaron archivos' });
+    }
+
+    // ✅ NUEVO: Validar tamaño de archivos
+    const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB por archivo
+    const MAX_TOTAL_SIZE = 500 * 1024 * 1024; // 500 MB total
+
+    const files = req.files as Express.Multer.File[];
+    const totalSize = files.reduce((sum, f) => sum + f.size, 0);
+
+    if (totalSize > MAX_TOTAL_SIZE) {
+      cleanupTempFiles();
+      return res.status(400).json({
+        error: `Tamaño total excede ${MAX_TOTAL_SIZE / 1024 / 1024}MB (actual: ${(totalSize / 1024 / 1024).toFixed(2)}MB)`
+      });
+    }
+
+    for (const file of files) {
+      if (file.size > MAX_FILE_SIZE) {
+        cleanupTempFiles();
+        return res.status(400).json({
+          error: `Archivo ${file.originalname} excede ${MAX_FILE_SIZE / 1024 / 1024}MB (actual: ${(file.size / 1024 / 1024).toFixed(2)}MB)`
+        });
+      }
     }
 
     const userId = (req as any).user?.id || 'system';
@@ -602,7 +648,7 @@ router.post('/multiple', upload.array('files', 60), async (req, res) => {
     const errors: Array<{ file: string; error: string }> = [];
     const allSessionIds: string[] = [];
 
-    for (const [vehicleId, dates] of Object.entries(vehicleGroups)) {
+        for (const [vehicleId, dates] of Object.entries(vehicleGroups)) {
       for (const [date, types] of Object.entries(dates)) {
         const archivos: Array<{ nombre: string; buffer: Buffer }> = [];
 
@@ -611,6 +657,20 @@ router.post('/multiple', upload.array('files', 60), async (req, res) => {
 
           try {
             const buffer = fs.readFileSync(file.path);
+            
+            // ✅ MEJORA: Validar encoding
+            const encoding = detectEncoding(buffer);
+            if (encoding !== 'utf8' && encoding !== 'utf16le' && encoding !== 'utf16be') {
+                logger.warn(`⚠️ Encoding inesperado en ${file.originalname}: ${encoding}, usando UTF-8`);
+            }
+            
+            // ✅ MEJORA: Calcular hash para validación de integridad
+            const fileHash = await calculateFileHash(buffer);
+            
+            // ✅ MEJORA: Verificar si archivo ya fue procesado (opcional - requiere tabla processedFiles)
+            // Por ahora solo logueamos el hash para debugging
+            logger.debug(`📋 Hash SHA256 de ${file.originalname}: ${fileHash.substring(0, 16)}...`);
+            
             archivos.push({ nombre: file.originalname, buffer });
           } catch (readError: any) {
             logger.error(`❌ Error leyendo archivo temporal ${file.path}`, readError);

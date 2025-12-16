@@ -146,9 +146,10 @@ ol {
     flex-grow: 0;
 }
 
-[class*=MuiBox-root] {
+/* Removed: MuiBox-root display override - let MUI components handle their own display properties */
+/* [class*=MuiBox-root] {
     display: block;
-}
+} */
 
 /* Fix flex layout issues */
 [class*=MuiGrid-container] {

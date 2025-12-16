@@ -513,19 +513,38 @@ export class NarrativeGenerator {
 
         // Segmentos del recorrido (solo los más relevantes)
         for (const seg of segments) {
-            const tipoNombre = {
-                'departure': 'Salida del parque',
-                'arrival': 'Llegada a emergencia',
-                'transfer': 'Traslado',
-                'return': 'Regreso al parque',
-                'idle': 'Parada'
-            }[seg.type] || 'Segmento';
-
             // Solo agregar segmentos significativos (más de 30 segundos)
             if (seg.durationSeconds >= 30) {
+                const duracionMin = Math.round(seg.durationSeconds / 60);
+                const distanciaKm = (seg.distanceMeters / 1000).toFixed(1);
+                const velocidadPromedio = seg.durationSeconds > 0 
+                    ? ((seg.distanceMeters / 1000) / (seg.durationSeconds / 3600)).toFixed(0)
+                    : '0';
+                
+                let textoDescriptivo = '';
+                switch (seg.type) {
+                    case 'departure':
+                        textoDescriptivo = `Salida del parque${seg.rotativoOn ? ' con rotativo encendido' : ''}. Recorrió ${distanciaKm} km en ${duracionMin} min (${velocidadPromedio} km/h promedio)`;
+                        break;
+                    case 'arrival':
+                        textoDescriptivo = `Llegada a emergencia${seg.rotativoOn ? ' con rotativo encendido' : ''}. Parada de ${duracionMin} min${seg.distanceMeters > 50 ? ` tras recorrer ${distanciaKm} km` : ''}`;
+                        break;
+                    case 'transfer':
+                        textoDescriptivo = `Traslado${seg.rotativoOn ? ' con rotativo encendido' : ''} hacia otra emergencia. Recorrió ${distanciaKm} km en ${duracionMin} min (${velocidadPromedio} km/h promedio)`;
+                        break;
+                    case 'return':
+                        textoDescriptivo = `Regreso al parque${seg.rotativoOn ? ' con rotativo encendido' : ''}. Recorrió ${distanciaKm} km en ${duracionMin} min (${velocidadPromedio} km/h promedio)`;
+                        break;
+                    case 'idle':
+                        textoDescriptivo = `Parada${seg.rotativoOn ? ' con rotativo encendido' : ''} de ${duracionMin} min${seg.distanceMeters > 50 ? ` tras recorrer ${distanciaKm} km` : ''}`;
+                        break;
+                    default:
+                        textoDescriptivo = `Segmento${seg.rotativoOn ? ' con rotativo encendido' : ''}. Recorrió ${distanciaKm} km en ${duracionMin} min`;
+                }
+                
                 timelineEvents.push({
                     time: seg.startTime,
-                    text: `${tipoNombre}${seg.rotativoOn ? ' (rotativo encendido)' : ''}`
+                    text: textoDescriptivo
                 });
             }
         }

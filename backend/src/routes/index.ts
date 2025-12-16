@@ -72,6 +72,7 @@ import { TelemetryV2Controller } from '../controllers/TelemetryV2Controller';
 import { DailyMissionAnalyzer } from '../services/DailyMissionAnalyzer';
 import { haversineDistance } from '../services/parsers/gpsUtils';
 import { logger } from '../utils/logger';
+import { normalizeSeverityLower } from '../utils/severity';
 import alertEscalationRoutes from './alertEscalation';
 import emergencyDashboardRoutes from './emergencyDashboard';
 import emergencyReportsRoutes from './emergencyReports';
@@ -1736,6 +1737,9 @@ router.get('/session-route/:id', authenticate, attachOrg, async (req, res) => {
                     if (si < 0.20) severity = 'grave';
                     else if (si < 0.35) severity = 'moderada';
                 }
+                // ... existing code ...
+                // ✅ Normalizar severidad a set oficial (grave/moderada/leve)
+                severity = normalizeSeverityLower(severity) || 'leve';
                 
                 // ✅ CORRECCIÓN: Validar y corregir gx si es inválido
                 if (Math.abs(gx) > 720) {

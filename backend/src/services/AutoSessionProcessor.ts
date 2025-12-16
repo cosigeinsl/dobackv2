@@ -12,7 +12,7 @@ import {
 } from '../utils/sessionParsers';
 import { AdvancedKPICalculationService } from './AdvancedKPICalculationService';
 import { FileInfo, FileWatcherService } from './FileWatcherService';
-import { processAndSaveStabilityEvents } from './StabilityEventService';
+// ✅ ACTUALIZADO: Usar generateStabilityEventsForSession (sistema híbrido) - import dinámico cuando se necesite
 import { UploadPostProcessor } from './upload/UploadPostProcessor';
 
 export interface SessionGroup {
@@ -209,10 +209,11 @@ export class AutoSessionProcessor extends EventEmitter {
                 // Continuar aunque falle el post-procesamiento (compatibilidad hacia atrás)
             }
 
-            // Generar eventos de estabilidad (mantener por compatibilidad, aunque UploadPostProcessor ya lo hace)
+            // ✅ ACTUALIZADO: Usar sistema híbrido nuevo (mantener por compatibilidad, aunque UploadPostProcessor ya lo hace)
             if (processedData.stabilityData.length > 0 && eventsGenerated === 0) {
                 try {
-                await processAndSaveStabilityEvents(session.id);
+                    const { generateStabilityEventsForSession } = await import('./eventDetector');
+                    await generateStabilityEventsForSession(session.id);
                 } catch (eventError) {
                     logger.warn(`⚠️ Error generando eventos de estabilidad (fallback):`, eventError);
                 }

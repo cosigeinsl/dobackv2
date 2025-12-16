@@ -186,12 +186,12 @@ function validarTransicionClave(claveAnterior: OperationalKey, claveNueva: Opera
     // - INCENDIO (3) → REGRESO (5): ✅ Válido (apaga rotativo y sale)
     // - REGRESO (5) → PARQUE (1): ✅ Válido (llega al parque)
     // - REGRESO (5) → EMERGENCIA (2): ✅ Válido (vuelve a encender rotativo)
-    
+
     // ❌ Transiciones inválidas (muy rápidas o ilógicas):
     // - INCENDIO (3) → PARQUE (1): ❌ Debe pasar por REGRESO primero
     // - EMERGENCIA (2) → PARQUE (1): ❌ Debe pasar por REGRESO primero
     // - PARQUE (1) → INCENDIO (3): ❌ Debe pasar por EMERGENCIA primero
-    
+
     const transicionesValidas: Record<number, number[]> = {
         1: [2, 5], // PARQUE → EMERGENCIA o REGRESO
         2: [3, 5], // EMERGENCIA → INCENDIO o REGRESO
@@ -215,42 +215,27 @@ export function determineOperationalKeyFromContext(params: {
     movement: MovementState;
     rotativoState: number | null;
 }): OperationalKey | null {
-    // ... existing code ...
     // cambio aquí
-    // ✅ Ajuste: si está dentro de parque y parado, priorizar PARQUE aunque rotativo esté ON
-    if (params.enParque && params.movement === 'stationary') {
-        return 1;
-    }
-
-    // Si el rotativo está encendido, es emergencia o incendio (clave 2 o 3)
-    // PRIORIDAD: Rotativo ON > Otras ubicaciones fuera de parque
-    if (params.rotativoState === 1 || params.rotativoState === 2) {
-        return params.movement === 'moving' ? 2 : 3;
-    }
-
-    // Taller tiene prioridad si está parado sin rotativo
-    if (params.enTaller && params.movement === 'stationary' && params.rotativoState !== 1) {
-        return 0;
-    }
-
-    // Parque si está dentro y rotativo OFF o null
+    // ✅ Regla fija: si está en parque, siempre PARQUE (clave 1), sin importar rotativo ni movimiento
     if (params.enParque) {
         return 1;
     }
 
-    // ✅ CORRECCIÓN 2: Si rotativo es null, asumir clave 5
-    // (fuera de parque sin información de rotativo)
-    // Esto ocurre cuando no hay medición de rotativo reciente
-    if (params.rotativoState === null) {
-        return 5;  // Regreso o fuera de parque sin rotativo
+    // ✅ Taller parado sin rotativo → TALLER
+    if (params.enTaller && params.movement === 'stationary' && params.rotativoState !== 1) {
+        return 0;
     }
 
-    // Si rotativo está OFF (state = 0), es clave 5
-    if (params.rotativoState === 0) {
+    // ✅ Rotativo ON fuera de parque → EMERGENCIA/INCENDIO según movimiento
+    if (params.rotativoState === 1 || params.rotativoState === 2) {
+        return params.movement === 'moving' ? 2 : 3;
+    }
+
+    // ✅ Rotativo OFF o desconocido fuera de parque → REGRESO
+    if (params.rotativoState === null || params.rotativoState === 0) {
         return 5;
     }
 
-    // Fallback (no debería llegar aquí)
     return null;
 }
 
@@ -299,10 +284,10 @@ function buildSegmentsFromSamples(sessionId: string, points: ClassifiedPoint[]):
         if (point.clave !== null) {
             // ✅ NUEVO: Validar transición lógica antes de cambiar clave
             let claveAUsar = point.clave;
-            
+
             if (lastKey !== null && point.clave !== lastKey && lastTimestamp) {
                 const timeSinceLastChange = (point.timestamp.getTime() - lastTimestamp.getTime()) / 1000;
-                
+
                 // Si el cambio es muy rápido (< 15s), mantener clave anterior (evita ruido)
                 if (timeSinceLastChange < MIN_TRANSITION_TIME_SECONDS) {
                     // Mantener clave anterior, no cambiar
@@ -313,7 +298,7 @@ function buildSegmentsFromSamples(sessionId: string, points: ClassifiedPoint[]):
                     claveAUsar = lastKey;
                 }
             }
-            
+
             // Solo procesar si la clave cambió o es el primer punto
             if (claveAUsar !== lastKey || !currentSegment) {
                 // Si hay un segmento anterior, cerrarlo
@@ -325,7 +310,7 @@ function buildSegmentsFromSamples(sessionId: string, points: ClassifiedPoint[]):
                     }
                     currentSegment = null;
                 }
-                
+
                 // Iniciar nuevo segmento
                 if (!currentSegment) {
                     currentSegment = {
@@ -337,7 +322,7 @@ function buildSegmentsFromSamples(sessionId: string, points: ClassifiedPoint[]):
                 } else {
                     currentSegment.endTime = point.timestamp;
                 }
-                
+
                 lastKey = claveAUsar;
             } else if (currentSegment) {
                 // Continuar segmento actual
@@ -375,17 +360,27 @@ export async function processGPSRotativoArrays(
     gpsPoints: Array<{ timestamp: Date; latitude: number; longitude: number; speed: number | null }>,
     rotativoPoints: Array<{ timestamp: Date; state: string | number }>,
     geofencesRaw: RawGeofence[],
-    sessionId: string = 'debug-session'
+    sessionId: string = 'debug-session',
+    organizationId?: string
 ): Promise<OperationalSegment[]> {
-    const normalizedGeofences = normalizarGeocercas(geofencesRaw);
-    const parques = normalizedGeofences.filter(g => (g.tag ?? '').toUpperCase() === 'PARQUE');
-    const talleres = normalizedGeofences.filter(g => (g.tag ?? '').toUpperCase() === 'TALLER');
+    // ✅ MEJORADO: Obtener organizationId si no se proporciona
+    if (!organizationId) {
+        const session = await prisma.session.findUnique({
+            where: { id: sessionId },
+            select: { organizationId: true }
+        });
+        if (!session?.organizationId) {
+            throw new Error('No se pudo obtener organizationId para la sesión');
+        }
+        organizationId = session.organizationId;
+    }
 
     const samples: ClassifiedPoint[] = [];
     let previousPoint: ClassifiedPoint | null = null;
     let rotativoIndex = 0;
     let lastRotativoState: { state: number; timestamp: Date } | null = null;
-    
+    let nextRotativoState: { state: number; timestamp: Date } | null = null;
+
     const speedBuffer: number[] = [];
     const SPEED_BUFFER_SIZE = 3;
 
@@ -398,44 +393,78 @@ export async function processGPSRotativoArrays(
         }
 
         const rawSpeed = normalizeSpeedValue(gpsPoint.speed ?? null);
-        
+
         if (rawSpeed !== null) {
             speedBuffer.push(rawSpeed);
             if (speedBuffer.length > SPEED_BUFFER_SIZE) {
                 speedBuffer.shift();
             }
         }
-        
-        const speed = speedBuffer.length > 0 
-            ? speedBuffer.reduce((a, b) => a + b, 0) / speedBuffer.length 
+
+        const speed = speedBuffer.length > 0
+            ? speedBuffer.reduce((a, b) => a + b, 0) / speedBuffer.length
             : rawSpeed;
 
-        // Correlacionar rotativo
+        // ✅ MEJORADO: Correlacionar rotativo con interpolación
+        // Avanzar hasta encontrar el siguiente estado de rotativo
         while (
             rotativoIndex < rotativoPoints.length &&
             rotativoPoints[rotativoIndex].timestamp.getTime() <= gpsPoint.timestamp.getTime()
         ) {
-            const normalizedState = normalizeRotativoState(
-                typeof rotativoPoints[rotativoIndex].state === 'string' 
-                    ? rotativoPoints[rotativoIndex].state 
-                    : rotativoPoints[rotativoIndex].state.toString()
-            );
+            const normalizedState = normalizeRotativoState(String(rotativoPoints[rotativoIndex].state));
             if (normalizedState !== null) {
                 lastRotativoState = {
                     state: normalizedState,
                     timestamp: rotativoPoints[rotativoIndex].timestamp
                 };
+                // Buscar siguiente estado
+                if (rotativoIndex + 1 < rotativoPoints.length) {
+                    const nextNormalized = normalizeRotativoState(String(rotativoPoints[rotativoIndex + 1].state));
+                    if (nextNormalized !== null) {
+                        nextRotativoState = {
+                            state: nextNormalized,
+                            timestamp: rotativoPoints[rotativoIndex + 1].timestamp
+                        };
+                    }
+                } else {
+                    nextRotativoState = null;
+                }
             } else {
                 lastRotativoState = null;
+                nextRotativoState = null;
             }
             rotativoIndex += 1;
         }
 
+        // ✅ MEJORADO: Interpolar entre estados conocidos
         let rotativoState: number | null = null;
-        if (lastRotativoState) {
+        if (lastRotativoState && nextRotativoState) {
+            // Interpolar entre estados
+            const pointTime = gpsPoint.timestamp.getTime();
+            const lastTime = lastRotativoState.timestamp.getTime();
+            const nextTime = nextRotativoState.timestamp.getTime();
+
+            if (pointTime >= lastTime && pointTime <= nextTime) {
+                // Usar estado más cercano
+                const distToLast = pointTime - lastTime;
+                const distToNext = nextTime - pointTime;
+                rotativoState = distToLast < distToNext ? lastRotativoState.state : nextRotativoState.state;
+            } else if (pointTime < lastTime) {
+                // Antes del primer estado conocido
+                rotativoState = null;
+            } else {
+                // Después del último estado conocido, usar con límite temporal
+                const diffMs = pointTime - lastRotativoState.timestamp.getTime();
+                const maxHoldMs = 5 * 60 * 1000; // 5 minutos máximo
+                if (diffMs <= maxHoldMs) {
+                    rotativoState = lastRotativoState.state;
+                }
+            }
+        } else if (lastRotativoState) {
+            // Solo hay estado anterior, usar con límite temporal reducido
             const diffMs = gpsPoint.timestamp.getTime() - lastRotativoState.timestamp.getTime();
-            const holdMs = lastRotativoState.state > 0 ? ROTATIVO_STATE_HOLD_MS_ON : ROTATIVO_STATE_HOLD_MS_OFF;
-            if (diffMs <= holdMs && diffMs >= 0) {
+            const maxHoldMs = 5 * 60 * 1000; // 5 minutos máximo (reducido de 15 min / 12 horas)
+            if (diffMs <= maxHoldMs && diffMs >= 0) {
                 rotativoState = lastRotativoState.state;
             }
         }
@@ -445,7 +474,8 @@ export async function processGPSRotativoArrays(
             : 0;
 
         const movement = determineMovementState(speed, distanceMeters);
-        const geofenceContext = obtenerContextoGeocercas(lat, lon, parques, talleres);
+        // ✅ MEJORADO: Usar PostGIS directamente
+        const geofenceContext = await obtenerContextoGeocercas(lat, lon, organizationId);
 
         let clave = determineOperationalKeyFromContext({
             enParque: geofenceContext.enParque,
@@ -499,32 +529,10 @@ export async function generateOperationalSegments(sessionId: string): Promise<Op
         throw new Error('Sesión sin organización asociada');
     }
 
-    const geofencesRaw = await prisma.geofence.findMany({
-        where: {
-            organizationId: session.organizationId,
-            enabled: true
-        },
-        select: {
-            id: true,
-            name: true,
-            tag: true,
-            geometry: true,
-            geometryCenter: true,
-            geometryRadius: true
-        }
-    });
-
-    // ... existing code ...
-    const normalizedGeofences = normalizarGeocercas(geofencesRaw);
-    // cambio aquí
-    const parques = normalizedGeofences.filter(g => (g.tag ?? '').toUpperCase() === 'PARQUE');
-    const talleres = normalizedGeofences.filter(g => (g.tag ?? '').toUpperCase() === 'TALLER');
-    // ... existing code ...
-
-    logger.debug('📍 Geocercas normalizadas', {
+    // ✅ MEJORADO: Ya no necesitamos cargar geocercas aquí, se consultan directamente en PostGIS
+    logger.debug('📍 Usando PostGIS directamente para verificación de geocercas', {
         sessionId,
-        parques: parques.length,
-        talleres: talleres.length
+        organizationId: session.organizationId
     });
 
     const gpsMeasurements = await prisma.gpsMeasurement.findMany({
@@ -556,7 +564,8 @@ export async function generateOperationalSegments(sessionId: string): Promise<Op
     let previousPoint: ClassifiedPoint | null = null;
     let rotativoIndex = 0;
     let lastRotativoState: { state: number; timestamp: Date } | null = null;
-    
+    let nextRotativoState: { state: number; timestamp: Date } | null = null;
+
     // ✅ NUEVO: Buffer para suavizar velocidad (reduce ruido)
     const speedBuffer: number[] = [];
     const SPEED_BUFFER_SIZE = 3; // Promediar últimos 3 puntos
@@ -570,7 +579,7 @@ export async function generateOperationalSegments(sessionId: string): Promise<Op
         }
 
         const rawSpeed = normalizeSpeedValue(measurement.speed ?? null);
-        
+
         // ✅ NUEVO: Suavizar velocidad con buffer
         if (rawSpeed !== null) {
             speedBuffer.push(rawSpeed);
@@ -578,12 +587,13 @@ export async function generateOperationalSegments(sessionId: string): Promise<Op
                 speedBuffer.shift();
             }
         }
-        
+
         // Calcular velocidad suavizada (promedio de buffer)
-        const speed = speedBuffer.length > 0 
-            ? speedBuffer.reduce((a, b) => a + b, 0) / speedBuffer.length 
+        const speed = speedBuffer.length > 0
+            ? speedBuffer.reduce((a, b) => a + b, 0) / speedBuffer.length
             : rawSpeed;
 
+        // ✅ MEJORADO: Correlacionar rotativo con interpolación
         while (
             rotativoIndex < rotativoMeasurements.length &&
             rotativoMeasurements[rotativoIndex].timestamp.getTime() <= measurement.timestamp.getTime()
@@ -594,17 +604,54 @@ export async function generateOperationalSegments(sessionId: string): Promise<Op
                     state: normalizedState,
                     timestamp: rotativoMeasurements[rotativoIndex].timestamp
                 };
-        } else {
+                // Buscar siguiente estado
+                if (rotativoIndex + 1 < rotativoMeasurements.length) {
+                    const nextNormalized = normalizeRotativoState(rotativoMeasurements[rotativoIndex + 1].state);
+                    if (nextNormalized !== null) {
+                        nextRotativoState = {
+                            state: nextNormalized,
+                            timestamp: rotativoMeasurements[rotativoIndex + 1].timestamp
+                        };
+                    }
+                } else {
+                    nextRotativoState = null;
+                }
+            } else {
                 lastRotativoState = null;
-        }
+                nextRotativoState = null;
+            }
             rotativoIndex += 1;
         }
 
+        // ✅ MEJORADO: Interpolar entre estados conocidos
         let rotativoState: number | null = null;
-        if (lastRotativoState) {
+        if (lastRotativoState && nextRotativoState) {
+            // Interpolar entre estados
+            const pointTime = measurement.timestamp.getTime();
+            const lastTime = lastRotativoState.timestamp.getTime();
+            const nextTime = nextRotativoState.timestamp.getTime();
+
+            if (pointTime >= lastTime && pointTime <= nextTime) {
+                // Usar estado más cercano
+                const distToLast = pointTime - lastTime;
+                const distToNext = nextTime - pointTime;
+                rotativoState = distToLast < distToNext ? lastRotativoState.state : nextRotativoState.state;
+            } else if (pointTime < lastTime) {
+                // Antes del primer estado conocido
+                rotativoState = null;
+            } else {
+                // Después del último estado conocido, usar con límite temporal
+                const diffMs = pointTime - lastRotativoState.timestamp.getTime();
+                const maxHoldMs = 5 * 60 * 1000; // 5 minutos máximo
+                if (diffMs <= maxHoldMs) {
+                    rotativoState = lastRotativoState.state;
+                }
+            }
+        } else if (lastRotativoState) {
+            // Solo hay estado anterior, usar con límite temporal reducido
             const diffMs = measurement.timestamp.getTime() - lastRotativoState.timestamp.getTime();
-            const holdMs = lastRotativoState.state > 0 ? ROTATIVO_STATE_HOLD_MS_ON : ROTATIVO_STATE_HOLD_MS_OFF;
-            if (diffMs <= holdMs && diffMs >= 0) {
+            const maxHoldMs = 5 * 60 * 1000; // 5 minutos máximo (reducido de 15 min / 12 horas)
+            if (diffMs <= maxHoldMs && diffMs >= 0) {
                 rotativoState = lastRotativoState.state;
             }
         }
@@ -614,18 +661,19 @@ export async function generateOperationalSegments(sessionId: string): Promise<Op
             : 0;
 
         const movement = determineMovementState(speed, distanceMeters);
-        const geofenceContext = obtenerContextoGeocercas(lat, lon, parques, talleres);
+        // ✅ MEJORADO: Usar PostGIS directamente
+        const geofenceContext = await obtenerContextoGeocercas(lat, lon, session.organizationId);
 
         let clave = determineOperationalKeyFromContext({
-                enParque: geofenceContext.enParque,
-                enTaller: geofenceContext.enTaller,
+            enParque: geofenceContext.enParque,
+            enTaller: geofenceContext.enTaller,
             movement,
             rotativoState
         });
 
         if (clave === 3 && speed !== null && speed >= MOVEMENT_SPEED_THRESHOLD_KMH) {
             clave = 2;
-    }
+        }
 
         samples.push({
             timestamp: measurement.timestamp,
@@ -667,12 +715,12 @@ export async function generateOperationalSegments(sessionId: string): Promise<Op
                 )
             `;
         }
-        }
+    }
 
-        logger.info('✅ Segmentos operacionales guardados en BD', {
-            sessionId,
-            count: segmentosOrdenados.length
-        });
+    logger.info('✅ Segmentos operacionales guardados en BD', {
+        sessionId,
+        count: segmentosOrdenados.length
+    });
 
     return segmentosOrdenados;
 }
@@ -1015,13 +1063,13 @@ function pointInPolygon(lat: number, lon: number, polygon: number[][]): boolean 
     if (!polygon || polygon.length < 3) {
         return false;
     }
-    
+
     let inside = false;
     for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
         // GeoJSON: [lon, lat]
         const xi = polygon[i][0], yi = polygon[i][1]; // lon, lat del vértice i
         const xj = polygon[j][0], yj = polygon[j][1]; // lon, lat del vértice j
-        
+
         // Ray casting algorithm: verificar si el rayo horizontal desde (lon, lat) intersecta el borde
         const intersect = ((yi > lat) !== (yj > lat)) && (lon < (xj - xi) * (lat - yi) / ((yj - yi) + 1e-12) + xi);
         if (intersect) {
@@ -1031,12 +1079,16 @@ function pointInPolygon(lat: number, lon: number, polygon: number[][]): boolean 
     return inside;
 }
 
-export function obtenerContextoGeocercas(
+/**
+ * ✅ MEJORADO: Usar PostGIS directamente para verificación precisa de geocercas
+ * Reemplaza pointInPolygon/radio con ST_Contains() de PostGIS
+ */
+export async function obtenerContextoGeocercas(
     lat: number,
     lon: number,
-    parques: NormalizedGeofence[],
-    talleres: NormalizedGeofence[]
-): GeofenceContext {
+    organizationId: string,
+    opts?: { toleranceMeters?: number }
+): Promise<GeofenceContext> {
     if (!coordenadaValida(lat, lon)) {
         return {
             enParque: false,
@@ -1045,52 +1097,117 @@ export function obtenerContextoGeocercas(
         };
     }
 
-    let distanciaParqueActual = Number.POSITIVE_INFINITY;
-    let enParque = false;
+    const tol = opts?.toleranceMeters ?? 30; // tolerancia para borde/polígono
 
-    for (const parque of parques) {
-        const distancia = haversineDistance(lat, lon, parque.centerLat, parque.centerLon);
-        if (distancia < distanciaParqueActual) {
-            distanciaParqueActual = distancia;
-        }
-        
-        // ✅ MEJORADO: Usar polígono real si está disponible, sino usar radio
-        if (parque.polygonCoordinates && parque.polygonCoordinates.length > 0) {
-            // Usar point-in-polygon para verificación precisa
-            if (pointInPolygon(lat, lon, parque.polygonCoordinates)) {
-                enParque = true;
-            }
-        } else {
-            // Fallback: usar radio (menos preciso pero funciona)
-            if (distancia <= parque.radiusMeters) {
-                enParque = true;
-            }
-        }
+    try {
+        const organizationIdString: string = String(organizationId);
+
+        // ... existing code ...
+        // cambio aquí
+        // ✅ NUEVO: Consultar PostGIS directamente para verificación precisa (con fallback a geometry GeoJSON si falta geometry_postgis)
+        // Verificar parques
+        const parquesResult = await prisma.$queryRaw<Array<{
+            id: string;
+            name: string;
+            distancia: number;
+        }>>`
+            SELECT 
+                g.id,
+                g.name,
+                ST_Distance(
+                    COALESCE(
+                        g.geometry_postgis,
+                        ST_SetSRID(ST_GeomFromGeoJSON(g.geometry::text), 4326)
+                    ),
+                    ST_SetSRID(ST_MakePoint(${lon}, ${lat}), 4326)
+                ) * 111000 as distancia
+            FROM "Geofence" g
+            WHERE g."organizationId" = ${organizationIdString}
+              AND g.enabled = true
+              AND UPPER(g.tag) = 'PARQUE'
+              AND (g.geometry_postgis IS NOT NULL OR g.geometry IS NOT NULL)
+              AND (
+                    ST_Contains(
+                        COALESCE(
+                            g.geometry_postgis,
+                            ST_SetSRID(ST_GeomFromGeoJSON(g.geometry::text), 4326)
+                        ),
+                        ST_SetSRID(ST_MakePoint(${lon}, ${lat}), 4326)
+                    )
+                    OR ST_DWithin(
+                        COALESCE(
+                            g.geometry_postgis::geography,
+                            ST_SetSRID(ST_GeomFromGeoJSON(g.geometry::text), 4326)::geography
+                        ),
+                        ST_SetSRID(ST_MakePoint(${lon}, ${lat}), 4326)::geography,
+                        ${tol}
+                    )
+              )
+            ORDER BY distancia ASC
+            LIMIT 1
+        `;
+
+        // Verificar talleres
+        const talleresResult = await prisma.$queryRaw<Array<{
+            id: string;
+            name: string;
+        }>>`
+            SELECT 
+                g.id,
+                g.name
+            FROM "Geofence" g
+            WHERE g."organizationId" = ${organizationIdString}
+              AND g.enabled = true
+              AND UPPER(g.tag) = 'TALLER'
+              AND (g.geometry_postgis IS NOT NULL OR g.geometry IS NOT NULL)
+              AND ST_Contains(
+                  COALESCE(
+                      g.geometry_postgis,
+                      ST_SetSRID(ST_GeomFromGeoJSON(g.geometry::text), 4326)
+                  ),
+                  ST_SetSRID(ST_MakePoint(${lon}, ${lat}), 4326)
+              )
+            LIMIT 1
+        `;
+
+        // Calcular distancia al parque más cercano (incluso si no está dentro)
+        const distanciaParqueResult = await prisma.$queryRaw<Array<{
+            distancia: number;
+        }>>`
+            SELECT 
+                MIN(ST_Distance(
+                    COALESCE(
+                        g.geometry_postgis,
+                        ST_SetSRID(ST_GeomFromGeoJSON(g.geometry::text), 4326)
+                    ),
+                    ST_SetSRID(ST_MakePoint(${lon}, ${lat}), 4326)
+                ) * 111000) as distancia
+            FROM "Geofence" g
+            WHERE g."organizationId" = ${organizationIdString}
+              AND g.enabled = true
+              AND UPPER(g.tag) = 'PARQUE'
+              AND (g.geometry_postgis IS NOT NULL OR g.geometry IS NOT NULL)
+        `;
+
+        const enParque = parquesResult.length > 0;
+        const enTaller = talleresResult.length > 0;
+        const distanciaParqueActual = distanciaParqueResult[0]?.distancia ?? Number.POSITIVE_INFINITY;
+
+        return {
+            enParque,
+            enTaller,
+            distanciaParqueActual
+        };
+
+    } catch (error) {
+        logger.error('Error verificando contexto de geocercas con PostGIS:', error);
+        // Fallback: retornar valores por defecto
+        return {
+            enParque: false,
+            enTaller: false,
+            distanciaParqueActual: Number.POSITIVE_INFINITY
+        };
     }
-
-    let enTaller = false;
-    for (const taller of talleres) {
-        // ✅ MEJORADO: Usar polígono real si está disponible
-        if (taller.polygonCoordinates && taller.polygonCoordinates.length > 0) {
-            if (pointInPolygon(lat, lon, taller.polygonCoordinates)) {
-                enTaller = true;
-                break;
-            }
-        } else {
-            // Fallback: usar radio
-            const distancia = haversineDistance(lat, lon, taller.centerLat, taller.centerLon);
-            if (distancia <= taller.radiusMeters) {
-                enTaller = true;
-                break;
-            }
-        }
-    }
-
-    return {
-        enParque,
-        enTaller,
-        distanciaParqueActual
-    };
 }
 
 function coordenadaValida(lat: number, lon: number): boolean {
@@ -1249,13 +1366,13 @@ export async function convertSegmentsToOperationalKeys(sessionId: string): Promi
             let startGps = gpsData.find(g =>
                 Math.abs(g.timestamp.getTime() - segment.startTime.getTime()) < 10000 // 10 seg
             );
-            
+
             if (!startGps) {
                 startGps = gpsData.find(g =>
                     Math.abs(g.timestamp.getTime() - segment.startTime.getTime()) < 60000 // 1 min
                 );
             }
-            
+
             if (!startGps) {
                 startGps = gpsData.find(g =>
                     Math.abs(g.timestamp.getTime() - segment.startTime.getTime()) < 300000 // 5 min
@@ -1265,13 +1382,13 @@ export async function convertSegmentsToOperationalKeys(sessionId: string): Promi
             let endGps = gpsData.find(g =>
                 Math.abs(g.timestamp.getTime() - segment.endTime.getTime()) < 10000 // 10 seg
             );
-            
+
             if (!endGps) {
                 endGps = gpsData.find(g =>
                     Math.abs(g.timestamp.getTime() - segment.endTime.getTime()) < 60000 // 1 min
                 );
             }
-            
+
             if (!endGps) {
                 endGps = gpsData.find(g =>
                     Math.abs(g.timestamp.getTime() - segment.endTime.getTime()) < 300000 // 5 min
@@ -1286,7 +1403,7 @@ export async function convertSegmentsToOperationalKeys(sessionId: string): Promi
                     const segEnd = segment.endTime.getTime();
                     return gpsTime >= segStart && gpsTime <= segEnd;
                 });
-                
+
                 if (gpsEnSegmento) {
                     if (!startGps) startGps = gpsEnSegmento;
                     if (!endGps) endGps = gpsEnSegmento;
@@ -1433,4 +1550,5 @@ function applyMissionInference(segments: OperationalSegment[]): OperationalSegme
 function sortSegmentsByStart(segments: OperationalSegment[]): OperationalSegment[] {
     return [...segments].sort((a, b) => a.startTime.getTime() - b.startTime.getTime());
 }
+
 

@@ -649,6 +649,231 @@ export class IngestionService {
                         adminUserId
                     );
 
+                    // ✅ NUEVO: Capturar información detallada del procesamiento
+                    addLog(`📊 [${vehicleId}] [${dateFormatted}] Estadísticas de procesamiento:`, {
+                        archivos_procesados: archivosSubida.length,
+                        sesiones_creadas: processingResult.sesionesCreadas,
+                        sesiones_rechazadas: processingResult.sesionesRechazadasPorFiltro,
+                        estadisticas: processingResult.estadisticas,
+                        metricas: processingResult.metrics,
+                        problemas: processingResult.problemas?.length || 0,
+                        warnings: processingResult.warnings?.length || 0,
+                        errores_durante_procesamiento: processingResult.problemas?.filter(p => p.tipo === 'ERROR')?.length || 0
+                    });
+
+                    // ✅ NUEVO: Información detallada de parsing por archivo
+                    if (processingResult.sessionDetails && processingResult.sessionDetails.length > 0) {
+                        for (const sessionDetail of processingResult.sessionDetails) {
+                            addLog(`  📋 Sesión ${sessionDetail.sessionNumber} (${sessionDetail.sessionId?.substring(0, 8)}...):`, {
+                                estado: sessionDetail.status,
+                                razon: sessionDetail.reason,
+                                duracion: sessionDetail.durationFormatted,
+                                mediciones_totales: sessionDetail.measurements,
+                                gps: sessionDetail.gps ? {
+                                    archivo: sessionDetail.gps.fileName,
+                                    mediciones: sessionDetail.gps.measurements,
+                                    duracion: sessionDetail.gps.durationFormatted,
+                                    // ✅ NUEVO: Estadísticas detalladas de GPS parsing (si están disponibles)
+                                    estadisticas_parsing: sessionDetail.gps.parsingStats || null
+                                } : null,
+                                estabilidad: sessionDetail.estabilidad ? {
+                                    archivo: sessionDetail.estabilidad.fileName,
+                                    mediciones: sessionDetail.estabilidad.measurements,
+                                    duracion: sessionDetail.estabilidad.durationFormatted
+                                } : null,
+                                rotativo: sessionDetail.rotativo ? {
+                                    archivo: sessionDetail.rotativo.fileName,
+                                    mediciones: sessionDetail.rotativo.measurements,
+                                    duracion: sessionDetail.rotativo.durationFormatted
+                                } : null,
+                                gps_inferido: sessionDetail.gpsInferred,
+                                notas_inferencia: sessionDetail.gpsInferenceNotes,
+                                continuidad_aplicada: sessionDetail.continuityApplied,
+                                segundos_continuidad: sessionDetail.continuitySeconds,
+                                notas_continuidad: sessionDetail.continuityNotes
+                            });
+                        }
+                    }
+
+                    // ✅ NUEVO: Detalle de sesiones rechazadas con razones específicas
+                    if (processingResult.sesionesRechazadasPorFiltro > 0) {
+                        const rejectedDetails = processingResult.problemas?.filter(p => p.tipo === 'RECHAZADA_FILTRO_AUTOMATICO') || [];
+                        
+                        // ✅ MEJORA: Si hay sesiones rechazadas pero no están en problemas, buscar en sessionDetails
+                        let rejectedSessionsFromDetails: any[] = [];
+                        if (rejectedDetails.length === 0 && processingResult.sessionDetails) {
+                            // Buscar sesiones con estado "OMITIDA" o que no tengan sessionId
+                            rejectedSessionsFromDetails = processingResult.sessionDetails.filter((s: any) => 
+                                s.status === 'OMITIDA' || !s.sessionId || s.reason?.includes('Filtro automático')
+                            );
+                        }
+                        
+                        const totalRejected = rejectedDetails.length > 0 ? rejectedDetails.length : processingResult.sesionesRechazadasPorFiltro;
+                        
+                        addLog(`  ⚠️ Sesiones rechazadas por filtro automático (${totalRejected}):`, {
+                            total_rechazadas: totalRejected,
+                            contador_sistema: processingResult.sesionesRechazadasPorFiltro,
+                            detalles_encontrados: rejectedDetails.length,
+                            detalles: rejectedDetails.length > 0 ? rejectedDetails.map(s => ({
+                                sesion: s.archivo || s.descripcion || 'Sesión desconocida',
+                                razon: s.error || s.descripcion || 'Razón no especificada',
+                                tipo: s.tipo
+                            })) : rejectedSessionsFromDetails.map((s: any) => ({
+                                sesion: `Sesión ${s.sessionNumber || 'desconocida'}`,
+                                razon: s.reason || 'Filtro automático aplicado',
+                                tipo: 'RECHAZADA_FILTRO_AUTOMATICO',
+                                duracion: s.durationFormatted || 'N/A'
+                            })),
+                            razones_agrupadas: rejectedDetails.length > 0 ? rejectedDetails.reduce((acc: Record<string, number>, s) => {
+                                const razon = s.error || s.descripcion || 'Desconocido';
+                                acc[razon] = (acc[razon] || 0) + 1;
+                                return acc;
+                            }, {}) : {},
+                            // ✅ NUEVO: Resumen de razones más comunes
+                            razon_mas_comun: rejectedDetails.length > 0 ? Object.entries(
+                                rejectedDetails.reduce((acc: Record<string, number>, s) => {
+                                    const razon = s.error || s.descripcion || 'Desconocido';
+                                    acc[razon] = (acc[razon] || 0) + 1;
+                                    return acc;
+                                }, {})
+                            ).sort((a, b) => b[1] - a[1])[0] || null : null,
+                            nota: rejectedDetails.length === 0 ? 'Las sesiones rechazadas fueron contadas pero no se encontraron detalles específicos en el array de problemas. Revisar sessionDetails para más información.' : null
+                        });
+                    }
+
+                    // ✅ NUEVO: Detalle de sesiones inválidas con razones específicas
+                    const invalidDetails = processingResult.problemas?.filter(p => p.tipo === 'INVALIDA_ESTRUCTURA') || [];
+                    
+                    // ✅ MEJORA: También buscar sesiones omitidas en sessionDetails
+                    let invalidSessionsFromDetails: any[] = [];
+                    if (processingResult.sessionDetails) {
+                        invalidSessionsFromDetails = processingResult.sessionDetails.filter((s: any) => 
+                            s.status === 'OMITIDA' && s.reason && !s.reason.includes('Filtro automático')
+                        );
+                    }
+                    
+                    const totalInvalid = invalidDetails.length > 0 ? invalidDetails.length : invalidSessionsFromDetails.length;
+                    
+                    if (totalInvalid > 0) {
+                        addLog(`  ❌ Sesiones inválidas por estructura (${totalInvalid}):`, {
+                            total_invalidas: totalInvalid,
+                            detalles_encontrados: invalidDetails.length,
+                            detalles: invalidDetails.length > 0 ? invalidDetails.map(s => ({
+                                sesion: s.archivo || s.descripcion || 'Sesión desconocida',
+                                razon: s.error || s.descripcion || 'Razón no especificada',
+                                tipo: s.tipo
+                            })) : invalidSessionsFromDetails.map((s: any) => ({
+                                sesion: `Sesión ${s.sessionNumber || 'desconocida'}`,
+                                razon: s.reason || 'Sesión inválida',
+                                tipo: 'INVALIDA_ESTRUCTURA',
+                                duracion: s.durationFormatted || 'N/A',
+                                mediciones: s.measurements || 0
+                            })),
+                            razones_agrupadas: invalidDetails.length > 0 ? invalidDetails.reduce((acc: Record<string, number>, s) => {
+                                const razon = s.error || s.descripcion || 'Desconocido';
+                                acc[razon] = (acc[razon] || 0) + 1;
+                                return acc;
+                            }, {}) : {},
+                            // ✅ NUEVO: Resumen de razones más comunes
+                            razon_mas_comun: invalidDetails.length > 0 ? Object.entries(
+                                invalidDetails.reduce((acc: Record<string, number>, s) => {
+                                    const razon = s.error || s.descripcion || 'Desconocido';
+                                    acc[razon] = (acc[razon] || 0) + 1;
+                                    return acc;
+                                }, {})
+                            ).sort((a, b) => b[1] - a[1])[0] || null : null
+                        });
+                    }
+
+                    // ✅ NUEVO: Resumen de todos los problemas
+                    if (processingResult.problemas && processingResult.problemas.length > 0) {
+                        const problemasPorTipo = processingResult.problemas.reduce((acc: Record<string, number>, p) => {
+                            const tipo = p.tipo || 'DESCONOCIDO';
+                            acc[tipo] = (acc[tipo] || 0) + 1;
+                            return acc;
+                        }, {});
+
+                        addLog(`  📋 Resumen de problemas encontrados (${processingResult.problemas.length} total):`, {
+                            problemas_por_tipo: problemasPorTipo,
+                            total_problemas: processingResult.problemas.length,
+                            primeros_10_problemas: processingResult.problemas.slice(0, 10).map(p => ({
+                                archivo: p.archivo,
+                                error: p.error,
+                                tipo: p.tipo
+                            }))
+                        });
+                    }
+
+                    // ✅ NUEVO: Warnings del procesamiento
+                    if (processingResult.warnings && processingResult.warnings.length > 0) {
+                        addLog(`  ⚠️ Advertencias del procesamiento (${processingResult.warnings.length}):`, {
+                            warnings: processingResult.warnings
+                        });
+                    }
+
+                    // ✅ NUEVO: Información detallada de estadísticas de parsing
+                    if (processingResult.estadisticas) {
+                        const stats = processingResult.estadisticas;
+                        const totalGPS = stats.gpsValido + stats.gpsSinSenal;
+                        const porcentajeGPSValido = totalGPS > 0 ? ((stats.gpsValido / totalGPS) * 100).toFixed(2) : '0.00';
+                        const puntosDescartados = stats.gpsSinSenal || 0;
+                        
+                        addLog(`  📊 Estadísticas detalladas de parsing:`, {
+                            gps: {
+                                total_procesado: totalGPS,
+                                puntos_validos: stats.gpsValido,
+                                puntos_sin_senal: stats.gpsSinSenal,
+                                puntos_interpolados: stats.gpsInterpolado || 0,
+                                porcentaje_valido: `${porcentajeGPSValido}%`,
+                                puntos_descartados: puntosDescartados,
+                                razones_descarte: puntosDescartados > 0 ? [
+                                    'Coordenadas inválidas (0,0)',
+                                    'Fuera de rango geográfico (España: 36-44°N, -10 a 5°E)',
+                                    'Saltos GPS > 1km (físicamente imposibles)',
+                                    'Satélites < 4 (señal GPS débil)',
+                                    'Timestamps corruptos o inválidos',
+                                    'Velocidades > 200 km/h (datos de inicialización)'
+                                ] : []
+                            },
+                            estabilidad: {
+                                mediciones_validas: stats.estabilidadValida || 0
+                            },
+                            rotativo: {
+                                mediciones_validas: stats.rotativoValido || 0
+                            },
+                            total_mediciones: stats.totalMediciones || 0
+                        });
+
+                        // ✅ NUEVO: Alertar si hay muchos GPS descartados con detalles
+                        if (puntosDescartados > 500) {
+                            const porcentajeDescartado = totalGPS > 0 ? ((puntosDescartados / totalGPS) * 100).toFixed(2) : '0.00';
+                            addLog(`  ⚠️ ALERTA CRÍTICA: Se descartaron ${puntosDescartados} puntos GPS (${porcentajeDescartado}% del total)`, {
+                                total_procesado: totalGPS,
+                                puntos_descartados: puntosDescartados,
+                                puntos_validos: stats.gpsValido,
+                                porcentaje_valido: `${porcentajeGPSValido}%`,
+                                razones_posibles: [
+                                    'Coordenadas inválidas (0,0) - GPS sin señal',
+                                    'Fuera de rango geográfico (España: 36-44°N, -10 a 5°E)',
+                                    'Saltos GPS > 1km - Posible corrupción de datos',
+                                    'Satélites < 4 - Señal GPS débil o bloqueada',
+                                    'Timestamps corruptos - Problema de sincronización',
+                                    'Velocidades > 200 km/h - Datos de inicialización del sistema'
+                                ],
+                                recomendacion: 'Revisar calidad de señal GPS del vehículo y estado del hardware',
+                                impacto: 'Esto puede afectar la precisión de la geolocalización de eventos de estabilidad'
+                            });
+                        } else if (puntosDescartados > 100) {
+                            const porcentajeDescartado = totalGPS > 0 ? ((puntosDescartados / totalGPS) * 100).toFixed(2) : '0.00';
+                            addLog(`  ⚠️ ADVERTENCIA: Se descartaron ${puntosDescartados} puntos GPS (${porcentajeDescartado}% del total)`, {
+                                total_procesado: totalGPS,
+                                puntos_descartados: puntosDescartados,
+                                puntos_validos: stats.gpsValido,
+                                porcentaje_valido: `${porcentajeGPSValido}%`
+                            });
+                        }
+                    }
+
                     // Actualizar todos los jobs del grupo como COMPLETED
                     await prisma.ingestionJob.updateMany({
                         where: {
@@ -665,9 +890,134 @@ export class IngestionService {
                     result.sessionIds.push(...processingResult.sessionIds);
                     gruposCompletadosReal++;
 
+                    // ✅ CRÍTICO: Ejecutar post-procesamiento (generar eventos y segmentos)
+                    if (processingResult.sessionIds && processingResult.sessionIds.length > 0) {
+                        try {
+                            logger.info(`🔄 [${vehicleId}] [${dateFormatted}] Iniciando post-procesamiento para ${processingResult.sessionIds.length} sesiones...`, {
+                                vehicleId,
+                                date: dateFormatted,
+                                sessionIds: processingResult.sessionIds
+                            });
+                            addLog(`🔄 [${vehicleId}] [${dateFormatted}] Iniciando post-procesamiento para ${processingResult.sessionIds.length} sesiones...`);
+                            
+                            const { UploadPostProcessor } = await import('./upload/UploadPostProcessor');
+                            const postProcessResult = await UploadPostProcessor.process(processingResult.sessionIds);
+                            
+                            // ✅ NUEVO: Obtener información detallada de eventos por sesión
+                            const sessionDetails: Array<{
+                                sessionId: string;
+                                stabilityEvents: {
+                                    total: number;
+                                    grave: number;
+                                    moderada: number;
+                                    leve: number;
+                                };
+                                speedEvents?: number;
+                                segments: number;
+                            }> = [];
+
+                            for (const sessionId of processingResult.sessionIds) {
+                                try {
+                                    // Eventos de estabilidad
+                                    const stabilityEvents = await prisma.$queryRaw<Array<{
+                                        severity: string;
+                                        count: bigint;
+                                    }>>`
+                                        SELECT severity, COUNT(*)::bigint as count
+                                        FROM stability_events
+                                        WHERE session_id = ${sessionId}
+                                        GROUP BY severity
+                                    `;
+
+                                    const eventCounts = {
+                                        total: 0,
+                                        grave: 0,
+                                        moderada: 0,
+                                        leve: 0
+                                    };
+
+                                    for (const evt of stabilityEvents) {
+                                        const count = Number(evt.count);
+                                        eventCounts.total += count;
+                                        if (evt.severity === 'GRAVE') eventCounts.grave += count;
+                                        else if (evt.severity === 'MODERADA') eventCounts.moderada += count;
+                                        else if (evt.severity === 'LEVE') eventCounts.leve += count;
+                                    }
+
+                                    // Segmentos operacionales
+                                    const segmentsCount = await prisma.operational_state_segments.count({
+                                        where: { sessionId }
+                                    });
+
+                                    sessionDetails.push({
+                                        sessionId,
+                                        stabilityEvents: eventCounts,
+                                        segments: segmentsCount
+                                    });
+
+                                    addLog(`  📊 Sesión ${sessionId}:`, {
+                                        eventos_estabilidad: eventCounts,
+                                        segmentos_operacionales: segmentsCount
+                                    });
+                                } catch (detailError: any) {
+                                    logger.warn(`⚠️ Error obteniendo detalles de sesión ${sessionId}:`, detailError);
+                                    addLog(`  ⚠️ Error obteniendo detalles de sesión ${sessionId}: ${detailError.message}`);
+                                }
+                            }
+                            
+                            logger.info(`✅ [${vehicleId}] [${dateFormatted}] Post-procesamiento completado: ${postProcessResult.eventsGenerated} eventos, ${postProcessResult.segmentsGenerated} segmentos`, {
+                                vehicleId,
+                                date: dateFormatted,
+                                eventsGenerated: postProcessResult.eventsGenerated,
+                                segmentsGenerated: postProcessResult.segmentsGenerated,
+                                duration: postProcessResult.duration,
+                                sessionDetails
+                            });
+                            addLog(`✅ [${vehicleId}] [${dateFormatted}] Post-procesamiento completado: ${postProcessResult.eventsGenerated} eventos, ${postProcessResult.segmentsGenerated} segmentos`, {
+                                eventsGenerated: postProcessResult.eventsGenerated,
+                                segmentsGenerated: postProcessResult.segmentsGenerated,
+                                duration: postProcessResult.duration,
+                                sessionDetails
+                            });
+                        } catch (postProcessError: any) {
+                            logger.error(`❌ [${vehicleId}] [${dateFormatted}] Error en post-procesamiento:`, {
+                                error: postProcessError.message,
+                                stack: postProcessError.stack,
+                                name: postProcessError.name,
+                                sessionIds: processingResult.sessionIds
+                            });
+                            addLog(`❌ [${vehicleId}] [${dateFormatted}] ERROR EN POST-PROCESAMIENTO:`, {
+                                error_message: postProcessError.message,
+                                error_name: postProcessError.name,
+                                error_stack: postProcessError.stack || 'No stack trace disponible',
+                                session_ids_afectadas: processingResult.sessionIds,
+                                timestamp: new Date().toISOString(),
+                                impacto: 'Los eventos y segmentos operacionales NO se generaron para estas sesiones'
+                            });
+                            // Continuar aunque falle el post-procesamiento (no bloquear el flujo)
+                        }
+                    }
+
                     // ✅ NUEVO: Actualizar resumen por vehículo
                     const sessionsCreated = processingResult.sesionesCreadas || processingResult.sessionIds.length;
                     const sessionsRejected = processingResult.sesionesRechazadasPorFiltro || 0;
+                    
+                    // ✅ NUEVO: Capturar razones de descarte de sesiones
+                    const rejectedSessionsDetails = processingResult.problemas?.filter(p => p.tipo === 'RECHAZADA_FILTRO_AUTOMATICO') || [];
+                    const invalidSessionsDetails = processingResult.problemas?.filter(p => p.tipo === 'INVALIDA_ESTRUCTURA') || [];
+                    
+                    if (rejectedSessionsDetails.length > 0 || invalidSessionsDetails.length > 0) {
+                        addLog(`  ⚠️ Sesiones descartadas:`, {
+                            rechazadas_por_filtro: rejectedSessionsDetails.map(s => ({
+                                sesion: s.archivo,
+                                razon: s.error
+                            })),
+                            invalidas_estructura: invalidSessionsDetails.map(s => ({
+                                sesion: s.archivo,
+                                razon: s.error
+                            }))
+                        });
+                    }
                     
                     if (!vehicleSummaryMap.has(summaryKey)) {
                         vehicleSummaryMap.set(summaryKey, {
@@ -771,12 +1121,16 @@ export class IngestionService {
                         vehicleId,
                         date: dateFormatted,
                         error: error.message,
+                        stack: error.stack,
+                        name: error.name,
                         files: jobs.map(j => j.fileName)
                     });
-                    addLog(`❌ [${vehicleId}] [${dateFormatted}] Grupo falló: ${error.message}`, {
-                        error: error.message,
+                    addLog(`❌ [${vehicleId}] [${dateFormatted}] ERROR CRÍTICO: Grupo falló`, {
+                        error_message: error.message,
+                        error_name: error.name,
+                        error_stack: error.stack || 'No stack trace disponible',
                         files: jobs.map(j => j.fileName),
-                        stack: error.stack
+                        timestamp: new Date().toISOString()
                     });
                 }
             }
@@ -808,6 +1162,12 @@ export class IngestionService {
             logLines.push('📊 REPORTE DETALLADO DE INGESTA AUTOMÁTICA');
             logLines.push('='.repeat(80));
             logLines.push(`Fecha: ${new Date().toISOString()}`);
+            logLines.push(`Ubicación del log detallado: ${logFilePath}`);
+            logLines.push(`Ubicación del log completo del backend (Windows): ${path.join(this.dataFolder, 'logs')}`);
+            logLines.push(`Ubicación del log general del backend (Windows): ${path.join(__dirname, '../../logs')}`);
+            logLines.push('');
+            logLines.push('ℹ️ NOTA: Este log contiene información detallada del procesamiento.');
+            logLines.push('   Para ver los logs generales del backend, revisa la carpeta de logs indicada arriba.');
             logLines.push('');
             logLines.push('='.repeat(80));
             logLines.push('📋 LOGS DETALLADOS DEL PROCESAMIENTO');
@@ -829,6 +1189,53 @@ export class IngestionService {
             logLines.push(`Grupos completados: ${gruposCompletados}`);
             logLines.push(`Grupos fallidos: ${gruposFallidos}`);
             logLines.push('');
+            
+            // ✅ NUEVO: Sección de errores detallados con stack traces
+            if (result.errors.length > 0) {
+                logLines.push('='.repeat(80));
+                logLines.push('❌ ERRORES DETALLADOS');
+                logLines.push('='.repeat(80));
+                result.errors.forEach((error, idx) => {
+                    logLines.push(`  ${idx + 1}. ${error}`);
+                });
+                logLines.push('');
+                
+                // ✅ NUEVO: Buscar stack traces en los logs detallados
+                const errorStacks = detailedLogs.filter(log => 
+                    log.includes('error_stack') || 
+                    log.includes('ERROR CRÍTICO') || 
+                    log.includes('ERROR EN POST-PROCESAMIENTO')
+                );
+                if (errorStacks.length > 0) {
+                    logLines.push('='.repeat(80));
+                    logLines.push('🔍 STACK TRACES DE ERRORES');
+                    logLines.push('='.repeat(80));
+                    errorStacks.forEach((stackLog, idx) => {
+                        logLines.push(`  Error ${idx + 1}:`);
+                        // Extraer el JSON del log si existe
+                        try {
+                            const jsonMatch = stackLog.match(/\{[\s\S]*\}/);
+                            if (jsonMatch) {
+                                const errorData = JSON.parse(jsonMatch[0]);
+                                logLines.push(`    Mensaje: ${errorData.error_message || errorData.error || 'N/A'}`);
+                                logLines.push(`    Tipo: ${errorData.error_name || 'N/A'}`);
+                                if (errorData.error_stack && errorData.error_stack !== 'No stack trace disponible') {
+                                    logLines.push(`    Stack trace:`);
+                                    errorData.error_stack.split('\n').forEach((line: string) => {
+                                        logLines.push(`      ${line}`);
+                                    });
+                                }
+                            } else {
+                                logLines.push(`    ${stackLog}`);
+                            }
+                        } catch {
+                            logLines.push(`    ${stackLog}`);
+                        }
+                        logLines.push('');
+                    });
+                    logLines.push('');
+                }
+            }
             logLines.push('='.repeat(80));
             logLines.push('📋 RESUMEN POR VEHÍCULO Y FECHA');
             logLines.push('='.repeat(80));
@@ -871,6 +1278,49 @@ export class IngestionService {
                     }
                     if (summary.sessionIds.length > 0) {
                         logLines.push(`     IDs de sesiones: ${summary.sessionIds.join(', ')}`);
+                        
+                        // ✅ NUEVO: Información detallada de eventos por sesión
+                        logLines.push(`     Detalle de eventos por sesión:`);
+                        for (const sessionId of summary.sessionIds) {
+                            try {
+                                // Eventos de estabilidad
+                                const stabilityEvents = await prisma.$queryRaw<Array<{
+                                    severity: string;
+                                    count: bigint;
+                                }>>`
+                                    SELECT severity, COUNT(*)::bigint as count
+                                    FROM stability_events
+                                    WHERE session_id = ${sessionId}
+                                    GROUP BY severity
+                                `;
+
+                                const eventCounts = {
+                                    total: 0,
+                                    grave: 0,
+                                    moderada: 0,
+                                    leve: 0
+                                };
+
+                                for (const evt of stabilityEvents) {
+                                    const count = Number(evt.count);
+                                    eventCounts.total += count;
+                                    if (evt.severity === 'GRAVE') eventCounts.grave += count;
+                                    else if (evt.severity === 'MODERADA') eventCounts.moderada += count;
+                                    else if (evt.severity === 'LEVE') eventCounts.leve += count;
+                                }
+
+                                // Segmentos operacionales
+                                const segmentsCount = await prisma.operational_state_segments.count({
+                                    where: { sessionId }
+                                });
+
+                                logLines.push(`       📊 Sesión ${sessionId.substring(0, 8)}...:`);
+                                logLines.push(`          - Eventos de estabilidad: ${eventCounts.total} (GRAVE: ${eventCounts.grave}, MODERADA: ${eventCounts.moderada}, LEVE: ${eventCounts.leve})`);
+                                logLines.push(`          - Segmentos operacionales: ${segmentsCount}`);
+                            } catch (detailError: any) {
+                                logLines.push(`       ⚠️ Error obteniendo detalles de sesión ${sessionId.substring(0, 8)}...: ${detailError.message}`);
+                            }
+                        }
                     }
                     if (summary.errors.length > 0) {
                         logLines.push(`     Errores:`);
@@ -893,17 +1343,107 @@ export class IngestionService {
             logLines.push('');
             logLines.push('='.repeat(80));
             if (result.errors.length > 0) {
-                logLines.push(`⚠️ ERRORES ENCONTRADOS: ${result.errors.length}`);
+                logLines.push(`❌ ERRORES ENCONTRADOS: ${result.errors.length}`);
                 logLines.push('='.repeat(80));
                 result.errors.forEach((error, idx) => {
                     logLines.push(`  ${idx + 1}. ${error}`);
                 });
+                logLines.push('');
             }
+            
+            // ✅ NUEVO: Buscar errores detallados en los logs (solo errores reales, no campos de estadísticas)
+            const errorLogs = detailedLogs.filter(log => 
+                (log.includes('❌') && !log.includes('Estadísticas')) ||
+                (log.includes('ERROR CRÍTICO')) ||
+                (log.includes('ERROR EN POST-PROCESAMIENTO')) ||
+                (log.includes('Error obteniendo') && !log.includes('errores_durante_procesamiento'))
+            );
+            if (errorLogs.length > 0) {
+                logLines.push('='.repeat(80));
+                logLines.push(`❌ ERRORES DETECTADOS EN LOGS: ${errorLogs.length}`);
+                logLines.push('='.repeat(80));
+                errorLogs.forEach((errorLog, idx) => {
+                    logLines.push(`  ${idx + 1}. ${errorLog}`);
+                });
+                logLines.push('');
+            }
+
+            // ✅ NUEVO: Resumen de problemas y advertencias
+            const warningLogs = detailedLogs.filter(log => log.includes('⚠️') || log.includes('ALERTA'));
+            if (warningLogs.length > 0) {
+                logLines.push('='.repeat(80));
+                logLines.push(`⚠️ ADVERTENCIAS Y ALERTAS: ${warningLogs.length}`);
+                logLines.push('='.repeat(80));
+                warningLogs.forEach((warningLog, idx) => {
+                    logLines.push(`  ${idx + 1}. ${warningLog}`);
+                });
+                logLines.push('');
+            }
+
+            // ✅ NUEVO: Estadísticas agregadas de parsing
+            const gpsStatsLogs = detailedLogs.filter(log => log.includes('Estadísticas detalladas de parsing'));
+            if (gpsStatsLogs.length > 0) {
+                logLines.push('='.repeat(80));
+                logLines.push('📊 ESTADÍSTICAS AGREGADAS DE PARSING');
+                logLines.push('='.repeat(80));
+                gpsStatsLogs.forEach((statLog, idx) => {
+                    logLines.push(`  ${statLog}`);
+                });
+                logLines.push('');
+            }
+
+            // ✅ NUEVO: Resumen de sesiones descartadas con razones
+            const rejectedLogs = detailedLogs.filter(log => log.includes('Sesiones descartadas') || log.includes('Sesiones rechazadas'));
+            if (rejectedLogs.length > 0) {
+                logLines.push('='.repeat(80));
+                logLines.push('📋 RESUMEN DE SESIONES DESCARTADAS');
+                logLines.push('='.repeat(80));
+                rejectedLogs.forEach((rejectedLog, idx) => {
+                    logLines.push(`  ${rejectedLog}`);
+                });
+                logLines.push('');
+            }
+
+            // ✅ NUEVO: Resumen de alertas GPS
+            const gpsAlerts = detailedLogs.filter(log => log.includes('ALERTA') && log.includes('GPS'));
+            if (gpsAlerts.length > 0) {
+                logLines.push('='.repeat(80));
+                logLines.push('⚠️ ALERTAS DE GPS (Puntos descartados)');
+                logLines.push('='.repeat(80));
+                gpsAlerts.forEach((alert, idx) => {
+                    logLines.push(`  ${alert}`);
+                });
+                logLines.push('');
+            }
+
+            // ✅ NUEVO: Resumen de métricas de performance
+            const metricsLogs = detailedLogs.filter(log => log.includes('métricas') || log.includes('Estadísticas detalladas'));
+            if (metricsLogs.length > 0) {
+                logLines.push('='.repeat(80));
+                logLines.push('⚡ MÉTRICAS DE PERFORMANCE Y PARSING');
+                logLines.push('='.repeat(80));
+                metricsLogs.forEach((metricLog, idx) => {
+                    logLines.push(`  ${metricLog}`);
+                });
+                logLines.push('');
+            }
+
+            logLines.push('='.repeat(80));
+            logLines.push('📁 UBICACIONES DE LOGS');
+            logLines.push('='.repeat(80));
+            logLines.push(`📄 Log detallado de ingesta: ${logFilePath}`);
+            logLines.push(`📁 Carpeta de logs de ingesta (Windows): ${path.join(this.dataFolder, 'logs')}`);
+            logLines.push(`📁 Carpeta de logs general del backend (Windows): ${path.join(__dirname, '../../logs')}`);
+            logLines.push(`📄 Archivo de log generado: ${logFileName}`);
+            logLines.push('');
+            logLines.push('ℹ️ NOTA: Los logs generales del backend se guardan en la carpeta de logs del backend.');
+            logLines.push('   Este log detallado se guarda en la carpeta de logs de ingesta.');
             logLines.push('='.repeat(80));
 
             // Escribir archivo de log
             fs.writeFileSync(logFilePath, logLines.join('\n'), 'utf-8');
             logger.info(`📄 Log detallado guardado en: ${logFilePath}`);
+            logger.info(`📁 Ubicación del log completo del backend (Windows): ${path.join(this.dataFolder, 'logs')}`);
 
             // ✅ NUEVO: Mostrar resumen en consola también
             logger.info('='.repeat(80));

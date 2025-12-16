@@ -108,6 +108,18 @@ export class UnifiedFileProcessorV2 {
     ): Promise<ProcessingResult> {
         logger.info(`🚀 Iniciando procesamiento de ${archivos.length} archivos`);
 
+        // ✅ MEJORA: Métricas de performance
+        const metrics = {
+            totalTime: 0,
+            validationTime: 0,
+            groupingTime: 0,
+            processingTime: 0,
+            parseTime: 0,
+            insertTime: 0,
+            postProcessTime: 0
+        };
+        const overallStart = Date.now();
+
         // ✅ NUEVO: Aplicar configuración personalizada
         const config = customConfig || {};
         if (customConfig) {
@@ -126,7 +138,9 @@ export class UnifiedFileProcessorV2 {
         try {
             // PASO 1: Validar Foreign Keys
             logger.info('1️⃣  Validando foreign keys...');
+            const validationStart = Date.now();
             const validation = await ForeignKeyValidator.validateAll(userId, organizationId);
+            metrics.validationTime = Date.now() - validationStart;
 
             if (!validation.valid) {
                 throw new Error(`Foreign keys inválidas: ${validation.errors.join(', ')}`);
@@ -134,7 +148,9 @@ export class UnifiedFileProcessorV2 {
 
             // PASO 2: Agrupar archivos por vehículo y fecha
             logger.info('2️⃣  Agrupando archivos por vehículo y fecha...');
+            const groupingStart = Date.now();
             let grupos = this.agruparArchivos(archivos);
+            metrics.groupingTime = Date.now() - groupingStart;
 
             // ✅ NUEVO: Filtrar por vehículos permitidos
             if (config.allowedVehicles && config.allowedVehicles.length > 0) {
@@ -180,7 +196,8 @@ export class UnifiedFileProcessorV2 {
                         grupo,
                         organizationId,
                         userId,
-                        config // ✅ NUEVO: Pasar config al procesarGrupo
+                        config, // ✅ NUEVO: Pasar config al procesarGrupo
+                        metrics // ✅ MEJORA: Pasar métricas para acumular
                     );
 
                     totalSesionesCreadas += resultado.sesionesCreadas;
@@ -214,13 +231,29 @@ export class UnifiedFileProcessorV2 {
             }
 
             const processingTimeMs = Date.now() - startTime;
+            metrics.totalTime = Date.now() - overallStart;
+            metrics.processingTime = processingTimeMs - metrics.validationTime - metrics.groupingTime;
 
-            logger.info(`✅ Procesamiento completado en ${processingTimeMs}ms`);
-            logger.info(`   → ${totalSesionesCreadas} sesiones creadas`);
-            if (totalSesionesRechazadasPorFiltro > 0) {
-                logger.info(`   → 🚫 ${totalSesionesRechazadasPorFiltro} sesión(es) rechazada(s) por filtro automático (distancia < 500m o velocidad < 8 km/h)`);
+            // ✅ MEJORA: Log métricas de performance
+            logger.info(`✅ Procesamiento completado en ${processingTimeMs}ms`, {
+                metrics: {
+                    total: `${metrics.totalTime}ms`,
+                    validation: `${metrics.validationTime}ms`,
+                    grouping: `${metrics.groupingTime}ms`,
+                    processing: `${metrics.processingTime}ms`,
+                    parse: `${metrics.parseTime}ms`,
+                    insert: `${metrics.insertTime}ms`,
+                    postProcess: `${metrics.postProcessTime}ms`
+                },
+                sessions: totalSesionesCreadas,
+                rejected: totalSesionesRechazadasPorFiltro,
+                problems: problemas.length
+            });
+
+            // ✅ MEJORA: Alertar si procesamiento es lento
+            if (processingTimeMs > 60000) { // > 1 minuto
+                logger.warn(`⚠️ Procesamiento lento detectado: ${processingTimeMs}ms (${(processingTimeMs / 1000).toFixed(1)}s)`);
             }
-            logger.info(`   → ${problemas.length} problemas encontrados`);
 
             return {
                 filesProcessed: archivos.length,
@@ -232,7 +265,8 @@ export class UnifiedFileProcessorV2 {
                 estadisticas,
                 problemas,
                 warnings,
-                processingTimeMs
+                processingTimeMs,
+                metrics // ✅ MEJORA: Incluir métricas en respuesta
             };
 
         } catch (error: any) {
@@ -248,7 +282,8 @@ export class UnifiedFileProcessorV2 {
         grupo: GrupoArchivos,
         organizationId: string,
         userId: string,
-        config?: any // ✅ NUEVO: Configuración personalizada
+        config?: any, // ✅ NUEVO: Configuración personalizada
+        metrics?: { parseTime: number; insertTime: number; postProcessTime: number } // ✅ MEJORA: Métricas compartidas
     ): Promise<ProcessingResult> {
         logger.info(`📦 Procesando grupo: ${grupo.vehiculo} - ${grupo.fecha}`);
 
@@ -419,14 +454,20 @@ export class UnifiedFileProcessorV2 {
                 const continuity = this.aplicarContinuidad(vehicleId, session);
                 const sessionConContinuidad = continuity.sessionAjustada;
 
+                // ✅ MEJORA: Medir tiempo de guardado
+                const saveStart = Date.now();
                 const result = await this.guardarSesion(
                     sessionConContinuidad,
                     vehicleId,
                     userId,
                     organizationId,
                     grupo,
-                    baseDate
+                    baseDate,
+                    metrics // ✅ Pasar métricas para acumular
                 );
+                if (metrics) {
+                    metrics.insertTime += Date.now() - saveStart;
+                }
 
                 sessionIds.push(result.sessionId);
 
@@ -480,7 +521,9 @@ export class UnifiedFileProcessorV2 {
                         endTime: formatTime(sessionConContinuidad.gps.endTime),
                         durationSeconds: calculateDuration(sessionConContinuidad.gps.startTime, sessionConContinuidad.gps.endTime),
                         durationFormatted: formatDuration(calculateDuration(sessionConContinuidad.gps.startTime, sessionConContinuidad.gps.endTime)),
-                        measurements: sessionConContinuidad.gps.measurementCount || 0
+                        measurements: sessionConContinuidad.gps.measurementCount || 0,
+                        // ✅ NUEVO: Incluir estadísticas de parsing GPS (si están disponibles)
+                        parsingStats: result.gpsParsingStats || null
                     } : null,
 
                     rotativo: sessionConContinuidad.rotativo ? {
@@ -517,13 +560,15 @@ export class UnifiedFileProcessorV2 {
 
                 this.actualizarEstadoVehiculo(vehicleId, sessionConContinuidad.endTime, continuity.seconds, result.gps.lastPoint);
 
-                // ✅ POST-PROCESAMIENTO AUTOMÁTICO: Generar eventos de estabilidad y segmentos
-                try {
-                    await this.ejecutarPostProcesamiento(result.sessionId);
-                } catch (postError: any) {
-                    logger.warn(`⚠️ Error en post-procesamiento para sesión ${result.sessionId}:`, postError?.message);
-                    // No fallar la subida completa por un error en post-procesamiento
-                }
+                // ✅ POST-PROCESAMIENTO AUTOMÁTICO: DESACTIVADO aquí
+                // ❌ PROBLEMA CRÍTICO: Se ejecuta duplicado (también en UploadPostProcessor)
+                // ✅ SOLUCIÓN: Desactivar aquí, dejar solo en UploadPostProcessor
+                // try {
+                //     await this.ejecutarPostProcesamiento(result.sessionId);
+                // } catch (postError: any) {
+                //     logger.warn(`⚠️ Error en post-procesamiento para sesión ${result.sessionId}:`, postError?.message);
+                // }
+                logger.debug(`⏭️ Post-procesamiento omitido aquí (se ejecuta en UploadPostProcessor)`);
 
             } catch (error: any) {
                 // Distinguir entre errores de filtro automático y otros errores
@@ -536,6 +581,30 @@ export class UnifiedFileProcessorV2 {
                     sesionesRechazadasDetalle.push({
                         sessionNumber: session.sessionNumber,
                         razon
+                    });
+                    
+                    // ✅ NUEVO: Agregar sesión rechazada a sessionDetails para que aparezca en el log
+                    const durationSeconds = calculateDuration(session.startTime, session.endTime);
+                    sessionDetails.push({
+                        sessionNumber: session.sessionNumber,
+                        sessionId: '', // No tiene ID porque no se creó
+                        startTime: session.startTime.toISOString(),
+                        endTime: session.endTime.toISOString(),
+                        durationSeconds,
+                        durationFormatted: formatDuration(durationSeconds),
+                        measurements: 0,
+                        status: 'RECHAZADA',
+                        reason: razon,
+                        continuityApplied: false,
+                        continuitySeconds: 0,
+                        continuityNotes: [],
+                        gpsInferred: false,
+                        gpsInferenceNotes: [],
+                        archivos: {
+                            estabilidad: session.estabilidad ? `ESTABILIDAD_${grupo.vehiculo}_${grupo.fecha}.txt` : null,
+                            gps: session.gps ? `GPS_${grupo.vehiculo}_${grupo.fecha}.txt` : null,
+                            rotativo: session.rotativo ? `ROTATIVO_${grupo.vehiculo}_${grupo.fecha}.txt` : null
+                        }
                     });
                     
                     logger.warn(`   ⚠️ Sesión ${session.sessionNumber} omitida por filtro automático: ${razon}`, {
@@ -633,7 +702,8 @@ export class UnifiedFileProcessorV2 {
         userId: string,
         organizationId: string,
         grupo: GrupoArchivos,
-        baseDate: Date
+        baseDate: Date,
+        metrics?: { parseTime: number; insertTime: number; postProcessTime: number } // ✅ MEJORA: Métricas
     ): Promise<{
         sessionId: string;
         created: boolean;
@@ -709,7 +779,97 @@ export class UnifiedFileProcessorV2 {
             };
         }
 
-        // ✅ NUEVO: Validar distancia/velocidad ANTES de crear sesión
+
+        const gpsInferenceNotes: string[] = [];
+        let gpsInferenceApplied = false;
+        let gpsLastPoint: {
+            latitude: number;
+            longitude: number;
+            altitude?: number;
+            timestamp: Date;
+            source: 'GPS' | 'INFERRED';
+        } | undefined;
+
+        // ✅ NUEVO: Parsear datos ANTES de crear sesión (para validar que hay datos)
+        let measurementCount = 0;
+        let hasErrors = false;
+        const errors: string[] = [];
+
+        // ✅ MEJORA: Medir tiempo de parsing
+        const parseStart = Date.now();
+        
+        // Parsear datos ANTES de insertar (para tener todo preparado)
+        const puntosGPS: any[] = [];
+        const medicionesEstabilidad: any[] = [];
+        const medicionesRotativo: any[] = [];
+
+        // ✅ NUEVO: Capturar estadísticas de GPS parsing por sesión
+        let gpsParsingStats: {
+            total: number;
+            validas: number;
+            sinSenal: number;
+            coordenadasInvalidas: number;
+            timestampsCorruptos: number;
+            saltosGPS: number;
+            porcentajeValido: number;
+        } | null = null;
+
+        if (session.gps && grupo.archivos.gps) {
+            try {
+                const result = parseGPSRobust(grupo.archivos.gps, baseDate);
+                const puntosSesion = result.puntos.filter(p =>
+                    p.timestamp >= session.startTime && p.timestamp <= session.endTime
+                );
+                
+                // ✅ NUEVO: Calcular estadísticas de GPS para esta sesión específica
+                // (aproximación basada en los puntos de la sesión vs totales del archivo)
+                const totalPuntosArchivo = result.estadisticas.total;
+                const puntosValidosArchivo = result.estadisticas.validas;
+                const puntosSinSenalArchivo = result.estadisticas.sinSenal;
+                const coordenadasInvalidasArchivo = result.estadisticas.coordenadasInvalidas;
+                const timestampsCorruptosArchivo = result.estadisticas.timestampsCorruptos;
+                const saltosGPSArchivo = result.estadisticas.saltosGPS;
+                
+                // Calcular proporción de puntos de esta sesión vs total del archivo
+                const proporcionSesion = totalPuntosArchivo > 0 ? puntosSesion.length / totalPuntosArchivo : 0;
+                
+                gpsParsingStats = {
+                    total: Math.round(totalPuntosArchivo * proporcionSesion) || puntosSesion.length,
+                    validas: puntosSesion.length,
+                    sinSenal: Math.round(puntosSinSenalArchivo * proporcionSesion) || 0,
+                    coordenadasInvalidas: Math.round(coordenadasInvalidasArchivo * proporcionSesion) || 0,
+                    timestampsCorruptos: Math.round(timestampsCorruptosArchivo * proporcionSesion) || 0,
+                    saltosGPS: Math.round(saltosGPSArchivo * proporcionSesion) || 0,
+                    porcentajeValido: puntosSesion.length > 0 ? (puntosSesion.length / (puntosSesion.length + Math.round(puntosSinSenalArchivo * proporcionSesion))) * 100 : 0
+                };
+                
+                if (puntosSesion.length > 0) {
+                    const puntosInterpolados = interpolarGPS(puntosSesion);
+                    puntosGPS.push(...puntosInterpolados);
+                    const ultimo = puntosInterpolados[puntosInterpolados.length - 1];
+                    gpsLastPoint = {
+                        latitude: ultimo.latitude,
+                        longitude: ultimo.longitude,
+                        altitude: ultimo.altitude,
+                        timestamp: ultimo.timestamp,
+                        source: 'GPS'
+                    };
+                }
+            } catch (error: any) {
+                logger.error(`   ⚠️ Error parseando GPS para sesión ${session.sessionNumber}:`, error);
+                hasErrors = true;
+                errors.push(`Error parseando GPS: ${error.message}`);
+            }
+        }
+
+        // ✅ CRÍTICO: Validar que hay datos antes de crear sesión
+        // Si no hay GPS y no se puede inferir, rechazar sesión
+        if (puntosGPS.length === 0 && !vehicleState.lastKnownPosition) {
+            logger.warn(`   🚫 Sesión ${session.sessionNumber} rechazada: Sin GPS y sin posición previa`);
+            throw new Error('Sesión sin GPS válido - rechazada antes de crear');
+        }
+
+        // ✅ CRÍTICO: Validar distancia/velocidad DESPUÉS de parsear GPS pero ANTES de crear sesión
         // NOTA: Si falla la validación, lanzamos error que será capturado en el try-catch del bucle
         // para que no falle todo el grupo, solo se omite esa sesión específica
         const validationResult = await this.validarDistanciaVelocidad(session, grupo, baseDate);
@@ -737,17 +897,32 @@ export class UnifiedFileProcessorV2 {
             }
         }
 
-        const gpsInferenceNotes: string[] = [];
-        let gpsInferenceApplied = false;
-        let gpsLastPoint: {
-            latitude: number;
-            longitude: number;
-            altitude?: number;
-            timestamp: Date;
-            source: 'GPS' | 'INFERRED';
-        } | undefined;
-
         // ✅ NUEVO: Transaction SOLO para crear la sesión (rápida y sin timeout)
+        // ✅ CRÍTICO: Verificar duplicados antes de crear
+        const existingSession = await prisma.session.findFirst({
+            where: {
+                vehicleId,
+                startTime: session.startTime,
+                endTime: session.endTime,
+                sessionNumber: session.sessionNumber
+            }
+        });
+
+        if (existingSession) {
+            logger.warn(`   ⚠️ Sesión ${session.sessionNumber} ya existe: ${existingSession.id}`);
+            return {
+                sessionId: existingSession.id,
+                created: false,
+                measurementCount: 0,
+                gps: {
+                    count: 0,
+                    inferred: false,
+                    inferenceNotes: [],
+                    lastPoint: undefined
+                }
+            };
+        }
+
         let dbSession;
         try {
             dbSession = await prisma.$transaction(async (tx) => {
@@ -767,8 +942,9 @@ export class UnifiedFileProcessorV2 {
                     }
                 });
             }, {
-                timeout: 10000, // 10 segundos (suficiente para crear una sesión)
-                maxWait: 5000
+                timeout: 30000, // ✅ AUMENTADO: 30 segundos (antes: 10s)
+                maxWait: 10000, // ✅ AUMENTADO: 10 segundos (antes: 5s)
+                isolationLevel: 'ReadCommitted' // ✅ NUEVO: Evitar deadlocks
             });
         } catch (error: any) {
             logger.error(`   ❌ Error creando sesión ${session.sessionNumber}:`, error);
@@ -776,41 +952,6 @@ export class UnifiedFileProcessorV2 {
         }
 
         logger.info(`   ✅ Sesión ${session.sessionNumber} creada: ${dbSession.id}`);
-
-        // ✅ NUEVO: Insertar mediciones FUERA de la transacción, en lotes pequeños
-        let measurementCount = 0;
-        let hasErrors = false;
-        const errors: string[] = [];
-
-        // Parsear datos ANTES de insertar (para tener todo preparado)
-        const puntosGPS: any[] = [];
-        const medicionesEstabilidad: any[] = [];
-        const medicionesRotativo: any[] = [];
-
-        if (session.gps && grupo.archivos.gps) {
-            try {
-                const result = parseGPSRobust(grupo.archivos.gps, baseDate);
-                const puntosSesion = result.puntos.filter(p =>
-                    p.timestamp >= session.startTime && p.timestamp <= session.endTime
-                );
-                if (puntosSesion.length > 0) {
-                    const puntosInterpolados = interpolarGPS(puntosSesion);
-                    puntosGPS.push(...puntosInterpolados);
-                    const ultimo = puntosInterpolados[puntosInterpolados.length - 1];
-                    gpsLastPoint = {
-                        latitude: ultimo.latitude,
-                        longitude: ultimo.longitude,
-                        altitude: ultimo.altitude,
-                        timestamp: ultimo.timestamp,
-                        source: 'GPS'
-                    };
-                }
-            } catch (error: any) {
-                logger.error(`   ⚠️ Error parseando GPS para sesión ${session.sessionNumber}:`, error);
-                hasErrors = true;
-                errors.push(`Error parseando GPS: ${error.message}`);
-            }
-        }
 
         const tieneRotativo = !!session.rotativo && !!grupo.archivos.rotativo;
 
@@ -896,6 +1037,11 @@ export class UnifiedFileProcessorV2 {
             }
         }
 
+        // ✅ MEJORA: Acumular tiempo de parsing
+        if (metrics) {
+            metrics.parseTime += Date.now() - parseStart;
+        }
+
         // Insertar mediciones GPS
         if (puntosGPS.length > 0) {
             try {
@@ -914,9 +1060,11 @@ export class UnifiedFileProcessorV2 {
             try {
                 await this.guardarMedicionesEstabilidadArray(dbSession.id, medicionesEstabilidad);
                 measurementCount += medicionesEstabilidad.length;
-                logger.info(`   ✅ ${medicionesEstabilidad.length} mediciones Estabilidad guardadas`);
+                logger.debug(`   ✅ ${medicionesEstabilidad.length} mediciones Estabilidad guardadas`); // ✅ Cambiado a debug
             } catch (error: any) {
                 logger.error(`   ❌ Error guardando mediciones Estabilidad para sesión ${session.sessionNumber}:`, error);
+                // ✅ CRÍTICO: Estabilidad es requerida, pero no eliminamos sesión si falla
+                // (puede haber sesiones solo con GPS para análisis de ruta)
                 hasErrors = true;
                 errors.push(`Error guardando Estabilidad: ${error.message}`);
             }
@@ -927,9 +1075,10 @@ export class UnifiedFileProcessorV2 {
             try {
                 await this.guardarMedicionesRotativoArray(dbSession.id, medicionesRotativo);
                 measurementCount += medicionesRotativo.length;
-                logger.info(`   ✅ ${medicionesRotativo.length} mediciones Rotativo guardadas`);
+                logger.debug(`   ✅ ${medicionesRotativo.length} mediciones Rotativo guardadas`); // ✅ Cambiado a debug
             } catch (error: any) {
                 logger.error(`   ❌ Error guardando mediciones Rotativo para sesión ${session.sessionNumber}:`, error);
+                // ✅ Rotativo no es crítico, solo marcamos error
                 hasErrors = true;
                 errors.push(`Error guardando Rotativo: ${error.message}`);
             }
@@ -959,8 +1108,12 @@ export class UnifiedFileProcessorV2 {
                 count: puntosGPS.length,
                 inferred: gpsInferenceApplied,
                 inferenceNotes: gpsInferenceNotes,
-                lastPoint: gpsLastPoint
-            }
+                lastPoint: gpsLastPoint,
+                // ✅ NUEVO: Incluir estadísticas de parsing GPS
+                parsingStats: gpsParsingStats
+            },
+            // ✅ NUEVO: Incluir estadísticas de parsing GPS en el nivel superior también
+            gpsParsingStats
         };
 
         await VehicleStateTracker.updateStateFromSession(dbSession.id).catch(error => {
@@ -1141,8 +1294,81 @@ export class UnifiedFileProcessorV2 {
     }
 
     /**
+     * ✅ MEJORA: Calcula batch size óptimo basado en memoria disponible
+     */
+    private getOptimalBatchSize(totalRecords: number): number {
+        try {
+            const memUsage = process.memoryUsage();
+            // ✅ CORRECCIÓN: heapAvailable puede no existir en todas las versiones de Node.js
+            // Usar heapUsed y heapTotal como fallback
+            const availableMemory = (memUsage as any).heapAvailable || 
+                                   (memUsage.heapTotal - memUsage.heapUsed) || 
+                                   memUsage.heapTotal;
+            
+            if (!availableMemory || availableMemory <= 0 || !isFinite(availableMemory)) {
+                // Fallback si no se puede calcular memoria disponible
+                return Math.min(5000, Math.max(100, Math.ceil(totalRecords / 10)));
+            }
+            
+            const estimatedMemoryPerRecord = 500; // bytes por registro
+            const maxBatchByMemory = Math.floor(availableMemory / estimatedMemoryPerRecord / 2); // Usar solo 50% de memoria disponible
+            const maxBatchByRecords = Math.min(5000, Math.ceil(totalRecords / 10)); // 10% del total o 5000 máximo
+            const optimal = Math.min(maxBatchByMemory, maxBatchByRecords, 5000);
+            const result = Math.max(100, optimal); // Mínimo 100 registros por batch
+            
+            // ✅ Validar que el resultado sea un número válido
+            if (!isFinite(result) || isNaN(result) || result <= 0) {
+                return 5000; // Fallback seguro
+            }
+            
+            return result;
+        } catch (error) {
+            // Fallback a batch size fijo si falla cálculo
+            logger.warn('Error calculando batch size óptimo, usando 5000', { error });
+            return 5000;
+        }
+    }
+
+    /**
+     * ✅ MEJORA: Retry logic con exponential backoff
+     */
+    private async insertWithRetry<T>(
+        insertFn: () => Promise<T>,
+        maxRetries: number = 3,
+        operation: string = 'insert'
+    ): Promise<T> {
+        for (let attempt = 0; attempt < maxRetries; attempt++) {
+            try {
+                return await insertFn();
+            } catch (error: any) {
+                // Si es último intento o error no es recuperable, lanzar error
+                if (attempt === maxRetries - 1) {
+                    throw error;
+                }
+                
+                // Errores recuperables (timeout, connection, deadlock)
+                const isRetryable = error.code === 'P2034' || // Deadlock
+                                   error.code === 'P1001' || // Connection timeout
+                                   error.code === 'ETIMEDOUT' ||
+                                   error.message?.includes('timeout') ||
+                                   error.message?.includes('connection');
+                
+                if (!isRetryable) {
+                    throw error; // No reintentar errores no recuperables
+                }
+                
+                // Exponential backoff: 1s, 2s, 4s
+                const delay = Math.pow(2, attempt) * 1000;
+                logger.warn(`⚠️ Reintentando ${operation} (intento ${attempt + 1}/${maxRetries}) después de ${delay}ms...`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+            }
+        }
+        throw new Error('Max retries exceeded');
+    }
+
+    /**
      * Guarda array de mediciones GPS en BD
-     * ✅ NUEVO: Fuera de transacción, en lotes de 5000
+     * ✅ MEJORA: Batch size dinámico + retry logic
      */
     private async guardarMedicionesGPSArray(
         sessionId: string,
@@ -1150,32 +1376,37 @@ export class UnifiedFileProcessorV2 {
     ): Promise<void> {
         if (puntos.length === 0) return;
 
-        // Insertar en lotes de 5000
-        const batchSize = 5000;
+        // ✅ MEJORA: Batch size dinámico
+        const batchSize = this.getOptimalBatchSize(puntos.length);
+        logger.debug(`   📊 Batch size GPS: ${batchSize} (total: ${puntos.length})`);
+        
         for (let i = 0; i < puntos.length; i += batchSize) {
             const batch = puntos.slice(i, i + batchSize);
 
-            await prisma.gpsMeasurement.createMany({
-                data: batch.map(p => ({
-                    sessionId,
-                    timestamp: p.timestamp,
-                    latitude: p.latitude,
-                    longitude: p.longitude,
-                    altitude: p.altitude,
-                    hdop: p.hdop || 0,
-                    speed: p.speed || 0,
-                    satellites: p.satellites || 0,
-                    updatedAt: new Date()
-                })),
-                skipDuplicates: true
-            });
+            // ✅ MEJORA: Retry logic
+            await this.insertWithRetry(async () => {
+                await prisma.gpsMeasurement.createMany({
+                    data: batch.map(p => ({
+                        sessionId,
+                        timestamp: p.timestamp,
+                        latitude: p.latitude,
+                        longitude: p.longitude,
+                        altitude: p.altitude,
+                        hdop: p.hdop || 0,
+                        speed: p.speed || 0,
+                        satellites: p.satellites || 0,
+                        updatedAt: new Date()
+                    })),
+                    skipDuplicates: true
+                });
+            }, 3, `GPS batch ${i / batchSize + 1}`);
         }
     }
 
 
     /**
      * Guarda array de mediciones de ESTABILIDAD en BD
-     * ✅ NUEVO: Fuera de transacción, en lotes de 5000
+     * ✅ MEJORA: Batch size dinámico + retry logic
      */
     private async guardarMedicionesEstabilidadArray(
         sessionId: string,
@@ -1183,46 +1414,52 @@ export class UnifiedFileProcessorV2 {
     ): Promise<void> {
         if (mediciones.length === 0) return;
 
-        const batchSize = 5000;
+        // ✅ MEJORA: Batch size dinámico
+        const batchSize = this.getOptimalBatchSize(mediciones.length);
+        logger.debug(`   📊 Batch size Estabilidad: ${batchSize} (total: ${mediciones.length})`);
+        
         for (let i = 0; i < mediciones.length; i += batchSize) {
             const batch = mediciones.slice(i, i + batchSize);
 
-            await prisma.stabilityMeasurement.createMany({
-                data: batch.map(m => ({
-                    sessionId,
-                    timestamp: m.timestamp,
-                    ax: m.ax,
-                    ay: m.ay,
-                    az: m.az,
-                    gx: m.gx,
-                    gy: m.gy,
-                    gz: m.gz,
-                    roll: m.roll,
-                    updatedAt: new Date(),
-                    pitch: m.pitch,
-                    yaw: m.yaw,
-                    timeantwifi: m.timeantwifi,
-                    si: m.si || 0, // ✅ AGREGAR CAMPO SI CRUCIAL
-                    accmag: m.accmag || 0,
-                    microsds: m.microsds || 0,
-                    usciclo1: m.usciclo1 || 0,
-                    usciclo2: m.usciclo2 || 0,
-                    usciclo3: m.usciclo3 || 0,
-                    usciclo4: m.usciclo4 || 0,
-                    usciclo5: m.usciclo5 || 0,
-                    usciclo6: m.usciclo6 || 0,
-                    usciclo7: m.usciclo7 || 0,
-                    usciclo8: m.usciclo8 || 0
-                })),
-                skipDuplicates: true
-            });
+            // ✅ MEJORA: Retry logic
+            await this.insertWithRetry(async () => {
+                await prisma.stabilityMeasurement.createMany({
+                    data: batch.map(m => ({
+                        sessionId,
+                        timestamp: m.timestamp,
+                        ax: m.ax,
+                        ay: m.ay,
+                        az: m.az,
+                        gx: m.gx,
+                        gy: m.gy,
+                        gz: m.gz,
+                        roll: m.roll,
+                        updatedAt: new Date(),
+                        pitch: m.pitch,
+                        yaw: m.yaw,
+                        timeantwifi: m.timeantwifi,
+                        si: m.si || 0, // ✅ AGREGAR CAMPO SI CRUCIAL
+                        accmag: m.accmag || 0,
+                        microsds: m.microsds || 0,
+                        usciclo1: m.usciclo1 || 0,
+                        usciclo2: m.usciclo2 || 0,
+                        usciclo3: m.usciclo3 || 0,
+                        usciclo4: m.usciclo4 || 0,
+                        usciclo5: m.usciclo5 || 0,
+                        usciclo6: m.usciclo6 || 0,
+                        usciclo7: m.usciclo7 || 0,
+                        usciclo8: m.usciclo8 || 0
+                    })),
+                    skipDuplicates: true
+                });
+            }, 3, `Estabilidad batch ${i / batchSize + 1}`);
         }
     }
 
 
     /**
      * Guarda array de mediciones de ROTATIVO en BD
-     * ✅ NUEVO: Fuera de transacción, en lotes de 5000
+     * ✅ MEJORA: Batch size dinámico + retry logic
      */
     private async guardarMedicionesRotativoArray(
         sessionId: string,
@@ -1230,19 +1467,25 @@ export class UnifiedFileProcessorV2 {
     ): Promise<void> {
         if (mediciones.length === 0) return;
 
-        const batchSize = 5000;
+        // ✅ MEJORA: Batch size dinámico
+        const batchSize = this.getOptimalBatchSize(mediciones.length);
+        logger.debug(`   📊 Batch size Rotativo: ${batchSize} (total: ${mediciones.length})`);
+        
         for (let i = 0; i < mediciones.length; i += batchSize) {
             const batch = mediciones.slice(i, i + batchSize);
 
-            await prisma.rotativoMeasurement.createMany({
-                data: batch.map(m => ({
-                    sessionId,
-                    timestamp: m.timestamp,
-                    state: m.state,
-                    key: m.key
-                })),
-                skipDuplicates: true
-            });
+            // ✅ MEJORA: Retry logic
+            await this.insertWithRetry(async () => {
+                await prisma.rotativoMeasurement.createMany({
+                    data: batch.map(m => ({
+                        sessionId,
+                        timestamp: m.timestamp,
+                        state: m.state,
+                        key: m.key
+                    })),
+                    skipDuplicates: true
+                });
+            }, 3, `Rotativo batch ${i / batchSize + 1}`);
         }
     }
 
@@ -1310,11 +1553,12 @@ export class UnifiedFileProcessorV2 {
         logger.info(`🔄 Iniciando post-procesamiento para sesión: ${sessionId}`);
 
         try {
-            // 1. ✅ EVENTOS DE ESTABILIDAD
+            // 1. ✅ EVENTOS DE ESTABILIDAD (Sistema Híbrido - Nuevo)
             try {
-                const { processAndSaveStabilityEvents } = await import('../StabilityEventService');
-                await processAndSaveStabilityEvents(sessionId);
-                logger.info(`✅ Eventos de estabilidad generados para sesión ${sessionId}`);
+                // ✅ ACTUALIZADO: Usar sistema híbrido nuevo en lugar del antiguo
+                const { generateStabilityEventsForSession } = await import('../eventDetector');
+                const eventos = await generateStabilityEventsForSession(sessionId);
+                logger.info(`✅ ${eventos.length} eventos de estabilidad generados (Sistema Híbrido) para sesión ${sessionId}`);
             } catch (error: any) {
                 logger.warn(`⚠️ Error generando eventos de estabilidad para sesión ${sessionId}:`, error?.message);
             }

@@ -56,6 +56,10 @@ let lastGeocodeRequestAt = 0;
 const GEOCODE_CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 horas
 const GEOCODE_TIMEOUT_MS = 5000;
 const GEOCODE_PAUSE_MS = 1100; // Nominatim requiere 1 request/segundo
+// Δt de matching (ajustables)
+const DELTA_ESTABILIDAD_MS = 500;
+const DELTA_ROTATIVO_MS = 2000;
+const DELTA_VELOCIDAD_MS = 1000;
 
 async function throttleGeocode(): Promise<void> {
     const elapsed = Date.now() - lastGeocodeRequestAt;
@@ -237,7 +241,6 @@ function validarTransicionClave(claveAnterior: number, claveNueva: number): bool
     return transicionesValidas[claveAnterior]?.includes(claveNueva) ?? true; // Por defecto permitir si no está definido
 }
 
-// ✅ UNIFICACIÓN: Usar las mismas funciones que el resto de la aplicación
 import {
     processGPSRotativoArrays,
     normalizarGeocercas,
@@ -259,7 +262,165 @@ interface GeofenceNormalizada {
     centerLat: number;
     centerLon: number;
     radiusMeters: number;
-    polygonCoordinates?: number[][]; // ✅ NUEVO: Coordenadas del polígono para verificación precisa
+    polygonCoordinates?: Array<Array<[number, number]>>; // Anillos [lat, lon] (Polygon o MultiPolygon)
+}
+
+// ... existing code ...
+// cambio aquí
+// ✅ Utilidades locales para geocercas en modo debug
+function pointInPolygonDebug(lat: number, lon: number, polygon: Array<[number, number]>): boolean {
+    // ✅ CORREGIDO: polygon está en formato [lat, lon] (no [lon, lat])
+    if (!polygon || polygon.length < 3) return false;
+    let inside = false;
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+        const lati = polygon[i][0], loni = polygon[i][1]; // [lat, lon]
+        const latj = polygon[j][0], lonj = polygon[j][1]; // [lat, lon]
+        // Ray casting: cruza si el punto está entre las latitudes y la línea cruza la longitud del punto
+        const intersect = ((lati > lat) !== (latj > lat)) && (lon < (lonj - loni) * (lat - lati) / ((latj - lati) + 1e-12) + loni);
+        if (intersect) inside = !inside;
+    }
+    return inside;
+}
+
+function estaDentroGeocercaDebug(geo: GeofenceNormalizada, lat: number, lon: number): boolean {
+    if (geo.polygonCoordinates && geo.polygonCoordinates.length > 0) {
+        for (const ring of geo.polygonCoordinates) {
+            if (pointInPolygonDebug(lat, lon, ring)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    const distancia = haversineDistance(lat, lon, geo.centerLat, geo.centerLon);
+    return distancia <= geo.radiusMeters;
+}
+
+// ✅ Nueva envoltura: usar normalizarGeocercas oficial y adaptar polígonos a [lat, lon] para debug/mapa
+function normalizarGeocercasShared(raw: Array<{
+    id: string;
+    name: string;
+    tag: string | null;
+    geometry: any;
+    geometryCenter: any;
+    geometryRadius: number | null;
+}>): GeofenceNormalizada[] {
+    // ... existing code ...
+    // cambio aquí
+    const toLatLonRings = (geometry: any): Array<Array<[number, number]>> | undefined => {
+        if (!geometry || !geometry.type || !geometry.coordinates) return undefined;
+
+        if (geometry.type === 'Polygon' && Array.isArray(geometry.coordinates)) {
+            const outer = geometry.coordinates[0];
+            if (Array.isArray(outer) && outer.length > 2) {
+                return [outer.map(([lon, lat]: [number, number]) => [lat, lon])];
+            }
+        }
+
+        if (geometry.type === 'MultiPolygon' && Array.isArray(geometry.coordinates)) {
+            const rings: Array<Array<[number, number]>> = [];
+            for (const poly of geometry.coordinates) {
+                const outer = Array.isArray(poly) ? poly[0] : null;
+                if (outer && Array.isArray(outer) && outer.length > 2) {
+                    rings.push(outer.map(([lon, lat]: [number, number]) => [lat, lon]));
+                }
+            }
+            return rings.length > 0 ? rings : undefined;
+        }
+
+        return undefined;
+    };
+
+    const normalized = normalizarGeocercas(raw as any);
+    return normalized.map((n) => {
+        const rawGeo = raw.find(r => r.id === n.id)?.geometry;
+        const ringsFromRaw = toLatLonRings(rawGeo);
+        const ringsFromNormalized = n.polygonCoordinates
+            ? [n.polygonCoordinates.map(([lon, lat]) => [lat, lon] as [number, number])]
+            : undefined;
+
+        return {
+            id: n.id,
+            name: n.name,
+            tag: n.tag,
+            centerLat: n.centerLat,
+            centerLon: n.centerLon,
+            radiusMeters: n.radiusMeters,
+            polygonCoordinates: ringsFromRaw ?? ringsFromNormalized
+        };
+    });
+}
+
+// ✅ Aproximar círculo a polígono (para mostrar en mapa si no hay polígono real)
+function circleToPolygon(lat: number, lon: number, radiusMeters: number, steps: number = 36): Array<[number, number]> {
+    const R = 6371000;
+    const res: Array<[number, number]> = [];
+    for (let i = 0; i < steps; i++) {
+        const theta = (2 * Math.PI * i) / steps;
+        const latRad = (lat * Math.PI) / 180;
+        const lonRad = (lon * Math.PI) / 180;
+        const lat2 = Math.asin(Math.sin(latRad) * Math.cos(radiusMeters / R) + Math.cos(latRad) * Math.sin(radiusMeters / R) * Math.cos(theta));
+        const lon2 = lonRad + Math.atan2(Math.sin(theta) * Math.sin(radiusMeters / R) * Math.cos(latRad), Math.cos(radiusMeters / R) - Math.sin(latRad) * Math.sin(lat2));
+        res.push([(lat2 * 180) / Math.PI, (lon2 * 180) / Math.PI]);
+    }
+    return res;
+}
+
+function detectarOrdenCoordenadas(gps: GPSPoint[]): 'latlon' | 'lonlat' | 'unknown' {
+    const sample = gps.slice(0, Math.min(20, gps.length));
+    let latLonCount = 0;
+    let lonLatCount = 0;
+    for (const p of sample) {
+        if (p.latitude === null || p.longitude === null) continue;
+        const latOk = Math.abs(p.latitude) <= 90 && Math.abs(p.longitude) <= 180;
+        const lonOk = Math.abs(p.longitude) <= 90 && Math.abs(p.latitude) <= 180;
+        if (latOk && !lonOk) {
+            latLonCount++;
+        } else if (lonOk && !latOk) {
+            lonLatCount++;
+        }
+    }
+    if (latLonCount > lonLatCount && latLonCount >= 3) return 'latlon';
+    if (lonLatCount > latLonCount && lonLatCount >= 3) return 'lonlat';
+    return 'unknown';
+}
+
+function bboxFromPolygon(rings: Array<Array<[number, number]>>): { minLat: number; maxLat: number; minLon: number; maxLon: number } | null {
+    if (!rings || rings.length === 0) return null;
+    let minLat = Number.POSITIVE_INFINITY;
+    let maxLat = Number.NEGATIVE_INFINITY;
+    let minLon = Number.POSITIVE_INFINITY;
+    let maxLon = Number.NEGATIVE_INFINITY;
+    for (const ring of rings) {
+        for (const [lat, lon] of ring) {
+            if (lat < minLat) minLat = lat;
+            if (lat > maxLat) maxLat = lat;
+            if (lon < minLon) minLon = lon;
+            if (lon > maxLon) maxLon = lon;
+        }
+    }
+    if (!Number.isFinite(minLat) || !Number.isFinite(minLon)) return null;
+    return { minLat, maxLat, minLon, maxLon };
+}
+
+function pointInBbox(lat: number, lon: number, bbox: { minLat: number; maxLat: number; minLon: number; maxLon: number }): boolean {
+    return lat >= bbox.minLat && lat <= bbox.maxLat && lon >= bbox.minLon && lon <= bbox.maxLon;
+}
+
+function findNearestIdxByTime(timeline: TimelinePoint[], timeMs: number): number | undefined {
+    if (timeline.length === 0) return undefined;
+    let lo = 0;
+    let hi = timeline.length - 1;
+    while (lo < hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (timeline[mid].tMs < timeMs) lo = mid + 1;
+        else hi = mid;
+    }
+    const candidate = lo;
+    if (candidate === 0) return 0;
+    const prev = candidate - 1;
+    return Math.abs(timeline[candidate].tMs - timeMs) < Math.abs(timeline[prev].tMs - timeMs)
+        ? candidate
+        : prev;
 }
 
 async function calcularClavesOperativas(
@@ -300,19 +461,25 @@ async function calcularClavesOperativas(
         }))
     ] : [];
 
-    // Cargar geometrías completas desde BD si están disponibles
+    // Cargar geometrías completas desde BD (incluyendo geometry_postgis -> GeoJSON) si están disponibles
     if (geofencesRaw.length > 0) {
         try {
             const geofenceIds = geofencesRaw.map(g => g.id);
-            const geofencesFromDB = await prisma.geofence.findMany({
-                where: { id: { in: geofenceIds } },
-                select: { id: true, geometry: true }
-            });
+            // Obtener geometría JSON y, si existe geometry_postgis, convertirla a GeoJSON
+            const geofencesFromDB = await prisma.$queryRaw<Array<{ id: string; geometry: any; geometry_postgis_json: any }>>`
+                SELECT
+                    id,
+                    geometry,
+                    ST_AsGeoJSON(geometry_postgis)::json AS geometry_postgis_json
+                FROM "Geofence"
+                WHERE id = ANY(${geofenceIds})
+            `;
             
             for (const g of geofencesRaw) {
                 const dbGeofence = geofencesFromDB.find(db => db.id === g.id);
                 if (dbGeofence) {
-                    g.geometry = dbGeofence.geometry as any;
+                    // Preferir geometry_postgis si existe; si no, usar geometry
+                    g.geometry = dbGeofence.geometry_postgis_json || dbGeofence.geometry || g.geometry;
                 }
             }
         } catch (error) {
@@ -334,11 +501,20 @@ async function calcularClavesOperativas(
     }));
 
     // ✅ USAR LA MISMA LÓGICA QUE PRODUCCIÓN
+    // Obtener organizationId de la sesión o geocercas
+    const organizationId =
+        (geofencesRaw.length > 0
+            ? (await prisma.geofence.findUnique({ where: { id: geofencesRaw[0].id }, select: { organizationId: true } }))?.organizationId
+            : undefined) ||
+        (req as any).orgId ||
+        (req as any).user?.organizationId;
+    
     const segments = await processGPSRotativoArrays(
         gpsPoints,
         rotativoPoints,
-        geofencesRaw,
-        'debug-session'
+        geofencesRaw as any,
+        'debug-session',
+        organizationId
     );
 
     // Convertir segmentos al formato esperado por debug
@@ -573,6 +749,10 @@ router.post('/daily-analysis', upload.fields([
         let gpsPuntos: GPSPoint[] = [];
         let estMediciones: StabilityMeasurement[] = [];
         let rotMediciones: RotativoMeasurement[] = [];
+        let geofencesForMap: Array<{ id: string; name: string; polygon?: Array<[number, number]>; type?: string }> = [];
+        let geofencesDebug: GeofenceNormalizada[] = [];
+        let debugTrace: DebugMetrics['debugTrace'] = undefined;
+        let timelinePoints: TimelinePoint[] = [];
 
         // Inicializar métricas DEBUG
         const debugMetrics: DebugMetrics = {
@@ -730,7 +910,22 @@ router.post('/daily-analysis', upload.fields([
                 debugMetrics.gps.total_lines = gpsResult.estadisticas?.total || 0;
                 debugMetrics.gps.valid_lines = gpsResult.estadisticas?.validas || gpsResult.puntos?.length || 0;
                 debugMetrics.gps.invalid_lines = (gpsResult.estadisticas?.total || 0) - (gpsResult.estadisticas?.validas || 0);
-                debugMetrics.gps.warnings = gpsResult.problemas?.map((p) => `${p.tipo}: ${p.descripcion}`) || [];
+                
+                // ✅ MEJORADO: Agrupar problemas por tipo para mejor diagnóstico
+                const problemasPorTipo: Record<string, number> = {};
+                gpsResult.problemas?.forEach(p => {
+                    problemasPorTipo[p.tipo] = (problemasPorTipo[p.tipo] || 0) + 1;
+                });
+                
+                debugMetrics.gps.warnings = [
+                    ...Object.entries(problemasPorTipo).map(([tipo, count]) => `${tipo}: ${count} líneas`),
+                    ...(gpsResult.estadisticas ? [
+                        `Sin señal GPS: ${gpsResult.estadisticas.sinSenal || 0}`,
+                        `Coordenadas inválidas: ${gpsResult.estadisticas.coordenadasInvalidas || 0}`,
+                        `Timestamps corruptos: ${gpsResult.estadisticas.timestampsCorruptos || 0}`,
+                        `Saltos GPS filtrados: ${gpsResult.estadisticas.saltosGPS || 0}`
+                    ] : [])
+                ];
 
                 // Detectar sesiones GPS
                 const gpsSessions = SessionDetectorV2.detectGPSSessions(
@@ -953,27 +1148,45 @@ router.post('/daily-analysis', upload.fields([
                 try {
                     const organizationId = (req as any).user?.organizationId;
                     if (organizationId) {
-                        const geofencesRaw = await prisma.geofence.findMany({
-                            where: {
-                                organizationId,
-                                enabled: true
-                            },
-                            select: {
-                                id: true,
-                                name: true,
-                                tag: true,
-                                geometry: true,
-                                geometryCenter: true,
-                                geometryRadius: true
-                            }
-                        });
+                        // ✅ Cargar geocercas con geometry_postgis convertido a GeoJSON
+                        const geofencesRawWithGeo = await prisma.$queryRaw<Array<{
+                            id: string;
+                            name: string;
+                            tag: string | null;
+                            geometry: any;
+                            geometry_postgis_json: any;
+                            geometryCenter: any;
+                            geometryRadius: number | null;
+                        }>>`
+                            SELECT
+                                id,
+                                name,
+                                tag,
+                                geometry,
+                                ST_AsGeoJSON(geometry_postgis)::json AS geometry_postgis_json,
+                                "geometryCenter",
+                                "geometryRadius"
+                            FROM "Geofence"
+                            WHERE "organizationId" = ${organizationId}
+                              AND enabled = true
+                        `;
+                        
+                        // Preferir geometry_postgis si existe; si no, usar geometry
+                        const geofencesRaw = geofencesRawWithGeo.map(g => ({
+                            id: g.id,
+                            name: g.name,
+                            tag: g.tag,
+                            geometry: g.geometry_postgis_json || g.geometry,
+                            geometryCenter: g.geometryCenter,
+                            geometryRadius: g.geometryRadius
+                        }));
 
                         // Normalizar geocercas (simplificado para Debug)
-                        const parques: GeofenceNormalizada[] = [];
-                        const talleres: GeofenceNormalizada[] = [];
+                        let parques: GeofenceNormalizada[] = [];
+                        let talleres: GeofenceNormalizada[] = [];
 
-                        // ✅ UNIFICACIÓN: Usar la misma función de normalización que el resto de la aplicación
-                        const normalizedGeofences = normalizarGeocercas(geofencesRaw);
+                // ✅ Usar normalizarGeocercas oficial (adaptado a lat/lon para debug)
+                const normalizedGeofences = normalizarGeocercasShared(geofencesRaw);
                         
                         for (const normalized of normalizedGeofences) {
                             // ✅ Filtro case-insensitive para tags
@@ -998,12 +1211,42 @@ router.post('/daily-analysis', upload.fields([
                                     radiusMeters: normalized.radiusMeters,
                                     polygonCoordinates: normalized.polygonCoordinates // ✅ NUEVO: Incluir polígono
                                 });
+                            } else {
+                                // Si no tiene tag, asumir parque para evitar 0% PARQUE
+                                parques.push({
+                                    id: normalized.id,
+                                    name: normalized.name,
+                                    tag: 'PARQUE',
+                                    centerLat: normalized.centerLat,
+                                    centerLon: normalized.centerLon,
+                                    radiusMeters: normalized.radiusMeters,
+                                    polygonCoordinates: normalized.polygonCoordinates
+                                });
                             }
                         }
 
                         if (parques.length > 0 || talleres.length > 0) {
                             geofences = { parques, talleres };
                             logger.info(`📍 Geocercas cargadas para Debug: ${parques.length} parques, ${talleres.length} talleres`);
+                            geofencesDebug = [...parques, ...talleres];
+                            geofencesForMap = [
+                                ...parques.map(p => ({
+                                    id: p.id,
+                                    name: p.name,
+                                    type: 'PARQUE',
+                                    polygon: p.polygonCoordinates && p.polygonCoordinates[0] && p.polygonCoordinates[0].length > 2
+                                        ? p.polygonCoordinates[0]
+                                        : circleToPolygon(p.centerLat, p.centerLon, p.radiusMeters || 50)
+                                })),
+                                ...talleres.map(t => ({
+                                    id: t.id,
+                                    name: t.name,
+                                    type: 'TALLER',
+                                    polygon: t.polygonCoordinates && t.polygonCoordinates[0] && t.polygonCoordinates[0].length > 2
+                                        ? t.polygonCoordinates[0]
+                                        : circleToPolygon(t.centerLat, t.centerLon, t.radiusMeters || 50)
+                                }))
+                            ];
                         }
                     }
                 } catch (error: any) {
@@ -1087,6 +1330,265 @@ router.post('/daily-analysis', upload.fields([
             logger.error('❌ Error analizando velocidad:', error);
         }
 
+        // ========== FASE 8.5: TIMELINE OPERATIVA UNIFICADA ==========
+        try {
+            if (gpsPuntos.length > 0) {
+                const orderedGPS = [...gpsPuntos].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+                const orderedRot = [...rotMediciones].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+                const parques = geofencesDebug.filter(g => (g.tag ?? '').toUpperCase() === 'PARQUE');
+                const talleres = geofencesDebug.filter(g => (g.tag ?? '').toUpperCase() === 'TALLER');
+                let rotIdx = 0;
+                let lastRot: 'ON' | 'OFF' | 'UNKNOWN' = 'UNKNOWN';
+                let prevTime: Date | null = null;
+                let stationaryAccum = 0; // segundos parado
+                
+                // ✅ NUEVO: Acumulados por clave operativa
+                const accumulatedTimes: Record<number, number> = {
+                    0: 0, // TALLER
+                    1: 0, // PARQUE
+                    2: 0, // EMERGENCIA
+                    3: 0, // INCENDIO
+                    5: 0  // REGRESO
+                };
+                let prevInGeofence = false;
+                let prevGeofenceId: string | undefined = undefined;
+
+                const isRotOn = (state: any): boolean => {
+                    if (state === null || state === undefined) return false;
+                    if (typeof state === 'string') {
+                        const s = state.toLowerCase();
+                        return s === 'on' || s === '1' || s === '2' || s === 'true';
+                    }
+                    return state === 1 || state === 2 || state === true;
+                };
+
+                for (let i = 0; i < orderedGPS.length; i++) {
+                    const p = orderedGPS[i];
+                    const timeMs = p.timestamp.getTime();
+                    // ✅ FIX: Limitar deltaTime a máximo 300 segundos (5 min) para evitar saltos enormes
+                    // Si hay un gap mayor, probablemente es un error de datos o un salto no válido
+                    const rawDeltaTime = prevTime ? (timeMs - prevTime.getTime()) / 1000 : 0;
+                    const deltaTime = rawDeltaTime > 0 && rawDeltaTime <= 300 ? rawDeltaTime : 0;
+
+                    while (rotIdx < orderedRot.length && orderedRot[rotIdx].timestamp.getTime() <= timeMs) {
+                        lastRot = isRotOn((orderedRot[rotIdx] as any).state) ? 'ON' : 'OFF';
+                        rotIdx++;
+                    }
+
+                    const speedKmh = p.speed ?? null;
+                    
+                    // ✅ ALINEADO CON PRODUCCIÓN: Calcular distancia desde punto anterior
+                    let distanceMeters = 0;
+                    if (prevTime && timelinePoints.length > 0) {
+                        const prevPoint = timelinePoints[timelinePoints.length - 1];
+                        // Calcular distancia usando haversine
+                        const R = 6371000; // Radio de la Tierra en metros
+                        const lat1 = prevPoint.lat * Math.PI / 180;
+                        const lat2 = (p.latitude ?? 0) * Math.PI / 180;
+                        const deltaLat = lat2 - lat1;
+                        const deltaLon = ((p.longitude ?? 0) - prevPoint.lon) * Math.PI / 180;
+                        const a = Math.sin(deltaLat / 2) * Math.sin(deltaLat / 2) +
+                            Math.cos(lat1) * Math.cos(lat2) *
+                            Math.sin(deltaLon / 2) * Math.sin(deltaLon / 2);
+                        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+                        distanceMeters = R * c;
+                    }
+                    
+                    // ✅ ALINEADO CON PRODUCCIÓN: Determinar estado de movimiento
+                    // MOVEMENT_SPEED_THRESHOLD_KMH = 8, MOVEMENT_DISTANCE_THRESHOLD_METERS = 50
+                    const movement: 'moving' | 'stationary' = (speedKmh !== null && speedKmh >= 8) || distanceMeters >= 50
+                        ? 'moving'
+                        : 'stationary';
+                    
+                    prevTime = p.timestamp;
+
+                    let inParque = false;
+                    let inTaller = false;
+                    let geofenceHit: GeofenceNormalizada | undefined;
+
+                    for (const gf of parques) {
+                        if (p.latitude !== null && p.longitude !== null && estaDentroGeocercaDebug(gf, p.latitude, p.longitude)) {
+                            inParque = true;
+                            geofenceHit = gf;
+                            break;
+                        }
+                    }
+                    if (!inParque) {
+                        for (const gf of talleres) {
+                            if (p.latitude !== null && p.longitude !== null && estaDentroGeocercaDebug(gf, p.latitude, p.longitude)) {
+                                inTaller = true;
+                                geofenceHit = gf;
+                                break;
+                            }
+                        }
+                    }
+
+                    // ✅ ALINEADO CON PRODUCCIÓN: Usar misma lógica que determineOperationalKeyFromContext
+                    let opKey: 0 | 1 | 2 | 3 | 5 = 5;
+                    
+                    // 1. Si está en parque, siempre PARQUE (clave 1)
+                    if (inParque) {
+                        opKey = 1;
+                    }
+                    // 2. Si está en taller y parado sin rotativo → TALLER
+                    else if (inTaller && movement === 'stationary' && lastRot !== 'ON') {
+                        opKey = 0;
+                    }
+                    // 3. Si rotativo ON (1 o 2) fuera de parque → EMERGENCIA/INCENDIO según movimiento
+                    else if (lastRot === 'ON') {
+                        // ✅ ALINEADO: En producción, INCENDIO es cuando movement === 'stationary'
+                        // Pero luego se corrige si speed >= 8 (línea 487-489 de OperationalKeyCalculator.ts)
+                        opKey = movement === 'moving' ? 2 : 3;
+                        
+                        // ✅ ALINEADO: Corrección adicional: si speed >= 8, forzar EMERGENCIA incluso si estaba parado
+                        if (speedKmh !== null && speedKmh >= 8) {
+                            opKey = 2;
+                        }
+                    }
+                    // 4. Si rotativo OFF o desconocido fuera de parque → REGRESO
+                    else {
+                        opKey = 5;
+                    }
+
+                    // ✅ FIX: Calcular acumulados (sumar tiempo del punto anterior a su clave)
+                    // Solo sumar si deltaTime es válido (mayor a 0 y menor o igual a 300 segundos)
+                    if (i > 0 && deltaTime > 0) {
+                        const prevPoint = timelinePoints[timelinePoints.length - 1];
+                        // ✅ FIX: Asegurar que la clave existe en accumulatedTimes
+                        if (prevPoint.opKey in accumulatedTimes) {
+                            accumulatedTimes[prevPoint.opKey] += deltaTime;
+                        }
+                    }
+
+                    // ✅ NUEVO: Detectar transiciones de geocerca
+                    const currentInGeofence = inParque || inTaller;
+                    let geofenceEvent: { type: 'ENTER' | 'EXIT'; geofenceId: string; geofenceName?: string } | undefined = undefined;
+                    
+                    if (i > 0) {
+                        if (!prevInGeofence && currentInGeofence && geofenceHit) {
+                            // ENTER
+                            geofenceEvent = {
+                                type: 'ENTER',
+                                geofenceId: geofenceHit.id,
+                                geofenceName: geofenceHit.name
+                            };
+                        } else if (prevInGeofence && !currentInGeofence && prevGeofenceId) {
+                            // EXIT
+                            geofenceEvent = {
+                                type: 'EXIT',
+                                geofenceId: prevGeofenceId,
+                                geofenceName: timelinePoints[timelinePoints.length - 1]?.geofenceName
+                            };
+                        }
+                    }
+                    
+                    prevInGeofence = currentInGeofence;
+                    prevGeofenceId = geofenceHit?.id;
+
+                    timelinePoints.push({
+                        idx: timelinePoints.length,
+                        tMs: timeMs,
+                        timestamp: p.timestamp.toISOString(),
+                        lat: p.latitude ?? 0,
+                        lon: p.longitude ?? 0,
+                        speedKmh,
+                        rotativo: lastRot,
+                        opKey,
+                        inGeofence: currentInGeofence,
+                        geofenceId: geofenceHit?.id,
+                        geofenceName: geofenceHit?.name,
+                        geofenceTag: geofenceHit?.tag || null,
+                        geofenceEvent, // ✅ NUEVO: Evento de transición
+                        accumulatedTimes: { ...accumulatedTimes } // ✅ NUEVO: Copia de acumulados hasta este punto
+                    });
+                }
+
+                const idxByTime = (ts: Date): number | undefined => findNearestIdxByTime(timelinePoints, ts.getTime());
+
+                debugMetrics.incidenciasEstabilidad.eventos = (debugMetrics.incidenciasEstabilidad.eventos || []).map(e => {
+                    const ts = new Date(e.timestamp);
+                    const anchorIdx = idxByTime(ts);
+                    return { ...e, anchorIdx };
+                });
+
+                debugMetrics.velocidad.violaciones = (debugMetrics.velocidad.violaciones || []).map(v => {
+                    const ts = new Date(v.timestamp);
+                    const anchorIdx = idxByTime(ts);
+                    return { ...v, anchorIdx };
+                });
+
+                if (debugMetrics.ruta?.eventosGeocerca) {
+                    debugMetrics.ruta.eventosGeocerca = debugMetrics.ruta.eventosGeocerca.map(ev => {
+                        const ts = new Date(ev.timestamp);
+                        const anchorIdx = idxByTime(ts);
+                        return { ...ev, anchorIdx };
+                    });
+                }
+
+                // ✅ MEJORADO: Añadir startIdx, endIdx y labelHuman a segmentos
+                debugMetrics.claves.segmentos = (debugMetrics.claves.segmentos || []).map(s => {
+                    const startTs = new Date(s.startTime);
+                    const endTs = new Date(s.endTime);
+                    const startIdx = idxByTime(startTs);
+                    const endIdx = idxByTime(endTs);
+                    const anchorIdx = startIdx ?? idxByTime(startTs);
+                    
+                    // Generar labelHuman descriptivo
+                    const nombreClave = s.nombre || `CLAVE_${s.clave}`;
+                    let labelHuman = nombreClave;
+                    
+                    // Buscar información del segmento en timeline para enriquecer label
+                    if (startIdx !== undefined && startIdx < timelinePoints.length) {
+                        const startPoint = timelinePoints[startIdx];
+                        const midIdx = startIdx !== undefined && endIdx !== undefined 
+                            ? Math.floor((startIdx + endIdx) / 2)
+                            : startIdx;
+                        const midPoint = midIdx !== undefined && midIdx < timelinePoints.length 
+                            ? timelinePoints[midIdx] 
+                            : startPoint;
+                        
+                        // Añadir información contextual
+                        const parts: string[] = [nombreClave];
+                        
+                        if (midPoint.inGeofence && midPoint.geofenceName) {
+                            parts.push(`— ${midPoint.geofenceName}`);
+                        }
+                        
+                        if (midPoint.rotativo === 'ON') {
+                            if (midPoint.speedKmh !== null && midPoint.speedKmh < 1) {
+                                parts.push('— Detenido con rotativo');
+                            } else if (midPoint.speedKmh !== null && midPoint.speedKmh >= 8) {
+                                parts.push('— En movimiento con rotativo');
+                            } else {
+                                parts.push('— Con rotativo encendido');
+                            }
+                        } else {
+                            parts.push('— Sin rotativo');
+                        }
+                        
+                        if (midPoint.speedKmh !== null) {
+                            parts.push(`(${Math.round(midPoint.speedKmh)} km/h)`);
+                        }
+                        
+                        labelHuman = parts.join(' ');
+                    }
+                    
+                    return { 
+                        ...s, 
+                        anchorIdx,
+                        startIdx: startIdx ?? undefined,
+                        endIdx: endIdx ?? undefined,
+                        labelHuman
+                    };
+                });
+
+                debugMetrics.timeline = timelinePoints;
+            }
+        } catch (error) {
+            debugMetrics.errors.push(`Error construyendo timeline: ${error instanceof Error ? error.message : String(error)}`);
+            logger.error('❌ Error construyendo timeline:', error);
+        }
+
         // ========== FASE 9: CONSTRUIR RUTA PARA MAPA ==========
         try {
             if (gpsPuntos.length > 0) {
@@ -1097,11 +1599,147 @@ router.post('/daily-analysis', upload.fields([
                     debugMetrics.velocidad.violaciones
                 );
 
-                debugMetrics.ruta = rutaData;
+                // ✅ NUEVO: Detectar entradas/salidas de geocerca en debug
+                let eventosGeocerca: Array<{
+                    geofenceId: string;
+                    geofenceName?: string;
+                    type: 'ENTER' | 'EXIT';
+                    lat: number;
+                    lon: number;
+                    timestamp: string;
+                }> = [];
+
+                if (geofencesDebug.length > 0) {
+                    const ordered = [...gpsPuntos].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+                    const stateMap = new Map<string, boolean>();
+                    for (const gf of geofencesDebug) {
+                        stateMap.set(gf.id, false);
+                    }
+
+                    for (const p of ordered) {
+                        for (const gf of geofencesDebug) {
+                            const wasInside = stateMap.get(gf.id) || false;
+                            const isInside = estaDentroGeocercaDebug(gf, p.latitude, p.longitude);
+
+                            if (isInside && !wasInside) {
+                                eventosGeocerca.push({
+                                    geofenceId: gf.id,
+                                    geofenceName: gf.name,
+                                    type: 'ENTER',
+                                    lat: p.latitude,
+                                    lon: p.longitude,
+                                    timestamp: p.timestamp.toISOString()
+                                });
+                            }
+
+                            if (!isInside && wasInside) {
+                                eventosGeocerca.push({
+                                    geofenceId: gf.id,
+                                    geofenceName: gf.name,
+                                    type: 'EXIT',
+                                    lat: p.latitude,
+                                    lon: p.longitude,
+                                    timestamp: p.timestamp.toISOString()
+                                });
+                            }
+
+                            stateMap.set(gf.id, isInside);
+                        }
+                    }
+                }
+
+                const rutaEnriquecida = {
+                    ...rutaData,
+                    geocercas: geofencesForMap,
+                    eventosGeocerca
+                };
+
+                debugMetrics.ruta = rutaEnriquecida as any;
             }
         } catch (error: any) {
             debugMetrics.errors.push(`Error construyendo ruta: ${error.message}`);
             logger.error('❌ Error construyendo ruta:', error);
+        }
+
+        // ========== FASE 9.5: TRAZAS DE GEO Y MATCH ==========
+        try {
+            const lonLatOrderDetected = detectarOrdenCoordenadas(gpsPuntos);
+            const geofenceMatchStats: Array<{ geofenceId: string; name: string; inside: number; total: number; percentInside: number }> = [];
+            const samplePointsInsidePark: Array<{ lat: number; lon: number; timestamp?: string; geofenceId?: string; inside: boolean }> = [];
+
+            if (geofencesDebug.length > 0 && gpsPuntos.length > 0) {
+                const sampleEvery = Math.max(1, Math.floor(gpsPuntos.length / 500));
+
+                for (const gf of geofencesDebug) {
+                    let inside = 0;
+                    let total = 0;
+                    const rings = gf.polygonCoordinates;
+                    const bbox = rings ? bboxFromPolygon(rings) : null;
+
+                    for (let i = 0; i < gpsPuntos.length; i += sampleEvery) {
+                        const p = gpsPuntos[i];
+                        if (p.latitude === null || p.longitude === null) continue;
+                        if (bbox && !pointInBbox(p.latitude, p.longitude, bbox)) continue;
+                        total++;
+                        const isInside = estaDentroGeocercaDebug(gf, p.latitude, p.longitude);
+                        if (isInside) inside++;
+                    }
+
+                    const percentInside = total > 0 ? Math.round((inside / total) * 1000) / 10 : 0;
+                    geofenceMatchStats.push({
+                        geofenceId: gf.id,
+                        name: gf.name,
+                        inside,
+                        total,
+                        percentInside
+                    });
+                }
+
+                const parques = geofencesDebug.filter(g => (g.tag ?? '').toUpperCase() === 'PARQUE');
+                if (parques.length > 0) {
+                    const park = parques[0];
+                    const bbox = park.polygonCoordinates ? bboxFromPolygon(park.polygonCoordinates) : null;
+                    let collected = 0;
+                    for (const p of gpsPuntos) {
+                        if (collected >= 5) break;
+                        if (p.latitude === null || p.longitude === null) continue;
+                        if (bbox && !pointInBbox(p.latitude, p.longitude, bbox)) continue;
+                        const inside = estaDentroGeocercaDebug(park, p.latitude, p.longitude);
+                        samplePointsInsidePark.push({
+                            lat: p.latitude,
+                            lon: p.longitude,
+                            timestamp: p.timestamp.toISOString(),
+                            geofenceId: park.id,
+                            inside
+                        });
+                        collected++;
+                    }
+                }
+            }
+
+            const stabilityMatched = {
+                matched: debugMetrics.incidenciasEstabilidad.eventos.length,
+                total: estMediciones.length
+            };
+            const speedViolationMatched = {
+                matched: debugMetrics.velocidad.violaciones.length,
+                total: debugMetrics.velocidad.violaciones.length
+            };
+
+            debugTrace = {
+                samplePointsInsidePark,
+                geofenceMatchStats,
+                lonLatOrderDetected,
+                stabilityMatched,
+                speedViolationMatched,
+                matchingConfig: {
+                    deltaEstabilidadMs: DELTA_ESTABILIDAD_MS,
+                    deltaRotativoMs: DELTA_ROTATIVO_MS,
+                    deltaVelocidadMs: DELTA_VELOCIDAD_MS
+                }
+            };
+        } catch (error) {
+            logger.warn('⚠️ No se pudo construir debugTrace de geocercas/match', { error });
         }
 
         // ========== FASE 10: GENERAR NARRATIVAS DE CADA SALIDA ==========
@@ -1143,6 +1781,7 @@ router.post('/daily-analysis', upload.fields([
         );
         debugMetrics.summary.sesiones_validas = debugMetrics.sessions.valid_sessions;
         debugMetrics.summary.sesiones_rechazadas = debugMetrics.sessions.invalid_sessions;
+        debugMetrics.debugTrace = debugTrace;
 
         // ✅ NUEVO: Incluir nuevas métricas en resumen
         debugMetrics.summary.incidencias_totales = debugMetrics.incidenciasEstabilidad.total;
@@ -1362,6 +2001,31 @@ interface DebugMetrics {
     vehicleId: string;
     date: string;
     duration_ms: number;
+    debugTrace?: {
+        samplePointsInsidePark?: Array<{
+            lat: number;
+            lon: number;
+            timestamp?: string;
+            geofenceId?: string;
+            inside: boolean;
+        }>;
+        geofenceMatchStats?: Array<{
+            geofenceId: string;
+            name: string;
+            inside: number;
+            total: number;
+            percentInside: number;
+        }>;
+        lonLatOrderDetected?: 'latlon' | 'lonlat' | 'unknown';
+        stabilityMatched?: { matched: number; total: number };
+        speedViolationMatched?: { matched: number; total: number };
+        matchingConfig?: {
+            deltaEstabilidadMs: number;
+            deltaRotativoMs: number;
+            deltaVelocidadMs: number;
+        };
+    };
+    timeline?: TimelinePoint[];
 
     // ✅ Resumen amigable (modo bomberos)
     resumenBomberos?: {
@@ -1618,6 +2282,39 @@ interface DebugMetrics {
 
     warnings: string[];
     errors: string[];
+}
+
+interface TimelinePoint {
+    idx: number;
+    tMs: number;
+    timestamp: string;
+    lat: number;
+    lon: number;
+    speedKmh: number | null;
+    rotativo: 'ON' | 'OFF' | 'UNKNOWN';
+    opKey: 0 | 1 | 2 | 3 | 5;
+    inGeofence: boolean;
+    geofenceId?: string;
+    geofenceName?: string;
+    geofenceTag?: string | null;
+    geofenceEvent?: {
+        type: 'ENTER' | 'EXIT';
+        geofenceId: string;
+        geofenceName?: string;
+    };
+    stability?: {
+        tipo: string;
+        severidad: string;
+        si?: number;
+    };
+    speedViolation?: {
+        limite: number;
+        exceso: number;
+        tipoVia?: string;
+    };
+    accumulatedTimes?: {
+        [key: number]: number; // clave operativa -> segundos acumulados
+    };
 }
 
 export default router;

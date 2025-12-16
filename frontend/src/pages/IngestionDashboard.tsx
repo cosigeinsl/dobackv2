@@ -138,7 +138,8 @@ const IngestionDashboard: React.FC = () => {
             }
 
             // Cargar últimos jobs
-            const jobsResponse = await apiService.get<{ success: boolean; data: { jobs: IngestionJob[] } }>('/api/ingestion/jobs?limit=20');
+            // ✅ MEJORA: Aumentar límite a 50 para ver más jobs (coincide con default del backend)
+            const jobsResponse = await apiService.get<{ success: boolean; data: { jobs: IngestionJob[] } }>('/api/ingestion/jobs?limit=50');
             if (jobsResponse.success && jobsResponse.data) {
                 setJobs(jobsResponse.data.jobs);
             }

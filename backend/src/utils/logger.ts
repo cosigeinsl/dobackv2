@@ -45,19 +45,20 @@ const colors = {
 // Asignar colores a Winston
 winston.addColors(colors);
 
-// Formato personalizado
-const format = winston.format.combine(
+// ✅ CORRECCIÓN: Formato de consola con encoding UTF-8 correcto
+const consoleFormat = winston.format.combine(
     winston.format.timestamp({ format: 'HH:mm:ss' }),
-    winston.format.colorize({ all: true }),
+    winston.format.colorize(),
     winston.format.printf(
-        (info) => {
-            const { timestamp, level, message, ...meta } = info;
-
+        ({ timestamp, level, message, ...metadata }) => {
+            // ✅ CORRECCIÓN: Asegurar encoding UTF-8 correcto
+            // No usar Buffer.from/to porque puede corromper caracteres especiales
+            // En su lugar, asegurar que el mensaje se trata como UTF-8
+            let utf8Message = typeof message === 'string' ? message : String(message);
+            
             // Filtrar solo información relevante y reducir verbosidad
-            const relevantMeta = Object.entries(meta).reduce((acc, [key, value]) => {
-                // Solo incluir campos esenciales
-                if (['method', 'url', 'status', 'duration', 'error'].includes(key)) {
-                    // Para errores, solo incluir el mensaje
+            const relevantMeta = Object.entries(metadata).reduce((acc, [key, value]) => {
+                if (['method', 'url', 'status', 'duration', 'error', 'timestamp'].includes(key)) {
                     if (key === 'error' && value instanceof Error) {
                         acc[key] = value.message;
                     } else {
@@ -67,7 +68,7 @@ const format = winston.format.combine(
                 return acc;
             }, {} as Record<string, any>);
 
-            let msg = `${level}: ${message}`;
+            let msg = `${level}: ${utf8Message}`;
             if (Object.keys(relevantMeta).length > 0) {
                 msg += ` ${JSON.stringify(relevantMeta)}`;
             }
@@ -77,46 +78,48 @@ const format = winston.format.combine(
 );
 
 // Configuración de los transportes
-const logTransports = [
-    // Consola
+const logTransports: winston.transport[] = [
+    // Consola - ✅ CORRECCIÓN: Solo un transporte de consola con encoding UTF-8
     new winston.transports.Console({
-        format: winston.format.combine(
-            winston.format.colorize(),
-            winston.format.printf(
-                ({ level, message, ...metadata }) => {
-                    let msg = `${level}: ${message}`;
-                    if (Object.keys(metadata).length > 0) {
-                        const relevantMeta = Object.entries(metadata).reduce((acc, [key, value]) => {
-                            if (['method', 'url', 'status', 'duration', 'error'].includes(key)) {
-                                if (key === 'error' && value instanceof Error) {
-                                    acc[key] = value.message;
-                                } else {
-                                    acc[key] = value;
-                                }
-                            }
-                            return acc;
-                        }, {} as Record<string, any>);
-                        if (Object.keys(relevantMeta).length > 0) {
-                            msg += ` ${JSON.stringify(relevantMeta)}`;
-                        }
-                    }
-                    return msg;
-                }
-            )
-        )
-    }),
-    // Archivo
-    new winston.transports.File({
-        filename: defaultConfig.log.file,
-        format: logFormat
+        format: consoleFormat,
+        handleExceptions: true,
+        handleRejections: true,
+        // ✅ CORRECCIÓN: Asegurar que la consola use UTF-8
+        stderrLevels: ['error']
     })
 ];
+
+// ✅ CORRECCIÓN: Agregar transporte de archivo solo si se especifica LOG_FILE
+if (process.env.LOG_FILE) {
+    // Resolver la ruta del log relativa al directorio del backend
+    const logFilePath = path.isAbsolute(process.env.LOG_FILE) 
+        ? process.env.LOG_FILE 
+        : path.join(process.cwd(), process.env.LOG_FILE);
+    
+    // Crear directorio si no existe
+    const logFileDir = path.dirname(logFilePath);
+    if (!fs.existsSync(logFileDir)) {
+        fs.mkdirSync(logFileDir, { recursive: true });
+    }
+    
+    logTransports.push(
+        new winston.transports.File({
+            filename: logFilePath,
+            format: logFormat,
+            encoding: 'utf8' // ✅ Asegurar encoding UTF-8
+        })
+    );
+}
 
 // Crear el logger
 const logger = winston.createLogger({
     level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
     levels,
-    format,
+    format: winston.format.combine(
+        winston.format.timestamp({ format: 'HH:mm:ss' }),
+        winston.format.errors({ stack: true }),
+        winston.format.splat()
+    ),
     transports: logTransports,
     // Manejar excepciones no capturadas
     exceptionHandlers: [
@@ -134,14 +137,17 @@ const logger = winston.createLogger({
     ]
 });
 
-// Exportar una función para crear un logger con contexto
+// ✅ CORRECCIÓN: Función para crear logger con contexto y encoding UTF-8
 export const createLogger = (context: string) => {
     return {
         error: (message: string, ...args: any[]) => {
-            logger.error(`[${context}] ${message}`, ...args);
+            // ✅ Asegurar que el mensaje se trata como UTF-8
+            const utf8Message = typeof message === 'string' ? message : String(message);
+            logger.error(`[${context}] ${utf8Message}`, ...args);
         },
         warn: (message: string, ...args: any[]) => {
-            logger.warn(`[${context}] ${message}`, ...args);
+            const utf8Message = typeof message === 'string' ? message : String(message);
+            logger.warn(`[${context}] ${utf8Message}`, ...args);
         },
         info: (message: string, ...args: any[]) => {
             // Solo loguear info si no es una petición OPTIONS o GET a rutas comunes
@@ -149,18 +155,15 @@ export const createLogger = (context: string) => {
                 (args[0]?.method === 'GET' &&
                     ['/api/auth/verify', '/api/dashboard/stats', '/api/vehicles'].includes(args[0]?.url));
             if (!isCommonRequest) {
-                logger.info(`[${context}] ${message}`, ...args);
+                const utf8Message = typeof message === 'string' ? message : String(message);
+                logger.info(`[${context}] ${utf8Message}`, ...args);
             }
         },
         debug: (message: string, ...args: any[]) => {
-            // Solo loguear debug en desarrollo y para información crítica
+            // ✅ CORRECCIÓN: Permitir debug en desarrollo sin restricciones
             if (process.env.NODE_ENV !== 'production') {
-                const isCritical = message.includes('Error') ||
-                    message.includes('Exception') ||
-                    message.includes('Failed');
-                if (isCritical) {
-                    logger.debug(`[${context}] ${message}`, ...args);
-                }
+                const utf8Message = typeof message === 'string' ? message : String(message);
+                logger.debug(`[${context}] ${utf8Message}`, ...args);
             }
         }
     };
@@ -209,14 +212,8 @@ export const logAudit = (
     });
 };
 
-if (process.env.NODE_ENV !== 'production') {
-    logger.add(new winston.transports.Console({
-        format: winston.format.combine(
-            winston.format.colorize(),
-            winston.format.simple()
-        )
-    }));
-}
+// ✅ CORRECCIÓN: Removido transporte duplicado de consola que causaba logs duplicados
+// El transporte de consola ya está configurado en logTransports
 
 export { logger };
 

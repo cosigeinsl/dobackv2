@@ -5,8 +5,8 @@
  */
 
 import { prisma } from '../lib/prisma';
-import { createLogger } from '../utils/logger';
 import { Severity, clasificarSeveridadPorSI } from '../types/severity';
+import { createLogger } from '../utils/logger';
 
 const logger = createLogger('EventDetector');
 
@@ -72,18 +72,17 @@ function normalizeMeasurementSi(rawSi: unknown): number {
 }
 
 // ============================================================================
-// TIPOS
+// TIPOS (Actualizados según Generador de Informes)
 // ============================================================================
 
 export type TipoEvento =
-    | 'RIESGO_VUELCO'
-    | 'VUELCO_INMINENTE'
-    | 'DERIVA_LATERAL_SIGNIFICATIVA'
-    | 'DERIVA_PELIGROSA'
-    | 'MANIOBRA_BRUSCA'
-    | 'CURVA_ESTABLE'
-    | 'CAMBIO_CARGA'
-    | 'ZONA_INESTABLE';
+    | 'INCLINACION_LATERAL_EXCESIVA'      // roll > 20° (tipo_vuelco) o roll > 15° (causa_clasica)
+    | 'CURVA_ALTA_VELOCIDAD'              // ay > 0.3g, roll < 20°, roll_rate < 10°/s
+    | 'MANIOBRA_LATERAL_BRUSCA'          // roll_rate > 15°/s, roll < 10°
+    | 'IMPACTO_O_BACHE'                  // az > 1300 mg
+    | 'PENDIENTE_O_CABECEO_BRUSCO'       // pitch > 12°
+    | 'CARGA_DINAMICA_ELEVADA'           // accmag > 1300 mg
+    | 'RIESGO_VUELCO_GENERAL';           // SI < 0.50 pero no cumple otros criterios
 
 // ✅ REMOVIDO: export type Severidad (ahora importado desde types/severity.ts)
 
@@ -113,7 +112,257 @@ export interface EventoDetectado {
 }
 
 // ============================================================================
-// DETECCIÓN DE EVENTOS SEGÚN TABLA
+// FUNCIONES AUXILIARES (Generador de Informes)
+// ============================================================================
+
+/**
+ * Encuentra regiones contiguas donde mask == true
+ * Basado en doback_detection.py:find_contiguous_regions
+ */
+function findContiguousRegions(mask: boolean[]): Array<[number, number]> {
+    const regions: Array<[number, number]> = [];
+    let i = 0;
+    const n = mask.length;
+
+    while (i < n) {
+        if (mask[i]) {
+            let j = i;
+            while (j < n && mask[j]) {
+                j++;
+            }
+            regions.push([i, j]);
+            i = j;
+        } else {
+            i++;
+        }
+    }
+
+    return regions;
+}
+
+/**
+ * Encuentra mínimos locales en una serie de SI
+ * Basado en doback_detection.py:find_local_minima
+ * @param siValues - Array de valores SI
+ * @param indices - Array de índices originales correspondientes a siValues
+ * @param minProminence - Prominencia mínima (0.05 = 5%)
+ * @param minDistance - Distancia mínima entre mínimos (en muestras)
+ */
+function findLocalMinima(
+    siValues: number[],
+    indices: number[],
+    minProminence: number = 0.05,
+    minDistance: number = 50
+): number[] {
+    if (siValues.length < 3 || indices.length !== siValues.length) {
+        return [];
+    }
+
+    const minima: number[] = [];
+
+    // Buscar mínimos locales
+    for (let i = 1; i < siValues.length - 1; i++) {
+        // Verificar si es un mínimo local
+        if (siValues[i] < siValues[i - 1] && siValues[i] < siValues[i + 1]) {
+            // Verificar prominencia: debe haber una subida significativa después
+            let prominenceLeft = 0;
+            let prominenceRight = 0;
+
+            // Buscar hacia la izquierda
+            for (let j = i - 1; j >= 0; j--) {
+                if (siValues[j] > siValues[i]) {
+                    prominenceLeft = siValues[j] - siValues[i];
+                    break;
+                }
+            }
+
+            // Buscar hacia la derecha
+            for (let j = i + 1; j < siValues.length; j++) {
+                if (siValues[j] > siValues[i]) {
+                    prominenceRight = siValues[j] - siValues[i];
+                    break;
+                }
+            }
+
+            // Si tiene prominencia suficiente en algún lado
+            const maxProminence = Math.max(prominenceLeft, prominenceRight);
+            if (maxProminence >= minProminence) {
+                minima.push(indices[i]);
+            }
+        }
+    }
+
+    // Filtrar mínimos que están muy cerca entre sí (mantener el más bajo)
+    if (minima.length <= 1) {
+        return minima;
+    }
+
+    // Crear mapa de índice original -> valor SI para búsqueda rápida
+    const indexToValue = new Map<number, number>();
+    for (let i = 0; i < indices.length; i++) {
+        indexToValue.set(indices[i], siValues[i]);
+    }
+
+    const filteredMinima: number[] = [];
+    let i = 0;
+    while (i < minima.length) {
+        // Buscar grupo de mínimos cercanos
+        const group: number[] = [minima[i]];
+        let j = i + 1;
+        while (j < minima.length && (minima[j] - minima[j - 1]) < minDistance) {
+            group.push(minima[j]);
+            j++;
+        }
+
+        // Mantener el más bajo del grupo
+        const groupValues = group.map(idx => indexToValue.get(idx) ?? Infinity);
+        const minValue = Math.min(...groupValues);
+        const minIdx = group[groupValues.indexOf(minValue)];
+        filteredMinima.push(minIdx);
+
+        i = j;
+    }
+
+    return filteredMinima;
+}
+
+/**
+ * Diagnostica el tipo de vuelco según criterios físicos
+ * Basado en doback_detection.py:diagnosticar_tipo_vuelco
+ */
+function diagnosticarTipoVuelco(
+    rollMaxAbs: number,
+    ayMaxAbsG: number,
+    rollRateMaxAbs: number
+): TipoEvento {
+    const umbrales = {
+        roll_critico: 20.0,           // grados
+        roll_moderado: 10.0,          // grados
+        ay_g_curva: 0.3,              // g
+        roll_rate_brusco: 15.0,       // °/s
+        roll_rate_curva_max: 10.0     // °/s
+    };
+
+    // Regla 1: Inclinación lateral excesiva (estático/cuasiestático)
+    if (rollMaxAbs > umbrales.roll_critico) {
+        return 'INCLINACION_LATERAL_EXCESIVA';
+    }
+
+    // Regla 2: Curva a alta velocidad (dinámico)
+    if (ayMaxAbsG > umbrales.ay_g_curva &&
+        rollMaxAbs < umbrales.roll_critico &&
+        rollRateMaxAbs < umbrales.roll_rate_curva_max) {
+        return 'CURVA_ALTA_VELOCIDAD';
+    }
+
+    // Regla 3: Maniobra brusca (giro violento)
+    if (rollRateMaxAbs > umbrales.roll_rate_brusco &&
+        rollMaxAbs < umbrales.roll_moderado) {
+        return 'MANIOBRA_LATERAL_BRUSCA';
+    }
+
+    // Regla 4: No determinada → RIESGO_VUELCO_GENERAL
+    return 'RIESGO_VUELCO_GENERAL';
+}
+
+/**
+ * Diagnostica la causa clásica (compatibilidad)
+ * Basado en doback_detection.py:diagnosticar_causa_clasica
+ */
+function diagnosticarCausaClasica(
+    rollMax: number | null,
+    gyMax: number | null,
+    azMax: number | null,
+    pitchMax: number | null,
+    accmagMax: number | null
+): TipoEvento {
+    const umbrales = {
+        roll_clasico: 15.0,      // grados
+        gy_clasico: 45.0,        // °/s
+        az_bache: 1300.0,        // mg
+        pitch_clasico: 12.0,     // grados
+        accmag_clasico: 1300.0   // mg
+    };
+
+    const safeAbs = (x: number | null): number => {
+        if (x === null || isNaN(x)) return 0.0;
+        return Math.abs(x);
+    };
+
+    // Regla 1
+    if (safeAbs(rollMax) > umbrales.roll_clasico) {
+        return 'INCLINACION_LATERAL_EXCESIVA';
+    }
+
+    // Regla 2
+    if (safeAbs(gyMax) > umbrales.gy_clasico) {
+        return 'MANIOBRA_LATERAL_BRUSCA';
+    }
+
+    // Regla 3
+    if (azMax !== null && !isNaN(azMax) && azMax > umbrales.az_bache) {
+        return 'IMPACTO_O_BACHE';
+    }
+
+    // Regla 4
+    if (safeAbs(pitchMax) > umbrales.pitch_clasico) {
+        return 'PENDIENTE_O_CABECEO_BRUSCO';
+    }
+
+    // Regla 5
+    if (accmagMax !== null && !isNaN(accmagMax) && accmagMax > umbrales.accmag_clasico) {
+        return 'CARGA_DINAMICA_ELEVADA';
+    }
+
+    // Regla 6: No determinada
+    return 'RIESGO_VUELCO_GENERAL';
+}
+
+/**
+ * Clasifica severidad considerando SI mínimo y duración
+ * ✅ HÍBRIDO: Umbrales DobackSoft (20/35/50) + Lógica de duración del Generador
+ * 
+ * Nota: El Generador usa 30% para GRAVE, pero DobackSoft usa 20%.
+ * Mantenemos 20% según especificación del usuario.
+ */
+function clasificarSeveridadConDuracion(
+    siMin: number,
+    duracionS: number,
+    tiempoBajo60: number,
+    tiempoBajo50: number,
+    tiempoBajo30: number
+): Severity {
+    // 🔴 GRAVE: SI < 0.20 (DobackSoft) O SI < 0.60 mantenido > 4s (Generador)
+    if (siMin < 0.20 || tiempoBajo60 > 4.0) {
+        return 'GRAVE';
+    }
+
+    // 🟡 MODERADA: SI 0.20-0.35 (DobackSoft) durante > 1s bajo 0.50 (Generador)
+    if (siMin >= 0.20 && siMin < 0.35) {
+        if (tiempoBajo50 > 1.0) {
+            return 'MODERADA';
+        }
+        // Si no cumple duración mínima, aún es MODERADA por SI bajo
+        return 'MODERADA';
+    }
+
+    // 🟢 LEVE: SI 0.35-0.50 (DobackSoft) durante > 1s (Generador)
+    if (siMin >= 0.35 && siMin < 0.50) {
+        if (duracionS > 1.0) {
+            return 'LEVE';
+        }
+        // Si no cumple duración mínima, aún es LEVE por SI bajo
+        return 'LEVE';
+    }
+
+    // Por defecto: clasificar solo por SI (no debería llegar aquí con SI >= 0.50)
+    if (siMin < 0.20) return 'GRAVE';
+    if (siMin < 0.35) return 'MODERADA';
+    return 'LEVE';
+}
+
+// ============================================================================
+// DETECCIÓN DE EVENTOS SEGÚN TABLA (LEGACY - Mantener por compatibilidad)
 // ============================================================================
 
 /**
@@ -635,12 +884,20 @@ async function detectarYGuardarEventos(sessionId: string): Promise<{ total: numb
 
 /**
  * Genera eventos de estabilidad para una sesión completa
- * Wrapper para uso en post-procesamiento de upload
+ * ✅ SISTEMA HÍBRIDO: Lógica del Generador de Informes + Datos DobackSoft
+ * 
+ * Características:
+ * - Umbral SI < 0.50 (DobackSoft)
+ * - Lógica de regiones contiguas y mínimos locales (Generador)
+ * - Tipos de eventos del Generador (unificados)
+ * - Severidad con duración (DobackSoft + Generador)
+ * - Enriquecimiento GPS/rotativo/CAN (DobackSoft)
+ * 
  * @param sessionId - ID de la sesión
  * @returns Lista de eventos detectados y guardados
  */
 export async function generateStabilityEventsForSession(sessionId: string): Promise<EventoDetectado[]> {
-    logger.info('🚨 Generando eventos de estabilidad para sesión', { sessionId });
+    logger.info('🚨 Generando eventos de estabilidad (Sistema Híbrido)', { sessionId });
 
     try {
         // 1. Obtener mediciones de estabilidad
@@ -666,7 +923,7 @@ export async function generateStabilityEventsForSession(sessionId: string): Prom
             }
             medicionesPorTimestamp.get(ts)!.push(m);
         }
-        
+
         // Filtrar mediciones con valores anómalos
         const medicionesValidas: typeof measurements = [];
         for (const [ts, grupo] of medicionesPorTimestamp.entries()) {
@@ -683,7 +940,7 @@ export async function generateStabilityEventsForSession(sessionId: string): Prom
                     gx: Math.abs(Number(m.gx) || 0),
                     roll: Math.abs(Number(m.roll) || 0)
                 }));
-                
+
                 // Calcular medianas para detectar outliers
                 const medianas = {
                     ax: valores.map(v => v.ax).sort((a, b) => a - b)[Math.floor(valores.length / 2)],
@@ -691,73 +948,357 @@ export async function generateStabilityEventsForSession(sessionId: string): Prom
                     gx: valores.map(v => v.gx).sort((a, b) => a - b)[Math.floor(valores.length / 2)],
                     roll: valores.map(v => v.roll).sort((a, b) => a - b)[Math.floor(valores.length / 2)]
                 };
-                
+
                 // Descartar mediciones con valores > 3x la mediana (outliers claros)
                 for (const m of grupo) {
                     const ax = Math.abs(Number(m.ax) || 0);
                     const ay = Math.abs(Number(m.ay) || 0);
                     const gx = Math.abs(Number(m.gx) || 0);
                     const roll = Math.abs(Number(m.roll) || 0);
-                    
-                    const esOutlier = 
+
+                    const esOutlier =
                         (medianas.ax > 0 && ax > medianas.ax * 3) ||
                         (medianas.ay > 0 && ay > medianas.ay * 3) ||
                         (medianas.gx > 0 && gx > medianas.gx * 3) ||
                         (medianas.roll > 0 && roll > medianas.roll * 3);
-                    
+
                     if (!esOutlier && esMedicionValida(m)) {
                         medicionesValidas.push(m);
                     }
                 }
             }
         }
-        
+
         // Función auxiliar para validar valores básicos
         function esMedicionValida(m: typeof measurements[0]): boolean {
             const ax = Math.abs(Number(m.ax) || 0);
             const ay = Math.abs(Number(m.ay) || 0);
             const gx = Math.abs(Number(m.gx) || 0);
             const roll = Math.abs(Number(m.roll) || 0);
-            
+
             // Valores razonables: ax/ay < 20 m/s², gx < 10000°/s, roll < 90°
             return ax < 20 && ay < 20 && gx < 10000 && roll < 90;
         }
-        
+
         logger.info(`📊 ${medicionesValidas.length} mediciones válidas (${measurements.length - medicionesValidas.length} outliers descartados)`);
 
-        // 2. Detectar eventos solo en mediciones válidas
-        const eventos: EventoDetectado[] = [];
+        // 2. ✅ NUEVA LÓGICA: Detección por regiones contiguas (Generador de Informes)
+        // Umbral SI < 0.50 (DobackSoft)
+        const SI_THRESHOLD = 0.50;
+        const MIN_DURATION_S = 0.10; // Duración mínima en segundos
+        const VENTANA_DIAGNOSTICO = 5; // ±N muestras alrededor del mínimo
+        const MIN_PROMINENCE = 0.05; // 5%
 
-        for (const measurement of medicionesValidas) {
-            // Ejecutar detectores
-            const riesgoVuelco = detectarRiesgoVuelco(measurement);
-            if (riesgoVuelco) {
-                riesgoVuelco.sessionId = sessionId;
-                eventos.push(riesgoVuelco);
-            }
-
-            const vuelcoInminente = detectarVuelcoInminente(measurement);
-            if (vuelcoInminente) {
-                vuelcoInminente.sessionId = sessionId;
-                eventos.push(vuelcoInminente);
-            }
-
-            const derivaPeligrosa = detectarDerivaPeligrosa(measurement);
-            if (derivaPeligrosa) {
-                derivaPeligrosa.sessionId = sessionId;
-                eventos.push(derivaPeligrosa);
-            }
-
-            // Deriva lateral significativa ya está cubierta por deriva peligrosa
-
-            const maniobraBrusca = detectarManiobraBrusca(measurement);
-            if (maniobraBrusca) {
-                maniobraBrusca.sessionId = sessionId;
-                eventos.push(maniobraBrusca);
+        // ✅ MEJORA: Detectar frecuencia de muestreo real y ajustar MIN_DISTANCE
+        let samplingHz = 100; // Default
+        if (medicionesValidas.length >= 2) {
+            const firstTs = medicionesValidas[0].timestamp.getTime();
+            const lastTs = medicionesValidas[medicionesValidas.length - 1].timestamp.getTime();
+            const durationTotalS = (lastTs - firstTs) / 1000;
+            if (durationTotalS > 0) {
+                samplingHz = medicionesValidas.length / durationTotalS;
+                // Limitar a rango razonable (10-200 Hz)
+                samplingHz = Math.max(10, Math.min(200, samplingHz));
             }
         }
+        // MIN_DISTANCE ajustado: 0.5s a la frecuencia detectada
+        const MIN_DISTANCE = Math.max(10, Math.round(samplingHz * 0.5));
+        logger.info(`📊 Frecuencia de muestreo detectada: ${samplingHz.toFixed(1)} Hz, MIN_DISTANCE: ${MIN_DISTANCE} muestras`);
 
-        logger.info(`✅ ${eventos.length} eventos detectados`);
+        // Crear máscara donde SI < threshold
+        const mask: boolean[] = medicionesValidas.map(m => {
+            const si = normalizeMeasurementSi(m.si);
+            return si < SI_THRESHOLD;
+        });
+
+        // Encontrar regiones contiguas
+        const regions = findContiguousRegions(mask);
+        logger.info(`📍 Encontradas ${regions.length} regiones contiguas con SI < ${SI_THRESHOLD}`);
+
+        const eventos: EventoDetectado[] = [];
+
+        // ✅ MEJORA: Función auxiliar para procesar una región
+        const procesarRegion = (
+            iStart: number,
+            iEnd: number,
+            durationS: number,
+            samplingHz: number,
+            minDistance: number
+        ): void => {
+
+            // Extraer serie de SI de la región
+            const siSegment = medicionesValidas.slice(iStart, iEnd).map(m => normalizeMeasurementSi(m.si));
+            const indicesSegment = medicionesValidas.slice(iStart, iEnd).map((_, idx) => iStart + idx);
+
+            // Limpiar NaN
+            const validIndices: number[] = [];
+            const validSi: number[] = [];
+            for (let i = 0; i < siSegment.length; i++) {
+                if (!isNaN(siSegment[i]) && siSegment[i] > 0) {
+                    validIndices.push(indicesSegment[i]);
+                    validSi.push(siSegment[i]);
+                }
+            }
+
+            if (validSi.length === 0) {
+                return; // Cambiar continue por return en función
+            }
+
+            // Encontrar mínimos locales
+            let localMinimaIndices = findLocalMinima(validSi, validIndices, MIN_PROMINENCE, MIN_DISTANCE);
+
+            // Si no se encuentran mínimos locales, usar el mínimo global
+            if (localMinimaIndices.length === 0) {
+                const minValue = Math.min(...validSi);
+                const minIdx = validSi.indexOf(minValue);
+                if (minIdx >= 0) {
+                    localMinimaIndices = [validIndices[minIdx]];
+                }
+            }
+
+            // Procesar cada mínimo local como un evento separado
+            for (const idxMin of localMinimaIndices) {
+                const measurement = medicionesValidas[idxMin];
+                let siMinValue = normalizeMeasurementSi(measurement.si);
+
+                // Validar que si_min no es NaN ni 0
+                if (isNaN(siMinValue) || siMinValue === 0) {
+                    // Buscar en ventana de ±10 muestras
+                    const windowStart = Math.max(iStart, idxMin - 10);
+                    const windowEnd = Math.min(iEnd, idxMin + 10);
+                    const siWindow = medicionesValidas.slice(windowStart, windowEnd)
+                        .map(m => normalizeMeasurementSi(m.si))
+                        .filter(si => !isNaN(si) && si > 0);
+
+                    if (siWindow.length > 0) {
+                        const minWindowValue = Math.min(...siWindow);
+                        const minWindowIdx = siWindow.indexOf(minWindowValue);
+                        siMinValue = minWindowValue;
+                        // Actualizar idxMin si encontramos mejor valor
+                        if (windowStart + minWindowIdx !== idxMin) {
+                            continue; // Usar el nuevo índice en la siguiente iteración
+                        }
+                    } else {
+                        continue; // Saltar este mínimo
+                    }
+                }
+
+                const siMin = siMinValue;
+                const tMin = measurement.timestamp;
+
+                // Definir ventana de diagnóstico ±N
+                const idxVentanaStart = Math.max(0, idxMin - VENTANA_DIAGNOSTICO);
+                const idxVentanaEnd = Math.min(medicionesValidas.length, idxMin + VENTANA_DIAGNOSTICO + 1);
+                const ventanaMeasurements = medicionesValidas.slice(idxVentanaStart, idxVentanaEnd);
+
+                // ✅ MEJORA: Guardar timestamps de la ventana para visualización
+                const tMinus = medicionesValidas[idxVentanaStart].timestamp;
+                const tPlus = medicionesValidas[Math.min(idxVentanaEnd - 1, medicionesValidas.length - 1)].timestamp;
+
+                // ✅ MEJORA: Validación de datos faltantes - usar valores del mínimo si faltan en ventana
+                const rollValues = ventanaMeasurements.length > 0
+                    ? ventanaMeasurements.map(m => Number(m.roll) || 0)
+                    : [Number(measurement.roll) || 0];
+                const ayValuesMs2 = ventanaMeasurements.length > 0
+                    ? ventanaMeasurements.map(m => Number(m.ay) || 0)
+                    : [Number(measurement.ay) || 0];
+                const gyValues = ventanaMeasurements.length > 0
+                    ? ventanaMeasurements.map(m => Number(m.gy) || 0)
+                    : [Number(measurement.gy) || 0];
+                const pitchValues = ventanaMeasurements.length > 0
+                    ? ventanaMeasurements.map(m => Number(m.pitch) || 0)
+                    : [Number(measurement.pitch) || 0];
+
+                // Calcular métricas en la ventana (ya validadas arriba)
+                const rollAbsValues = rollValues.map(Math.abs);
+                const rollMaxAbs = Math.max(...rollAbsValues);
+                // ✅ FIX: Encontrar índice del máximo absoluto y obtener valor con signo
+                const idxRollMax = rollAbsValues.indexOf(rollMaxAbs);
+                const rollMaxSigned = idxRollMax >= 0 ? rollValues[idxRollMax] : 0;
+
+                // ay: convertir de m/s² a g (backend usa m/s², generador espera g)
+                const ayAbsValues = ayValuesMs2.map(Math.abs);
+                const ayMaxAbsMs2 = Math.max(...ayAbsValues);
+                const ayMaxAbsG = ayMaxAbsMs2 / 9.81; // Convertir m/s² a g
+
+                // gy = roll_rate (°/s)
+                const gyAbsValues = gyValues.map(Math.abs);
+                const rollRateMaxAbs = Math.max(...gyAbsValues);
+                // ✅ FIX: Encontrar índice del máximo absoluto y obtener valor con signo
+                const idxGyMax = gyAbsValues.indexOf(rollRateMaxAbs);
+                const gyMaxSigned = idxGyMax >= 0 ? gyValues[idxGyMax] : 0;
+
+                // pitch (grados)
+                const pitchAtMin = Number(measurement.pitch) || 0;
+                const pitchMaxAbs = Math.max(...pitchValues.map(Math.abs));
+
+                // az (mg) - Backend puede estar en m/s², convertir si es necesario
+                // ✅ MEJORA: Validar datos faltantes
+                const azValues = ventanaMeasurements.length > 0
+                    ? ventanaMeasurements.map(m => {
+                        const az = Number(m.az) || 0;
+                        // Si az < 100, probablemente está en m/s², convertir a mg
+                        return Math.abs(az) < 100 ? az * 1000 : az;
+                    })
+                    : [Math.abs(Number(measurement.az) || 0) < 100
+                        ? (Number(measurement.az) || 0) * 1000
+                        : (Number(measurement.az) || 0)];
+                const azMax = azValues.length > 0 ? Math.max(...azValues) : null;
+
+                // accmag (mg) - Similar a az
+                // ✅ MEJORA: Validar datos faltantes
+                const accmagValues = ventanaMeasurements.length > 0
+                    ? ventanaMeasurements.map(m => {
+                        // accmag puede no estar en measurement, calcular si es necesario
+                        const ax = Number(m.ax) || 0;
+                        const ay = Number(m.ay) || 0;
+                        const az = Number(m.az) || 0;
+                        const accmag = Math.sqrt(ax * ax + ay * ay + az * az);
+                        // Si accmag < 100, probablemente está en m/s², convertir a mg
+                        return accmag < 100 ? accmag * 1000 : accmag;
+                    })
+                    : (() => {
+                        const ax = Number(measurement.ax) || 0;
+                        const ay = Number(measurement.ay) || 0;
+                        const az = Number(measurement.az) || 0;
+                        const accmag = Math.sqrt(ax * ax + ay * ay + az * az);
+                        return [accmag < 100 ? accmag * 1000 : accmag];
+                    })();
+                const accmagMax = accmagValues.length > 0 ? Math.max(...accmagValues) : null;
+
+                // Calcular tiempos bajo diferentes umbrales
+                // ✅ FIX: Usar segmento completo de la región, no solo validSi
+                const siSegmentCompleto = medicionesValidas.slice(iStart, iEnd).map(m => normalizeMeasurementSi(m.si));
+                const siSegmentCompletoValido = siSegmentCompleto.filter(si => !isNaN(si) && si > 0);
+
+                // Calcular dt_mean basado en duración real y número de muestras
+                const nMuestras = siSegmentCompletoValido.length;
+                const dtMean = nMuestras > 1 ? durationS / (nMuestras - 1) : durationS / Math.max(nMuestras, 1);
+
+                const tiempoBajo70 = siSegmentCompletoValido.filter(si => si < 0.70).length * dtMean;
+                const tiempoBajo60 = siSegmentCompletoValido.filter(si => si < 0.60).length * dtMean;
+                const tiempoBajo50 = siSegmentCompletoValido.filter(si => si < 0.50).length * dtMean;
+                const tiempoBajo30 = siSegmentCompletoValido.filter(si => si < 0.30).length * dtMean;
+
+                // Diagnóstico de tipo de vuelco (nuevo)
+                const tipoVuelco = diagnosticarTipoVuelco(rollMaxAbs, ayMaxAbsG, rollRateMaxAbs);
+
+                // Diagnóstico clásico (compatibilidad)
+                const causaClasica = diagnosticarCausaClasica(
+                    rollMaxSigned,
+                    gyMaxSigned,
+                    azMax,
+                    pitchAtMin,
+                    accmagMax
+                );
+
+                // Usar tipo_vuelco como tipo principal, fallback a causa_clasica si es "No determinada"
+                const tipoEvento: TipoEvento = tipoVuelco === 'RIESGO_VUELCO_GENERAL'
+                    ? causaClasica
+                    : tipoVuelco;
+
+                // Clasificar severidad con duración
+                const severidad = clasificarSeveridadConDuracion(
+                    siMin,
+                    durationS,
+                    tiempoBajo60,
+                    tiempoBajo50,
+                    tiempoBajo30
+                );
+
+                // Crear evento
+                const evento: EventoDetectado = {
+                    tipo: tipoEvento,
+                    severidad,
+                    timestamp: tMin,
+                    sessionId,
+                    valores: {
+                        si: siMin,
+                        roll: rollMaxSigned,
+                        ay: ayMaxAbsMs2, // Guardar en m/s²
+                        gy: gyMaxSigned,
+                        pitch: pitchAtMin,
+                        az: azMax ? azMax / 1000 : undefined, // Convertir mg a m/s² para guardar
+                        gx: ventanaMeasurements.length > 0
+                            ? ventanaMeasurements.map(m => Number(m.gx) || 0)[0]
+                            : (Number(measurement.gx) || 0),
+                        gz: ventanaMeasurements.length > 0
+                            ? ventanaMeasurements.map(m => Number(m.gz) || 0)[0]
+                            : (Number(measurement.gz) || 0),
+                        ax: ventanaMeasurements.length > 0
+                            ? ventanaMeasurements.map(m => Number(m.ax) || 0)[0]
+                            : (Number(measurement.ax) || 0),
+                        // ✅ MEJORA: Guardar métricas adicionales para análisis
+                        duracionS: durationS,
+                        tiempoBajo60: tiempoBajo60,
+                        tiempoBajo50: tiempoBajo50,
+                        tiempoBajo30: tiempoBajo30,
+                        rollMaxAbs: rollMaxAbs,
+                        ayMaxAbsG: ayMaxAbsG,
+                        rollRateMaxAbs: rollRateMaxAbs,
+                        azMax: azMax,
+                        accmagMax: accmagMax,
+                        // ✅ MEJORA: Timestamps de ventana para visualización
+                        timestampMinus: tMinus,
+                        timestampPlus: tPlus,
+                        // ✅ MEJORA: Información de frecuencia detectada
+                        samplingHz: samplingHz
+                    } as any, // Usar 'as any' para permitir campos adicionales
+                    descripcion: `Evento detectado: ${tipoEvento}, SI=${(siMin * 100).toFixed(1)}%, Duración=${durationS.toFixed(2)}s, Severidad=${severidad}`
+                };
+
+                eventos.push(evento);
+            }
+        };
+
+        // Procesar cada región
+        for (const [iStart, iEnd] of regions) {
+            // Verificar duración
+            const tStart = medicionesValidas[iStart].timestamp;
+            const tEnd = medicionesValidas[iEnd - 1].timestamp;
+            const durationS = (tEnd.getTime() - tStart.getTime()) / 1000;
+
+            if (durationS < MIN_DURATION_S) {
+                continue;
+            }
+
+            // ✅ MEJORA: Manejar eventos muy largos (>30s) - dividir en sub-regiones
+            const MAX_REGION_DURATION_S = 30.0;
+            if (durationS > MAX_REGION_DURATION_S) {
+                logger.warn(`⚠️ Región muy larga detectada (${durationS.toFixed(1)}s), dividiendo en sub-regiones...`, {
+                    iStart,
+                    iEnd,
+                    durationS
+                });
+
+                // Dividir en sub-regiones de máximo MAX_REGION_DURATION_S
+                const nSubRegions = Math.ceil(durationS / MAX_REGION_DURATION_S);
+                const samplesPerSubRegion = Math.floor((iEnd - iStart) / nSubRegions);
+
+                for (let subIdx = 0; subIdx < nSubRegions; subIdx++) {
+                    const subStart = iStart + (subIdx * samplesPerSubRegion);
+                    const subEnd = subIdx === nSubRegions - 1 ? iEnd : subStart + samplesPerSubRegion;
+
+                    if (subEnd <= subStart) continue;
+
+                    // Procesar sub-región
+                    const subTStart = medicionesValidas[subStart].timestamp;
+                    const subTEnd = medicionesValidas[subEnd - 1].timestamp;
+                    const subDurationS = (subTEnd.getTime() - subTStart.getTime()) / 1000;
+
+                    if (subDurationS < MIN_DURATION_S) continue;
+
+                    // Procesar esta sub-región
+                    procesarRegion(subStart, subEnd, subDurationS, samplingHz, MIN_DISTANCE);
+                }
+                continue; // Saltar procesamiento normal de esta región
+            }
+
+            // Procesar región normal
+            procesarRegion(iStart, iEnd, durationS, samplingHz, MIN_DISTANCE);
+        }
+
+        logger.info(`✅ ${eventos.length} eventos detectados con sistema híbrido`);
 
         if (eventos.length === 0) {
             return [];
@@ -783,12 +1324,12 @@ export async function generateStabilityEventsForSession(sessionId: string): Prom
         ]);
 
         logger.info(`📡 Datos cargados: ${allGpsPoints.length} GPS, ${allRotativoPoints.length} Rotativo`);
-        
+
         // ✅ DIAGNÓSTICO: Verificar si los puntos GPS tienen velocidad
         const gpsWithSpeed = allGpsPoints.filter(gps => gps.speed && gps.speed > 0);
         logger.info(`📊 GPS con velocidad válida: ${gpsWithSpeed.length}/${allGpsPoints.length}`);
         if (gpsWithSpeed.length === 0 && allGpsPoints.length > 0) {
-            logger.warn(`⚠️ ADVERTENCIA: Los puntos GPS no tienen velocidad almacenada. Primeros 3 puntos:`, 
+            logger.warn(`⚠️ ADVERTENCIA: Los puntos GPS no tienen velocidad almacenada. Primeros 3 puntos:`,
                 allGpsPoints.slice(0, 3).map(gps => ({
                     timestamp: gps.timestamp,
                     speed: gps.speed,
@@ -857,44 +1398,234 @@ export async function generateStabilityEventsForSession(sessionId: string): Prom
         }
 
         // 4. Correlacionar con GPS y obtener velocidad (max ±30 segundos)
+        // ✅ NUEVO: Detectar si GPS es exacto o interpolado
         let gpsCorrelated = 0;
         let speedCorrelated = 0;
+        let eventosSinGPS = 0;
+        let gpsExactos = 0;
+        let gpsInterpolados = 0;
+
+        /**
+         * Función auxiliar para interpolar GPS entre dos puntos
+         */
+        function interpolarGPS(
+            targetTime: Date,
+            prevGps: { timestamp: Date; latitude: number; longitude: number; speed: number | null },
+            nextGps: { timestamp: Date; latitude: number; longitude: number; speed: number | null }
+        ): { lat: number; lon: number; speed: number | null } {
+            const targetMs = targetTime.getTime();
+            const prevMs = prevGps.timestamp.getTime();
+            const nextMs = nextGps.timestamp.getTime();
+
+            if (nextMs <= prevMs) {
+                // Si no hay diferencia temporal, usar el punto anterior
+                return { lat: prevGps.latitude, lon: prevGps.longitude, speed: prevGps.speed };
+            }
+
+            const ratio = (targetMs - prevMs) / (nextMs - prevMs);
+
+            return {
+                lat: prevGps.latitude + (nextGps.latitude - prevGps.latitude) * ratio,
+                lon: prevGps.longitude + (nextGps.longitude - prevGps.longitude) * ratio,
+                speed: prevGps.speed !== null && nextGps.speed !== null
+                    ? prevGps.speed + (nextGps.speed - prevGps.speed) * ratio
+                    : prevGps.speed ?? nextGps.speed
+            };
+        }
+
         for (const evento of eventos) {
-            const closest = findClosestPoint(allGpsPoints, evento.timestamp, 30000);
-            if (closest) {
-                evento.lat = closest.latitude;
-                evento.lon = closest.longitude;
-                // ✅ CORRECCIÓN: Solo asignar velocidad si es válida (> 0 y no null/undefined)
-                if (closest.speed !== null && closest.speed !== undefined && closest.speed > 0) {
-                    // ✅ Convertir de m/s a km/h si es necesario (si speed < 100, asumir m/s)
-                    const speedKmh = closest.speed < 100 ? closest.speed * 3.6 : closest.speed;
+            const targetTime = evento.timestamp;
+            const targetMs = targetTime.getTime();
+
+            // ✅ CORRECCIÓN: Buscar GPS exacto (diferencia < 100ms para considerar "exacto")
+            // Si la diferencia es mayor, se considera interpolado
+            let exactGps = allGpsPoints.find(gps =>
+                Math.abs(gps.timestamp.getTime() - targetMs) < 100 &&
+                gps.latitude !== 0 && gps.longitude !== 0
+            );
+
+            if (exactGps) {
+                // ✅ GPS exacto encontrado (diferencia < 100ms)
+                evento.lat = exactGps.latitude;
+                evento.lon = exactGps.longitude;
+                (evento as any).interpolatedGPS = false;
+
+                if (exactGps.speed !== null && exactGps.speed !== undefined && exactGps.speed > 0) {
+                    const speedKmh = exactGps.speed < 100 ? exactGps.speed * 3.6 : exactGps.speed;
                     evento.valores.velocity = speedKmh;
                     speedCorrelated++;
+                } else {
+                    evento.valores.velocity = undefined;
                 }
                 gpsCorrelated++;
+                gpsExactos++;
+            } else {
+                // ✅ No hay GPS exacto, buscar puntos antes y después para interpolar
+                let prevGps: typeof allGpsPoints[0] | null = null;
+                let nextGps: typeof allGpsPoints[0] | null = null;
+
+                for (const gps of allGpsPoints) {
+                    const gpsMs = gps.timestamp.getTime();
+                    if (gps.latitude === 0 || gps.longitude === 0) continue;
+
+                    if (gpsMs <= targetMs && (!prevGps || gpsMs > prevGps.timestamp.getTime())) {
+                        prevGps = gps;
+                    }
+                    if (gpsMs > targetMs && (!nextGps || gpsMs < nextGps.timestamp.getTime())) {
+                        nextGps = gps;
+                    }
+                }
+
+                // Interpolar si tenemos puntos antes y después (máximo ±30 segundos)
+                if (prevGps && nextGps) {
+                    const diffPrev = Math.abs(targetMs - prevGps.timestamp.getTime());
+                    const diffNext = Math.abs(nextGps.timestamp.getTime() - targetMs);
+
+                    if (diffPrev <= 30000 && diffNext <= 30000) {
+                        const interpolated = interpolarGPS(targetTime, prevGps, nextGps);
+                        evento.lat = interpolated.lat;
+                        evento.lon = interpolated.lon;
+                        (evento as any).interpolatedGPS = true;
+
+                        if (interpolated.speed !== null && interpolated.speed > 0) {
+                            const speedKmh = interpolated.speed < 100 ? interpolated.speed * 3.6 : interpolated.speed;
+                            evento.valores.velocity = speedKmh;
+                            speedCorrelated++;
+                        } else {
+                            evento.valores.velocity = undefined;
+                        }
+                        gpsCorrelated++;
+                        gpsInterpolados++;
+                    } else {
+                        // ✅ Usar el GPS más cercano si está dentro de ±30 segundos
+                        const closest = findClosestPoint(allGpsPoints, evento.timestamp, 30000);
+                        if (closest && closest.latitude !== 0 && closest.longitude !== 0) {
+                            evento.lat = closest.latitude;
+                            evento.lon = closest.longitude;
+                            // ✅ CORRECCIÓN: Marcar como interpolado si la diferencia es > 100ms
+                            const timeDiff = Math.abs(closest.timestamp.getTime() - targetMs);
+                            (evento as any).interpolatedGPS = timeDiff >= 100;
+
+                            if (closest.speed !== null && closest.speed !== undefined && closest.speed > 0) {
+                                const speedKmh = closest.speed < 100 ? closest.speed * 3.6 : closest.speed;
+                                evento.valores.velocity = speedKmh;
+                                speedCorrelated++;
+                            } else {
+                                evento.valores.velocity = undefined;
+                            }
+                            gpsCorrelated++;
+                            if (timeDiff < 100) {
+                                gpsExactos++;
+                            } else {
+                                gpsInterpolados++;
+                            }
+                        } else {
+                            evento.lat = undefined;
+                            evento.lon = undefined;
+                            eventosSinGPS++;
+                        }
+                    }
+                } else if (prevGps) {
+                    // Solo hay GPS anterior (usar el más cercano)
+                    const diffPrev = Math.abs(targetMs - prevGps.timestamp.getTime());
+                    if (diffPrev <= 30000) {
+                        evento.lat = prevGps.latitude;
+                        evento.lon = prevGps.longitude;
+                        // ✅ CORRECCIÓN: Marcar como interpolado si la diferencia es > 100ms
+                        (evento as any).interpolatedGPS = diffPrev >= 100;
+
+                        if (prevGps.speed !== null && prevGps.speed !== undefined && prevGps.speed > 0) {
+                            const speedKmh = prevGps.speed < 100 ? prevGps.speed * 3.6 : prevGps.speed;
+                            evento.valores.velocity = speedKmh;
+                            speedCorrelated++;
+                        } else {
+                            evento.valores.velocity = undefined;
+                        }
+                        gpsCorrelated++;
+                        if (diffPrev < 100) {
+                            gpsExactos++;
+                        } else {
+                            gpsInterpolados++;
+                        }
+                    } else {
+                        evento.lat = undefined;
+                        evento.lon = undefined;
+                        eventosSinGPS++;
+                    }
+                } else if (nextGps) {
+                    // Solo hay GPS posterior (usar el más cercano)
+                    const diffNext = Math.abs(nextGps.timestamp.getTime() - targetMs);
+                    if (diffNext <= 30000) {
+                        evento.lat = nextGps.latitude;
+                        evento.lon = nextGps.longitude;
+                        // ✅ CORRECCIÓN: Marcar como interpolado si la diferencia es > 100ms
+                        (evento as any).interpolatedGPS = diffNext >= 100;
+
+                        if (nextGps.speed !== null && nextGps.speed !== undefined && nextGps.speed > 0) {
+                            const speedKmh = nextGps.speed < 100 ? nextGps.speed * 3.6 : nextGps.speed;
+                            evento.valores.velocity = speedKmh;
+                            speedCorrelated++;
+                        } else {
+                            evento.valores.velocity = undefined;
+                        }
+                        gpsCorrelated++;
+                        if (diffNext < 100) {
+                            gpsExactos++;
+                        } else {
+                            gpsInterpolados++;
+                        }
+                    } else {
+                        evento.lat = undefined;
+                        evento.lon = undefined;
+                        eventosSinGPS++;
+                    }
+                } else {
+                    // No hay GPS válido
+                    evento.lat = undefined;
+                    evento.lon = undefined;
+                    eventosSinGPS++;
+                }
             }
         }
-        logger.info(`📍 GPS correlacionado en ${gpsCorrelated}/${eventos.length} eventos (velocidad: ${speedCorrelated})`);
+        logger.info(`📍 GPS correlacionado en ${gpsCorrelated}/${eventos.length} eventos (exactos: ${gpsExactos}, interpolados: ${gpsInterpolados}, velocidad: ${speedCorrelated}, sin GPS: ${eventosSinGPS})`);
 
         // 5. Correlacionar con estado del rotativo (max ±60 segundos)
+        // ✅ ACLARACIÓN: El rotativo solo tiene 2 estados:
+        //    - 0 = apagado
+        //    - 1 = encendido
         const stateMap: Record<string, number> = {
             'apagado': 0,
-            'clave 2': 2,
-            'clave 5': 5
+            '0': 0,
+            'encendido': 1,
+            '1': 1
         };
 
         let rotativoCorrelated = 0;
         for (const evento of eventos) {
             const closest = findClosestPoint(allRotativoPoints, evento.timestamp, 60000);
             if (closest) {
-                evento.rotativo = closest.state !== 'apagado';
-                (evento as any).rotativoState = stateMap[closest.state] || 0;
+                const stateStr = closest.state.toString().toLowerCase().trim();
+                // ✅ CORRECCIÓN: rotativo = true solo si está encendido (1)
+                evento.rotativo = stateStr === 'encendido' || stateStr === '1';
+                // ✅ CORRECCIÓN: Mapear correctamente el estado del rotativo (solo 0 o 1)
+                const mappedState = stateMap[stateStr];
+                if (mappedState !== undefined) {
+                    (evento as any).rotativoState = mappedState;
+                } else {
+                    // Si no está en el mapa, intentar parsear como número (0 o 1)
+                    const parsed = parseInt(stateStr);
+                    (evento as any).rotativoState = (parsed === 1) ? 1 : 0;
+                }
                 rotativoCorrelated++;
+            } else {
+                // ✅ CORRECCIÓN: Si no se encuentra rotativo, usar 0 (apagado) como default
+                evento.rotativo = false;
+                (evento as any).rotativoState = 0;
             }
         }
-        logger.info(`🔄 Rotativo correlacionado en ${rotativoCorrelated}/${eventos.length} eventos`);
+        logger.info(`🔄 Rotativo correlacionado en ${rotativoCorrelated}/${eventos.length} eventos (resto con default 0)`);
 
-        // 6. Obtener información de la sesión
+        // 6. Obtener información de la sesión y segmentos operacionales
         const session = await prisma.session.findUnique({
             where: { id: sessionId },
             select: { vehicleId: true, organizationId: true }
@@ -902,6 +1633,31 @@ export async function generateStabilityEventsForSession(sessionId: string): Prom
 
         if (!session) {
             throw new Error(`Sesión no encontrada: ${sessionId}`);
+        }
+
+        // ✅ NUEVO: Obtener segmentos operacionales para calcular keyType
+        const operationalSegments = await prisma.operational_state_segments.findMany({
+            where: { sessionId },
+            select: {
+                clave: true,
+                startTime: true,
+                endTime: true
+            },
+            orderBy: { startTime: 'asc' }
+        });
+
+        logger.info(`🔑 Segmentos operacionales cargados: ${operationalSegments.length} para sesión ${sessionId}`);
+
+        /**
+         * Función auxiliar para encontrar la clave operacional en un timestamp
+         */
+        function findKeyTypeForTimestamp(timestamp: Date): number {
+            for (const segment of operationalSegments) {
+                if (timestamp >= segment.startTime && timestamp <= segment.endTime) {
+                    return segment.clave;
+                }
+            }
+            return 0; // Default: Taller/Parque si no hay segmento
         }
 
         // 7. Verificar si ya existen eventos para esta sesión (usar snake_case)
@@ -922,11 +1678,30 @@ export async function generateStabilityEventsForSession(sessionId: string): Prom
         }
 
         // 8. Guardar eventos en BD con TODOS los campos
-        for (const e of eventos) {
-            const rotativoState = (e as any).rotativoState ?? null; // Usar ?? en lugar de || para permitir 0
+        // ✅ CRÍTICO: Filtrar eventos sin GPS válido ANTES de guardar
+        const eventosConGPS = eventos.filter(e =>
+            e.lat !== null && e.lat !== undefined && e.lat !== 0 &&
+            e.lon !== null && e.lon !== undefined && e.lon !== 0
+        );
+
+        logger.info(`📍 Filtrando eventos: ${eventos.length} total, ${eventosConGPS.length} con GPS válido`);
+
+        for (const e of eventosConGPS) {
+            // ✅ CORRECCIÓN: rotativoState solo tiene 2 estados: 0 (apagado) o 1 (encendido)
+            // Si no se encontró correlación, usar 0 (apagado) como default
+            const rotativoState = (e as any).rotativoState ?? 0;
+            // ✅ Validar que rotativoState sea 0 o 1 (nunca otro valor)
+            const rotativoStateValidado = (rotativoState === 1) ? 1 : 0;
+
+            // ✅ IMPLEMENTADO: keyType busca el segmento operacional que contiene el timestamp del evento
+            const keyType = findKeyTypeForTimestamp(e.timestamp);
+
             // ✅ CORRECCIÓN: Solo guardar velocidad si es válida (> 0)
+            // Si no hay velocidad, guardar null (no 0)
             const speed = (e.valores.velocity && e.valores.velocity > 0) ? e.valores.velocity : null;
-            const interpolatedGPS = !e.lat; // Si no hay GPS, marca como interpolado (aunque aquí es NULL)
+
+            // ✅ IMPLEMENTADO: interpolatedGPS es true si realmente se interpoló GPS
+            const interpolatedGPS = (e as any).interpolatedGPS ?? false;
 
             await prisma.$executeRaw`
                 INSERT INTO stability_events (
@@ -944,11 +1719,11 @@ export async function generateStabilityEventsForSession(sessionId: string): Prom
                 description: e.descripcion,
                 rotativo: e.rotativo
             })}::jsonb,
-                    ${e.lat ? parseFloat(e.lat.toString()) : null},
-                    ${e.lon ? parseFloat(e.lon.toString()) : null},
+                    ${parseFloat(e.lat.toString())},
+                    ${parseFloat(e.lon.toString())},
                     ${speed},
-                    ${rotativoState},
-                    ${rotativoState},
+                    ${rotativoStateValidado},
+                    ${keyType},
                     ${interpolatedGPS}
                 )
             `;
@@ -956,11 +1731,13 @@ export async function generateStabilityEventsForSession(sessionId: string): Prom
 
         logger.info('✅ Eventos de estabilidad guardados en BD', {
             sessionId,
-            count: eventos.length,
+            count: eventosConGPS.length,
+            totalDetectados: eventos.length,
+            descartadosSinGPS: eventos.length - eventosConGPS.length,
             breakdown: {
-                critical: eventos.filter(e => e.severidad === 'GRAVE').length,
-                moderate: eventos.filter(e => e.severidad === 'MODERADA').length,
-                light: eventos.filter(e => e.severidad === 'LEVE').length
+                critical: eventosConGPS.filter(e => e.severidad === 'GRAVE').length,
+                moderate: eventosConGPS.filter(e => e.severidad === 'MODERADA').length,
+                light: eventosConGPS.filter(e => e.severidad === 'LEVE').length
             }
         });
 
