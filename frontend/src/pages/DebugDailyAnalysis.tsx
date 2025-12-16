@@ -27,7 +27,8 @@ import {
     Home as HomeIcon,
     Build as BuildIcon,
     Timer as TimerIcon,
-    Route as RouteIcon
+    Route as RouteIcon,
+    Map as MapIcon
 } from '@mui/icons-material';
 import {
     Alert,
@@ -50,6 +51,8 @@ import {
     LinearProgress,
     Paper,
     Switch,
+    Tab,
+    Tabs,
     Table,
     TableBody,
     TableCell,
@@ -72,6 +75,8 @@ import { StabilityEventsTable } from '../components/debug/StabilityEventsTable';
 import { VelocityViolationsTable } from '../components/debug/VelocityViolationsTable';
 import { NarrativeViewer } from '../components/debug/NarrativeViewer';
 import { ExportButtons } from '../components/debug/ExportButtons';
+import { OperationalDetailModal } from '../components/debug/OperationalDetailModal';
+import { OperationalTimelinePlayer } from '../components/debug/OperationalTimelinePlayer';
 
 // Lazy load componente pesado del mapa
 const LazyRouteMap = lazy(() => import('../components/debug/RouteMap').then(module => ({ default: module.RouteMap })));
@@ -277,6 +282,20 @@ interface DebugMetrics {
             tipo: string;
             timestamp: string;
         }>;
+        geocercas?: Array<{
+            id: string;
+            name: string;
+            polygon?: Array<[number, number]>;
+            type?: string;
+        }>;
+        eventosGeocerca?: Array<{
+            geofenceId: string;
+            geofenceName?: string;
+            type: 'ENTER' | 'EXIT';
+            lat: number;
+            lon: number;
+            timestamp: string;
+        }>;
         bounds: {
             north: number;
             south: number;
@@ -333,30 +352,32 @@ interface DebugMetrics {
     
     warnings: string[];
     errors: string[];
+    
+    // ✅ NUEVO: Timeline operativa unificada
+    timeline?: Array<{
+        idx: number;
+        tMs: number;
+        timestamp: string;
+        lat: number;
+        lon: number;
+        speedKmh: number | null;
+        rotativo: 'ON' | 'OFF' | 'UNKNOWN';
+        opKey: 0 | 1 | 2 | 3 | 5;
+        inGeofence: boolean;
+        geofenceId?: string;
+        geofenceName?: string;
+        geofenceTag?: string | null;
+    }>;
+    
+    // ✅ NUEVO: Debug trace
+    debugTrace?: {
+        lonLatOrderDetected?: string;
+        geofenceMatchStats?: Record<string, { inside: number; total: number; percentInside: number }>;
+        samplePointsInsidePark?: Array<{ lat: number; lon: number; timestamp?: string; geofenceId?: string; inside: boolean }>;
+        matchingConfig?: { deltaEstabilidadMs: number; deltaRotativoMs: number; deltaVelocidadMs: number };
+    };
 }
 
-// ✅ NUEVO: Interfaces para eventos seleccionados
-interface EventoEstabilidadSeleccionado {
-    tipo: string;
-    severidad: string;
-    timestamp: string;
-    descripcion: string;
-    si: number;
-    lat?: number;
-    lon?: number;
-    valores?: Record<string, unknown>;
-}
-
-interface EventoVelocidadSeleccionado {
-    timestamp: string;
-    velocidad: number;
-    limite: number;
-    exceso: number;
-    tipoVia: string;
-    tipo: string;
-    lat?: number;
-    lon?: number;
-}
 
 const DebugDailyAnalysis: React.FC = () => {
     const { user } = useAuth();
@@ -369,9 +390,11 @@ const DebugDailyAnalysis: React.FC = () => {
     // ✅ NUEVO: Opción de geocodificación (convertir coordenadas a direcciones)
     const [geocodificar, setGeocodificar] = useState(false);
     
-    // ✅ NUEVO: Estados para modales de detalle
-    const [eventoEstabilidadSeleccionado, setEventoEstabilidadSeleccionado] = useState<EventoEstabilidadSeleccionado | null>(null);
-    const [eventoVelocidadSeleccionado, setEventoVelocidadSeleccionado] = useState<EventoVelocidadSeleccionado | null>(null);
+    // ✅ NUEVO: Estado para modal operativo sincronizado
+    const [operationalModalAnchor, setOperationalModalAnchor] = useState<{ idx?: number; tMs?: number } | null>(null);
+    
+    // ✅ NUEVO: Estado para Tabs (Análisis / Reproducción Temporal)
+    const [activeTab, setActiveTab] = useState(0);
 
     // Verificar permisos
     const isAdmin = user?.role === 'ADMIN';
@@ -558,7 +581,17 @@ const DebugDailyAnalysis: React.FC = () => {
             {/* Resultados */}
             {results && (
                 <>
-                    {/* Resumen Principal */}
+                    {/* ✅ NUEVO: Tabs para separar Análisis y Reproducción Temporal */}
+                    <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
+                        <Tabs value={activeTab} onChange={(_, newValue) => setActiveTab(newValue)}>
+                            <Tab label="Análisis" icon={<AssessmentIcon />} iconPosition="start" />
+                            <Tab label="Reproducción Temporal" icon={<PlayIcon />} iconPosition="start" />
+                        </Tabs>
+                    </Box>
+
+                    {activeTab === 0 && (
+                        <>
+                            {/* Resumen Principal */}
                     <Card sx={{ mb: 4 }}>
                         <CardContent>
                             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
@@ -781,6 +814,23 @@ const DebugDailyAnalysis: React.FC = () => {
                                             <Typography variant="body2" color="error.main">
                                                 Líneas inválidas: <strong>{results.gps.invalid_lines}</strong>
                                             </Typography>
+                                            {results.gps.invalid_lines > 0 && results.gps.warnings && results.gps.warnings.length > 0 && (
+                                                <Box sx={{ mt: 1, p: 1, bgcolor: 'warning.50', borderRadius: 1 }}>
+                                                    <Typography variant="caption" fontWeight="bold" color="warning.main">
+                                                        Desglose de líneas inválidas:
+                                                    </Typography>
+                                                    {results.gps.warnings.slice(0, 5).map((warning, idx) => (
+                                                        <Typography key={idx} variant="caption" display="block" sx={{ mt: 0.5 }}>
+                                                            • {warning}
+                                                        </Typography>
+                                                    ))}
+                                                    {results.gps.warnings.length > 5 && (
+                                                        <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5 }}>
+                                                            ... y {results.gps.warnings.length - 5} más
+                                                        </Typography>
+                                                    )}
+                                                </Box>
+                                            )}
                                             <Typography variant="body2">
                                                 Sesiones: <strong>{results.gps.sessions_detected}</strong>
                                             </Typography>
@@ -1138,35 +1188,46 @@ const DebugDailyAnalysis: React.FC = () => {
                                                             ? 'Dentro de taller + Parado'
                                                             : 'Estado desconocido';
                                                         
-                                                        return (
-                                                            <TableRow key={idx}>
-                                                                <TableCell>
-                                                                    <Chip 
-                                                                        label={`${seg.clave} - ${seg.nombre}`} 
-                                                                        size="small"
-                                                                        sx={{ 
-                                                                            bgcolor: seg.clave === 2 ? 'error.light' : 
-                                                                                    seg.clave === 3 ? 'warning.light' : 
-                                                                                    seg.clave === 1 ? 'success.light' : 'grey.300'
-                                                                        }}
-                                                                    />
-                                                                </TableCell>
-                                                                <TableCell>
-                                                                    {new Date(seg.startTime).toLocaleTimeString('es-ES')}
-                                                                </TableCell>
-                                                                <TableCell>
-                                                                    {new Date(seg.endTime).toLocaleTimeString('es-ES')}
-                                                                </TableCell>
-                                                                <TableCell align="right">
-                                                                    {formatDuration(seg.duracionSegundos)}
-                                                                </TableCell>
-                                                                <TableCell>
-                                                                    <Typography variant="caption" color="text.secondary">
-                                                                        {explicacion}
-                                                                    </Typography>
-                                                                </TableCell>
-                                                            </TableRow>
-                                                        );
+                                                    return (
+                                                        <TableRow
+                                                            key={idx}
+                                                            hover
+                                                            sx={{ cursor: results.timeline ? 'pointer' : 'default' }}
+                                                            onClick={() => {
+                                                                // ✅ Abrir modal operativo centrado en el inicio del segmento
+                                                                const segAny = seg as any;
+                                                                if (segAny.anchorIdx !== undefined && results.timeline) {
+                                                                    setOperationalModalAnchor({ idx: segAny.anchorIdx });
+                                                                }
+                                                            }}
+                                                        >
+                                                            <TableCell>
+                                                                <Chip 
+                                                                    label={`${seg.clave} - ${seg.nombre}`} 
+                                                                    size="small"
+                                                                    sx={{ 
+                                                                        bgcolor: seg.clave === 2 ? 'error.light' : 
+                                                                                seg.clave === 3 ? 'warning.light' : 
+                                                                                seg.clave === 1 ? 'success.light' : 'grey.300'
+                                                                    }}
+                                                                />
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                {new Date(seg.startTime).toLocaleTimeString('es-ES')}
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                {new Date(seg.endTime).toLocaleTimeString('es-ES')}
+                                                            </TableCell>
+                                                            <TableCell align="right">
+                                                                {formatDuration(seg.duracionSegundos)}
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                <Typography variant="caption" color="text.secondary">
+                                                                    {explicacion}
+                                                                </Typography>
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    );
                                                     })}
                                                 </TableBody>
                                             </Table>
@@ -1193,16 +1254,17 @@ const DebugDailyAnalysis: React.FC = () => {
                             porTipo={results.incidenciasEstabilidad.porTipo}
                             porSeveridadAgrupada={results.incidenciasEstabilidad.porSeveridadAgrupada}
                             timestampsUnicos={results.incidenciasEstabilidad.timestampsUnicos}
-                            onEventClick={(evento) => setEventoEstabilidadSeleccionado({
-                                tipo: evento.tipo,
-                                severidad: evento.severidad,
-                                timestamp: evento.timestamp,
-                                descripcion: evento.descripcion,
-                                si: (evento.valores as any)?.si || 0,
-                                lat: evento.lat,
-                                lon: evento.lon,
-                                valores: evento.valores
-                            })}
+                            onEventClick={(evento) => {
+                                // ✅ Usar modal operativo sincronizado con timeline
+                                const eventWithAnchor = evento as any;
+                                if (eventWithAnchor.anchorIdx !== undefined && results?.timeline) {
+                                    setOperationalModalAnchor({ idx: eventWithAnchor.anchorIdx });
+                                } else if (results?.timeline) {
+                                    // Buscar por timestamp si no hay anchorIdx
+                                    const eventTime = new Date(evento.timestamp).getTime();
+                                    setOperationalModalAnchor({ tMs: eventTime });
+                                }
+                            }}
                         />
                     )}
 
@@ -1210,17 +1272,170 @@ const DebugDailyAnalysis: React.FC = () => {
                     {results.velocidad && (
                         <VelocityViolationsTable
                             velocidad={results.velocidad}
-                            onViolationClick={(v) => setEventoVelocidadSeleccionado({
-                                timestamp: v.timestamp,
-                                velocidad: v.velocidad || 0,
-                                limite: v.limite || 0,
-                                exceso: v.exceso || 0,
-                                tipoVia: v.tipoVia,
-                                tipo: v.tipo,
-                                lat: v.lat,
-                                lon: v.lon
-                            })}
+                            onViolationClick={(v) => {
+                                // ✅ Usar modal operativo sincronizado con timeline
+                                const violationWithAnchor = v as any;
+                                if (violationWithAnchor.anchorIdx !== undefined && results?.timeline) {
+                                    setOperationalModalAnchor({ idx: violationWithAnchor.anchorIdx });
+                                } else if (results?.timeline) {
+                                    // Buscar por timestamp si no hay anchorIdx
+                                    const violationTime = new Date(v.timestamp).getTime();
+                                    setOperationalModalAnchor({ tMs: violationTime });
+                                }
+                            }}
                         />
+                    )}
+
+                    {/* ✅ NUEVO: Timeline operativa unificada (vista técnica) */}
+                    {results.timeline && results.timeline.length > 0 && (
+                        <Card sx={{ mb: 4 }}>
+                            <CardContent>
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+                                    <TimerIcon color="primary" />
+                                    <Typography variant="h6">
+                                        ⏱️ Timeline Operativa Unificada
+                                    </Typography>
+                                    <Tooltip
+                                        title="Cada fila representa un instante operativo (GPS + rotativo + clave + geocerca). Haz clic para abrir el detalle sincronizado."
+                                        arrow
+                                    >
+                                        <IconButton size="small">
+                                            <InfoIcon fontSize="small" />
+                                        </IconButton>
+                                    </Tooltip>
+                                </Box>
+
+                                <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 260 }}>
+                                    <Table size="small" stickyHeader>
+                                        <TableHead>
+                                            <TableRow sx={{ bgcolor: 'grey.100' }}>
+                                                <TableCell>Hora</TableCell>
+                                                <TableCell>Clave</TableCell>
+                                                <TableCell>Geocerca</TableCell>
+                                                <TableCell>Velocidad</TableCell>
+                                                <TableCell>Rotativo</TableCell>
+                                            </TableRow>
+                                        </TableHead>
+                                        <TableBody>
+                                            {results.timeline.map((inst) => {
+                                                const clave = inst.opKey;
+                                                const nombreClave =
+                                                    clave === 0 ? 'TALLER' :
+                                                    clave === 1 ? 'PARQUE' :
+                                                    clave === 2 ? 'EMERGENCIA' :
+                                                    clave === 3 ? 'INCENDIO' :
+                                                    'REGRESO';
+                                                return (
+                                                    <TableRow
+                                                        key={inst.idx}
+                                                        hover
+                                                        sx={{ cursor: 'pointer' }}
+                                                        onClick={() => setOperationalModalAnchor({ idx: inst.idx })}
+                                                    >
+                                                        <TableCell>
+                                                            {new Date(inst.timestamp).toLocaleTimeString('es-ES')}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            <Chip
+                                                                label={nombreClave}
+                                                                size="small"
+                                                                color={
+                                                                    clave === 2 ? 'error' :
+                                                                    clave === 3 ? 'warning' :
+                                                                    clave === 1 ? 'success' : 'default'
+                                                                }
+                                                            />
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {inst.inGeofence
+                                                                ? (inst.geofenceName || inst.geofenceTag || inst.geofenceId || 'En geocerca')
+                                                                : 'Fuera de geocerca'}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {inst.speedKmh !== null ? `${inst.speedKmh.toFixed(1)} km/h` : '-'}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {inst.rotativo}
+                                                        </TableCell>
+                                                    </TableRow>
+                                                );
+                                            })}
+                                        </TableBody>
+                                    </Table>
+                                </TableContainer>
+                                <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+                                    Mostrando {results.timeline.length} instantes operativos.
+                                </Typography>
+                            </CardContent>
+                        </Card>
+                    )}
+
+                    {/* ✅ NUEVO: Lista de entradas y salidas de geocercas */}
+                    {results.ruta?.eventosGeocerca && results.ruta.eventosGeocerca.length > 0 && (
+                        <Card sx={{ mb: 4 }}>
+                            <CardContent>
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+                                    <MapIcon color="primary" />
+                                    <Typography variant="h6">
+                                        🗺️ Entradas y Salidas de Geocercas
+                                    </Typography>
+                                </Box>
+                                <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 260 }}>
+                                    <Table size="small" stickyHeader>
+                                        <TableHead>
+                                            <TableRow sx={{ bgcolor: 'grey.100' }}>
+                                                <TableCell>Hora</TableCell>
+                                                <TableCell>Tipo</TableCell>
+                                                <TableCell>Geocerca</TableCell>
+                                                <TableCell>Coordenadas</TableCell>
+                                            </TableRow>
+                                        </TableHead>
+                                        <TableBody>
+                                            {results.ruta.eventosGeocerca.map((evt, idx) => {
+                                                const tipoLabel = evt.type === 'ENTER' ? 'Entrada' : 'Salida';
+                                                const anchorIdx = (evt as any).anchorIdx as number | undefined;
+                                                return (
+                                                    <TableRow
+                                                        key={idx}
+                                                        hover
+                                                        sx={{ cursor: 'pointer' }}
+                                                        onClick={() => {
+                                                            if (anchorIdx !== undefined && results.timeline) {
+                                                                setOperationalModalAnchor({ idx: anchorIdx });
+                                                            } else {
+                                                                setOperationalModalAnchor({
+                                                                    tMs: new Date(evt.timestamp).getTime()
+                                                                });
+                                                            }
+                                                        }}
+                                                    >
+                                                        <TableCell>
+                                                            {new Date(evt.timestamp).toLocaleTimeString('es-ES')}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            <Chip
+                                                                label={tipoLabel}
+                                                                size="small"
+                                                                color={evt.type === 'ENTER' ? 'success' : 'error'}
+                                                            />
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {evt.geofenceName || evt.geofenceId}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {`${evt.lat.toFixed(5)}, ${evt.lon.toFixed(5)}`}
+                                                        </TableCell>
+                                                    </TableRow>
+                                                );
+                                            })}
+                                        </TableBody>
+                                    </Table>
+                                </TableContainer>
+                                <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+                                    Haz clic en cualquier fila para abrir el mapa centrado en esa entrada/salida.
+                                </Typography>
+                            </CardContent>
+                        </Card>
                     )}
 
                     {/* ✅ MEJORADO: Narrativas explicativas con más detalles */}
@@ -1319,6 +1534,9 @@ const DebugDailyAnalysis: React.FC = () => {
                                                     <Typography variant="caption" fontWeight="bold">
                                                         📍 Segmentos del recorrido ({salida.segmentos.length}):
                                                     </Typography>
+                                                    <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>
+                                                        💡 Haz clic en cualquier segmento para ver detalles en el mapa
+                                                    </Typography>
                                                     <Tooltip
                                                         title={
                                                             <Box>
@@ -1356,21 +1574,42 @@ const DebugDailyAnalysis: React.FC = () => {
                                                     </Tooltip>
                                                 </Box>
                                                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                                                    {salida.segmentos.map((seg, sIdx) => (
-                                                        <Chip
-                                                            key={sIdx}
-                                                            size="small"
-                                                            label={`${seg.horaInicio} ${seg.tipoNombre}`}
-                                                            color={
-                                                                seg.tipo === 'departure' ? 'primary' :
-                                                                seg.tipo === 'arrival' ? 'error' :
-                                                                seg.tipo === 'transfer' ? 'warning' :
-                                                                seg.tipo === 'return' ? 'success' : 'default'
-                                                            }
-                                                            variant={seg.rotativoOn ? 'filled' : 'outlined'}
-                                                            sx={{ fontSize: '0.7rem' }}
-                                                        />
-                                                    ))}
+                                                    {salida.segmentos.map((seg, sIdx) => {
+                                                        const segWithAnchor = seg as any;
+                                                        const anchorIdx = segWithAnchor.anchorIdx;
+                                                        return (
+                                                            <Chip
+                                                                key={sIdx}
+                                                                size="small"
+                                                                label={`${seg.horaInicio} ${seg.tipoNombre}`}
+                                                                color={
+                                                                    seg.tipo === 'departure' ? 'primary' :
+                                                                    seg.tipo === 'arrival' ? 'error' :
+                                                                    seg.tipo === 'transfer' ? 'warning' :
+                                                                    seg.tipo === 'return' ? 'success' : 'default'
+                                                                }
+                                                                variant={seg.rotativoOn ? 'filled' : 'outlined'}
+                                                                sx={{ 
+                                                                    fontSize: '0.7rem',
+                                                                    cursor: 'pointer',
+                                                                    '&:hover': {
+                                                                        opacity: 0.8,
+                                                                        transform: 'scale(1.05)'
+                                                                    },
+                                                                    transition: 'all 0.2s'
+                                                                }}
+                                                                onClick={() => {
+                                                                    if (anchorIdx !== undefined && results.timeline) {
+                                                                        setOperationalModalAnchor({ idx: anchorIdx });
+                                                                    } else {
+                                                                        setOperationalModalAnchor({
+                                                                            tMs: new Date(seg.horaInicio).getTime()
+                                                                        });
+                                                                    }
+                                                                }}
+                                                            />
+                                                        );
+                                                    })}
                                                 </Box>
                                             </Box>
                                         )}
@@ -1439,7 +1678,20 @@ const DebugDailyAnalysis: React.FC = () => {
                                         <CircularProgress size={28} />
                                     </Box>
                                 }>
-                                    <LazyRouteMap ruta={results.ruta} />
+                                    <LazyRouteMap 
+                                        ruta={results.ruta}
+                                        timeline={results.timeline}
+                                        onPointClick={(anchorIdx) => {
+                                            setOperationalModalAnchor({ idx: anchorIdx });
+                                        }}
+                                        onEventClick={(type, anchorIdx, timestamp) => {
+                                            if (anchorIdx !== undefined) {
+                                                setOperationalModalAnchor({ idx: anchorIdx });
+                                            } else if (timestamp) {
+                                                setOperationalModalAnchor({ tMs: new Date(timestamp).getTime() });
+                                            }
+                                        }}
+                                    />
                                 </Suspense>
                             </CardContent>
                         </Card>
@@ -1519,186 +1771,76 @@ const DebugDailyAnalysis: React.FC = () => {
                             </Collapse>
                         </CardContent>
                     </Card>
+                        </>
+                    )}
+
+                    {activeTab === 1 && results.timeline && results.timeline.length > 0 && (
+                        <OperationalTimelinePlayer
+                            timeline={results.timeline}
+                            segments={results.claves?.segmentos || []}
+                            stabilityEvents={results.incidenciasEstabilidad?.eventos || []}
+                            speedViolations={results.velocidad?.violaciones || []}
+                            geofenceEvents={results.ruta?.eventosGeocerca || []}
+                            geofences={results.ruta?.geocercas || []}
+                            ruta={results.ruta || { puntos: [], bounds: { north: 0, south: 0, east: 0, west: 0 } }}
+                            onInstantClick={(anchorIdx) => {
+                                setOperationalModalAnchor({ idx: anchorIdx });
+                            }}
+                        />
+                    )}
+                    
+                    {activeTab === 1 && (!results.timeline || results.timeline.length === 0) && (
+                        <Box sx={{ mt: 2 }}>
+                            <Typography variant="h6" gutterBottom>
+                                Reproducción Temporal
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                                No hay datos de timeline disponibles. Ejecuta el análisis primero.
+                            </Typography>
+                        </Box>
+                    )}
                 </>
             )}
             
-            {/* ✅ NUEVO: Modal de detalle de evento de estabilidad */}
-            <Dialog 
-                open={eventoEstabilidadSeleccionado !== null} 
-                onClose={() => setEventoEstabilidadSeleccionado(null)}
-                maxWidth="sm"
-                fullWidth
-            >
-                <DialogTitle sx={{ 
-                    bgcolor: 
-                        eventoEstabilidadSeleccionado?.severidad === 'GRAVE' ? 'error.main' :
-                        eventoEstabilidadSeleccionado?.severidad === 'MODERADA' ? 'warning.main' : 'info.main',
-                    color: 'white'
-                }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <IncidentIcon />
-                        {eventoEstabilidadSeleccionado?.tipo?.replace(/_/g, ' ')}
-                    </Box>
-                </DialogTitle>
-                <DialogContent sx={{ pt: 3 }}>
-                    {eventoEstabilidadSeleccionado && (
-                        <Grid container spacing={2}>
-                            <Grid item xs={6}>
-                                <Typography variant="caption" color="text.secondary">Hora</Typography>
-                                <Typography variant="body1" fontWeight="bold">
-                                    {new Date(eventoEstabilidadSeleccionado.timestamp).toLocaleTimeString('es-ES')}
-                                </Typography>
-                            </Grid>
-                            <Grid item xs={6}>
-                                <Typography variant="caption" color="text.secondary">Severidad</Typography>
-                                <Typography variant="body1">
-                                    <Chip 
-                                        label={eventoEstabilidadSeleccionado.severidad}
-                                        color={
-                                            eventoEstabilidadSeleccionado.severidad === 'GRAVE' ? 'error' :
-                                            eventoEstabilidadSeleccionado.severidad === 'MODERADA' ? 'warning' : 'info'
-                                        }
-                                    />
-                                </Typography>
-                            </Grid>
-                            <Grid item xs={6}>
-                                <Typography variant="caption" color="text.secondary">Índice de Estabilidad (SI)</Typography>
-                                <Typography variant="h5" color="error.main">
-                                    {(eventoEstabilidadSeleccionado.si * 100).toFixed(1)}%
-                                </Typography>
-                            </Grid>
-                            <Grid item xs={6}>
-                                <Typography variant="caption" color="text.secondary">Coordenadas</Typography>
-                                <Typography variant="body1">
-                                    {eventoEstabilidadSeleccionado.lat && eventoEstabilidadSeleccionado.lon
-                                        ? `${eventoEstabilidadSeleccionado.lat.toFixed(5)}, ${eventoEstabilidadSeleccionado.lon.toFixed(5)}`
-                                        : 'No disponible'
-                                    }
-                                </Typography>
-                            </Grid>
-                            <Grid item xs={12}>
-                                <Divider sx={{ my: 1 }} />
-                                <Typography variant="caption" color="text.secondary">Descripción</Typography>
-                                <Typography variant="body1">
-                                    {eventoEstabilidadSeleccionado.descripcion}
-                                </Typography>
-                            </Grid>
-                            {eventoEstabilidadSeleccionado.valores && (
-                                <Grid item xs={12}>
-                                    <Typography variant="caption" color="text.secondary">Valores Crudos</Typography>
-                                    <Paper sx={{ p: 1, bgcolor: 'grey.100', mt: 1 }}>
-                                        <Grid container spacing={1}>
-                                            {Object.entries(eventoEstabilidadSeleccionado.valores).map(([key, value]) => (
-                                                <Grid item xs={4} key={key}>
-                                                    <Typography variant="caption" color="text.secondary">{key}</Typography>
-                                                    <Typography variant="body2">
-                                                        {typeof value === 'number' ? value.toFixed(3) : String(value)}
-                                                    </Typography>
-                                                </Grid>
-                                            ))}
-                                        </Grid>
-                                    </Paper>
-                                </Grid>
-                            )}
-                        </Grid>
-                    )}
-                </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setEventoEstabilidadSeleccionado(null)}>Cerrar</Button>
-                </DialogActions>
-            </Dialog>
             
-            {/* ✅ NUEVO: Modal de detalle de evento de velocidad */}
-            <Dialog 
-                open={eventoVelocidadSeleccionado !== null} 
-                onClose={() => setEventoVelocidadSeleccionado(null)}
-                maxWidth="sm"
-                fullWidth
-            >
-                <DialogTitle sx={{ 
-                    bgcolor: 
-                        eventoVelocidadSeleccionado?.tipo === 'EXCESO_GRAVE' ? 'error.main' :
-                        eventoVelocidadSeleccionado?.tipo === 'EXCESO_MODERADO' ? 'warning.main' : 'info.main',
-                    color: 'white'
-                }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <SpeedIcon />
-                        Exceso de Velocidad
-                    </Box>
-                </DialogTitle>
-                <DialogContent sx={{ pt: 3 }}>
-                    {eventoVelocidadSeleccionado && (
-                        <Grid container spacing={2}>
-                            <Grid item xs={6}>
-                                <Typography variant="caption" color="text.secondary">Hora</Typography>
-                                <Typography variant="body1" fontWeight="bold">
-                                    {new Date(eventoVelocidadSeleccionado.timestamp).toLocaleTimeString('es-ES')}
-                                </Typography>
-                            </Grid>
-                            <Grid item xs={6}>
-                                <Typography variant="caption" color="text.secondary">Tipo de Vía</Typography>
-                                <Typography variant="body1">
-                                    {eventoVelocidadSeleccionado.tipoVia.replace(/_/g, ' ')}
-                                </Typography>
-                            </Grid>
-                            <Grid item xs={4}>
-                                <Typography variant="caption" color="text.secondary">Velocidad Medida</Typography>
-                                <Typography variant="h5" color="error.main">
-                                    {eventoVelocidadSeleccionado.velocidad.toFixed(1)} km/h
-                                </Typography>
-                            </Grid>
-                            <Grid item xs={4}>
-                                <Typography variant="caption" color="text.secondary">Límite de Camión</Typography>
-                                <Typography variant="h5" color="primary.main">
-                                    {eventoVelocidadSeleccionado.limite} km/h
-                                </Typography>
-                            </Grid>
-                            <Grid item xs={4}>
-                                <Typography variant="caption" color="text.secondary">Exceso</Typography>
-                                <Typography variant="h5" color="warning.main">
-                                    +{eventoVelocidadSeleccionado.exceso.toFixed(1)} km/h
-                                </Typography>
-                            </Grid>
-                            <Grid item xs={12}>
-                                <Typography variant="caption" color="text.secondary">Severidad</Typography>
-                                <Typography variant="body1">
-                                    <Chip 
-                                        label={eventoVelocidadSeleccionado.tipo.replace('EXCESO_', '')}
-                                        color={
-                                            eventoVelocidadSeleccionado.tipo === 'EXCESO_GRAVE' ? 'error' :
-                                            eventoVelocidadSeleccionado.tipo === 'EXCESO_MODERADO' ? 'warning' : 'info'
-                                        }
-                                    />
-                                    <Typography variant="caption" sx={{ ml: 2 }}>
-                                        {eventoVelocidadSeleccionado.tipo === 'EXCESO_GRAVE' ? '(>20 km/h sobre límite)' :
-                                         eventoVelocidadSeleccionado.tipo === 'EXCESO_MODERADO' ? '(10-20 km/h sobre límite)' : '(1-10 km/h sobre límite)'}
-                                    </Typography>
-                                </Typography>
-                            </Grid>
-                            <Grid item xs={12}>
-                                <Typography variant="caption" color="text.secondary">Coordenadas</Typography>
-                                <Typography variant="body1">
-                                    {eventoVelocidadSeleccionado.lat && eventoVelocidadSeleccionado.lon
-                                        ? `${eventoVelocidadSeleccionado.lat.toFixed(5)}, ${eventoVelocidadSeleccionado.lon.toFixed(5)}`
-                                        : 'No disponible'
-                                    }
-                                </Typography>
-                            </Grid>
-                            <Grid item xs={12}>
-                                <Alert severity="info" sx={{ mt: 1 }}>
-                                    <Typography variant="caption">
-                                        📋 <strong>Nota:</strong> Los límites mostrados son para vehículos pesados (camiones).
-                                        Un turismo tendría un límite mayor en la misma vía.
-                                    </Typography>
-                                </Alert>
-                            </Grid>
-                        </Grid>
-                    )}
-                </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setEventoVelocidadSeleccionado(null)}>Cerrar</Button>
-                </DialogActions>
-            </Dialog>
+            {/* ✅ Modal de detalle operativo sincronizado con timeline */}
+            {results?.timeline && (
+                <OperationalDetailModal
+                    open={operationalModalAnchor !== null}
+                    onClose={() => setOperationalModalAnchor(null)}
+                    timeline={results.timeline}
+                    anchorIdx={operationalModalAnchor?.idx}
+                    anchorTMs={operationalModalAnchor?.tMs}
+                    geofences={results.ruta?.geocercas || []}
+                    segments={results.claves?.segmentos || []}
+                    events={[
+                        ...(results.incidenciasEstabilidad?.eventos || []).map(e => ({
+                            type: 'stability' as const,
+                            timestamp: e.timestamp,
+                            lat: e.lat,
+                            lon: e.lon,
+                            anchorIdx: (e as any).anchorIdx,
+                            ...e
+                        })),
+                        ...(results.velocidad?.violaciones || []).map(v => ({
+                            type: 'speed' as const,
+                            timestamp: v.timestamp,
+                            lat: v.lat,
+                            lon: v.lon,
+                            anchorIdx: (v as any).anchorIdx,
+                            ...v
+                        })),
+                        ...(results.ruta?.eventosGeocerca || []).map(evt => ({
+                            type: 'geofence' as const,
+                            timestamp: evt.timestamp,
+                            lat: evt.lat,
+                            lon: evt.lon,
+                            anchorIdx: (evt as any).anchorIdx,
+                            ...evt
+                        }))
+                    ]}
+                />
+            )}
         </Container>
     );
 };

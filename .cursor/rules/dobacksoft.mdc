@@ -11,15 +11,6 @@
 
 ## 🛠️ CAMBIOS DE CÓDIGO
 
-### **Reglas Estrictas:**
-- ✅ **Un archivo por turno** - nunca múltiples archivos simultáneamente
-- ✅ **Un diff agrupado** - todas las modificaciones de ese archivo en un bloque
-- ✅ **Formato obligatorio:**
-  ```typescript
-  // ... existing code ...
-  // cambio aquí
-  // ... existing code ...
-  ```
 - ✅ **Antes de editar → lee el contexto cercano** (imports, funciones relacionadas)
 - ✅ **No insertar código basura ni hashes largos**
 - ✅ **Máximo 3 intentos por error** - si sigue fallando → pide ayuda al usuario
@@ -34,7 +25,6 @@
 
 ### **Reglas de Inicio:**
 - ❌ **NUNCA iniciar backend/frontend** (ya corren en 2º plano)
-- ✅ **Siempre proponer y pedir confirmación** antes de ejecutar comandos
 - ✅ **Añadir `| cat` en comandos de salida** (git log, head, less)
 - ✅ **Procesos largos → ejecutar en segundo plano**
 - ✅ **Usar SIEMPRE `iniciar.ps1`** para inicio completo del sistema

@@ -7,15 +7,26 @@
  * @date 2025-12-09
  */
 
-import { Box, Card, CardContent, Chip, Paper, Typography } from '@mui/material';
-import React, { memo } from 'react';
+import { Box, Card, CardContent, Chip, Paper, Typography, IconButton, Tooltip } from '@mui/material';
+import { Info as InfoIcon } from '@mui/icons-material';
+import React, { memo, useCallback } from 'react';
 import type { NarrativasMetrics } from '../../../backend/src/services/debug/types';
 
 interface NarrativeViewerProps {
     narrativas: NarrativasMetrics;
+    onSegmentClick?: (anchorIdx?: number, timestamp?: string) => void;
 }
 
-export const NarrativeViewer: React.FC<NarrativeViewerProps> = memo(({ narrativas }) => {
+export const NarrativeViewer: React.FC<NarrativeViewerProps> = memo(({ narrativas, onSegmentClick }) => {
+    const handleSegmentClick = useCallback((seg: any) => {
+        if (!onSegmentClick) return;
+        const segWithAnchor = seg as any;
+        if (segWithAnchor.anchorIdx !== undefined) {
+            onSegmentClick(segWithAnchor.anchorIdx, seg.horaInicio);
+        } else {
+            onSegmentClick(undefined, seg.horaInicio);
+        }
+    }, [onSegmentClick]);
     return (
         <Card>
             <CardContent>
@@ -76,11 +87,40 @@ export const NarrativeViewer: React.FC<NarrativeViewerProps> = memo(({ narrativa
                                 <Typography variant="subtitle2" gutterBottom>
                                     📍 Segmentos del recorrido ({salida.segmentos.length}):
                                 </Typography>
-                                {salida.segmentos.map((seg, idx) => (
-                                    <Typography key={idx} variant="body2" color="text.secondary">
-                                        {seg.horaInicio} {seg.tipoNombre}
-                                    </Typography>
-                                ))}
+                                {salida.segmentos.map((seg, idx) => {
+                                    const segWithAnchor = seg as any;
+                                    const isClickable = onSegmentClick !== undefined;
+                                    return (
+                                        <Box
+                                            key={idx}
+                                            onClick={() => handleSegmentClick(seg)}
+                                            sx={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: 1,
+                                                p: 1,
+                                                borderRadius: 1,
+                                                cursor: isClickable ? 'pointer' : 'default',
+                                                bgcolor: isClickable ? 'action.hover' : 'transparent',
+                                                '&:hover': isClickable ? {
+                                                    bgcolor: 'action.selected'
+                                                } : {},
+                                                transition: 'background-color 0.2s'
+                                            }}
+                                        >
+                                            <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
+                                                {seg.horaInicio} {seg.tipoNombre} ({Math.round(seg.duracionSegundos)}s)
+                                            </Typography>
+                                            {isClickable && (
+                                                <Tooltip title="Click para ver detalles en el mapa">
+                                                    <IconButton size="small" color="primary">
+                                                        <InfoIcon fontSize="small" />
+                                                    </IconButton>
+                                                </Tooltip>
+                                            )}
+                                        </Box>
+                                    );
+                                })}
                             </Box>
                         )}
 

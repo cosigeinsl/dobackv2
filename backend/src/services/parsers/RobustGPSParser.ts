@@ -587,7 +587,8 @@ export function parseGPSRobust(buffer: Buffer, fechaSesion?: Date): GPSParsingRe
 
             // Log detallado solo si hay problemas
             if (contadores.coordenadasInvalidas > 0 || contadores.saltosGPS > 0) {
-                logger.info(`✅ GPS real procesado: ${lat}, ${lon} a las ${horaRaspberry.substring(0, 8)}`);
+                // ✅ CORRECCIÓN: Cambiar a debug para reducir verbosidad
+                logger.debug(`✅ GPS real procesado: ${lat}, ${lon} a las ${horaRaspberry.substring(0, 8)}`);
             }
 
         } catch (error: any) {

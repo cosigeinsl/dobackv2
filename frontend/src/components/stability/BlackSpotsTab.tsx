@@ -944,16 +944,28 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         };
     }, [clusters, apiTotals, ranking, rankingStatistics]);
 
-    // ✅ FASE 4 - PUNTO 8: Usar formateador global de severidad (eliminada función local duplicada)
-    // Helper para convertir string genérico a tipo de severidad válido
-    const getSeverityColorSafe = useCallback((severity: string | undefined): string => {
-        if (!severity) return '#757575'; // Gris por defecto
-        const normalized = severity.toLowerCase();
-        if (normalized === 'grave' || normalized === 'moderada' || normalized === 'leve') {
-            return getSeverityColor(normalized as 'grave' | 'moderada' | 'leve');
-        }
-        return '#757575'; // Gris por defecto para valores no reconocidos
+    // ... existing code ...
+    // Helper global: normaliza severidad (acepta mayúsculas/acentos/abreviaturas)
+    const normalizeSeverity = useCallback((severity?: string | null): 'grave' | 'moderada' | 'leve' | undefined => {
+        if (!severity) return undefined;
+        const normalized = severity
+            .toString()
+            .normalize('NFD')
+            .replace(/\p{Diacritic}/gu, '')
+            .toLowerCase();
+
+        if (normalized === 'g' || normalized.startsWith('grav') || normalized.startsWith('crit')) return 'grave';
+        if (normalized === 'm' || normalized.startsWith('mod')) return 'moderada';
+        if (normalized === 'l' || normalized.startsWith('lev')) return 'leve';
+        return undefined;
     }, []);
+
+    // ✅ FASE 4 - PUNTO 8: Usar formateador global de severidad
+    const getSeverityColorSafe = useCallback((severity: string | undefined): string => {
+        const normalized = normalizeSeverity(severity);
+        if (!normalized) return '#757575'; // Gris por defecto
+        return getSeverityColor(normalized);
+    }, [normalizeSeverity]);
 
     // Calcular marcadores para el mapa (igual que velocidad)
     const mapMarkers = useMemo(() => {

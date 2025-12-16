@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import { logger } from '../utils/logger';
+import { normalizeSeverityUpper } from '../utils/severity';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -103,7 +104,7 @@ async function transformEvents(
             continue;
         }
 
-        const severity = classifySeverityBySi(si);
+        const severity = normalizeSeverityUpper(classifySeverityBySi(si));
 
         processed.push({
             id: event.id,

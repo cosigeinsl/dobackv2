@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import { logger } from '../utils/logger';
+import { normalizeSeverityLower } from '../utils/severity';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -124,17 +125,14 @@ router.get('/critical-points', async (req, res) => {
                 }
             } else {
                 // Solo crear punto si la severidad es válida
-                const validSeverities: Array<'grave' | 'moderada' | 'leve'> = ['grave', 'moderada', 'leve'];
-                const severity = validSeverities.includes(event.severity as any)
-                    ? (event.severity as 'grave' | 'moderada' | 'leve')
-                    : 'leve';
+                const normalizedSeverity = normalizeSeverityLower(event.severity) || 'leve';
 
                 pointsMap.set(key, {
                     id: key,
                     lat: event.lat,
                     lng: event.lng,
                     location: event.location,
-                    severity,
+                    severity: normalizedSeverity,
                     frequency: 1,
                     lastOccurrence: event.timestamp.toISOString(),
                     vehicleIds: [event.vehicleId]
@@ -147,7 +145,8 @@ router.get('/critical-points', async (req, res) => {
 
         // Filtro de severidad
         if (filters.severity !== 'all') {
-            criticalPoints = criticalPoints.filter(point => point.severity === filters.severity);
+            const severityFilter = normalizeSeverityLower(filters.severity) || 'leve';
+            criticalPoints = criticalPoints.filter(point => point.severity === severityFilter);
         }
 
         // Filtro de frecuencia mínima
@@ -233,7 +232,10 @@ router.get('/events', async (req, res) => {
 
         // Filtro por severidad
         if (filters.severity && filters.severity !== 'all') {
-            whereConditions.severity = filters.severity;
+            const normalizedSeverity = normalizeSeverityLower(filters.severity);
+            if (normalizedSeverity) {
+                whereConditions.severity = normalizedSeverity;
+            }
         }
 
         // Obtener eventos

@@ -2,7 +2,7 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import fs from 'fs';
-import { processAndSaveStabilityEvents } from '../services/StabilityEventService';
+// ✅ ACTUALIZADO: Usar generateStabilityEventsForSession (sistema híbrido) - import dinámico cuando se necesite
 import { TokenPayload } from '../types/auth';
 import { logger } from '../utils/logger';
 import {
@@ -447,15 +447,13 @@ export class SessionsUploadController {
                 }
             }
 
-            // Generar eventos de estabilidad automáticamente si hay datos de estabilidad
+            // ✅ ACTUALIZADO: Usar sistema híbrido nuevo
             if (syncedStabilityData.length > 0) {
                 try {
-                    logger.info('⚙️ Generando eventos de estabilidad automáticamente...');
-                    await processAndSaveStabilityEvents(session.id);
-                    const eventsCount = await prisma.stability_events.count({
-                        where: { session_id: session.id }
-                    });
-                    logger.info(`✅ Eventos de estabilidad generados: ${eventsCount}`);
+                    logger.info('⚙️ Generando eventos de estabilidad automáticamente (Sistema Híbrido)...');
+                    const { generateStabilityEventsForSession } = await import('../services/eventDetector');
+                    const eventos = await generateStabilityEventsForSession(session.id);
+                    logger.info(`✅ ${eventos.length} eventos de estabilidad generados (Sistema Híbrido)`);
                 } catch (eventError) {
                     logger.error(
                         '⚠️ Error generando eventos de estabilidad (continuando):',

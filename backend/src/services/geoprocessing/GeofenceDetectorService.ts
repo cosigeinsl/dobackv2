@@ -13,6 +13,10 @@ export interface GeofenceEvent {
 }
 
 export class GeofenceDetectorService {
+    /**
+     * ✅ MEJORADO: Verificar cada punto GPS individualmente con PostGIS
+     * Reemplaza el método anterior que filtraba con LineString
+     */
     async detectGeofenceEvents(
         sessionId: string,
         points: Array<{ lat: number; lon: number; timestamp: Date }>
@@ -27,52 +31,94 @@ export class GeofenceDetectorService {
                 throw new Error(`Sesión ${sessionId} no encontrada`);
             }
 
-            // Crear LineString para filtrar geocercas candidatas
-            const coordinates = points.map(p => `${p.lon} ${p.lat}`).join(',');
-            const lineString = `LINESTRING(${coordinates})`;
+            if (points.length === 0) {
+                logger.debug(`No hay puntos GPS para procesar en sesión ${sessionId}`);
+                return [];
+            }
 
-            // Consulta ÚNICA: obtener geocercas intersectadas + geometrías
-            const intersectedGeofences = await prisma.$queryRaw<Array<{
+            // ✅ MEJORADO: Obtener todas las geocercas habilitadas (sin filtrar por LineString)
+            const geofences = await prisma.$queryRaw<Array<{
                 id: string;
                 name: string;
                 type: string;
-                geometry: any;
             }>>`
                 SELECT DISTINCT
                     g.id,
                     g.name,
-                    g.type,
-                    ST_AsGeoJSON(g.geometry_postgis)::jsonb as geometry
+                    g.type
                 FROM "Geofence" g
                 WHERE g."organizationId" = ${session.organizationId}
                   AND g.enabled = true
                   AND g.geometry_postgis IS NOT NULL
-                  AND ST_Intersects(
-                    g.geometry_postgis,
-                    ST_SetSRID(ST_GeomFromText(${lineString}), 4326)
-                  )
             `;
 
-            if (intersectedGeofences.length === 0) {
-                logger.debug(`No se detectaron geocercas para sesión ${sessionId}`);
+            if (geofences.length === 0) {
+                logger.debug(`No hay geocercas habilitadas para organización ${session.organizationId}`);
                 return [];
             }
 
-            logger.debug(`${intersectedGeofences.length} geocercas candidatas encontradas`);
+            logger.debug(`${geofences.length} geocercas habilitadas encontradas, verificando ${points.length} puntos GPS`);
 
-            // Para cada geocerca, detectar transiciones EN MEMORIA con Turf.js
+            // ✅ MEJORADO: Para cada geocerca, verificar cada punto GPS con PostGIS
             const events: GeofenceEvent[] = [];
+            const stateMap = new Map<string, boolean>(); // geofenceId -> wasInside
 
-            for (const geofence of intersectedGeofences) {
-                const transitions = this.detectTransitionsInMemory(geofence, points);
-                events.push(...transitions.map(t => ({
-                    geofenceId: geofence.id,
-                    geofenceName: geofence.name,
-                    type: t.type,
-                    timestamp: t.timestamp,
-                    lat: t.lat,
-                    lon: t.lon
-                })));
+            // Inicializar estado inicial para cada geocerca
+            for (const geofence of geofences) {
+                stateMap.set(geofence.id, false);
+            }
+
+            // Procesar puntos en batches para optimizar consultas
+            const BATCH_SIZE = 50;
+            for (let i = 0; i < points.length; i += BATCH_SIZE) {
+                const batch = points.slice(i, i + BATCH_SIZE);
+                
+                // Para cada geocerca, verificar batch de puntos
+                for (const geofence of geofences) {
+                    let wasInside = stateMap.get(geofence.id) || false;
+                    
+                    // Verificar batch de puntos con PostGIS
+                    const batchResults = await this.checkBatchPointsInGeofence(
+                        geofence.id,
+                        batch,
+                        session.organizationId
+                    );
+
+                    // Detectar transiciones
+                    for (let j = 0; j < batch.length; j++) {
+                        const point = batch[j];
+                        const isInside = batchResults[j];
+
+                        // Detectar entrada
+                        if (isInside && !wasInside) {
+                            events.push({
+                                geofenceId: geofence.id,
+                                geofenceName: geofence.name,
+                                type: 'ENTER',
+                                timestamp: point.timestamp,
+                                lat: point.lat,
+                                lon: point.lon
+                            });
+                        }
+
+                        // Detectar salida
+                        if (!isInside && wasInside) {
+                            events.push({
+                                geofenceId: geofence.id,
+                                geofenceName: geofence.name,
+                                type: 'EXIT',
+                                timestamp: point.timestamp,
+                                lat: point.lat,
+                                lon: point.lon
+                            });
+                        }
+
+                        wasInside = isInside;
+                    }
+
+                    // Persistir estado final para la siguiente tanda
+                    stateMap.set(geofence.id, wasInside);
+                }
             }
 
             logger.info(`Detectados ${events.length} eventos de geocerca para sesión ${sessionId}`);
@@ -86,55 +132,72 @@ export class GeofenceDetectorService {
     }
 
     /**
-     * Detecta transiciones EN MEMORIA usando Turf.js (NO SQL)
+     * ✅ NUEVO: Verificar batch de puntos GPS contra una geocerca usando PostGIS
+     * Optimizado: verifica múltiples puntos en paralelo
      */
-    private detectTransitionsInMemory(
-        geofence: { id: string; name: string; geometry: any },
-        points: Array<{ lat: number; lon: number; timestamp: Date }>
-    ): Array<{ type: 'ENTER' | 'EXIT'; timestamp: Date; lat: number; lon: number }> {
-        const transitions: Array<{ type: 'ENTER' | 'EXIT'; timestamp: Date; lat: number; lon: number }> = [];
-        let wasInside = false;
+    private async checkBatchPointsInGeofence(
+        geofenceId: string,
+        points: Array<{ lat: number; lon: number; timestamp: Date }>,
+        organizationId: string
+    ): Promise<boolean[]> {
+        try {
+            // Verificar todos los puntos en paralelo para mejor rendimiento
+            const promises = points.map(point => 
+                prisma.$queryRaw<Array<{ is_inside: boolean }>>`
+                    SELECT ST_Contains(
+                        g.geometry_postgis,
+                        ST_SetSRID(ST_MakePoint(${point.lon}, ${point.lat}), 4326)
+                    ) as is_inside
+                    FROM "Geofence" g
+                    WHERE g.id = ${geofenceId}
+                      AND g."organizationId" = ${organizationId}
+                      AND g.geometry_postgis IS NOT NULL
+                `
+            );
 
-        // Convertir geometría a formato Turf
-        const geofencePolygon = this.geoJSONToTurf(geofence.geometry);
+            const results = await Promise.all(promises);
+            
+            // Extraer resultados
+            return results.map(r => r[0]?.is_inside || false);
 
-        for (const p of points) {
-            const pt = point([p.lon, p.lat]);
-            const isInside = booleanPointInPolygon(pt, geofencePolygon);
-
-            // Detectar entrada
-            if (isInside && !wasInside) {
-                transitions.push({
-                    type: 'ENTER',
-                    timestamp: p.timestamp,
-                    lat: p.lat,
-                    lon: p.lon
-                });
-            }
-
-            // Detectar salida
-            if (!isInside && wasInside) {
-                transitions.push({
-                    type: 'EXIT',
-                    timestamp: p.timestamp,
-                    lat: p.lat,
-                    lon: p.lon
-                });
-            }
-
-            wasInside = isInside;
+        } catch (error) {
+            logger.error(`Error verificando batch de puntos para geocerca ${geofenceId}:`, error);
+            // Fallback: verificar punto por punto secuencialmente
+            return await this.checkPointsIndividually(geofenceId, points, organizationId);
         }
-
-        return transitions;
     }
 
     /**
-     * Convierte GeoJSON de PostGIS a formato Turf
+     * ✅ NUEVO: Fallback: verificar puntos individualmente
      */
-    private geoJSONToTurf(geom: any): any {
-        if (geom.type === 'Polygon') return polygon(geom.coordinates);
-        if (geom.type === 'MultiPolygon') return multiPolygon(geom.coordinates);
-        throw new Error(`Geofence geometry type not supported: ${geom.type}`);
+    private async checkPointsIndividually(
+        geofenceId: string,
+        points: Array<{ lat: number; lon: number; timestamp: Date }>,
+        organizationId: string
+    ): Promise<boolean[]> {
+        const results: boolean[] = [];
+        
+        for (const point of points) {
+            try {
+                const result = await prisma.$queryRaw<Array<{ is_inside: boolean }>>`
+                    SELECT ST_Contains(
+                        g.geometry_postgis,
+                        ST_SetSRID(ST_MakePoint(${point.lon}, ${point.lat}), 4326)
+                    ) as is_inside
+                    FROM "Geofence" g
+                    WHERE g.id = ${geofenceId}
+                      AND g."organizationId" = ${organizationId}
+                      AND g.geometry_postgis IS NOT NULL
+                `;
+                
+                results.push(result[0]?.is_inside || false);
+            } catch (error) {
+                logger.error(`Error verificando punto individual:`, error);
+                results.push(false);
+            }
+        }
+        
+        return results;
     }
 }
 

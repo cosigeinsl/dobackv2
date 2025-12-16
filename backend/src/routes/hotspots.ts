@@ -7,6 +7,7 @@ import { mapDataCache } from '../services/CacheService';
 import { EventDetectionService } from '../services/EventDetectionService';
 import { tomtomSpeedLimitsService } from '../services/TomTomSpeedLimitsService';
 import { logger } from '../utils/logger';
+import { normalizeSeverityLower } from '../utils/severity';
 
 const router = Router();
 
@@ -242,7 +243,7 @@ async function clusterEventsPostGIS(
     // Transformar a formato esperado por el endpoint
         const processedClusters = clusteredEvents.map((cluster, idx) => {
         // Determinar severidad dominante
-        let dominantSeverity = 'leve';
+        let dominantSeverity: 'grave' | 'moderada' | 'leve' = 'leve';
         if (cluster.grave_count > 0) dominantSeverity = 'grave';
         else if (cluster.moderada_count > 0) dominantSeverity = 'moderada';
 
@@ -313,6 +314,7 @@ async function clusterEventsPostGIS(
             // ✅ Añadir velocidad al evento si se encontró, y SIEMPRE preservar details parseado
             return {
                 ...event,
+                severity: normalizeSeverityLower(event.severity),
                 speed: eventSpeed && eventSpeed > 0 ? eventSpeed : null,
                 details: details  // ✅ CRÍTICO: Usar details parseado, no event.details
             };
@@ -368,15 +370,15 @@ async function clusterEventsPostGIS(
             
             // Para cada ventana temporal, seleccionar el evento representativo (más severo)
             // Orden de severidad: grave > moderada > leve
-            const severityPriority: Record<string, number> = { grave: 3, moderada: 2, leve: 1, 'CRÍTICA': 3, 'MODERADA': 2, 'LEVE': 1 };
+            const severityPriority: Record<string, number> = { grave: 3, moderada: 2, leve: 1 };
             
             groupedEvents = temporalWindows.map(window => {
                 // Encontrar el evento más severo de la ventana
                 let representativeEvent = window[0];
-                let maxPriority = severityPriority[representativeEvent.severity?.toLowerCase()] || 1;
+                let maxPriority = severityPriority[normalizeSeverityOutput(representativeEvent.severity)] || 1;
                 
                 for (const event of window) {
-                    const priority = severityPriority[event.severity?.toLowerCase()] || 1;
+                    const priority = severityPriority[normalizeSeverityOutput(event.severity)] || 1;
                     if (priority > maxPriority) {
                         maxPriority = priority;
                         representativeEvent = event;

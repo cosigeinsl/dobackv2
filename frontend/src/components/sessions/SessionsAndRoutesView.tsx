@@ -2165,7 +2165,21 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                             zoom={13}
                                             height="100%"
                                             route={routeData.route}
-                                            events={showEventsOnMap ? mapEvents : []}
+                                            events={showEventsOnMap ? (
+                                                eventDisplayMode === 'stability' 
+                                                    ? (routeData.events || [])
+                                                        .filter((event: any) => 
+                                                            event.lat && event.lng && 
+                                                            !isNaN(Number(event.lat)) && !isNaN(Number(event.lng)) &&
+                                                            Number(event.lat) >= -90 && Number(event.lat) <= 90 &&
+                                                            Number(event.lng) >= -180 && Number(event.lng) <= 180
+                                                        )
+                                                        .map((event: any) => ({
+                                                            ...event,
+                                                            eventType: 'stability' // ✅ Marcar como evento de estabilidad
+                                                        }))
+                                                    : mapEvents
+                                            ) : []}
                                             vehicleName={`${currentDailySummary?.vehicleName || selectedSession?.vehicleName || 'Vehículo'} (${currentDailySummary?.displayDate || selectedDay})`}
                                         />
                                     ) : (

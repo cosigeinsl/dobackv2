@@ -138,7 +138,39 @@ export class UploadPostProcessor {
             logger.warn(`⚠️ Error obteniendo conteo de mediciones: ${error.message}`);
         }
 
-        // 2. Generar eventos de estabilidad
+        // 2. ✅ CORRECCIÓN: Generar segmentos operacionales PRIMERO (antes de eventos)
+        // Esto permite que los eventos puedan calcular correctamente el keyType
+        try {
+            const segments = await generateOperationalSegments(sessionId);
+            results.segmentsGenerated += segments.length;
+            summary.segmentsGenerated = segments.length;
+            logger.info(`✅ Segmentos generados para sesión ${sessionId}:`, {
+                count: segments.length
+            });
+
+            // 2.1 Convertir segmentos a OperationalKeys (DESACTIVADO - tabla obsoleta)
+            // ✅ Los KPIs ahora leen directamente de operational_state_segments
+            // ❌ La tabla operationalKey es obsoleta y causaba errores PostGIS
+            /*
+            try {
+                const keysCreated = await convertSegmentsToOperationalKeys(sessionId);
+                logger.info(`✅ ${keysCreated} OperationalKeys creados para sesión ${sessionId}`);
+            } catch (keyError: any) {
+                logger.error(`❌ Error convirtiendo segmentos a OperationalKeys: ${keyError.message}`);
+                // No fallar todo el proceso si esto falla
+            }
+            */
+            logger.info(`✅ Segmentos guardados en operational_state_segments (conversión a operationalKey desactivada)`);
+        } catch (error: any) {
+            logger.error(`❌ Error generando segmentos para sesión ${sessionId}:`, error);
+            // No fallar si no hay datos de rotativo
+            if (!error.message.includes('Sin datos de rotativo')) {
+                throw new Error(`Segmentos: ${error.message}`);
+            }
+        }
+
+        // 3. Generar eventos de estabilidad (DESPUÉS de segmentos operacionales)
+        // ✅ Ahora los eventos pueden usar los segmentos para calcular keyType correctamente
         try {
             const events = await generateStabilityEventsForSession(sessionId);
             results.eventsGenerated += events.length;
@@ -181,39 +213,23 @@ export class UploadPostProcessor {
             logger.info(`✅ Eventos generados para sesión ${sessionId}:`, {
                 count: events.length
             });
+
+            // ... existing code ...
+            // 🚦 Validación: detectar eventos guardados sin GPS válido
+            const eventsWithoutGps = savedEvents.filter(e => !e.lat || !e.lon || e.lat === 0 || e.lon === 0);
+            if (eventsWithoutGps.length > 0) {
+                logger.warn('⚠️ Eventos de estabilidad sin coordenadas GPS válidas', {
+                    sessionId,
+                    totalSaved: savedEvents.length,
+                    withoutGps: eventsWithoutGps.length,
+                    sample: eventsWithoutGps.slice(0, 3)
+                });
+                summary.eventsGenerated = summary.eventsGenerated - eventsWithoutGps.length;
+            }
+            // ... existing code ...
         } catch (error: any) {
             logger.error(`❌ Error generando eventos para sesión ${sessionId}:`, error);
             throw new Error(`Eventos: ${error.message}`);
-        }
-
-        // 3. Generar segmentos operacionales
-        try {
-            const segments = await generateOperationalSegments(sessionId);
-            results.segmentsGenerated += segments.length;
-            summary.segmentsGenerated = segments.length;
-            logger.info(`✅ Segmentos generados para sesión ${sessionId}:`, {
-                count: segments.length
-            });
-
-            // 3.1 Convertir segmentos a OperationalKeys (DESACTIVADO - tabla obsoleta)
-            // ✅ Los KPIs ahora leen directamente de operational_state_segments
-            // ❌ La tabla operationalKey es obsoleta y causaba errores PostGIS
-            /*
-            try {
-                const keysCreated = await convertSegmentsToOperationalKeys(sessionId);
-                logger.info(`✅ ${keysCreated} OperationalKeys creados para sesión ${sessionId}`);
-            } catch (keyError: any) {
-                logger.error(`❌ Error convirtiendo segmentos a OperationalKeys: ${keyError.message}`);
-                // No fallar todo el proceso si esto falla
-            }
-            */
-            logger.info(`✅ Segmentos guardados en operational_state_segments (conversión a operationalKey desactivada)`);
-        } catch (error: any) {
-            logger.error(`❌ Error generando segmentos para sesión ${sessionId}:`, error);
-            // No fallar si no hay datos de rotativo
-            if (!error.message.includes('Sin datos de rotativo')) {
-                throw new Error(`Segmentos: ${error.message}`);
-            }
         }
 
         // 4. ✅ CALCULAR DISTANCIA (matcheddistance) Y DETECCIÓN DE GEOCERCAS

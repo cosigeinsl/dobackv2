@@ -83,11 +83,11 @@ export function initializeCronJobs(): void {
 
     logger.info('✅ Cron job de limpieza configurado (Domingos 03:00 AM)');
 
-    // ==================== INGESTA AUTOMÁTICA - HORARIOS NOCTURNOS ====================
-    // Los archivos se suben a las 12 de la noche, detectar desde 00:30 hasta 04:30 cada hora
-    // Esto cubre salidas nocturnas (ej: 11pm a 3am)
+    // ==================== INGESTA AUTOMÁTICA - HORARIOS DIURNOS ====================
+    // Ventanas programadas para ingesta en jornada: 07:30, 10:30, 13:30 y 16:30
+    // Cada ejecución escanea y procesa todos los jobs pendientes en horario laboral
     
-    const ingestionHours = [0, 1, 2, 3, 4]; // 00:30, 01:30, 02:30, 03:30, 04:30
+    const ingestionHours = [7, 10, 13, 16]; // 07:30, 10:30, 13:30, 16:30
 
     for (const hour of ingestionHours) {
         cron.schedule(
@@ -120,7 +120,7 @@ export function initializeCronJobs(): void {
         );
     }
 
-    logger.info('✅ Cron jobs de ingesta automática configurados (00:30, 01:30, 02:30, 03:30, 04:30)');
+    logger.info('✅ Cron jobs de ingesta automática configurados (07:30, 10:30, 13:30, 16:30)');
 
     logger.info('✅ Todos los cron jobs inicializados correctamente');
 }
