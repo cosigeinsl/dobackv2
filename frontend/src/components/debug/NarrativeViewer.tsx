@@ -110,7 +110,7 @@ export const NarrativeViewer: React.FC<NarrativeViewerProps> = memo(({ narrativa
                                         >
                                             <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
                                                 {seg.horaInicio} {seg.tipoNombre} ({Math.round(seg.duracionSegundos)}s)
-                                            </Typography>
+                                    </Typography>
                                             {isClickable && (
                                                 <Tooltip title="Click para ver detalles en el mapa">
                                                     <IconButton size="small" color="primary">
