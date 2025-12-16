@@ -357,7 +357,7 @@ interface DebugMetrics {
     timeline?: Array<{
         idx: number;
         tMs: number;
-        timestamp: string;
+    timestamp: string;
         lat: number;
         lon: number;
         speedKmh: number | null;
@@ -590,8 +590,8 @@ const DebugDailyAnalysis: React.FC = () => {
                     </Box>
 
                     {activeTab === 0 && (
-                        <>
-                            {/* Resumen Principal */}
+                <>
+                    {/* Resumen Principal */}
                     <Card sx={{ mb: 4 }}>
                         <CardContent>
                             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
@@ -1188,7 +1188,7 @@ const DebugDailyAnalysis: React.FC = () => {
                                                             ? 'Dentro de taller + Parado'
                                                             : 'Estado desconocido';
                                                         
-                                                    return (
+                                                        return (
                                                         <TableRow
                                                             key={idx}
                                                             hover
@@ -1201,33 +1201,33 @@ const DebugDailyAnalysis: React.FC = () => {
                                                                 }
                                                             }}
                                                         >
-                                                            <TableCell>
-                                                                <Chip 
-                                                                    label={`${seg.clave} - ${seg.nombre}`} 
-                                                                    size="small"
-                                                                    sx={{ 
-                                                                        bgcolor: seg.clave === 2 ? 'error.light' : 
-                                                                                seg.clave === 3 ? 'warning.light' : 
-                                                                                seg.clave === 1 ? 'success.light' : 'grey.300'
-                                                                    }}
-                                                                />
-                                                            </TableCell>
-                                                            <TableCell>
-                                                                {new Date(seg.startTime).toLocaleTimeString('es-ES')}
-                                                            </TableCell>
-                                                            <TableCell>
-                                                                {new Date(seg.endTime).toLocaleTimeString('es-ES')}
-                                                            </TableCell>
-                                                            <TableCell align="right">
-                                                                {formatDuration(seg.duracionSegundos)}
-                                                            </TableCell>
-                                                            <TableCell>
-                                                                <Typography variant="caption" color="text.secondary">
-                                                                    {explicacion}
-                                                                </Typography>
-                                                            </TableCell>
-                                                        </TableRow>
-                                                    );
+                                                                <TableCell>
+                                                                    <Chip 
+                                                                        label={`${seg.clave} - ${seg.nombre}`} 
+                                                                        size="small"
+                                                                        sx={{ 
+                                                                            bgcolor: seg.clave === 2 ? 'error.light' : 
+                                                                                    seg.clave === 3 ? 'warning.light' : 
+                                                                                    seg.clave === 1 ? 'success.light' : 'grey.300'
+                                                                        }}
+                                                                    />
+                                                                </TableCell>
+                                                                <TableCell>
+                                                                    {new Date(seg.startTime).toLocaleTimeString('es-ES')}
+                                                                </TableCell>
+                                                                <TableCell>
+                                                                    {new Date(seg.endTime).toLocaleTimeString('es-ES')}
+                                                                </TableCell>
+                                                                <TableCell align="right">
+                                                                    {formatDuration(seg.duracionSegundos)}
+                                                                </TableCell>
+                                                                <TableCell>
+                                                                    <Typography variant="caption" color="text.secondary">
+                                                                        {explicacion}
+                                                                    </Typography>
+                                                                </TableCell>
+                                                            </TableRow>
+                                                        );
                                                     })}
                                                 </TableBody>
                                             </Table>
@@ -1578,17 +1578,17 @@ const DebugDailyAnalysis: React.FC = () => {
                                                         const segWithAnchor = seg as any;
                                                         const anchorIdx = segWithAnchor.anchorIdx;
                                                         return (
-                                                            <Chip
-                                                                key={sIdx}
-                                                                size="small"
-                                                                label={`${seg.horaInicio} ${seg.tipoNombre}`}
-                                                                color={
-                                                                    seg.tipo === 'departure' ? 'primary' :
-                                                                    seg.tipo === 'arrival' ? 'error' :
-                                                                    seg.tipo === 'transfer' ? 'warning' :
-                                                                    seg.tipo === 'return' ? 'success' : 'default'
-                                                                }
-                                                                variant={seg.rotativoOn ? 'filled' : 'outlined'}
+                                                        <Chip
+                                                            key={sIdx}
+                                                            size="small"
+                                                            label={`${seg.horaInicio} ${seg.tipoNombre}`}
+                                                            color={
+                                                                seg.tipo === 'departure' ? 'primary' :
+                                                                seg.tipo === 'arrival' ? 'error' :
+                                                                seg.tipo === 'transfer' ? 'warning' :
+                                                                seg.tipo === 'return' ? 'success' : 'default'
+                                                            }
+                                                            variant={seg.rotativoOn ? 'filled' : 'outlined'}
                                                                 sx={{ 
                                                                     fontSize: '0.7rem',
                                                                     cursor: 'pointer',
@@ -1607,7 +1607,7 @@ const DebugDailyAnalysis: React.FC = () => {
                                                                         });
                                                                     }
                                                                 }}
-                                                            />
+                                                        />
                                                         );
                                                     })}
                                                 </Box>
@@ -1771,9 +1771,9 @@ const DebugDailyAnalysis: React.FC = () => {
                             </Collapse>
                         </CardContent>
                     </Card>
-                        </>
-                    )}
-
+                </>
+            )}
+            
                     {activeTab === 1 && results.timeline && results.timeline.length > 0 && (
                         <OperationalTimelinePlayer
                             timeline={results.timeline}
@@ -1793,10 +1793,10 @@ const DebugDailyAnalysis: React.FC = () => {
                         <Box sx={{ mt: 2 }}>
                             <Typography variant="h6" gutterBottom>
                                 Reproducción Temporal
-                            </Typography>
+                                </Typography>
                             <Typography variant="body2" color="text.secondary">
                                 No hay datos de timeline disponibles. Ejecuta el análisis primero.
-                            </Typography>
+                                </Typography>
                         </Box>
                     )}
                 </>
