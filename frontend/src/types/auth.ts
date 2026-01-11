@@ -3,7 +3,8 @@ export enum UserRole {
   ADMIN = 'ADMIN',      // Acceso total al sistema
   MANAGER = 'MANAGER',  // Admin de parque/organización específica
   OPERATOR = 'OPERATOR',// Usuario operativo (futuro)
-  VIEWER = 'VIEWER'     // Solo lectura (futuro)
+  VIEWER = 'VIEWER',    // Solo lectura (futuro)
+  USER = 'USER'         // Rol legacy - mantener compatibilidad
 }
 
 export interface User {

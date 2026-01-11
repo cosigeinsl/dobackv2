@@ -1,0 +1,1061 @@
+import React, { useState, useEffect, memo } from 'react';
+import {
+    Container,
+    Typography,
+    Box,
+    Paper,
+    Tabs,
+    Tab,
+    Grid,
+    Card,
+    CardContent,
+    Button,
+    Chip,
+    Stack,
+    Alert,
+    CircularProgress,
+    Dialog,
+    DialogTitle,
+    DialogContent,
+    DialogActions,
+    TextField,
+    FormControl,
+    InputLabel,
+    Select,
+    MenuItem,
+    Checkbox,
+    FormControlLabel,
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableRow,
+    TableContainer,
+    IconButton,
+    Tooltip,
+    Accordion,
+    AccordionSummary,
+    AccordionDetails,
+    List,
+    ListItem,
+    ListItemText
+} from '@mui/material';
+import {
+    Assessment as AssessmentIcon,
+    Speed as SpeedIcon,
+    Warning as AlertIcon,
+    Map as MapIcon,
+    Timeline as TimelineIcon,
+    Assignment as ReportIcon,
+    Add as AddIcon,
+    History as HistoryIcon,
+    Schedule as ScheduleIcon,
+    Settings as SettingsIcon,
+    ExpandMore as ExpandMoreIcon,
+    Download as DownloadIcon,
+    Visibility as ViewIcon,
+    Print as PrintIcon,
+    Email as EmailIcon,
+    Refresh as RefreshIcon,
+    Business as CompanyIcon
+} from '@mui/icons-material';
+
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { logger } from '../utils/logger';
+import { apiService } from '../services/api';
+
+// Interfaces combinadas
+interface TabPanelProps {
+    children?: React.ReactNode;
+    index: number;
+    value: number;
+}
+
+interface ReportTemplate {
+    id: string;
+    name: string;
+    description: string;
+    icon: React.ReactNode;
+    category: 'emergency' | 'operational' | 'maintenance' | 'compliance';
+    estimatedTime: string;
+    parameters: ReportParameter[];
+}
+
+interface ReportParameter {
+    name: string;
+    type: 'date' | 'vehicle' | 'boolean' | 'select';
+    label: string;
+    required: boolean;
+    options?: string[];
+    defaultValue?: any;
+}
+
+interface GeneratedReport {
+    id: string;
+    name: string;
+    type: string;
+    status: 'PENDING' | 'READY' | 'FAILED';
+    createdAt: string;
+    expiresAt: string;
+    sizeBytes: number;
+    downloadUrl?: string;
+    parameters: Record<string, any>;
+    isAutomated?: boolean;
+}
+
+interface AutomatedTemplate {
+    id: string;
+    name: string;
+    description: string;
+    reportTemplates: string[]; // IDs de reportes a incluir
+    frequency: 'daily' | 'weekly' | 'monthly';
+    recipients: string[];
+    enabled: boolean;
+    lastSent?: string;
+    nextScheduled?: string;
+}
+
+function TabPanel(props: TabPanelProps) {
+    const { children, value, index, ...other } = props;
+    return (
+        <div
+            role="tabpanel"
+            hidden={value !== index}
+            id={`reports-tabpanel-${index}`}
+            aria-labelledby={`reports-tab-${index}`}
+            {...other}
+        >
+            {value === index && (
+                <Box sx={{ p: 3 }}>
+                    {children}
+                </Box>
+            )}
+        </div>
+    );
+}
+
+const ReportesUnificadosPage: React.FC = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+    const [activeTab, setActiveTab] = useState(0);
+
+    // Estados para reportes manuales
+    const [reports, setReports] = useState<GeneratedReport[]>([]);
+    const [selectedTemplate, setSelectedTemplate] = useState<ReportTemplate | null>(null);
+    const [reportParams, setReportParams] = useState<Record<string, any>>({});
+    const [generatingReport, setGeneratingReport] = useState(false);
+    const [showGenerateDialog, setShowGenerateDialog] = useState(false);
+
+    // Estados para reportes automáticos
+    const [automatedTemplates, setAutomatedTemplates] = useState<AutomatedTemplate[]>([]);
+    const [showAutoTemplateDialog, setShowAutoTemplateDialog] = useState(false);
+    const [selectedAutoTemplate, setSelectedAutoTemplate] = useState<AutomatedTemplate | null>(null);
+    const [newTemplateForm, setNewTemplateForm] = useState({
+        name: '',
+        description: '',
+        frequency: 'weekly' as 'weekly' | 'monthly',
+        recipients: '',
+        selectedReports: [] as string[]
+    });
+
+    // Estados para configuración automática
+    const [enabled, setEnabled] = useState(false);
+    const [frequency, setFrequency] = useState<'weekly' | 'monthly'>('weekly');
+    const [recipients, setRecipients] = useState<string>('');
+    const [saving, setSaving] = useState(false);
+    const [alert, setAlert] = useState<{
+        type: 'success' | 'error' | 'info';
+        message: string;
+    } | null>(null);
+
+    // Estados comunes
+    const [loading, setLoading] = useState(true);
+
+    // Plantillas de reportes (igual que UnifiedReports)
+    const reportTemplates: ReportTemplate[] = [
+        // Estados & Tiempos
+        {
+            id: 'estados-tiempos-kpis',
+            name: 'Reporte de Estados & Tiempos - Panel de Control',
+            description: 'Análisis completo de KPIs de disponibilidad, tiempos de operación, eficiencia y rendimiento general',
+            icon: <AssessmentIcon />,
+            category: 'operational',
+            estimatedTime: '2-3 minutos',
+            parameters: [
+                { name: 'startDate', type: 'date', label: 'Fecha Inicio', required: true },
+                { name: 'endDate', type: 'date', label: 'Fecha Fin', required: true },
+                { name: 'includeAvailability', type: 'boolean', label: 'Incluir Métricas de Disponibilidad', required: false, defaultValue: true },
+                { name: 'includePerformance', type: 'boolean', label: 'Incluir Análisis de Rendimiento', required: false, defaultValue: true },
+                { name: 'includeCosts', type: 'boolean', label: 'Incluir Análisis de Costes', required: false, defaultValue: true }
+            ]
+        },
+        // Puntos Negros
+        {
+            id: 'puntos-negros-eventos',
+            name: 'Reporte de Puntos Negros y Eventos Críticos',
+            description: 'Identificación y análisis de zonas problemáticas, eventos críticos y patrones de riesgo',
+            icon: <AlertIcon />,
+            category: 'emergency',
+            estimatedTime: '3-4 minutos',
+            parameters: [
+                { name: 'startDate', type: 'date', label: 'Fecha Inicio', required: true },
+                { name: 'endDate', type: 'date', label: 'Fecha Fin', required: true },
+                { name: 'severityLevel', type: 'select', label: 'Nivel de Severidad', required: false, options: ['Todos', 'Leve', 'Grave', 'Crítico'] },
+                { name: 'includeMap', type: 'boolean', label: 'Incluir Mapa de Eventos', required: false, defaultValue: true },
+                { name: 'includeRecommendations', type: 'boolean', label: 'Incluir Recomendaciones IA', required: false, defaultValue: true }
+            ]
+        },
+        // Velocidad
+        {
+            id: 'analisis-velocidad',
+            name: 'Análisis Avanzado de Velocidad',
+            description: 'Estudio detallado de patrones de velocidad, aceleración y comportamiento de conducción',
+            icon: <SpeedIcon />,
+            category: 'operational',
+            estimatedTime: '3-4 minutos',
+            parameters: [
+                { name: 'startDate', type: 'date', label: 'Fecha Inicio', required: true },
+                { name: 'endDate', type: 'date', label: 'Fecha Fin', required: true },
+                { name: 'vehicleId', type: 'select', label: 'Vehículo', required: false, options: ['Todos', 'DOBACK027', 'DOBACK015', 'DOBACK042'] },
+                { name: 'includeViolations', type: 'boolean', label: 'Incluir Análisis de Violaciones', required: false, defaultValue: true }
+            ]
+        },
+        // Visor Operativo
+        {
+            id: 'sesiones-recorridos',
+            name: 'Reporte de Visor Operativo',
+            description: 'Análisis completo de sesiones de trabajo, rutas utilizadas y eficiencia de desplazamientos',
+            icon: <MapIcon />,
+            category: 'operational',
+            estimatedTime: '3-4 minutos',
+            parameters: [
+                { name: 'startDate', type: 'date', label: 'Fecha Inicio', required: true },
+                { name: 'endDate', type: 'date', label: 'Fecha Fin', required: true },
+                { name: 'vehicleId', type: 'select', label: 'Vehículo', required: false, options: ['Todos', 'DOBACK027', 'DOBACK015', 'DOBACK042'] },
+                { name: 'includeRoutes', type: 'boolean', label: 'Incluir Mapa de Rutas', required: false, defaultValue: true },
+                { name: 'includeDistance', type: 'boolean', label: 'Incluir Análisis de Distancias', required: false, defaultValue: true }
+            ]
+        }
+    ];
+
+    // Datos mock para reportes generados
+    const mockReports: GeneratedReport[] = [
+        {
+            id: '1',
+            name: 'Estados & Tiempos - Panel de Control Diciembre 2024',
+            type: 'estados-tiempos-kpis',
+            status: 'READY',
+            createdAt: '2024-12-20T10:30:00Z',
+            expiresAt: '2025-06-20T10:30:00Z',
+            sizeBytes: 2048576,
+            parameters: { startDate: '2024-12-01', endDate: '2024-12-20', includeAvailability: true }
+        },
+        {
+            id: '2',
+            name: 'Puntos Negros y Eventos Críticos - DOBACK027',
+            type: 'puntos-negros-eventos',
+            status: 'READY',
+            createdAt: '2024-12-19T15:45:00Z',
+            expiresAt: '2025-06-19T15:45:00Z',
+            sizeBytes: 1536000,
+            parameters: { startDate: '2024-12-01', endDate: '2024-12-19', severityLevel: 'Crítico' }
+        },
+        {
+            id: '3',
+            name: 'Análisis de Velocidad Avanzado - Q4 2024',
+            type: 'analisis-velocidad',
+            status: 'PENDING',
+            createdAt: '2024-12-20T09:15:00Z',
+            expiresAt: '2025-06-20T09:15:00Z',
+            sizeBytes: 0,
+            parameters: { startDate: '2024-10-01', endDate: '2024-12-31', vehicleId: 'Todos' }
+        },
+        {
+            id: '4',
+            name: 'Visor Operativo - Análisis de Rutas',
+            type: 'sesiones-recorridos',
+            status: 'READY',
+            createdAt: '2024-12-18T14:20:00Z',
+            expiresAt: '2025-06-18T14:20:00Z',
+            sizeBytes: 1876543,
+            parameters: { startDate: '2024-12-01', endDate: '2024-12-18', includeRoutes: true }
+        }
+    ];
+
+    // Plantillas automáticas mock
+    const mockAutomatedTemplates: AutomatedTemplate[] = [
+        {
+            id: '1',
+            name: 'Reporte Semanal Ejecutivo',
+            description: 'Envío semanal de todos los KPIs principales y alertas críticas',
+            reportTemplates: ['estados-tiempos-kpis', 'puntos-negros-eventos'],
+            frequency: 'weekly',
+            recipients: ['admin@empresa.com', 'gerencia@empresa.com'],
+            enabled: true,
+            lastSent: '2024-12-20T09:00:00Z',
+            nextScheduled: '2024-12-27T09:00:00Z'
+        },
+        {
+            id: '2',
+            name: 'Análisis Mensual de Flota',
+            description: 'Reporte mensual completo con análisis de velocidad y rutas',
+            reportTemplates: ['analisis-velocidad', 'sesiones-recorridos', 'estados-tiempos-kpis'],
+            frequency: 'monthly',
+            recipients: ['operaciones@empresa.com'],
+            enabled: false,
+            lastSent: '2024-11-01T09:00:00Z',
+            nextScheduled: '2025-01-01T09:00:00Z'
+        }
+    ];
+
+    // Cargar datos iniciales
+    useEffect(() => {
+        loadInitialData();
+    }, []);
+
+    const loadInitialData = async () => {
+        try {
+            // Cargar configuración automática
+            await loadConfig();
+
+            // Cargar reportes existentes
+            setReports(mockReports);
+
+            // Cargar plantillas automáticas desde el backend
+            await loadAutoTemplates();
+        } catch (error) {
+            logger.error('Error cargando datos iniciales', error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const loadAutoTemplates = async () => {
+        try {
+            const response = await apiService.get('/api/automated-reports/templates');
+            if (response.data) {
+                setAutomatedTemplates(response.data);
+            }
+        } catch (error) {
+            logger.error('Error cargando plantillas automáticas', error);
+            // Fallback a datos mock
+            setAutomatedTemplates(mockAutomatedTemplates);
+        }
+    };
+
+    const loadConfig = async () => {
+        try {
+            const response = await apiService.get('/api/automated-reports/config');
+            if (response.data) {
+                const configData = response.data;
+                setEnabled(configData.automatedReportsEnabled || false);
+                setFrequency(configData.automatedReportsFrequency || 'weekly');
+                setRecipients(configData.automatedReportsRecipients?.join(', ') || '');
+            }
+        } catch (error) {
+            logger.error('Error cargando configuración automática', error);
+        }
+    };
+
+    const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
+        setActiveTab(newValue);
+    };
+
+    const handleGenerateReport = (template: ReportTemplate) => {
+        setSelectedTemplate(template);
+        setReportParams({});
+        setShowGenerateDialog(true);
+    };
+
+    const handleGenerateConfirm = async () => {
+        if (!selectedTemplate) return;
+
+        setGeneratingReport(true);
+        try {
+            // Simular generación de reporte
+            await new Promise(resolve => setTimeout(resolve, 3000));
+
+            // Agregar reporte a la lista
+            const newReport: GeneratedReport = {
+                id: Date.now().toString(),
+                name: `${selectedTemplate.name} - ${new Date().toLocaleDateString()}`,
+                type: selectedTemplate.id,
+                status: 'READY',
+                createdAt: new Date().toISOString(),
+                expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString(), // 180 días
+                sizeBytes: Math.floor(Math.random() * 2000000) + 500000,
+                parameters: reportParams
+            };
+
+            setReports(prev => [newReport, ...prev]);
+            setShowGenerateDialog(false);
+
+            logger.info('Reporte generado exitosamente', { reportId: newReport.id });
+        } catch (error) {
+            logger.error('Error generando reporte:', error);
+        } finally {
+            setGeneratingReport(false);
+        }
+    };
+
+    const handleSaveAutoConfig = async () => {
+        setSaving(true);
+        setAlert(null);
+
+        try {
+            const emailList = recipients.split(',').map(email => email.trim()).filter(email => email);
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+            for (const email of emailList) {
+                if (!emailRegex.test(email)) {
+                    throw new Error(`Email inválido: ${email}`);
+                }
+            }
+
+            if (enabled && emailList.length === 0) {
+                throw new Error('Debe especificar al menos un destinatario');
+            }
+
+            const configData = {
+                enabled,
+                frequency,
+                recipients: emailList
+            };
+
+            await apiService.put('/api/automated-reports/config', configData);
+
+            setAlert({
+                type: 'success',
+                message: 'Configuración automática guardada exitosamente'
+            });
+
+        } catch (error: any) {
+            logger.error('Error guardando configuración automática', error);
+            setAlert({
+                type: 'error',
+                message: error.message || 'Error al guardar la configuración automática'
+            });
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleCreateAutoTemplate = () => {
+        setSelectedAutoTemplate(null);
+        setShowAutoTemplateDialog(true);
+    };
+
+    const handleSaveAutoTemplate = async () => {
+        try {
+            const templateData = {
+                name: newTemplateForm.name,
+                description: newTemplateForm.description,
+                reportTemplates: newTemplateForm.selectedReports,
+                frequency: newTemplateForm.frequency,
+                recipients: newTemplateForm.recipients.split(',').map(email => email.trim()).filter(email => email),
+                enabled: true
+            };
+
+            const response = await apiService.post('/api/automated-reports/templates', templateData);
+
+            if (response.data) {
+                setAutomatedTemplates(prev => [...prev, response.data]);
+                setShowAutoTemplateDialog(false);
+                setNewTemplateForm({
+                    name: '',
+                    description: '',
+                    frequency: 'weekly',
+                    recipients: '',
+                    selectedReports: []
+                });
+                setAlert({
+                    type: 'success',
+                    message: 'Plantilla automática creada exitosamente'
+                });
+            }
+        } catch (error: any) {
+            logger.error('Error creando plantilla automática', error);
+            setAlert({
+                type: 'error',
+                message: error.message || 'Error al crear la plantilla automática'
+            });
+        }
+    };
+
+    const getStatusChip = (status: GeneratedReport['status']) => {
+        const statusConfig = {
+            PENDING: { color: 'warning' as const, label: 'Generando...' },
+            READY: { color: 'success' as const, label: 'Listo' },
+            FAILED: { color: 'error' as const, label: 'Error' }
+        };
+
+        const config = statusConfig[status];
+        return <Chip size="small" color={config.color} label={config.label} />;
+    };
+
+    const getCategoryColor = (category: string) => {
+        switch (category) {
+            case 'emergency': return 'error';
+            case 'operational': return 'primary';
+            case 'maintenance': return 'warning';
+            case 'compliance': return 'info';
+            default: return 'secondary';
+        }
+    };
+
+    const formatFileSize = (bytes: number): string => {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    };
+
+    const formatDate = (dateString: string): string => {
+        return new Date(dateString).toLocaleString('es-ES', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    };
+
+    if (loading) {
+        return (
+            <Container maxWidth="xl" sx={{ py: 4 }}>
+                <Box display="flex" justifyContent="center" alignItems="center" minHeight="400px">
+                    <CircularProgress />
+                </Box>
+            </Container>
+        );
+    }
+
+    return (
+        <Container maxWidth="xl" sx={{ py: { xs: 2, sm: 4 } }}>
+            {/* Header */}
+            <Box sx={{ mb: { xs: 2, sm: 4 } }}>
+                <Typography variant={isMobile ? "h5" : "h4"} component="h1" gutterBottom sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <ReportIcon sx={{ mr: { xs: 1, sm: 2 }, fontSize: { xs: 30, sm: 40 } }} />
+                    Centro Unificado de Reportes
+                </Typography>
+                <Typography variant={isMobile ? "body1" : "h6"} color="text.secondary">
+                    Sistema completo de reportes manuales y automáticos
+                </Typography>
+                {!isMobile && (
+                    <Box sx={{ mt: 1 }}>
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                            Generación manual • Automatización • Plantillas programadas • Historial completo
+                        </Typography>
+                        <Alert severity="info" sx={{ mt: 2 }}>
+                            <strong>🚀 Sistema Unificado:</strong> Esta página combina reportes manuales,
+                            configuración automática, plantillas personalizadas y historial completo en un solo lugar.
+                        </Alert>
+                    </Box>
+                )}
+            </Box>
+
+            {alert && (
+                <Alert severity={alert.type} sx={{ mb: 3 }}>
+                    {alert.message}
+                </Alert>
+            )}
+
+            <Paper elevation={2}>
+                <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+                    <Tabs
+                        value={activeTab}
+                        onChange={handleTabChange}
+                        aria-label="reportes unificados tabs"
+                        variant={isMobile ? "scrollable" : "standard"}
+                        scrollButtons={isMobile ? "auto" : false}
+                    >
+                        <Tab
+                            icon={<AddIcon />}
+                            label="Generar Reportes"
+                            iconPosition="start"
+                        />
+                        <Tab
+                            icon={<ScheduleIcon />}
+                            label="Envío Automático"
+                            iconPosition="start"
+                        />
+                        <Tab
+                            icon={<SettingsIcon />}
+                            label="Mis Plantillas"
+                            iconPosition="start"
+                        />
+                        <Tab
+                            icon={<HistoryIcon />}
+                            label="Historial"
+                            iconPosition="start"
+                        />
+                    </Tabs>
+                </Box>
+
+                {/* Pestaña: Generar Reportes */}
+                <TabPanel value={activeTab} index={0}>
+                    <Alert severity="success" sx={{ mb: 3 }}>
+                        <Typography variant="h6" component="div" gutterBottom>
+                            📊 Generación Manual de Reportes
+                        </Typography>
+                        <Typography variant="body2" sx={{ mb: 2 }}>
+                            Crea reportes personalizados basados en las 4 pestañas principales del dashboard ejecutivo.
+                            Cada reporte se genera en PDF con datos actualizados y análisis detallados.
+                        </Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
+                            • <strong>Estados & Tiempos:</strong> KPIs de disponibilidad, rendimiento y costes<br />
+                            • <strong>Puntos Negros:</strong> Eventos críticos y zonas de riesgo con IA<br />
+                            • <strong>Velocidad:</strong> Análisis de conducción y telemetría avanzada<br />
+                            • <strong>Visor Operativo:</strong> Rutas, eficiencia y optimización GPS
+                        </Typography>
+                    </Alert>
+
+                    <Grid container spacing={3}>
+                        {reportTemplates.map((template) => (
+                            <Grid item xs={12} md={6} lg={4} key={template.id}>
+                                <Card
+                                    sx={{
+                                        height: '100%',
+                                        cursor: 'pointer',
+                                        transition: 'transform 0.2s',
+                                        '&:hover': { transform: 'translateY(-4px)' }
+                                    }}
+                                    onClick={() => handleGenerateReport(template)}
+                                >
+                                    <CardContent>
+                                        <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 2 }}>
+                                            <Box sx={{ color: `${getCategoryColor(template.category)}.main` }}>
+                                                {template.icon}
+                                            </Box>
+                                            <Chip
+                                                label={template.category.toUpperCase()}
+                                                size="small"
+                                                color={getCategoryColor(template.category)}
+                                            />
+                                        </Stack>
+
+                                        <Typography variant="h6" gutterBottom>
+                                            {template.name}
+                                        </Typography>
+
+                                        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                                            {template.description}
+                                        </Typography>
+
+                                        <Stack direction="row" justifyContent="space-between" alignItems="center">
+                                            <Typography variant="caption" color="text.secondary">
+                                                Tiempo estimado: {template.estimatedTime}
+                                            </Typography>
+                                            <Button
+                                                size="small"
+                                                variant="contained"
+                                                color={getCategoryColor(template.category)}
+                                            >
+                                                Generar
+                                            </Button>
+                                        </Stack>
+                                    </CardContent>
+                                </Card>
+                            </Grid>
+                        ))}
+                    </Grid>
+                </TabPanel>
+
+                {/* Pestaña: Envío Automático */}
+                <TabPanel value={activeTab} index={1}>
+                    <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center' }}>
+                        <ScheduleIcon sx={{ mr: 1 }} />
+                        Configuración de Envío Automático
+                    </Typography>
+
+                    <Alert severity="warning" sx={{ mb: 3 }}>
+                        <Typography variant="body2" sx={{ mb: 1 }}>
+                            <strong>⚠️ Configuración Simplificada:</strong> Actualmente envía reportes con la configuración actual del sistema.
+                            En futuras versiones podrás seleccionar qué reportes incluir específicamente.
+                        </Typography>
+                        <Typography variant="body2">
+                            Una vez activado, el sistema enviará automáticamente reportes semanales/mensuales
+                            a los emails configurados sin intervención manual requerida.
+                        </Typography>
+                    </Alert>
+
+                    <Box sx={{ maxWidth: 600 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+                            <Typography variant="body1" sx={{ flex: 1 }}>
+                                Habilitar reportes automatizados
+                            </Typography>
+                            <Checkbox
+                                checked={enabled}
+                                onChange={(e) => setEnabled(e.target.checked)}
+                            />
+                        </Box>
+
+                        {enabled && (
+                            <>
+                                <FormControl fullWidth sx={{ mb: 2 }}>
+                                    <InputLabel>Frecuencia</InputLabel>
+                                    <Select
+                                        value={frequency}
+                                        onChange={(e) => setFrequency(e.target.value as 'weekly' | 'monthly')}
+                                        label="Frecuencia"
+                                    >
+                                        <MenuItem value="weekly">Semanal (Lunes 9:00 AM)</MenuItem>
+                                        <MenuItem value="monthly">Mensual (1ro del mes 9:00 AM)</MenuItem>
+                                    </Select>
+                                </FormControl>
+
+                                <TextField
+                                    fullWidth
+                                    label="Destinatarios (separados por coma)"
+                                    value={recipients}
+                                    onChange={(e) => setRecipients(e.target.value)}
+                                    placeholder="ejemplo@email.com, otro@email.com"
+                                    helperText="Los reportes se enviarán a estos emails"
+                                    sx={{ mb: 2 }}
+                                />
+
+                                <Button
+                                    variant="contained"
+                                    onClick={handleSaveAutoConfig}
+                                    disabled={saving}
+                                    fullWidth
+                                >
+                                    {saving ? 'Guardando...' : 'Guardar Configuración Automática'}
+                                </Button>
+                            </>
+                        )}
+                    </Box>
+                </TabPanel>
+
+                {/* Pestaña: Mis Plantillas */}
+                <TabPanel value={activeTab} index={2}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
+                        <Box>
+                            <Typography variant="h6">
+                                Mis Plantillas Personalizadas
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                                Crea combinaciones personalizadas de reportes que se envíen automáticamente
+                            </Typography>
+                        </Box>
+                        <Button
+                            variant="contained"
+                            startIcon={<AddIcon />}
+                            onClick={handleCreateAutoTemplate}
+                        >
+                            Nueva Plantilla
+                        </Button>
+                    </Stack>
+
+                    <Grid container spacing={3}>
+                        {automatedTemplates.map((template) => (
+                            <Grid item xs={12} md={6} key={template.id}>
+                                <Card>
+                                    <CardContent>
+                                        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
+                                            <Typography variant="h6">{template.name}</Typography>
+                                            <Chip
+                                                label={template.enabled ? 'ACTIVO' : 'INACTIVO'}
+                                                color={template.enabled ? 'success' : 'default'}
+                                                size="small"
+                                            />
+                                        </Stack>
+
+                                        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                                            {template.description}
+                                        </Typography>
+
+                                        <Box sx={{ mb: 2 }}>
+                                            <Typography variant="body2">
+                                                <strong>Frecuencia:</strong> {template.frequency === 'weekly' ? 'Semanal' : 'Mensual'}
+                                            </Typography>
+                                            <Typography variant="body2">
+                                                <strong>Reportes incluidos:</strong> {template.reportTemplates.length}
+                                            </Typography>
+                                            <Typography variant="body2">
+                                                <strong>Destinatarios:</strong> {template.recipients.length}
+                                            </Typography>
+                                            {template.lastSent && (
+                                                <Typography variant="body2">
+                                                    <strong>Último envío:</strong> {formatDate(template.lastSent)}
+                                                </Typography>
+                                            )}
+                                        </Box>
+
+                                        <Stack direction="row" spacing={1}>
+                                            <Button size="small" variant="outlined">
+                                                Editar
+                                            </Button>
+                                            <Button size="small" variant="outlined" color="error">
+                                                Eliminar
+                                            </Button>
+                                        </Stack>
+                                    </CardContent>
+                                </Card>
+                            </Grid>
+                        ))}
+                    </Grid>
+                </TabPanel>
+
+                {/* Pestaña: Historial Completo */}
+                <TabPanel value={activeTab} index={3}>
+                    <Typography variant="h6" gutterBottom>
+                        Historial Completo de Reportes
+                    </Typography>
+
+                    <TableContainer>
+                        <Table>
+                            <TableHead>
+                                <TableRow>
+                                    <TableCell>Nombre del Reporte</TableCell>
+                                    <TableCell>Categoría</TableCell>
+                                    <TableCell>Fecha</TableCell>
+                                    <TableCell>Tamaño</TableCell>
+                                    <TableCell>Estado</TableCell>
+                                    <TableCell>Tipo</TableCell>
+                                    <TableCell align="center">Acciones</TableCell>
+                                </TableRow>
+                            </TableHead>
+                            <TableBody>
+                                {reports.map((report) => {
+                                    const template = reportTemplates.find(t => t.id === report.type);
+                                    return (
+                                        <TableRow key={report.id} hover>
+                                            <TableCell>
+                                                <Typography variant="body2" fontWeight="medium">
+                                                    {report.name}
+                                                </Typography>
+                                            </TableCell>
+                                            <TableCell>
+                                                {template && (
+                                                    <Chip
+                                                        label={template.category.toUpperCase()}
+                                                        size="small"
+                                                        color={getCategoryColor(template.category)}
+                                                    />
+                                                )}
+                                            </TableCell>
+                                            <TableCell>{formatDate(report.createdAt)}</TableCell>
+                                            <TableCell>
+                                                {report.sizeBytes > 0 ? formatFileSize(report.sizeBytes) : '-'}
+                                            </TableCell>
+                                            <TableCell>{getStatusChip(report.status)}</TableCell>
+                                            <TableCell>
+                                                {report.isAutomated ? (
+                                                    <Chip label="AUTOMÁTICO" size="small" color="secondary" />
+                                                ) : (
+                                                    <Chip label="MANUAL" size="small" color="primary" />
+                                                )}
+                                            </TableCell>
+                                            <TableCell align="center">
+                                                <Stack direction="row" spacing={1} justifyContent="center">
+                                                    {report.status === 'READY' && (
+                                                        <>
+                                                            <Tooltip title="Descargar PDF">
+                                                                <IconButton size="small" color="primary">
+                                                                    <DownloadIcon />
+                                                                </IconButton>
+                                                            </Tooltip>
+                                                            <Tooltip title="Vista previa">
+                                                                <IconButton size="small" color="secondary">
+                                                                    <ViewIcon />
+                                                                </IconButton>
+                                                            </Tooltip>
+                                                        </>
+                                                    )}
+                                                    {report.status === 'PENDING' && (
+                                                        <CircularProgress size={20} />
+                                                    )}
+                                                </Stack>
+                                            </TableCell>
+                                        </TableRow>
+                                    );
+                                })}
+                            </TableBody>
+                        </Table>
+                    </TableContainer>
+                </TabPanel>
+            </Paper>
+
+            {/* Diálogo para generar reporte manual */}
+            <Dialog
+                open={showGenerateDialog}
+                onClose={() => setShowGenerateDialog(false)}
+                maxWidth="md"
+                fullWidth
+            >
+                <DialogTitle>
+                    Generar Reporte: {selectedTemplate?.name}
+                </DialogTitle>
+                <DialogContent>
+                    {selectedTemplate && (
+                        <Stack spacing={3} sx={{ mt: 2 }}>
+                            <Typography variant="body2" color="text.secondary">
+                                {selectedTemplate.description}
+                            </Typography>
+
+                            {selectedTemplate.parameters.map((param) => (
+                                <Box key={param.name}>
+                                    {param.type === 'date' && (
+                                        <TextField
+                                            fullWidth
+                                            type="date"
+                                            label={param.label}
+                                            value={reportParams[param.name] || ''}
+                                            onChange={(e) => setReportParams(prev => ({
+                                                ...prev,
+                                                [param.name]: e.target.value
+                                            }))}
+                                            required={param.required}
+                                            InputLabelProps={{ shrink: true }}
+                                        />
+                                    )}
+
+                                    {param.type === 'select' && (
+                                        <FormControl fullWidth>
+                                            <InputLabel>{param.label}</InputLabel>
+                                            <Select
+                                                value={reportParams[param.name] || param.options?.[0] || ''}
+                                                label={param.label}
+                                                onChange={(e) => setReportParams(prev => ({
+                                                    ...prev,
+                                                    [param.name]: e.target.value
+                                                }))}
+                                            >
+                                                {param.options?.map((option) => (
+                                                    <MenuItem key={option} value={option}>
+                                                        {option}
+                                                    </MenuItem>
+                                                ))}
+                                            </Select>
+                                        </FormControl>
+                                    )}
+
+                                    {param.type === 'boolean' && (
+                                        <FormControlLabel
+                                            control={
+                                                <Checkbox
+                                                    checked={reportParams[param.name] ?? param.defaultValue ?? false}
+                                                    onChange={(e) => setReportParams(prev => ({
+                                                        ...prev,
+                                                        [param.name]: e.target.checked
+                                                    }))}
+                                                />
+                                            }
+                                            label={param.label}
+                                        />
+                                    )}
+                                </Box>
+                            ))}
+                        </Stack>
+                    )}
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setShowGenerateDialog(false)}>
+                        Cancelar
+                    </Button>
+                    <Button
+                        onClick={handleGenerateConfirm}
+                        variant="contained"
+                        disabled={generatingReport}
+                        startIcon={generatingReport ? <CircularProgress size={20} /> : <AddIcon />}
+                    >
+                        {generatingReport ? 'Generando...' : 'Generar Reporte'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* Diálogo para crear plantilla automática */}
+            <Dialog
+                open={showAutoTemplateDialog}
+                onClose={() => setShowAutoTemplateDialog(false)}
+                maxWidth="md"
+                fullWidth
+            >
+                <DialogTitle>
+                    {selectedAutoTemplate ? 'Editar' : 'Crear'} Plantilla Automática
+                </DialogTitle>
+                <DialogContent>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                        Crea una plantilla que combine múltiples reportes y se envíe automáticamente según la frecuencia especificada.
+                    </Typography>
+
+                    <TextField
+                        fullWidth
+                        label="Nombre de la Plantilla"
+                        value={newTemplateForm.name}
+                        onChange={(e) => setNewTemplateForm(prev => ({ ...prev, name: e.target.value }))}
+                        sx={{ mb: 2 }}
+                    />
+
+                    <TextField
+                        fullWidth
+                        label="Descripción"
+                        multiline
+                        rows={2}
+                        value={newTemplateForm.description}
+                        onChange={(e) => setNewTemplateForm(prev => ({ ...prev, description: e.target.value }))}
+                        sx={{ mb: 2 }}
+                    />
+
+                    <FormControl fullWidth sx={{ mb: 2 }}>
+                        <InputLabel>Frecuencia</InputLabel>
+                        <Select
+                            value={newTemplateForm.frequency}
+                            onChange={(e) => setNewTemplateForm(prev => ({ ...prev, frequency: e.target.value as 'weekly' | 'monthly' }))}
+                        >
+                            <MenuItem value="weekly">Semanal</MenuItem>
+                            <MenuItem value="monthly">Mensual</MenuItem>
+                        </Select>
+                    </FormControl>
+
+                    <Typography variant="subtitle2" gutterBottom>
+                        Seleccionar Reportes a Incluir:
+                    </Typography>
+                    <List>
+                        {reportTemplates.map((template) => (
+                            <ListItem key={template.id}>
+                                <ListItemText
+                                    primary={template.name}
+                                    secondary={`${template.category} • ${template.estimatedTime}`}
+                                />
+                                <Checkbox
+                                    checked={newTemplateForm.selectedReports.includes(template.id)}
+                                    onChange={(e) => {
+                                        const checked = e.target.checked;
+                                        setNewTemplateForm(prev => ({
+                                            ...prev,
+                                            selectedReports: checked
+                                                ? [...prev.selectedReports, template.id]
+                                                : prev.selectedReports.filter(id => id !== template.id)
+                                        }));
+                                    }}
+                                />
+                            </ListItem>
+                        ))}
+                    </List>
+
+                    <TextField
+                        fullWidth
+                        label="Destinatarios (emails separados por coma)"
+                        value={newTemplateForm.recipients}
+                        onChange={(e) => setNewTemplateForm(prev => ({ ...prev, recipients: e.target.value }))}
+                        sx={{ mt: 2 }}
+                    />
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setShowAutoTemplateDialog(false)}>
+                        Cancelar
+                    </Button>
+                    <Button onClick={handleSaveAutoTemplate} variant="contained">
+                        {selectedAutoTemplate ? 'Actualizar' : 'Crear'} Plantilla
+                    </Button>
+                </DialogActions>
+            </Dialog>
+        </Container>
+    );
+};
+
+export default memo(ReportesUnificadosPage);

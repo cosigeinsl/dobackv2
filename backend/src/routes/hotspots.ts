@@ -5,14 +5,12 @@ import { authenticate } from '../middleware/auth';
 import { unifiedCacheMiddleware } from '../middleware/optimization';
 import { requireOrg } from '../middleware/requireOrg';
 import { mapDataCache } from '../services/CacheService';
-import { EventDetectionService } from '../services/EventDetectionService';
 import { tomtomSpeedLimitsService } from '../services/TomTomSpeedLimitsService';
 import { logger } from '../utils/logger';
-import { 
-    normalizeSeverityLower, 
+import {
     classifySeverityFromSILower,
-    normalizeSI,
-    SEVERITY_THRESHOLDS 
+    normalizeSeverityLower,
+    SEVERITY_THRESHOLDS
 } from '../utils/severity';
 
 const router = Router();
@@ -248,7 +246,7 @@ async function clusterEventsPostGIS(
     `);
 
     // Transformar a formato esperado por el endpoint
-        const processedClusters = clusteredEvents.map((cluster, idx) => {
+    const processedClusters = clusteredEvents.map((cluster, idx) => {
         // Determinar severidad dominante
         let dominantSeverity: 'grave' | 'moderada' | 'leve' = 'leve';
         if (cluster.grave_count > 0) dominantSeverity = 'grave';
@@ -265,10 +263,10 @@ async function clusterEventsPostGIS(
                 }
             }
             details = details || {};
-            
+
             // ✅ CORRECCIÓN: Extraer velocidad del evento si no está en el campo directo
             let eventSpeed = event.speed ?? null;
-            
+
             // ✅ Si speed es null o 0, intentar extraer de details
             if (!eventSpeed || eventSpeed === 0) {
                 // 1. Intentar desde details.velocity
@@ -278,7 +276,7 @@ async function clusterEventsPostGIS(
                         eventSpeed = velocityVal;
                     }
                 }
-                
+
                 // 2. Intentar desde details.valores.velocity
                 if ((!eventSpeed || eventSpeed === 0) && details.valores?.velocity !== undefined && details.valores?.velocity !== null) {
                     const velocityVal = Number(details.valores.velocity);
@@ -286,7 +284,7 @@ async function clusterEventsPostGIS(
                         eventSpeed = velocityVal;
                     }
                 }
-                
+
                 // 3. Intentar desde details.can.vehicleSpeed
                 if ((!eventSpeed || eventSpeed === 0) && details.can?.vehicleSpeed !== undefined && details.can?.vehicleSpeed !== null) {
                     const vehicleSpeedVal = Number(details.can.vehicleSpeed);
@@ -295,12 +293,12 @@ async function clusterEventsPostGIS(
                     }
                 }
             }
-            
+
             // ✅ Si la velocidad es < 100, puede estar en m/s, convertir a km/h
             if (eventSpeed && eventSpeed > 0 && eventSpeed < 100) {
                 eventSpeed = eventSpeed * 3.6;
             }
-            
+
             // ✅ Logging para depuración (solo para el primer evento del primer cluster)
             if (idx === 0 && events.indexOf(event) === 0) {
                 logger.debug('🔍 Procesando velocidad del evento', {
@@ -317,7 +315,7 @@ async function clusterEventsPostGIS(
                     detailsCanVehicleSpeed: details?.can?.vehicleSpeed
                 });
             }
-            
+
             // ✅ Añadir velocidad al evento si se encontró, y SIEMPRE preservar details parseado
             return {
                 ...event,
@@ -326,13 +324,13 @@ async function clusterEventsPostGIS(
                 details: details  // ✅ CRÍTICO: Usar details parseado, no event.details
             };
         });
-        
+
         // ✅ AGRUPACIÓN TEMPORAL MEJORADA: Agrupar eventos que ocurren en el mismo momento
         // Si múltiples eventos ocurren dentro de una ventana temporal (timeWindowSeconds),
         // se consideran como un solo evento y solo se devuelve el evento representativo (más severo)
         let temporalFrequency = 1;
         let groupedEvents: any[] = [];
-        
+
         if (events.length > 0 && timeWindowSeconds > 0) {
             // Ordenar eventos por timestamp
             const sortedEvents = [...events].sort((a, b) => {
@@ -340,22 +338,22 @@ async function clusterEventsPostGIS(
                 const timeB = new Date(b.timestamp || b.last_occurrence || 0).getTime();
                 return timeA - timeB;
             });
-            
+
             // Agrupar eventos en ventanas temporales
             const temporalWindows: any[][] = [];
             let currentWindow: any[] = [];
             let windowStart: number | null = null;
-            
+
             for (const event of sortedEvents) {
                 const eventTime = new Date(event.timestamp || event.last_occurrence || 0).getTime();
-                
+
                 if (windowStart === null) {
                     // Primer evento de la ventana
                     windowStart = eventTime;
                     currentWindow = [event];
                 } else {
                     const timeDiff = (eventTime - windowStart) / 1000; // Diferencia en segundos
-                    
+
                     if (timeDiff <= timeWindowSeconds) {
                         // Evento dentro de la ventana temporal actual
                         currentWindow.push(event);
@@ -369,22 +367,22 @@ async function clusterEventsPostGIS(
                     }
                 }
             }
-            
+
             // Agregar última ventana
             if (currentWindow.length > 0) {
                 temporalWindows.push(currentWindow);
             }
-            
+
             // Para cada ventana temporal, seleccionar el evento representativo (más severo)
             // Orden de severidad: grave > moderada > leve
             const severityPriority: Record<string, number> = { grave: 3, moderada: 2, leve: 1 };
-            
+
             groupedEvents = temporalWindows.map(window => {
                 // Encontrar el evento más severo de la ventana
                 let representativeEvent = window[0];
                 const repSeverity = normalizeSeverityLower(representativeEvent.severity);
                 let maxPriority = severityPriority[repSeverity] || 1;
-                
+
                 for (const event of window) {
                     const eventSeverity = normalizeSeverityLower(event.severity);
                     const priority = severityPriority[eventSeverity] || 1;
@@ -397,7 +395,7 @@ async function clusterEventsPostGIS(
                         continue;
                     }
                 }
-                
+
                 // Si hay múltiples eventos en la ventana, añadir metadata sobre cuántos se agruparon
                 if (window.length > 1) {
                     representativeEvent = {
@@ -406,13 +404,13 @@ async function clusterEventsPostGIS(
                         _groupedEvents: window.map(e => e.id || e.timestamp).filter(Boolean)
                     };
                 }
-                
+
                 return representativeEvent;
             });
-            
+
             // La frecuencia es el número de ventanas temporales únicas
             temporalFrequency = temporalWindows.length;
-            
+
             // ✅ Verificación de seguridad: asegurar que siempre haya eventos agrupados
             if (groupedEvents.length === 0 && events.length > 0) {
                 logger.warn('Agrupación temporal resultó en 0 eventos, usando eventos originales', {
@@ -432,7 +430,7 @@ async function clusterEventsPostGIS(
         // ✅ IMPORTANTE: Mantener frecuencia original para filtros, pero usar frecuencia temporal para display
         // La frecuencia original es la cantidad de eventos espaciales del cluster
         const originalFrequency = parseInt(cluster.frequency) || events.length || 1;
-        
+
         return {
             id: `postgis_cluster_${cluster.cluster_id || idx}`,
             lat: parseFloat(cluster.lat),
@@ -451,7 +449,7 @@ async function clusterEventsPostGIS(
             dominantSeverity
         };
     });
-    
+
     return processedClusters;
 }
 
@@ -602,7 +600,7 @@ function clusterEvents(events: any[], radiusMeters: number = 20, timeWindowSecon
         // se consideran como un solo evento y solo se devuelve el evento representativo (más severo)
         let temporalFrequency = 1;
         let groupedEvents: any[] = [];
-        
+
         if (clusterEventsList.length > 0 && timeWindowSeconds > 0) {
             // Ordenar eventos por timestamp
             const sortedEvents = [...clusterEventsList].sort((a, b) => {
@@ -610,22 +608,22 @@ function clusterEvents(events: any[], radiusMeters: number = 20, timeWindowSecon
                 const timeB = new Date(b.timestamp || b.last_occurrence || 0).getTime();
                 return timeA - timeB;
             });
-            
+
             // Agrupar eventos en ventanas temporales
             const temporalWindows: any[][] = [];
             let currentWindow: any[] = [];
             let windowStart: number | null = null;
-            
+
             for (const event of sortedEvents) {
                 const eventTime = new Date(event.timestamp || event.last_occurrence || 0).getTime();
-                
+
                 if (windowStart === null) {
                     // Primer evento de la ventana
                     windowStart = eventTime;
                     currentWindow = [event];
                 } else {
                     const timeDiff = (eventTime - windowStart) / 1000; // Diferencia en segundos
-                    
+
                     if (timeDiff <= timeWindowSeconds) {
                         // Evento dentro de la ventana temporal actual
                         currentWindow.push(event);
@@ -639,22 +637,22 @@ function clusterEvents(events: any[], radiusMeters: number = 20, timeWindowSecon
                     }
                 }
             }
-            
+
             // Agregar última ventana
             if (currentWindow.length > 0) {
                 temporalWindows.push(currentWindow);
             }
-            
+
             // Para cada ventana temporal, seleccionar el evento representativo (más severo)
             // Orden de severidad: grave > moderada > leve
             const severityPriority: Record<string, number> = { grave: 3, moderada: 2, leve: 1 };
-            
+
             groupedEvents = temporalWindows.map(window => {
                 // Encontrar el evento más severo de la ventana
                 let representativeEvent = window[0];
                 const repSeverity = normalizeSeverityLower(representativeEvent.severity);
                 let maxPriority = severityPriority[repSeverity] || 1;
-                
+
                 for (const event of window) {
                     const eventSeverity = normalizeSeverityLower(event.severity);
                     const priority = severityPriority[eventSeverity] || 1;
@@ -667,7 +665,7 @@ function clusterEvents(events: any[], radiusMeters: number = 20, timeWindowSecon
                         continue;
                     }
                 }
-                
+
                 // Si hay múltiples eventos en la ventana, añadir metadata sobre cuántos se agruparon
                 if (window.length > 1) {
                     representativeEvent = {
@@ -676,13 +674,13 @@ function clusterEvents(events: any[], radiusMeters: number = 20, timeWindowSecon
                         _groupedEvents: window.map(e => e.id || e.timestamp).filter(Boolean)
                     };
                 }
-                
+
                 return representativeEvent;
             });
-            
+
             // La frecuencia es el número de ventanas temporales únicas
             temporalFrequency = temporalWindows.length;
-            
+
             // ✅ Verificación de seguridad: asegurar que siempre haya eventos agrupados
             if (groupedEvents.length === 0 && clusterEventsList.length > 0) {
                 logger.warn('Agrupación temporal resultó en 0 eventos, usando eventos originales', {
@@ -702,7 +700,7 @@ function clusterEvents(events: any[], radiusMeters: number = 20, timeWindowSecon
         // ✅ IMPORTANTE: Mantener frecuencia original para filtros, pero usar frecuencia temporal para display
         // La frecuencia original es la cantidad de eventos espaciales del cluster
         const originalFrequency = clusterEventsList.length;
-        
+
         clusters.push({
             id: `cluster_${clusters.length}`,
             lat: centroidLat,
@@ -802,25 +800,25 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
 
         let filteredClusters: any[] = [];
         let eventosProcesados: any[] = [];
-        
+
         // ✅ CORRECCIÓN: Contar eventos totales que cumplen con los filtros (excepto minFrequency) ANTES del clustering
         let totalEventsBeforeClustering = 0;
         let totalEventsBySeverity = { grave: 0, moderada: 0, leve: 0 };
         let eventsWithoutCoords = 0; // ✅ MEJORA: Contador de eventos sin coordenadas
-        
+
         try {
             const uniqueVehicleIds = vehicleIds && vehicleIds.length > 0
                 ? Array.from(new Set(vehicleIds.filter(Boolean)))
                 : [];
-            
+
             // ✅ Usar dateFrom y dateToExclusive ya definidas arriba (líneas 753-758)
             const severityValue = mapSeverityFilter(severityFilter);
-            
+
             const countConditions: Prisma.Sql[] = [
                 Prisma.sql`se.lat != 0 AND se.lon != 0`,
                 Prisma.sql`s."organizationId" = ${organizationId}`
             ];
-            
+
             if (dateFrom) {
                 countConditions.push(Prisma.sql`se.timestamp >= ${dateFrom}`);
             }
@@ -838,9 +836,9 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                 const rotativoValue = rotativoFilter === 'on' ? 1 : 0;
                 countConditions.push(Prisma.sql`COALESCE(se."rotativoState", 0) = ${rotativoValue}`);
             }
-            
+
             const countWhereClause = Prisma.join(countConditions, Prisma.sql` AND `);
-            
+
             // ✅ UNIFICADO: Contar eventos totales y por severidad usando SI como fuente primaria
             // Usa la misma lógica que KPIs para garantizar consistencia
             const eventCounts = await prisma.$queryRaw<Array<{
@@ -899,7 +897,7 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                     SUM(CASE WHEN classified_severity = 'leve' THEN 1 ELSE 0 END)::bigint as leve
                 FROM events_with_classification
             `);
-            
+
             if (eventCounts && eventCounts.length > 0) {
                 totalEventsBeforeClustering = Number(eventCounts[0].total);
                 const graveCount = Number(eventCounts[0].grave);
@@ -907,14 +905,14 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                 const leveCount = Number(eventCounts[0].leve);
                 const sumCounted = graveCount + moderadaCount + leveCount;
                 const diferencia = totalEventsBeforeClustering - sumCounted;
-                
+
                 // ✅ CORRECCIÓN CRÍTICA: Si hay diferencia, los eventos sin severidad se cuentan como "leve"
                 totalEventsBySeverity = {
                     grave: graveCount,
                     moderada: moderadaCount,
                     leve: leveCount + diferencia // Agregar eventos sin severidad a "leve"
                 };
-                
+
                 logger.info('📊 Eventos totales antes del clustering (desde BD)', {
                     total: totalEventsBeforeClustering,
                     grave: graveCount,
@@ -925,17 +923,17 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                     sum: totalEventsBySeverity.grave + totalEventsBySeverity.moderada + totalEventsBySeverity.leve
                 });
             }
-            
+
             // ✅ MEJORA: Contar eventos sin coordenadas válidas
             const uniqueVehicleIdsForNoCoords = vehicleIds && vehicleIds.length > 0
                 ? Array.from(new Set(vehicleIds.filter(Boolean)))
                 : [];
-            
+
             const noCoordConditions: Prisma.Sql[] = [
                 Prisma.sql`(se.lat IS NULL OR se.lon IS NULL OR (se.lat = 0 AND se.lon = 0) OR se.geog IS NULL)`,
                 Prisma.sql`s."organizationId" = ${organizationId}`
             ];
-            
+
             if (dateFrom) {
                 noCoordConditions.push(Prisma.sql`se.timestamp >= ${dateFrom}`);
             }
@@ -953,25 +951,25 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                 const rotativoValue = rotativoFilter === 'on' ? 1 : 0;
                 noCoordConditions.push(Prisma.sql`COALESCE(se."rotativoState", 0) = ${rotativoValue}`);
             }
-            
+
             const noCoordWhereClause = Prisma.join(noCoordConditions, Prisma.sql` AND `);
-            
+
             const noCoordCount = await prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
                 SELECT COUNT(*)::bigint as count
                 FROM stability_events se
                 JOIN "Session" s ON se."session_id" = s.id
                 WHERE ${noCoordWhereClause}
             `);
-            
-            eventsWithoutCoords = noCoordCount && noCoordCount.length > 0 
-                ? Number(noCoordCount[0].count) 
+
+            eventsWithoutCoords = noCoordCount && noCoordCount.length > 0
+                ? Number(noCoordCount[0].count)
                 : 0;
-            
+
             if (eventsWithoutCoords > 0) {
                 logger.warn(`⚠️ ${eventsWithoutCoords} eventos sin coordenadas válidas (no aparecen en el mapa)`, {
                     eventsWithoutCoords,
                     totalEventsWithCoords: totalEventsBeforeClustering,
-                    percentage: totalEventsBeforeClustering > 0 
+                    percentage: totalEventsBeforeClustering > 0
                         ? ((eventsWithoutCoords / (totalEventsBeforeClustering + eventsWithoutCoords)) * 100).toFixed(1) + '%'
                         : '0%'
                 });
@@ -1051,7 +1049,7 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                 const eventos = await Promise.all(eventosDB.map(async (e) => {
                     const details = e.details as any || {};
                     const si = details.valores?.si ?? details.si ?? 0;
-                    
+
                     // ✅ CORRECCIÓN: Extraer velocidad del evento (puede estar en e.speed o details.velocity)
                     // ✅ NO usar || 0 porque convierte null en 0, usar ?? null
                     let eventSpeed: number | null = e.speed ?? null;
@@ -1062,17 +1060,17 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                     if (eventSpeed && eventSpeed > 0 && eventSpeed < 100) {
                         eventSpeed = eventSpeed * 3.6;
                     }
-                    
+
                     // ✅ CORRECCIÓN: Obtener límite de velocidad para esta ubicación
                     let speedLimit = 0;
                     let speedExcess = 0;
                     let speedViolationType: 'grave' | 'moderada' | 'leve' | null = null;
-                    
+
                     if (e.lat && e.lon && eventSpeed && eventSpeed > 0) {
                         try {
                             const limitInfo = await tomtomSpeedLimitsService.obtenerLimiteVelocidad(e.lat, e.lon);
                             speedLimit = limitInfo.speedLimit || 0;
-                            
+
                             // ✅ Si no hay límite de TomTom, usar fallback según tipo de vía
                             if (!speedLimit || speedLimit <= 0) {
                                 // Detectar tipo de vía por velocidad
@@ -1080,7 +1078,7 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                                 let roadType: 'urban' | 'interurban' | 'highway' = 'urban';
                                 if (eventSpeed > 100) roadType = 'highway';
                                 else if (eventSpeed > 70) roadType = 'interurban';
-                                
+
                                 // Límites DGT para vehículos de emergencia
                                 const rotativoOn = e.rotativoState === 1;
                                 if (inPark) {
@@ -1091,11 +1089,11 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                                     speedLimit = roadType === 'highway' ? 120 : roadType === 'interurban' ? 90 : 50;
                                 }
                             }
-                            
+
                             // ✅ Calcular exceso de velocidad
                             if (speedLimit > 0 && eventSpeed > speedLimit) {
                                 speedExcess = eventSpeed - speedLimit;
-                                
+
                                 // Clasificar según normativa DGT
                                 if (speedExcess > 20) {
                                     speedViolationType = 'grave';
@@ -1114,15 +1112,15 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                             });
                         }
                     }
-                    
+
                     // ✅ UNIFICADO: Usar función de clasificación centralizada
                     // Usa la misma lógica que KPIs para garantizar consistencia
                     const severity = classifySeverityFromSILower(si, e.severity);
-                    
+
                     // Generar categoría visual basada en severidad clasificada
                     let category = '🟢 Leve';
                     let categoryDescription = 'Evento de bajo riesgo';
-                    
+
                     if (severity === 'grave') {
                         category = '🔴 Grave';
                         categoryDescription = si && !isNaN(si) && si > 0
@@ -1154,7 +1152,7 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                             severityOriginal: e.severity
                         });
                     }
-                    
+
                     // ✅ LOG DETALLADO: Muestra distribución de SI por severidad (solo primeros 20 eventos)
                     if (eventosProcesados.length < 20) {
                         logger.debug('🔍 Clasificación de evento', {
@@ -1301,7 +1299,7 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
         // ✅ CORRECCIÓN: Usar el total de eventos ANTES del clustering para las estadísticas
         // Esto muestra el total real de eventos que cumplen con los filtros, no solo los que forman clusters
         const totalEventsForStats = totalEventsBeforeClustering > 0 ? totalEventsBeforeClustering : totalEventos;
-        
+
         // ✅ CORRECCIÓN: Calcular estadísticas desde eventos procesados si no hay datos previos
         let severityStatsForResponse = totalEventsBeforeClustering > 0 ? totalEventsBySeverity : {
             grave: eventosProcesados.filter(e => {
@@ -1317,11 +1315,11 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                 return sev === 'leve' || sev === '' || !e.severity;
             }).length
         };
-        
+
         // ✅ CORRECCIÓN CRÍTICA: Ajustar estadísticas si no suman el total
         let statsSum = severityStatsForResponse.grave + severityStatsForResponse.moderada + severityStatsForResponse.leve;
         const diferenciaStats = totalEventsForStats - statsSum;
-        
+
         if (diferenciaStats > 0) {
             // Si hay diferencia, los eventos sin clasificar se cuentan como "leve"
             severityStatsForResponse.leve += diferenciaStats;
@@ -1332,7 +1330,7 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                 leveDespues: severityStatsForResponse.leve
             });
         }
-        
+
         // ✅ LOG CRÍTICO: Verificar que las estadísticas sumen correctamente
         const eventosGrave = eventosProcesados.filter(e => {
             const sev = (e.severity || '').toLowerCase().trim();
@@ -1346,11 +1344,11 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
             const sev = (e.severity || '').toLowerCase().trim();
             return sev === 'leve' || sev === '' || !e.severity;
         });
-        
+
         const siGrave = eventosGrave.map(e => e.si).filter(si => si !== undefined && !isNaN(si) && si > 0);
         const siModerada = eventosModerada.map(e => e.si).filter(si => si !== undefined && !isNaN(si) && si > 0);
         const siLeve = eventosLeve.map(e => e.si).filter(si => si !== undefined && !isNaN(si) && si > 0);
-        
+
         logger.info('📊 Estadísticas de severidad calculadas (desde eventos procesados)', {
             grave: severityStatsForResponse.grave,
             moderada: severityStatsForResponse.moderada,
@@ -1468,7 +1466,7 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
         const timeWindowSeconds = 10;
         const from = startDate;
         const to = endDate;
-        
+
         const cacheKey = buildHotspotCacheKey('ranking', {
             organizationId,
             from: startDate,
@@ -1478,7 +1476,7 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
             vehicleIds,
             limit
         });
-        
+
         // ✅ Intentar obtener clusters desde cache de critical-points primero
         const criticalPointsCacheKey = buildHotspotCacheKey('critical', {
             organizationId,
@@ -1491,10 +1489,10 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
             minFrequency,
             mode: 'cluster'
         });
-        
+
         let clusters: any[] = [];
         let clustersFromCache = false;
-        
+
         // Intentar obtener desde cache de critical-points
         const cachedCritical = mapDataCache.get<{ success: boolean; data: any }>(criticalPointsCacheKey);
         if (cachedCritical && cachedCritical.data && cachedCritical.data.clusters && Array.isArray(cachedCritical.data.clusters)) {
@@ -1510,7 +1508,7 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
                 } : null
             });
         }
-        
+
         // Si no hay cache, generar clusters igual que critical-points
         if (!clustersFromCache) {
             try {
@@ -1528,7 +1526,7 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
                         rotativo: rotativoFilter
                     }
                 );
-                
+
                 logger.info(`Ranking con PostGIS: ${clusters.length} clusters encontrados`);
             } catch (postgisError) {
                 logger.error('Error en PostGIS clustering para ranking:', postgisError);
@@ -1543,7 +1541,7 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
                 return res.json(emptyPayload);
             }
         }
-        
+
         // ✅ Asegurar que todos los clusters tengan severity_counts correctos ANTES de filtrar
         clusters = clusters.map(cluster => {
             // Si no tiene severity_counts, calcularlo desde los eventos
@@ -1560,14 +1558,14 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
                     const sev = e.severity?.toLowerCase() || 'leve';
                     return sev === 'leve' && sev !== 'grave' && sev !== 'moderada';
                 }).length;
-                
+
                 cluster.severity_counts = {
                     grave,
                     moderada,
                     leve
                 };
             }
-            
+
             // ✅ CORRECCIÓN CRÍTICA: frequency es el total de eventos (ej: 13)
             // severity_counts debe sumar exactamente frequency
             const totalEventsInCluster = cluster.frequency || 0;
@@ -1575,14 +1573,14 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
             let moderadaCount = cluster.severity_counts?.moderada || 0;
             let leveCount = cluster.severity_counts?.leve || 0;
             const currentSum = graveCount + moderadaCount + leveCount;
-            
+
             // ✅ Si los conteos NO suman el total, ajustar proporcionalmente
             if (currentSum !== totalEventsInCluster && totalEventsInCluster > 0) {
                 if (currentSum > 0) {
                     // Mantener proporciones pero escalar al total
                     const graveRatio = graveCount / currentSum;
                     const moderadaRatio = moderadaCount / currentSum;
-                    
+
                     graveCount = Math.round(totalEventsInCluster * graveRatio);
                     moderadaCount = Math.round(totalEventsInCluster * moderadaRatio);
                     leveCount = totalEventsInCluster - graveCount - moderadaCount;
@@ -1590,19 +1588,19 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
                     // Si no hay conteos, asumir todos leves
                     leveCount = totalEventsInCluster;
                 }
-                
+
                 cluster.severity_counts = {
                     grave: graveCount,
                     moderada: moderadaCount,
                     leve: leveCount
                 };
             }
-            
+
             cluster.totalEvents = totalEventsInCluster;
-            
+
             return cluster;
         });
-        
+
         // ✅ Aplicar filtro de minFrequency DESPUÉS de calcular totalEvents
         const clustersBeforeFilter = clusters.length;
         clusters = clusters.filter(cluster => {
@@ -1629,7 +1627,7 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
                 severity_counts: clusters[0].severity_counts
             } : null
         });
-        
+
         // Ordenar por frecuencia y severidad
         clusters.sort((a, b) => {
             const severityWeight: Record<string, number> = { grave: 3, moderada: 2, leve: 1, normal: 0 };
@@ -1657,7 +1655,7 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
                 hasLatLng: !!(clusters[0].lat && clusters[0].lng)
             } : null
         });
-        
+
         const clustersForRanking = clusters.slice(0, limit);
         logger.info('🔍 CLUSTERS PARA RANKING:', {
             count: clustersForRanking.length,
@@ -1670,7 +1668,7 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
                 lng: c.lng
             }))
         });
-        
+
         const ranking = clustersForRanking.map((cluster, index) => {
             const rankingItem = {
                 rank: index + 1,
@@ -1684,11 +1682,11 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
                 lastOccurrence: cluster.lastOccurrence,
                 dominantSeverity: cluster.dominantSeverity || 'leve'
             };
-            
+
             logger.debug(`Ranking item ${index + 1}:`, rankingItem);
             return rankingItem;
         });
-        
+
         logger.info('🔍 RANKING GENERADO:', {
             rankingLength: ranking.length,
             ranking: ranking.slice(0, 3)
@@ -1722,7 +1720,7 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
                 location: r.location
             }))
         });
-        
+
         // ✅ LOG CRÍTICO: Si hay clusters pero no ranking, investigar
         if (clusters.length > 0 && ranking.length === 0) {
             logger.error('❌ ERROR CRÍTICO: Hay clusters pero el ranking está vacío', {
@@ -1775,7 +1773,7 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
         const totalModerada = ranking.reduce((sum, item) => sum + (item.moderada || 0), 0);
         const totalLeve = ranking.reduce((sum, item) => sum + (item.leve || 0), 0);
         const totalClusters = ranking.length;
-        
+
         const responsePayload = {
             success: true,
             data: {

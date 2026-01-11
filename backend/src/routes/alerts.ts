@@ -18,7 +18,7 @@ router.get(
   requireOrg,
   async (req: Request, res: Response) => {
     try {
-      const organizationId = req.organizationId!;
+      const organizationId = req.orgId!;
       const { severity, types, vehicleId } = req.query;
 
       const filters: any = {};
@@ -62,7 +62,7 @@ router.get(
   requireOrg,
   async (req: Request, res: Response) => {
     try {
-      const organizationId = req.organizationId!;
+      const organizationId = req.orgId!;
 
       const alerts = await alertsService.getCriticalAlerts(organizationId);
 

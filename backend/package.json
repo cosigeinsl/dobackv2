@@ -12,7 +12,9 @@
     "test:verbose": "jest --verbose --detectOpenHandles",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:studio": "prisma studio"
+    "prisma:studio": "prisma studio",
+    "test:smtp": "node scripts/test-smtp.js",
+    "check-user-role": "node scripts/check-user-role.js"
   },
   "keywords": [
     "dobacksoft",

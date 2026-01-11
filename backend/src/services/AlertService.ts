@@ -29,19 +29,33 @@ const isAlertSeverity = (value?: string): value is AlertSeverity =>
 
 export class AlertService {
     /**
-     * Verificar archivos faltantes del día anterior
+     * Verificar archivos faltantes del día anterior (método legacy)
      * Ejecutar diariamente a las 08:00 AM
+     * @deprecated Usar checkMissingFilesForDate con fecha específica
      */
     static async checkMissingFiles(): Promise<any[]> {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        return this.checkMissingFilesForDate(yesterday);
+    }
+
+    /**
+     * Verificar archivos faltantes para una fecha específica
+     * Ejecutar frecuentemente durante el día para alertas en tiempo real
+     */
+    static async checkMissingFilesForDate(targetDate: Date): Promise<any[]> {
         try {
-            const yesterday = new Date();
-            yesterday.setDate(yesterday.getDate() - 1);
-            yesterday.setHours(0, 0, 0, 0);
+            // Normalizar la fecha objetivo al inicio del día
+            const checkDate = new Date(targetDate);
+            checkDate.setHours(0, 0, 0, 0);
 
-            const endOfYesterday = new Date(yesterday);
-            endOfYesterday.setHours(23, 59, 59, 999);
+            const endOfCheckDate = new Date(checkDate);
+            endOfCheckDate.setHours(23, 59, 59, 999);
 
-            logger.info('🔍 Verificando archivos faltantes', { date: yesterday.toISOString() });
+            logger.info('🔍 Verificando archivos faltantes', {
+                date: checkDate.toISOString(),
+                isToday: checkDate.toDateString() === new Date().toDateString()
+            });
 
             // Obtener todos los vehículos activos
             const vehicles = await prisma.vehicle.findMany({
@@ -55,16 +69,16 @@ export class AlertService {
             });
 
             const alerts: any[] = [];
-            const expectedFileTypes = ['CAN', 'ESTABILIDAD', 'GPS', 'ROTATIVO'];
+            const expectedFileTypes = ['ROTATIVO', 'ESTABILIDAD', 'GPS']; // Archivos obligatorios
 
             for (const vehicle of vehicles) {
-                // Verificar archivos subidos ayer
+                // Verificar archivos subidos en la fecha objetivo
                 const uploadedFiles = await prisma.archivoSubido.findMany({
                     where: {
                         vehiculoId: vehicle.id,
                         uploadedAt: {
-                            gte: yesterday,
-                            lte: endOfYesterday
+                            gte: checkDate,
+                            lte: endOfCheckDate
                         }
                     },
                     select: {
@@ -75,9 +89,20 @@ export class AlertService {
                 const uploadedTypes = [...new Set(uploadedFiles.map(f => f.fileType))];
                 const missingTypes = expectedFileTypes.filter(type => !uploadedTypes.includes(type));
 
-                if (missingTypes.length > 0) {
+                // Solo crear alerta si faltan archivos Y es un día laboral (no crear alertas para días futuros)
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+
+                if (missingTypes.length > 0 && checkDate <= today) {
                     // Calcular severidad
                     const severity = this.calculateSeverity(missingTypes.length, expectedFileTypes.length);
+
+                    // Para el día actual, usar severidad más alta si es después de las 12:00
+                    let adjustedSeverity = severity;
+                    if (checkDate.toDateString() === today.toDateString() && new Date().getHours() >= 12) {
+                        if (severity === 'LOW') adjustedSeverity = 'MEDIUM';
+                        else if (severity === 'MEDIUM') adjustedSeverity = 'HIGH';
+                    }
 
                     // Crear o actualizar alerta
                     const alert = await prisma.missingFileAlert.upsert({
@@ -85,25 +110,25 @@ export class AlertService {
                             organizationId_vehicleId_date: {
                                 organizationId: vehicle.organizationId,
                                 vehicleId: vehicle.id,
-                                date: yesterday
+                                date: checkDate
                             }
                         },
                         update: {
                             missingFiles: missingTypes,
                             uploadedFiles: uploadedTypes,
                             status: AlertStatus.PENDING,
-                            severity,
+                            severity: adjustedSeverity,
                             updatedAt: new Date()
                         },
                         create: {
                             organizationId: vehicle.organizationId,
                             vehicleId: vehicle.id,
-                            date: yesterday,
+                            date: checkDate,
                             expectedFiles: expectedFileTypes,
                             missingFiles: missingTypes,
                             uploadedFiles: uploadedTypes,
                             status: AlertStatus.PENDING,
-                            severity
+                            severity: adjustedSeverity
                         },
                         include: {
                             Vehicle: true,
@@ -113,14 +138,26 @@ export class AlertService {
 
                     alerts.push(alert);
 
-                    // Notificar usuarios MANAGER
-                    await this.notifyManagers(vehicle.organizationId, alert, vehicle);
+                    // Notificar usuarios MANAGER (solo si es la primera vez o cambió significativamente)
+                    const shouldNotify = await this.shouldNotifyManagers(alert, vehicle);
+                    if (shouldNotify) {
+                        await this.notifyManagers(vehicle.organizationId, alert, vehicle);
+                        // Marcar como notificado
+                        await prisma.missingFileAlert.update({
+                            where: { id: alert.id },
+                            data: {
+                                notifiedAt: new Date(),
+                                notifiedUsers: await this.getManagerEmails(vehicle.organizationId)
+                            }
+                        });
+                    }
                 }
             }
 
             logger.info('✅ Verificación de archivos completada', {
                 totalVehicles: vehicles.length,
-                alertsCreated: alerts.length
+                alertsCreated: alerts.length,
+                date: checkDate.toISOString()
             });
 
             return alerts;
@@ -139,6 +176,63 @@ export class AlertService {
         if (percentage >= 50) return AlertSeverity.ERROR;     // 2 archivos faltantes
         if (percentage >= 25) return AlertSeverity.WARNING;   // 1 archivo faltante
         return AlertSeverity.INFO;
+    }
+
+    /**
+     * Determinar si se deben notificar managers (evitar spam)
+     */
+    private static async shouldNotifyManagers(alert: any, vehicle: any): Promise<boolean> {
+        try {
+            // Notificar si:
+            // 1. Es la primera vez que se crea la alerta
+            if (!alert.notifiedAt) return true;
+
+            // 2. Cambió la severidad
+            const existingAlert = await prisma.missingFileAlert.findUnique({
+                where: { id: alert.id },
+                select: { severity: true, missingFiles: true }
+            });
+
+            if (!existingAlert) return true;
+
+            if (existingAlert.severity !== alert.severity) return true;
+
+            // 3. Cambiaron los archivos faltantes
+            const existingMissing = existingAlert.missingFiles.sort().join(',');
+            const newMissing = alert.missingFiles.sort().join(',');
+
+            if (existingMissing !== newMissing) return true;
+
+            // 4. No se ha notificado en las últimas 4 horas
+            const hoursSinceLastNotification = (Date.now() - alert.notifiedAt.getTime()) / (1000 * 60 * 60);
+            if (hoursSinceLastNotification >= 4) return true;
+
+            return false;
+        } catch (error) {
+            logger.error('Error determinando si notificar managers', error);
+            return true; // En caso de error, notificar para estar seguro
+        }
+    }
+
+    /**
+     * Obtener emails de managers para marcar como notificados
+     */
+    private static async getManagerEmails(organizationId: string): Promise<string[]> {
+        try {
+            const managers = await prisma.user.findMany({
+                where: {
+                    organizationId,
+                    role: 'MANAGER',
+                    status: 'ACTIVE'
+                },
+                select: { email: true }
+            });
+
+            return managers.map(m => m.email).filter(Boolean);
+        } catch (error) {
+            logger.error('Error obteniendo emails de managers', error);
+            return [];
+        }
     }
 
     /**

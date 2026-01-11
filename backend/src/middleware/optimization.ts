@@ -263,11 +263,11 @@ export function performanceLoggingMiddleware(req: Request, res: Response, next: 
 // Función auxiliar para generar claves de caché
 function generateCacheKey(req: Request): string {
     const { path, query } = req;
-    
+
     // ⚠️ SEGURIDAD: NUNCA usar fallback 'unknown' - podría mezclar datos cross-org
     // Si no hay orgId, el request NO debe ser cacheado
     const orgId = (req as any).orgId;
-    
+
     if (!orgId) {
         // Retornar key única no-cacheable para evitar colisiones
         logger.warn('⚠️ generateCacheKey: orgId no definido, cache deshabilitado para este request', {
@@ -277,8 +277,12 @@ function generateCacheKey(req: Request): string {
         return `__NO_CACHE__:${Date.now()}:${Math.random()}`;
     }
 
-    // Crear clave basada en path, query params y organización
+    // Excluir parámetros que no afectan el resultado de la consulta
+    const excludedParams = ['refresh', 'forceRefresh', 'cache', '_', '_t'];
+
+    // Crear clave basada en path, query params (excluyendo refresh) y organización
     const queryString = Object.keys(query)
+        .filter(key => !excludedParams.includes(key)) // Excluir parámetros de control de cache
         .sort()
         .map(key => `${key}=${query[key]}`)
         .join('&');
@@ -424,12 +428,36 @@ export function unifiedCacheMiddleware(req: Request, res: Response, next: NextFu
         return next();
     }
 
+    // 🔄 Si se solicita refresh, no usar cache
+    const refreshValue = Array.isArray(req.query.refresh) ? req.query.refresh[0] : req.query.refresh;
+    const forceRefreshValue = Array.isArray(req.query.forceRefresh) ? req.query.forceRefresh[0] : req.query.forceRefresh;
+
+    const shouldRefresh = (refreshValue === 'true' || refreshValue === '1') ||
+                          (forceRefreshValue === 'true' || forceRefreshValue === '1');
+
+    logger.debug('Cache middleware check', {
+        path: req.path,
+        shouldRefresh,
+        refresh: req.query.refresh,
+        forceRefresh: req.query.forceRefresh,
+        refreshValue,
+        forceRefreshValue,
+        queryKeys: Object.keys(req.query)
+    });
+
+    if (shouldRefresh) {
+        res.setHeader('X-Cache-Status', 'BYPASSED');
+        res.setHeader('X-Cache-Reason', 'Refresh requested');
+        logger.debug('Cache bypassed due to refresh request', { path: req.path });
+        return next();
+    }
+
     const config = getCacheConfig(req.path);
     const cacheKey = generateCacheKey(req);
-    
+
     // 🔴 SEGURIDAD: Si no hay orgId válido, no usar cache
     const shouldCache = cacheKey && !cacheKey.startsWith('__NO_CACHE__');
-    
+
     if (!shouldCache) {
         res.setHeader('X-Cache-Status', 'DISABLED');
         res.setHeader('X-Cache-Reason', 'No organization context');

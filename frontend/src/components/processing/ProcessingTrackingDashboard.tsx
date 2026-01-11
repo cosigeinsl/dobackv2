@@ -34,7 +34,7 @@ import { logger } from '../../utils/logger';
 interface ProcessingFile {
     id: string;
     filename: string;
-    type: 'CAN' | 'GPS' | 'ESTABILIDAD' | 'ROTATIVO';
+    type: 'GPS' | 'ESTABILIDAD' | 'ROTATIVO';
     status: 'pending' | 'processing' | 'completed' | 'failed';
     progress: number;
     vehicle_id: string;

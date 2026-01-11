@@ -359,10 +359,16 @@ router.get('/violations',
             // Solo recalcular en tiempo real si:
             // 1. No hay datos guardados Y se solicita explícitamente
             // 2. Se solicita forceRefresh explícitamente
+
+            logger.info('🔍 SPEED VIOLATIONS DEBUG - baseViolationWhere:', JSON.stringify(baseViolationWhere, null, 2));
+            logger.info('🔍 SPEED VIOLATIONS DEBUG - dateFrom:', dateFrom, 'dateToExclusive:', dateToExclusive);
+
             const storedViolations = await prisma.speed_violations.findMany({
                 where: baseViolationWhere,
                 orderBy: { timestamp: 'asc' }
             });
+
+            logger.info(`🔍 SPEED VIOLATIONS DEBUG - storedViolations found: ${storedViolations.length}`);
 
             // ✅ DIAGNÓSTICO: Verificar total de violaciones sin filtro de fecha
             if (storedViolations.length > 0) {
@@ -374,6 +380,15 @@ router.get('/violations',
                     dateFrom: dateFrom?.toISOString(),
                     dateToExclusive: dateToExclusive?.toISOString()
                 });
+            } else {
+                // Debug: verificar qué hay sin filtros de fecha
+                const violationsWithoutDateFilter = await prisma.speed_violations.count({
+                    where: {
+                        organizationId,
+                        vehicleId: filters.vehicleIds && filters.vehicleIds.length > 0 ? { in: filters.vehicleIds } : undefined
+                    }
+                });
+                logger.info(`🔍 SPEED VIOLATIONS DEBUG - violations without date filter: ${violationsWithoutDateFilter}`);
             }
 
             // ✅ CORRECCIÓN: Usar datos guardados SIEMPRE que existan (a menos que se solicite forceRefresh)
@@ -482,9 +497,27 @@ router.get('/violations',
                     avgSpeed: episodio.avgSpeed
                 } as any));
 
+                logger.info('🔍 SPEED VIOLATIONS DEBUG - Applying filters', {
+                    totalViolations: violationsFromEpisodios.length,
+                    filters,
+                    firstViolation: violationsFromEpisodios[0] ? {
+                        id: violationsFromEpisodios[0].id,
+                        vehicleId: violationsFromEpisodios[0].vehicleId,
+                        violationType: violationsFromEpisodios[0].violationType,
+                        rotativoOn: violationsFromEpisodios[0].rotativoOn,
+                        inPark: violationsFromEpisodios[0].inPark
+                    } : null
+                });
+
                 const filteredViolations = applyViolationFilters(violationsFromEpisodios, filters);
                 const statsFromStored = buildStats(filteredViolations);
                 const summaryFromStored = buildSummary(violationsFromEpisodios, filteredViolations);
+
+                logger.info('🔍 SPEED VIOLATIONS DEBUG - After filtering', {
+                    totalAfterFilter: filteredViolations.length,
+                    stats: statsFromStored,
+                    summary: summaryFromStored
+                });
 
                 return res.json({
                     success: true,

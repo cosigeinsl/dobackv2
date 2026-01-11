@@ -7,11 +7,14 @@ import {
 import { requireOrg } from '../middleware/requireOrg';
 import adminRoutes from './admin';
 import aiRoutes from './ai';
+import automatedReportsRoutes from './automatedReports';
+import automaticUploadRoutes from './automaticUpload';
 // import alertEscalationRoutes from './alertEscalation';
 import alertsRoutes from './alerts';
 import authRoutes from './auth';
 import dashboardRoutes from './dashboard';
 import devicesRoutes from './devices';
+import executiveDashboardRoutes from './executiveDashboard';
 import scheduledReportsRoutes from './scheduledReports';
 import systemStatusRoutes from './systemStatus';
 // import emergencyDashboardRoutes from './emergencyDashboard';
@@ -158,6 +161,8 @@ router.use('/devices', devicesRoutes);
 
 // Rutas del dashboard
 router.use('/dashboard', dashboardRoutes);
+router.use('/executive-dashboard', executiveDashboardRoutes);
+router.use('/automated-reports', automatedReportsRoutes);
 
 // Rutas de vehículos y telemetría
 router.use('/vehicles', vehicleRoutes);
@@ -2535,6 +2540,7 @@ router.use('/reports', reportsRoutes);
 router.use('/simple-reports', simpleReportsRoutes);
 router.use('/uploads', uploadsRoutes);
 router.use('/ingestion', ingestionRoutes); // Ruta de ingesta automática
+router.use('/automatic-upload', automaticUploadRoutes); // Ruta de subida automática
 router.use('/upload', uploadRoutes);
 router.use('/upload-unified', uploadUnifiedRoutes); // NUEVO: Sistema unificado de subida
 router.use('/ai', unifiedCacheMiddleware, aiRoutes);

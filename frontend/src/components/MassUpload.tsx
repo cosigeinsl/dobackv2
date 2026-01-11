@@ -238,7 +238,7 @@ const MassUpload: React.FC = () => {
                     {isDragActive ? 'Suelta los archivos aquí' : 'Arrastra archivos aquí o haz clic para seleccionar'}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                    Archivos soportados: .txt, .csv (CAN, GPS, ESTABILIDAD, ROTATIVO)
+                    Archivos soportados: .txt, .csv (GPS, ESTABILIDAD, ROTATIVO)
                 </Typography>
             </Paper>
 

@@ -670,15 +670,20 @@ model Notification {
 }
 
 model OrganizationConfig {
-  id                   String         @id @default(dbgenerated("gen_random_uuid()"))
-  organizationId       String         @unique
-  reportSchedule       ReportSchedule @default(MONTHLY)
-  notificationSettings Json
-  stabilityThresholds  Json
-  telemetryThresholds  Json
-  createdAt            DateTime       @default(now())
-  updatedAt            DateTime
-  Organization         Organization   @relation(fields: [organizationId], references: [id])
+  id                           String         @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId               String         @unique
+  reportSchedule               ReportSchedule @default(MONTHLY)
+  notificationSettings         Json
+  stabilityThresholds          Json
+  telemetryThresholds          Json
+  // Automated Reports Configuration
+  automatedReportsEnabled      Boolean        @default(false)
+  automatedReportsFrequency    String?        // 'weekly' | 'monthly'
+  automatedReportsRecipients   String[]       @default([])
+  automatedReportsLastSent     DateTime?
+  createdAt                    DateTime       @default(now())
+  updatedAt                    DateTime
+  Organization                 Organization   @relation(fields: [organizationId], references: [id])
 }
 
 model ParkKPI {
@@ -1177,4 +1182,28 @@ enum ProcessingStatus {
   COMPLETED
   FAILED
   SKIPPED
+}
+
+model IngestionHistory {
+  id                String              @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId    String
+  vehicleId         String
+  date              DateTime            // Fecha del día que se procesó
+  operationType     String              // 'SCAN', 'PROCESS', 'VALIDATE', 'CREATE_SESSION', 'ERROR'
+  status            ProcessingStatus    @default(STARTED)
+  filesProcessed    Json?               // Lista de archivos procesados con metadata
+  sessionsCreated   String[]            @default([]) // IDs de sesiones creadas
+  errors            Json?               // Errores encontrados durante el proceso
+  metadata          Json?               // Información adicional (duración, tamaño archivos, etc.)
+  processingTime    Int?                // Tiempo de procesamiento en ms
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  Organization      Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Vehicle           Vehicle             @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, date, operationType])
+  @@index([vehicleId, date])
+  @@index([status])
+  @@index([createdAt])
 }

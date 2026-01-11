@@ -1,7 +1,5 @@
-import { MapIcon } from '@heroicons/react/24/outline';
 import {
-    ExpandMore as ExpandMoreIcon,
-    Route
+    ExpandMore as ExpandMoreIcon
 } from '@mui/icons-material';
 import {
     Accordion,
@@ -32,12 +30,10 @@ import { apiService } from '../../services/api';
 import { formatDuration } from '../../utils/formatters';
 import { normalizeBackendViolations } from '../../utils/kpiTransformers';
 import { logger } from '../../utils/logger';
-import { OperationalTimelinePlayer, OperationalTimelinePlayerRef } from '../debug/OperationalTimelinePlayer';
 import { NarrativeViewer } from '../debug/NarrativeViewer';
 import GlobalFiltersBar from '../filters/GlobalFiltersBar';
-import { DailySummaryPanel } from './DailySummaryPanel';
+import TabExportButton from '../export/TabExportButton';
 import { DailyTimelineContainer } from './DailyTimelineContainer';
-import { MonthlyReportGenerator } from './MonthlyReportGenerator';
 
 interface Session {
     id: string;
@@ -192,8 +188,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 e.preventDefault();
                 const previousDay = new Date(selectedDay);
                 previousDay.setDate(previousDay.getDate() - 1);
-                updateFilters({ 
-                    dateRange: { 
+                updateFilters({
+                    dateRange: {
                         start: previousDay.toISOString().split('T')[0],
                         end: previousDay.toISOString().split('T')[0]
                     }
@@ -208,8 +204,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 const today = new Date().toISOString().split('T')[0];
                 const nextDayStr = nextDay.toISOString().split('T')[0];
                 if (nextDayStr <= today) {
-                    updateFilters({ 
-                        dateRange: { 
+                    updateFilters({
+                        dateRange: {
                             start: nextDayStr,
                             end: nextDayStr
                         }
@@ -2176,11 +2172,11 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
                 {/* ✅ MEJORA: Controles de paginación más visibles */}
                 {sessions.length > 0 && pagination && (
-                    <Paper elevation={1} sx={{ 
-                        display: 'flex', 
-                        justifyContent: 'space-between', 
-                        alignItems: 'center', 
-                        p: 2, 
+                    <Paper elevation={1} sx={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        p: 2,
                         mt: 2,
                         borderRadius: 2
                     }}>
@@ -2229,7 +2225,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             {/* ✅ NUEVO: Reporte narrativo cronológico del día (lazy loading) */}
             {timelineData && timelineSessionIds.length > 0 && (
                 <Box sx={{ mx: 1.5, my: 2 }}>
-                    <Accordion 
+                    <Accordion
                         expanded={narrativesExpanded}
                         onChange={(_, isExpanded) => setNarrativesExpanded(isExpanded)}
                         sx={{ border: '1px solid', borderColor: 'divider', boxShadow: 1 }}
@@ -2243,7 +2239,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                     <CircularProgress size={16} thickness={5} />
                                 )}
                                 {narrativas && (
-                                    <Chip 
+                                    <Chip
                                         label={`${narrativas.totalSalidas} salidas, ${narrativas.totalIntervenciones} intervenciones`}
                                         size="small"
                                         color="primary"
@@ -2259,32 +2255,32 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                 isLoading={loadingNarrativas}
                                 error={errorNarrativas ? new Error('Error al cargar narrativas') : null}
                                 onSegmentClick={(anchorIdx, timestamp) => {
-                                        if (process.env.NODE_ENV === 'development') {
-                                            logger.info('📍 Click en segmento narrativo', { anchorIdx, timestamp });
-                                        }
-                                        
-                                        // ✅ Navegar al punto del timeline
-                                        if (anchorIdx !== undefined && timelinePlayerRef.current) {
-                                            timelinePlayerRef.current.seekTo(anchorIdx);
-                                            
-                                            // Scroll suave al player (opcional)
-                                            const playerElement = document.querySelector('[data-timeline-player]');
-                                            if (playerElement) {
-                                                playerElement.scrollIntoView({ 
-                                                    behavior: 'smooth', 
-                                                    block: 'start' 
-                                                });
-                                            }
-                                            
-                                            // Feedback visual
-                                            setSnackbar({
-                                                open: true,
-                                                message: `Navegando a ${timestamp || 'punto seleccionado'}`,
-                                                severity: 'info'
+                                    if (process.env.NODE_ENV === 'development') {
+                                        logger.info('📍 Click en segmento narrativo', { anchorIdx, timestamp });
+                                    }
+
+                                    // ✅ Navegar al punto del timeline
+                                    if (anchorIdx !== undefined && timelinePlayerRef.current) {
+                                        timelinePlayerRef.current.seekTo(anchorIdx);
+
+                                        // Scroll suave al player (opcional)
+                                        const playerElement = document.querySelector('[data-timeline-player]');
+                                        if (playerElement) {
+                                            playerElement.scrollIntoView({
+                                                behavior: 'smooth',
+                                                block: 'start'
                                             });
                                         }
-                                    }}
-                                />
+
+                                        // Feedback visual
+                                        setSnackbar({
+                                            open: true,
+                                            message: `Navegando a ${timestamp || 'punto seleccionado'}`,
+                                            severity: 'info'
+                                        });
+                                    }
+                                }}
+                            />
                         </AccordionDetails>
                     </Accordion>
                 </Box>
@@ -2336,11 +2332,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                             logger.debug('✅ Botón PDF visible - todas las condiciones cumplidas');
                             return true;
                         })() && (
-                                <Button
-                                    variant="contained"
-                                    size="small"
-                                    aria-label="export-pdf-button"
-                                    onClick={async (e) => {
+                                <TabExportButton
+                                    onExport={async () => {
                                         e.preventDefault();
                                         e.stopPropagation();
 
@@ -2519,28 +2512,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                             setExportingPDF(false);
                                         }
                                     }}
-                                    disabled={exportingPDF}
-                                    sx={{
-                                        backgroundColor: '#3b82f6',
-                                        color: 'white',
-                                        '&:hover': {
-                                            backgroundColor: '#2563eb'
-                                        },
-                                        '&.Mui-disabled': {
-                                            backgroundColor: '#93c5fd',
-                                            color: 'white'
-                                        }
-                                    }}
-                                >
-                                    {exportingPDF ? (
-                                        <>
-                                            <CircularProgress size={16} sx={{ mr: 1, color: 'white' }} />
-                                            Generando PDF...
-                                        </>
-                                    ) : (
-                                        <>📄 Exportar PDF</>
-                                    )}
-                                </Button>
+                                    isExporting={exportingPDF}
+                                    label="Exportar Reporte de Sesión"
+                                />
                             )}
                     </div>
                 </div>
@@ -2554,8 +2528,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 onClose={() => setSnackbar({ ...snackbar, open: false })}
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
             >
-                <Alert 
-                    onClose={() => setSnackbar({ ...snackbar, open: false })} 
+                <Alert
+                    onClose={() => setSnackbar({ ...snackbar, open: false })}
                     severity={snackbar.severity}
                     variant="filled"
                     sx={{ width: '100%' }}

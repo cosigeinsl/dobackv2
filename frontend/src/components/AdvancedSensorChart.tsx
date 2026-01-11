@@ -31,10 +31,10 @@ import {
     YAxis
 } from 'recharts';
 import { t } from "../i18n";
-import { VisualizationOptions } from '../types/stability';
 
 type StatisticsInfo = any;
 type TelemetryData = any;
+type VisualizationOptions = any; // ✅ Definir localmente si no existe en types/stability
 
 // Tipo de sensores disponibles
 type SensorType = 'acceleration' | 'gyro' | 'angular';

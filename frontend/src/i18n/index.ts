@@ -36,6 +36,8 @@ export const t = (key: string, options?: any): string => {
         'login_email': 'Correo electrónico',
         'login_password': 'Contraseña',
         'login_button': 'Iniciar sesión',
+        'datos_gps': 'Datos GPS',
+        'datos_cangps': 'Datos GPS', // Alias para compatibilidad
         // ... existing code ...
     };
 

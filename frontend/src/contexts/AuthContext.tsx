@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { authService } from '../services/auth';
+import { apiService } from '../services/api';
 import { AuthContextType, AuthState, RegisterPayload, UserRole } from '../types/auth';
 import { logger } from '../utils/logger';
 
@@ -65,8 +66,134 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         const user = authService.getCurrentUser();
+        const token = authService.getToken();
         const isAuthenticated = authService.isAuthenticated();
         const isInitialized = authService.getInitializationStatus();
+
+        logger.info('🔍 Inicialización AuthContext:', {
+          user,
+          userRole: user?.role,
+          hasToken: !!token,
+          isAuthenticated,
+          isInitialized
+        });
+
+        // Si ya tenemos un usuario válido en localStorage, usarlo inmediatamente
+        if (user && user.role && token) {
+          logger.info('✅ Usuario válido encontrado, inicializando con datos locales');
+          setState((prev) => ({
+            ...prev,
+            user,
+            isAuthenticated: true,
+            isLoading: false,
+            isInitialized: true,
+          }));
+
+          // Configurar token en apiService
+          apiService.setAuthToken(token);
+          logger.info('🔑 Token configurado en apiService durante inicialización');
+
+          return; // Salir temprano con usuario local válido
+        }
+
+        // Si tenemos token pero no usuario, intentar obtenerlo del backend
+        if (token && !user) {
+          logger.info('🔄 Token presente pero no usuario, intentando obtener del backend');
+
+          // Configurar token en apiService
+          apiService.setAuthToken(token);
+
+          // Intentar obtener perfil del backend
+          apiService.post('/api/auth/refresh-profile')
+            .then(profileResponse => {
+              if (profileResponse.success && profileResponse.data) {
+                logger.info('✅ Perfil obtenido del backend:', profileResponse.data);
+                authService['currentUser'] = profileResponse.data;
+                localStorage.setItem('auth_user', JSON.stringify(profileResponse.data));
+
+                setState((prev) => ({
+                  ...prev,
+                  user: profileResponse.data,
+                  isAuthenticated: true,
+                  isLoading: false,
+                  isInitialized: true,
+                }));
+              } else {
+                logger.warn('⚠️ Respuesta del perfil inválida');
+                setState((prev) => ({
+                  ...prev,
+                  isAuthenticated: false,
+                  isLoading: false,
+                  isInitialized: true,
+                }));
+              }
+            })
+            .catch(error => {
+              logger.warn('⚠️ Error obteniendo perfil:', error);
+              setState((prev) => ({
+                ...prev,
+                isAuthenticated: false,
+                isLoading: false,
+                isInitialized: true,
+              }));
+            });
+        } else {
+          logger.info('ℹ️ No hay token o usuario disponible');
+          setState((prev) => ({
+            ...prev,
+            isAuthenticated: false,
+            isLoading: false,
+            isInitialized: true,
+          }));
+        }
+
+        // Si no hay usuario válido localmente, intentar obtenerlo del backend
+        if (token) {
+          apiService.setAuthToken(token);
+          logger.info('🔑 Token configurado, intentando obtener perfil del backend');
+
+          apiService.post('/api/auth/refresh-profile')
+            .then(profileResponse => {
+              if (profileResponse.success && profileResponse.data) {
+                logger.info('✅ Perfil obtenido del backend:', profileResponse.data);
+                authService['currentUser'] = profileResponse.data;
+                localStorage.setItem('auth_user', JSON.stringify(profileResponse.data));
+
+                setState((prev) => ({
+                  ...prev,
+                  user: profileResponse.data,
+                  isAuthenticated: true,
+                  isLoading: false,
+                  isInitialized: true,
+                }));
+              } else {
+                logger.warn('⚠️ Respuesta del perfil inválida');
+                setState((prev) => ({
+                  ...prev,
+                  isAuthenticated: false,
+                  isLoading: false,
+                  isInitialized: true,
+                }));
+              }
+            })
+            .catch(error => {
+              logger.warn('⚠️ Error obteniendo perfil:', error);
+              setState((prev) => ({
+                ...prev,
+                isAuthenticated: false,
+                isLoading: false,
+                isInitialized: true,
+              }));
+            });
+        } else {
+          logger.warn('⚠️ No hay token disponible');
+          setState((prev) => ({
+            ...prev,
+            isAuthenticated: false,
+            isLoading: false,
+            isInitialized: true,
+          }));
+        }
 
         setState((prev) => ({
           ...prev,
@@ -78,9 +205,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         logger.info('Estado de autenticacion inicializado', {
           user,
+          userRole: user?.role,
           isAuthenticated,
           isInitialized,
           hadOAuthToken: !!oauthToken,
+          hasToken: !!token,
+          localStorageUser: JSON.parse(localStorage.getItem('auth_user') || 'null')
         });
       } catch (error) {
         logger.error('Error al inicializar autenticacion', error);
@@ -102,6 +232,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       logger.info('Iniciando proceso de login', { email });
 
       await authService.login(email, password);
+
+      // 🔄 Obtener perfil actualizado del backend para asegurar datos frescos
+      try {
+        const profileResponse = await apiService.get('/api/auth/profile');
+        if (profileResponse.success && profileResponse.data) {
+          // Actualizar usuario en localStorage y authService
+          const updatedUser = profileResponse.data;
+          authService['currentUser'] = updatedUser;
+          localStorage.setItem('auth_user', JSON.stringify(updatedUser));
+          logger.info('✅ Perfil de usuario actualizado desde backend:', updatedUser);
+        }
+      } catch (profileError) {
+        logger.warn('⚠️ No se pudo obtener perfil actualizado, usando datos del login:', profileError);
+      }
+
       const user = authService.getCurrentUser();
       const isAuthenticated = authService.isAuthenticated();
 
@@ -110,9 +255,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         isAuthenticated,
         isLoading: false,
+        isInitialized: true,
       }));
 
-      logger.info('Login exitoso');
+      logger.info('Login exitoso', { userRole: user?.role, email: user?.email });
+
     } catch (error) {
       logger.error('Error en login', error);
       setState((prev) => ({

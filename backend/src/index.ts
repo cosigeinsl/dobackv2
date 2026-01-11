@@ -4,6 +4,7 @@ import { initializeCronJobs } from './cron';
 import { WebSocketService } from './services/WebSocketService';
 import { logger } from './utils/logger';
 import { AlertWebSocket } from './websocket/alertWebSocket';
+import { AutomaticDataUploadService } from './services/AutomaticDataUploadService';
 // Reload trigger - corrección de cálculos de sesiones duplicadas
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore dependencias internas
@@ -81,6 +82,12 @@ server.listen(PORT, HOST, async () => {
     logger.info(`Health: http://${HOST}:${PORT}/health`);
     // Iniciar cron jobs (ingesta automática, verificaciones, etc.)
     initializeCronJobs();
+
+    // Iniciar servicio automático de subida de datos
+    const automaticUploadService = new AutomaticDataUploadService();
+    automaticUploadService.start().catch((error) => {
+        logger.error('Error iniciando servicio automático de subida:', error);
+    });
 
     // Ejecutar emparejador de sesiones al iniciar
     // await runSessionMatcher();

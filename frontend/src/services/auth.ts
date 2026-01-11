@@ -279,14 +279,20 @@ class AuthService {
   getCurrentUser(): User | null {
     if (!this.currentUser) {
       const userStr = localStorage.getItem(this.USER_KEY);
+      logger.debug('🔍 getCurrentUser - localStorage userStr:', userStr);
       if (userStr) {
         try {
           this.currentUser = JSON.parse(userStr) as User;
+          logger.debug('✅ Usuario parseado de localStorage:', this.currentUser);
         } catch (error) {
-          logger.error('Error al parsear usuario almacenado', error);
+          logger.error('❌ Error al parsear usuario almacenado:', error);
           this.clearAuth();
         }
+      } else {
+        logger.warn('⚠️ No hay usuario en localStorage');
       }
+    } else {
+      logger.debug('✅ Usuario ya en memoria:', this.currentUser);
     }
     return this.currentUser;
   }

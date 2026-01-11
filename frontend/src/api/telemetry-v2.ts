@@ -113,6 +113,8 @@ export class TelemetryAPI {
         from?: string;
         to?: string;
         vehicleId?: string;
+        refresh?: boolean;
+        _t?: number;
     } = {}): Promise<Array<{
         vehicleId: string;
         vehicleName: string;
@@ -132,7 +134,7 @@ export class TelemetryAPI {
     }>> {
         try {
             const response = await apiService.get<{
-                summaries: Array<{
+                data: Array<{
                     vehicleId: string;
                     vehicleName: string;
                     vehicleIdentifier: string;
@@ -153,7 +155,9 @@ export class TelemetryAPI {
                 params: {
                     from: params.from,
                     to: params.to,
-                    vehicleId: params.vehicleId
+                    vehicleId: params.vehicleId,
+                    refresh: params.refresh ? 'true' : undefined,
+                    _t: params._t // Timestamp para forzar refresh
                 }
             });
 
@@ -161,7 +165,7 @@ export class TelemetryAPI {
                 throw new Error(response.error || 'No se pudieron obtener los resúmenes diarios');
             }
 
-            return response.data?.summaries || [];
+            return response.data || [];
         } catch (error) {
             logger.error('Error obteniendo resúmenes diarios', { error, params });
             throw error;

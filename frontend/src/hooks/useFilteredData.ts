@@ -40,9 +40,19 @@ export const useFilteredData = <T = any>(options: UseFilteredDataOptions) => {
     // Función para hacer la petición con filtros
     const fetchData = useCallback(async (): Promise<T> => {
         const queryParams = getApiQuery();
-        logger.info(`Fetching filtered data from ${endpoint}:`, queryParams);
+        logger.info(`🔍 Fetching filtered data from ${endpoint}:`, {
+            endpoint,
+            queryParams,
+            url: `${endpoint}${Object.keys(queryParams).length > 0 ? '?' + new URLSearchParams(queryParams as any).toString() : ''}`
+        });
 
         const response = await apiService.get(endpoint, { params: queryParams });
+
+        logger.info(`🔍 ${endpoint} response:`, {
+            success: response.success,
+            dataLength: response.data ? (Array.isArray(response.data) ? response.data.length : typeof response.data === 'object' ? Object.keys(response.data).length : 'not array/object') : 'no data',
+            error: response.error || response.message
+        });
 
         if (response.success) {
             return response.data as T;

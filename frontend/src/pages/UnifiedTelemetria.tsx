@@ -542,7 +542,7 @@ const UnifiedTelemetria: React.FC = () => {
                                 Telemetría Unificada
                             </Typography>
                             <Typography variant="subtitle1" color="text.secondary">
-                                Análisis avanzado de datos CAN/GPS con monitoreo en tiempo real
+                                Análisis avanzado de datos GPS con monitoreo en tiempo real
                             </Typography>
                         </Box>
                     </Box>

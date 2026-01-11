@@ -61,7 +61,7 @@ export const OptimizedAIAnalysis: React.FC<OptimizedAIAnalysisProps> = ({
             });
 
             if (response.success && response.data) {
-                setAnalysisData(response.data);
+                setAnalysisData(response.data as OptimizedAnalysisData);
                 setLastUpdate(new Date());
                 logger.info('Análisis optimizado cargado', { timeWindow, data: response.data });
             } else {

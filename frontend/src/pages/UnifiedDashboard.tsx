@@ -1,16 +1,15 @@
 import { Alert, Box, Tab, Tabs, useMediaQuery, useTheme } from '@mui/material';
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { logger } from '../utils/logger';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { DashboardErrorBoundary } from '../components/Dashboard/DashboardErrorBoundary';
 import FilteredPageWrapper from '../components/filters/FilteredPageWrapper';
 import { OptimizedLoadingSpinner } from '../components/ui/OptimizedLoadingSpinner';
 import { useAuth } from '../contexts/AuthContext';
 import { useFilteredDashboardData } from '../hooks/useFilteredData';
-import { useGlobalFilters } from '../hooks/useGlobalFilters';
 import { useOptimizedDashboard } from '../hooks/useOptimizedDashboard';
 import { usePermissions } from '../hooks/usePermissions';
 import { Permission } from '../types/permissions';
+import { logger } from '../utils/logger';
 
 // Lazy loading para componentes pesados
 const EstadosYTiemposTab = lazy(() => import('../components/Dashboard/EstadosYTiemposTab'));
@@ -34,13 +33,13 @@ import { SessionsAndRoutesView } from '../components/sessions/SessionsAndRoutesV
 
 // Mapeo de rutas amigables a índices de tabs y permisos requeridos
 const DASHBOARD_ROUTES = {
-    '/dashboard': { tabIndex: 0, permission: Permission.DASHBOARD_VIEW_MANAGER, fallbackPermission: Permission.DASHBOARD_VIEW_EXECUTIVE },
-    '/dashboard/panel': { tabIndex: 0, permission: Permission.DASHBOARD_VIEW_MANAGER, fallbackPermission: Permission.DASHBOARD_VIEW_EXECUTIVE },
-    '/dashboard/estados-tiempos': { tabIndex: 1, permission: Permission.DASHBOARD_VIEW_EXECUTIVE },
+    '/dashboard': { tabIndex: 0, permission: Permission.DASHBOARD_VIEW_MANAGER },
+    '/dashboard/panel': { tabIndex: 0, permission: Permission.DASHBOARD_VIEW_MANAGER },
+    '/dashboard/estados-tiempos': { tabIndex: 1, permission: Permission.DASHBOARD_VIEW_MANAGER },
     '/dashboard/puntos-negros': { tabIndex: 2, permission: Permission.STABILITY_VIEW_BLACK_SPOTS },
     '/dashboard/velocidad': { tabIndex: 3, permission: Permission.STABILITY_VIEW_BLACK_SPOTS },
     '/dashboard/sesiones': { tabIndex: 4, permission: Permission.SESSIONS_VIEW },
-    '/dashboard/documentacion-kpis': { tabIndex: 5, permission: Permission.DASHBOARD_VIEW_MANAGER, fallbackPermission: Permission.DASHBOARD_VIEW_EXECUTIVE },
+    '/dashboard/documentacion-kpis': { tabIndex: 5, permission: Permission.DASHBOARD_VIEW_MANAGER },
     '/dashboard/geocercas': { tabIndex: 6, permission: Permission.GEOFENCES_VIEW },
     // ✅ OCULTADO TEMPORALMENTE: Informe Diario Operativo
     // '/dashboard/informe-diario': { tabIndex: 7, permission: Permission.SESSIONS_VIEW, fallbackPermission: Permission.DASHBOARD_VIEW_MANAGER },
@@ -75,7 +74,7 @@ const UnifiedDashboard: React.FC = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
-    
+
     const [activeTab, setActiveTab] = useState(0);
     const shouldFetchSummary = activeTab === 0;
     const shouldShowFilters = activeTab !== 4;
@@ -118,16 +117,16 @@ const UnifiedDashboard: React.FC = () => {
     useEffect(() => {
         const currentPath = location.pathname;
         const routeConfig = DASHBOARD_ROUTES[currentPath as keyof typeof DASHBOARD_ROUTES];
-        
+
         if (routeConfig) {
             // Validar permisos antes de permitir acceso
-            const hasRequiredPermission = routeConfig.permission 
+            const hasRequiredPermission = routeConfig.permission
                 ? hasPermission(routeConfig.permission)
                 : false;
             const hasFallbackPermission = routeConfig.fallbackPermission
                 ? hasPermission(routeConfig.fallbackPermission)
                 : false;
-            
+
             logger.info('Verificando permisos para ruta', {
                 currentPath,
                 tabIndex: routeConfig.tabIndex,
@@ -138,7 +137,7 @@ const UnifiedDashboard: React.FC = () => {
                 isManager: isManager(),
                 isAdmin: isAdmin()
             });
-            
+
             if (!hasRequiredPermission && !hasFallbackPermission) {
                 // Sin permisos: redirigir a dashboard principal
                 logger.warn('Sin permisos para acceder a ruta, redirigiendo', {
@@ -149,15 +148,37 @@ const UnifiedDashboard: React.FC = () => {
                 setActiveTab(0);
                 return;
             }
-            
+
+            // ✅ CORRECCIÓN: Ajustar tabIndex según rol del usuario
+            // Los managers no tienen la pestaña "Estados & Tiempos" (index 1)
+            let adjustedTabIndex = routeConfig.tabIndex;
+            if (isManager()) {
+                // Si la ruta requiere la pestaña "Estados & Tiempos" (index 1), bloquear acceso
+                if (routeConfig.tabIndex === 1) {
+                    logger.warn('Manager intentando acceder a pestaña bloqueada, redirigiendo', {
+                        currentPath,
+                        originalTabIndex: routeConfig.tabIndex
+                    });
+                    navigate('/dashboard', { replace: true });
+                    setActiveTab(0);
+                    return;
+                }
+
+                // Para managers: decrementar índices mayores que 0
+                adjustedTabIndex = routeConfig.tabIndex > 0 ? routeConfig.tabIndex - 1 : 0;
+            }
+
             logger.info('Permisos OK, estableciendo tab', {
                 currentPath,
-                tabIndex: routeConfig.tabIndex
+                originalTabIndex: routeConfig.tabIndex,
+                adjustedTabIndex,
+                isManager: isManager()
             });
-            setActiveTab(routeConfig.tabIndex);
+
+            setActiveTab(adjustedTabIndex);
             return;
         }
-        
+
         // Retrocompatibilidad: leer de query params
         const tabFromUrl = searchParams.get('tab');
         if (tabFromUrl) {
@@ -180,7 +201,7 @@ const UnifiedDashboard: React.FC = () => {
                 return;
             }
         }
-        
+
         // Default: Panel de Control
         setActiveTab(0);
     }, [location.pathname, searchParams, hasPermission, isAdmin, navigate]);
@@ -196,19 +217,19 @@ const UnifiedDashboard: React.FC = () => {
         // Validar permisos antes de cambiar de tab
         const routeConfig = Object.values(DASHBOARD_ROUTES).find(config => config.tabIndex === newValue);
         if (routeConfig) {
-            const hasRequiredPermission = routeConfig.permission 
+            const hasRequiredPermission = routeConfig.permission
                 ? hasPermission(routeConfig.permission)
                 : false;
             const hasFallbackPermission = routeConfig.fallbackPermission
                 ? hasPermission(routeConfig.fallbackPermission)
                 : false;
-            
+
             if (!hasRequiredPermission && !hasFallbackPermission) {
                 // Sin permisos: no cambiar de tab
                 return;
             }
         }
-        
+
         setActiveTab(newValue);
         // Navegar a ruta amigable
         const route = getRouteForTab(newValue);
@@ -262,10 +283,10 @@ const UnifiedDashboard: React.FC = () => {
     return (
         <FilteredPageWrapper showFilters={shouldShowFilters}>
             <DashboardErrorBoundary>
-                <Box sx={{ 
-                    minHeight: 'auto', 
-                    height: 'auto', 
-                    pb: 0, 
+                <Box sx={{
+                    minHeight: 'auto',
+                    height: 'auto',
+                    pb: 0,
                     mb: 0,
                     pt: 0,
                     px: 0,
@@ -282,9 +303,9 @@ const UnifiedDashboard: React.FC = () => {
                             aria-label="dashboard tabs"
                             variant={isMobile ? "scrollable" : "standard"}
                             scrollButtons={isMobile ? "auto" : false}
-                            sx={{ 
-                                borderBottom: 1, 
-                                borderColor: 'divider', 
+                            sx={{
+                                borderBottom: 1,
+                                borderColor: 'divider',
                                 mb: 2,
                                 '& .MuiTab-root': {
                                     minWidth: isMobile ? 120 : 'auto',
@@ -294,7 +315,7 @@ const UnifiedDashboard: React.FC = () => {
                             }}
                         >
                             <Tab label={isMobile ? "KPIs" : "Panel de Control"} />
-                            <Tab label={isMobile ? "Estados" : "Estados & Tiempos"} />
+                            {!isManager && <Tab label={isMobile ? "Estados" : "Estados & Tiempos"} />}
                             <Tab label={isMobile ? "Puntos" : "Puntos Negros"} />
                             <Tab label="Velocidad" />
                             <Tab label={isMobile ? "Visor" : "Visor Operativo"} />
@@ -321,34 +342,34 @@ const UnifiedDashboard: React.FC = () => {
                         </TabPanel>
                     )}
 
-                    {/* Panel 3: Puntos Negros */}
-                    <TabPanel value={activeTab} index={2}>
+                    {/* Panel 2/3: Puntos Negros */}
+                    <TabPanel value={activeTab} index={isManager ? 1 : 2}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando puntos negros..." variant="skeleton" />}>
                             <BlackSpotsTab />
                         </Suspense>
                     </TabPanel>
 
-                    {/* Panel 4: Velocidad */}
-                    <TabPanel value={activeTab} index={3}>
+                    {/* Panel 3/4: Velocidad */}
+                    <TabPanel value={activeTab} index={isManager ? 2 : 3}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando análisis de velocidad..." variant="skeleton" />}>
                             <SpeedAnalysisTab />
                         </Suspense>
                     </TabPanel>
 
-                    {/* Panel 5: Visor Operativo */}
-                    <TabPanel value={activeTab} index={4}>
+                    {/* Panel 4/5: Visor Operativo */}
+                    <TabPanel value={activeTab} index={isManager ? 3 : 4}>
                         <SessionsAndRoutesView onSessionDataChange={() => { }} />
                     </TabPanel>
 
-                    {/* Panel 6: Documentación KPIs */}
-                    <TabPanel value={activeTab} index={5}>
+                    {/* Panel 5/6: Documentación KPIs */}
+                    <TabPanel value={activeTab} index={isManager ? 4 : 5}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando documentación de KPIs..." variant="skeleton" />}>
                             <KPIDocumentationTab />
                         </Suspense>
                     </TabPanel>
 
-                    {/* Panel 7: Geocercas + Rotativo + GPS */}
-                    <TabPanel value={activeTab} index={6}>
+                    {/* Panel 6/7: Geocercas + Rotativo + GPS */}
+                    <TabPanel value={activeTab} index={isManager ? 5 : 6}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando reporte de geocercas..." variant="skeleton" />}>
                             <GeofencesReportTab />
                         </Suspense>

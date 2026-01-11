@@ -1,12 +1,3 @@
-/**
- * ⚠️ DEPRECATED - Usar UnifiedAlertsService
- *
- * Este servicio se mantiene solo por retrocompatibilidad
- * Todas las nuevas implementaciones deben usar UnifiedAlertsService
- *
- * @deprecated Usar unifiedAlertsService desde v2.0.0 (2026-01-11)
- */
-
 import { prisma } from '../../lib/prisma';
 import { createLogger } from '../../utils/logger';
 
@@ -34,9 +25,6 @@ interface AvailabilityTrend {
   change: number;
 }
 
-/**
- * @deprecated Usar unifiedAlertsService directamente
- */
 export class OperationalAlertEngine {
   /**
    * Verifica que prisma esté disponible

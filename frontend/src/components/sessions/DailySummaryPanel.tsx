@@ -96,10 +96,10 @@ export const DailySummaryPanel: React.FC<DailySummaryPanelProps> = ({ summary, s
             texto += `Distribuido en: ${partes.join(', ')}. `;
         }
 
-        texto += `Recorrió un total de ${summary.totalDistanceKm.toFixed(2)} km con una velocidad promedio de ${summary.avgSpeed.toFixed(1)} km/h`;
-        
-        if (summary.maxSpeed > 0 && summary.maxSpeed < 200) {
-            texto += ` y una velocidad máxima registrada de ${summary.maxSpeed.toFixed(0)} km/h`;
+        texto += `Recorrió un total de ${(summary.totalDistanceKm || 0).toFixed(2)} km con una velocidad promedio de ${(summary.avgSpeed || 0).toFixed(1)} km/h`;
+
+        if ((summary.maxSpeed || 0) > 0 && (summary.maxSpeed || 0) < 200) {
+            texto += ` y una velocidad máxima registrada de ${(summary.maxSpeed || 0).toFixed(0)} km/h`;
         }
         texto += `. `;
 
@@ -124,7 +124,7 @@ export const DailySummaryPanel: React.FC<DailySummaryPanelProps> = ({ summary, s
         if (eventosGraves > 0) {
             texto += `⚠️ Se detectaron eventos graves que requieren atención inmediata. `;
         } else if (tasaEventos > 0.5) {
-            texto += `⚠️ La tasa de eventos (${tasaEventos.toFixed(2)} eventos/km) es elevada. Se recomienda revisar el estilo de conducción. `;
+            texto += `⚠️ La tasa de eventos (${(tasaEventos || 0).toFixed(2)} eventos/km) es elevada. Se recomienda revisar el estilo de conducción. `;
         } else if (tasaEventos < 0.1 && summary.totalEvents === 0) {
             texto += `✅ Jornada sin incidentes. Conducción estable y segura. `;
         } else {
@@ -157,7 +157,7 @@ export const DailySummaryPanel: React.FC<DailySummaryPanelProps> = ({ summary, s
                     <Box sx={{ textAlign: 'center' }}>
                         <RouteIcon color="primary" sx={{ fontSize: 32 }} />
                         <Typography variant="h6" fontWeight={700}>
-                            {summary.totalDistanceKm.toFixed(2)} km
+                            {(summary.totalDistanceKm || 0).toFixed(2)} km
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
                             Distancia recorrida
@@ -183,7 +183,7 @@ export const DailySummaryPanel: React.FC<DailySummaryPanelProps> = ({ summary, s
                     <Box sx={{ textAlign: 'center' }}>
                         <SpeedIcon color="primary" sx={{ fontSize: 32 }} />
                         <Typography variant="h6" fontWeight={700}>
-                            {summary.avgSpeed.toFixed(1)} km/h
+                            {(summary.avgSpeed || 0).toFixed(1)} km/h
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
                             Velocidad promedio

@@ -139,7 +139,10 @@ export const RealAIExplanation: React.FC<RealAIExplanationProps> = ({
                     recommendationsCount: data.recommendations?.length || 0
                 });
             } else {
-                throw new Error((response as any).message || 'Error generando explicación');
+                const errorMsg = typeof response === 'object' && response !== null && 'message' in response 
+                    ? (response as { message?: string }).message 
+                    : 'Error generando explicación';
+                throw new Error(errorMsg || 'Error generando explicación');
             }
 
         } catch (err) {

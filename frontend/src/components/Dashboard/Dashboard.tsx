@@ -25,7 +25,7 @@ import { logger } from "../../utils/logger";
 interface DashboardMetrics {
     totalVehicles: number;
     totalStabilitySessions: number;
-    totalCANGPSSessions: number;
+    totalGPSSessions: number;
     totalAlarms: number;
 }
 
@@ -145,9 +145,9 @@ export const Dashboard: React.FC = () => {
                     <Card>
                         <CardContent>
                             <Typography color="textSecondary" gutterBottom>
-                                {t('datos_cangps')}</Typography>
+                                {t('datos_gps')}</Typography>
                             <Typography variant="h5">
-                                {metrics?.totalCANGPSSessions || 0}
+                                {metrics?.totalGPSSessions || 0}
                             </Typography>
                         </CardContent>
                     </Card>

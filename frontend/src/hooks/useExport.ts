@@ -6,7 +6,6 @@ import { logger } from '../utils/logger';
 export interface ExportOptions {
     format: 'CSV' | 'PDF';
     includeGPS?: boolean;
-    includeCAN?: boolean;
     includeStability?: boolean;
     includeRotativo?: boolean;
     includeEvents?: boolean;
@@ -50,7 +49,6 @@ export const useExport = (): UseExportReturn => {
                     startDate: options.dateRange?.start,
                     endDate: options.dateRange?.end,
                     includeGPS: options.includeGPS,
-                    includeCAN: options.includeCAN,
                     includeStability: options.includeStability,
                     includeRotativo: options.includeRotativo,
                     includeEvents: options.includeEvents
@@ -107,7 +105,6 @@ export const useExport = (): UseExportReturn => {
                 const csvOptions: CSVExportOptions = {
                     vehicleIds: options.vehicleIds,
                     includeGPS: options.includeGPS,
-                    includeCAN: options.includeCAN,
                     includeStability: options.includeStability,
                     includeRotativo: options.includeRotativo,
                     includeEvents: options.includeEvents
