@@ -26,8 +26,7 @@ import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { useRouteExportFunction } from '../../hooks/useRouteExportFunction';
-import { useDailyReport, useSessionsData, useSessionsRanking, useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
-import { useNarratives } from '../../hooks/useNarratives';
+import { useDailyReport, useSessionsData, useSessionsRanking } from '../../hooks/useUnifiedDataLoader';
 import { useVehicles } from '../../hooks/useVehicles';
 import { apiService } from '../../services/api';
 import { formatDuration } from '../../utils/formatters';
@@ -37,6 +36,8 @@ import { OperationalTimelinePlayer, OperationalTimelinePlayerRef } from '../debu
 import { NarrativeViewer } from '../debug/NarrativeViewer';
 import GlobalFiltersBar from '../filters/GlobalFiltersBar';
 import { DailySummaryPanel } from './DailySummaryPanel';
+import { DailyTimelineContainer } from './DailyTimelineContainer';
+import { MonthlyReportGenerator } from './MonthlyReportGenerator';
 
 interface Session {
     id: string;
@@ -238,11 +239,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     // ✅ NUEVO: Estado para lazy loading de narrativas
     const [narrativesExpanded, setNarrativesExpanded] = useState(false);
-    
-    // ✅ NUEVO: Ref al player para navegación imperativa
-    const timelinePlayerRef = useRef<OperationalTimelinePlayerRef>(null);
 
-    // ✅ CORRECCIÓN P2: Calcular sessionIds para timeline
+    // ✅ CORRECCIÓN P2: Calcular sessionIds para timeline (movido a DailyTimelineContainer)
     const timelineSessionIds = useMemo(() => {
         if (!selectedVehicleId || !selectedDay) {
             if (process.env.NODE_ENV === 'development') {
@@ -339,39 +337,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         }
     }, [timelineSessionIds, selectedVehicleId, selectedDay, dailySummaries]);
 
-    // ✅ CORRECCIÓN: No pasar enabled explícitamente, dejar que el hook lo calcule internamente
-    const {
-        timelineData = null,
-        isLoading: loadingTimeline
-    } = useSessionsTimeline({
-        sessionIds: timelineSessionIds
-        // enabled se calcula internamente en el hook basándose en sessionIds.length > 0
-    });
-
-    // ✅ MEJORADO: Pre-carga de narrativas en background después de 1 segundo del timeline
-    const [narrativesPreloadEnabled, setNarrativesPreloadEnabled] = useState(false);
-    
-    // Pre-cargar narrativas 1 segundo después de que el timeline esté listo
-    useEffect(() => {
-        if (timelineData && !loadingTimeline && timelineSessionIds.length > 0) {
-            const timer = setTimeout(() => {
-                if (process.env.NODE_ENV === 'development') {
-                    logger.info('📝 Pre-cargando narrativas en background...');
-                }
-                setNarrativesPreloadEnabled(true);
-            }, 1000);
-            return () => clearTimeout(timer);
-        }
-    }, [timelineData, loadingTimeline, timelineSessionIds.length]);
-
-    const {
-        narrativas,
-        isLoading: loadingNarrativas,
-        isError: errorNarrativas
-    } = useNarratives({
-        sessionIds: timelineSessionIds,
-        enabled: narrativesExpanded || narrativesPreloadEnabled // Cargar si está expandido O si está pre-cargando
-    });
+    //✅ sessionIds y hooks de timeline/narratives MOVIDOS a DailyTimelineContainer
 
     // ✅ CORRECCIÓN P2: Usar hook unificado para daily report
     const {
@@ -2252,185 +2218,13 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
             {/* ✅ NUEVO: Reproducción Temporal Operativa (reemplaza mapa y ranking) */}
             <div style={{ margin: '0', padding: '0' }}>
-                <div className="flex items-center gap-1" style={{ backgroundColor: '#1e3a8a', padding: '1px 4px', borderRadius: '2px', marginBottom: '0' }}>
-                    <MapIcon className="h-3 w-3 text-white" />
-                    <h3 className="text-sm font-semibold text-white" style={{ margin: 0, fontSize: '0.7rem' }}>
-                        {currentDailySummary?.vehicleName || ''} · {currentDailySummary?.displayDate || selectedDay || 'Selecciona un día'}
-                    </h3>
-                </div>
-
-                {selectedVehicleId && selectedDay ? (
-                    (loadingTimeline || (timelineSessionIds.length === 0 && dailySummaries.length === 0)) ? (
-                        <div className="flex items-center justify-center p-2">
-                            <div className="flex items-center gap-1">
-                                <CircularProgress size={24} />
-                                <span className="text-slate-600">
-                                    {dailySummaries.length === 0 ? 'Cargando resúmenes diarios...' : 'Cargando timeline operativo...'}
-                                </span>
-                            </div>
-                        </div>
-                    ) : timelineSessionIds.length === 0 && dailySummaries.length > 0 ? (
-                        // ✅ NUEVO: Mensaje cuando hay dailySummaries pero ninguno para el vehículo/día seleccionado
-                        <Box sx={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            gap: 2,
-                            p: 4,
-                            bgcolor: '#fff3cd',
-                            borderRadius: 2,
-                            border: '1px solid #ffc107',
-                            m: 2
-                        }}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                <svg 
-                                    xmlns="http://www.w3.org/2000/svg" 
-                                    width="24" 
-                                    height="24" 
-                                    viewBox="0 0 24 24" 
-                                    fill="none" 
-                                    stroke="#ff9800" 
-                                    strokeWidth="2" 
-                                    strokeLinecap="round" 
-                                    strokeLinejoin="round"
-                                >
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <line x1="12" y1="8" x2="12" y2="12"></line>
-                                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                                </svg>
-                                <Typography variant="h6" color="text.primary" fontWeight={600}>
-                                    Sin datos para esta selección
-                                </Typography>
-                            </Box>
-                            <Typography variant="body1" color="text.secondary" textAlign="center">
-                                No hay sesiones disponibles para el vehículo <strong>{currentDailySummary?.vehicleName || vehicles.find(v => v.id === selectedVehicleId)?.name || 'seleccionado'}</strong> en la fecha <strong>{new Date(selectedDay).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })}</strong>.
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary" textAlign="center">
-                                Prueba seleccionando otro vehículo o fecha con el buscador de los filtros superiores.
-                            </Typography>
-                        </Box>
-                    ) : timelineData ? (
-                        <Box data-timeline-player>
-                            <OperationalTimelinePlayer
-                                ref={timelinePlayerRef}
-                                key={`timeline-${selectedVehicleId}-${selectedDay}`}
-                            timeline={timelineData.timeline || []}
-                            siSeries={timelineData.siSeries || []} // ✅ NUEVO
-                            maxGapMsUsed={timelineData.maxGapMsUsed} // ✅ NUEVO
-                            officialMetrics={currentDailySummary ? {
-                                totalDistanceKm: currentDailySummary.totalDistanceKm,
-                                totalDurationSeconds: currentDailySummary.totalDurationSeconds,
-                                avgSpeed: currentDailySummary.avgSpeed,
-                                maxSpeed: currentDailySummary.maxSpeed
-                            } : undefined}
-                            segments={timelineData.segments || []}
-                            stabilityEvents={timelineData.stabilityEvents || []}
-                            speedViolations={timelineData.speedViolations || []}
-                            geofenceEvents={timelineData.geofenceEvents || []}
-                            geofences={timelineData.geofences || []}
-                            ruta={{
-                                puntos: timelineData.ruta?.puntos || [],
-                                eventosEstabilidad: timelineData.ruta?.eventosEstabilidad || [],
-                                eventosVelocidad: timelineData.ruta?.eventosVelocidad || [],
-                                eventosGeocerca: timelineData.ruta?.eventosGeocerca || [],
-                                geocercas: timelineData.ruta?.geocercas || timelineData.geofences || [],
-                                bounds: timelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
-                            }}
-                            />
-                        </Box>
-                    ) : (
-                        <Box sx={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            gap: 3,
-                            p: 6,
-                            bgcolor: 'background.paper',
-                            borderRadius: 2,
-                            m: 2
-                        }}>
-                            <Route sx={{ fontSize: 80, color: 'text.secondary' }} />
-                            <Typography variant="h6" fontWeight={600}>
-                                No hay datos para este día
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary" textAlign="center" maxWidth={400}>
-                                {timelineSessionIds.length === 0 
-                                    ? 'Este vehículo no tiene sesiones registradas para este día. Prueba seleccionando otro día con el calendario.'
-                                    : 'Los datos de GPS no están disponibles para este día. Verifica que la telemetría se haya subido correctamente.'
-                                }
-                            </Typography>
-                            <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
-                                <Button 
-                                    variant="outlined" 
-                                    onClick={() => {
-                                        const previousDay = new Date(selectedDay);
-                                        previousDay.setDate(previousDay.getDate() - 1);
-                                        updateFilters({ 
-                                            dateRange: { 
-                                                start: previousDay.toISOString().split('T')[0],
-                                                end: previousDay.toISOString().split('T')[0]
-                                            }
-                                        });
-                                    }}
-                                >
-                                    ← Día anterior
-                                </Button>
-                                <Button 
-                                    variant="outlined"
-                                    onClick={() => {
-                                        const nextDay = new Date(selectedDay);
-                                        nextDay.setDate(nextDay.getDate() + 1);
-                                        const today = new Date().toISOString().split('T')[0];
-                                        const nextDayStr = nextDay.toISOString().split('T')[0];
-                                        if (nextDayStr <= today) {
-                                            updateFilters({ 
-                                                dateRange: { 
-                                                    start: nextDayStr,
-                                                    end: nextDayStr
-                                                }
-                                            });
-                                        }
-                                    }}
-                                    disabled={selectedDay >= new Date().toISOString().split('T')[0]}
-                                >
-                                    Día siguiente →
-                                </Button>
-                            </Box>
-                        </Box>
-                    )
-                ) : (
-                    <Box sx={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: 3,
-                        p: 6,
-                        bgcolor: 'background.paper',
-                        borderRadius: 2,
-                        m: 2
-                    }}>
-                        <Route sx={{ fontSize: 80, color: 'text.secondary' }} />
-                        <Typography variant="h6" fontWeight={600}>
-                            Selecciona un vehículo y un día
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary" textAlign="center" maxWidth={400}>
-                            {selectedVehicleId
-                                ? 'Selecciona una fecha con el calendario para ver los datos de ese día.'
-                                : 'Usa el selector de vehículo en la parte superior para comenzar.'}
-                        </Typography>
-                    </Box>
-                )}
+                <DailyTimelineContainer
+                    selectedVehicleId={selectedVehicleId}
+                    selectedDay={selectedDay}
+                    currentDailySummary={currentDailySummary}
+                    vehicles={vehicles}
+                />
             </div>
-
-            {/* ✅ MEJORA: Resumen del día - Visible para todos con datos precisos del timeline */}
-            {currentDailySummary && timelineData && (
-                <Box sx={{ mx: 1.5, my: 2 }}>
-                    <DailySummaryPanel
-                        summary={currentDailySummary}
-                        segments={timelineData.segments}
-                    />
-                </Box>
-            )}
 
             {/* ✅ NUEVO: Reporte narrativo cronológico del día (lazy loading) */}
             {timelineData && timelineSessionIds.length > 0 && (

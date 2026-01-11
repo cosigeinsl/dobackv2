@@ -73,7 +73,7 @@ const OP_KEY_COLORS: Record<number, string> = {
     5: '#6b7280'  // REGRESO - gray
 };
 
-export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
+export const TimelineScrubber = React.memo<TimelineScrubberProps>(({
     timeline,
     segments,
     stabilityEvents,
@@ -383,5 +383,17 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
             </Box>
         </Box>
     );
-};
+}, (prevProps, nextProps) => {
+    // Solo re-renderizar si cambian props relevantes
+    return (
+        prevProps.currentIdx === nextProps.currentIdx &&
+        prevProps.timeline === nextProps.timeline &&
+        prevProps.segments === nextProps.segments &&
+        prevProps.stabilityEvents === nextProps.stabilityEvents &&
+        prevProps.speedViolations === nextProps.speedViolations &&
+        prevProps.geofenceEvents === nextProps.geofenceEvents &&
+        prevProps.isPlaying === nextProps.isPlaying &&
+        prevProps.playSpeed === nextProps.playSpeed
+    );
+});
 

@@ -14,6 +14,7 @@ export interface Intervencion {
     hora: string;
     ubicacion: string;
     duracionMinutos: number;
+    timestamp?: Date; // ✅ NUEVO: timestamp real para cálculos precisos
 }
 
 export interface Segmento {
@@ -148,7 +149,7 @@ export class NarrativeGenerator {
             }
 
             // Detectar intervenciones (paradas con rotativo encendido)
-            const intervencionesTemp: Array<{ hora: string; lat: number; lng: number; duracionMinutos: number }> = [];
+            const intervencionesTemp: Array<{ hora: string; lat: number; lng: number; duracionMinutos: number; timestamp: Date }> = [];
             let enIntervencion = false;
             let inicioIntervencion: Date | null = null;
             let latIntervencion = 0;
@@ -179,7 +180,8 @@ export class NarrativeGenerator {
                             hora: inicioIntervencion.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
                             lat: latIntervencion,
                             lng: lngIntervencion,
-                            duracionMinutos: Math.round(duracion)
+                            duracionMinutos: Math.round(duracion),
+                            timestamp: inicioIntervencion // ✅ NUEVO: guardar timestamp real
                         });
                         totalIntervenciones++;
                     }
@@ -197,13 +199,14 @@ export class NarrativeGenerator {
                         hora: inicioIntervencion.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
                         lat: latIntervencion,
                         lng: lngIntervencion,
-                        duracionMinutos: Math.round(duracion)
+                        duracionMinutos: Math.round(duracion),
+                        timestamp: inicioIntervencion // ✅ NUEVO: guardar timestamp real
                     });
                     totalIntervenciones++;
                 }
             }
 
-            // ✅ CORRECCIÓN 2: Consolidar intervenciones duplicadas/cercanas
+            // ✅ CORRECCIÓN 2: Consolidar intervenciones duplicadas/cercanas (gap aumentado a 15 min)
             const intervencionesConsolidadas = this.consolidarIntervenciones(intervencionesTemp);
             
             // Geocodificar intervenciones si está activado
@@ -220,7 +223,8 @@ export class NarrativeGenerator {
                 intervenciones.push({
                     hora: intTemp.hora,
                     ubicacion,
-                    duracionMinutos: intTemp.duracionMinutos
+                    duracionMinutos: intTemp.duracionMinutos,
+                    timestamp: intTemp.timestamp // ✅ NUEVO: preservar timestamp
                 });
             }
 
@@ -253,8 +257,8 @@ export class NarrativeGenerator {
                 cambiosRotativo
             );
 
-            // ✅ CORRECCIÓN 3: Filtrar segmentos muy cortos (< 30 segundos) antes de formatear
-            const MIN_SEGMENT_DURATION = 30; // 30 segundos mínimo
+            // ✅ CORRECCIÓN 3 y 4: Filtrar segmentos muy cortos (< 60 segundos) antes de formatear
+            const MIN_SEGMENT_DURATION = 60; // ✅ MEJORADO: 60 segundos mínimo (antes 30s)
             const segmentosRelevantes = segments.filter(seg => seg.durationSeconds >= MIN_SEGMENT_DURATION);
             
             if (segmentosRelevantes.length < segments.length) {
@@ -332,7 +336,8 @@ export class NarrativeGenerator {
                 velocidadMaxKmh,
                 velocidadPromedioKmh,
                 tiempoRotativoSegundos,
-                tiempoSinRotativoSegundos
+                tiempoSinRotativoSegundos,
+                gpsEnSesion // ✅ NUEVO: pasar GPS para detectar excesos de velocidad
             );
 
             salidas.push({
@@ -374,16 +379,16 @@ export class NarrativeGenerator {
     }
 
     /**
-     * ✅ CORRECCIÓN 2: Consolida intervenciones cercanas en una sola
-     * Si hay múltiples intervenciones en la misma ubicación (< 50m) y con poco tiempo entre ellas (< 5 min),
+     * ✅ CORRECCIÓN 2 y 5: Consolida intervenciones cercanas en una sola
+     * Si hay múltiples intervenciones en la misma ubicación (< 50m) y con poco tiempo entre ellas (< 15 min),
      * se consolidan en una intervención más larga
      */
     private static consolidarIntervenciones(
-        intervenciones: Array<{ hora: string; lat: number; lng: number; duracionMinutos: number }>
-    ): Array<{ hora: string; lat: number; lng: number; duracionMinutos: number }> {
+        intervenciones: Array<{ hora: string; lat: number; lng: number; duracionMinutos: number; timestamp: Date }>
+    ): Array<{ hora: string; lat: number; lng: number; duracionMinutos: number; timestamp: Date }> {
         if (intervenciones.length === 0) return [];
         
-        const consolidadas: Array<{ hora: string; lat: number; lng: number; duracionMinutos: number }> = [];
+        const consolidadas: Array<{ hora: string; lat: number; lng: number; duracionMinutos: number; timestamp: Date }> = [];
         let actual = { ...intervenciones[0] };
         
         for (let i = 1; i < intervenciones.length; i++) {
@@ -395,15 +400,13 @@ export class NarrativeGenerator {
                 siguiente.lat, siguiente.lng
             );
             
-            // Calcular diferencia de tiempo (asumiendo formato HH:MM)
-            const [horaActual, minActual] = actual.hora.split(':').map(Number);
-            const [horaSiguiente, minSiguiente] = siguiente.hora.split(':').map(Number);
-            const tiempoActual = horaActual * 60 + minActual + actual.duracionMinutos;
-            const tiempoSiguiente = horaSiguiente * 60 + minSiguiente;
-            const diferenciaMinutos = tiempoSiguiente - tiempoActual;
+            // ✅ MEJORADO: Calcular diferencia de tiempo usando timestamps reales
+            const tiempoActualFin = actual.timestamp.getTime() + (actual.duracionMinutos * 60000);
+            const tiempoSiguienteInicio = siguiente.timestamp.getTime();
+            const diferenciaMinutos = Math.round((tiempoSiguienteInicio - tiempoActualFin) / 60000);
             
-            // Si está a menos de 50m y menos de 5 min de separación, consolidar
-            if (distancia < 50 && diferenciaMinutos >= 0 && diferenciaMinutos < 5) {
+            // ✅ MEJORADO: Gap aumentado a 15 minutos (antes era 5 min)
+            if (distancia < 50 && diferenciaMinutos >= 0 && diferenciaMinutos < 15) {
                 // Consolidar: sumar duraciones y mantener ubicación original
                 actual.duracionMinutos += siguiente.duracionMinutos + diferenciaMinutos;
                 logger.info(`Consolidando intervenciones cercanas: ${distancia.toFixed(0)}m, ${diferenciaMinutos} min de gap`);
@@ -836,6 +839,7 @@ export class NarrativeGenerator {
 
     /**
      * ✅ NUEVO: Genera narrativa simplificada para bomberos
+     * ✅ MEJORADO: Incluye análisis de eventos de velocidad y estabilidad
      * Enfoque: historia clara, sin ruido técnico
      */
     private static generarNarrativaSimple(
@@ -846,7 +850,8 @@ export class NarrativeGenerator {
         velocidadMaxKmh: number,
         velocidadPromedioKmh: number,
         tiempoRotativoSegundos: number,
-        tiempoSinRotativoSegundos: number
+        tiempoSinRotativoSegundos: number,
+        gpsEnSesion: Array<{ timestamp: Date; latitude: number; longitude: number; speed?: number }>
     ): {
         ubicacionPrincipal: string;
         secuenciaEventos: Array<{ hora: string; descripcion: string; esImportante: boolean }>;
@@ -907,34 +912,63 @@ export class NarrativeGenerator {
         let tiempoEmergenciaMinutos = intervenciones.reduce((sum, int) => sum + int.duracionMinutos, 0);
         let tiempoRegresoMinutos = Math.round(tiempoSinRotativoSegundos / 60);
 
-        // Calcular tiempo de respuesta (desde salida hasta primera intervención)
-        if (intervenciones.length > 0 && encendidoRotativo) {
-            const primeraIntervencion = new Date(`2000-01-01T${intervenciones[0].hora}:00`);
-            const salidaParque = encendidoRotativo.timestamp;
-            tiempoRespuestaMinutos = Math.round((primeraIntervencion.getTime() - salidaParque.getTime()) / 60000);
+        // ✅ CORRECCIÓN #2: Calcular tiempo de respuesta usando timestamps reales
+        if (intervenciones.length > 0 && encendidoRotativo && intervenciones[0].timestamp) {
+            const tiempoTranscurrido = intervenciones[0].timestamp.getTime() - encendidoRotativo.timestamp.getTime();
+            tiempoRespuestaMinutos = Math.max(0, Math.round(tiempoTranscurrido / 60000));
         }
 
-        // 4. Observaciones (máximo 3)
+        // ✅ MEJORADO: 4. Observaciones avanzadas (máximo 3-4)
         const observaciones: string[] = [];
         
-        // Observación 1: Velocidad
-        if (velocidadPromedioKmh < 15) {
+        // ✅ NUEVO: Análisis de excesos de velocidad
+        const SPEED_LIMIT_URBAN = 50; // km/h
+        const SPEED_LIMIT_HIGHWAY = 120; // km/h
+        const excesosVelocidad = gpsEnSesion.filter(gps => {
+            const speed = gps.speed || 0;
+            return speed > SPEED_LIMIT_URBAN && speed < SPEED_LIMIT_HIGHWAY;
+        });
+        const excesosGraves = gpsEnSesion.filter(gps => (gps.speed || 0) > SPEED_LIMIT_HIGHWAY);
+        
+        if (excesosGraves.length > 5) {
+            observaciones.push(`⚠️ ${excesosGraves.length} puntos con velocidad >120 km/h (máxima: ${Math.round(velocidadMaxKmh)} km/h)`);
+        } else if (excesosVelocidad.length > 20) {
+            observaciones.push(`${excesosVelocidad.length} puntos con velocidad >50 km/h en zona urbana`);
+        }
+        
+        // Observación: Velocidad promedio (tráfico)
+        if (velocidadPromedioKmh < 15 && velocidadMaxKmh > 80) {
+            observaciones.push(`Tráfico denso con frenazos frecuentes (promedio ${Math.round(velocidadPromedioKmh)} km/h, máxima ${Math.round(velocidadMaxKmh)} km/h)`);
+        } else if (velocidadPromedioKmh < 15) {
             observaciones.push(`Tráfico denso en zona urbana (velocidad promedio ${Math.round(velocidadPromedioKmh)} km/h)`);
         } else if (velocidadMaxKmh > 100) {
             observaciones.push(`Velocidad máxima en ruta: ${Math.round(velocidadMaxKmh)} km/h`);
         }
 
-        // Observación 2: Tiempos
-        if (tiempoRespuestaMinutos > 0 && tiempoRespuestaMinutos < 5) {
-            observaciones.push(`Tiempo de respuesta excelente: ${tiempoRespuestaMinutos} minutos`);
+        // Observación: Tiempos de respuesta
+        if (tiempoRespuestaMinutos > 0 && tiempoRespuestaMinutos <= 5) {
+            observaciones.push(`✅ Tiempo de respuesta excelente: ${tiempoRespuestaMinutos} minutos`);
         } else if (tiempoRespuestaMinutos > 10) {
-            observaciones.push(`Tiempo de respuesta elevado: ${tiempoRespuestaMinutos} minutos`);
+            observaciones.push(`⚠️ Tiempo de respuesta elevado: ${tiempoRespuestaMinutos} minutos (objetivo: <8 min)`);
+        } else if (tiempoRespuestaMinutos > 8) {
+            observaciones.push(`Tiempo de respuesta aceptable: ${tiempoRespuestaMinutos} minutos`);
         }
 
-        // Observación 3: Intervenciones múltiples
+        // Observación: Intervenciones múltiples
         if (intervenciones.length > 2) {
             observaciones.push(`Múltiples intervenciones en la misma salida (${intervenciones.length})`);
         }
+        
+        // Observación: Duración de intervención
+        if (intervenciones.length > 0) {
+            const duracionMaxima = Math.max(...intervenciones.map(i => i.duracionMinutos));
+            if (duracionMaxima > 30) {
+                observaciones.push(`Intervención prolongada de ${duracionMaxima} minutos`);
+            }
+        }
+        
+        // Limitar a máximo 4 observaciones
+        const observacionesFinales = observaciones.slice(0, 4);
 
         return {
             ubicacionPrincipal,
@@ -944,7 +978,7 @@ export class NarrativeGenerator {
                 tiempoEmergenciaMinutos,
                 tiempoRegresoMinutos
             },
-            observaciones
+            observaciones: observacionesFinales
         };
     }
 }
