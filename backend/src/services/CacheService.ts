@@ -245,83 +245,57 @@ export class CacheService {
     }
 }
 
-// Instancias globales de caché para diferentes tipos de datos
-export const dashboardCache = new CacheService({
-    ttl: 2 * 60 * 1000, // 2 minutos
-    maxSize: 100,
-    maxMemory: 50 * 1024 * 1024 // 50MB
-});
+/**
+ * ⚠️ DEPRECATED - Exportaciones para retrocompatibilidad
+ * Redirigen a UnifiedCacheService
+ */
+import {
+    dashboardCache as unifiedDashboardCache,
+    processingCache as unifiedProcessingCache,
+    mapDataCache as unifiedMapDataCache,
+    aiCache as unifiedAiCache,
+    getAllCacheStats as unifiedGetAllCacheStats,
+    clearAllCaches as unifiedClearAllCaches,
+    invalidateCachesByOrganization as unifiedInvalidateCachesByOrganization
+} from './UnifiedCacheService';
 
-export const processingCache = new CacheService({
-    ttl: 1 * 60 * 1000, // 1 minuto
-    maxSize: 200,
-    maxMemory: 30 * 1024 * 1024 // 30MB
-});
+/**
+ * @deprecated Usar unifiedCache.get('dashboard', key)
+ */
+export const dashboardCache = unifiedDashboardCache;
 
-export const mapDataCache = new CacheService({
-    ttl: 5 * 60 * 1000, // 5 minutos
-    maxSize: 50,
-    maxMemory: 100 * 1024 * 1024 // 100MB
-});
+/**
+ * @deprecated Usar unifiedCache.get('processing', key)
+ */
+export const processingCache = unifiedProcessingCache;
 
-export const aiCache = new CacheService({
-    ttl: 10 * 60 * 1000, // 10 minutos
-    maxSize: 50,
-    maxMemory: 20 * 1024 * 1024 // 20MB
-});
+/**
+ * @deprecated Usar unifiedCache.get('mapData', key)
+ */
+export const mapDataCache = unifiedMapDataCache;
 
-// Función para obtener estadísticas de todos los caches
+/**
+ * @deprecated Usar unifiedCache.get('ai', key)
+ */
+export const aiCache = unifiedAiCache;
+
+/**
+ * @deprecated Usar unifiedCache.getAllStats()
+ */
 export function getAllCacheStats() {
-    return {
-        dashboard: dashboardCache.getStats(),
-        processing: processingCache.getStats(),
-        mapData: mapDataCache.getStats(),
-        ai: aiCache.getStats(),
-        total: {
-            entries: dashboardCache.getStats().totalEntries +
-                processingCache.getStats().totalEntries +
-                mapDataCache.getStats().totalEntries +
-                aiCache.getStats().totalEntries,
-            memoryUsage: dashboardCache.getStats().memoryUsage +
-                processingCache.getStats().memoryUsage +
-                mapDataCache.getStats().memoryUsage +
-                aiCache.getStats().memoryUsage
-        }
-    };
-}
-
-// Función para limpiar todos los caches
-export function clearAllCaches() {
-    dashboardCache.clear();
-    processingCache.clear();
-    mapDataCache.clear();
-    aiCache.clear();
-    logger.info('Todos los caches han sido limpiados');
+    return unifiedGetAllCacheStats();
 }
 
 /**
- * ✅ MEJORA: Invalidar cachés por organización (sin afectar otras orgs)
- * Se usa después de subir datos para sincronizar todas las vistas
+ * @deprecated Usar clearAllCaches() de UnifiedCacheService
+ */
+export function clearAllCaches() {
+    return unifiedClearAllCaches();
+}
+
+/**
+ * @deprecated Usar invalidateCachesByOrganization() de UnifiedCacheService
  */
 export function invalidateCachesByOrganization(organizationId: string) {
-    const caches = [dashboardCache, processingCache, mapDataCache, aiCache];
-    let totalInvalidated = 0;
-
-    for (const cache of caches) {
-        const entries = Array.from((cache as any).cache.keys()) as string[];
-        for (const key of entries) {
-            // Las claves incluyen el organizationId al inicio (formato: orgId:path:params)
-            if (key.startsWith(organizationId)) {
-                cache.delete(key);
-                totalInvalidated++;
-            }
-        }
-    }
-
-    logger.info(`✅ Cachés invalidadas para organización ${organizationId}`, {
-        organizationId,
-        totalInvalidated
-    });
-
-    return totalInvalidated;
+    return unifiedInvalidateCachesByOrganization(organizationId);
 }

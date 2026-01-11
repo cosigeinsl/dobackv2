@@ -1,8 +1,14 @@
+/**
+ * ⚠️ DEPRECATED - Usar UnifiedCacheService
+ * 
+ * Este servicio ahora redirige a UnifiedCacheService
+ * Manteniéndose solo para retrocompatibilidad
+ * 
+ * @deprecated Usar unifiedCache.get('ai', key) desde v1.0.0 (2026-01-11)
+ */
 
+import { unifiedCache } from './UnifiedCacheService';
 import { logger } from '../utils/logger';
-import { prisma } from '../lib/prisma';
-
-
 
 interface CacheEntry {
     id: string;
@@ -12,6 +18,9 @@ interface CacheEntry {
     createdAt: Date;
 }
 
+/**
+ * @deprecated Usar UnifiedCacheService directamente
+ */
 export class AICacheService {
     private static readonly CACHE_TTL_HOURS = 24; // Cache válido por 24 horas
     private static readonly CACHE_TTL_MS = AICacheService.CACHE_TTL_HOURS * 60 * 60 * 1000;
@@ -26,29 +35,21 @@ export class AICacheService {
 
     /**
      * Obtiene datos del caché si están disponibles y no han expirado
+     * @deprecated Ahora redirige a UnifiedCacheService
      */
     static async getFromCache(organizationId: string, analysisType: string, params: any): Promise<any | null> {
         try {
             const cacheKey = this.generateCacheKey(organizationId, analysisType, params);
-
-            // Buscar en SugerenciaIA (usando la tabla existente como caché)
-            const cachedSuggestion = await prisma.sugerenciaIA.findFirst({
-                where: {
-                    vehicleId: null, // Usar vehicleId null para indicar caché general
-                    tipo: `cache_${analysisType}`,
-                    descripcion: cacheKey,
-                    generadoEn: {
-                        gte: new Date(Date.now() - this.CACHE_TTL_MS)
-                    }
-                }
-            });
-
-            if (cachedSuggestion) {
-                logger.info('Datos obtenidos del caché', { organizationId, analysisType, cacheKey });
-                return JSON.parse(cachedSuggestion.sugerencia);
+            
+            // Usar caché unificado
+            const cached = await unifiedCache.get<any>('ai', cacheKey);
+            
+            if (cached) {
+                logger.info('Datos obtenidos del caché unificado', { organizationId, analysisType, cacheKey });
             }
+            
+            return cached;
 
-            return null;
         } catch (error) {
             logger.error('Error obteniendo del caché', { error, organizationId, analysisType });
             return null;
@@ -57,27 +58,16 @@ export class AICacheService {
 
     /**
      * Guarda datos en el caché
+     * @deprecated Ahora redirige a UnifiedCacheService
      */
     static async saveToCache(organizationId: string, analysisType: string, params: any, data: any): Promise<void> {
         try {
             const cacheKey = this.generateCacheKey(organizationId, analysisType, params);
 
-            // Limpiar caché expirado primero
-            await this.clearExpiredCache();
+            // Guardar en caché unificado
+            await unifiedCache.set('ai', cacheKey, data);
 
-            // Guardar en SugerenciaIA como caché
-            await prisma.sugerenciaIA.create({
-                data: {
-                    tipo: `cache_${analysisType}`,
-                    descripcion: cacheKey,
-                    sugerencia: JSON.stringify(data),
-                    generadoEn: new Date(),
-                    createdAt: new Date(),
-                    updatedAt: new Date()
-                }
-            });
-
-            logger.info('Datos guardados en caché', { organizationId, analysisType, cacheKey });
+            logger.info('Datos guardados en caché unificado', { organizationId, analysisType, cacheKey });
         } catch (error) {
             logger.error('Error guardando en caché', { error, organizationId, analysisType });
         }
