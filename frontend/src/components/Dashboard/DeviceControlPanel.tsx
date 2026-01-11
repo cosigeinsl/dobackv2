@@ -42,13 +42,14 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({ className = '' 
             );
 
             if (response.success && response.data) {
-                setDeviceData(response.data);
+                const data = response.data;
+                setDeviceData(data);
                 setLastRefresh(new Date());
                 logger.info('Datos de dispositivos cargados exitosamente', {
-                    total: response.data.totalVehicles,
-                    connected: response.data.connectedVehicles,
-                    partial: response.data.partialVehicles,
-                    disconnected: response.data.disconnectedVehicles
+                    total: data.totalVehicles,
+                    connected: data.connectedVehicles,
+                    partial: data.partialVehicles,
+                    disconnected: data.disconnectedVehicles
                 });
             } else {
                 throw new Error('Respuesta inválida del servidor');

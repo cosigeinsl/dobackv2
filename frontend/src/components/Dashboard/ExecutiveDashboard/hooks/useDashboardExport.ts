@@ -194,12 +194,12 @@ const buildAlertSummary = (insights?: GeofencesInsight[]): string => {
     return parts.join(' · ');
 };
 
-type ExportData = {
+interface ExportData {
     heatmapData: HeatmapData;
     speedViolations: SpeedViolation[];
     blackSpotsData: BlackSpotsData;
     parksKPIs: ParksKPIs;
-};
+}
 
 type ExtendedSpeedViolation = SpeedViolation & {
     vehicleName?: string;
@@ -215,13 +215,6 @@ type KeyAggregate = {
     rotativoOn: number;
     geofences: Set<string>;
 };
-
-interface ExportData {
-    heatmapData: HeatmapData;
-    speedViolations: SpeedViolation[];
-    blackSpotsData: BlackSpotsData;
-    parksKPIs: ParksKPIs;
-}
 
 /**
  * Hook personalizado para gestionar exportación de PDF del dashboard
