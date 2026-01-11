@@ -1,14 +1,17 @@
 /**
+ * ⚠️ DEPRECATED - Usar UnifiedCacheService
+ * 
  * 📍 GEOCODE CACHE SERVICE
  * 
- * Servicio para cachear direcciones geocodificadas en PostgreSQL
- * Evita llamadas repetidas a Nominatim y acelera generación de narrativas
+ * Este servicio ahora redirige a UnifiedCacheService
+ * Manteniéndose solo para retrocompatibilidad
  * 
+ * @deprecated Usar unifiedCache.get('geocode', key) desde v1.0.0 (2026-01-11)
  * @version 1.0
  * @date 2026-01-08
  */
 
-import { prisma } from '../lib/prisma';
+import { unifiedCache } from './UnifiedCacheService';
 import { logger } from '../utils/logger';
 
 interface GeocodeResult {
@@ -17,6 +20,9 @@ interface GeocodeResult {
     cached: boolean;
 }
 
+/**
+ * @deprecated Usar UnifiedCacheService directamente
+ */
 class GeocodeCacheService {
     private pendingRequests: Map<string, Promise<GeocodeResult | null>> = new Map();
     private readonly MAX_CONCURRENT = 5; // ✅ NUEVO: Máximo 5 requests paralelas
@@ -62,63 +68,40 @@ class GeocodeCacheService {
 
     /**
      * Obtener dirección del cache o geocodificar si no existe
+     * @deprecated Ahora redirige a UnifiedCacheService
      */
     async getAddress(lat: number, lon: number): Promise<GeocodeResult | null> {
         // Redondear a 4 decimales (~11 metros de precisión)
         const latRounded = Math.round(lat * 10000) / 10000;
         const lonRounded = Math.round(lon * 10000) / 10000;
+        const key = `${latRounded},${lonRounded}`;
 
-        try {
-            // 1. Buscar en cache
-            const cached = await prisma.$queryRaw<Array<{
-                address: string;
-                quality: string;
-            }>>`
-                SELECT address, quality
-                FROM "GeocodeCache"
-                WHERE latitude = ${latRounded}
-                  AND longitude = ${lonRounded}
-                LIMIT 1
-            `;
+        // Usar caché unificado
+        const cached = await unifiedCache.get<GeocodeResult>('geocode', key);
+        
+        if (cached) {
+            return cached;
+        }
 
-            if (cached && cached.length > 0) {
-                if (process.env.NODE_ENV === 'development') {
-                    logger.debug('✅ Geocode cache HIT', { lat: latRounded, lon: lonRounded });
-                }
-                return {
-                    address: cached[0].address,
-                    quality: cached[0].quality as 'high' | 'medium' | 'low',
-                    cached: true
-                };
-            }
-
-            // 2. No está en cache, geocodificar
-            if (process.env.NODE_ENV === 'development') {
-                logger.debug('❌ Geocode cache MISS', { lat: latRounded, lon: lonRounded });
-            }
-            
-            const geocoded = await this.geocode(lat, lon);
-            
-            if (!geocoded) {
-                return null;
-            }
-
-            // 3. Guardar en cache para próximas veces
-            await this.saveToCache(latRounded, lonRounded, geocoded.address, geocoded.quality);
-
-            return {
-                ...geocoded,
-                cached: false
-            };
-
-        } catch (error: any) {
-            logger.error('Error en geocode cache', { 
-                error: error.message,
-                lat: latRounded,
-                lon: lonRounded
-            });
+        // No está en cache, geocodificar
+        const geocoded = await this.geocode(lat, lon);
+        
+        if (!geocoded) {
             return null;
         }
+
+        // Guardar en cache unificado
+        await unifiedCache.set('geocode', key, {
+            lat: latRounded,
+            lon: lonRounded,
+            address: geocoded.address,
+            quality: geocoded.quality
+        });
+
+        return {
+            ...geocoded,
+            cached: false
+        };
     }
 
     /**
