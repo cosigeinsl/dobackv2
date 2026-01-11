@@ -49,6 +49,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useExport } from '../hooks/useExport';
 import { useReplay } from '../hooks/useReplay';
 import { useTelemetryData } from '../hooks/useTelemetryData';
+import { useSessionsData } from '../hooks/useUnifiedDataLoader';
 import { apiService } from '../services/api';
 import { Alarm, EventDTO, ExportOptions, TelemetryFilters, TelemetryPointDTO, TelemetrySessionDTO, Vehicle } from '../types/telemetry';
 import { logger } from '../utils/logger';
@@ -175,26 +176,38 @@ const UnifiedTelemetria: React.FC = () => {
     const [showExportDialog, setShowExportDialog] = useState(false);
 
     // Hook de datos de telemetría
-    const { useSessions, useSessionPoints, useEvents, useGeofences } = useTelemetryData();
+    const { useSessionPoints, useEvents, useGeofences } = useTelemetryData();
 
     // Hook de exportación
     const { exportTelemetry, exportSession, isExporting: exportLoading, error: exportError } = useExport();
 
-    // Calcular rango de fechas (últimos 30 días)
-    const dateRange = useMemo(() => {
-        const endTime = new Date();
-        const startTime = new Date(endTime.getTime() - 30 * 24 * 60 * 60 * 1000);
-        return {
-            from: startTime.toISOString(),
-            to: endTime.toISOString()
-        };
-    }, []);
+    // Estado de paginación
+    const [page, setPage] = useState(1);
+    const limit = 50;
 
-    // Queries
-    const { data: sessions = [], isLoading: loadingSessions } = useSessions({
+    // ✅ CORRECCIÓN: Sin límite de fecha por defecto (mostrar todos los datos)
+    const dateRange = useMemo(() => {
+        // Si hay filtros, usarlos; si no, sin límite
+        return {
+            from: filters.from || '',
+            to: filters.to || ''
+        };
+    }, [filters.from, filters.to]);
+
+    // Usar hook unificado con paginación
+    const { 
+        data: sessions = [], 
+        isLoading: loadingSessions,
+        pagination,
+        hasMore
+    } = useSessionsData({
+        page,
+        limit,
+        additionalParams: {
         vehicleId: selectedVehicle || undefined,
         from: filters.from || dateRange.from,
         to: filters.to || dateRange.to
+        }
     });
 
     const { data: points = [], isLoading: loadingPoints } = useSessionPoints(selectedSession, downsample);
@@ -283,6 +296,11 @@ const UnifiedTelemetria: React.FC = () => {
             loadVehicles();
         }
     }, [isAuthenticated]);
+
+    // Resetear página cuando cambian los filtros
+    useEffect(() => {
+        setPage(1);
+    }, [selectedVehicle, filters.from, filters.to]);
 
     // Actualizar sesiones disponibles cuando cambian los datos del hook
     useEffect(() => {
@@ -596,6 +614,30 @@ const UnifiedTelemetria: React.FC = () => {
                                         ))}
                                     </Select>
                                 </FormControl>
+                            </Grid>
+                            <Grid item xs={12} md={4}>
+                                {/* Controles de paginación */}
+                                {pagination && (
+                                    <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+                                        <Typography variant="body2" color="text.secondary">
+                                            Página {pagination.page} de {pagination.totalPages} ({pagination.total} sesiones)
+                                        </Typography>
+                                        <Button
+                                            size="small"
+                                            disabled={page <= 1 || loadingSessions}
+                                            onClick={() => setPage(p => Math.max(1, p - 1))}
+                                        >
+                                            Anterior
+                                        </Button>
+                                        <Button
+                                            size="small"
+                                            disabled={!hasMore || loadingSessions}
+                                            onClick={() => setPage(p => p + 1)}
+                                        >
+                                            Siguiente
+                                        </Button>
+                                    </Stack>
+                                )}
                             </Grid>
                             <Grid item xs={12} md={4}>
                                 <Stack direction="row" spacing={1}>

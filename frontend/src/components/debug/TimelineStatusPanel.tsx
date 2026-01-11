@@ -75,20 +75,19 @@ interface TimelineStatusPanelProps {
 }
 
 const OP_KEY_INFO: Record<number, { name: string; icon: React.ReactNode; color: string }> = {
-    0: { name: 'TALLER', icon: <BuildIcon />, color: '#6366f1' },
-    1: { name: 'PARQUE', icon: <HomeIcon />, color: '#10b981' },
-    2: { name: 'EMERGENCIA', icon: <CarIcon />, color: '#ef4444' },
-    3: { name: 'INCENDIO', icon: <FireIcon />, color: '#f97316' },
-    5: { name: 'REGRESO', icon: <CarIcon />, color: '#6b7280' }
+    0: { name: 'Clave 0', icon: <BuildIcon />, color: '#6366f1' },
+    1: { name: 'Clave 1', icon: <HomeIcon />, color: '#10b981' },
+    2: { name: 'Clave 2', icon: <CarIcon />, color: '#ef4444' },
+    3: { name: 'Clave 3', icon: <FireIcon />, color: '#f97316' },
+    5: { name: 'Clave 5', icon: <CarIcon />, color: '#6b7280' }
 };
 
 const formatDuration = (seconds: number): string => {
-    const mins = Math.floor(seconds / 60);
+    if (seconds < 0) seconds = 0;
+    const hours = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
     const secs = Math.floor(seconds % 60);
-    if (mins > 0) {
-        return `${mins} min ${secs} seg`;
-    }
-    return `${secs} seg`;
+    return `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 };
 
 export const TimelineStatusPanel: React.FC<TimelineStatusPanelProps> = ({
@@ -145,22 +144,6 @@ export const TimelineStatusPanel: React.FC<TimelineStatusPanelProps> = ({
                             <Typography variant="caption" color="text.secondary">Velocidad</Typography>
                             <Typography variant="body1" fontWeight="bold">
                                 {currentInstant.speedKmh !== null ? `${currentInstant.speedKmh.toFixed(1)} km/h` : 'N/A'}
-                            </Typography>
-                        </Grid>
-
-                        <Grid item xs={12}>
-                            <Typography variant="caption" color="text.secondary">Geocerca</Typography>
-                            <Typography variant="body1">
-                                {currentInstant.inGeofence ? (
-                                    <Chip
-                                        icon={<MapIcon />}
-                                        label={currentInstant.geofenceName || currentInstant.geofenceId || 'Geocerca'}
-                                        color="success"
-                                        size="small"
-                                    />
-                                ) : (
-                                    'Fuera de geocerca'
-                                )}
                             </Typography>
                         </Grid>
 

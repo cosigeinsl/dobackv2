@@ -63,6 +63,8 @@ export default defineConfig({
     global: 'globalThis',
     // Configurar styled-components para Material-UI
     'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'development'),
+    // Versión de la aplicación para PDFs
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify('3.0.0'),
   },
   server: {
     host: 'localhost',

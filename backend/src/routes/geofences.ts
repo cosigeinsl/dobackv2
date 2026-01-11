@@ -8,33 +8,8 @@ const prisma = new PrismaClient();
 
 const router = express.Router();
 
-// Endpoint de prueba sin autenticación (temporal)
-router.get('/test', async (req: Request, res: Response) => {
-    try {
-        logger.info('🧪 Endpoint de prueba llamado');
-
-        // Obtener todas las geocercas sin filtro de organización
-        const allGeofences = await prisma.geofence.findMany({
-            take: 10,
-            orderBy: { createdAt: 'desc' }
-        });
-
-        logger.info(`📊 Total de geocercas en DB: ${allGeofences.length}`);
-
-        res.json({
-            success: true,
-            data: allGeofences,
-            count: allGeofences.length,
-            message: 'Endpoint de prueba - sin autenticación'
-        });
-    } catch (error) {
-        logger.error('❌ Error en endpoint de prueba:', error);
-        res.status(500).json({
-            success: false,
-            error: 'Error interno del servidor'
-        });
-    }
-});
+// ✅ SEGURIDAD: Middleware de autenticación para todas las rutas
+router.use(requireAuth);
 
 // Endpoint para crear datos reales de geofences (temporal)
 router.post('/create-real-data', async (req: Request, res: Response) => {

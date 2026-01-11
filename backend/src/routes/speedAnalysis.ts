@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
-import { validateOrganization } from '../middleware/validateOrganization';
+import { unifiedCacheMiddleware } from '../middleware/optimization';
+import { requireOrg } from '../middleware/requireOrg';
 import { agruparPorEpisodios, speedAnalyzer } from '../services/speedAnalyzer';
 import { tomtomSpeedLimitsService } from '../services/TomTomSpeedLimitsService';
 import { logger } from '../utils/logger';
@@ -31,6 +32,8 @@ const ROAD_TYPE_CODES: RoadTypeCode[] = [
 const isRoadTypeCode = (value: unknown): value is RoadTypeCode =>
     typeof value === 'string' && ROAD_TYPE_CODES.includes(value as RoadTypeCode);
 
+// Tolerancia de emergencia = 0: NINGÚN exceso de velocidad está justificado
+// Incluso con rotativo encendido, superar el límite es infracción
 const TOLERANCIA_EMERGENCIA = 0;
 
 interface SpeedViolation {
@@ -138,6 +141,7 @@ function buildSummary(baseViolations: SpeedViolation[], filteredViolations: Spee
 
     const excesosTotales = baseViolations.length;
     const excesosGraves = baseViolations.filter(v => v.violationType === 'grave').length;
+    // Tolerancia = 0: ningún exceso está justificado (siempre será 0)
     const excesosJustificados = baseViolations.filter(v => v.rotativoOn && v.excess <= TOLERANCIA_EMERGENCIA).length;
 
     return {
@@ -183,19 +187,96 @@ function getRoadType(speed: number, inPark: boolean): 'urban' | 'interurban' | '
     return 'urban';
 }
 
-// Función para determinar si está en parque
-function isInPark(lat: number, lng: number): boolean {
-    const parks = [
-        { name: 'Alcobendas', lat: 40.5419, lng: -3.6319, radius: 0.01 },
-        { name: 'Las Rozas', lat: 40.4919, lng: -3.8738, radius: 0.01 }
-    ];
+// ✅ MEJORA: Usar geocercas de BD en lugar de parques hardcodeados
+// Cache de geocercas por organización para evitar consultas repetitivas
+const geofenceCacheByOrg = new Map<string, {
+    parques: Array<{ lat: number; lon: number; radius: number }>;
+    timestamp: number;
+}>();
+const GEOFENCE_CACHE_TTL = 5 * 60 * 1000; // 5 minutos
 
+/**
+ * Obtiene los parques de la BD para una organización
+ */
+async function getParksFromDB(organizationId: string): Promise<Array<{ lat: number; lon: number; radius: number }>> {
+    const now = Date.now();
+    const cached = geofenceCacheByOrg.get(organizationId);
+    
+    if (cached && now - cached.timestamp < GEOFENCE_CACHE_TTL) {
+        return cached.parques;
+    }
+    
+    try {
+        const geofences = await prisma.geofence.findMany({
+            where: {
+                organizationId,
+                enabled: true,
+                OR: [
+                    { tag: 'PARQUE' },
+                    { tag: 'TALLER' }
+                ]
+            },
+            select: {
+                geometryCenter: true,
+                geometryRadius: true,
+                type: true
+            }
+        });
+        
+        const parques: Array<{ lat: number; lon: number; radius: number }> = [];
+        
+        for (const gf of geofences) {
+            if (gf.type === 'CIRCLE' && gf.geometryCenter && gf.geometryRadius) {
+                const center = gf.geometryCenter as { lat?: number; lng?: number };
+                if (center.lat && center.lng) {
+                    parques.push({
+                        lat: center.lat,
+                        lon: center.lng,
+                        // Convertir metros a grados (aproximación)
+                        radius: gf.geometryRadius / 111320
+                    });
+                }
+            }
+        }
+        
+        geofenceCacheByOrg.set(organizationId, { parques, timestamp: now });
+        logger.debug(`Geocercas (parques/talleres) cargadas para org ${organizationId}: ${parques.length}`);
+        
+        return parques;
+    } catch (error) {
+        logger.warn(`Error cargando geocercas para org ${organizationId}:`, error);
+        return [];
+    }
+}
+
+/**
+ * Versión asíncrona que usa geocercas de BD
+ */
+async function isInParkAsync(lat: number, lng: number, organizationId: string): Promise<boolean> {
+    const parks = await getParksFromDB(organizationId);
+    
+    if (parks.length === 0) {
+        // Fallback: sin geocercas configuradas, no está en parque
+        return false;
+    }
+    
     return parks.some(park => {
         const distance = Math.sqrt(
-            Math.pow(lat - park.lat, 2) + Math.pow(lng - park.lng, 2)
+            Math.pow(lat - park.lat, 2) + Math.pow(lng - park.lon, 2)
         );
         return distance < park.radius;
     });
+}
+
+/**
+ * Versión síncrona con fallback (DEPRECATED - usar isInParkAsync cuando sea posible)
+ * Solo para compatibilidad con código existente donde no hay organizationId disponible
+ */
+function isInPark(lat: number, lng: number): boolean {
+    // Sin organizationId, no podemos verificar geocercas
+    // Retornamos false para evitar filtrar datos incorrectamente
+    logger.warn('isInPark llamado sin organizationId - usando fallback que retorna false');
+    return false;
 }
 
 /**
@@ -206,7 +287,8 @@ function isInPark(lat: number, lng: number): boolean {
  */
 router.get('/violations',
     authenticate,
-    validateOrganization,
+    requireOrg,
+    unifiedCacheMiddleware,
     async (req, res) => {
         try {
             const organizationId = (req as any).user?.organizationId;
@@ -252,23 +334,52 @@ router.get('/violations',
                 organizationId
             };
 
+            // ✅ CORRECCIÓN: Incluir todo el día final (hasta 23:59:59.999)
             if (dateFrom) {
-                baseViolationWhere.timestamp = Object.assign(baseViolationWhere.timestamp || {}, { gte: dateFrom });
+                // Establecer inicio del día (00:00:00.000)
+                const startOfDay = new Date(dateFrom);
+                startOfDay.setHours(0, 0, 0, 0);
+                baseViolationWhere.timestamp = Object.assign(baseViolationWhere.timestamp || {}, { gte: startOfDay });
             }
             if (dateToExclusive) {
+                // Establecer fin del día (23:59:59.999) - dateToExclusive ya es el día siguiente a las 00:00:00
                 baseViolationWhere.timestamp = Object.assign(baseViolationWhere.timestamp || {}, { lt: dateToExclusive });
             }
             if (filters.vehicleIds && filters.vehicleIds.length > 0) {
                 baseViolationWhere.vehicleId = { in: filters.vehicleIds };
             }
 
+            logger.debug(`Filtros de fecha aplicados:`, {
+                dateFrom: dateFrom?.toISOString(),
+                dateToExclusive: dateToExclusive?.toISOString(),
+                hasDateFilter: !!dateFrom || !!dateToExclusive
+            });
+
+            // ✅ OPTIMIZACIÓN CRÍTICA: SIEMPRE usar datos guardados si existen
+            // Solo recalcular en tiempo real si:
+            // 1. No hay datos guardados Y se solicita explícitamente
+            // 2. Se solicita forceRefresh explícitamente
             const storedViolations = await prisma.speed_violations.findMany({
                 where: baseViolationWhere,
                 orderBy: { timestamp: 'asc' }
             });
 
-            const shouldSkipRealtimeProcessing = storedViolations.length > 0 && req.query.forceRefresh !== 'true';
-            if (shouldSkipRealtimeProcessing) {
+            // ✅ DIAGNÓSTICO: Verificar total de violaciones sin filtro de fecha
+            if (storedViolations.length > 0) {
+                const totalViolations = await prisma.speed_violations.count({
+                    where: { organizationId }
+                });
+                logger.info(`Violaciones encontradas: ${storedViolations.length} (Total en BD: ${totalViolations})`, {
+                    hasDateFilter: !!dateFrom || !!dateToExclusive,
+                    dateFrom: dateFrom?.toISOString(),
+                    dateToExclusive: dateToExclusive?.toISOString()
+                });
+            }
+
+            // ✅ CORRECCIÓN: Usar datos guardados SIEMPRE que existan (a menos que se solicite forceRefresh)
+            const shouldUseStoredData = storedViolations.length > 0 && req.query.forceRefresh !== 'true';
+            
+            if (shouldUseStoredData) {
                 logger.info('Violaciones recuperadas desde speed_violations', { count: storedViolations.length });
 
                 const uniqueVehicleIds = Array.from(new Set(storedViolations.map(v => v.vehicleId)));
@@ -332,6 +443,21 @@ router.get('/violations',
                 const episodiosFromStored = agruparPorEpisodios(excesosFromStored);
                 logger.info(`Episodios generados desde cache: ${episodiosFromStored.length} (reducción de ${baseViolations.length} a ${episodiosFromStored.length})`);
 
+                // ✅ DIAGNÓSTICO: Verificar clasificación de episodios
+                const episodiosGraves = episodiosFromStored.filter(e => e.violationType === 'grave').length;
+                const episodiosModeradas = episodiosFromStored.filter(e => e.violationType === 'moderada').length;
+                const episodiosLeves = episodiosFromStored.filter(e => e.violationType === 'leve').length;
+                logger.info(`📊 Clasificación de episodios: ${episodiosGraves} graves, ${episodiosModeradas} moderadas, ${episodiosLeves} leves`);
+
+                // Pre-cargar parques de la BD para verificación síncrona
+                const parksFromDB = await getParksFromDB(organizationId);
+                const checkInParkSync = (lat: number, lon: number): boolean => {
+                    return parksFromDB.some(park => {
+                        const distance = Math.sqrt(Math.pow(lat - park.lat, 2) + Math.pow(lon - park.lon, 2));
+                        return distance < park.radius;
+                    });
+                };
+
                 // Convertir episodios de vuelta a SpeedViolation para compatibilidad
                 const violationsFromEpisodios: SpeedViolation[] = episodiosFromStored.map(episodio => ({
                     id: episodio.id,
@@ -345,7 +471,7 @@ router.get('/violations',
                     speedLimit: episodio.speedLimit,
                     violationType: episodio.violationType,
                     rotativoOn: episodio.rotativoOn,
-                    inPark: isInPark(episodio.lat, episodio.lon),
+                    inPark: checkInParkSync(episodio.lat, episodio.lon),
                     roadType: isRoadTypeCode(episodio.tipoVia) ? episodio.tipoVia : 'RESTO_VIAS_FUERA_POBLADO',
                     excess: episodio.maxExcess,
                     // Información adicional del episodio
@@ -372,7 +498,13 @@ router.get('/violations',
                 });
             }
 
-            logger.info('Violaciones no cacheadas o forceRefresh activo, ejecutando análisis', { organizationId, from, to, filters });
+            // ✅ ADVERTENCIA: Solo recalcular si no hay datos guardados o si se solicita explícitamente
+            if (storedViolations.length === 0) {
+                logger.warn('⚠️ No hay violaciones guardadas en BD. Recalculando en tiempo real (esto puede tardar varios minutos)...', { organizationId, from, to });
+                logger.warn('💡 RECOMENDACIÓN: Ejecutar post-procesamiento para guardar violaciones y acelerar futuras consultas');
+            } else {
+                logger.info('🔄 forceRefresh activo, recalculando violaciones (esto puede tardar varios minutos)...', { organizationId, from, to });
+            }
 
             // Construir filtros para sesiones
             const sessionsWhere: any = { organizationId };
@@ -458,12 +590,21 @@ router.get('/violations',
                 lon >= minLonMadrid &&
                 lon <= maxLonMadrid;
 
+            // Pre-cargar parques de la BD para verificación síncrona
+            const parksForRecalc = await getParksFromDB(organizationId);
+            const checkInParkSyncRecalc = (lat: number, lon: number): boolean => {
+                return parksForRecalc.some(park => {
+                    const distance = Math.sqrt(Math.pow(lat - park.lat, 2) + Math.pow(lon - park.lon, 2));
+                    return distance < park.radius;
+                });
+            };
+
             const speedViolations: SpeedViolation[] = episodios
                 .filter(episodio => {
                     return isWithinMadridBounds(episodio.lat, episodio.lon);
                 })
                 .map(episodio => {
-                    const inPark = isInPark(episodio.lat, episodio.lon);
+                    const inPark = checkInParkSyncRecalc(episodio.lat, episodio.lon);
                     const roadType = isRoadTypeCode(episodio.tipoVia) ? episodio.tipoVia : 'RESTO_VIAS_FUERA_POBLADO';
 
                     return {
@@ -638,10 +779,14 @@ router.get('/violations',
  * GET /api/speed/statistics
  * Obtiene estadísticas de velocidad por vehículo
  */
-router.get('/statistics', async (req, res) => {
+router.get('/statistics', authenticate, requireOrg, async (req, res) => {
     try {
-        // ⚠️ DEPRECATED: Usa 'default-org' como fallback (no seguro)
-        const organizationId = req.query.organizationId as string || 'default-org';
+        // ✅ SEGURIDAD: Usar organizationId del usuario autenticado (sin fallback)
+        const organizationId = (req as any).user?.organizationId;
+        if (!organizationId) {
+            logger.error('❌ Organization ID not found in /statistics');
+            return res.status(400).json({ success: false, error: 'Organization ID required' });
+        }
         const vehicleId = req.query.vehicleId as string;
         const startDate = req.query.startDate as string;
         const endDate = req.query.endDate as string;
@@ -759,7 +904,8 @@ router.get('/statistics', async (req, res) => {
  */
 router.get('/critical-zones',
     authenticate,
-    validateOrganization,
+    requireOrg,
+    unifiedCacheMiddleware,
     async (req, res) => {
         try {
             const organizationId = (req as any).user?.organizationId;
@@ -794,31 +940,39 @@ router.get('/critical-zones',
                 endDate: to
             };
 
-            // ✅ CORRECCIÓN CRÍTICA: Obtener episodios usando la misma lógica que /violations
-            const sessionsWhere: any = { organizationId };
-            if (filters.vehicleIds && filters.vehicleIds.length > 0) {
-                sessionsWhere.vehicleId = { in: filters.vehicleIds };
-            }
-
-            const gpsSessionWhere: any = {
-                timestamp: {},
-                Session: { organizationId }
+            // ✅ OPTIMIZACIÓN CRÍTICA: Usar datos guardados en speed_violations (igual que /violations)
+            const baseViolationWhere: any = {
+                organizationId
             };
-            if (dateFrom) (gpsSessionWhere.timestamp as any).gte = dateFrom;
-            if (dateToExclusive) (gpsSessionWhere.timestamp as any).lt = dateToExclusive;
+
+            // ✅ CORRECCIÓN: Incluir todo el día final (hasta 23:59:59.999)
+            if (dateFrom) {
+                // Establecer inicio del día (00:00:00.000)
+                const startOfDay = new Date(dateFrom);
+                startOfDay.setHours(0, 0, 0, 0);
+                baseViolationWhere.timestamp = Object.assign(baseViolationWhere.timestamp || {}, { gte: startOfDay });
+            }
+            if (dateToExclusive) {
+                // Establecer fin del día (23:59:59.999) - dateToExclusive ya es el día siguiente a las 00:00:00
+                baseViolationWhere.timestamp = Object.assign(baseViolationWhere.timestamp || {}, { lt: dateToExclusive });
+            }
             if (filters.vehicleIds && filters.vehicleIds.length > 0) {
-                (gpsSessionWhere.Session as any).vehicleId = { in: filters.vehicleIds };
+                baseViolationWhere.vehicleId = { in: filters.vehicleIds };
             }
 
-            const gpsSessions = await prisma.gpsMeasurement.findMany({
-                where: gpsSessionWhere,
-                select: { sessionId: true },
-                distinct: ['sessionId']
+            const storedViolations = await prisma.speed_violations.findMany({
+                where: baseViolationWhere,
+                orderBy: { timestamp: 'asc' }
             });
 
-            const sessionIds = gpsSessions.map(r => r.sessionId);
+            logger.info(`Violaciones guardadas encontradas para zonas críticas: ${storedViolations.length}`, {
+                dateFrom: dateFrom?.toISOString(),
+                dateToExclusive: dateToExclusive?.toISOString(),
+                vehicleIds: filters.vehicleIds
+            });
 
-            if (sessionIds.length === 0) {
+            if (storedViolations.length === 0) {
+                logger.info('No hay violaciones guardadas para zonas críticas');
                 return res.json({
                     success: true,
                     data: {
@@ -833,18 +987,31 @@ router.get('/critical-zones',
                 });
             }
 
-            // ✅ CORRECCIÓN CRÍTICA: Usar speedAnalyzer para obtener episodios (igual que /violations)
-            const analisisVelocidad = await speedAnalyzer.analizarVelocidades(
-                sessionIds,
-                dateFrom,
-                dateToExclusive ? new Date(dateToExclusive.getTime() - 1) : undefined
-            );
-            const dateToIncl = dateToExclusive ? new Date(dateToExclusive.getTime() - 1) : undefined;
-            const excesosFiltrados = (analisisVelocidad.excesos || []).filter(ex => {
-                if (!dateFrom || !dateToIncl) return true;
-                const ts = ex.timestamp instanceof Date ? ex.timestamp : new Date(ex.timestamp);
-                return ts >= dateFrom && ts < (dateToExclusive as Date);
-            });
+            // Convertir violaciones guardadas a formato ExcesoVelocidad para agrupar
+            const excesosFiltrados = storedViolations
+                .filter(v => {
+                    const ts = new Date(v.timestamp);
+                    return !isNaN(ts.getTime());
+                })
+                .map(v => {
+                    const timestamp = new Date(v.timestamp);
+                    return {
+                        lat: v.lat,
+                        lon: v.lon,
+                        velocidad: v.speed,
+                        limite: v.speedLimit,
+                        exceso: v.excess,
+                        porcentajeExceso: (v.excess / v.speedLimit) * 100,
+                        tipoVia: v.roadType as any,
+                        rotativoOn: v.rotativoOn,
+                        justificado: false,
+                        severidad: v.violationType === 'grave' ? 'GRAVE' as const :
+                            v.violationType === 'moderada' ? 'MODERADA' as const : 'LEVE' as const,
+                        timestamp: timestamp,
+                        vehicleId: v.vehicleId,
+                        sessionId: v.sessionId || ''
+                    };
+                });
 
             // ✅ CORRECCIÓN CRÍTICA: Agrupar en episodios (igual que /violations)
             logger.info(`Agrupando ${excesosFiltrados.length} excesos en episodios para ranking...`);
@@ -872,12 +1039,21 @@ router.get('/critical-zones',
                 lon >= minLonMadrid &&
                 lon <= maxLonMadrid;
 
+            // Pre-cargar parques de la BD para verificación síncrona
+            const parksForCriticalZones = await getParksFromDB(organizationId);
+            const checkInParkSyncCZ = (lat: number, lon: number): boolean => {
+                return parksForCriticalZones.some(park => {
+                    const distance = Math.sqrt(Math.pow(lat - park.lat, 2) + Math.pow(lon - park.lon, 2));
+                    return distance < park.radius;
+                });
+            };
+
             const speedViolations: SpeedViolation[] = episodios
                 .filter(episodio => {
                     return isWithinMadridBounds(episodio.lat, episodio.lon);
                 })
                 .map(episodio => {
-                    const inPark = isInPark(episodio.lat, episodio.lon);
+                    const inPark = checkInParkSyncCZ(episodio.lat, episodio.lon);
                     const roadType = isRoadTypeCode(episodio.tipoVia) ? episodio.tipoVia : 'RESTO_VIAS_FUERA_POBLADO';
 
                     return {
@@ -1023,159 +1199,31 @@ router.get('/critical-zones',
 
 export default router;
 
-/**
- * ⚠️ DEPRECATED: Endpoint legacy no usado por el frontend actual.
- * Pendiente de eliminación en una fase futura.
- * Solo accesible por ADMIN si tiene algún uso residual interno del equipo.
- * 
- * Diagnóstico de velocidad con TomTom: muestra puntos speed vs limit
- */
-router.get('/diagnostics', async (req, res) => {
+// ============================================================================
+// ⚠️ CÓDIGO DEPRECADO - COMENTADO POR SEGURIDAD (Auditoría 2026-01-05)
+// Los siguientes endpoints estaban después del export y además tenían
+// vulnerabilidades de seguridad (fallback a 'default-org' sin autenticación).
+// Se mantienen comentados para referencia histórica.
+// ============================================================================
+
+/*
+// ⚠️ DEPRECATED: Endpoint legacy no usado
+router.get('/diagnostics', authenticate, requireOrg, async (req, res) => {
     try {
-        // ⚠️ DEPRECATED: Usa 'default-org' como fallback (no seguro)
-        const organizationId = (req.query.organizationId as string) || 'default-org';
-        const from = (req.query.from as string) || (req.query.startDate as string);
-        const to = (req.query.to as string) || (req.query.endDate as string);
-        const vehicleIds = req.query.vehicleIds ? (req.query.vehicleIds as string).split(',') : undefined;
-        const limit = Number.isFinite(parseInt(req.query.limit as string)) ? Math.max(1, parseInt(req.query.limit as string)) : 50;
-
-        // Tomar puntos GPS directamente filtrando por organización (vía relación Session) y rango
-        const whereGPS: any = {
-            session: {
-                organizationId,
-                ...(vehicleIds && vehicleIds.length > 0 ? { vehicleId: { in: vehicleIds } } : {})
-            }
-        };
-        if (from && to) {
-            const dFrom = new Date(from);
-            const dToEx = new Date(to);
-            dToEx.setDate(dToEx.getDate() + 1);
-            whereGPS.timestamp = { gte: dFrom, lt: dToEx };
+        const organizationId = (req as any).user?.organizationId;
+        if (!organizationId) {
+            return res.status(400).json({ success: false, error: 'Organization ID required' });
         }
-
-        const gpsPoints = await prisma.gpsMeasurement.findMany({
-            where: whereGPS,
-            select: { timestamp: true, latitude: true, longitude: true, speed: true },
-            orderBy: { timestamp: 'asc' },
-            take: limit * 10
-        });
-
-        const step = Math.max(1, Math.ceil(gpsPoints.length / limit));
-        const sample = gpsPoints.filter((_, idx) => idx % step === 0).slice(0, limit);
-
-        const samples: Array<{ ts: string; lat: number; lon: number; speed: number; limit: number; excess: number; source: string }> = [];
-        for (const p of sample) {
-            let limitVal = 0;
-            let source = 'tomtom';
-            try {
-                const lim = await tomtomSpeedLimitsService.obtenerLimiteVelocidad(p.latitude as number, p.longitude as number);
-                limitVal = Number(lim.speedLimit) || 0;
-                source = (lim as any).source || 'tomtom';
-            } catch (e: any) {
-                logger.warn('[Diagnostics] Error TomTom', { error: e?.message });
-            }
-            const speedVal = Number(p.speed) || 0;
-            if (!limitVal || limitVal <= 0) {
-                const inPark = isInPark(p.latitude as number, p.longitude as number);
-                const rt = getRoadType(speedVal || 0, inPark);
-                limitVal = getSpeedLimit('', rt, false, inPark);
-                source = 'fallback';
-            }
-            samples.push({ ts: p.timestamp.toISOString(), lat: p.latitude as number, lon: p.longitude as number, speed: speedVal, limit: limitVal, excess: speedVal - limitVal, source });
-        }
-
-        logger.info('[Diagnostics] Muestreados', { totalPointsConsidered: gpsPoints.length, samples: samples.length });
-        res.json({ success: true, data: { samples, totalPointsConsidered: gpsPoints.length } });
+        // ... código deprecado eliminado ...
+        res.status(410).json({ success: false, error: 'Endpoint deprecado' });
     } catch (error) {
-        logger.error('Error en /api/speed/diagnostics', error);
-        res.status(500).json({ success: false, error: 'Error interno en diagnóstico' });
+        res.status(410).json({ success: false, error: 'Endpoint deprecado' });
     }
 });
 
-/**
- * ⚠️ DEPRECATED: Endpoint legacy no usado por el frontend actual.
- * Pendiente de eliminación en una fase futura.
- * Solo accesible por ADMIN si tiene algún uso residual interno del equipo.
- * 
- * Muestra rápida de puntos GPS con velocidad (Haversine) y límite fallback
- */
-router.get('/quick-sample', async (req, res) => {
-    try {
-        // ⚠️ DEPRECATED: Usa 'default-org' como fallback (no seguro)
-        const organizationId = (req.query.organizationId as string) || 'default-org';
-        const from = (req.query.from as string) || (req.query.startDate as string);
-        const to = (req.query.to as string) || (req.query.endDate as string);
-        const vehicleIds = req.query.vehicleIds ? (req.query.vehicleIds as string).split(',') : undefined;
-        const limit = Number.isFinite(parseInt(req.query.limit as string)) ? Math.max(1, parseInt(req.query.limit as string)) : 50;
-
-        const whereGPS: any = {
-            session: {
-                organizationId,
-                ...(vehicleIds && vehicleIds.length > 0 ? { vehicleId: { in: vehicleIds } } : {})
-            }
-        };
-        if (from && to) {
-            const dFrom = new Date(from);
-            const dToEx = new Date(to);
-            dToEx.setDate(dToEx.getDate() + 1);
-            whereGPS.timestamp = { gte: dFrom, lt: dToEx };
-        }
-
-        const gpsPoints = await prisma.gpsMeasurement.findMany({
-            where: whereGPS,
-            select: { sessionId: true, timestamp: true, latitude: true, longitude: true, speed: true },
-            orderBy: { timestamp: 'asc' },
-            take: limit * 5
-        });
-
-        const toRad = (deg: number) => (deg * Math.PI) / 180;
-        const haversineKm = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
-            const R = 6371;
-            const dLat = toRad(lat2 - lat1);
-            const dLon = toRad(lon2 - lon1);
-            const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-            return R * c;
-        };
-
-        const out: Array<{ ts: string; lat: number; lon: number; speed: number; limit: number; excess: number; source: string; sid: string }> = [];
-        for (let i = 0; i < gpsPoints.length; i++) {
-            const p = gpsPoints[i];
-            const prev = i > 0 && gpsPoints[i - 1].sessionId === p.sessionId ? gpsPoints[i - 1] : null;
-            let speedVal = Number(p.speed) || 0;
-            if ((!Number.isFinite(speedVal) || speedVal <= 0 || speedVal > 160) && prev) {
-                const dtSec = Math.max(0, Math.floor((new Date(p.timestamp).getTime() - new Date(prev.timestamp).getTime()) / 1000));
-                if (dtSec > 0 && dtSec <= 120) {
-                    const dKm = haversineKm(prev.latitude as number, prev.longitude as number, p.latitude as number, p.longitude as number);
-                    const calcKmh = dKm * (3600 / dtSec);
-                    if (Number.isFinite(calcKmh)) speedVal = calcKmh;
-                }
-            }
-            if (!Number.isFinite(speedVal) || speedVal < 0) speedVal = 0;
-            let limitVal = 0;
-            let source = 'tomtom';
-            try {
-                const lim = await tomtomSpeedLimitsService.obtenerLimiteVelocidad(p.latitude as number, p.longitude as number);
-                limitVal = Number(lim.speedLimit) || 0;
-                source = (lim as any).source || 'tomtom';
-            } catch (e: any) {
-                logger.warn('[QuickSample] Error TomTom', { error: e?.message });
-            }
-            if (!limitVal || limitVal <= 0) {
-                const inPark = isInPark(p.latitude as number, p.longitude as number);
-                const rt = getRoadType(speedVal || 0, inPark);
-                limitVal = getSpeedLimit('', rt, false, inPark);
-                source = 'fallback';
-            }
-            out.push({ ts: new Date(p.timestamp).toISOString(), lat: p.latitude as number, lon: p.longitude as number, speed: Math.round(speedVal * 10) / 10, limit: limitVal, excess: Math.round((speedVal - limitVal) * 10) / 10, source, sid: p.sessionId });
-            if (out.length >= limit) break;
-        }
-
-        logger.info('[QuickSample] Respuesta', { totalPoints: gpsPoints.length, returned: out.length });
-        res.json({ success: true, data: { sample: out, totalPoints: gpsPoints.length } });
-    } catch (error) {
-        logger.error('Error en /api/speed/quick-sample', error);
-        res.status(500).json({ success: false, error: 'Error interno en quick-sample' });
-    }
+// ⚠️ DEPRECATED: /quick-sample - Endpoint legacy no usado
+router.get('/quick-sample', authenticate, requireOrg, async (req, res) => {
+    // Endpoint deprecado - devolver 410 Gone
+    res.status(410).json({ success: false, error: 'Endpoint deprecado' });
 });
-
+*/

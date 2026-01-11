@@ -9,10 +9,15 @@
  * 
  * IMPORTANTE: Las rutas específicas deben ir ANTES de la ruta dinámica (/:sessionId) 
  *             para evitar conflictos
+ * 
+ * ✅ UNIFICACIÓN: Los tiempos por estado ahora usan la misma lógica que KPIs
+ *    a través de UnifiedMetricsService para garantizar consistencia.
  */
 
 import { Request, Response, Router } from 'express';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
+import { unifiedMetricsService } from '../services/UnifiedMetricsService';
 import { createLogger } from '../utils/logger';
 
 const router = Router();
@@ -22,8 +27,9 @@ const logger = createLogger('OperationalKeysAPI');
 // GET /api/operational-keys/estados-summary
 // Resumen de estados operacionales para EstadosYTiemposTab
 // ⚠️ DEBE IR ANTES DE /:sessionId
+// ✅ CORRECCIÓN 2026-01-05: Añadido requireOrg para consistencia
 // ============================================================================
-router.get('/estados-summary', authenticate, async (req: Request, res: Response) => {
+router.get('/estados-summary', authenticate, requireOrg, async (req: Request, res: Response) => {
     try {
         // ✅ Obtener prisma dinámicamente en runtime
         const prismaModule = require('../lib/prisma');
@@ -151,30 +157,87 @@ router.get('/estados-summary', authenticate, async (req: Request, res: Response)
             5: 'REGRESO'
         };
 
-        // Calcular estadísticas por estado
-        const byState: Record<string, { count: number; duration: number; percentage: number }> = {};
+        // ✅ UNIFICACIÓN: Usar el servicio unificado de métricas para garantizar consistencia con KPIs
+        // Este cálculo usa la misma lógica que /api/kpis/summary
+        const useUnifiedMetrics = req.query.unified === 'true';
+        
+        let byState: Record<string, { count: number; duration: number; percentage: number }> = {};
         let duracionTotal = 0;
 
-        claves.forEach(clave => {
-            const keyType = clave.clave;  // ✅ Cambiado de keyType a clave
-            const durationSec = clave.durationSeconds || 0;  // ✅ Cambiado de duration a durationSeconds
-            const stateName = claveToState[keyType] || 'OTRO';
+        if (useUnifiedMetrics && sessionIds.length > 0) {
+            // ✅ Usar servicio unificado para consistencia con KPIs
+            try {
+                const stateMetrics = await unifiedMetricsService.getStateMetrics({
+                    organizationId,
+                    sessionIds,
+                    dateFrom,
+                    dateTo: dateToExclusive
+                });
 
-            if (!byState[stateName]) {
-                byState[stateName] = { count: 0, duration: 0, percentage: 0 };
+                // Convertir formato de métricas unificadas a formato de respuesta
+                const stateNames: Record<string, { key: number; name: string }> = {
+                    clave0: { key: 0, name: 'TALLER' },
+                    clave1: { key: 1, name: 'PARQUE' },
+                    clave2: { key: 2, name: 'EMERGENCIA' },
+                    clave3: { key: 3, name: 'INCENDIO' },
+                    clave5: { key: 5, name: 'REGRESO' }
+                };
+
+                duracionTotal = stateMetrics.totalSeconds;
+
+                Object.entries(stateNames).forEach(([key, { name }]) => {
+                    const seconds = key === 'clave0' ? stateMetrics.clave0Seconds :
+                                   key === 'clave1' ? stateMetrics.clave1Seconds :
+                                   key === 'clave2' ? stateMetrics.clave2Seconds :
+                                   key === 'clave3' ? stateMetrics.clave3Seconds :
+                                   stateMetrics.clave5Seconds;
+
+                    if (seconds > 0) {
+                        byState[name] = {
+                            count: 1, // No tenemos conteo exacto en métricas unificadas
+                            duration: seconds,
+                            percentage: duracionTotal > 0 ? (seconds / duracionTotal) * 100 : 0
+                        };
+                    }
+                });
+
+                logger.info('✅ Estados calculados con servicio unificado (consistente con KPIs)', {
+                    duracionTotal,
+                    byState
+                });
+
+            } catch (unifiedError) {
+                logger.warn('⚠️ Error usando servicio unificado, fallback a cálculo directo', {
+                    error: unifiedError
+                });
+                // Fallback a cálculo directo
+                useUnifiedMetrics && false; // Forzar uso del cálculo tradicional
             }
+        }
 
-            byState[stateName].count++;
-            byState[stateName].duration += durationSec;
-            duracionTotal += durationSec;
-        });
+        // Cálculo tradicional (fallback o si no se solicita unificación)
+        if (Object.keys(byState).length === 0) {
+            claves.forEach(clave => {
+                const keyType = clave.clave;  // ✅ Cambiado de keyType a clave
+                const durationSec = clave.durationSeconds || 0;  // ✅ Cambiado de duration a durationSeconds
+                const stateName = claveToState[keyType] || 'OTRO';
 
-        // Calcular porcentajes
-        Object.keys(byState).forEach(state => {
-            byState[state].percentage = duracionTotal > 0
-                ? (byState[state].duration / duracionTotal) * 100
-                : 0;
-        });
+                if (!byState[stateName]) {
+                    byState[stateName] = { count: 0, duration: 0, percentage: 0 };
+                }
+
+                byState[stateName].count++;
+                byState[stateName].duration += durationSec;
+                duracionTotal += durationSec;
+            });
+
+            // Calcular porcentajes
+            Object.keys(byState).forEach(state => {
+                byState[state].percentage = duracionTotal > 0
+                    ? (byState[state].duration / duracionTotal) * 100
+                    : 0;
+            });
+        }
 
         // Distribución temporal (agrupado por fecha)
         const timeDistributionMap: Record<string, any> = {};

@@ -298,7 +298,9 @@ export const OperationalDetailModal: React.FC<OperationalDetailModalProps> = ({
                                 <Box>
                                     <Typography variant="caption" color="text.secondary">Coordenadas</Typography>
                                     <Typography variant="body2" sx={{ fontFamily: 'monospace', mt: 0.5 }}>
-                                        {instant.lat.toFixed(6)}, {instant.lon.toFixed(6)}
+                                        {instant.lat !== undefined && instant.lon !== undefined 
+                                            ? `${instant.lat.toFixed(6)}, ${instant.lon.toFixed(6)}`
+                                            : 'N/A'}
                                     </Typography>
                                 </Box>
 

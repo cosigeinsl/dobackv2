@@ -242,10 +242,10 @@ const UnifiedReports: React.FC = () => {
             ]
         },
 
-        // Reportes de Sesiones & Recorridos (Pestaña 3 del Dashboard)
+        // Reportes de Visor Operativo (Pestaña 3 del Dashboard)
         {
             id: 'sesiones-recorridos',
-            name: 'Reporte de Sesiones y Recorridos',
+            name: 'Reporte de Visor Operativo',
             description: 'Análisis completo de sesiones de trabajo, rutas utilizadas y eficiencia de desplazamientos',
             icon: <MapIcon />,
             category: 'operational',
@@ -338,7 +338,7 @@ const UnifiedReports: React.FC = () => {
         },
         {
             id: '4',
-            name: 'Sesiones y Recorridos - Análisis de Rutas',
+            name: 'Visor Operativo - Análisis de Rutas',
             type: 'sesiones-recorridos',
             status: 'READY',
             createdAt: '2024-12-18T14:20:00Z',
@@ -529,7 +529,7 @@ const UnifiedReports: React.FC = () => {
                     </Typography>
                     {!isMobile && (
                         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                            Estados & Tiempos • Puntos Negros • Velocidad • Sesiones & Recorridos
+                            Estados & Tiempos • Puntos Negros • Velocidad • Visor Operativo
                         </Typography>
                     )}
                 </Box>
@@ -571,7 +571,7 @@ const UnifiedReports: React.FC = () => {
                             • <strong>Estados & Tiempos:</strong> KPIs de disponibilidad, rendimiento y análisis de costes<br />
                             • <strong>Puntos Negros:</strong> Eventos críticos, zonas de riesgo y recomendaciones IA<br />
                             • <strong>Velocidad:</strong> Análisis de conducción, telemetría CAN/GPS y patrones<br />
-                            • <strong>Sesiones & Recorridos:</strong> Rutas, eficiencia y optimización de desplazamientos<br />
+                            • <strong>Visor Operativo:</strong> Rutas, eficiencia y optimización de desplazamientos<br />
                             • <strong>Mantenimiento:</strong> Programas preventivos y predicciones basadas en IA
                         </Typography>
                     </Alert>

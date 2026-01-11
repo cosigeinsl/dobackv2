@@ -13,16 +13,17 @@
 
 import { Router, Request, Response } from 'express';
 import { authenticate } from '../middleware/auth';
-import { attachOrg } from '../middleware/attachOrg';
+import { requireOrg } from '../middleware/requireOrg';
 import { ingestionService } from '../services/IngestionService';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
 const router = Router();
 
+// ✅ CORRECCIÓN 2026-01-05: Reemplazado attachOrg por requireOrg para seguridad cross-org
 // Todas las rutas requieren autenticación
 router.use(authenticate);
-router.use(attachOrg);
+router.use(requireOrg);
 
 /**
  * GET /api/ingestion/summary

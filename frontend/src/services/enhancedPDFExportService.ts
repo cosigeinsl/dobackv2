@@ -1545,33 +1545,42 @@ class EnhancedPDFExportService {
             pdf.setDrawColor(...this.colors.border);
             pdf.line(margin, pageHeight - 15, pageWidth - margin, pageHeight - 15);
 
-            // Número de página
-            pdf.setFontSize(8);
+            // ✅ MEJORA: Footer con fecha de generación, versión y página
+            const appVersion = (import.meta as any).env?.VITE_APP_VERSION || '3.0.0';
+            const generationDate = new Date().toLocaleString('es-ES', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+
+            pdf.setFontSize(7);
             pdf.setTextColor(...this.colors.textSecondary);
+            
+            // Fecha de generación (izquierda)
             pdf.text(
-                `Página ${i} de ${totalPages}`,
+                `Generado: ${generationDate}`,
+                margin,
+                pageHeight - 10,
+                { align: 'left' }
+            );
+
+            // Versión del software (centro)
+            pdf.text(
+                `DobackSoft v${appVersion}`,
                 pageWidth / 2,
                 pageHeight - 10,
                 { align: 'center' }
             );
 
-            // Marca de agua
-            pdf.setTextColor(200, 200, 200);
+            // Número de página (derecha)
             pdf.text(
-                'Doback Soft V3',
+                `Página ${i} de ${totalPages}`,
                 pageWidth - margin,
                 pageHeight - 10,
                 { align: 'right' }
             );
-
-            // Usuario generador (si existe)
-            if (exportData.generatedBy) {
-                pdf.text(
-                    `Generado por: ${exportData.generatedBy}`,
-                    margin,
-                    pageHeight - 10
-                );
-            }
         }
     }
 

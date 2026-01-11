@@ -14,7 +14,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getOrganizationId } from '../../config/organization';
 import { useAuth } from '../../hooks/useAuth';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
-import { useKPIs } from '../../hooks/useKPIs';
+import { useKPIsData } from '../../hooks/useUnifiedDataLoader';
 import { usePDFExport } from '../../hooks/usePDFExport';
 import { apiService } from '../../services/api';
 import { EnhancedKPIData, EnhancedTabExportData } from '../../services/enhancedPDFExportService';
@@ -175,6 +175,10 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
     const { user } = useAuth();
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    
+    // Combinar loading de KPIs con loading local
+    const isLoading = loading || kpisLoading;
+    const hasError = error || (kpisError ? (kpisError instanceof Error ? kpisError.message : 'Error cargando KPIs') : null);
     const [activeTab, setActiveTab] = useState(0);
 
     // Estados para mapas (mantenidos para exportación PDF)
@@ -213,14 +217,42 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
         [filters.vehicles, vehicles]
     );
 
-    // Hook de KPIs reales
+    // Hook de KPIs unificado
     const {
-        getStateDuration,
-        states,
-        activity,
-        stability,
-        quality // AÑADIDO: Índice de estabilidad
-    } = useKPIs();
+        data: kpisData,
+        isLoading: kpisLoading,
+        error: kpisError
+    } = useKPIsData({
+        enabled: !!user?.organizationId
+    });
+
+    // Transformar datos del formato unificado
+    const states = useMemo(() => {
+        if (!kpisData?.states) return undefined;
+        return kpisData.states;
+    }, [kpisData]);
+
+    const activity = useMemo(() => {
+        if (!kpisData?.activity) return undefined;
+        return kpisData.activity;
+    }, [kpisData]);
+
+    const stability = useMemo(() => {
+        if (!kpisData?.stability) return undefined;
+        return kpisData.stability;
+    }, [kpisData]);
+
+    const quality = useMemo(() => {
+        if (!kpisData?.quality) return undefined;
+        return kpisData.quality;
+    }, [kpisData]);
+
+    // Función para obtener duración de estado
+    const getStateDuration = useCallback((key: number): string => {
+        if (!states?.states) return '00:00:00';
+        const state = states.states.find(s => s.key === key);
+        return state?.duration_formatted || '00:00:00';
+    }, [states]);
 
     const fetchDashboardData = useCallback(async () => {
         try {
@@ -528,9 +560,9 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                     };
                     break;
 
-                case 3: // Sesiones & Recorridos
+                case 3: // Visor Operativo
                     exportData = {
-                        tabName: 'Sesiones & Recorridos',
+                        tabName: 'Visor Operativo',
                         tabIndex: 3,
                         kpis: [
                             { title: 'Total Sesiones', value: '0', subtitle: 'Sesiones registradas en el período' },
@@ -1242,14 +1274,14 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
         { label: 'Puntos Negros', icon: <MapIcon className="h-5 w-5" /> },
         { label: 'Velocidad', icon: <ChartBarIcon className="h-5 w-5" /> },
         { label: 'Claves Operacionales', icon: <KeyIcon className="h-5 w-5" /> }, // ✅ NUEVO
-        { label: 'Sesiones & Recorridos', icon: <TruckIcon className="h-5 w-5" /> },
+        { label: 'Visor Operativo', icon: <TruckIcon className="h-5 w-5" /> },
         { label: 'Sistema de Alertas', icon: <ExclamationTriangleIcon className="h-5 w-5" /> },
         { label: 'Tracking de Procesamiento', icon: <CpuChipIcon className="h-5 w-5" /> },
         { label: 'Reportes', icon: <DocumentTextIcon className="h-5 w-5" /> },
         { label: 'Documentación KPIs', icon: <BookOpenIcon className="h-5 w-5" /> }
     ];
 
-    if (loading) {
+    if (isLoading) {
         return (
             <div className="h-full w-full flex items-center justify-center bg-slate-50">
                 <div className="text-center">
@@ -1260,12 +1292,12 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
         );
     }
 
-    if (error) {
+    if (hasError) {
         return (
             <div className="h-full w-full flex items-center justify-center bg-slate-50">
                 <div className="text-center">
                     <ExclamationTriangleIcon className="h-12 w-12 text-red-600 mx-auto" />
-                    <p className="mt-4 text-red-600">Error: {error}</p>
+                    <p className="mt-4 text-red-600">Error: {hasError}</p>
                     <Button
                         onClick={fetchDashboardData}
                         variant="outline"

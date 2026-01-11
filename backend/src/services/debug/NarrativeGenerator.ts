@@ -40,6 +40,30 @@ export interface Salida {
     timeline: string[];
     rotativoInicio: boolean;
     rotativoFin: boolean;
+    // ✅ NUEVO: Narrativa simplificada para bomberos
+    narrativaSimple?: {
+        ubicacionPrincipal: string;
+        secuenciaEventos: Array<{
+            hora: string;
+            descripcion: string;
+            esImportante: boolean;
+        }>;
+        tiemposOperativos: {
+            tiempoRespuestaMinutos: number;
+            tiempoEmergenciaMinutos: number;
+            tiempoRegresoMinutos: number;
+        };
+        observaciones: string[];
+    };
+    // ✅ NUEVO: Estadísticas adicionales por salida
+    estadisticas?: {
+        velocidadMaxKmh: number;
+        velocidadPromedioKmh: number;
+        tiempoRotativoMinutos: number;
+        tiempoSinRotativoMinutos: number;
+        numeroIntervenciones: number;
+        numeroSegmentos: number;
+    };
 }
 
 export interface NarrativasResult {
@@ -91,6 +115,17 @@ export class NarrativeGenerator {
             );
 
             if (gpsEnSesion.length === 0) continue;
+
+            // ✅ CORRECCIÓN 1: Filtrar salidas sin rotativo (no operativas)
+            // Si no hay mediciones de rotativo o todas están apagadas, saltar esta sesión
+            const tieneRotativoEncendido = rotEnSesion.some(r => 
+                r.state === 'ON' || r.state === '1' || Number(r.state) === 1
+            );
+            
+            if (!tieneRotativoEncendido) {
+                logger.info(`Sesión ${sesionIdx + 1} sin rotativo encendido, clasificando como desplazamiento no operativo (omitiendo)`);
+                continue;
+            }
 
             // Determinar estado del rotativo
             const rotativoInicio = rotEnSesion.length > 0 &&
@@ -168,9 +203,12 @@ export class NarrativeGenerator {
                 }
             }
 
+            // ✅ CORRECCIÓN 2: Consolidar intervenciones duplicadas/cercanas
+            const intervencionesConsolidadas = this.consolidarIntervenciones(intervencionesTemp);
+            
             // Geocodificar intervenciones si está activado
             const intervenciones: Intervencion[] = [];
-            for (const intTemp of intervencionesTemp) {
+            for (const intTemp of intervencionesConsolidadas) {
                 let ubicacion = `${intTemp.lat.toFixed(4)}, ${intTemp.lng.toFixed(4)}`;
                 if (geocodificar && geocodeFn) {
                     try {
@@ -215,8 +253,16 @@ export class NarrativeGenerator {
                 cambiosRotativo
             );
 
+            // ✅ CORRECCIÓN 3: Filtrar segmentos muy cortos (< 30 segundos) antes de formatear
+            const MIN_SEGMENT_DURATION = 30; // 30 segundos mínimo
+            const segmentosRelevantes = segments.filter(seg => seg.durationSeconds >= MIN_SEGMENT_DURATION);
+            
+            if (segmentosRelevantes.length < segments.length) {
+                logger.info(`Filtrando segmentos cortos: ${segments.length} → ${segmentosRelevantes.length} (umbral: ${MIN_SEGMENT_DURATION}s)`);
+            }
+            
             // Convertir segmentos al formato de salida
-            const segmentosFormateados: Segmento[] = segments.map(seg => {
+            const segmentosFormateados: Segmento[] = segmentosRelevantes.map(seg => {
                 const tipoNombre = {
                     'departure': 'Salida del parque',
                     'arrival': 'Llegada a emergencia',
@@ -249,6 +295,46 @@ export class NarrativeGenerator {
                 }
             };
 
+            // ✅ NUEVO: Calcular estadísticas adicionales por salida
+            let velocidadMaxKmh = 0;
+            let velocidadTotal = 0;
+            let velocidadCount = 0;
+            let tiempoRotativoSegundos = 0;
+            let tiempoSinRotativoSegundos = 0;
+            
+            for (const gps of gpsEnSesion) {
+                const speedKmh = gps.speed || 0;
+                if (speedKmh > velocidadMaxKmh) {
+                    velocidadMaxKmh = speedKmh;
+                }
+                if (speedKmh > 0) {
+                    velocidadTotal += speedKmh;
+                    velocidadCount++;
+                }
+            }
+            
+            for (const seg of segmentosRelevantes) {
+                if (seg.rotativoOn) {
+                    tiempoRotativoSegundos += seg.duracionSegundos;
+                } else {
+                    tiempoSinRotativoSegundos += seg.duracionSegundos;
+                }
+            }
+            
+            const velocidadPromedioKmh = velocidadCount > 0 ? velocidadTotal / velocidadCount : 0;
+
+            // ✅ NUEVO: Generar narrativa simplificada para bomberos
+            const narrativaSimple = this.generarNarrativaSimple(
+                intervenciones,
+                segmentosRelevantes,
+                sesionStart,
+                cambiosRotativo,
+                velocidadMaxKmh,
+                velocidadPromedioKmh,
+                tiempoRotativoSegundos,
+                tiempoSinRotativoSegundos
+            );
+
             salidas.push({
                 numero: sesionIdx + 1,
                 titulo: `${ordinal(sesionIdx + 1)} salida`,
@@ -260,7 +346,17 @@ export class NarrativeGenerator {
                 segmentos: segmentosFormateados,
                 timeline,
                 rotativoInicio,
-                rotativoFin
+                rotativoFin,
+                narrativaSimple, // ✅ NUEVO
+                // ✅ NUEVO: Estadísticas adicionales
+                estadisticas: {
+                    velocidadMaxKmh: Math.round(velocidadMaxKmh),
+                    velocidadPromedioKmh: Math.round(velocidadPromedioKmh),
+                    tiempoRotativoMinutos: Math.round(tiempoRotativoSegundos / 60),
+                    tiempoSinRotativoMinutos: Math.round(tiempoSinRotativoSegundos / 60),
+                    numeroIntervenciones: intervenciones.length,
+                    numeroSegmentos: segmentosFormateados.length
+                }
             });
         }
 
@@ -275,6 +371,57 @@ export class NarrativeGenerator {
             totalSalidas: salidas.length,
             totalIntervenciones
         };
+    }
+
+    /**
+     * ✅ CORRECCIÓN 2: Consolida intervenciones cercanas en una sola
+     * Si hay múltiples intervenciones en la misma ubicación (< 50m) y con poco tiempo entre ellas (< 5 min),
+     * se consolidan en una intervención más larga
+     */
+    private static consolidarIntervenciones(
+        intervenciones: Array<{ hora: string; lat: number; lng: number; duracionMinutos: number }>
+    ): Array<{ hora: string; lat: number; lng: number; duracionMinutos: number }> {
+        if (intervenciones.length === 0) return [];
+        
+        const consolidadas: Array<{ hora: string; lat: number; lng: number; duracionMinutos: number }> = [];
+        let actual = { ...intervenciones[0] };
+        
+        for (let i = 1; i < intervenciones.length; i++) {
+            const siguiente = intervenciones[i];
+            
+            // Calcular distancia entre intervenciones
+            const distancia = haversineDistance(
+                actual.lat, actual.lng,
+                siguiente.lat, siguiente.lng
+            );
+            
+            // Calcular diferencia de tiempo (asumiendo formato HH:MM)
+            const [horaActual, minActual] = actual.hora.split(':').map(Number);
+            const [horaSiguiente, minSiguiente] = siguiente.hora.split(':').map(Number);
+            const tiempoActual = horaActual * 60 + minActual + actual.duracionMinutos;
+            const tiempoSiguiente = horaSiguiente * 60 + minSiguiente;
+            const diferenciaMinutos = tiempoSiguiente - tiempoActual;
+            
+            // Si está a menos de 50m y menos de 5 min de separación, consolidar
+            if (distancia < 50 && diferenciaMinutos >= 0 && diferenciaMinutos < 5) {
+                // Consolidar: sumar duraciones y mantener ubicación original
+                actual.duracionMinutos += siguiente.duracionMinutos + diferenciaMinutos;
+                logger.info(`Consolidando intervenciones cercanas: ${distancia.toFixed(0)}m, ${diferenciaMinutos} min de gap`);
+            } else {
+                // Guardar la intervención actual y empezar una nueva
+                consolidadas.push(actual);
+                actual = { ...siguiente };
+            }
+        }
+        
+        // Agregar última intervención
+        consolidadas.push(actual);
+        
+        if (consolidadas.length < intervenciones.length) {
+            logger.info(`✅ Intervenciones consolidadas: ${intervenciones.length} → ${consolidadas.length}`);
+        }
+        
+        return consolidadas;
     }
 
     /**
@@ -518,22 +665,29 @@ export class NarrativeGenerator {
                 const duracionMin = Math.round(seg.durationSeconds / 60);
                 const distanciaKm = (seg.distanceMeters / 1000).toFixed(1);
                 const velocidadPromedio = seg.durationSeconds > 0 
-                    ? ((seg.distanceMeters / 1000) / (seg.durationSeconds / 3600)).toFixed(0)
-                    : '0';
+                    ? ((seg.distanceMeters / 1000) / (seg.durationSeconds / 3600))
+                    : 0;
+                const velocidadStr = velocidadPromedio.toFixed(0);
+                
+                // ✅ NUEVO: Añadir contexto para velocidades < 10 km/h
+                let contextoVelocidad = '';
+                if (velocidadPromedio > 0 && velocidadPromedio < 10) {
+                    contextoVelocidad = ' - tráfico urbano denso o paradas intermedias';
+                }
                 
                 let textoDescriptivo = '';
                 switch (seg.type) {
                     case 'departure':
-                        textoDescriptivo = `Salida del parque${seg.rotativoOn ? ' con rotativo encendido' : ''}. Recorrió ${distanciaKm} km en ${duracionMin} min (${velocidadPromedio} km/h promedio)`;
+                        textoDescriptivo = `Salida del parque${seg.rotativoOn ? ' con rotativo encendido' : ''}. Recorrió ${distanciaKm} km en ${duracionMin} min (${velocidadStr} km/h promedio${contextoVelocidad})`;
                         break;
                     case 'arrival':
                         textoDescriptivo = `Llegada a emergencia${seg.rotativoOn ? ' con rotativo encendido' : ''}. Parada de ${duracionMin} min${seg.distanceMeters > 50 ? ` tras recorrer ${distanciaKm} km` : ''}`;
                         break;
                     case 'transfer':
-                        textoDescriptivo = `Traslado${seg.rotativoOn ? ' con rotativo encendido' : ''} hacia otra emergencia. Recorrió ${distanciaKm} km en ${duracionMin} min (${velocidadPromedio} km/h promedio)`;
+                        textoDescriptivo = `Traslado${seg.rotativoOn ? ' con rotativo encendido' : ''} hacia otra emergencia. Recorrió ${distanciaKm} km en ${duracionMin} min (${velocidadStr} km/h promedio${contextoVelocidad})`;
                         break;
                     case 'return':
-                        textoDescriptivo = `Regreso al parque${seg.rotativoOn ? ' con rotativo encendido' : ''}. Recorrió ${distanciaKm} km en ${duracionMin} min (${velocidadPromedio} km/h promedio)`;
+                        textoDescriptivo = `Regreso al parque${seg.rotativoOn ? ' con rotativo encendido' : ''}. Recorrió ${distanciaKm} km en ${duracionMin} min (${velocidadStr} km/h promedio${contextoVelocidad})`;
                         break;
                     case 'idle':
                         textoDescriptivo = `Parada${seg.rotativoOn ? ' con rotativo encendido' : ''} de ${duracionMin} min${seg.distanceMeters > 50 ? ` tras recorrer ${distanciaKm} km` : ''}`;
@@ -591,6 +745,7 @@ export class NarrativeGenerator {
     /**
      * Geocodifica cambios de rotativo en segmentos
      * ✅ MEJORADO: Incluir timestamp completo para evitar errores de parsing
+     * ✅ NUEVO: Filtrar cambios de rotativo < 1 minuto (pruebas de sistema o errores)
      */
     private static async geocodificarCambiosRotativo(
         segments: Array<{
@@ -602,8 +757,9 @@ export class NarrativeGenerator {
         geocodificar?: boolean,
         geocodeFn?: GeocodeFunction
     ): Promise<Array<{ hora: string; timestamp: Date; encendido: boolean; ubicacion: string }>> {
-        const cambiosRotativo: Array<{ hora: string; timestamp: Date; encendido: boolean; ubicacion: string }> = [];
+        const cambiosRotativoTemp: Array<{ hora: string; timestamp: Date; encendido: boolean; ubicacion: string; duracionSegundos?: number }> = [];
         let rotativoAnterior = rotativoInicio;
+        let timestampAnterior: Date | null = null;
 
         for (const seg of segments) {
             if (seg.rotativoOn !== rotativoAnterior) {
@@ -615,15 +771,43 @@ export class NarrativeGenerator {
                         // Mantener coordenadas si falla
                     }
                 }
-                cambiosRotativo.push({
+                
+                // Calcular duración del estado anterior si existe
+                let duracionSegundos: number | undefined = undefined;
+                if (timestampAnterior) {
+                    duracionSegundos = (seg.startTime.getTime() - timestampAnterior.getTime()) / 1000;
+                }
+                
+                cambiosRotativoTemp.push({
                     hora: seg.startTime.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
-                    timestamp: seg.startTime, // ✅ NUEVO: Incluir timestamp completo
+                    timestamp: seg.startTime,
                     encendido: seg.rotativoOn,
-                    ubicacion
+                    ubicacion,
+                    duracionSegundos
                 });
                 rotativoAnterior = seg.rotativoOn;
+                timestampAnterior = seg.startTime;
             }
         }
+
+        // ✅ NUEVO: Filtrar cambios < 60 segundos (1 minuto)
+        const cambiosRotativo = cambiosRotativoTemp.filter((cambio, index) => {
+            // Siempre incluir el primer cambio
+            if (index === 0) return true;
+            
+            // Si el cambio anterior duró menos de 60 segundos, omitir AMBOS cambios (encendido Y apagado)
+            if (cambio.duracionSegundos !== undefined && cambio.duracionSegundos < 60) {
+                logger.info(`Filtrando cambio de rotativo < 1 min: ${cambio.duracionSegundos}s`);
+                return false;
+            }
+            
+            return true;
+        }).map(cambio => ({
+            hora: cambio.hora,
+            timestamp: cambio.timestamp,
+            encendido: cambio.encendido,
+            ubicacion: cambio.ubicacion
+        }));
 
         return cambiosRotativo;
     }
@@ -648,6 +832,120 @@ export class NarrativeGenerator {
         resumenDia.push(`Tiempo operativo total: ${horas}h ${minutos}min`);
 
         return resumenDia;
+    }
+
+    /**
+     * ✅ NUEVO: Genera narrativa simplificada para bomberos
+     * Enfoque: historia clara, sin ruido técnico
+     */
+    private static generarNarrativaSimple(
+        intervenciones: Intervencion[],
+        segments: Array<{ startTime: Date; type: string; durationSeconds: number; rotativoOn: boolean; distanceMeters: number }>,
+        sesionStart: Date,
+        cambiosRotativo: Array<{ hora: string; timestamp: Date; encendido: boolean; ubicacion: string }>,
+        velocidadMaxKmh: number,
+        velocidadPromedioKmh: number,
+        tiempoRotativoSegundos: number,
+        tiempoSinRotativoSegundos: number
+    ): {
+        ubicacionPrincipal: string;
+        secuenciaEventos: Array<{ hora: string; descripcion: string; esImportante: boolean }>;
+        tiemposOperativos: { tiempoRespuestaMinutos: number; tiempoEmergenciaMinutos: number; tiempoRegresoMinutos: number };
+        observaciones: string[];
+    } {
+        // 1. Ubicación principal (intervención más larga)
+        let ubicacionPrincipal = 'Emergencia';
+        if (intervenciones.length > 0) {
+            const intervencionMasLarga = intervenciones.reduce((prev, curr) => 
+                curr.duracionMinutos > prev.duracionMinutos ? curr : prev
+            );
+            ubicacionPrincipal = intervencionMasLarga.ubicacion;
+        }
+
+        // 2. Secuencia de eventos (máximo 5-6 hitos importantes)
+        const secuenciaEventos: Array<{ hora: string; descripcion: string; esImportante: boolean }> = [];
+
+        // Evento 1: Salida del parque
+        const encendidoRotativo = cambiosRotativo.find(c => c.encendido);
+        if (encendidoRotativo) {
+            secuenciaEventos.push({
+                hora: encendidoRotativo.hora,
+                descripcion: `Salida del parque con rotativo encendido`,
+                esImportante: false
+            });
+        }
+
+        // Evento 2-N: Intervenciones (máximo 3 más importantes)
+        const intervencionesOrdenadas = [...intervenciones]
+            .sort((a, b) => b.duracionMinutos - a.duracionMinutos)
+            .slice(0, 3); // Solo las 3 más largas
+        
+        for (const int of intervencionesOrdenadas) {
+            const esLaMasLarga = int.duracionMinutos === Math.max(...intervenciones.map(i => i.duracionMinutos));
+            secuenciaEventos.push({
+                hora: int.hora,
+                descripcion: `${esLaMasLarga ? 'Intervención PRINCIPAL' : 'Intervención'} en ${int.ubicacion} (${int.duracionMinutos} min)${esLaMasLarga ? ' ⚠️' : ''}`,
+                esImportante: esLaMasLarga
+            });
+        }
+
+        // Evento final: Regreso al parque
+        const apagadoRotativo = cambiosRotativo.reverse().find(c => !c.encendido);
+        if (apagadoRotativo) {
+            secuenciaEventos.push({
+                hora: apagadoRotativo.hora,
+                descripcion: `Regreso al parque`,
+                esImportante: false
+            });
+        }
+
+        // Ordenar eventos por hora
+        secuenciaEventos.sort((a, b) => a.hora.localeCompare(b.hora));
+
+        // 3. Tiempos operativos
+        let tiempoRespuestaMinutos = 0;
+        let tiempoEmergenciaMinutos = intervenciones.reduce((sum, int) => sum + int.duracionMinutos, 0);
+        let tiempoRegresoMinutos = Math.round(tiempoSinRotativoSegundos / 60);
+
+        // Calcular tiempo de respuesta (desde salida hasta primera intervención)
+        if (intervenciones.length > 0 && encendidoRotativo) {
+            const primeraIntervencion = new Date(`2000-01-01T${intervenciones[0].hora}:00`);
+            const salidaParque = encendidoRotativo.timestamp;
+            tiempoRespuestaMinutos = Math.round((primeraIntervencion.getTime() - salidaParque.getTime()) / 60000);
+        }
+
+        // 4. Observaciones (máximo 3)
+        const observaciones: string[] = [];
+        
+        // Observación 1: Velocidad
+        if (velocidadPromedioKmh < 15) {
+            observaciones.push(`Tráfico denso en zona urbana (velocidad promedio ${Math.round(velocidadPromedioKmh)} km/h)`);
+        } else if (velocidadMaxKmh > 100) {
+            observaciones.push(`Velocidad máxima en ruta: ${Math.round(velocidadMaxKmh)} km/h`);
+        }
+
+        // Observación 2: Tiempos
+        if (tiempoRespuestaMinutos > 0 && tiempoRespuestaMinutos < 5) {
+            observaciones.push(`Tiempo de respuesta excelente: ${tiempoRespuestaMinutos} minutos`);
+        } else if (tiempoRespuestaMinutos > 10) {
+            observaciones.push(`Tiempo de respuesta elevado: ${tiempoRespuestaMinutos} minutos`);
+        }
+
+        // Observación 3: Intervenciones múltiples
+        if (intervenciones.length > 2) {
+            observaciones.push(`Múltiples intervenciones en la misma salida (${intervenciones.length})`);
+        }
+
+        return {
+            ubicacionPrincipal,
+            secuenciaEventos,
+            tiemposOperativos: {
+                tiempoRespuestaMinutos,
+                tiempoEmergenciaMinutos,
+                tiempoRegresoMinutos
+            },
+            observaciones
+        };
     }
 }
 

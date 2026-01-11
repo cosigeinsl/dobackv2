@@ -6,7 +6,6 @@ import { logger } from '../utils/logger';
 
 
 export async function getVehicles(req: Request, res: Response) {
-    logger.info('\n\n🚨🚨🚨 VEHICLES CONTROLLER GET VEHICLES CALLED 🚨🚨🚨\n\n');
     try {
         const organizationId = (req as any).organizationId;
         const userRole = (req as any).user?.role;

@@ -75,24 +75,55 @@ export function cacheMiddleware(cacheInstance: any, ttl?: number) {
     };
 }
 
-// Middleware específico para dashboard
+// ⚠️ DEPRECATED: Middlewares antiguos - usar unifiedCacheMiddleware en su lugar
+// Estos middlewares redirigen a unifiedCacheMiddleware con warnings
+
+/**
+ * @deprecated Usar unifiedCacheMiddleware en su lugar
+ * Middleware específico para dashboard
+ */
 export function dashboardCacheMiddleware(req: Request, res: Response, next: NextFunction) {
-    return cacheMiddleware(dashboardCache, 2 * 60 * 1000)(req, res, next);
+    logger.warn('⚠️ dashboardCacheMiddleware is deprecated. Use unifiedCacheMiddleware instead.', {
+        path: req.path,
+        method: req.method
+    });
+    return unifiedCacheMiddleware(req, res, next);
 }
 
-// Middleware específico para datos de procesamiento
+/**
+ * @deprecated Usar unifiedCacheMiddleware en su lugar
+ * Middleware específico para datos de procesamiento
+ */
 export function processingCacheMiddleware(req: Request, res: Response, next: NextFunction) {
-    return cacheMiddleware(processingCache, 1 * 60 * 1000)(req, res, next);
+    logger.warn('⚠️ processingCacheMiddleware is deprecated. Use unifiedCacheMiddleware instead.', {
+        path: req.path,
+        method: req.method
+    });
+    return unifiedCacheMiddleware(req, res, next);
 }
 
-// Middleware específico para datos de mapas
+/**
+ * @deprecated Usar unifiedCacheMiddleware en su lugar
+ * Middleware específico para datos de mapas
+ */
 export function mapDataCacheMiddleware(req: Request, res: Response, next: NextFunction) {
-    return cacheMiddleware(mapDataCache, 5 * 60 * 1000)(req, res, next);
+    logger.warn('⚠️ mapDataCacheMiddleware is deprecated. Use unifiedCacheMiddleware instead.', {
+        path: req.path,
+        method: req.method
+    });
+    return unifiedCacheMiddleware(req, res, next);
 }
 
-// Middleware específico para datos de IA
+/**
+ * @deprecated Usar unifiedCacheMiddleware en su lugar
+ * Middleware específico para datos de IA
+ */
 export function aiCacheMiddleware(req: Request, res: Response, next: NextFunction) {
-    return cacheMiddleware(aiCache, 10 * 60 * 1000)(req, res, next);
+    logger.warn('⚠️ aiCacheMiddleware is deprecated. Use unifiedCacheMiddleware instead.', {
+        path: req.path,
+        method: req.method
+    });
+    return unifiedCacheMiddleware(req, res, next);
 }
 
 // Middleware para rate limiting
@@ -232,7 +263,19 @@ export function performanceLoggingMiddleware(req: Request, res: Response, next: 
 // Función auxiliar para generar claves de caché
 function generateCacheKey(req: Request): string {
     const { path, query } = req;
-    const orgId = (req as any).orgId || 'unknown';
+    
+    // ⚠️ SEGURIDAD: NUNCA usar fallback 'unknown' - podría mezclar datos cross-org
+    // Si no hay orgId, el request NO debe ser cacheado
+    const orgId = (req as any).orgId;
+    
+    if (!orgId) {
+        // Retornar key única no-cacheable para evitar colisiones
+        logger.warn('⚠️ generateCacheKey: orgId no definido, cache deshabilitado para este request', {
+            path,
+            hasUser: !!(req as any).user
+        });
+        return `__NO_CACHE__:${Date.now()}:${Math.random()}`;
+    }
 
     // Crear clave basada en path, query params y organización
     const queryString = Object.keys(query)
@@ -290,6 +333,164 @@ function invalidateRelevantCaches(path: string, orgId?: string) {
             logger.debug('Cache invalidated', { pattern: pattern.source, path, orgId });
         }
     });
+}
+
+// Configuración optimizada de TTL por tipo de endpoint
+interface CacheConfig {
+    ttl: number;
+    maxSize: number;
+    description: string;
+}
+
+const CACHE_CONFIG: Record<string, CacheConfig> = {
+    'kpis': { 
+        ttl: 60 * 1000, 
+        maxSize: 100,
+        description: 'KPIs cambian frecuentemente, TTL corto'
+    },
+    'hotspots': { 
+        ttl: 120 * 1000, 
+        maxSize: 200,
+        description: 'Hotspots más estables, TTL medio'
+    },
+    'speed': { 
+        ttl: 120 * 1000, 
+        maxSize: 200,
+        description: 'Violaciones de velocidad, TTL medio'
+    },
+    'sessions': { 
+        ttl: 60 * 1000, 
+        maxSize: 500,
+        description: 'Sesiones cambian frecuentemente, TTL corto'
+    },
+    'ai': { 
+        ttl: 5 * 60 * 1000, 
+        maxSize: 50,
+        description: 'Datos de IA más estables, TTL largo'
+    },
+    'geofences': { 
+        ttl: 10 * 60 * 1000, 
+        maxSize: 100,
+        description: 'Geocercas muy estables, TTL muy largo'
+    },
+    'processing': { 
+        ttl: 30 * 1000, 
+        maxSize: 50,
+        description: 'Procesamiento cambia frecuentemente, TTL muy corto'
+    },
+    'default': { 
+        ttl: 60 * 1000, 
+        maxSize: 100,
+        description: 'Configuración por defecto'
+    }
+};
+
+/**
+ * Determina la configuración de cache según el path del endpoint
+ */
+function getCacheConfig(path: string): CacheConfig {
+    const normalizedPath = path.toLowerCase();
+    
+    if (/\/kpi|kpis|summary|calculate/i.test(normalizedPath)) {
+        return CACHE_CONFIG.kpis;
+    }
+    if (/\/hotspots|black-spots|critical-points|ranking/i.test(normalizedPath)) {
+        return CACHE_CONFIG.hotspots;
+    }
+    if (/\/speed|violations|critical-zones/i.test(normalizedPath)) {
+        return CACHE_CONFIG.speed;
+    }
+    if (/\/telemetry|sessions|session/i.test(normalizedPath)) {
+        return CACHE_CONFIG.sessions;
+    }
+    if (/\/ai|intelligence|explanations|patterns|suggestions/i.test(normalizedPath)) {
+        return CACHE_CONFIG.ai;
+    }
+    if (/\/geofence|geocerca/i.test(normalizedPath)) {
+        return CACHE_CONFIG.geofences;
+    }
+    if (/\/processing|upload|ingestion/i.test(normalizedPath)) {
+        return CACHE_CONFIG.processing;
+    }
+    
+    return CACHE_CONFIG.default;
+}
+
+// Middleware unificado de cache con TTL optimizado por tipo de endpoint
+// ✅ AUDITORÍA 2026-01-05: No cachear si no hay orgId (prevenir mezcla cross-org)
+export function unifiedCacheMiddleware(req: Request, res: Response, next: NextFunction) {
+    // Solo cachear GET requests
+    if (req.method !== 'GET') {
+        return next();
+    }
+
+    const config = getCacheConfig(req.path);
+    const cacheKey = generateCacheKey(req);
+    
+    // 🔴 SEGURIDAD: Si no hay orgId válido, no usar cache
+    const shouldCache = cacheKey && !cacheKey.startsWith('__NO_CACHE__');
+    
+    if (!shouldCache) {
+        res.setHeader('X-Cache-Status', 'DISABLED');
+        res.setHeader('X-Cache-Reason', 'No organization context');
+        return next();
+    }
+    
+    // Usar dashboardCache como cache unificado
+    const cacheInstance = dashboardCache;
+    const cachedData = cacheInstance.get(cacheKey);
+
+    if (cachedData) {
+        logger.debug('Cache hit (unified)', { 
+            key: cacheKey, 
+            endpoint: req.path, 
+            ttl: config.ttl,
+            config: config.description
+        });
+
+        res.setHeader('X-Cache-Status', 'HIT');
+        res.setHeader('X-Cache-Timestamp', new Date().toISOString());
+        res.setHeader('X-Cache-TTL', String(config.ttl));
+        res.setHeader('X-Cache-Config', config.description);
+
+        return res.json({
+            success: true,
+            data: cachedData,
+            cached: true,
+            timestamp: new Date().toISOString()
+        });
+    }
+
+    // Interceptar la respuesta para cachearla
+    const originalSend = res.send;
+
+    res.send = function (data) {
+        try {
+            const responseData = JSON.parse(data);
+
+            if (responseData.success && responseData.data) {
+                cacheInstance.set(cacheKey, responseData.data, config.ttl);
+                logger.debug('Cache set (unified)', { 
+                    key: cacheKey, 
+                    endpoint: req.path, 
+                    ttl: config.ttl,
+                    config: config.description
+                });
+
+                res.setHeader('X-Cache-Status', 'MISS');
+                res.setHeader('X-Cache-Timestamp', new Date().toISOString());
+                res.setHeader('X-Cache-TTL', String(config.ttl));
+                res.setHeader('X-Cache-Config', config.description);
+            }
+        } catch (error) {
+            // Ignorar errores de parsing
+            logger.debug('Error parsing response for cache (unified)', { error });
+        }
+
+        return originalSend.call(this, data);
+    };
+
+    next();
 }
 
 // Middleware combinado para optimización completa

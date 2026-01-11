@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiService } from '../services/api';
 import { logger } from '../utils/logger';
 import { useGlobalFilters } from './useGlobalFilters';
@@ -20,6 +20,23 @@ export const useFilteredData = <T = any>(options: UseFilteredDataOptions) => {
     const [error, setError] = useState<any>(null);
     const [data, setData] = useState<T | null>(null);
 
+    // Memoizar query params para evitar cambios innecesarios en queryKey
+    // Usar JSON.stringify para comparación estable y evitar referencias de objeto nuevas
+    const apiQueryString = useMemo(() => {
+        try {
+            const query = getApiQuery();
+            // Ordenar keys para garantizar comparación estable
+            const sortedQuery = Object.keys(query).sort().reduce((acc, key) => {
+                acc[key] = query[key];
+                return acc;
+            }, {} as any);
+            return JSON.stringify(sortedQuery);
+        } catch (error) {
+            logger.error('Error serializing API query:', error);
+            return '';
+        }
+    }, [getApiQuery]);
+
     // Función para hacer la petición con filtros
     const fetchData = useCallback(async (): Promise<T> => {
         const queryParams = getApiQuery();
@@ -36,7 +53,7 @@ export const useFilteredData = <T = any>(options: UseFilteredDataOptions) => {
 
     // React Query para cache y refetch automático
     const queryResult = useQuery<T>({
-        queryKey: [queryKey, getApiQuery()],
+        queryKey: [queryKey, apiQueryString],
         queryFn: fetchData,
         enabled,
         refetchInterval,

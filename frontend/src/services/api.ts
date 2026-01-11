@@ -21,6 +21,7 @@ const api = axios.create({
 class ApiService {
     private api: AxiosInstance;
     private isRefreshing = false;
+    private isRedirecting = false;
     private failedQueue: Array<{
         resolve: (value?: unknown) => void;
         reject: (reason?: any) => void;
@@ -178,14 +179,24 @@ class ApiService {
 
                         logger.error('Token no disponible despues de refresh');
                         this.processQueue(new Error('No hay token disponible'), null);
+                        // Redirigir al login cuando no hay token disponible
+                        this.redirectToLogin();
                         return Promise.reject(error);
                     } catch (refreshError) {
                         logger.error('Error refrescando token', refreshError);
                         this.processQueue(refreshError instanceof Error ? refreshError : new Error('Error al refrescar token'), null);
+                        // Redirigir al login cuando el refresh falla
+                        this.redirectToLogin();
                         return Promise.reject(refreshError);
                     } finally {
                         this.isRefreshing = false;
                     }
+                }
+
+                // Si recibimos un 401 y ya estamos refrescando o no podemos refrescar, redirigir al login
+                if (error.response?.status === 401 && !this.isRedirecting) {
+                    logger.warn('Token invalido - redirigiendo al login');
+                    this.redirectToLogin();
                 }
 
                 if (this.shouldLog() || (error.response?.status && error.response.status >= 500)) {
@@ -224,6 +235,47 @@ class ApiService {
         });
 
         this.failedQueue = [];
+    }
+
+    private redirectToLogin(): void {
+        // Evitar redirecciones múltiples
+        if (this.isRedirecting) {
+            return;
+        }
+        this.isRedirecting = true;
+
+        // Limpiar tokens y estado local inmediatamente antes de redirigir
+        this.removeAuthToken();
+        
+        // Intentar limpiar también en authService (sin esperar, ya que la redirección es inmediata)
+        try {
+            // Limpiar localStorage directamente para asegurar que se limpia el estado
+            if (typeof window !== 'undefined') {
+                localStorage.removeItem('auth_token');
+                localStorage.removeItem('refresh_token');
+                localStorage.removeItem('auth_user');
+            }
+        } catch (error) {
+            logger.error('Error limpiando localStorage durante redireccion', error);
+        }
+
+        // Intentar logout en el backend (sin esperar, ya que redirigimos inmediatamente)
+        authService.logout().catch((error) => {
+            logger.warn('Error al hacer logout durante redireccion (no crítico)', error);
+        });
+
+        // Redirigir al login usando window.location para asegurar que se limpia todo el estado
+        // Solo redirigir si no estamos ya en la página de login
+        if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+            logger.info('🔄 Redirigiendo al login por token invalido');
+            // Usar window.location.href para recargar completamente la página y limpiar todo el estado
+            window.location.href = '/login';
+        } else {
+            // Si ya estamos en login, resetear la bandera después de un tiempo
+            setTimeout(() => {
+                this.isRedirecting = false;
+            }, 1000);
+        }
     }
 
     setAuthToken(token: string | null): void {

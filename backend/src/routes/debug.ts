@@ -17,7 +17,7 @@
 import { Request, Response, Router } from 'express';
 import multer from 'multer';
 import { prisma } from '../lib/prisma';
-import { attachOrg } from '../middleware/attachOrg';
+import { requireOrg } from '../middleware/requireOrg';
 import { authenticate } from '../middleware/auth';
 import { logger } from '../utils/logger';
 
@@ -35,7 +35,7 @@ import { SessionValidator } from '../services/upload/validators/SessionValidator
 import { haversineDistance } from '../services/parsers/gpsUtils';
 
 // ✅ PRODUCCIÓN: Servicios reales de detección
-import { clasificarSeveridadPorSI } from '../types/severity';
+import { clasificarSeveridadPorSI } from '../utils/severity';
 
 // ✅ PRODUCCIÓN: Límites de velocidad para camiones
 import { LIMITES_CAMIONES } from '../services/speedAnalyzer';
@@ -191,9 +191,10 @@ const upload = multer({
 import { EventEmitter } from 'events';
 EventEmitter.defaultMaxListeners = 20;
 
+// ✅ CORRECCIÓN 2026-01-05: Reemplazado attachOrg por requireOrg para seguridad cross-org
 // Middleware de autenticación
 router.use(authenticate);
-router.use(attachOrg);
+router.use(requireOrg);
 
 // ========== FUNCIONES DE ANÁLISIS ==========
 // ✅ REFACTORIZADO: Funciones de detección de eventos movidas a StabilityEventAnalyzer

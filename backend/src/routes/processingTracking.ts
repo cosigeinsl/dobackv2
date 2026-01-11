@@ -1,14 +1,15 @@
 import { Router } from 'express';
 import { ProcessingTrackingController } from '../controllers/ProcessingTrackingController';
-import { attachOrg } from '../middleware/attachOrg';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = Router();
 const processingTrackingController = new ProcessingTrackingController();
 
+// ✅ CORRECCIÓN 2026-01-05: Reemplazado attachOrg por requireOrg para seguridad cross-org
 // Aplicar middleware de autenticación y organización a todas las rutas
 router.use(authenticate);
-router.use(attachOrg);
+router.use(requireOrg);
 
 /**
  * GET /api/processing/stats

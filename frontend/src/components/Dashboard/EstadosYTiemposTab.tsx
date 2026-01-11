@@ -131,6 +131,9 @@ const EstadosYTiemposTab: React.FC = () => {
                 params['vehicleIds[]'] = vehicleIdsToUse;
             }
 
+            // ✅ UNIFICACIÓN: Usar servicio unificado para garantizar consistencia con KPIs
+            params.unified = 'true';
+
             logger.info('📊 Cargando estados y tiempos con filtros:', {
                 ...params,
                 selectedFireStation,

@@ -137,7 +137,7 @@ export const ExecutiveDashboard: React.FC = () => {
         { id: 1, name: 'Puntos Negros', icon: ChartBarIcon },
         { id: 2, name: 'Velocidad', icon: ChartBarIcon },
         { id: 3, name: 'Claves Operacionales', icon: ChartBarIcon },
-        { id: 4, name: 'Sesiones y Rutas', icon: ChartBarIcon },
+        { id: 4, name: 'Visor Operativo', icon: ChartBarIcon },
         { id: 5, name: 'Geocercas + Rotativo + GPS', icon: ChartBarIcon }
     ];
 

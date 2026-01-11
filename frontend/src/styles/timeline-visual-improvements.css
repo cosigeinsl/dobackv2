@@ -1,0 +1,376 @@
+/**
+ * ✨ Timeline Visual Improvements - Mejoras visuales completas
+ * 
+ * Aplicado globalmente para mejorar:
+ * - Tamaños de fuente
+ * - Espaciado de elementos
+ * - Z-index del círculo de progreso
+ * - Visual consistency
+ * - ⚠️ REMOVE EMPTY SPACES
+ * 
+ * @date 2026-01-08
+ */
+
+/* ================================================
+   🚫 REMOVE ALL EMPTY SPACES - ULTRA COMPACT
+   ================================================ */
+
+/* Timeline player root - absolute zero padding/margin */
+.timeline-player-root {
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.timeline-player-root > .MuiBox-root {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.timeline-player-root .MuiGrid-container {
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  height: 100% !important;
+}
+
+.timeline-player-root .MuiGrid-item {
+  padding: 0 2px !important;
+  margin: 0 !important;
+}
+
+/* Remove all unnecessary spacing from MUI components */
+.timeline-player-root .MuiBox-root {
+  margin: 0 !important;
+}
+
+.timeline-player-root .MuiPaper-root {
+  padding: 0 !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+/* Ensure all child elements are compact */
+.timeline-compact-box,
+.timeline-module,
+.timeline-section {
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+/* ================================================
+   FUENTES ULTRA-COMPACTAS
+   ================================================ */
+
+/* Títulos de secciones */
+.timeline-section-title {
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    margin-bottom: 4px !important;
+}
+
+/* Labels y texto normal */
+.timeline-label, .timeline-text {
+    font-size: 10px !important;
+}
+
+/* Chips y badges */
+.MuiChip-root {
+    font-size: 9px !important;
+    height: 18px !important;
+    padding: 2px 6px !important;
+}
+
+.MuiChip-label {
+    font-size: 9px !important;
+    padding: 0 4px !important;
+}
+
+/* ================================================
+   HORAS DEL REPRODUCTOR ULTRA-COMPACTAS
+   ================================================ */
+
+.timeline-time-display {
+    font-size: 10px !important;
+    font-weight: 600 !important;
+    font-family: 'Roboto Mono', 'Monaco', monospace !important;
+    letter-spacing: 0px !important;
+}
+
+.timeline-current-time {
+    color: #3b82f6 !important;
+}
+
+.timeline-total-time {
+    color: #6b7280 !important;
+}
+
+/* ================================================
+   CÍRCULO DE PROGRESO ULTRA-COMPACTO CON Z-INDEX ALTO
+   ================================================ */
+
+/* Asegurar que el thumb del slider esté siempre encima */
+.MuiSlider-thumb {
+    z-index: 100 !important;
+    width: 14px !important;
+    height: 14px !important;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2) !important;
+    border: 2px solid #fff !important;
+}
+
+.MuiSlider-thumb:hover {
+    width: 16px !important;
+    height: 16px !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* Rail y track */
+.MuiSlider-rail {
+    height: 4px !important;
+    opacity: 0.3 !important;
+}
+
+.MuiSlider-track {
+    height: 4px !important;
+    border: none !important;
+}
+
+/* ================================================
+   REPRODUCTOR ULTRA-COMPACTO
+   ================================================ */
+
+.timeline-controls-container {
+    padding: 2px 4px !important;
+    gap: 4px !important;
+}
+
+.timeline-control-button {
+    min-width: 24px !important;
+    height: 24px !important;
+    font-size: 14px !important;
+}
+
+.timeline-control-button svg {
+    font-size: 16px !important;
+}
+
+/* Select de velocidad ultra-compacto */
+.timeline-speed-select {
+    min-width: 60px !important;
+    height: 24px !important;
+    font-size: 10px !important;
+    font-weight: 500 !important;
+}
+
+.timeline-speed-select .MuiSelect-select {
+    padding: 2px 6px !important;
+    font-size: 10px !important;
+}
+
+/* Botones de modo ultra-compactos */
+.timeline-mode-button {
+    padding: 2px 8px !important;
+    font-size: 10px !important;
+    font-weight: 500 !important;
+    min-width: 60px !important;
+}
+
+/* ================================================
+   CAJAS DE RESUMEN ULTRA-COMPACTAS
+   ================================================ */
+
+.timeline-summary-box {
+    min-height: auto !important;
+    height: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    padding: 4px 6px !important;
+}
+
+.timeline-summary-box .MuiTypography-root {
+    font-size: 10px !important;
+}
+
+.timeline-summary-box .MuiChip-root {
+    margin: 1px !important;
+}
+
+/* ================================================
+   SEPARADORES VISUALES ULTRA-COMPACTOS
+   ================================================ */
+
+.timeline-module {
+    background-color: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 2px !important;
+    margin-bottom: 2px !important;
+    box-shadow: none !important;
+    transition: none !important;
+}
+
+.timeline-module:hover {
+    box-shadow: none !important;
+}
+
+.timeline-module-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    margin-bottom: 2px !important;
+    padding-bottom: 2px !important;
+    border-bottom: none !important;
+}
+
+.timeline-module-title {
+    font-size: 10px !important;
+    font-weight: 600 !important;
+    color: #111827 !important;
+}
+
+/* ================================================
+   STABILOMETRE HUD ULTRA-COMPACTO
+   ================================================ */
+
+.stabilometre-hud-enhanced {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 2px !important;
+    box-shadow: none !important;
+}
+
+.stabilometre-led {
+    width: 6px !important;
+    height: 6px !important;
+    border-radius: 50% !important;
+    margin: 0 1px !important;
+    box-shadow: none !important;
+    transition: all 0.15s ease !important;
+}
+
+.stabilometre-led-active {
+    box-shadow: 0 0 4px currentColor !important;
+}
+
+.stabilometre-percentage {
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    color: #111827 !important;
+    font-family: 'Roboto Mono', monospace !important;
+}
+
+.stabilometre-label {
+    font-size: 9px !important;
+    font-weight: 500 !important;
+    color: #6b7280 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0px !important;
+}
+
+/* Gráfica ultra-compacta */
+.stabilometre-chart {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    border-top: none !important;
+    height: 30px !important;
+}
+
+/* ================================================
+   RESPONSIVE ADJUSTMENTS
+   ================================================ */
+
+@media (max-width: 1200px) {
+    .timeline-time-display {
+        font-size: 9px !important;
+    }
+    
+    .stabilometre-percentage {
+        font-size: 12px !important;
+    }
+    
+    .timeline-control-button {
+        min-width: 20px !important;
+        height: 20px !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .timeline-section-title {
+        font-size: 9px !important;
+    }
+    
+    .timeline-time-display {
+        font-size: 8px !important;
+    }
+    
+    .stabilometre-percentage {
+        font-size: 11px !important;
+    }
+    
+    .timeline-module {
+        padding: 2px !important;
+    }
+}
+
+/* ================================================
+   MEJORAS EN LEGIBILIDAD Y CONTRASTE
+   ================================================ */
+
+/* Fondo alternativo para mejor contraste */
+.timeline-alt-bg {
+    background-color: #f9fafb !important;
+}
+
+/* Textos más legibles */
+.timeline-text-primary {
+    color: #111827 !important;
+}
+
+.timeline-text-secondary {
+    color: #6b7280 !important;
+}
+
+/* Enlaces y elementos interactivos */
+.timeline-interactive:hover {
+    background-color: #f3f4f6 !important;
+    cursor: pointer !important;
+    transition: background-color 0.2s ease !important;
+}
+
+/* ================================================
+   ANIMACIONES SUAVES
+   ================================================ */
+
+.timeline-fade-in {
+    animation: timeline-fadeIn 0.3s ease-in-out !important;
+}
+
+@keyframes timeline-fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.timeline-slide-in {
+    animation: timeline-slideIn 0.4s ease-out !important;
+}
+
+@keyframes timeline-slideIn {
+    from {
+        opacity: 0;
+        transform: translateX(-20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}

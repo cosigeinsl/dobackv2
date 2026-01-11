@@ -1,39 +1,42 @@
 import { MapIcon } from '@heroicons/react/24/outline';
 import {
+    ExpandMore as ExpandMoreIcon,
     Route
 } from '@mui/icons-material';
 import {
+    Accordion,
+    AccordionDetails,
+    AccordionSummary,
+    Alert,
     Box,
     Button,
+    Chip,
     CircularProgress,
-    FormControl,
-    FormControlLabel,
-    InputLabel,
     LinearProgress,
-    MenuItem,
-    Select,
-    Switch,
-    Tooltip,
+    Pagination,
+    Paper,
+    Snackbar,
     Typography,
     useTheme
 } from '@mui/material';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SESSION_ENDPOINTS, SPEED_ENDPOINTS } from '../../config/api';
 import { getOrganizationId } from '../../config/organization';
-import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
-import { usePDFExport } from '../../hooks/usePDFExport';
 import { useRouteExportFunction } from '../../hooks/useRouteExportFunction';
-import { useTelemetryData } from '../../hooks/useTelemetryData';
+import { useDailyReport, useSessionsData, useSessionsRanking, useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
+import { useNarratives } from '../../hooks/useNarratives';
 import { useVehicles } from '../../hooks/useVehicles';
 import { apiService } from '../../services/api';
-import { geocodingService } from '../../services/geocodingService';
+import { formatDuration } from '../../utils/formatters';
+import { normalizeBackendViolations } from '../../utils/kpiTransformers';
 import { logger } from '../../utils/logger';
-import { formatDuration, formatDistance, formatTimestamp } from '../../utils/formatters';
+import { OperationalTimelinePlayer, OperationalTimelinePlayerRef } from '../debug/OperationalTimelinePlayer';
+import { NarrativeViewer } from '../debug/NarrativeViewer';
 import GlobalFiltersBar from '../filters/GlobalFiltersBar';
-import RouteMapComponent from '../maps/RouteMapComponent';
+import { DailySummaryPanel } from './DailySummaryPanel';
 
 interface Session {
     id: string;
@@ -83,7 +86,7 @@ interface SessionsAndRoutesViewProps {
 export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ onSessionDataChange }) => {
     const theme = useTheme();
     const { user } = useAuth();
-    const { useAllSessions } = useTelemetryData();
+    // ✅ CORRECCIÓN P0: Usar hook unificado con paginación
     const exportFunction = useRouteExportFunction();  // ✅ Usar función de exportar
     const { filters, updateFilters } = useGlobalFilters();
     const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
@@ -96,15 +99,59 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         stats: any;
     }>>(new Map());
 
-    const [sessions, setSessions] = useState<Session[]>([]);
-    
-    // ✅ Ref para mantener las sesiones y evitar recargas constantes del useEffect
+    // ✅ CORRECCIÓN P0: Eliminar estados duplicados - usar filtros globales directamente
+    // selectedVehicleId y selectedDay ahora se derivan de filters
+    const selectedVehicleId = filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles[0] : '';
+    const selectedDay = filters.dateRange?.start || '';
+
+    // Estado para paginación
+    const [page, setPage] = useState(1);
+    const limit = 50;
+
+    // ✅ CORRECCIÓN P0: Usar hook unificado con paginación
+    // Nota: useSessionsData ya usa getApiQuery() que incluye filtros globales automáticamente
+    // Los additionalParams solo se usan para parámetros adicionales específicos
+    const {
+        data: sessionsData = [],
+        isLoading: sessionsLoading,
+        pagination,
+        hasMore
+    } = useSessionsData({
+        page,
+        limit,
+        enabled: !!user?.organizationId
+        // ✅ Los filtros globales (vehicles, dateRange) se aplican automáticamente desde getApiQuery()
+    });
+
+    // Convertir sessionsData a formato Session[]
+    const sessions = useMemo(() => {
+        return sessionsData.map((s: any) => ({
+            id: s.id || s.sessionId,
+            vehicleId: s.vehicleId,
+            vehicleName: s.vehicleName || 'Vehículo',
+            startTime: s.startTime,
+            endTime: s.endTime,
+            startDateIso: s.startDateIso || (s.startTime ? new Date(s.startTime).toISOString().split('T')[0] : ''),
+            endDateIso: s.endDateIso || (s.endTime ? new Date(s.endTime).toISOString().split('T')[0] : ''),
+            dateKey: s.dateKey || (s.startTime ? new Date(s.startTime).toISOString().split('T')[0] : ''),
+            duration: s.duration || '00:00:00',
+            durationSeconds: s.durationSeconds || 0,
+            distance: s.distance || 0,
+            status: s.status || 'completed',
+            route: s.route || [],
+            events: s.events || [],
+            avgSpeed: s.avgSpeed || 0,
+            maxSpeed: s.maxSpeed || 0
+        } as Session));
+    }, [sessionsData]);
+
+    // ✅ Ref para mantener las sesiones
     const sessionsRef = useRef<Session[]>([]);
     useEffect(() => {
         sessionsRef.current = sessions;
     }, [sessions]);
+
     const [selectedSession, setSelectedSession] = useState<Session | null>(null);
-    const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
     const [selectedSessionId, setSelectedSessionId] = useState<string>('');
     const [routeData, setRouteData] = useState<{
         route: Array<{ lat: number; lng: number; speed: number; timestamp: Date }>;
@@ -120,13 +167,225 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         };
     } | null>(null);
     const [loadingRoute, setLoadingRoute] = useState(false);
-    const viewMode: 'day' = 'day'; // Siempre modo día completo
-    const [selectedDay, setSelectedDay] = useState<string>('');
-    const [calendarDate, setCalendarDate] = useState<Date | null>(null);
+
+    // ✅ MEJORA: Estado para Snackbar (reemplazo de alert())
+    const [snackbar, setSnackbar] = useState<{
+        open: boolean;
+        message: string;
+        severity: 'error' | 'success' | 'info' | 'warning';
+    }>({ open: false, message: '', severity: 'info' });
+
+    // ✅ MEJORA: Estado para indicador de progreso en exportación PDF
+    const [exportingPDF, setExportingPDF] = useState(false);
+
+    // ✅ MEJORA: Atajos de teclado para navegación y acciones
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            // Ignorar si el usuario está escribiendo en un input
+            if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+                return;
+            }
+
+            // Ctrl + Left Arrow - Día anterior
+            if (e.ctrlKey && e.key === 'ArrowLeft' && selectedDay) {
+                e.preventDefault();
+                const previousDay = new Date(selectedDay);
+                previousDay.setDate(previousDay.getDate() - 1);
+                updateFilters({ 
+                    dateRange: { 
+                        start: previousDay.toISOString().split('T')[0],
+                        end: previousDay.toISOString().split('T')[0]
+                    }
+                });
+            }
+
+            // Ctrl + Right Arrow - Día siguiente
+            if (e.ctrlKey && e.key === 'ArrowRight' && selectedDay) {
+                e.preventDefault();
+                const nextDay = new Date(selectedDay);
+                nextDay.setDate(nextDay.getDate() + 1);
+                const today = new Date().toISOString().split('T')[0];
+                const nextDayStr = nextDay.toISOString().split('T')[0];
+                if (nextDayStr <= today) {
+                    updateFilters({ 
+                        dateRange: { 
+                            start: nextDayStr,
+                            end: nextDayStr
+                        }
+                    });
+                }
+            }
+
+            // Ctrl + P - Exportar PDF (el botón tiene sus propias validaciones)
+            if (e.ctrlKey && e.key === 'p' && !exportingPDF) {
+                e.preventDefault();
+                // Simular click en el botón de exportar si existe
+                const exportButton = document.querySelector('[aria-label="export-pdf-button"]') as HTMLButtonElement;
+                if (exportButton && !exportButton.disabled) {
+                    exportButton.click();
+                }
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [selectedDay, updateFilters, exportingPDF]);
+
+    // ✅ Declarar dailySummaries ANTES de usarlo en useMemo
     const [dailySummaries, setDailySummaries] = useState<DailySummary[]>([]);
-    const [dailyMissions, setDailyMissions] = useState<any[]>([]);
-    const [loadingDailyReport, setLoadingDailyReport] = useState(false);
-    const [dailyReportError, setDailyReportError] = useState<string | null>(null);
+    const [calendarDate, setCalendarDate] = useState<Date | null>(null);
+    const viewMode: 'day' = 'day'; // Siempre modo día completo
+
+    // ✅ NUEVO: Estado para lazy loading de narrativas
+    const [narrativesExpanded, setNarrativesExpanded] = useState(false);
+    
+    // ✅ NUEVO: Ref al player para navegación imperativa
+    const timelinePlayerRef = useRef<OperationalTimelinePlayerRef>(null);
+
+    // ✅ CORRECCIÓN P2: Calcular sessionIds para timeline
+    const timelineSessionIds = useMemo(() => {
+        if (!selectedVehicleId || !selectedDay) {
+            if (process.env.NODE_ENV === 'development') {
+                logger.debug('⚠️ timelineSessionIds: Faltan selectedVehicleId o selectedDay', {
+                    selectedVehicleId,
+                    selectedDay
+                });
+            }
+            return [];
+        }
+
+        // Primero buscar en dailySummaries
+        if (process.env.NODE_ENV === 'development') {
+            logger.debug('🔍 timelineSessionIds: Buscando en dailySummaries', {
+                dailySummariesCount: dailySummaries.length,
+                dailySummariesDates: dailySummaries.map(s => s.date),
+                selectedVehicleId,
+                selectedDay,
+                matchingSummaries: dailySummaries.filter(s => s.vehicleId === selectedVehicleId).map(s => ({ date: s.date, sessionIdsCount: s.sessionIds?.length || 0 }))
+            });
+        }
+
+        const summary = dailySummaries.find(s => s.vehicleId === selectedVehicleId && s.date === selectedDay);
+        if (summary?.sessionIds && summary.sessionIds.length > 0) {
+            if (process.env.NODE_ENV === 'development') {
+                logger.info('✅ timelineSessionIds: Encontrados en dailySummaries', {
+                    count: summary.sessionIds.length,
+                    sessionIds: summary.sessionIds.slice(0, 5), // Primeros 5 para log
+                    selectedVehicleId,
+                    selectedDay,
+                    summaryDate: summary.date
+                });
+            }
+            return summary.sessionIds;
+        }
+
+        // Fallback: buscar en sessions por dateKey
+        const sessionsForDay = sessions.filter(s =>
+            s.vehicleId === selectedVehicleId && s.dateKey === selectedDay
+        );
+
+        if (sessionsForDay.length > 0) {
+            logger.debug('✅ timelineSessionIds: Encontrados en sessions (fallback)', {
+                count: sessionsForDay.length,
+                sessionIds: sessionsForDay.map(s => s.id).slice(0, 5)
+            });
+            return sessionsForDay.map(s => s.id);
+        }
+
+        // ⚠️ Log de depuración si no se encuentran sesiones
+        logger.warn('⚠️ timelineSessionIds: No se encontraron sesiones', {
+            selectedVehicleId,
+            selectedDay,
+            dailySummariesCount: dailySummaries.length,
+            dailySummariesDates: dailySummaries.map(s => s.date).slice(0, 10),
+            sessionsCount: sessions.length,
+            sessionsDateKeys: [...new Set(sessions.map(s => s.dateKey))].slice(0, 10),
+            matchingSummaries: dailySummaries.filter(s => s.vehicleId === selectedVehicleId).map(s => ({ date: s.date, sessionIdsCount: s.sessionIds?.length || 0 })),
+            matchingSessions: sessions.filter(s => s.vehicleId === selectedVehicleId).map(s => ({ dateKey: s.dateKey, id: s.id })).slice(0, 5)
+        });
+
+        return [];
+    }, [selectedVehicleId, selectedDay, dailySummaries, sessions]);
+
+    // ✅ DEBUG: Monitorear cambios en dailySummaries
+    useEffect(() => {
+        if (process.env.NODE_ENV === 'development') {
+            logger.info('📊 dailySummaries cambió', {
+                count: dailySummaries.length,
+                dates: dailySummaries.map(s => s.date),
+                selectedVehicleId,
+                selectedDay,
+                matchingSummary: dailySummaries.find(s => s.vehicleId === selectedVehicleId && s.date === selectedDay) ? {
+                    date: dailySummaries.find(s => s.vehicleId === selectedVehicleId && s.date === selectedDay)?.date,
+                    sessionIdsCount: dailySummaries.find(s => s.vehicleId === selectedVehicleId && s.date === selectedDay)?.sessionIds?.length || 0
+                } : null
+            });
+        }
+    }, [dailySummaries, selectedVehicleId, selectedDay]);
+
+    // ✅ CORRECCIÓN P2: Usar hook unificado para timeline
+    // ✅ DEBUG: Log cuando timelineSessionIds cambia
+    useEffect(() => {
+        if (process.env.NODE_ENV === 'development') {
+            logger.info('🔄 timelineSessionIds cambió', {
+                count: timelineSessionIds.length,
+                sessionIds: timelineSessionIds.slice(0, 5),
+                selectedVehicleId,
+                selectedDay,
+                dailySummariesCount: dailySummaries.length,
+                dailySummariesDates: dailySummaries.map(s => s.date),
+                hasMatchingSummary: !!dailySummaries.find(s => s.vehicleId === selectedVehicleId && s.date === selectedDay)
+            });
+        }
+    }, [timelineSessionIds, selectedVehicleId, selectedDay, dailySummaries]);
+
+    // ✅ CORRECCIÓN: No pasar enabled explícitamente, dejar que el hook lo calcule internamente
+    const {
+        timelineData = null,
+        isLoading: loadingTimeline
+    } = useSessionsTimeline({
+        sessionIds: timelineSessionIds
+        // enabled se calcula internamente en el hook basándose en sessionIds.length > 0
+    });
+
+    // ✅ MEJORADO: Pre-carga de narrativas en background después de 1 segundo del timeline
+    const [narrativesPreloadEnabled, setNarrativesPreloadEnabled] = useState(false);
+    
+    // Pre-cargar narrativas 1 segundo después de que el timeline esté listo
+    useEffect(() => {
+        if (timelineData && !loadingTimeline && timelineSessionIds.length > 0) {
+            const timer = setTimeout(() => {
+                if (process.env.NODE_ENV === 'development') {
+                    logger.info('📝 Pre-cargando narrativas en background...');
+                }
+                setNarrativesPreloadEnabled(true);
+            }, 1000);
+            return () => clearTimeout(timer);
+        }
+    }, [timelineData, loadingTimeline, timelineSessionIds.length]);
+
+    const {
+        narrativas,
+        isLoading: loadingNarrativas,
+        isError: errorNarrativas
+    } = useNarratives({
+        sessionIds: timelineSessionIds,
+        enabled: narrativesExpanded || narrativesPreloadEnabled // Cargar si está expandido O si está pre-cargando
+    });
+
+    // ✅ CORRECCIÓN P2: Usar hook unificado para daily report
+    const {
+        missions: dailyMissions = [],
+        isLoading: loadingDailyReport,
+        error: dailyReportQueryError
+    } = useDailyReport({
+        vehicleId: selectedVehicleId,
+        date: selectedDay,
+        enabled: !!user?.organizationId && !!selectedVehicleId && !!selectedDay && user?.role === 'ADMIN'
+    });
+
+    // Convertir error de React Query a string para compatibilidad
+    const dailyReportError = dailyReportQueryError ? (dailyReportQueryError instanceof Error ? dailyReportQueryError.message : String(dailyReportQueryError)) : null;
     const [generatingAllReports, setGeneratingAllReports] = useState(false);
     const [reportGenerationProgress, setReportGenerationProgress] = useState<{
         current: number;
@@ -134,237 +393,125 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         currentDate: string;
     } | null>(null);
 
-    // Estados para el ranking
-    const [ranking, setRanking] = useState<any[]>([]);
+    // ✅ CORRECCIÓN P2: Usar hook unificado para ranking
     const [rankingMetric, setRankingMetric] = useState<'events' | 'distance' | 'duration' | 'speed'>('events');
-    const [loadingRanking, setLoadingRanking] = useState(false);
+    const {
+        ranking = [],
+        isLoading: loadingRanking
+    } = useSessionsRanking({
+        metric: rankingMetric,
+        limit: 10,
+        enabled: !!user?.organizationId && !!selectedVehicleId
+    });
     // ✅ NUEVO: Selector de tipo de eventos a mostrar
     type EventDisplayMode = 'none' | 'stability' | 'speed';
     const [eventDisplayMode, setEventDisplayMode] = useState<EventDisplayMode>('none');
     const [mapEvents, setMapEvents] = useState<Record<string, any>[]>([]);
     const [mapEventsLoading, setMapEventsLoading] = useState(false);
     const [mapEventsError, setMapEventsError] = useState<string | null>(null);
-    
+
     // ✅ Mantener compatibilidad con código existente
     const showEventsOnMap = eventDisplayMode !== 'none';
 
-    // Sincronizar filtros globales con el estado local
-    useEffect(() => {
-        // Cuando cambia el vehículo en los filtros globales, actualizar selectedVehicleId
-        if (filters.vehicles && filters.vehicles.length > 0) {
-            const firstVehicleId = filters.vehicles[0];
-            if (firstVehicleId !== selectedVehicleId) {
-                setSelectedVehicleId(firstVehicleId);
-            }
-        }
-    }, [filters.vehicles, selectedVehicleId]);
+    // ✅ ELIMINADO: Sincronización manual de filtros - ahora se usan directamente de filters
+    // ✅ ELIMINADO: useAllSessions - ahora se usa useSessionsData con paginación
 
+    // Resetear página cuando cambian los filtros
     useEffect(() => {
-        // Cuando cambia la fecha inicio en los filtros globales, actualizar selectedDay
-        if (filters.dateRange?.start) {
-            const dateKey = filters.dateRange.start;
-            if (dateKey !== selectedDay) {
-                setSelectedDay(dateKey);
-                setSelectedSessionId('');
-            }
-        }
-    }, [filters.dateRange?.start, selectedDay]);
-
-    // Obtener TODAS las sesiones reales sin filtros (para auditoría y transparencia total)
-    // ✅ RESTAURADO: Cargar todas las sesiones del vehículo sin filtro de fecha
-    // Esto permite que el calendario muestre todos los días disponibles y el filtrado se hace en frontend
-    const { data: sessionsData, isLoading: sessionsLoading } = useAllSessions({
-        vehicleId: selectedVehicleId || undefined,
-        // No filtrar por fecha aquí - cargar todas las sesiones del vehículo
-        // El filtrado por día se hace en el frontend usando dateKey o sessionIds del dailySummary
-        from: undefined,
-        to: undefined
-    });
+        setPage(1);
+        setSelectedSessionId('');
+    }, [filters.vehicles, filters.dateRange?.start, filters.dateRange?.end]);
 
     // ✅ Log de depuración
     useEffect(() => {
-        if (sessionsData) {
+        if (sessions.length > 0) {
             logger.info('Sesiones cargadas', {
-                total: sessionsData.length,
+                total: sessions.length,
+                page,
+                hasMore,
                 selectedVehicleId,
                 selectedDay,
-                byDate: sessionsData.reduce((acc: Record<string, number>, s: any) => {
-                    const dateKey = s.startTime ? new Date(s.startTime).toISOString().split('T')[0] : '';
-                    if (dateKey) acc[dateKey] = (acc[dateKey] || 0) + 1;
+                byDate: sessions.reduce((acc: Record<string, number>, s: Session) => {
+                    if (s.dateKey) acc[s.dateKey] = (acc[s.dateKey] || 0) + 1;
                     return acc;
                 }, {})
             });
         }
-    }, [sessionsData, selectedVehicleId, selectedDay]);
+    }, [sessions, page, hasMore, selectedVehicleId, selectedDay]);
 
     // Calendario eliminado - ahora se usa GlobalFiltersBar
 
-    // ✅ Cargar ranking de sesiones desde el API
-    const loadRanking = useCallback(async () => {
-        try {
-            setLoadingRanking(true);
-            logger.info('Cargando ranking de sesiones', {
-                metric: rankingMetric,
-                vehicleId: selectedVehicleId,
-                organizationId: getOrganizationId(user?.organizationId)
-            });
+    // ✅ ELIMINADO: loadRanking callback - ahora se usa useSessionsRanking hook
 
-            const orgId = getOrganizationId(user?.organizationId || '');
-            const params = new URLSearchParams({
-                organizationId: orgId,
-                metric: rankingMetric,
-                limit: '10'
-            });
+    // ✅ ELIMINADO: Procesamiento manual de sesiones - ahora se hace en useMemo arriba
+    // ✅ ELIMINADO: sessionsDataHash - no necesario con React Query
 
-            // ✅ Incluir filtros de fechas y vehículos desde filtros globales
-            if (filters.dateRange?.start) {
-                params.append('startDate', filters.dateRange.start);
-            }
-            if (filters.dateRange?.end) {
-                params.append('endDate', filters.dateRange.end);
-            }
-            // ✅ Priorizar filtros globales sobre selectedVehicleId
-            if (filters.vehicles && filters.vehicles.length > 0) {
-                params.append('vehicleIds', filters.vehicles.join(','));
-            } else if (selectedVehicleId) {
-                params.append('vehicleIds', selectedVehicleId);
-            }
-
-            logger.info('Parámetros del ranking', { params: params.toString() });
-
-            const response = await apiService.get<{
-                ranking: any[];
-                total: number;
-                metric?: string;
-            }>(`${SESSION_ENDPOINTS.RANKING}?${params.toString()}`);
-
-            if (response.success && response.data) {
-                // ✅ CORRECCIÓN: Usar el mismo parsing que SpeedAnalysisTab y BlackSpotsTab
-                const root: any = response as any;
-                const dataRank: any = (root.data && root.data.data) ? root.data.data : response.data;
-                const rankingData = dataRank?.ranking || dataRank?.data?.ranking || response.data.ranking || [];
-                
-                // ✅ Adaptar formato del ranking del API al formato esperado por el renderizado
-                const adaptedRanking = rankingData.map((session: any) => ({
-                    ...session,
-                    // ✅ El ranking del API viene con sesiones individuales, no diarias
-                    isDaily: false,
-                    sessionDate: session.startTime ? new Date(session.startTime).toISOString().split('T')[0] : undefined,
-                    // ✅ Asegurar que tenga los campos necesarios
-                    sessionId: session.sessionId || session.id,
-                    vehicleName: session.vehicleName || 'Vehículo',
-                    vehicleId: session.vehicleId
-                }));
-                
-                logger.info('Ranking de sesiones cargado exitosamente', {
-                    success: response.success,
-                    hasData: !!response.data,
-                    rankingLength: adaptedRanking.length,
-                    firstSession: adaptedRanking[0],
-                    dataRankKeys: dataRank ? Object.keys(dataRank) : []
-                });
-                
-                setRanking(adaptedRanking);
-            } else {
-                logger.warn('No se pudo cargar ranking de sesiones', {
-                    success: response.success,
-                    hasData: !!response.data,
-                    error: response.error
-                });
-                setRanking([]);
-            }
-
-        } catch (err: any) {
-            logger.error('Error cargando ranking de sesiones', {
-                error: err?.message || String(err),
-                stack: err?.stack
-            });
-            setRanking([]);
-        } finally {
-            setLoadingRanking(false);
-        }
-    }, [rankingMetric, selectedVehicleId, user?.organizationId, filters]);
-    
+    // ✅ Cargar resúmenes diarios cuando cambian las sesiones o el vehículo
+    // Usar useRef para rastrear la última llamada y evitar llamadas duplicadas
+    const lastLoadRef = useRef<string>('');
+    const isLoadingRef = useRef<boolean>(false);
     useEffect(() => {
-        loadRanking();
-    }, [loadRanking]);
-
-    // ✅ Hash de sessionsData para evitar recargas innecesarias
-    const sessionsDataHash = useMemo(() => {
-        if (!sessionsData || !Array.isArray(sessionsData)) return '';
-        return sessionsData.map(s => s.id).sort().join(',');
-    }, [sessionsData]);
-
-    // Procesar datos de sesiones
-    useEffect(() => {
-        if (!sessionsData || !Array.isArray(sessionsData)) {
-            setSessions([]);
-            setDailySummaries([]);
-            return;
-        }
-
-        const processedSessions: Session[] = sessionsData.map((session: any) => {
-            const startTimeRaw = session.startTime || session.startedAt;
-            const endTimeRaw = session.endTime || session.endedAt;
-            const startDateIso = startTimeRaw ? new Date(startTimeRaw).toISOString() : '';
-            const endDateIso = endTimeRaw ? new Date(endTimeRaw).toISOString() : '';
-            const dateKey = startDateIso ? startDateIso.split('T')[0] : '';
-            const durationSeconds = typeof session.duration === 'number'
-                ? session.duration
-                : typeof session.durationSeconds === 'number'
-                    ? session.durationSeconds
-                    : typeof session.durationInSeconds === 'number'
-                        ? session.durationInSeconds
-                        : 0;
-            const duration = session.durationString || formatDuration(durationSeconds);
-            const distanceKm = parseFloat(session.distance) || parseFloat(session.summary?.km) || 0;
-            const eventsArray: any[] = Array.isArray(session.events) ? session.events : [];
-
-            return {
-                id: session.id,
-                vehicleId: session.vehicleId,
-                vehicleName: session.vehicleName || session.vehicle?.name || `Vehículo ${session.vehicleId}`,
-                startTime: startTimeRaw ? new Date(startTimeRaw).toLocaleString() : 'N/A',
-                endTime: endTimeRaw ? new Date(endTimeRaw).toLocaleString() : 'N/A',
-                startDateIso,
-                endDateIso,
-                dateKey,
-                duration,
-                durationSeconds,
-                distance: distanceKm,
-                status: getSessionStatus(session),
-                route: session.route || [],
-                events: eventsArray,
-                avgSpeed: parseFloat(session.avgSpeed) || parseFloat(session.summary?.avgSpeed) || 0,
-                maxSpeed: parseFloat(session.maxSpeed) || parseFloat(session.summary?.maxSpeed) || 0
-            };
-        });
-
-        setSessions(processedSessions);
-
-        // ✅ FASE 10: Usar endpoint de resúmenes diarios del backend
-        // Elimina todos los cálculos de agregación del frontend
         const loadDailySummaries = async () => {
-            try {
-                // ✅ CORRECCIÓN: Cargar resúmenes diarios para todas las sesiones del vehículo
-                // No limitar por fecha aquí para que el calendario muestre todos los días disponibles
-                // Si hay sesiones procesadas, usar su rango de fechas, sino cargar sin filtro de fecha
-                let from: string | undefined = undefined;
-                let to: string | undefined = undefined;
+            if (!selectedVehicleId) {
+                // ✅ CORRECCIÓN: No limpiar dailySummaries si ya hay datos válidos
+                // Solo limpiar si realmente no hay vehículo seleccionado
+                logger.debug('⚠️ loadDailySummaries: No hay selectedVehicleId, manteniendo dailySummaries existentes', {
+                    dailySummariesCount: dailySummaries.length,
+                    dailySummariesDates: dailySummaries.map(s => s.date)
+                });
+                lastLoadRef.current = '';
+                isLoadingRef.current = false;
+                return;
+            }
 
-                if (processedSessions.length > 0) {
-                    const firstSession = processedSessions[0];
-                    const lastSession = processedSessions[processedSessions.length - 1];
+            // ✅ CORRECCIÓN: Determinar fechas ANTES de crear loadKey
+            // Usar filtros de fecha de los filtros globales
+            let from: string | undefined = filters.dateRange?.start || undefined;
+            let to: string | undefined = filters.dateRange?.end || undefined;
 
-                    from = firstSession?.startDateIso ? firstSession.startDateIso.split('T')[0] : undefined;
-                    to = lastSession?.startDateIso ? lastSession.startDateIso.split('T')[0] : undefined;
-                }
+            // ✅ CORRECCIÓN CRÍTICA: En modo "día único" (hideEndDate), siempre usar la misma fecha para from y to
+            // Esto es necesario porque el GlobalFiltersBar tiene hideEndDate={true}, pero filters.dateRange?.end
+            // puede tener un valor por defecto (hoy) que NO queremos usar
+            if (from) {
+                to = from; // Forzar que to sea igual a from para buscar SOLO ese día
+            }
 
-                logger.info('Cargando resúmenes diarios', {
-                    vehicleId: selectedVehicleId,
+            // Si no hay fechas, no hacer la llamada
+            if (!from || !to) {
+                logger.debug('No hay fechas disponibles para cargar resúmenes diarios', {
                     from,
                     to,
-                    processedSessionsCount: processedSessions.length
+                    hasDateRange: !!filters.dateRange,
+                    dateRangeStart: filters.dateRange?.start,
+                    dateRangeEnd: filters.dateRange?.end,
+                    selectedVehicleId,
+                    selectedDay
+                });
+                isLoadingRef.current = false;
+                return;
+            }
+
+            // Crear clave única para esta llamada (usando las fechas ya determinadas)
+            const loadKey = `${selectedVehicleId}-${from}-${to}`;
+
+            // Evitar llamadas duplicadas o en progreso
+            if (lastLoadRef.current === loadKey || isLoadingRef.current) {
+                logger.debug('Evitando llamada duplicada a daily-summary', { loadKey, isLoading: isLoadingRef.current });
+                return;
+            }
+
+            lastLoadRef.current = loadKey;
+            isLoadingRef.current = true;
+
+            try {
+                // 🔍 DEBUG: Log de parámetros que se envían al backend
+                logger.info('🚨 DEBUG: Parámetros para getDailySummary', {
+                    from,
+                    to,
+                    selectedVehicleId,
+                    vehicleIdParam: selectedVehicleId || undefined,
+                    filtersVehicles: filters.vehicles,
+                    filterVersion: (filters as any).filterVersion
                 });
 
                 // Obtener resúmenes diarios del backend
@@ -375,9 +522,24 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     vehicleId: selectedVehicleId || undefined
                 });
 
-                logger.info('Resúmenes diarios cargados', {
+                // 🔍 DEBUG: Log de respuesta del backend
+                logger.info('🚨 DEBUG: Respuesta de getDailySummary', {
                     count: backendSummaries.length,
-                    dates: backendSummaries.map(s => s.date)
+                    summaries: backendSummaries.map(s => ({
+                        vehicleId: s.vehicleId,
+                        vehicleName: s.vehicleName,
+                        date: s.date,
+                        sessionIdsCount: s.sessionIds?.length || 0
+                    })),
+                    selectedVehicleId,
+                    selectedDay
+                });
+
+                logger.info('✅ Resúmenes diarios cargados', {
+                    count: backendSummaries.length,
+                    dates: backendSummaries.map(s => s.date),
+                    selectedDay,
+                    selectedVehicleId
                 });
 
                 // Convertir a formato DailySummary
@@ -387,12 +549,12 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     date: summary.date,
                     displayDate: new Date(`${summary.date}T00:00:00`).toLocaleDateString('es-ES'),
                     sessionIds: summary.sessionIds,
-                    totalDistanceKm: summary.totalDistanceKm, // ✅ Del backend
-                    totalDurationSeconds: summary.totalDurationSeconds, // ✅ Del backend
-                    totalEvents: summary.totalEvents, // ✅ Del backend
-                    severity: summary.severity, // ✅ Del backend
-                    avgSpeed: summary.avgSpeed, // ✅ Calculado correctamente en backend: distancia total / tiempo total
-                    maxSpeed: summary.maxSpeed // ✅ Del backend
+                    totalDistanceKm: summary.totalDistanceKm,
+                    totalDurationSeconds: summary.totalDurationSeconds,
+                    totalEvents: summary.totalEvents,
+                    severity: summary.severity,
+                    avgSpeed: summary.avgSpeed,
+                    maxSpeed: summary.maxSpeed
                 })).sort((a, b) => {
                     if (a.date === b.date) {
                         return a.vehicleName.localeCompare(b.vehicleName);
@@ -400,17 +562,36 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     return new Date(b.date).getTime() - new Date(a.date).getTime();
                 });
 
+                logger.info('✅ Estableciendo dailySummaries', {
+                    count: summaries.length,
+                    dates: summaries.map(s => s.date),
+                    selectedVehicleId,
+                    selectedDay,
+                    summariesForVehicle: summaries.filter(s => s.vehicleId === selectedVehicleId).map(s => ({
+                        date: s.date,
+                        sessionIdsCount: s.sessionIds?.length || 0
+                    }))
+                });
                 setDailySummaries(summaries);
+                // ✅ DEBUG: Verificar que se estableció correctamente
+                setTimeout(() => {
+                    logger.info('🔍 Verificación post-setDailySummaries', {
+                        dailySummariesCount: summaries.length,
+                        selectedVehicleId,
+                        selectedDay
+                    });
+                }, 100);
+                isLoadingRef.current = false;
             } catch (error) {
-                // ✅ FASE 10.6: Fallback eliminado completamente
-                // Si el backend falla, no calculamos nada en el frontend
                 logger.error('Error cargando resúmenes diarios del backend', { error });
-                setDailySummaries([]); // Mostrar lista vacía en lugar de calcular
+                setDailySummaries([]);
+                lastLoadRef.current = ''; // Reset en caso de error para permitir reintento
+                isLoadingRef.current = false;
             }
         };
 
         loadDailySummaries();
-    }, [sessionsDataHash, selectedVehicleId]); // ✅ Usar hash en lugar de sessionsData completo
+    }, [selectedVehicleId, filters.dateRange?.start, filters.dateRange?.end, selectedDay]);
 
     const sessionDayIdentifier = useMemo(() => {
         if (!selectedVehicleId || !selectedDay) {
@@ -441,7 +622,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
             // Obtener organizationId desde user
             const orgId = getOrganizationId(user?.organizationId || '');
-            
+
             // ✅ Usar los mismos parámetros por defecto que SpeedAnalysisTab
             // NOTA: SpeedAnalysisTab NO envía 'inPark' ni 'minSpeed', pero aquí los incluimos
             // para mostrar TODAS las violaciones del día (sin filtros adicionales)
@@ -492,7 +673,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             // apiService.get devuelve { success: true, data: { violations: [...] } }
             // Entonces response.data es { violations: [...] } (igual que en SpeedAnalysisTab)
             const violations = response.data.violations || [];
-            
+
             logger.info('Violaciones extraídas', {
                 count: violations.length,
                 sample: violations[0] ? {
@@ -503,34 +684,25 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     hasValidCoords: violations[0].lat && violations[0].lng
                 } : null
             });
-            
-            // ✅ NORMALIZACIÓN: Aplicar la misma lógica que SpeedAnalysisTab
+
+            // ✅ CORRECCIÓN P0: Usar función centralizada de normalización
             // FUENTE DE VERDAD: El backend agrupa violaciones por episodios (agruparPorEpisodios)
             // Cada episodio representa múltiples violaciones agrupadas espacial y temporalmente
             // 
-            // Pasos de normalización (igual que SpeedAnalysisTab.normalizeBackendViolations):
-            // 1. Filtrar solo violaciones graves/moderadas/leves (excluir 'correcto')
-            //    - 'correcto' significa que no hay exceso de velocidad
+            // Pasos de normalización:
+            // 1. Usar normalizeBackendViolations para filtrar tipos válidos (grave/moderada/leve)
             // 2. Filtrar coordenadas válidas (lat/lng dentro de rangos válidos)
-            // 
-            // NOTA: No convertimos 'moderada' a 'moderado' aquí porque usamos 'severity' 
-            //       que ya está normalizado a 'critical'/'high'/'medium'
-            const normalizedViolations = violations
-                .filter((violation: any) =>
-                    violation.violationType === 'grave' ||
-                    violation.violationType === 'moderada' ||
-                    violation.violationType === 'leve'
-                )
-                .filter((v: any) => 
-                    v.lat && v.lng && 
+            const normalizedViolations = normalizeBackendViolations(violations)
+                .filter((v: any) =>
+                    v.lat && v.lng &&
                     !isNaN(Number(v.lat)) && !isNaN(Number(v.lng)) &&
                     Number(v.lat) >= -90 && Number(v.lat) <= 90 &&
                     Number(v.lng) >= -180 && Number(v.lng) <= 180
                 );
-            
+
             logger.info('Violaciones normalizadas y filtradas', {
                 totalFromBackend: violations.length,
-                afterFilteringCorrecto: violations.filter((v: any) => 
+                afterFilteringCorrecto: violations.filter((v: any) =>
                     v.violationType === 'grave' || v.violationType === 'moderada' || v.violationType === 'leve'
                 ).length,
                 afterFilteringCoords: normalizedViolations.length,
@@ -542,14 +714,14 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     hasCoords: !!(normalizedViolations[0].lat && normalizedViolations[0].lng)
                 } : null
             });
-            
+
             const speedEvents = normalizedViolations.map((violation: any) => ({
                 id: violation.id,
                 lat: Number(violation.lat),
                 lng: Number(violation.lng),
                 type: 'SPEED_VIOLATION',
-                severity: violation.violationType === 'grave' ? 'critical' : 
-                         violation.violationType === 'moderada' ? 'high' : 'medium',
+                severity: violation.violationType === 'grave' ? 'critical' :
+                    violation.violationType === 'moderada' ? 'high' : 'medium',
                 timestamp: violation.timestamp,
                 speed: violation.speed,
                 speedLimit: violation.speedLimit,
@@ -633,10 +805,10 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             const aggregated = clusters.map((cluster: any) => {
                 const representative = cluster.events?.[0];
                 const dominantSeverity = (cluster.dominantSeverity || representative?.severity || 'medium').toString().toLowerCase();
-                
+
                 // ✅ CORRECCIÓN: Extraer todos los eventos del cluster (no solo el representativo)
                 const allClusterEvents = cluster.events || [];
-                
+
                 // ✅ CORRECCIÓN: Extraer vehículos únicos de todos los eventos del cluster
                 const vehicleIds = new Set<string>();
                 const vehicleNames = new Set<string>();
@@ -705,7 +877,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             setMapEventsLoading(false);
             return;
         }
-        
+
         if (eventDisplayMode === 'stability') {
             loadAggregatedEvents();
         } else if (eventDisplayMode === 'speed') {
@@ -729,29 +901,48 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return dailySummaries.map(s => `${s.vehicleId}-${s.date}-${s.sessionIds?.join(',') || ''}`).sort().join('|');
     }, [dailySummaries]);
 
+    // ✅ useRef para rastrear si ya se actualizó la fecha y evitar loops
+    const lastDateUpdateRef = useRef<string>('');
     useEffect(() => {
         if (!selectedVehicleId) {
-            setSelectedDay('');
+            const emptyKey = `empty-${selectedVehicleId}`;
+            if (lastDateUpdateRef.current !== emptyKey) {
+                lastDateUpdateRef.current = emptyKey;
+                updateFilters({ dateRange: { start: '', end: filters.dateRange?.end || '' } });
+            }
             setRouteData(null);
             return;
         }
 
         const summariesForVehicle = dailySummaries.filter(summary => summary.vehicleId === selectedVehicleId);
         if (summariesForVehicle.length === 0) {
-            setSelectedDay('');
+            const noSummariesKey = `no-summaries-${selectedVehicleId}`;
+            if (lastDateUpdateRef.current !== noSummariesKey) {
+                lastDateUpdateRef.current = noSummariesKey;
+                updateFilters({ dateRange: { start: '', end: filters.dateRange?.end || '' } });
+            }
             setRouteData(null);
             return;
         }
 
-        // Solo actualizar selectedDay si no está en la lista de summaries disponibles
+        // Solo actualizar fecha si no está en la lista de summaries disponibles
         // Esto evita loops infinitos
         if (!selectedDay || !summariesForVehicle.some(summary => summary.date === selectedDay)) {
             const firstAvailableDate = summariesForVehicle[0]?.date;
             if (firstAvailableDate && firstAvailableDate !== selectedDay) {
-                setSelectedDay(firstAvailableDate);
+                const updateKey = `${selectedVehicleId}-${firstAvailableDate}`;
+                // Solo actualizar si no se actualizó ya con este valor
+                if (lastDateUpdateRef.current !== updateKey) {
+                    lastDateUpdateRef.current = updateKey;
+                    updateFilters({ dateRange: { start: firstAvailableDate, end: filters.dateRange?.end || firstAvailableDate } });
+                }
             }
+        } else {
+            // Resetear el ref si la fecha es válida
+            lastDateUpdateRef.current = '';
         }
-    }, [selectedVehicleId, dailySummariesHash]); // ✅ Usar hash en lugar de dailySummaries y remover selectedDay de dependencias
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedVehicleId, dailySummaries.length, selectedDay, filters.dateRange?.end]); // ✅ Removido updateFilters para evitar loops (protegido con refs)
 
     // ✅ Usar useMemo para calcular el summary una sola vez y evitar recargas
     const currentSummary = useMemo(() => {
@@ -768,14 +959,14 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     }, [currentSummary?.sessionIds?.join(',')]);
 
     // ✅ Crear hash estable de sesiones relevantes usando IDs del summary si está disponible
-    const sessionsHash = useMemo(() => {
+    const dailySessionsHash = useMemo(() => {
         if (!selectedVehicleId || !selectedDay) return '';
-        
+
         // Si hay un summary con sessionIds, usar esos (más estable)
         if (summarySessionIdsHash) {
             return summarySessionIdsHash;
         }
-        
+
         // Fallback: usar sesiones filtradas
         const relevantSessions = sessions.filter(s => s.vehicleId === selectedVehicleId && s.dateKey === selectedDay);
         return relevantSessions.map(s => s.id).sort().join(',');
@@ -789,7 +980,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
         // ✅ Usar el summary calculado con useMemo
         const summary = currentSummary;
-        
+
         // ✅ Usar sesiones del ref para evitar dependencias directas
         const currentSessions = sessionsRef.current;
 
@@ -1114,7 +1305,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return () => {
             cancelled = true;
         };
-    }, [viewMode, selectedVehicleId, selectedDay, sessionsHash, currentSummary]); // ✅ OPTIMIZADO: Usar sessionsHash para detectar cambios reales
+    }, [viewMode, selectedVehicleId, selectedDay, dailySessionsHash, currentSummary]); // ✅ OPTIMIZADO: Usar dailySessionsHash para detectar cambios reales
+
+    // ✅ ELIMINADO: useEffect para loadTimeline - ahora se usa useSessionsTimeline hook
 
     const dailyRanking = useMemo(() => {
         if (dailySummaries.length === 0) {
@@ -1239,7 +1432,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     const selectedVehicleIdRef = useRef(selectedVehicleId);
     const selectedDayRef = useRef(selectedDay);
     const eventDisplayModeRef = useRef(eventDisplayMode);
-    
+
     // ✅ Actualizar refs cuando cambian los valores
     // Nota: sessionsRef.current ya se actualiza en otro useEffect (línea 102)
     useEffect(() => {
@@ -1249,7 +1442,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         selectedVehicleIdRef.current = selectedVehicleId;
         selectedDayRef.current = selectedDay;
         eventDisplayModeRef.current = eventDisplayMode;
-        
+
         // ✅ Log para verificar que los refs se actualizan correctamente
         logger.debug('🔄 Refs actualizados', {
             hasRouteData: !!routeData,
@@ -1273,18 +1466,18 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             const dayForExport = selectedDayRef.current || selectedDay;
             const sessionsForExport = sessionsRef.current || sessions;
             const eventModeForExport = eventDisplayModeRef.current || eventDisplayMode;
-            
+
             // ✅ CORRECCIÓN: Validación más robusta - verificar que routeData tenga puntos válidos
             // Permitir exportar si hay routeData válido Y (sesión explícita O vehículo+día seleccionados)
             const hasSession = dailySummaryForExport || sessionForExport;
             const hasVehicleAndDay = vehicleIdForExport && dayForExport;
             // ✅ Verificar que routeData exista Y que tenga al menos un punto en route
-            const hasRouteData = currentRouteData && 
-                                Array.isArray(currentRouteData.route) && 
-                                currentRouteData.route.length > 0;
+            const hasRouteData = currentRouteData &&
+                Array.isArray(currentRouteData.route) &&
+                currentRouteData.route.length > 0;
             // ✅ Permitir exportar si hay routeData Y (sesión explícita O vehículo+día)
             const hasData = hasRouteData && (hasSession || hasVehicleAndDay);
-            
+
             // ✅ Log detallado para debugging
             logger.info('🔍 [MODAL] Validando datos para exportación desde handleExport', {
                 hasCurrentDailySummary: !!dailySummaryForExport,
@@ -1304,7 +1497,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 routeDataFromStateLength: routeData?.route?.length || 0,
                 currentDailySummaryFromState: !!currentDailySummary
             });
-            
+
             if (!hasData) {
                 const errorDetails = {
                     hasCurrentDailySummary: !!dailySummaryForExport,
@@ -1323,9 +1516,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     currentDailySummaryFromState: !!currentDailySummary,
                     routeDataFromStateKeys: routeData ? Object.keys(routeData) : []
                 };
-                
-                logger.warn('❌ [MODAL] No hay datos para exportar en Sesiones y Recorridos', errorDetails);
-                
+
+                logger.warn('❌ [MODAL] No hay datos para exportar en Visor Operativo', errorDetails);
+
                 // ✅ Mensaje más específico según qué falta
                 let errorMessage = 'No hay datos disponibles para exportar.';
                 if (!hasRouteData) {
@@ -1333,11 +1526,11 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 } else if (!hasSession && !hasVehicleAndDay) {
                     errorMessage += ' Por favor, seleccione un vehículo y un día.';
                 }
-                
+
                 alert(errorMessage);
                 return;
             }
-            
+
             // ✅ Usar currentDailySummary si está disponible, sino usar selectedSession
             const sessionToExport = currentDailySummary || selectedSession;
 
@@ -1348,19 +1541,19 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     if (!routePoints || routePoints.length === 0) {
                         return 0;
                     }
-                    
+
                     let maxSpeed = 0;
                     for (const point of routePoints) {
                         if (point.speed && point.speed > 0 && point.speed < 200) { // Filtrar velocidades > 200 km/h
                             maxSpeed = Math.max(maxSpeed, point.speed);
                         }
                     }
-                    
+
                     return maxSpeed;
                 };
-                
+
                 const realMaxSpeed = calculateRealMaxSpeed(currentRouteData.route);
-                
+
                 // Formatear fechas correctamente (usar hora local, no UTC)
                 const formatDateForPDF = (dateStr: string): string => {
                     try {
@@ -1376,7 +1569,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         return dateStr;
                     }
                 };
-                
+
                 // ✅ CORRECCIÓN: Construir exportContext según el tipo de sesión disponible
                 // Si hay dailySummaryForExport, usarlo; si no, usar sessionForExport; si no hay ninguno pero hay routeData, construir desde routeData
                 // ✅ Obtener nombre real del vehículo para todos los casos
@@ -1384,7 +1577,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     const vehicle = vehicles.find(v => v.id === vehicleId);
                     return vehicle?.name || `Vehículo ${vehicleId.substring(0, 8)}...`;
                 };
-                
+
                 // ✅ Formatear fecha en formato legible (DD/MM/YYYY)
                 const formatDateReadable = (dateStr: string): string => {
                     try {
@@ -1398,7 +1591,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         return dateStr;
                     }
                 };
-                
+
                 const exportContext = dailySummaryForExport ? {
                     id: `${getVehicleName(dailySummaryForExport.vehicleId)}_${formatDateReadable(dailySummaryForExport.date)}`, // ✅ ID legible
                     vehicleId: dailySummaryForExport.vehicleId,
@@ -1444,10 +1637,10 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     // Calcular métricas desde routeData
                     const routePoints = currentRouteData.route;
                     const validSpeeds = routePoints.filter((p: any) => p.speed && p.speed > 0 && p.speed < 200).map((p: any) => p.speed);
-                    const avgSpeed = validSpeeds.length > 0 
-                        ? validSpeeds.reduce((sum: number, s: number) => sum + s, 0) / validSpeeds.length 
+                    const avgSpeed = validSpeeds.length > 0
+                        ? validSpeeds.reduce((sum: number, s: number) => sum + s, 0) / validSpeeds.length
                         : 0;
-                    
+
                     // ✅ Calcular duración desde timestamps si están disponibles
                     let duration = '00:00:00';
                     let durationSeconds = 0;
@@ -1459,7 +1652,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         durationSeconds = Math.max(0, Math.floor((endTime.getTime() - startTime.getTime()) / 1000));
                         duration = formatDuration(durationSeconds); // Devuelve "HH:MM:SS"
                     }
-                    
+
                     // Calcular distancia aproximada desde coordenadas GPS (fórmula simplificada)
                     let distance = 0;
                     if (routePoints.length > 1) {
@@ -1479,16 +1672,16 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                             }
                         }
                     }
-                    
+
                     // ✅ Obtener nombre real del vehículo (ya está definido arriba)
                     const vehicleName = getVehicleName(vehicleIdForExport);
                     const readableDate = formatDateReadable(dayForExport);
-                    
+
                     return {
                         id: `${vehicleName}_${readableDate}`, // ✅ ID legible en lugar de ID técnico
                         vehicleId: vehicleIdForExport,
                         vehicleName: `${vehicleName} - ${readableDate}`,
-                        startTime: routePoints.length > 0 && routePoints[0].timestamp 
+                        startTime: routePoints.length > 0 && routePoints[0].timestamp
                             ? formatDateForPDF(new Date(routePoints[0].timestamp).toISOString())
                             : formatDateForPDF(`${dayForExport}T00:00:00`),
                         endTime: routePoints.length > 0 && routePoints[routePoints.length - 1].timestamp
@@ -1503,7 +1696,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         maxSpeed: realMaxSpeed
                     };
                 })() : null));
-                
+
                 // ✅ CORRECCIÓN: Validar que exportContext se construyó correctamente
                 if (!exportContext) {
                     logger.error('No se pudo construir exportContext', {
@@ -1516,9 +1709,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
                 // ✅ Determinar viewMode según el tipo de sesión
                 const exportViewMode: 'session' | 'day' = dailySummaryForExport ? 'day' : 'session';
-                
+
                 // ✅ Filtrar sesiones según el tipo
-                const sessionsToInclude = dailySummaryForExport 
+                const sessionsToInclude = dailySummaryForExport
                     ? sessionsForExport.filter(s => s.vehicleId === dailySummaryForExport.vehicleId && s.dateKey === dailySummaryForExport.date)
                     : [sessionForExport].filter(Boolean);
 
@@ -1531,7 +1724,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
                 // ✅ CORRECCIÓN: Pasar eventDisplayMode para que capture el mapa correcto según el contexto
                 await exportFunction(exportContext, currentRouteData, exportViewMode, sessionsToInclude, eventModeForExport);
-                
+
                 logger.info('Reporte exportado exitosamente desde modal');
             } catch (error: any) {
                 const errorMsg = error?.message || String(error);
@@ -1555,113 +1748,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []); // ✅ CORRECCIÓN: Dependencias vacías porque handleExport usa refs que siempre tienen los valores actuales
 
-    useEffect(() => {
-        // ✅ Solo cargar informe diario para ADMIN
-        if (user?.role !== 'ADMIN') {
-            setDailyMissions([]);
-            setDailyReportError(null);
-            setLoadingDailyReport(false);
-            return;
-        }
-
-        if (viewMode !== 'day') {
-            setDailyMissions([]);
-            setDailyReportError(null);
-            setLoadingDailyReport(false);
-            return;
-        }
-
-        if (!selectedVehicleId || !selectedDay) {
-            setDailyMissions([]);
-            setDailyReportError(null);
-            return;
-        }
-
-        let isActive = true;
-
-        const fetchDailyReport = async () => {
-            try {
-                setLoadingDailyReport(true);
-                setDailyReportError(null);
-                
-                logger.info('Solicitando reporte diario', {
-                    vehicleId: selectedVehicleId,
-                    date: selectedDay
-                });
-
-                const params = new URLSearchParams({
-                    vehicleId: selectedVehicleId,
-                    date: selectedDay
-                });
-                
-                // Timeout aumentado para informe diario (puede tardar más por geocodificación)
-                const response = await apiService.get<any>(`/api/sessions/daily-report?${params.toString()}`, {
-                    timeout: 120000 // 2 minutos
-                });
-                
-                if (!isActive) {
-                    return;
-                }
-
-                if (response.success && response.data?.missions) {
-                    setDailyMissions(response.data.missions);
-                    logger.info('Reporte diario cargado exitosamente', {
-                        missions: response.data.missions.length,
-                        vehicleId: selectedVehicleId,
-                        day: selectedDay,
-                        missionsWithTimeline: response.data.missions.filter((m: any) => m.timeline && m.timeline.length > 0).length
-                    });
-                } else {
-                    setDailyMissions([]);
-                    const errorMsg = response.error || 'No se pudo generar el informe diario.';
-                    setDailyReportError(errorMsg);
-                    logger.warn('Reporte diario vacío o inválido', {
-                        response,
-                        vehicleId: selectedVehicleId,
-                        day: selectedDay,
-                        hasData: !!response.data,
-                        hasMissions: !!response.data?.missions,
-                        missionsCount: response.data?.missions?.length || 0
-                    });
-                }
-            } catch (error: any) {
-                if (!isActive) {
-                    return;
-                }
-                setDailyMissions([]);
-                
-                // Mejorar mensaje de error
-                let errorMessage = 'Error obteniendo el informe diario.';
-                if (error?.message) {
-                    if (error.message.includes('timeout') || error.message.includes('Timeout')) {
-                        errorMessage = 'El informe diario está tardando demasiado. Intenta de nuevo o verifica que haya datos para esta fecha.';
-                    } else if (error.message.includes('Network') || error.message.includes('fetch')) {
-                        errorMessage = 'Error de conexión. Verifica tu conexión a internet.';
-                    } else {
-                        errorMessage = `Error: ${error.message}`;
-                    }
-                }
-                
-                setDailyReportError(errorMessage);
-                logger.error('Error obteniendo reporte diario', { 
-                    error: error?.message || String(error),
-                    stack: error?.stack,
-                    vehicleId: selectedVehicleId,
-                    day: selectedDay
-                });
-            } finally {
-                if (isActive) {
-                    setLoadingDailyReport(false);
-                }
-            }
-        };
-
-        fetchDailyReport();
-
-        return () => {
-            isActive = false;
-        };
-    }, [viewMode, selectedVehicleId, selectedDay, user?.role]);
+    // ✅ ELIMINADO: useEffect para fetchDailyReport - ahora se usa useDailyReport hook
 
     // ✅ FASE 4 - PUNTO 8: Usar formateador global de timestamp (eliminada función local duplicada)
     // Helper para formatear solo hora:minuto (sin fecha)
@@ -1789,7 +1876,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         // Obtener rango de fechas desde filtros
         const fromDate = filters.dateRange?.start ? new Date(filters.dateRange.start) : null;
         const toDate = filters.dateRange?.end ? new Date(filters.dateRange.end) : null;
-        
+
         logger.info('Rango de fechas para reportes mensuales', {
             fromDate: fromDate?.toISOString(),
             toDate: toDate?.toISOString()
@@ -2026,7 +2113,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         const reportResponse = await apiService.get<any>(`/api/sessions/daily-report?${reportParams.toString()}`, {
                             timeout: 120000 // 2 minutos para geocodificación
                         });
-                        
+
                         if (reportResponse.success && reportResponse.data?.missions) {
                             dailyMissionsForExport = reportResponse.data.missions;
                             logger.info(`Informe diario obtenido para ${dayInfo.date}`, {
@@ -2048,7 +2135,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         ...dayExportContext,
                         dailyMissions: dailyMissionsForExport
                     };
-                    
+
                     await exportFunction(exportContextWithMissions, dayRouteData, 'day', sessionsForDay, eventDisplayMode);
                     logger.info(`PDF generado exitosamente para ${dayInfo.date}`);
                 } catch (error) {
@@ -2065,7 +2152,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 vehicleId: selectedVehicleId
             });
         } catch (error: any) {
-            logger.error('Error generando reportes del mes', { 
+            logger.error('Error generando reportes del mes', {
                 error: error?.message || String(error),
                 stack: error?.stack,
                 vehicleId: selectedVehicleId,
@@ -2076,6 +2163,20 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             setReportGenerationProgress(null);
         }
     }, [generatingAllReports, selectedVehicleId, filters.dateRange?.start, filters.dateRange?.end, dailySummaries, sessions, exportFunction, formatDuration]);
+
+    // ✅ MEJORA: Memoizar cálculo de velocidad máxima para evitar recalcular en cada render
+    const realMaxSpeed = useMemo(() => {
+        if (!routeData?.route || routeData.route.length === 0) {
+            return 0;
+        }
+        let maxSpeed = 0;
+        for (const point of routeData.route) {
+            if (point.speed && point.speed > 0 && point.speed < 200) { // Filtrar velocidades > 200 km/h
+                maxSpeed = Math.max(maxSpeed, point.speed);
+            }
+        }
+        return maxSpeed;
+    }, [routeData?.route]);
 
     if (sessionsLoading) {
         return (
@@ -2089,9 +2190,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     }
 
     return (
-        <div className="space-y-6" id="sesiones-tab-content" style={{ padding: '24px 0', backgroundColor: '#ffffff' }}>
+        <div className="space-y-3" id="sesiones-tab-content" style={{ padding: '0', backgroundColor: '#ffffff' }}>
             {/* Barra de filtros unificada */}
-            <div style={{ margin: '0 24px 24px 24px' }}>
+            <div style={{ margin: '0 12px 12px 12px' }}>
                 <GlobalFiltersBar
                     hideEndDate={true}
                     hidePresets={true}
@@ -2106,668 +2207,568 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     dailySummaries={dailySummaries}
                     sessions={sessions}
                 />
+
+                {/* ✅ MEJORA: Controles de paginación más visibles */}
+                {sessions.length > 0 && pagination && (
+                    <Paper elevation={1} sx={{ 
+                        display: 'flex', 
+                        justifyContent: 'space-between', 
+                        alignItems: 'center', 
+                        p: 2, 
+                        mt: 2,
+                        borderRadius: 2
+                    }}>
+                        <Box>
+                            <Typography variant="body1" fontWeight={600}>
+                                Página {page} de {pagination.totalPages || 1}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                                Mostrando {((page - 1) * limit) + 1} - {Math.min(page * limit, pagination.total || sessions.length)} de {pagination.total || sessions.length} sesiones
+                            </Typography>
+                        </Box>
+                        <Pagination
+                            count={pagination.totalPages || Math.ceil((pagination.total || sessions.length) / limit)}
+                            page={page}
+                            onChange={(event, value) => {
+                                setPage(value);
+                                // Scroll al inicio del contenido
+                                const content = document.getElementById('sesiones-tab-content');
+                                if (content) {
+                                    content.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                }
+                            }}
+                            color="primary"
+                            size="large"
+                            siblingCount={2}
+                            boundaryCount={1}
+                            showFirstButton
+                            showLastButton
+                        />
+                    </Paper>
+                )}
             </div>
 
             {/* Botones Exportar PDF - Movidos a GlobalFiltersBar */}
 
-            {/* Grid: Mapa + Ranking */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" style={{ margin: '0 24px' }}>
-                {/* Mapa con ruta y eventos */}
-                <div className="lg:col-span-2">
-                    <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ backgroundColor: '#ffffff' }}>
-                        <div className="flex flex-col gap-3 mb-3 md:flex-row md:items-center md:justify-between">
-                            <div className="flex items-center gap-2" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px' }}>
-                                <MapIcon className="h-5 w-5 text-white" />
-                                <h3 className="text-base font-semibold text-white">
-                                    Resumen diario · {currentDailySummary?.vehicleName || ''}
-                                </h3>
-                            </div>
-                            <Tooltip
-                                title="Elige qué tipo de eventos mostrar en el mapa: solo el recorrido, con eventos de estabilidad, o con eventos de velocidad."
-                                placement="top"
-                            >
-                                <FormControl size="small" sx={{ minWidth: 250 }}>
-                                    <InputLabel>Eventos en el mapa</InputLabel>
-                                    <Select
-                                        value={eventDisplayMode}
-                                        label="Eventos en el mapa"
-                                        onChange={(e) => setEventDisplayMode(e.target.value as EventDisplayMode)}
-                                    >
-                                        <MenuItem value="none">Solo recorrido</MenuItem>
-                                        <MenuItem value="stability">Recorrido + Eventos Estabilidad</MenuItem>
-                                        <MenuItem value="speed">Recorrido + Eventos Velocidad</MenuItem>
-                                    </Select>
-                                </FormControl>
-                            </Tooltip>
-                        </div>
-
-                        {selectedVehicleId && selectedDay ? (
-                            <div className="relative">
-                                {/* Mapa de ruta diaria */}
-                                <div 
-                                    className="h-[600px] rounded-xl border border-slate-300 overflow-hidden"
-                                    style={{ position: 'relative' }}
-                                >
-                                    {loadingRoute ? (
-                                        <div className="h-full flex items-center justify-center">
-                                            <div className="flex items-center gap-2">
-                                                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500"></div>
-                                                <span className="text-slate-600">Cargando ruta diaria... {currentDailySummary?.displayDate || selectedDay}</span>
-                                            </div>
-                                        </div>
-                                    ) : routeData ? (
-                                        <RouteMapComponent
-                                            key={`route-map-${selectedVehicleId}-${selectedDay}`}
-                                            center={routeData.route.length > 0 && routeData.route[0] ?
-                                                [routeData.route[0].lat, routeData.route[0].lng] :
-                                                [40.4168, -3.7038]
-                                            }
-                                            zoom={13}
-                                            height="100%"
-                                            route={routeData.route}
-                                            events={showEventsOnMap ? (
-                                                eventDisplayMode === 'stability' 
-                                                    ? (routeData.events || [])
-                                                        .filter((event: any) => 
-                                                            event.lat && event.lng && 
-                                                            !isNaN(Number(event.lat)) && !isNaN(Number(event.lng)) &&
-                                                            Number(event.lat) >= -90 && Number(event.lat) <= 90 &&
-                                                            Number(event.lng) >= -180 && Number(event.lng) <= 180
-                                                        )
-                                                        .map((event: any) => ({
-                                                            ...event,
-                                                            eventType: 'stability' // ✅ Marcar como evento de estabilidad
-                                                        }))
-                                                    : mapEvents
-                                            ) : []}
-                                            vehicleName={`${currentDailySummary?.vehicleName || selectedSession?.vehicleName || 'Vehículo'} (${currentDailySummary?.displayDate || selectedDay})`}
-                                        />
-                                    ) : (
-                                        <div className="h-full flex items-center justify-center" style={{ backgroundColor: '#ffffff' }}>
-                                            <div className="flex flex-col items-center gap-2 text-slate-600 p-3">
-                                                <Box sx={{ fontSize: 64 }}>
-                                                    <Route />
-                                                </Box>
-                                                <h6 className="text-lg font-semibold">No hay datos GPS para este día</h6>
-                                                <p className="text-sm text-center">
-                                                    No se encontraron puntos GPS válidos para el día seleccionado.<br />
-                                                    {selectedVehicleId && (
-                                                        <>Vehículo: {sessions.find(s => s.vehicleId === selectedVehicleId)?.vehicleName || selectedVehicleId}<br /></>
-                                                    )}
-                                                    {selectedDay && (
-                                                        <>Fecha: {new Date(`${selectedDay}T00:00:00`).toLocaleDateString('es-ES')}<br /></>
-                                                    )}
-                                                    {sessions.filter(s => s.vehicleId === selectedVehicleId && s.dateKey === selectedDay).length > 0 && (
-                                                        <>Sesiones encontradas: {sessions.filter(s => s.vehicleId === selectedVehicleId && s.dateKey === selectedDay).length}<br /></>
-                                                    )}
-                                                </p>
-                                                {sessions.filter(s => s.vehicleId === selectedVehicleId && s.dateKey === selectedDay).length === 0 && (
-                                                    <p className="text-xs text-orange-600 mt-1">
-                                                        💡 Sugerencia: Verifica que el vehículo tenga sesiones registradas para esta fecha
-                                                    </p>
-                                                )}
-                                            </div>
-                                        </div>
-                                    )}
-                                    {showEventsOnMap && (
-                                        <div className="absolute top-4 right-4 flex flex-col gap-2 items-end">
-                                            {mapEventsLoading && (
-                                                <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 shadow border border-slate-200">
-                                                    <CircularProgress size={16} color="primary" />
-                                                    <span className="text-xs text-slate-600">Cargando eventos agrupados...</span>
-                                                </div>
-                                            )}
-                                            {!mapEventsLoading && mapEventsError && (
-                                                <div className="px-3 py-1.5 rounded-full bg-red-50 text-red-600 text-xs shadow border border-red-200">
-                                                    {mapEventsError}
-                                                </div>
-                                            )}
-                                            {!mapEventsLoading && !mapEventsError && (
-                                                <div className="px-3 py-1.5 rounded-full bg-white/95 text-slate-600 text-xs shadow border border-slate-200">
-                                                    Eventos agrupados: {mapEvents.length}
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="h-[600px] flex items-center justify-center flex-col gap-2 text-slate-600" style={{ backgroundColor: '#ffffff' }}>
-                                <Box sx={{ fontSize: 64 }}>
-                                    <Route />
-                                </Box>
-                                <h6 className="text-lg font-semibold">Selecciona un vehículo y un día</h6>
-                                <p className="text-sm text-center">
-                                    {selectedVehicleId
-                                        ? 'No hay datos diarios disponibles para los filtros seleccionados'
-                                        : 'Elige un vehículo para generar el resumen diario'}
-                                </p>
-                            </div>
-                        )}
-                    </div>
-                </div>
-
-                {/* Panel de Ranking */}
-                <div className="lg:col-span-1">
-                    <div className="rounded-lg shadow-md border border-slate-200 p-6" style={{ backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', height: '100%' }}>
-                        <h3 className="text-base font-semibold text-white mb-4 border-b border-slate-200 pb-4" style={{ backgroundColor: '#1e3a8a', padding: '16px 24px', borderRadius: '8px 8px 0 0', marginBottom: '16px', flexShrink: 0 }}>
-                            🏆 Ranking de Días completos
-                        </h3>
-
-                        {/* Selector de métrica */}
-                        <div className="mb-4" style={{ backgroundColor: '#ffffff', flexShrink: 0 }}>
-                            <p className="text-xs text-slate-600 mb-2">Ordenar por:</p>
-                            <div className="flex gap-2 flex-wrap">
-                                {[
-                                    { value: 'events', label: 'Eventos' },
-                                    { value: 'distance', label: 'Distancia' },
-                                    { value: 'duration', label: 'Duración' },
-                                    { value: 'speed', label: 'Velocidad' }
-                                ].map((metric) => (
-                                    <button
-                                        key={metric.value}
-                                        onClick={() => setRankingMetric(metric.value as any)}
-                                        className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${rankingMetric === metric.value
-                                            ? 'bg-blue-500 text-white'
-                                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                            }`}
-                                    >
-                                        {metric.label}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Lista de ranking */}
-                        {isRankingLoading ? (
-                            <div className="flex justify-center p-3" style={{ backgroundColor: '#ffffff', flex: '1 1 auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500"></div>
-                            </div>
-                        ) : (
-                            <div className="space-y-3 h-[500px] overflow-y-auto pr-2" style={{ backgroundColor: '#ffffff', flex: '1 1 auto' }}>
-                                {displayedRanking.length === 0 ? (
-                                    <div className="text-center py-8 text-slate-500" style={{ backgroundColor: '#ffffff' }}>
-                                        <p>No hay sesiones en el ranking</p>
-                                        <p className="text-sm mt-2">Ajusta los filtros para ver más resultados</p>
-                                    </div>
-                                ) : (
-                                    displayedRanking.map((session: any) => {
-                                        const isDaily = Boolean(session.isDaily);
-                                        // ✅ Para sesiones del API (no diarias), verificar si coincide con la sesión seleccionada
-                                        const isSelected = isDaily 
-                                            ? (session.sessionDate === selectedDay && session.vehicleId === selectedVehicleId)
-                                            : (session.sessionId === selectedSessionId && session.vehicleId === selectedVehicleId);
-
-                                        const distanceValue = typeof session.distance === 'number'
-                                            ? session.distance.toFixed(2)
-                                            : session.distance ?? '--';
-
-                                        const avgSpeedValue = typeof session.avgSpeed === 'number'
-                                            ? session.avgSpeed.toFixed(1)
-                                            : session.avgSpeed ?? '--';
-
-                                        return (
-                                        <Box
-                                            key={session.sessionId}
-                                            onClick={() => {
-                                                logger.info('Clic en sesión del ranking', {
-                                                    sessionId: session.sessionId,
-                                                    vehicleId: session.vehicleId,
-                                                    sessionDate: session.sessionDate,
-                                                    isDaily
-                                                });
-                                                
-                                                // Actualizar estados locales
-                                                setSelectedVehicleId(session.vehicleId);
-                                                if (isDaily) {
-                                                    // ✅ Sesión diaria (del dailyRanking)
-                                                    setSelectedDay(session.sessionDate);
-                                                    setSelectedSessionId('');
-                                                    
-                                                    // ✅ CORRECCIÓN: Actualizar filtros globales para que se reflejen en GlobalFiltersBar
-                                                    updateFilters({
-                                                        vehicles: [session.vehicleId],
-                                                        dateRange: {
-                                                            start: session.sessionDate,
-                                                            end: session.sessionDate
-                                                        }
-                                                    });
-                                                    
-                                                    logger.info('Filtros globales actualizados (sesión diaria)', {
-                                                        vehicleId: session.vehicleId,
-                                                        date: session.sessionDate
-                                                    });
-                                                } else {
-                                                    // ✅ Sesión individual del ranking del API
-                                                    const sessionDate = session.startTime ? new Date(session.startTime).toISOString().split('T')[0] : undefined;
-                                                    setSelectedSessionId(session.sessionId);
-                                                    if (sessionDate) {
-                                                        setSelectedDay(sessionDate);
-                                                    }
-                                                    
-                                                    // Actualizar filtros globales
-                                                    updateFilters({
-                                                        vehicles: [session.vehicleId],
-                                                        ...(sessionDate && {
-                                                            dateRange: {
-                                                                start: sessionDate,
-                                                                end: sessionDate
-                                                            }
-                                                        })
-                                                    });
-                                                    
-                                                    logger.info('Filtros globales actualizados (sesión individual)', {
-                                                        vehicleId: session.vehicleId,
-                                                        sessionId: session.sessionId,
-                                                        date: sessionDate
-                                                    });
-                                                }
-                                            }}
-                                            sx={{
-                                                border: `1px solid ${theme.palette.divider}`,
-                                                borderRadius: 2,
-                                                p: 2,
-                                                cursor: 'pointer',
-                                                transition: 'all 0.2s',
-                                                backgroundColor: isSelected
-                                                    ? `${theme.palette.primary.main}14`
-                                                    : '#ffffff',
-                                                '&:hover': {
-                                                    backgroundColor: '#bfdbfe',
-                                                    boxShadow: theme.shadows[2]
-                                                }
-                                            }}
-                                        >
-                                            <Box sx={{ display: 'flex', alignItems: 'start', gap: 3 }}>
-                                                {/* Ranking número */}
-                                                <Typography
-                                                    sx={{
-                                                        fontSize: '1.5rem',
-                                                        fontWeight: 'bold',
-                                                        color: session.rank === 1
-                                                            ? theme.palette.warning.main :
-                                                            session.rank === 2
-                                                                ? theme.palette.text.disabled :
-                                                                session.rank === 3
-                                                                    ? theme.palette.warning.dark :
-                                                                    theme.palette.text.secondary
-                                                    }}
-                                                >
-                                                    {session.rank}
-                                                </Typography>
-
-                                                {/* Info de la sesión */}
-                                                <Box sx={{ flex: 1 }}>
-                                                    <Typography variant="subtitle2" sx={{ fontWeight: 'bold', fontSize: '0.875rem', mb: 0.5, color: 'text.primary' }}>
-                                                        {session.vehicleName}
-                                                    </Typography>
-
-                                                    <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 1, fontSize: '0.75rem' }}>
-                                                        {session.startTime ? new Date(session.startTime).toLocaleDateString('es-ES') : '--'}
-                                                    </Typography>
-
-                                                    {/* Métricas */}
-                                                    <Box sx={{ fontSize: '0.875rem', color: 'text.secondary', mb: 1 }}>
-                                                        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                                                            <span>{isDaily ? 'Total eventos:' : 'Total eventos:'}</span>
-                                                            <span style={{ fontWeight: 'bold', color: theme.palette.text.primary }}>{session.totalEvents ?? 0}</span>
-                                                        </Box>
-
-                                                        {rankingMetric === 'distance' && (
-                                                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                                                                <span>Distancia:</span>
-                                                                <span style={{ fontWeight: 'bold', color: '#1E293B' }}>{distanceValue} km</span>
-                                                            </Box>
-                                                        )}
-
-                                                        {rankingMetric === 'duration' && session.duration && (
-                                                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                                                                <span>Duración:</span>
-                                                                <span style={{ fontWeight: 'bold', color: '#1E293B' }}>{session.duration}</span>
-                                                            </Box>
-                                                        )}
-
-                                                        {rankingMetric === 'speed' && (
-                                                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                                                                <span>Exceso promedio:</span>
-                                                                <span style={{ fontWeight: 'bold', color: '#f97316' }}>{avgSpeedValue} km/h</span>
-                                                            </Box>
-                                                        )}
-                                                    </Box>
-
-                                                    {/* Eventos por severidad */}
-                                                    <Box sx={{ display: 'flex', gap: 0.5, mt: 1 }}>
-                                                        {session.grave > 0 && (
-                                                            <span className="px-2 py-0.5 bg-red-100 text-red-700 rounded-lg text-xs font-medium">
-                                                                🔴 {session.grave}
-                                                            </span>
-                                                        )}
-                                                        {session.moderada > 0 && (
-                                                            <span className="px-2 py-0.5 bg-orange-100 text-orange-700 rounded-lg text-xs font-medium">
-                                                                🟠 {session.moderada}
-                                                            </span>
-                                                        )}
-                                                        {session.leve > 0 && (
-                                                            <span className="px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded-lg text-xs font-medium">
-                                                                🟡 {session.leve}
-                                                            </span>
-                                                        )}
-                                                    </Box>
-
-                                                    {isDaily && (
-                                                        <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', mt: 0.5 }}>
-                                                            {session.sessionsCount} sesiones en el día
-                                                        </Typography>
-                                                    )}
-                                                </Box>
-                                            </Box>
-                                        </Box>
-                                    );
-                                    })
-                                )}
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </div>
-
-            {/* Reporte diario debajo del mapa y ranking - Solo visible para ADMIN (no MANAGER) */}
-            {user?.role === 'ADMIN' && (
-            <div className="rounded-xl shadow-sm border border-slate-200 p-4" style={{ margin: '0 24px', backgroundColor: '#ffffff' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                    <h3 className="text-base font-semibold text-white" style={{ backgroundColor: '#1e3a8a', padding: '12px', borderRadius: '8px', margin: 0 }}>
-                        Informe diario
+            {/* ✅ NUEVO: Reproducción Temporal Operativa (reemplaza mapa y ranking) */}
+            <div style={{ margin: '0', padding: '0' }}>
+                <div className="flex items-center gap-1" style={{ backgroundColor: '#1e3a8a', padding: '1px 4px', borderRadius: '2px', marginBottom: '0' }}>
+                    <MapIcon className="h-3 w-3 text-white" />
+                    <h3 className="text-sm font-semibold text-white" style={{ margin: 0, fontSize: '0.7rem' }}>
+                        {currentDailySummary?.vehicleName || ''} · {currentDailySummary?.displayDate || selectedDay || 'Selecciona un día'}
                     </h3>
-                    {(() => {
-                        const hasData = currentDailySummary && routeData;
-                        const hasExportFunc = typeof exportFunction === 'function';
-                        
-                        // ✅ Logs detallados para debugging
-                        logger.debug('🔍 Verificando condiciones para botón PDF:', {
-                            hasCurrentDailySummary: !!currentDailySummary,
-                            hasRouteData: !!routeData,
-                            hasData: hasData,
-                            hasExportFunction: hasExportFunc,
-                            exportFunctionType: typeof exportFunction,
-                            currentDailySummary: currentDailySummary ? {
-                                vehicleId: currentDailySummary.vehicleId,
-                                date: currentDailySummary.date,
-                                vehicleName: currentDailySummary.vehicleName
-                            } : null,
-                            routeDataPoints: routeData?.route?.length || 0,
-                            routeDataEvents: routeData?.events?.length || 0
-                        });
-                        
-                        if (!hasData) {
-                            logger.debug('🔴 Botón PDF NO visible - faltan datos:', {
-                                hasCurrentDailySummary: !!currentDailySummary,
-                                hasRouteData: !!routeData
-                            });
-                            return false;
-                        }
-                        
-                        if (!hasExportFunc) {
-                            logger.error('🔴 Botón PDF NO visible - exportFunction no disponible:', {
-                                exportFunctionType: typeof exportFunction,
-                                exportFunctionValue: exportFunction
-                            });
-                            return false;
-                        }
-                        
-                        logger.debug('✅ Botón PDF visible - todas las condiciones cumplidas');
-                        return true;
-                    })() && (
-                        <Button
-                            variant="contained"
-                            size="small"
-                            onClick={async (e) => {
-                                // ✅ Log inmediato MUY VISIBLE para verificar que el onClick se ejecuta
-                                logger.info('========================================');
-                                logger.info('🔵🔵🔵 BOTÓN EXPORTAR PDF CLICKEADO - INICIO');
-                                logger.info('========================================');
-                                logger.info('🔵🔵🔵 BOTÓN EXPORTAR PDF CLICKEADO - INICIO', {
-                                    timestamp: new Date().toISOString(),
-                                    currentDailySummary: !!currentDailySummary,
-                                    routeData: !!routeData,
-                                    selectedVehicleId,
-                                    selectedDay,
-                                    hasExportFunction: typeof exportFunction === 'function',
-                                    routeDataRouteLength: routeData?.route?.length || 0,
-                                    routeDataIsArray: Array.isArray(routeData?.route)
-                                });
-                                
-                                logger.info('🔵🔵🔵 [BOTÓN] CLICKEADO - INICIO', {
-                                    timestamp: new Date().toISOString(),
-                                    currentDailySummary: !!currentDailySummary,
-                                    routeData: !!routeData,
-                                    selectedVehicleId,
-                                    selectedDay,
-                                    hasExportFunction: typeof exportFunction === 'function',
-                                    routeDataRouteLength: routeData?.route?.length || 0,
-                                    routeDataIsArray: Array.isArray(routeData?.route),
-                                    routeDataKeys: routeData ? Object.keys(routeData) : []
-                                });
-                                
-                                e.preventDefault();
-                                e.stopPropagation();
-                                
-                                try {
-                                    // ✅ Validar que exportFunction existe
-                                    if (typeof exportFunction !== 'function') {
-                                        const errorMsg = 'exportFunction no está definido o no es una función';
-                                        logger.error('❌ ERROR CRÍTICO:', errorMsg);
-                                        logger.error('❌ exportFunction no disponible', { 
-                                            exportFunctionType: typeof exportFunction,
-                                            exportFunctionValue: exportFunction
-                                        });
-                                        alert(`Error: ${errorMsg}. Por favor, recarga la página.`);
-                                        return;
-                                    }
-                                    
-                                    logger.info('🔵 [BOTÓN] Exportando reporte diario individual - INICIO', {
-                                        vehicleId: selectedVehicleId,
-                                        date: selectedDay,
-                                        hasRouteData: !!routeData,
-                                        hasDailySummary: !!currentDailySummary,
-                                        routePoints: routeData?.route?.length || 0,
-                                        routeDataIsArray: Array.isArray(routeData?.route),
-                                        eventsCount: routeData?.events?.length || 0,
-                                        hasExportFunction: typeof exportFunction === 'function',
-                                        routeDataKeys: routeData ? Object.keys(routeData) : []
-                                    });
-                                    
-                                    // ✅ CORRECCIÓN: Validación más robusta - verificar que routeData tenga puntos válidos
-                                    const hasSession = currentDailySummary || selectedSession;
-                                    const hasRouteData = routeData && 
-                                                        Array.isArray(routeData.route) && 
-                                                        routeData.route.length > 0;
-                                    const hasData = hasSession && hasRouteData;
-                                    
-                                    if (!hasData) {
-                                        const errorDetails = {
-                                            hasCurrentDailySummary: !!currentDailySummary,
-                                            hasSelectedSession: !!selectedSession,
-                                            hasSession,
-                                            hasRouteData: !!routeData,
-                                            routeDataIsArray: Array.isArray(routeData?.route),
-                                            routeDataRouteLength: routeData?.route?.length || 0,
-                                            routeDataEventsLength: routeData?.events?.length || 0,
-                                            selectedVehicleId,
-                                            selectedDay,
-                                            routeDataKeys: routeData ? Object.keys(routeData) : []
-                                        };
-                                        
-                                        logger.warn('❌ [BOTÓN] No hay datos para exportar', errorDetails);
-                                        
-                                        // ✅ Mensaje más específico según qué falta
-                                        let errorMessage = 'No hay datos disponibles para exportar.';
-                                        if (!hasSession) {
-                                            errorMessage += ' Por favor, seleccione un vehículo y un día.';
-                                        } else if (!hasRouteData) {
-                                            errorMessage += ' La ruta no tiene puntos GPS válidos.';
-                                        }
-                                        
-                                        alert(errorMessage);
-                                        return;
-                                    }
-                                    
-                                    logger.info('✅ Datos válidos, procediendo con exportación');
-
-                                    // ✅ Calcular velocidad máxima real desde los puntos GPS (filtrar valores incorrectos)
-                                    const calculateRealMaxSpeed = (routePoints: any[]): number => {
-                                        if (!routePoints || routePoints.length === 0) {
-                                            return 0;
-                                        }
-                                        
-                                        let maxSpeed = 0;
-                                        for (const point of routePoints) {
-                                            if (point.speed && point.speed > 0 && point.speed < 200) { // Filtrar velocidades > 200 km/h
-                                                maxSpeed = Math.max(maxSpeed, point.speed);
-                                            }
-                                        }
-                                        
-                                        return maxSpeed;
-                                    };
-                                    
-                                    const realMaxSpeed = calculateRealMaxSpeed(routeData.route);
-                                    
-                                    // ✅ Formatear fechas correctamente (usar hora local, no UTC)
-                                    const formatDateForPDF = (dateStr: string): string => {
-                                        try {
-                                            // Si es formato YYYY-MM-DD, agregar hora local
-                                            if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
-                                                const date = new Date(`${dateStr}T00:00:00`);
-                                                // Ajustar a zona horaria local
-                                                const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-                                                return localDate.toISOString();
-                                            }
-                                            return dateStr;
-                                        } catch {
-                                            return dateStr;
-                                        }
-                                    };
-                                    
-                                    const exportContext = {
-                                        id: `day-${currentDailySummary.vehicleId}-${currentDailySummary.date}`,
-                                        vehicleId: currentDailySummary.vehicleId,
-                                        vehicleName: `${currentDailySummary.vehicleName} - ${currentDailySummary.displayDate}`,
-                                        startTime: formatDateForPDF(`${currentDailySummary.date}T00:00:00`),
-                                        endTime: formatDateForPDF(`${currentDailySummary.date}T23:59:59`),
-                                        duration: formatDuration(currentDailySummary.totalDurationSeconds),
-                                        distance: Number(currentDailySummary.totalDistanceKm.toFixed(2)),
-                                        status: 'completed',
-                                        events: [],
-                                        avgSpeed: Number(currentDailySummary.avgSpeed.toFixed(1)),
-                                        maxSpeed: realMaxSpeed > 0 ? realMaxSpeed : (currentDailySummary.maxSpeed < 200 ? currentDailySummary.maxSpeed : 0)
-                                    };
-
-                                    logger.info('📤 Llamando a exportFunction', {
-                                        exportContextId: exportContext.id,
-                                        routeDataPoints: routeData.route?.length || 0,
-                                        exportFunctionType: typeof exportFunction
-                                    });
-                                    
-                                    logger.info('📤 Llamando a exportFunction con:', {
-                                        exportContext: exportContext.id,
-                                        routePoints: routeData.route?.length || 0
-                                    });
-                                    
-                                    logger.info('📤 Antes de llamar a exportFunction', {
-                                        exportContextId: exportContext.id,
-                                        routeDataPoints: routeData.route?.length || 0,
-                                        routeDataEvents: routeData.events?.length || 0,
-                                        exportFunctionType: typeof exportFunction
-                                    });
-                                    
-                                    await exportFunction(exportContext, routeData, 'day', sessions.filter(s => s.vehicleId === selectedVehicleId && s.dateKey === selectedDay), eventDisplayMode);
-                                    
-                                    logger.info('✅ Reporte diario exportado exitosamente');
-                                    logger.info('✅ PDF generado y descargado');
-                                } catch (error: any) {
-                                    const errorMsg = error?.message || String(error);
-                                    const errorStack = error?.stack;
-                                    const errorName = error?.name;
-                                    
-                                    logger.error('❌ [BOTÓN] Error completo al exportar PDF', {
-                                        error: errorMsg,
-                                        stack: errorStack,
-                                        errorName: errorName,
-                                        exportContextId: exportContext?.id,
-                                        hasRouteData: !!routeData,
-                                        routeDataRouteLength: routeData?.route?.length || 0,
-                                        hasCurrentDailySummary: !!currentDailySummary,
-                                        selectedVehicleId,
-                                        selectedDay
-                                    });
-                                    
-                                    logger.error('❌ [BOTÓN] Error al exportar PDF - Detalles completos:', {
-                                        message: errorMsg,
-                                        stack: errorStack,
-                                        name: errorName,
-                                        error,
-                                        exportContext: exportContext ? {
-                                            id: exportContext.id,
-                                            vehicleId: exportContext.vehicleId,
-                                            vehicleName: exportContext.vehicleName
-                                        } : null,
-                                        routeData: routeData ? {
-                                            hasRoute: !!routeData.route,
-                                            routeLength: routeData.route?.length || 0,
-                                            hasEvents: !!routeData.events,
-                                            eventsLength: routeData.events?.length || 0,
-                                            keys: Object.keys(routeData)
-                                        } : null,
-                                        currentDailySummary: currentDailySummary ? {
-                                            vehicleId: currentDailySummary.vehicleId,
-                                            date: currentDailySummary.date,
-                                            vehicleName: currentDailySummary.vehicleName
-                                        } : null
-                                    });
-                                    
-                                    // ✅ Mensaje de error más informativo
-                                    let userMessage = `Error al exportar PDF: ${errorMsg}`;
-                                    if (errorMsg.includes('ruta no tiene puntos GPS')) {
-                                        userMessage += '\n\nPor favor, asegúrate de que la ruta tenga puntos GPS válidos.';
-                                    } else if (errorMsg.includes('sesión') || errorMsg.includes('ruta seleccionada')) {
-                                        userMessage += '\n\nPor favor, selecciona un vehículo y un día con datos disponibles.';
-                                    } else {
-                                        userMessage += '\n\nPor favor, revisa la consola (F12) para más detalles.';
-                                    }
-                                    
-                                    alert(userMessage);
-                                }
-                            }}
-                            sx={{
-                                backgroundColor: '#3b82f6',
-                                color: 'white',
-                                '&:hover': {
-                                    backgroundColor: '#2563eb'
-                                }
-                            }}
-                        >
-                            📄 Exportar PDF
-                        </Button>
-                    )}
                 </div>
-                {loadingDailyReport && (
-                    <div className="flex items-center gap-2">
-                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-500"></div>
-                        <span className="text-slate-600">Generando reporte...</span>
-                    </div>
-                )}
-                {dailyReportError && (
-                    <p className="text-red-600 text-sm">{dailyReportError}</p>
-                )}
-                {!loadingDailyReport && !dailyReportError && dailyMissions.length === 0 && (
-                    <p className="text-slate-600 text-sm">No se encontraron trayectos para este día.</p>
-                )}
-                {!loadingDailyReport && dailyMissions.length > 0 && (
-                    <div className="space-y-4">
-                        {dailyMissions.map((mission, idx) => renderMission(mission, idx))}
-                    </div>
+
+                {selectedVehicleId && selectedDay ? (
+                    (loadingTimeline || (timelineSessionIds.length === 0 && dailySummaries.length === 0)) ? (
+                        <div className="flex items-center justify-center p-2">
+                            <div className="flex items-center gap-1">
+                                <CircularProgress size={24} />
+                                <span className="text-slate-600">
+                                    {dailySummaries.length === 0 ? 'Cargando resúmenes diarios...' : 'Cargando timeline operativo...'}
+                                </span>
+                            </div>
+                        </div>
+                    ) : timelineSessionIds.length === 0 && dailySummaries.length > 0 ? (
+                        // ✅ NUEVO: Mensaje cuando hay dailySummaries pero ninguno para el vehículo/día seleccionado
+                        <Box sx={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            gap: 2,
+                            p: 4,
+                            bgcolor: '#fff3cd',
+                            borderRadius: 2,
+                            border: '1px solid #ffc107',
+                            m: 2
+                        }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <svg 
+                                    xmlns="http://www.w3.org/2000/svg" 
+                                    width="24" 
+                                    height="24" 
+                                    viewBox="0 0 24 24" 
+                                    fill="none" 
+                                    stroke="#ff9800" 
+                                    strokeWidth="2" 
+                                    strokeLinecap="round" 
+                                    strokeLinejoin="round"
+                                >
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                                </svg>
+                                <Typography variant="h6" color="text.primary" fontWeight={600}>
+                                    Sin datos para esta selección
+                                </Typography>
+                            </Box>
+                            <Typography variant="body1" color="text.secondary" textAlign="center">
+                                No hay sesiones disponibles para el vehículo <strong>{currentDailySummary?.vehicleName || vehicles.find(v => v.id === selectedVehicleId)?.name || 'seleccionado'}</strong> en la fecha <strong>{new Date(selectedDay).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })}</strong>.
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary" textAlign="center">
+                                Prueba seleccionando otro vehículo o fecha con el buscador de los filtros superiores.
+                            </Typography>
+                        </Box>
+                    ) : timelineData ? (
+                        <Box data-timeline-player>
+                            <OperationalTimelinePlayer
+                                ref={timelinePlayerRef}
+                                key={`timeline-${selectedVehicleId}-${selectedDay}`}
+                            timeline={timelineData.timeline || []}
+                            siSeries={timelineData.siSeries || []} // ✅ NUEVO
+                            maxGapMsUsed={timelineData.maxGapMsUsed} // ✅ NUEVO
+                            officialMetrics={currentDailySummary ? {
+                                totalDistanceKm: currentDailySummary.totalDistanceKm,
+                                totalDurationSeconds: currentDailySummary.totalDurationSeconds,
+                                avgSpeed: currentDailySummary.avgSpeed,
+                                maxSpeed: currentDailySummary.maxSpeed
+                            } : undefined}
+                            segments={timelineData.segments || []}
+                            stabilityEvents={timelineData.stabilityEvents || []}
+                            speedViolations={timelineData.speedViolations || []}
+                            geofenceEvents={timelineData.geofenceEvents || []}
+                            geofences={timelineData.geofences || []}
+                            ruta={{
+                                puntos: timelineData.ruta?.puntos || [],
+                                eventosEstabilidad: timelineData.ruta?.eventosEstabilidad || [],
+                                eventosVelocidad: timelineData.ruta?.eventosVelocidad || [],
+                                eventosGeocerca: timelineData.ruta?.eventosGeocerca || [],
+                                geocercas: timelineData.ruta?.geocercas || timelineData.geofences || [],
+                                bounds: timelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
+                            }}
+                            />
+                        </Box>
+                    ) : (
+                        <Box sx={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            gap: 3,
+                            p: 6,
+                            bgcolor: 'background.paper',
+                            borderRadius: 2,
+                            m: 2
+                        }}>
+                            <Route sx={{ fontSize: 80, color: 'text.secondary' }} />
+                            <Typography variant="h6" fontWeight={600}>
+                                No hay datos para este día
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary" textAlign="center" maxWidth={400}>
+                                {timelineSessionIds.length === 0 
+                                    ? 'Este vehículo no tiene sesiones registradas para este día. Prueba seleccionando otro día con el calendario.'
+                                    : 'Los datos de GPS no están disponibles para este día. Verifica que la telemetría se haya subido correctamente.'
+                                }
+                            </Typography>
+                            <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
+                                <Button 
+                                    variant="outlined" 
+                                    onClick={() => {
+                                        const previousDay = new Date(selectedDay);
+                                        previousDay.setDate(previousDay.getDate() - 1);
+                                        updateFilters({ 
+                                            dateRange: { 
+                                                start: previousDay.toISOString().split('T')[0],
+                                                end: previousDay.toISOString().split('T')[0]
+                                            }
+                                        });
+                                    }}
+                                >
+                                    ← Día anterior
+                                </Button>
+                                <Button 
+                                    variant="outlined"
+                                    onClick={() => {
+                                        const nextDay = new Date(selectedDay);
+                                        nextDay.setDate(nextDay.getDate() + 1);
+                                        const today = new Date().toISOString().split('T')[0];
+                                        const nextDayStr = nextDay.toISOString().split('T')[0];
+                                        if (nextDayStr <= today) {
+                                            updateFilters({ 
+                                                dateRange: { 
+                                                    start: nextDayStr,
+                                                    end: nextDayStr
+                                                }
+                                            });
+                                        }
+                                    }}
+                                    disabled={selectedDay >= new Date().toISOString().split('T')[0]}
+                                >
+                                    Día siguiente →
+                                </Button>
+                            </Box>
+                        </Box>
+                    )
+                ) : (
+                    <Box sx={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 3,
+                        p: 6,
+                        bgcolor: 'background.paper',
+                        borderRadius: 2,
+                        m: 2
+                    }}>
+                        <Route sx={{ fontSize: 80, color: 'text.secondary' }} />
+                        <Typography variant="h6" fontWeight={600}>
+                            Selecciona un vehículo y un día
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" textAlign="center" maxWidth={400}>
+                            {selectedVehicleId
+                                ? 'Selecciona una fecha con el calendario para ver los datos de ese día.'
+                                : 'Usa el selector de vehículo en la parte superior para comenzar.'}
+                        </Typography>
+                    </Box>
                 )}
             </div>
+
+            {/* ✅ MEJORA: Resumen del día - Visible para todos con datos precisos del timeline */}
+            {currentDailySummary && timelineData && (
+                <Box sx={{ mx: 1.5, my: 2 }}>
+                    <DailySummaryPanel
+                        summary={currentDailySummary}
+                        segments={timelineData.segments}
+                    />
+                </Box>
             )}
+
+            {/* ✅ NUEVO: Reporte narrativo cronológico del día (lazy loading) */}
+            {timelineData && timelineSessionIds.length > 0 && (
+                <Box sx={{ mx: 1.5, my: 2 }}>
+                    <Accordion 
+                        expanded={narrativesExpanded}
+                        onChange={(_, isExpanded) => setNarrativesExpanded(isExpanded)}
+                        sx={{ border: '1px solid', borderColor: 'divider', boxShadow: 1 }}
+                    >
+                        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <Typography variant="subtitle1" fontWeight={600}>
+                                    📝 Reporte Narrativo del Día
+                                </Typography>
+                                {loadingNarrativas && (
+                                    <CircularProgress size={16} thickness={5} />
+                                )}
+                                {narrativas && (
+                                    <Chip 
+                                        label={`${narrativas.totalSalidas} salidas, ${narrativas.totalIntervenciones} intervenciones`}
+                                        size="small"
+                                        color="primary"
+                                        variant="outlined"
+                                    />
+                                )}
+                            </Box>
+                        </AccordionSummary>
+                        <AccordionDetails>
+                            {/* ✅ MEJORADO: Usar nuevo componente con indicador de progreso integrado */}
+                            <NarrativeViewer
+                                narrativas={narrativas || null}
+                                isLoading={loadingNarrativas}
+                                error={errorNarrativas ? new Error('Error al cargar narrativas') : null}
+                                onSegmentClick={(anchorIdx, timestamp) => {
+                                        if (process.env.NODE_ENV === 'development') {
+                                            logger.info('📍 Click en segmento narrativo', { anchorIdx, timestamp });
+                                        }
+                                        
+                                        // ✅ Navegar al punto del timeline
+                                        if (anchorIdx !== undefined && timelinePlayerRef.current) {
+                                            timelinePlayerRef.current.seekTo(anchorIdx);
+                                            
+                                            // Scroll suave al player (opcional)
+                                            const playerElement = document.querySelector('[data-timeline-player]');
+                                            if (playerElement) {
+                                                playerElement.scrollIntoView({ 
+                                                    behavior: 'smooth', 
+                                                    block: 'start' 
+                                                });
+                                            }
+                                            
+                                            // Feedback visual
+                                            setSnackbar({
+                                                open: true,
+                                                message: `Navegando a ${timestamp || 'punto seleccionado'}`,
+                                                severity: 'info'
+                                            });
+                                        }
+                                    }}
+                                />
+                        </AccordionDetails>
+                    </Accordion>
+                </Box>
+            )}
+
+            {/* Reporte diario para exportar PDF - Solo visible para ADMIN (no MANAGER) */}
+            {user?.role === 'ADMIN' && (
+                <div className="rounded-xl shadow-sm border border-slate-200 p-2" style={{ margin: '0 12px', backgroundColor: '#ffffff' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <h3 className="text-sm font-semibold text-white" style={{ backgroundColor: '#1e3a8a', padding: '8px 12px', borderRadius: '6px', margin: 0 }}>
+                            Exportar PDF
+                        </h3>
+                        {(() => {
+                            const hasData = currentDailySummary && routeData;
+                            const hasExportFunc = typeof exportFunction === 'function';
+
+                            // ✅ Logs detallados para debugging
+                            logger.debug('🔍 Verificando condiciones para botón PDF:', {
+                                hasCurrentDailySummary: !!currentDailySummary,
+                                hasRouteData: !!routeData,
+                                hasData: hasData,
+                                hasExportFunction: hasExportFunc,
+                                exportFunctionType: typeof exportFunction,
+                                currentDailySummary: currentDailySummary ? {
+                                    vehicleId: currentDailySummary.vehicleId,
+                                    date: currentDailySummary.date,
+                                    vehicleName: currentDailySummary.vehicleName
+                                } : null,
+                                routeDataPoints: routeData?.route?.length || 0,
+                                routeDataEvents: routeData?.events?.length || 0
+                            });
+
+                            if (!hasData) {
+                                logger.debug('🔴 Botón PDF NO visible - faltan datos:', {
+                                    hasCurrentDailySummary: !!currentDailySummary,
+                                    hasRouteData: !!routeData
+                                });
+                                return false;
+                            }
+
+                            if (!hasExportFunc) {
+                                logger.error('🔴 Botón PDF NO visible - exportFunction no disponible:', {
+                                    exportFunctionType: typeof exportFunction,
+                                    exportFunctionValue: exportFunction
+                                });
+                                return false;
+                            }
+
+                            logger.debug('✅ Botón PDF visible - todas las condiciones cumplidas');
+                            return true;
+                        })() && (
+                                <Button
+                                    variant="contained"
+                                    size="small"
+                                    aria-label="export-pdf-button"
+                                    onClick={async (e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+
+                                        setExportingPDF(true);
+
+                                        if (process.env.NODE_ENV === 'development') {
+                                            logger.debug('PDF export initiated', {
+                                                timestamp: new Date().toISOString(),
+                                                hasData: !!currentDailySummary && !!routeData,
+                                                routePoints: routeData?.route?.length || 0
+                                            });
+                                        }
+
+                                        try {
+                                            // ✅ Validar que exportFunction existe
+                                            if (typeof exportFunction !== 'function') {
+                                                const errorMsg = 'exportFunction no está definido o no es una función';
+                                                logger.error('❌ ERROR CRÍTICO:', errorMsg);
+                                                logger.error('❌ exportFunction no disponible', {
+                                                    exportFunctionType: typeof exportFunction,
+                                                    exportFunctionValue: exportFunction
+                                                });
+                                                setSnackbar({
+                                                    open: true,
+                                                    message: `Error: ${errorMsg}. Por favor, recarga la página.`,
+                                                    severity: 'error'
+                                                });
+                                                return;
+                                            }
+
+                                            if (process.env.NODE_ENV === 'development') {
+                                                logger.debug('Exporting daily report', {
+                                                    vehicleId: selectedVehicleId,
+                                                    date: selectedDay,
+                                                    routePoints: routeData?.route?.length || 0
+                                                });
+                                            }
+
+                                            // ✅ CORRECCIÓN: Validación más robusta - verificar que routeData tenga puntos válidos
+                                            const hasSession = currentDailySummary || selectedSession;
+                                            const hasRouteData = routeData &&
+                                                Array.isArray(routeData.route) &&
+                                                routeData.route.length > 0;
+                                            const hasData = hasSession && hasRouteData;
+
+                                            if (!hasData) {
+                                                const errorDetails = {
+                                                    hasCurrentDailySummary: !!currentDailySummary,
+                                                    hasSelectedSession: !!selectedSession,
+                                                    hasSession,
+                                                    hasRouteData: !!routeData,
+                                                    routeDataIsArray: Array.isArray(routeData?.route),
+                                                    routeDataRouteLength: routeData?.route?.length || 0,
+                                                    routeDataEventsLength: routeData?.events?.length || 0,
+                                                    selectedVehicleId,
+                                                    selectedDay,
+                                                    routeDataKeys: routeData ? Object.keys(routeData) : []
+                                                };
+
+                                                if (process.env.NODE_ENV === 'development') {
+                                                    logger.warn('No data available for export', errorDetails);
+                                                }
+
+                                                // ✅ Mensaje más específico según qué falta
+                                                let errorMessage = 'No hay datos disponibles para exportar.';
+                                                if (!hasSession) {
+                                                    errorMessage += ' Por favor, seleccione un vehículo y un día.';
+                                                } else if (!hasRouteData) {
+                                                    errorMessage += ' La ruta no tiene puntos GPS válidos.';
+                                                }
+
+                                                setSnackbar({
+                                                    open: true,
+                                                    message: errorMessage,
+                                                    severity: 'warning'
+                                                });
+                                                return;
+                                            }
+
+                                            // ✅ Formatear fechas correctamente (usar hora local, no UTC)
+                                            const formatDateForPDF = (dateStr: string): string => {
+                                                try {
+                                                    // Si es formato YYYY-MM-DD, agregar hora local
+                                                    if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
+                                                        const date = new Date(`${dateStr}T00:00:00`);
+                                                        // Ajustar a zona horaria local
+                                                        const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+                                                        return localDate.toISOString();
+                                                    }
+                                                    return dateStr;
+                                                } catch {
+                                                    return dateStr;
+                                                }
+                                            };
+
+                                            const exportContext = {
+                                                id: `day-${currentDailySummary.vehicleId}-${currentDailySummary.date}`,
+                                                vehicleId: currentDailySummary.vehicleId,
+                                                vehicleName: `${currentDailySummary.vehicleName} - ${currentDailySummary.displayDate}`,
+                                                startTime: formatDateForPDF(`${currentDailySummary.date}T00:00:00`),
+                                                endTime: formatDateForPDF(`${currentDailySummary.date}T23:59:59`),
+                                                duration: formatDuration(currentDailySummary.totalDurationSeconds),
+                                                distance: Number(currentDailySummary.totalDistanceKm.toFixed(2)),
+                                                status: 'completed',
+                                                events: [],
+                                                avgSpeed: Number(currentDailySummary.avgSpeed.toFixed(1)),
+                                                maxSpeed: realMaxSpeed > 0 ? realMaxSpeed : (currentDailySummary.maxSpeed < 200 ? currentDailySummary.maxSpeed : 0)
+                                            };
+
+                                            await exportFunction(exportContext, routeData, 'day', sessions.filter(s => s.vehicleId === selectedVehicleId && s.dateKey === selectedDay), eventDisplayMode);
+
+                                            setSnackbar({
+                                                open: true,
+                                                message: 'PDF generado correctamente',
+                                                severity: 'success'
+                                            });
+
+                                            if (process.env.NODE_ENV === 'development') {
+                                                logger.info('PDF export completed successfully');
+                                            }
+                                        } catch (error: any) {
+                                            const errorMsg = error?.message || String(error);
+                                            const errorStack = error?.stack;
+                                            const errorName = error?.name;
+
+                                            logger.error('❌ [BOTÓN] Error completo al exportar PDF', {
+                                                error: errorMsg,
+                                                stack: errorStack,
+                                                errorName: errorName,
+                                                exportContextId: exportContext?.id,
+                                                hasRouteData: !!routeData,
+                                                routeDataRouteLength: routeData?.route?.length || 0,
+                                                hasCurrentDailySummary: !!currentDailySummary,
+                                                selectedVehicleId,
+                                                selectedDay
+                                            });
+
+                                            logger.error('❌ [BOTÓN] Error al exportar PDF - Detalles completos:', {
+                                                message: errorMsg,
+                                                stack: errorStack,
+                                                name: errorName,
+                                                error,
+                                                exportContext: exportContext ? {
+                                                    id: exportContext.id,
+                                                    vehicleId: exportContext.vehicleId,
+                                                    vehicleName: exportContext.vehicleName
+                                                } : null,
+                                                routeData: routeData ? {
+                                                    hasRoute: !!routeData.route,
+                                                    routeLength: routeData.route?.length || 0,
+                                                    hasEvents: !!routeData.events,
+                                                    eventsLength: routeData.events?.length || 0,
+                                                    keys: Object.keys(routeData)
+                                                } : null,
+                                                currentDailySummary: currentDailySummary ? {
+                                                    vehicleId: currentDailySummary.vehicleId,
+                                                    date: currentDailySummary.date,
+                                                    vehicleName: currentDailySummary.vehicleName
+                                                } : null
+                                            });
+
+                                            // ✅ Mensaje de error más informativo
+                                            let userMessage = `Error al exportar PDF: ${errorMsg}`;
+                                            if (errorMsg.includes('ruta no tiene puntos GPS')) {
+                                                userMessage = 'La ruta no tiene puntos GPS válidos.';
+                                            } else if (errorMsg.includes('sesión') || errorMsg.includes('ruta seleccionada')) {
+                                                userMessage = 'Por favor, selecciona un vehículo y un día con datos disponibles.';
+                                            }
+
+                                            setSnackbar({
+                                                open: true,
+                                                message: userMessage,
+                                                severity: 'error'
+                                            });
+                                        } finally {
+                                            setExportingPDF(false);
+                                        }
+                                    }}
+                                    disabled={exportingPDF}
+                                    sx={{
+                                        backgroundColor: '#3b82f6',
+                                        color: 'white',
+                                        '&:hover': {
+                                            backgroundColor: '#2563eb'
+                                        },
+                                        '&.Mui-disabled': {
+                                            backgroundColor: '#93c5fd',
+                                            color: 'white'
+                                        }
+                                    }}
+                                >
+                                    {exportingPDF ? (
+                                        <>
+                                            <CircularProgress size={16} sx={{ mr: 1, color: 'white' }} />
+                                            Generando PDF...
+                                        </>
+                                    ) : (
+                                        <>📄 Exportar PDF</>
+                                    )}
+                                </Button>
+                            )}
+                    </div>
+                </div>
+            )
+            }
+
+            {/* ✅ MEJORA: Snackbar para mensajes (reemplazo de alert()) */}
+            <Snackbar
+                open={snackbar.open}
+                autoHideDuration={6000}
+                onClose={() => setSnackbar({ ...snackbar, open: false })}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+            >
+                <Alert 
+                    onClose={() => setSnackbar({ ...snackbar, open: false })} 
+                    severity={snackbar.severity}
+                    variant="filled"
+                    sx={{ width: '100%' }}
+                >
+                    {snackbar.message}
+                </Alert>
+            </Snackbar>
         </div>
     );
 };

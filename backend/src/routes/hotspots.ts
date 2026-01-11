@@ -2,12 +2,18 @@ import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
-import { validateOrganization } from '../middleware/validateOrganization';
+import { unifiedCacheMiddleware } from '../middleware/optimization';
+import { requireOrg } from '../middleware/requireOrg';
 import { mapDataCache } from '../services/CacheService';
 import { EventDetectionService } from '../services/EventDetectionService';
 import { tomtomSpeedLimitsService } from '../services/TomTomSpeedLimitsService';
 import { logger } from '../utils/logger';
-import { normalizeSeverityLower } from '../utils/severity';
+import { 
+    normalizeSeverityLower, 
+    classifySeverityFromSILower,
+    normalizeSI,
+    SEVERITY_THRESHOLDS 
+} from '../utils/severity';
 
 const router = Router();
 
@@ -128,7 +134,8 @@ async function clusterEventsPostGIS(
     const whereClause = Prisma.join(conditions, Prisma.sql` AND `);
     const safeRadiusMeters = Math.max(5, Math.min(2000, Number.isFinite(radiusMeters) ? radiusMeters : 30));
     const safeMinPoints = Math.max(1, Number.isFinite(minFrequency) ? Math.floor(minFrequency) : 1);
-    const eventSampleLimit = 50;
+    // ✅ PAGINACIÓN: Límite configurable de eventos por cluster
+    const eventSampleLimit = Math.min(filters.eventsPerClusterLimit || 50, 200);
     const clusterReturnLimit = 250;
 
     // Query PostGIS con ST_ClusterDBSCAN
@@ -375,10 +382,12 @@ async function clusterEventsPostGIS(
             groupedEvents = temporalWindows.map(window => {
                 // Encontrar el evento más severo de la ventana
                 let representativeEvent = window[0];
-                let maxPriority = severityPriority[normalizeSeverityOutput(representativeEvent.severity)] || 1;
+                const repSeverity = normalizeSeverityLower(representativeEvent.severity);
+                let maxPriority = severityPriority[repSeverity] || 1;
                 
                 for (const event of window) {
-                    const priority = severityPriority[normalizeSeverityOutput(event.severity)] || 1;
+                    const eventSeverity = normalizeSeverityLower(event.severity);
+                    const priority = severityPriority[eventSeverity] || 1;
                     if (priority > maxPriority) {
                         maxPriority = priority;
                         representativeEvent = event;
@@ -638,15 +647,17 @@ function clusterEvents(events: any[], radiusMeters: number = 20, timeWindowSecon
             
             // Para cada ventana temporal, seleccionar el evento representativo (más severo)
             // Orden de severidad: grave > moderada > leve
-            const severityPriority: Record<string, number> = { grave: 3, moderada: 2, leve: 1, 'CRÍTICA': 3, 'MODERADA': 2, 'LEVE': 1 };
+            const severityPriority: Record<string, number> = { grave: 3, moderada: 2, leve: 1 };
             
             groupedEvents = temporalWindows.map(window => {
                 // Encontrar el evento más severo de la ventana
                 let representativeEvent = window[0];
-                let maxPriority = severityPriority[representativeEvent.severity?.toLowerCase()] || 1;
+                const repSeverity = normalizeSeverityLower(representativeEvent.severity);
+                let maxPriority = severityPriority[repSeverity] || 1;
                 
                 for (const event of window) {
-                    const priority = severityPriority[event.severity?.toLowerCase()] || 1;
+                    const eventSeverity = normalizeSeverityLower(event.severity);
+                    const priority = severityPriority[eventSeverity] || 1;
                     if (priority > maxPriority) {
                         maxPriority = priority;
                         representativeEvent = event;
@@ -724,7 +735,7 @@ function clusterEventsFallback(events: any[], radiusMeters: number = 20, timeWin
  * ACTUALIZADO: Usa eventDetector con índice SI
  * 06/Nov/2025: Añadida validación organizationId (ChatGPT P0 CRÍTICO)
  */
-router.get('/critical-points', authenticate, validateOrganization, async (req, res) => {
+router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware, async (req, res) => {
     try {
         // ✅ CORRECCIÓN P0: Usar organizationId validado por middleware (sin fallback)
         const organizationId = (req as any).orgId || (req as any).user?.organizationId;
@@ -795,6 +806,7 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
         // ✅ CORRECCIÓN: Contar eventos totales que cumplen con los filtros (excepto minFrequency) ANTES del clustering
         let totalEventsBeforeClustering = 0;
         let totalEventsBySeverity = { grave: 0, moderada: 0, leve: 0 };
+        let eventsWithoutCoords = 0; // ✅ MEJORA: Contador de eventos sin coordenadas
         
         try {
             const uniqueVehicleIds = vehicleIds && vehicleIds.length > 0
@@ -829,36 +841,141 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
             
             const countWhereClause = Prisma.join(countConditions, Prisma.sql` AND `);
             
-            // Contar eventos totales y por severidad
+            // ✅ UNIFICADO: Contar eventos totales y por severidad usando SI como fuente primaria
+            // Usa la misma lógica que KPIs para garantizar consistencia
             const eventCounts = await prisma.$queryRaw<Array<{
                 total: bigint;
                 grave: bigint;
                 moderada: bigint;
                 leve: bigint;
             }>>(Prisma.sql`
+                WITH events_with_classification AS (
+                    SELECT 
+                        se.id,
+                        COALESCE(
+                            NULLIF(se.details->>'si', '')::numeric,
+                            NULLIF(se.details->'valores'->>'si', '')::numeric
+                        ) as raw_si,
+                        se.severity,
+                        -- Clasificación unificada: SI primero, severity como fallback
+                        CASE
+                            -- SI válido entre 0 y 1
+                            WHEN COALESCE(
+                                NULLIF(se.details->>'si', '')::numeric,
+                                NULLIF(se.details->'valores'->>'si', '')::numeric
+                            ) IS NOT NULL 
+                            AND COALESCE(
+                                NULLIF(se.details->>'si', '')::numeric,
+                                NULLIF(se.details->'valores'->>'si', '')::numeric
+                            ) > 0 
+                            AND COALESCE(
+                                NULLIF(se.details->>'si', '')::numeric,
+                                NULLIF(se.details->'valores'->>'si', '')::numeric
+                            ) <= 1 THEN
+                                CASE
+                                    WHEN COALESCE(
+                                        NULLIF(se.details->>'si', '')::numeric,
+                                        NULLIF(se.details->'valores'->>'si', '')::numeric
+                                    ) <= ${SEVERITY_THRESHOLDS.GRAVE_MAX} THEN 'grave'
+                                    WHEN COALESCE(
+                                        NULLIF(se.details->>'si', '')::numeric,
+                                        NULLIF(se.details->'valores'->>'si', '')::numeric
+                                    ) <= ${SEVERITY_THRESHOLDS.MODERADA_MAX} THEN 'moderada'
+                                    ELSE 'leve'
+                                END
+                            -- Fallback: usar campo severity
+                            WHEN UPPER(COALESCE(se.severity, '')) IN ('CRÍTICA', 'CRITICA', 'GRAVE', 'G', 'CRITICAL', 'HIGH') THEN 'grave'
+                            WHEN UPPER(COALESCE(se.severity, '')) IN ('MODERADA', 'MODERADO', 'M', 'MODERATE', 'MEDIUM') THEN 'moderada'
+                            ELSE 'leve'
+                        END as classified_severity
+                    FROM stability_events se
+                    JOIN "Session" s ON se."session_id" = s.id
+                    WHERE ${countWhereClause}
+                )
                 SELECT 
                     COUNT(*)::bigint as total,
-                    SUM(CASE WHEN UPPER(COALESCE(se.severity, '')) IN ('CRÍTICA', 'CRITICA', 'GRAVE', 'G') THEN 1 ELSE 0 END)::bigint as grave,
-                    SUM(CASE WHEN UPPER(COALESCE(se.severity, '')) IN ('MODERADA', 'MODERADO', 'M') THEN 1 ELSE 0 END)::bigint as moderada,
-                    SUM(CASE WHEN UPPER(COALESCE(se.severity, '')) IN ('LEVE', 'L') OR se.severity IS NULL OR se.severity = '' THEN 1 ELSE 0 END)::bigint as leve
-                FROM stability_events se
-                JOIN "Session" s ON se."session_id" = s.id
-                WHERE ${countWhereClause}
+                    SUM(CASE WHEN classified_severity = 'grave' THEN 1 ELSE 0 END)::bigint as grave,
+                    SUM(CASE WHEN classified_severity = 'moderada' THEN 1 ELSE 0 END)::bigint as moderada,
+                    SUM(CASE WHEN classified_severity = 'leve' THEN 1 ELSE 0 END)::bigint as leve
+                FROM events_with_classification
             `);
             
             if (eventCounts && eventCounts.length > 0) {
                 totalEventsBeforeClustering = Number(eventCounts[0].total);
+                const graveCount = Number(eventCounts[0].grave);
+                const moderadaCount = Number(eventCounts[0].moderada);
+                const leveCount = Number(eventCounts[0].leve);
+                const sumCounted = graveCount + moderadaCount + leveCount;
+                const diferencia = totalEventsBeforeClustering - sumCounted;
+                
+                // ✅ CORRECCIÓN CRÍTICA: Si hay diferencia, los eventos sin severidad se cuentan como "leve"
                 totalEventsBySeverity = {
-                    grave: Number(eventCounts[0].grave),
-                    moderada: Number(eventCounts[0].moderada),
-                    leve: Number(eventCounts[0].leve)
+                    grave: graveCount,
+                    moderada: moderadaCount,
+                    leve: leveCount + diferencia // Agregar eventos sin severidad a "leve"
                 };
+                
+                logger.info('📊 Eventos totales antes del clustering (desde BD)', {
+                    total: totalEventsBeforeClustering,
+                    grave: graveCount,
+                    moderada: moderadaCount,
+                    leve: leveCount,
+                    diferencia,
+                    leveAjustado: totalEventsBySeverity.leve,
+                    sum: totalEventsBySeverity.grave + totalEventsBySeverity.moderada + totalEventsBySeverity.leve
+                });
             }
             
-            logger.info('Eventos totales antes del clustering', {
-                total: totalEventsBeforeClustering,
-                bySeverity: totalEventsBySeverity
-            });
+            // ✅ MEJORA: Contar eventos sin coordenadas válidas
+            const uniqueVehicleIdsForNoCoords = vehicleIds && vehicleIds.length > 0
+                ? Array.from(new Set(vehicleIds.filter(Boolean)))
+                : [];
+            
+            const noCoordConditions: Prisma.Sql[] = [
+                Prisma.sql`(se.lat IS NULL OR se.lon IS NULL OR (se.lat = 0 AND se.lon = 0) OR se.geog IS NULL)`,
+                Prisma.sql`s."organizationId" = ${organizationId}`
+            ];
+            
+            if (dateFrom) {
+                noCoordConditions.push(Prisma.sql`se.timestamp >= ${dateFrom}`);
+            }
+            if (dateToExclusive) {
+                noCoordConditions.push(Prisma.sql`se.timestamp <= ${dateToExclusive}`);
+            }
+            if (uniqueVehicleIdsForNoCoords.length > 0) {
+                const placeholders = uniqueVehicleIdsForNoCoords.map(id => Prisma.sql`${id}`);
+                noCoordConditions.push(Prisma.sql`s."vehicleId" IN (${Prisma.join(placeholders, Prisma.sql`, `)})`);
+            }
+            if (mapSeverityFilter(severityFilter)) {
+                noCoordConditions.push(Prisma.sql`UPPER(se.severity) = ${mapSeverityFilter(severityFilter)}`);
+            }
+            if (rotativoFilter && rotativoFilter !== 'all') {
+                const rotativoValue = rotativoFilter === 'on' ? 1 : 0;
+                noCoordConditions.push(Prisma.sql`COALESCE(se."rotativoState", 0) = ${rotativoValue}`);
+            }
+            
+            const noCoordWhereClause = Prisma.join(noCoordConditions, Prisma.sql` AND `);
+            
+            const noCoordCount = await prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+                SELECT COUNT(*)::bigint as count
+                FROM stability_events se
+                JOIN "Session" s ON se."session_id" = s.id
+                WHERE ${noCoordWhereClause}
+            `);
+            
+            eventsWithoutCoords = noCoordCount && noCoordCount.length > 0 
+                ? Number(noCoordCount[0].count) 
+                : 0;
+            
+            if (eventsWithoutCoords > 0) {
+                logger.warn(`⚠️ ${eventsWithoutCoords} eventos sin coordenadas válidas (no aparecen en el mapa)`, {
+                    eventsWithoutCoords,
+                    totalEventsWithCoords: totalEventsBeforeClustering,
+                    percentage: totalEventsBeforeClustering > 0 
+                        ? ((eventsWithoutCoords / (totalEventsBeforeClustering + eventsWithoutCoords)) * 100).toFixed(1) + '%'
+                        : '0%'
+                });
+            }
         } catch (countError) {
             logger.warn('Error contando eventos antes del clustering', { error: countError });
         }
@@ -998,43 +1115,57 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
                         }
                     }
                     
-                    // ✅ MEJORADO: Usar clasificación mejorada del servicio de detección
-                    let severity = 'leve';
+                    // ✅ UNIFICADO: Usar función de clasificación centralizada
+                    // Usa la misma lógica que KPIs para garantizar consistencia
+                    const severity = classifySeverityFromSILower(si, e.severity);
+                    
+                    // Generar categoría visual basada en severidad clasificada
                     let category = '🟢 Leve';
                     let categoryDescription = 'Evento de bajo riesgo';
                     
-                    if (si > 0 && !isNaN(si)) {
-                        // Usar clasificación por riesgo del servicio
-                        const [cat, desc] = EventDetectionService.classifyEventByRisk(
-                            [{
-                                timestamp: e.timestamp,
-                                si: si,
-                                roll: details.valores?.roll ?? details.roll,
-                                ay: details.valores?.ay ?? details.ay,
-                                gy: details.valores?.gy ?? details.gy
-                            }],
-                            si
-                        );
-                        category = cat;
-                        categoryDescription = desc;
-                        
-                        // Mapear a severidad simple para compatibilidad
-                        if (cat.includes('🔴') || cat.includes('Grave')) {
-                            severity = 'grave';
-                        } else if (cat.includes('🟡') || cat.includes('Moderado')) {
-                            severity = 'moderada';
-                        } else {
-                            severity = 'leve';
-                        }
+                    if (severity === 'grave') {
+                        category = '🔴 Grave';
+                        categoryDescription = si && !isNaN(si) && si > 0
+                            ? `Índice crítico <= ${SEVERITY_THRESHOLDS.GRAVE_MAX * 100}% (${(si * 100).toFixed(1)}%). Riesgo muy alto de vuelco.`
+                            : 'Evento grave según clasificación.';
+                    } else if (severity === 'moderada') {
+                        category = '🟡 Moderado';
+                        categoryDescription = si && !isNaN(si) && si > 0
+                            ? `Índice entre ${SEVERITY_THRESHOLDS.GRAVE_MAX * 100}-${SEVERITY_THRESHOLDS.MODERADA_MAX * 100}% (${(si * 100).toFixed(1)}%). Requiere atención.`
+                            : 'Evento moderado según clasificación.';
                     } else {
-                        // Fallback a clasificación simple si no hay SI
-                        if (si < 0.20) severity = 'grave';
-                        else if (si < 0.35) severity = 'moderada';
+                        category = '🟢 Leve';
+                        categoryDescription = si && !isNaN(si) && si > 0
+                            ? `Índice > ${SEVERITY_THRESHOLDS.MODERADA_MAX * 100}% (${(si * 100).toFixed(1)}%). Evento de bajo riesgo.`
+                            : 'Evento leve según clasificación.';
                     }
 
                     const sessionVehicleId = e.Session.vehicleId;
                     const sessionVehicle = e.Session.Vehicle;
                     const vehicleName = sessionVehicle?.name || sessionVehicle?.identifier || 'unknown';
+
+                    // ✅ LOG CRÍTICO: Verificar clasificación de severidad
+                    if (severity !== 'leve' && severity !== 'moderada' && severity !== 'grave') {
+                        logger.warn('⚠️ Severidad inesperada detectada', {
+                            eventId: e.id,
+                            severity,
+                            si,
+                            category,
+                            severityOriginal: e.severity
+                        });
+                    }
+                    
+                    // ✅ LOG DETALLADO: Muestra distribución de SI por severidad (solo primeros 20 eventos)
+                    if (eventosProcesados.length < 20) {
+                        logger.debug('🔍 Clasificación de evento', {
+                            eventId: e.id,
+                            si,
+                            severity,
+                            category,
+                            severityOriginal: e.severity,
+                            siPercent: si ? (si * 100).toFixed(1) + '%' : 'N/A'
+                        });
+                    }
 
                     return {
                         id: e.id,
@@ -1170,20 +1301,93 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
         // ✅ CORRECCIÓN: Usar el total de eventos ANTES del clustering para las estadísticas
         // Esto muestra el total real de eventos que cumplen con los filtros, no solo los que forman clusters
         const totalEventsForStats = totalEventsBeforeClustering > 0 ? totalEventsBeforeClustering : totalEventos;
-        const severityStatsForResponse = totalEventsBeforeClustering > 0 ? totalEventsBySeverity : {
+        
+        // ✅ CORRECCIÓN: Calcular estadísticas desde eventos procesados si no hay datos previos
+        let severityStatsForResponse = totalEventsBeforeClustering > 0 ? totalEventsBySeverity : {
             grave: eventosProcesados.filter(e => {
-                const sev = e.severity?.toLowerCase() || 'leve';
-                return sev === 'grave' || sev === 'crítica';
+                const sev = (e.severity || '').toLowerCase().trim();
+                return sev === 'grave' || sev === 'crítica' || sev === 'critica';
             }).length,
             moderada: eventosProcesados.filter(e => {
-                const sev = e.severity?.toLowerCase() || 'leve';
+                const sev = (e.severity || '').toLowerCase().trim();
                 return sev === 'moderada' || sev === 'moderado';
             }).length,
             leve: eventosProcesados.filter(e => {
-                const sev = e.severity?.toLowerCase() || 'leve';
-                return sev === 'leve' || !sev;
+                const sev = (e.severity || '').toLowerCase().trim();
+                return sev === 'leve' || sev === '' || !e.severity;
             }).length
         };
+        
+        // ✅ CORRECCIÓN CRÍTICA: Ajustar estadísticas si no suman el total
+        let statsSum = severityStatsForResponse.grave + severityStatsForResponse.moderada + severityStatsForResponse.leve;
+        const diferenciaStats = totalEventsForStats - statsSum;
+        
+        if (diferenciaStats > 0) {
+            // Si hay diferencia, los eventos sin clasificar se cuentan como "leve"
+            severityStatsForResponse.leve += diferenciaStats;
+            statsSum = severityStatsForResponse.grave + severityStatsForResponse.moderada + severityStatsForResponse.leve;
+            logger.warn('⚠️ Ajustando estadísticas: eventos sin severidad clasificados como "leve"', {
+                diferencia: diferenciaStats,
+                leveAntes: severityStatsForResponse.leve - diferenciaStats,
+                leveDespues: severityStatsForResponse.leve
+            });
+        }
+        
+        // ✅ LOG CRÍTICO: Verificar que las estadísticas sumen correctamente
+        const eventosGrave = eventosProcesados.filter(e => {
+            const sev = (e.severity || '').toLowerCase().trim();
+            return sev === 'grave' || sev === 'crítica' || sev === 'critica';
+        });
+        const eventosModerada = eventosProcesados.filter(e => {
+            const sev = (e.severity || '').toLowerCase().trim();
+            return sev === 'moderada' || sev === 'moderado';
+        });
+        const eventosLeve = eventosProcesados.filter(e => {
+            const sev = (e.severity || '').toLowerCase().trim();
+            return sev === 'leve' || sev === '' || !e.severity;
+        });
+        
+        const siGrave = eventosGrave.map(e => e.si).filter(si => si !== undefined && !isNaN(si) && si > 0);
+        const siModerada = eventosModerada.map(e => e.si).filter(si => si !== undefined && !isNaN(si) && si > 0);
+        const siLeve = eventosLeve.map(e => e.si).filter(si => si !== undefined && !isNaN(si) && si > 0);
+        
+        logger.info('📊 Estadísticas de severidad calculadas (desde eventos procesados)', {
+            grave: severityStatsForResponse.grave,
+            moderada: severityStatsForResponse.moderada,
+            leve: severityStatsForResponse.leve,
+            total: totalEventsForStats,
+            sum: statsSum,
+            diferencia: totalEventsForStats - statsSum,
+            eventosProcesadosTotal: eventosProcesados.length,
+            distribucionSI: {
+                grave: siGrave.length > 0 ? {
+                    min: Math.min(...siGrave),
+                    max: Math.max(...siGrave),
+                    avg: siGrave.reduce((a, b) => a + b, 0) / siGrave.length,
+                    count: siGrave.length
+                } : null,
+                moderada: siModerada.length > 0 ? {
+                    min: Math.min(...siModerada),
+                    max: Math.max(...siModerada),
+                    avg: siModerada.reduce((a, b) => a + b, 0) / siModerada.length,
+                    count: siModerada.length
+                } : null,
+                leve: siLeve.length > 0 ? {
+                    min: Math.min(...siLeve),
+                    max: Math.max(...siLeve),
+                    avg: siLeve.reduce((a, b) => a + b, 0) / siLeve.length,
+                    count: siLeve.length
+                } : null
+            },
+            eventosProcesadosSample: eventosProcesados.slice(0, 20).map(e => ({
+                id: e.id?.substring(0, 8) || 'N/A',
+                severity: e.severity,
+                severityLower: (e.severity || '').toLowerCase().trim(),
+                si: e.si,
+                siPercent: e.si ? (e.si * 100).toFixed(1) + '%' : 'N/A',
+                category: e.category || 'N/A'
+            }))
+        });
 
         const responsePayload = {
             success: true,
@@ -1197,7 +1401,10 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
                     totalClusters: filteredClusters.length,
                     grave: severityStatsForResponse.grave,
                     moderada: severityStatsForResponse.moderada,
-                    leve: severityStatsForResponse.leve
+                    leve: severityStatsForResponse.leve,
+                    // ✅ MEJORA: Incluir eventos sin coordenadas para transparencia
+                    eventsWithoutCoords,
+                    totalEventsIncludingNoCoords: totalEventsForStats + eventsWithoutCoords
                 },
                 filters: {
                     severity: severityFilter,
@@ -1228,7 +1435,7 @@ router.get('/critical-points', authenticate, validateOrganization, async (req, r
  * ACTUALIZADO: Usa eventDetector con índice SI
  * 06/Nov/2025: Añadida validación organizationId (ChatGPT P0 CRÍTICO)
  */
-router.get('/ranking', authenticate, validateOrganization, async (req, res) => {
+router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (req, res) => {
     try {
         // ✅ CORRECCIÓN P0: Usar organizationId validado por middleware (sin fallback)
         const organizationId = (req as any).orgId || (req as any).user?.organizationId;

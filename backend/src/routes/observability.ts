@@ -1,14 +1,15 @@
 import { Router } from 'express';
 import { ObservabilityController } from '../controllers/ObservabilityController';
-import { attachOrg } from '../middleware/attachOrg';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = Router();
 const observabilityController = new ObservabilityController();
 
+// ✅ CORRECCIÓN 2026-01-05: Reemplazado attachOrg por requireOrg para seguridad cross-org
 // Aplicar middleware de autenticación y organización a todas las rutas
 router.use(authenticate);
-router.use(attachOrg);
+router.use(requireOrg);
 
 // Rutas para gestión de logs
 router.get('/logs', observabilityController.getLogs);

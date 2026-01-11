@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { attachOrg } from '../middleware/attachOrg';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { eventDetector } from '../services/eventDetector';
-// import { prisma } from '../config/prisma';
+import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
 const router = Router();
@@ -11,7 +11,8 @@ const router = Router();
  * POST /api/generate-events
  * Genera eventos de estabilidad para todas las sesiones SIN eventos de la organización
  */
-router.post('/', authenticate, attachOrg, async (req, res) => {
+// ✅ CORRECCIÓN 2026-01-05: Reemplazado attachOrg por requireOrg
+router.post('/', authenticate, requireOrg, async (req, res) => {
     try {
         const orgId = (req as any).orgId;
         const { force = false } = req.body; // Forzar regeneración para TODAS las sesiones
@@ -140,7 +141,8 @@ router.post('/', authenticate, attachOrg, async (req, res) => {
  * POST /api/generate-events/session/:id
  * Regenera eventos de estabilidad para UNA sesión específica
  */
-router.post('/session/:id', authenticate, attachOrg, async (req, res) => {
+// ✅ CORRECCIÓN 2026-01-05: Reemplazado attachOrg por requireOrg
+router.post('/session/:id', authenticate, requireOrg, async (req, res) => {
     try {
         const { id } = req.params;
         const orgId = (req as any).orgId;

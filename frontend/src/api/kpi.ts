@@ -198,7 +198,7 @@ export interface DashboardData {
         "5": string;             // HH:mm
     };
     events?: StabilityEvent[];   // Eventos detallados para mapas
-    sessions?: Session[];        // Sesiones para la pestaña de Sesiones & Recorridos
+    sessions?: Session[];        // Sesiones para la pestaña de Visor Operativo
     totalVehicles?: number;      // Total de vehículos
     activeVehicles?: number;     // Vehículos activos
 }

@@ -42,7 +42,7 @@ h6 {
 
 /* Make all containers 25% smaller */
 .MuiContainer-root,
-.MuiBox-root,
+.MuiBox-root:not(.timeline-compact-box),
 .MuiPaper-root,
 .MuiCard-root,
 .MuiCardContent-root,

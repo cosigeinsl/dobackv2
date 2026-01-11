@@ -202,7 +202,7 @@ export class UnifiedFileProcessorV2 {
 
                     totalSesionesCreadas += resultado.sesionesCreadas;
                     sessionIds.push(...resultado.sessionIds);
-                    
+
                     // ✅ NUEVO: Acumular sesiones rechazadas por filtro
                     if (resultado.sesionesRechazadasPorFiltro) {
                         totalSesionesRechazadasPorFiltro += resultado.sesionesRechazadasPorFiltro;
@@ -439,7 +439,7 @@ export class UnifiedFileProcessorV2 {
             rotativoValido: 0,
             totalMediciones: 0
         };
-        
+
         // ✅ NUEVO: Contador de sesiones rechazadas por filtro automático
         let sesionesRechazadasPorFiltro = 0;
         const sesionesRechazadasDetalle: Array<{
@@ -577,12 +577,12 @@ export class UnifiedFileProcessorV2 {
                     // Extraer razón del error
                     const razonMatch = error.message.match(/Filtro automático: (.+)/);
                     const razon = razonMatch ? razonMatch[1] : error.message;
-                    
+
                     sesionesRechazadasDetalle.push({
                         sessionNumber: session.sessionNumber,
                         razon
                     });
-                    
+
                     // ✅ NUEVO: Agregar sesión rechazada a sessionDetails para que aparezca en el log
                     const durationSeconds = calculateDuration(session.startTime, session.endTime);
                     sessionDetails.push({
@@ -606,7 +606,7 @@ export class UnifiedFileProcessorV2 {
                             rotativo: session.rotativo ? `ROTATIVO_${grupo.vehiculo}_${grupo.fecha}.txt` : null
                         }
                     });
-                    
+
                     logger.warn(`   ⚠️ Sesión ${session.sessionNumber} omitida por filtro automático: ${razon}`, {
                         sessionNumber: session.sessionNumber,
                         startTime: session.startTime.toISOString(),
@@ -621,7 +621,7 @@ export class UnifiedFileProcessorV2 {
                         sessionNumber: session.sessionNumber,
                         tipoError: 'ERROR_PROCESAMIENTO'
                     });
-            }
+                }
             }
         }
 
@@ -676,10 +676,10 @@ export class UnifiedFileProcessorV2 {
             estadisticas,
             problemas: [
                 ...validationResult.invalidSessions.map(s => ({
-                archivo: `Sesión ${s.sessionNumber}`,
+                    archivo: `Sesión ${s.sessionNumber}`,
                     error: s.invalidReason || 'Desconocido',
                     tipo: 'INVALIDA_ESTRUCTURA'
-            })),
+                })),
                 ...sesionesRechazadasDetalle.map(s => ({
                     archivo: `Sesión ${s.sessionNumber}`,
                     error: s.razon,
@@ -797,7 +797,7 @@ export class UnifiedFileProcessorV2 {
 
         // ✅ MEJORA: Medir tiempo de parsing
         const parseStart = Date.now();
-        
+
         // Parsear datos ANTES de insertar (para tener todo preparado)
         const puntosGPS: any[] = [];
         const medicionesEstabilidad: any[] = [];
@@ -820,7 +820,7 @@ export class UnifiedFileProcessorV2 {
                 const puntosSesion = result.puntos.filter(p =>
                     p.timestamp >= session.startTime && p.timestamp <= session.endTime
                 );
-                
+
                 // ✅ NUEVO: Calcular estadísticas de GPS para esta sesión específica
                 // (aproximación basada en los puntos de la sesión vs totales del archivo)
                 const totalPuntosArchivo = result.estadisticas.total;
@@ -829,10 +829,10 @@ export class UnifiedFileProcessorV2 {
                 const coordenadasInvalidasArchivo = result.estadisticas.coordenadasInvalidas;
                 const timestampsCorruptosArchivo = result.estadisticas.timestampsCorruptos;
                 const saltosGPSArchivo = result.estadisticas.saltosGPS;
-                
+
                 // Calcular proporción de puntos de esta sesión vs total del archivo
                 const proporcionSesion = totalPuntosArchivo > 0 ? puntosSesion.length / totalPuntosArchivo : 0;
-                
+
                 gpsParsingStats = {
                     total: Math.round(totalPuntosArchivo * proporcionSesion) || puntosSesion.length,
                     validas: puntosSesion.length,
@@ -842,7 +842,7 @@ export class UnifiedFileProcessorV2 {
                     saltosGPS: Math.round(saltosGPSArchivo * proporcionSesion) || 0,
                     porcentajeValido: puntosSesion.length > 0 ? (puntosSesion.length / (puntosSesion.length + Math.round(puntosSinSenalArchivo * proporcionSesion))) * 100 : 0
                 };
-                
+
                 if (puntosSesion.length > 0) {
                     const puntosInterpolados = interpolarGPS(puntosSesion);
                     puntosGPS.push(...puntosInterpolados);
@@ -1301,26 +1301,26 @@ export class UnifiedFileProcessorV2 {
             const memUsage = process.memoryUsage();
             // ✅ CORRECCIÓN: heapAvailable puede no existir en todas las versiones de Node.js
             // Usar heapUsed y heapTotal como fallback
-            const availableMemory = (memUsage as any).heapAvailable || 
-                                   (memUsage.heapTotal - memUsage.heapUsed) || 
-                                   memUsage.heapTotal;
-            
+            const availableMemory = (memUsage as any).heapAvailable ||
+                (memUsage.heapTotal - memUsage.heapUsed) ||
+                memUsage.heapTotal;
+
             if (!availableMemory || availableMemory <= 0 || !isFinite(availableMemory)) {
                 // Fallback si no se puede calcular memoria disponible
                 return Math.min(5000, Math.max(100, Math.ceil(totalRecords / 10)));
             }
-            
+
             const estimatedMemoryPerRecord = 500; // bytes por registro
             const maxBatchByMemory = Math.floor(availableMemory / estimatedMemoryPerRecord / 2); // Usar solo 50% de memoria disponible
             const maxBatchByRecords = Math.min(5000, Math.ceil(totalRecords / 10)); // 10% del total o 5000 máximo
             const optimal = Math.min(maxBatchByMemory, maxBatchByRecords, 5000);
             const result = Math.max(100, optimal); // Mínimo 100 registros por batch
-            
+
             // ✅ Validar que el resultado sea un número válido
             if (!isFinite(result) || isNaN(result) || result <= 0) {
                 return 5000; // Fallback seguro
             }
-            
+
             return result;
         } catch (error) {
             // Fallback a batch size fijo si falla cálculo
@@ -1345,18 +1345,18 @@ export class UnifiedFileProcessorV2 {
                 if (attempt === maxRetries - 1) {
                     throw error;
                 }
-                
+
                 // Errores recuperables (timeout, connection, deadlock)
                 const isRetryable = error.code === 'P2034' || // Deadlock
-                                   error.code === 'P1001' || // Connection timeout
-                                   error.code === 'ETIMEDOUT' ||
-                                   error.message?.includes('timeout') ||
-                                   error.message?.includes('connection');
-                
+                    error.code === 'P1001' || // Connection timeout
+                    error.code === 'ETIMEDOUT' ||
+                    error.message?.includes('timeout') ||
+                    error.message?.includes('connection');
+
                 if (!isRetryable) {
                     throw error; // No reintentar errores no recuperables
                 }
-                
+
                 // Exponential backoff: 1s, 2s, 4s
                 const delay = Math.pow(2, attempt) * 1000;
                 logger.warn(`⚠️ Reintentando ${operation} (intento ${attempt + 1}/${maxRetries}) después de ${delay}ms...`);
@@ -1379,7 +1379,7 @@ export class UnifiedFileProcessorV2 {
         // ✅ MEJORA: Batch size dinámico
         const batchSize = this.getOptimalBatchSize(puntos.length);
         logger.debug(`   📊 Batch size GPS: ${batchSize} (total: ${puntos.length})`);
-        
+
         for (let i = 0; i < puntos.length; i += batchSize) {
             const batch = puntos.slice(i, i + batchSize);
 
@@ -1417,7 +1417,7 @@ export class UnifiedFileProcessorV2 {
         // ✅ MEJORA: Batch size dinámico
         const batchSize = this.getOptimalBatchSize(mediciones.length);
         logger.debug(`   📊 Batch size Estabilidad: ${batchSize} (total: ${mediciones.length})`);
-        
+
         for (let i = 0; i < mediciones.length; i += batchSize) {
             const batch = mediciones.slice(i, i + batchSize);
 
@@ -1470,7 +1470,7 @@ export class UnifiedFileProcessorV2 {
         // ✅ MEJORA: Batch size dinámico
         const batchSize = this.getOptimalBatchSize(mediciones.length);
         logger.debug(`   📊 Batch size Rotativo: ${batchSize} (total: ${mediciones.length})`);
-        
+
         for (let i = 0; i < mediciones.length; i += batchSize) {
             const batch = mediciones.slice(i, i + batchSize);
 
@@ -1574,16 +1574,111 @@ export class UnifiedFileProcessorV2 {
                 logger.warn(`⚠️ Error calculando segmentos de claves para sesión ${sessionId}:`, error?.message);
             }
 
-            // 3. ⚠️ VIOLACIONES DE VELOCIDAD (DESHABILITADO - MUY LENTO)
-            // TODO: Optimizar antes de re-habilitar
-            // Problema: Llama a TomTom API para cada punto GPS (147 puntos = 147 llamadas)
-            // try {
-            //     const { analizarVelocidades } = await import('../speedAnalyzer');
-            //     await analizarVelocidades([sessionId]);
-            //     logger.info(`✅ Violaciones de velocidad analizadas para sesión ${sessionId}`);
-            // } catch (error: any) {
-            //     logger.warn(`⚠️ Error analizando violaciones de velocidad para sesión ${sessionId}:`, error?.message);
-            // }
+            // 3. ✅ VIOLACIONES DE VELOCIDAD (HABILITADO)
+            // Usa detectarExcesosSesion que ya tiene optimizaciones (cache, deduplicación, etc.)
+            try {
+                const { detectarExcesosSesion } = await import('../speedAnalyzer');
+                const excesos = await detectarExcesosSesion(sessionId);
+
+                if (excesos.length > 0) {
+                    // Obtener información de la sesión para guardar
+                    const session = await prisma.session.findUnique({
+                        where: { id: sessionId },
+                        select: {
+                            vehicleId: true,
+                            organizationId: true
+                        }
+                    });
+
+                    if (session) {
+                        // ✅ NUEVO: Filtrar violaciones dentro de geocercas (parques o talleres)
+                        const speedViolationsData: any[] = [];
+                        let descartadasPorGeocerca = 0;
+
+                        for (const exceso of excesos) {
+                            // Verificar si está dentro de una geocerca
+                            const geocercaResult = await prisma.$queryRaw<Array<{ count: bigint }>>`
+                                SELECT COUNT(*)::bigint as count
+                                FROM "Geofence"
+                                WHERE "organizationId" = ${session.organizationId}
+                                  AND enabled = true
+                                  AND (
+                                    (type = 'CIRCLE' AND "geometryCenter" IS NOT NULL AND "geometryRadius" IS NOT NULL
+                                     AND ST_DWithin(
+                                         ST_SetSRID(ST_MakePoint(${exceso.lon}, ${exceso.lat}), 4326)::geography,
+                                         ST_SetSRID(ST_MakePoint((("geometryCenter"->>'lng')::text)::float, (("geometryCenter"->>'lat')::text)::float), 4326)::geography,
+                                         ("geometryRadius"::float)::int
+                                     ))
+                                    OR
+                                    (type = 'POLYGON' AND geometry IS NOT NULL
+                                     AND ST_Within(
+                                         ST_SetSRID(ST_MakePoint(${exceso.lon}, ${exceso.lat}), 4326),
+                                         ST_SetSRID(ST_GeomFromGeoJSON(geometry::text), 4326)
+                                     ))
+                                  )
+                            `.catch(() => {
+                                // En caso de error, no filtrar (mejor guardar que perder datos)
+                                return [{ count: BigInt(0) }];
+                            });
+
+                            const count = geocercaResult[0]?.count ? Number(geocercaResult[0].count) : 0;
+                            const dentro = count > 0;
+
+                            if (dentro) {
+                                logger.debug(`🚫 Violación de velocidad descartada (dentro de geocerca): ${exceso.velocidad} km/h en (${exceso.lat}, ${exceso.lon})`);
+                                descartadasPorGeocerca++;
+                                continue;
+                            }
+
+                            // Convertir ExcesoVelocidad a formato de speed_violations
+                            speedViolationsData.push({
+                                id: `${sessionId}_${exceso.timestamp.getTime()}_${exceso.lat}_${exceso.lon}`.replace(/[^a-zA-Z0-9_-]/g, '_'),
+                                sessionId: sessionId,
+                                timestamp: exceso.timestamp,
+                                lat: exceso.lat,
+                                lon: exceso.lon,
+                                speed: exceso.velocidad,
+                                speedLimit: exceso.limite,
+                                excess: exceso.exceso,
+                                violationType: exceso.severidad === 'GRAVE' ? 'grave' : exceso.severidad === 'MODERADA' ? 'moderada' : 'leve',
+                                roadType: exceso.tipoVia || 'unknown',
+                                rotativoOn: exceso.rotativoOn || false,
+                                inPark: false, // Se determinará después con geocercas
+                                vehicleId: session.vehicleId,
+                                organizationId: session.organizationId,
+                                confidence: 'calculated',
+                                source: 'speedAnalyzer'
+                            });
+                        }
+
+                        if (speedViolationsData.length > 0) {
+                            // Guardar en BD (usar skipDuplicates para evitar errores si ya existen)
+                            // Limpiar registros previos para esta sesión para evitar duplicados
+                            await prisma.speed_violations.deleteMany({
+                                where: { sessionId: sessionId }
+                            }).catch(() => {
+                                // Ignorar errores si no existen registros previos
+                            });
+
+                            await prisma.speed_violations.createMany({
+                                data: speedViolationsData,
+                                skipDuplicates: true
+                            });
+
+                            logger.info(`✅ ${speedViolationsData.length} violaciones de velocidad guardadas para sesión ${sessionId} (${descartadasPorGeocerca} descartadas por estar en geocercas)`);
+                        } else {
+                            logger.info(`✅ ${descartadasPorGeocerca} violaciones de velocidad descartadas (todas dentro de geocercas)`);
+                        }
+
+                        logger.info(`✅ ${excesos.length} violaciones de velocidad guardadas para sesión ${sessionId}`);
+                    }
+                } else {
+                    logger.debug(`   ℹ️ No se detectaron excesos de velocidad para sesión ${sessionId}`);
+                }
+            } catch (error: any) {
+                logger.warn(`⚠️ Error analizando violaciones de velocidad para sesión ${sessionId}:`, error?.message);
+                // No fallar el procesamiento completo por un error en velocidad
+            }
 
             // 4. ⚠️ CALCULAR KPIs DIARIOS (DESHABILITADO - EJECUTAR EN BATCH AL FINAL DEL DÍA)
             // TODO: Ejecutar una vez por día con todas las sesiones, no por sesión individual
@@ -1783,16 +1878,16 @@ export class UnifiedFileProcessorV2 {
     ): number {
         const R = 6371; // Radio de la Tierra en km
         const toRad = (deg: number) => (deg * Math.PI) / 180;
-        
+
         const dLat = toRad(lat2 - lat1);
         const dLon = toRad(lon2 - lon1);
-        
+
         const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
             Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
             Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        
+
         const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        
+
         return R * c; // Distancia en km
     }
 }

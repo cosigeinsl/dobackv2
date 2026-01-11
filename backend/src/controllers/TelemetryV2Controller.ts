@@ -1142,12 +1142,20 @@ export class TelemetryV2Controller {
                 where.vehicleId = vehicleId as string;
             }
 
+            // ✅ CORRECCIÓN: Usar zona horaria Europe/Madrid para filtros de fecha
+            // Esto asegura consistencia con getLocalDateKey que se define más abajo
             if (from || to) {
                 where.startTime = {};
-                if (from) where.startTime.gte = new Date(from as string);
+                if (from) {
+                    // Interpretar la fecha como medianoche en Europe/Madrid
+                    // new Date('YYYY-MM-DD') lo interpreta como UTC medianoche
+                    // Para mantener consistencia, usamos el mismo formato que getLocalDateKey
+                    const fromDate = new Date(`${from}T00:00:00`);
+                    where.startTime.gte = fromDate;
+                }
                 if (to) {
-                    const toDate = new Date(to as string);
-                    toDate.setHours(23, 59, 59, 999);
+                    // Interpretar la fecha como fin de día (23:59:59) en Europe/Madrid
+                    const toDate = new Date(`${to}T23:59:59`);
                     where.startTime.lte = toDate;
                 }
             }
@@ -1192,9 +1200,23 @@ export class TelemetryV2Controller {
                 maxSpeed: number;
             }>();
 
+            // ✅ CORRECCIÓN: Usar zona horaria local (Europe/Madrid) para dateKey
+            // Esto evita problemas cuando una sesión empieza cerca de medianoche UTC
+            const getLocalDateKey = (date: Date): string => {
+                // Convertir a zona horaria Europe/Madrid usando Intl.DateTimeFormat
+                const formatter = new Intl.DateTimeFormat('en-CA', {
+                    timeZone: 'Europe/Madrid',
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit'
+                });
+                // Formato 'en-CA' devuelve YYYY-MM-DD directamente
+                return formatter.format(date);
+            };
+
             // Inicializar mapas de resumen
             for (const session of sessions) {
-                const dateKey = session.startTime.toISOString().split('T')[0];
+                const dateKey = getLocalDateKey(session.startTime);
                 const summaryKey = `${session.vehicleId}_${dateKey}`;
 
                 if (!summaryMap.has(summaryKey)) {
@@ -1223,55 +1245,46 @@ export class TelemetryV2Controller {
             // Obtener todas las métricas en batch (optimización)
             const sessionIds = sessions.map(s => s.id);
 
-            // Obtener distancias (priorizar matchedDistance, sino calcular desde GPS)
+            // ✅ UNIFICACIÓN: Usar SIEMPRE cálculo desde GPS con smoothing (igual que KPIs)
+            // Importar el calculador de distancia unificado
+            const { calculateDistanceFromGPS } = await import('../utils/distanceCalculator');
+
             const sessionsWithDistance = await Promise.all(sessions.map(async (session) => {
                 let sessionDistanceKm = 0;
                 
-                // Priorizar matchedDistance si existe
-                if (session.matchedDistance !== null && session.matchedDistance !== undefined) {
-                    sessionDistanceKm = session.matchedDistance / 1000; // Convertir metros a km
-                } else {
-                    // Calcular desde GPS usando la misma lógica que calculateSessionSummary
-                    const gpsPoints = await prisma.gpsMeasurement.findMany({
+                // ✅ SIEMPRE calcular desde GPS con smoothing (NO usar matchedDistance)
+                // Esto garantiza consistencia con KPIs
+                const gpsPointsRaw = await prisma.gpsMeasurement.findMany({
                         where: { sessionId: session.id },
                         orderBy: { timestamp: 'asc' },
                         select: {
                             latitude: true,
-                            longitude: true
+                        longitude: true,
+                        timestamp: true,
+                        speed: true,
+                        sessionId: true
                         },
                         take: 10000 // Limitar para rendimiento
                     });
 
-                    if (gpsPoints.length > 1) {
-                        for (let i = 1; i < gpsPoints.length; i++) {
-                            const prev = gpsPoints[i - 1];
-                            const curr = gpsPoints[i];
-
-                            // Filtrar puntos GPS inválidos (misma lógica que calculateSessionSummary)
-                            if (prev.latitude === 0 && prev.longitude === 0) continue;
-                            if (curr.latitude === 0 && curr.longitude === 0) continue;
-                            if (prev.latitude < 35 || prev.latitude > 45) continue;
-                            if (curr.latitude < 35 || curr.latitude > 45) continue;
-                            if (prev.longitude < -10 || prev.longitude > 5) continue;
-                            if (curr.longitude < -10 || curr.longitude > 5) continue;
-
-                            const distance = this.calculateHaversineDistance(
-                                prev.latitude, prev.longitude,
-                                curr.latitude, curr.longitude
-                            );
-
-                            // Filtrar distancias irreales (>10km entre puntos consecutivos)
-                            if (distance <= 10) {
-                                sessionDistanceKm += distance;
-                            }
-                        }
-                    }
+                if (gpsPointsRaw.length > 1) {
+                    // ✅ Usar el mismo algoritmo que KPIs: smoothing con alpha=0.6
+                    const distanceResult = calculateDistanceFromGPS(gpsPointsRaw, {
+                        enableSmoothing: true,
+                        smoothingAlpha: 0.6,  // Mismo valor que en KPIs
+                        maxJumpKm: 10,        // Filtrar saltos > 10km
+                        minLat: 35,           // España peninsular
+                        maxLat: 45,
+                        minLon: -10,
+                        maxLon: 5
+                    });
+                    sessionDistanceKm = distanceResult.totalDistanceKm;
                 }
 
                 return {
                     sessionId: session.id,
                     vehicleId: session.vehicleId,
-                    dateKey: session.startTime.toISOString().split('T')[0],
+                    dateKey: getLocalDateKey(session.startTime),
                     distanceKm: Math.round(sessionDistanceKm * 100) / 100,
                     durationSeconds: session.endTime
                         ? Math.floor((session.endTime.getTime() - session.startTime.getTime()) / 1000)
@@ -1342,7 +1355,7 @@ export class TelemetryV2Controller {
                 const session = sessions.find(s => s.id === event.session_id);
                 if (!session) continue;
 
-                const dateKey = session.startTime.toISOString().split('T')[0];
+                const dateKey = getLocalDateKey(session.startTime);
                 const summaryKey = `${session.vehicleId}_${dateKey}`;
                 const summary = summaryMap.get(summaryKey);
                 

@@ -1,0 +1,775 @@
+import { useEffect } from 'react';
+import { useQuery, UseQueryOptions } from '@tanstack/react-query';
+import { useAuth } from '../contexts/AuthContext';
+import { apiService } from '../services/api';
+import {
+    KPIData,
+    loadKPIData,
+    transformKPIDataToCompleteSummary,
+    UnifiedDataOptions
+} from '../services/unifiedDataService';
+import { logger } from '../utils/logger';
+import { useGlobalFilters } from './useGlobalFilters';
+
+/**
+ * Hook unificado para cargar datos de KPIs con React Query
+ */
+export function useKPIsData(options?: {
+    enabled?: boolean;
+    staleTime?: number;
+    gcTime?: number;
+}) {
+    const { user } = useAuth();
+    const { filters, getApiQuery } = useGlobalFilters();
+
+    const apiQuery = getApiQuery();
+    const queryOptions: UnifiedDataOptions = {
+        organizationId: user?.organizationId,
+        startDate: apiQuery.startDate || apiQuery.from,
+        endDate: apiQuery.endDate || apiQuery.to,
+        vehicleIds: apiQuery['vehicleIds[]'] || (apiQuery.vehicleIds ? (Array.isArray(apiQuery.vehicleIds) ? apiQuery.vehicleIds : [apiQuery.vehicleIds]) : undefined)
+    };
+
+    const queryKey = ['kpis', 'unified', queryOptions, (filters as any).filterVersion || 0];
+
+    const queryConfig: UseQueryOptions<KPIData, Error> = {
+        queryKey,
+        queryFn: async () => {
+            logger.info('Cargando KPIs desde hook unificado', { queryOptions });
+            return await loadKPIData(queryOptions);
+        },
+        enabled: options?.enabled !== false && !!user?.organizationId,
+        staleTime: options?.staleTime ?? 60 * 1000, // 1 minuto por defecto
+        gcTime: options?.gcTime ?? 5 * 60 * 1000, // 5 minutos por defecto
+        retry: 2,
+        retryDelay: 1000
+    };
+
+    const query = useQuery(queryConfig);
+
+    // Transformar datos a formato CompleteSummary para compatibilidad
+    const transformedData = query.data ? transformKPIDataToCompleteSummary(query.data) : undefined;
+
+    return {
+        ...query,
+        data: transformedData,
+        kpisData: query.data, // Datos en formato unificado
+        kpis: transformedData // Alias para compatibilidad
+    };
+}
+
+/**
+ * Hook específico para datos de puntos negros
+ * Carga clusters y ranking en paralelo
+ */
+export function useBlackSpotsData(options?: {
+    enabled?: boolean;
+    staleTime?: number;
+    additionalParams?: Record<string, any>;
+}) {
+    const { user } = useAuth();
+    const { getApiQuery } = useGlobalFilters();
+
+    const apiQuery = getApiQuery();
+
+    // Construir parámetros de query base (SIN additionalParams para evitar duplicación)
+    const baseParams: Record<string, any> = {
+        organizationId: user?.organizationId,
+        ...(apiQuery.startDate || apiQuery.from ? { startDate: apiQuery.startDate || apiQuery.from } : {}),
+        ...(apiQuery.endDate || apiQuery.to ? { endDate: apiQuery.endDate || apiQuery.to } : {}),
+        ...(apiQuery['vehicleIds[]'] && apiQuery['vehicleIds[]'].length > 0
+            ? { vehicleIds: apiQuery['vehicleIds[]'] }
+            : {})
+    };
+
+    const queryKey = ['blackSpots', 'unified', baseParams, options?.additionalParams];
+
+    const query = useQuery({
+        queryKey,
+        queryFn: async () => {
+            logger.info('Cargando puntos negros desde hook unificado', { baseParams, additionalParams: options?.additionalParams });
+
+            // Construir parámetros para critical-points (baseParams + additionalParams)
+            const criticalPointsParams = new URLSearchParams();
+            
+            // Agregar parámetros base
+            Object.keys(baseParams).forEach(key => {
+                const value = baseParams[key];
+                if (Array.isArray(value)) {
+                    value.forEach(v => criticalPointsParams.append(key, String(v)));
+                } else if (value !== undefined && value !== null) {
+                    criticalPointsParams.append(key, String(value));
+                }
+            });
+
+            // Agregar parámetros adicionales específicos (solo una vez)
+            if (options?.additionalParams) {
+                Object.keys(options.additionalParams).forEach(key => {
+                    const value = options.additionalParams![key];
+                    if (value !== undefined && value !== null && value !== 'all') {
+                        criticalPointsParams.append(key, String(value));
+                    }
+                });
+            }
+
+            // Construir parámetros para ranking (similar pero con limit y force)
+            const rankingParams = new URLSearchParams(criticalPointsParams);
+            rankingParams.append('limit', '15');
+            rankingParams.append('force', 'true');
+
+            // Cargar ambos endpoints en paralelo
+            const [clustersResponse, rankingResponse] = await Promise.all([
+                apiService.get(`/api/hotspots/critical-points?${criticalPointsParams.toString()}`),
+                apiService.get(`/api/hotspots/ranking?${rankingParams.toString()}`)
+            ]);
+
+            // Extraer datos de clusters
+            let clustersData: any;
+            if ((clustersResponse as any).success !== undefined) {
+                const resp = clustersResponse as unknown as { success: boolean; data: any };
+                if (resp.success && resp.data) {
+                    const root: any = resp as any;
+                    clustersData = (root.data && root.data.data) ? root.data.data : resp.data;
+                } else {
+                    throw new Error('Invalid clusters response format');
+                }
+            } else {
+                clustersData = clustersResponse as unknown as any;
+            }
+
+            // Extraer datos de ranking
+            let rankingData: any;
+            if ((rankingResponse as any).success !== undefined) {
+                const resp = rankingResponse as unknown as { success: boolean; data: any };
+                if (resp.success && resp.data) {
+                    const root: any = resp as any;
+                    rankingData = (root.data && root.data.data) ? root.data.data : resp.data;
+                } else {
+                    throw new Error('Invalid ranking response format');
+                }
+            } else {
+                rankingData = rankingResponse as unknown as any;
+            }
+
+            // Extraer ranking de la respuesta
+            const rankingResponseData = rankingResponse as any;
+            const ranking = rankingData?.ranking || rankingData?.data?.ranking || rankingResponseData?.data?.ranking || [];
+
+            return {
+                clusters: Array.isArray(clustersData?.clusters) ? clustersData.clusters : [],
+                ranking: Array.isArray(ranking) ? ranking : [],
+                statistics: clustersData?.statistics || rankingData?.statistics || null,
+                apiTotals: clustersData?.statistics ? {
+                    totalEvents: clustersData.statistics.totalEvents ?? 0,
+                    totalClusters: clustersData.statistics.totalClusters ?? 0
+                } : null,
+                // ✅ MEJORA: Incluir eventos sin coordenadas
+                eventsWithoutCoords: clustersData?.statistics?.eventsWithoutCoords ?? 0,
+                totalEventsIncludingNoCoords: clustersData?.statistics?.totalEventsIncludingNoCoords ?? 0
+            };
+        },
+        enabled: options?.enabled !== false && !!user?.organizationId,
+        staleTime: options?.staleTime ?? 120 * 1000, // 2 minutos por defecto
+        gcTime: 5 * 60 * 1000, // 5 minutos por defecto
+        retry: 2,
+        retryDelay: 1000
+    });
+
+    return {
+        ...query,
+        data: query.data || { clusters: [], ranking: [], statistics: null, apiTotals: null, eventsWithoutCoords: 0, totalEventsIncludingNoCoords: 0 },
+        clusters: query.data?.clusters || [],
+        ranking: query.data?.ranking || [],
+        statistics: query.data?.statistics || null,
+        apiTotals: query.data?.apiTotals || null,
+        // ✅ MEJORA: Exponer eventos sin coordenadas
+        eventsWithoutCoords: query.data?.eventsWithoutCoords || 0,
+        totalEventsIncludingNoCoords: query.data?.totalEventsIncludingNoCoords || 0
+    };
+}
+
+/**
+ * Hook específico para datos de velocidad
+ * Carga violaciones y zonas críticas en paralelo
+ */
+export function useSpeedData(options?: {
+    enabled?: boolean;
+    staleTime?: number;
+    additionalParams?: Record<string, any>;
+}) {
+    const { user } = useAuth();
+    const { getApiQuery } = useGlobalFilters();
+
+    const apiQuery = getApiQuery();
+
+    // Construir parámetros de query base (SIN additionalParams para evitar duplicación)
+    const baseParams: Record<string, any> = {
+        organizationId: user?.organizationId,
+        ...(apiQuery.startDate || apiQuery.from ? { startDate: apiQuery.startDate || apiQuery.from } : {}),
+        ...(apiQuery.endDate || apiQuery.to ? { endDate: apiQuery.endDate || apiQuery.to } : {}),
+        ...(apiQuery['vehicleIds[]'] && apiQuery['vehicleIds[]'].length > 0
+            ? { vehicleIds: apiQuery['vehicleIds[]'].join(',') }
+            : {})
+    };
+
+    const queryKey = ['speed', 'unified', baseParams, options?.additionalParams];
+
+    const query = useQuery({
+        queryKey,
+        queryFn: async () => {
+            logger.info('Cargando datos de velocidad desde hook unificado', { baseParams, additionalParams: options?.additionalParams });
+
+            // Construir parámetros para violations (baseParams + additionalParams)
+            const violationsParams = new URLSearchParams();
+            
+            // Agregar parámetros base
+            Object.keys(baseParams).forEach(key => {
+                const value = baseParams[key];
+                if (value !== undefined && value !== null) {
+                    violationsParams.append(key, String(value));
+                }
+            });
+
+            // Agregar parámetros adicionales específicos (solo una vez, omitir 'all')
+            if (options?.additionalParams) {
+                Object.keys(options.additionalParams).forEach(key => {
+                    const value = options.additionalParams![key];
+                    if (value !== undefined && value !== null && value !== 'all') {
+                        violationsParams.append(key, String(value));
+                    }
+                });
+            }
+
+            // Construir parámetros para critical-zones (mismos que violations)
+            const zonesParams = new URLSearchParams(violationsParams);
+
+            // Cargar ambos endpoints en paralelo
+            const [violationsResponse, zonesResponse] = await Promise.all([
+                apiService.get(`/api/speed/violations?${violationsParams.toString()}`),
+                apiService.get(`/api/speed/critical-zones?${zonesParams.toString()}`)
+            ]);
+
+            // Extraer datos de violations
+            let violationsData: any;
+            if ((violationsResponse as any).success !== undefined) {
+                const resp = violationsResponse as unknown as { success: boolean; data: any };
+                if (resp.success && resp.data) {
+                    violationsData = resp.data;
+                } else {
+                    throw new Error('Invalid violations response format');
+                }
+            } else {
+                violationsData = violationsResponse as unknown as any;
+            }
+
+            // Extraer datos de zones
+            let zonesData: any;
+            if ((zonesResponse as any).success !== undefined) {
+                const resp = zonesResponse as unknown as { success: boolean; data: any };
+                if (resp.success && resp.data) {
+                    const root: any = resp as any;
+                    zonesData = (root.data && root.data.data) ? root.data.data : resp.data;
+                } else {
+                    throw new Error('Invalid zones response format');
+                }
+            } else {
+                zonesData = zonesResponse as unknown as any;
+            }
+
+            // Extraer ranking de zonas críticas
+            const zonesResponseData = zonesResponse as any;
+            const ranking = zonesData?.ranking || zonesData?.data?.ranking || zonesResponseData?.data?.ranking || [];
+
+            return {
+                violations: violationsData.violations || [],
+                stats: violationsData.stats || {},
+                summary: violationsData.summary || {},
+                criticalZones: Array.isArray(ranking) ? ranking : []
+            };
+        },
+        enabled: options?.enabled !== false && !!user?.organizationId,
+        staleTime: options?.staleTime ?? 120 * 1000, // 2 minutos por defecto
+        gcTime: 5 * 60 * 1000, // 5 minutos por defecto
+        retry: 2,
+        retryDelay: 1000
+    });
+
+    return {
+        ...query,
+        data: query.data || { violations: [], stats: {}, summary: {}, criticalZones: [] },
+        violations: query.data?.violations || [],
+        stats: query.data?.stats || {},
+        summary: query.data?.summary || {},
+        criticalZones: query.data?.criticalZones || []
+    };
+}
+
+/**
+ * Hook específico para datos de sesiones con paginación
+ */
+export function useSessionsData(options?: {
+    page?: number;
+    limit?: number;
+    enabled?: boolean;
+    staleTime?: number;
+    additionalParams?: Record<string, any>;
+}) {
+    const { user } = useAuth();
+    const { getApiQuery } = useGlobalFilters();
+
+    const page = options?.page ?? 1;
+    const limit = options?.limit ?? 50;
+    const apiQuery = getApiQuery();
+
+    // Construir parámetros de query
+    const queryParams: Record<string, any> = {
+        page: String(page),
+        limit: String(limit),
+        organizationId: user?.organizationId,
+        ...(apiQuery.startDate || apiQuery.from ? { from: apiQuery.startDate || apiQuery.from } : {}),
+        ...(apiQuery.endDate || apiQuery.to ? { to: apiQuery.endDate || apiQuery.to } : {}),
+        ...(apiQuery['vehicleIds[]'] && apiQuery['vehicleIds[]'].length > 0
+            ? { vehicleId: apiQuery['vehicleIds[]'][0] } // Solo primer vehículo para compatibilidad
+            : {}),
+        ...(options?.additionalParams || {})
+    };
+
+    const queryKey = ['sessions', 'unified', queryParams, page, limit];
+
+    const query = useQuery({
+        queryKey,
+        queryFn: async () => {
+            logger.info('Cargando sesiones desde hook unificado', { queryParams });
+
+            const params = new URLSearchParams();
+            Object.keys(queryParams).forEach(key => {
+                const value = queryParams[key];
+                if (value !== undefined && value !== null) {
+                    params.append(key, String(value));
+                }
+            });
+
+            const response = await apiService.get(`/api/telemetry-v2/sessions?${params.toString()}`);
+
+            // Extraer datos de la respuesta
+            let data: any;
+            if ((response as any).success !== undefined) {
+                const resp = response as unknown as { success: boolean; data: any[]; pagination: any };
+                if (resp.success && resp.data) {
+                    data = {
+                        sessions: resp.data,
+                        pagination: resp.pagination
+                    };
+                } else {
+                    throw new Error('Invalid response format');
+                }
+            } else {
+                data = response as unknown as { sessions: any[]; pagination: any };
+            }
+
+            return data;
+        },
+        enabled: options?.enabled !== false && !!user?.organizationId,
+        staleTime: options?.staleTime ?? 60 * 1000, // 1 minuto por defecto
+        gcTime: 5 * 60 * 1000, // 5 minutos por defecto
+        retry: 2,
+        retryDelay: 1000
+    });
+
+    return {
+        ...query,
+        data: query.data?.sessions || [],
+        pagination: query.data?.pagination || null,
+        meta: query.data?.pagination || null,
+        hasMore: query.data?.pagination?.hasMore || false
+    };
+}
+
+/**
+ * Hook específico para distribución temporal de estados operacionales
+ * Usado en KPIsTab para gráfica de evolución por día
+ */
+export function useTimeDistribution(options?: {
+    enabled?: boolean;
+    staleTime?: number;
+}) {
+    const { user } = useAuth();
+    const { getApiQuery, filters, vehicles, selectedFireStation } = useGlobalFilters();
+
+    const apiQuery = getApiQuery();
+
+    // Construir parámetros de query
+    const queryParams: Record<string, any> = {
+        organizationId: user?.organizationId,
+        ...(apiQuery.startDate || apiQuery.from ? { from: apiQuery.startDate || apiQuery.from } : {}),
+        ...(apiQuery.endDate || apiQuery.to ? { to: apiQuery.endDate || apiQuery.to } : {})
+    };
+
+    // Agregar filtro de vehículos
+    let vehicleIdsToUse: string[] | undefined;
+    if (filters.vehicles && filters.vehicles.length > 0) {
+        vehicleIdsToUse = filters.vehicles;
+    } else if (selectedFireStation && vehicles.length > 0) {
+        vehicleIdsToUse = vehicles.map((v: any) => v.id);
+    }
+
+    if (vehicleIdsToUse && vehicleIdsToUse.length > 0) {
+        queryParams['vehicleIds[]'] = vehicleIdsToUse;
+    }
+
+    const queryKey = ['timeDistribution', 'unified', queryParams];
+
+    const query = useQuery({
+        queryKey,
+        queryFn: async () => {
+            logger.info('Cargando distribución temporal desde hook unificado', { queryParams });
+
+            const params = new URLSearchParams();
+            Object.keys(queryParams).forEach(key => {
+                const value = queryParams[key];
+                if (Array.isArray(value)) {
+                    value.forEach(v => params.append(key, String(v)));
+                } else if (value !== undefined && value !== null) {
+                    params.append(key, String(value));
+                }
+            });
+            // ✅ UNIFICACIÓN: Usar servicio unificado para garantizar consistencia con KPIs
+            params.append('unified', 'true');
+
+            const response = await apiService.get(`/api/operational-keys/estados-summary?${params.toString()}`);
+
+            // Extraer datos de la respuesta
+            let data: any;
+            if ((response as any).success !== undefined) {
+                const resp = response as unknown as { success: boolean; data: any };
+                if (resp.success && resp.data) {
+                    data = resp.data;
+                } else {
+                    throw new Error('Invalid response format');
+                }
+            } else {
+                data = response as unknown as any;
+            }
+
+            return {
+                timeDistribution: data.timeDistribution || []
+            };
+        },
+        enabled: options?.enabled !== false && !!user?.organizationId,
+        staleTime: options?.staleTime ?? 60 * 1000, // 1 minuto por defecto
+        gcTime: 5 * 60 * 1000, // 5 minutos por defecto
+        retry: 2,
+        retryDelay: 1000
+    });
+
+    return {
+        ...query,
+        timeDistribution: query.data?.timeDistribution || []
+    };
+}
+
+/**
+ * Hook opcional para ranking de sesiones
+ * Usado en SessionsAndRoutesView para mostrar ranking por métricas
+ */
+export function useSessionsRanking(options?: {
+    metric?: 'events' | 'distance' | 'duration' | 'speed';
+    limit?: number;
+    enabled?: boolean;
+    staleTime?: number;
+}) {
+    const { user } = useAuth();
+    const { getApiQuery, filters } = useGlobalFilters();
+
+    const apiQuery = getApiQuery();
+    const metric = options?.metric || 'events';
+    const limit = options?.limit || 10;
+
+    // Construir parámetros de query
+    const queryParams: Record<string, any> = {
+        organizationId: user?.organizationId,
+        metric: String(metric),
+        limit: String(limit),
+        ...(apiQuery.startDate || apiQuery.from ? { startDate: apiQuery.startDate || apiQuery.from } : {}),
+        ...(apiQuery.endDate || apiQuery.to ? { endDate: apiQuery.endDate || apiQuery.to } : {})
+    };
+
+    // Agregar filtros de vehículos
+    if (apiQuery['vehicleIds[]'] && apiQuery['vehicleIds[]'].length > 0) {
+        queryParams.vehicleIds = apiQuery['vehicleIds[]'].join(',');
+    } else if (filters.vehicles && filters.vehicles.length > 0) {
+        queryParams.vehicleIds = filters.vehicles.join(',');
+    }
+
+    const queryKey = ['sessionsRanking', 'unified', queryParams, metric, limit];
+
+    const query = useQuery({
+        queryKey,
+        queryFn: async () => {
+            logger.info('Cargando ranking de sesiones desde hook unificado', { queryParams });
+
+            const params = new URLSearchParams();
+            Object.keys(queryParams).forEach(key => {
+                const value = queryParams[key];
+                if (value !== undefined && value !== null) {
+                    params.append(key, String(value));
+                }
+            });
+
+            const response = await apiService.get(`/api/sessions/ranking?${params.toString()}`);
+
+            // Extraer datos de la respuesta
+            let data: any;
+            if ((response as any).success !== undefined) {
+                const resp = response as unknown as { success: boolean; data: any };
+                if (resp.success && resp.data) {
+                    const root: any = resp as any;
+                    data = (root.data && root.data.data) ? root.data.data : resp.data;
+                } else {
+                    throw new Error('Invalid response format');
+                }
+            } else {
+                data = response as unknown as any;
+            }
+
+            const rankingData = data?.ranking || data?.data?.ranking || [];
+
+            // Adaptar formato del ranking
+            const adaptedRanking = rankingData.map((session: any) => ({
+                ...session,
+                isDaily: false,
+                sessionDate: session.startTime ? new Date(session.startTime).toISOString().split('T')[0] : undefined,
+                sessionId: session.sessionId || session.id,
+                vehicleName: session.vehicleName || 'Vehículo',
+                vehicleId: session.vehicleId
+            }));
+
+            return {
+                ranking: adaptedRanking,
+                total: data?.total || adaptedRanking.length,
+                metric
+            };
+        },
+        enabled: options?.enabled !== false && !!user?.organizationId,
+        staleTime: options?.staleTime ?? 60 * 1000, // 1 minuto por defecto
+        gcTime: 5 * 60 * 1000, // 5 minutos por defecto
+        retry: 2,
+        retryDelay: 1000
+    });
+
+    return {
+        ...query,
+        ranking: query.data?.ranking || [],
+        total: query.data?.total || 0,
+        metric: query.data?.metric || metric
+    };
+}
+
+/**
+ * Hook opcional para timeline operativo de sesiones
+ * Usado en SessionsAndRoutesView para mostrar timeline con eventos
+ */
+export function useSessionsTimeline(options?: {
+    sessionIds?: string[];
+    enabled?: boolean;
+    staleTime?: number;
+}) {
+    const { user } = useAuth();
+    const sessionIds = options?.sessionIds || [];
+
+    // ✅ CORRECCIÓN: Calcular isEnabled basándose en sessionIds, ignorando options?.enabled si hay sessionIds
+    // Si hay sessionIds, siempre habilitar la query (a menos que options?.enabled sea explícitamente false)
+    const hasSessionIds = sessionIds.length > 0;
+    const isEnabled = (options?.enabled !== false) && !!user?.organizationId && hasSessionIds;
+    // ✅ Incluir hasSessionIds en queryKey para que React Query detecte cambios cuando sessionIds pasa de vacío a tener valores
+    const queryKey = ['sessionsTimeline', 'unified', sessionIds.sort().join(','), isEnabled, hasSessionIds];
+
+    const query = useQuery({
+        queryKey,
+        queryFn: async () => {
+            if (!sessionIds || sessionIds.length === 0) {
+                logger.debug('⚠️ useSessionsTimeline: sessionIds vacío, retornando null');
+                return null;
+            }
+
+            if (process.env.NODE_ENV === 'development') {
+                logger.info('🔄 Cargando timeline operativo desde hook unificado', { 
+                    sessionIdsCount: sessionIds.length,
+                    sessionIds: sessionIds.slice(0, 5) // Primeros 5 para log
+                });
+            }
+
+            const sessionIdsParam = sessionIds.join(',');
+            const response = await apiService.get<any>(`/api/sessions/timeline?sessionIds=${sessionIdsParam}`);
+
+            if (process.env.NODE_ENV === 'development') {
+                logger.info('📥 Respuesta de timeline operativo recibida', {
+                    success: response.success,
+                    hasTimeline: !!response.timeline,
+                    hasData: !!response.data,
+                    responseKeys: Object.keys(response),
+                    sessionIdsCount: sessionIds.length
+                });
+            }
+
+            // ✅ CORRECCIÓN: El backend ahora envía los datos directamente en la raíz
+            // Estructura: { success: true, timeline: [...], segments: [...], cached: false }
+            if (response.success && response.timeline) {
+                if (process.env.NODE_ENV === 'development') {
+                    logger.info('✅ Timeline operativo cargado exitosamente', {
+                        hasTimeline: !!response.timeline,
+                        timelineLength: response.timeline?.length || 0,
+                        hasSegments: !!response.segments,
+                        segmentsLength: response.segments?.length || 0,
+                        cached: response.cached
+                    });
+                }
+                return response;  // Retornar response directamente (ya tiene timeline, segments, etc.)
+            }
+
+            if (process.env.NODE_ENV === 'development') {
+                logger.warn('⚠️ Timeline operativo: respuesta sin datos válidos', {
+                    success: response.success,
+                    hasData: !!response.data,
+                    hasTimeline: !!response.timeline,
+                    responseKeys: Object.keys(response)
+                });
+            }
+            return null;
+        },
+        enabled: isEnabled,
+        staleTime: options?.staleTime ?? 60 * 1000, // 1 minuto por defecto
+        gcTime: 5 * 60 * 1000, // 5 minutos por defecto
+        retry: 2,
+        retryDelay: 1000
+    });
+
+    // ✅ DEBUG: Log del estado de la query (solo en desarrollo)
+    useEffect(() => {
+        if (process.env.NODE_ENV === 'development') {
+            const calculatedEnabled = options?.enabled !== false && !!user?.organizationId && sessionIds.length > 0;
+            logger.info('🔍 useSessionsTimeline query state', {
+                enabled: isEnabled,
+                calculatedEnabled,
+                isLoading: query.isLoading,
+                isFetching: query.isFetching,
+                isError: query.isError,
+                error: query.error,
+                hasData: !!query.data,
+                sessionIdsCount: sessionIds.length,
+                sessionIds: sessionIds.slice(0, 5),
+                organizationId: user?.organizationId,
+                optionsEnabled: options?.enabled,
+                queryKey: queryKey.join(',')
+            });
+        }
+    }, [query.isLoading, query.isFetching, query.isError, query.data, sessionIds.length, isEnabled, user?.organizationId, options?.enabled, queryKey]);
+
+    return {
+        ...query,
+        timelineData: query.data || null
+    };
+}
+
+/**
+ * Hook opcional para ruta de una sesión individual
+ * Usa cache local para evitar recargas innecesarias
+ */
+export function useSessionRoute(options?: {
+    sessionId?: string;
+    enabled?: boolean;
+    staleTime?: number;
+}) {
+    const { user } = useAuth();
+    const sessionId = options?.sessionId;
+
+    const queryKey = ['sessionRoute', 'unified', sessionId];
+
+    const query = useQuery({
+        queryKey,
+        queryFn: async () => {
+            if (!sessionId) {
+                return null;
+            }
+
+            logger.info('Cargando ruta de sesión desde hook unificado', { sessionId });
+
+            const response = await apiService.get<any>(`/api/session-route/${sessionId}`);
+
+            if (response.success && response.data) {
+                return response.data;
+            }
+
+            return null;
+        },
+        enabled: options?.enabled !== false && !!user?.organizationId && !!sessionId,
+        staleTime: options?.staleTime ?? 5 * 60 * 1000, // 5 minutos por defecto (rutas no cambian)
+        gcTime: 10 * 60 * 1000, // 10 minutos por defecto
+        retry: 2,
+        retryDelay: 1000
+    });
+
+    return {
+        ...query,
+        routeData: query.data || null
+    };
+}
+
+/**
+ * Hook opcional para reporte diario
+ * Usado en SessionsAndRoutesView para mostrar reportes diarios
+ */
+export function useDailyReport(options?: {
+    vehicleId?: string;
+    date?: string;
+    enabled?: boolean;
+    staleTime?: number;
+}) {
+    const { user } = useAuth();
+    const vehicleId = options?.vehicleId;
+    const date = options?.date;
+
+    const queryKey = ['dailyReport', 'unified', vehicleId, date];
+
+    const query = useQuery({
+        queryKey,
+        queryFn: async () => {
+            if (!vehicleId || !date) {
+                return null;
+            }
+
+            logger.info('Cargando reporte diario desde hook unificado', { vehicleId, date });
+
+            const params = new URLSearchParams({
+                vehicleId,
+                date
+            });
+
+            const response = await apiService.get<any>(`/api/sessions/daily-report?${params.toString()}`, {
+                timeout: 120000 // 2 minutos
+            });
+
+            if (response.success && response.data?.missions) {
+                return {
+                    missions: response.data.missions,
+                    ...response.data
+                };
+            }
+
+            return null;
+        },
+        enabled: options?.enabled !== false && !!user?.organizationId && !!vehicleId && !!date,
+        staleTime: options?.staleTime ?? 2 * 60 * 1000, // 2 minutos por defecto
+        gcTime: 5 * 60 * 1000, // 5 minutos por defecto
+        retry: 1, // Solo 1 retry para reportes que pueden tardar
+        retryDelay: 2000
+    });
+
+    return {
+        ...query,
+        missions: query.data?.missions || [],
+        dailyReport: query.data || null,
+        error: query.error ? (query.error instanceof Error ? query.error.message : String(query.error)) : null
+    };
+}
+

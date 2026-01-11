@@ -1,10 +1,16 @@
 import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
+import { requireOrg } from '../middleware/requireOrg';
+import { authenticate } from '../middleware/auth';
 import { logger } from '../utils/logger';
 import { normalizeSeverityLower } from '../utils/severity';
 
 const router = Router();
 const prisma = new PrismaClient();
+
+// ✅ SEGURIDAD: Middleware de autenticación para todas las rutas
+router.use(authenticate);
+router.use(requireOrg);
 
 // Interface para punto crítico
 interface CriticalPoint {
@@ -34,7 +40,12 @@ interface StabilityFilters {
  */
 router.get('/critical-points', async (req, res) => {
     try {
-        const organizationId = (req as any).user?.organizationId || 'default';
+        // ✅ SEGURIDAD: Validación estricta de organizationId (sin fallback)
+        const organizationId = (req as any).user?.organizationId || (req as any).orgId;
+        if (!organizationId) {
+            logger.error('Organization ID no encontrado en /critical-points');
+            return res.status(400).json({ success: false, error: 'Organization ID requerido' });
+        }
         const filters: StabilityFilters = {
             severity: req.query.severity as any || 'all',
             minFrequency: parseInt(req.query.minFrequency as string) || 1,
@@ -192,7 +203,12 @@ router.get('/critical-points', async (req, res) => {
  */
 router.get('/events', async (req, res) => {
     try {
-        const organizationId = (req as any).user?.organizationId || 'default';
+        // ✅ SEGURIDAD: Validación estricta de organizationId (sin fallback)
+        const organizationId = (req as any).user?.organizationId || (req as any).orgId;
+        if (!organizationId) {
+            logger.error('Organization ID no encontrado en /events');
+            return res.status(400).json({ success: false, error: 'Organization ID requerido' });
+        }
         const filters: StabilityFilters = {
             severity: req.query.severity as any || 'all',
             vehicleIds: req.query.vehicleIds ? (req.query.vehicleIds as string).split(',') : undefined,

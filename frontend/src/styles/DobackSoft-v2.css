@@ -260,7 +260,7 @@ div[class*=MuiGrid-root][class*="MuiGrid-grid-md-8"] {
 
 /* Layout Containers - 25% smaller */
 .MuiContainer-root,
-.MuiBox-root,
+.MuiBox-root:not(.timeline-compact-box),
 .MuiPaper-root,
 .MuiCard-root,
 .MuiCardContent-root {

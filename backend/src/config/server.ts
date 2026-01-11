@@ -1,5 +1,6 @@
 import cors from 'cors';
 import express from 'express';
+import compression from 'compression';
 import passport from 'passport';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middleware/error';
@@ -78,6 +79,20 @@ import routes from '../routes';
 
 // Configuración de CORS (DEBE IR PRIMERO)
 app.use(cors(config.cors));
+
+// ✅ OPTIMIZACIÓN: Compresión gzip para responses >1KB (60-80% reducción payload)
+app.use(compression({
+    filter: (req, res) => {
+        // No comprimir si el cliente lo solicita explícitamente
+        if (req.headers['x-no-compression']) {
+            return false;
+        }
+        // Usar filtro por defecto de compression
+        return compression.filter(req, res);
+    },
+    threshold: 1024, // Solo comprimir responses >1KB
+    level: 6 // Balance entre velocidad y ratio de compresión
+}));
 
 // Configuración de body-parser
 app.use(express.json());

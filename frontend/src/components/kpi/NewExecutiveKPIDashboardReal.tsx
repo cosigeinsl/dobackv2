@@ -388,7 +388,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
     const tabs = [
         { name: 'Estados & Tiempos', icon: ClockIcon },
         { name: 'Puntos Negros', icon: ExclamationTriangleIcon },
-        { name: 'Sesiones & Recorridos', icon: MapIcon },
+        { name: 'Visor Operativo', icon: MapIcon },
         { name: 'Velocidad', icon: ChartBarIcon },
         { name: 'Incidencias', icon: ExclamationTriangleIcon },
         { name: 'Reportes', icon: DocumentTextIcon }
@@ -451,7 +451,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                 {activeTab === 2 && (
                     <div className="p-6 text-center text-gray-500">
                         <MapIcon className="h-12 w-12 mx-auto mb-4" />
-                        <p>Sesiones & Recorridos - En desarrollo</p>
+                        <p>Visor Operativo - En desarrollo</p>
                     </div>
                 )}
                 {activeTab === 3 && (

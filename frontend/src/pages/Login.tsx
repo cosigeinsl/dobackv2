@@ -231,7 +231,7 @@ export const Login: React.FC = () => {
                                         { icon: '📊', text: t('login_feat_monitor'), boldPrefix: 'Panel de control:' },
                                         { icon: '📍', text: t('login_feat_alerts'), boldPrefix: 'Puntos Negros:' },
                                         { icon: '⚡', text: t('login_feat_reports'), boldPrefix: 'Control de Velocidad:' },
-                                        { icon: '🚗', text: t('login_feat_security'), boldPrefix: 'Sesiones y Recorridos:' },
+                                        { icon: '🚗', text: t('login_feat_security'), boldPrefix: 'Visor Operativo:' },
                                         { icon: '🔐', text: t('login_feat_access') }
                                     ].map((item, index) => {
                                         const text = String(item.text);

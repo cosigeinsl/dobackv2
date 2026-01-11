@@ -178,12 +178,24 @@ const getYesterdayString = (): string => {
     return yesterday.toISOString().split('T')[0] || '';
 };
 
+// Helper para obtener fecha de hace N días
+const getDaysAgoString = (daysAgo: number): string => {
+    const date = new Date();
+    date.setDate(date.getDate() - daysAgo);
+    return date.toISOString().split('T')[0] || '';
+};
+
+// Helper para obtener fecha de hoy
+const getTodayString = (): string => {
+    return new Date().toISOString().split('T')[0] || '';
+};
+
 // Filtros por defecto (calculados una vez al cargar el módulo)
-// ✅ OPTIMIZADO: Día anterior por defecto para carga rápida (solo 1 día de datos)
+// ✅ CORRECCIÓN: Usar día anterior por defecto (como antes) para evitar errores de fechas faltantes
 export const DEFAULT_FILTERS: GlobalFilters = {
     vehicles: [],
     dateRange: {
-        // Día anterior (ayer) por defecto - carga rápida con solo 1 día de datos
+        // ✅ RESTAURADO: Usar día anterior por defecto (como antes) para evitar errores
         start: getYesterdayString(),
         end: getYesterdayString()
     },

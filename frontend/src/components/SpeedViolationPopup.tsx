@@ -150,7 +150,7 @@ const SpeedViolationPopup: React.FC<SpeedViolationPopupProps> = ({ violation, ge
                     </div>
                 </div>
 
-                {/* Exceso */}
+                {/* Exceso MÁXIMO */}
                 <div style={{
                     padding: '8px 12px',
                     borderRadius: '8px',
@@ -160,14 +160,19 @@ const SpeedViolationPopup: React.FC<SpeedViolationPopupProps> = ({ violation, ge
                     gridColumn: 'span 2'
                 }}>
                     <div style={{ fontSize: '11px', color: '#666', marginBottom: '4px' }}>
-                        EXCESO {violation.totalViolations ? `(${violation.totalViolations} puntos)` : ''}
+                        EXCESO MÁXIMO {violation.totalViolations ? `(${violation.totalViolations} puntos en episodio)` : ''}
                     </div>
                     <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#f57c00' }}>
                         +{(violation.excess || (violation.speed - violation.speedLimit)).toFixed(2)} km/h
                     </div>
                     {violation.avgExcess && violation.avgExcess !== violation.excess && (
                         <div style={{ fontSize: '10px', color: '#888', marginTop: '4px' }}>
-                            Promedio: +{violation.avgExcess.toFixed(1)} km/h
+                            Promedio del episodio: +{violation.avgExcess.toFixed(1)} km/h
+                        </div>
+                    )}
+                    {violation.durationSeconds && violation.durationSeconds > 0 && (
+                        <div style={{ fontSize: '10px', color: '#888', marginTop: '2px' }}>
+                            Duración: {formatDuration(violation.durationSeconds)}
                         </div>
                     )}
                 </div>

@@ -1,6 +1,11 @@
 # Script único de inicio para DobackSoft V3
 # Método oficial para iniciar todo el sistema
 
+# Configurar UTF-8 para mostrar emojis correctamente
+$OutputEncoding = [System.Text.Encoding]::UTF8
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+chcp 65001 | Out-Null
+
 Write-Host ""
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host "  DOBACKSOFT V3 - INICIO COMPLETO" -ForegroundColor Green
@@ -190,6 +195,11 @@ Write-Host "   Directorio: $backendDir" -ForegroundColor Gray
 
 $backendScript = Join-Path $env:TEMP "dobacksoft_backend_$timestamp.ps1"
 @"
+# Configurar UTF-8 para mostrar emojis correctamente
+`$OutputEncoding = [System.Text.Encoding]::UTF8
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+chcp 65001 | Out-Null
+
 Set-Location '$backendDir'
 Write-Host '========================================' -ForegroundColor Cyan
 Write-Host '  DOBACKSOFT BACKEND - LOGS' -ForegroundColor Green
@@ -197,6 +207,7 @@ Write-Host '========================================' -ForegroundColor Cyan
 Write-Host ''
 Write-Host 'Puerto: http://localhost:$backendPort' -ForegroundColor Yellow
 Write-Host 'Log guardado en: $backendLogFile' -ForegroundColor Gray
+Write-Host 'Encoding: UTF-8 (emojis habilitados)' -ForegroundColor Gray
 Write-Host ''
 Write-Host 'Presiona Ctrl+C para detener' -ForegroundColor Gray
 Write-Host ''
@@ -220,6 +231,11 @@ Write-Host "   Directorio: $frontendDir" -ForegroundColor Gray
 
 $frontendScript = Join-Path $env:TEMP "dobacksoft_frontend_$timestamp.ps1"
 @"
+# Configurar UTF-8 para mostrar emojis correctamente
+`$OutputEncoding = [System.Text.Encoding]::UTF8
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+chcp 65001 | Out-Null
+
 Set-Location '$frontendDir'
 Write-Host '========================================' -ForegroundColor Cyan
 Write-Host '  DOBACKSOFT FRONTEND - LOGS' -ForegroundColor Green
@@ -227,6 +243,7 @@ Write-Host '========================================' -ForegroundColor Cyan
 Write-Host ''
 Write-Host 'Puerto: http://localhost:$frontendPort' -ForegroundColor Yellow
 Write-Host 'Log guardado en: $frontendLogFile' -ForegroundColor Gray
+Write-Host 'Encoding: UTF-8 (emojis habilitados)' -ForegroundColor Gray
 Write-Host ''
 Write-Host 'Presiona Ctrl+C para detener' -ForegroundColor Gray
 Write-Host ''

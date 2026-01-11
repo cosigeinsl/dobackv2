@@ -1,20 +1,22 @@
 import { Request, Response, Router } from 'express';
-import { attachOrg } from '../middleware/attachOrg';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
+import { unifiedCacheMiddleware } from '../middleware/optimization';
 import { KPICalculationService } from '../services/KPICalculationService';
 import { logger } from '../utils/logger';
 
 const router = Router();
 
+// ✅ CORRECCIÓN 2026-01-05: Reemplazado attachOrg por requireOrg para seguridad cross-org
 // Aplicar middleware de autenticación y organización
 router.use(authenticate);
-router.use(attachOrg);
+router.use(requireOrg);
 
 /**
  * GET /api/kpi/calculate
  * Calcula KPIs reales para una organización
  */
-router.get('/calculate', async (req: Request, res: Response) => {
+router.get('/calculate', unifiedCacheMiddleware, async (req: Request, res: Response) => {
     try {
         const { startDate, endDate, vehicleIds } = req.query;
         const organizationId = (req as any).orgId;
@@ -83,7 +85,7 @@ router.get('/calculate', async (req: Request, res: Response) => {
  * GET /api/kpi/calculate/summary
  * Calcula resumen de KPIs para múltiples períodos
  */
-router.get('/calculate/summary', async (req: Request, res: Response) => {
+router.get('/calculate/summary', unifiedCacheMiddleware, async (req: Request, res: Response) => {
     try {
         const { vehicleIds } = req.query;
         const organizationId = (req as any).orgId;

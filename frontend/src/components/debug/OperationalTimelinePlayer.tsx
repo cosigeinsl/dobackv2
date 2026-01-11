@@ -4,8 +4,24 @@
  * Componente principal para reproducir el día completo con scrubbing manual
  * y modo automático tipo vídeo, sincronizando mapa, eventos, segmentos y estado.
  * 
- * @version 1.0
+ * Características:
+ * - Timeline interactivo con bandas de segmentos y eventos
+ * - Reproducción automática con controles de velocidad (0.5x a 30x)
+ * - Modos: Por puntos o Tiempo real
+ * - Vista de estado actual en tiempo real (clave operacional, rotativo, velocidad)
+ * - Mapa sincronizado con la posición actual del timeline
+ * - Eventos de estabilidad, velocidad y geocercas en tiempo real
+ * - Tiempos acumulados por clave operacional
+ * - Atajos de teclado: Espacio (play/pause), ← → (navegación), +/- (velocidad)
+ * 
+ * Integración con PDF:
+ * - El PDF se genera desde SessionsAndRoutesView usando useRouteExportFunction
+ * - El mapa del timeline NO se captura directamente en el PDF
+ * - El PDF captura el mapa principal de SessionsAndRoutesView
+ * 
+ * @version 2.0
  * @date 2025-12-15
+ * @updated 2025-12-15 - Mejoras visuales: Paper components, mejor jerarquía, transiciones suaves
  */
 
 import {
@@ -19,18 +35,31 @@ import {
 } from '@mui/icons-material';
 import {
     Box,
-    Card,
-    CardContent,
     Chip,
-    Divider,
     Grid,
     Paper,
-    Typography
+    Typography,
+    useMediaQuery,
+    useTheme
 } from '@mui/material';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { useStabilometreSettings } from '../../hooks/useStabilometreSettings';
+import '../../styles/timeline-compact.css';
+import '../../styles/timeline-visual-improvements.css';
+import { logger } from '../../utils/logger';
+import { BeepEngine } from '../../utils/stabilometre/BeepEngine';
+import { calculateStabilometreState } from '../../utils/stabilometre/domain';
 import { RouteMap } from './RouteMap';
+import { StabilometreHUD } from './StabilometreHUD';
 import { TimelineControls } from './TimelineControls';
+import { TimelineControlsEnhanced } from './TimelineControlsEnhanced';
 import { TimelineScrubber } from './TimelineScrubber';
+import { RealtimeStats } from './RealtimeStats';
+import { UpcomingEvents } from './UpcomingEvents';
+import { StabilometreExpanded } from './StabilometreExpanded';
+import { CurrentInstantCard } from './CurrentInstantCard';
+import { TimelineSkeleton } from './TimelineSkeleton';
+import { ScreenReaderAnnouncer } from './ScreenReaderAnnouncer';
 
 interface TimelinePoint {
     idx: number;
@@ -65,8 +94,18 @@ interface TimelinePoint {
     };
 }
 
+interface OfficialMetrics {
+    totalDistanceKm: number;
+    totalDurationSeconds: number;
+    avgSpeed: number;
+    maxSpeed: number;
+}
+
 interface OperationalTimelinePlayerProps {
     timeline: TimelinePoint[];
+    siSeries: Array<{ tMs: number; si: number | null }>; // ✅ NUEVO: Serie temporal SI
+    maxGapMsUsed?: number; // ✅ NUEVO: Valor usado en backend para determinar si=null
+    officialMetrics?: OfficialMetrics; // ✅ NUEVO: Métricas oficiales del backend
     segments: Array<{
         clave: number;
         nombre: string;
@@ -115,6 +154,42 @@ interface OperationalTimelinePlayerProps {
             lat: number;
             lon: number;
             timestamp: string;
+            speed?: number | null;
+        }>;
+        eventosEstabilidad?: Array<{
+            lat: number;
+            lon: number;
+            timestamp: string;
+            tipo: string;
+            severidad: string;
+            si?: number;
+            anchorIdx?: number;
+        }>;
+        eventosVelocidad?: Array<{
+            lat: number;
+            lon: number;
+            timestamp: string;
+            velocidad: number;
+            limite: number;
+            exceso: number;
+            tipo?: string;
+            anchorIdx?: number;
+        }>;
+        eventosGeocerca?: Array<{
+            geofenceId: string;
+            geofenceName?: string;
+            type: 'ENTER' | 'EXIT';
+            lat: number;
+            lon: number;
+            timestamp: string;
+            anchorIdx?: number;
+        }>;
+        geocercas?: Array<{
+            id: string;
+            name: string;
+            polygon?: Array<[number, number]>;
+            color?: string;
+            type?: string;
         }>;
         bounds: {
             north: number;
@@ -126,27 +201,43 @@ interface OperationalTimelinePlayerProps {
     onInstantClick?: (anchorIdx: number) => void;
 }
 
+// ✅ NUEVO: Interface para métodos imperativos (ref)
+export interface OperationalTimelinePlayerRef {
+    seekTo: (anchorIdx: number) => void;
+    pause: () => void;
+    play: () => void;
+}
+
 const SPEED_OPTIONS = [0.5, 1, 2, 5, 10, 30];
 
 const OP_KEY_INFO: Record<number, { name: string; icon: React.ReactElement; color: string }> = {
-    0: { name: 'TALLER', icon: <BuildIcon />, color: '#6366f1' },
-    1: { name: 'PARQUE', icon: <HomeIcon />, color: '#10b981' },
-    2: { name: 'EMERGENCIA', icon: <CarIcon />, color: '#ef4444' },
-    3: { name: 'INCENDIO', icon: <FireIcon />, color: '#f97316' },
-    5: { name: 'REGRESO', icon: <CarIcon />, color: '#6b7280' }
+    0: { name: 'Clave 0', icon: <BuildIcon />, color: '#6366f1' },
+    1: { name: 'Clave 1', icon: <HomeIcon />, color: '#3b82f6' },
+    2: { name: 'Clave 2', icon: <CarIcon />, color: '#ec4899' },
+    3: { name: 'Clave 3', icon: <FireIcon />, color: '#a855f7' },
+    5: { name: 'Clave 5', icon: <CarIcon />, color: '#6b7280' }
 };
 
 const formatDuration = (seconds: number): string => {
-    const mins = Math.floor(seconds / 60);
+    if (seconds < 0) seconds = 0;
+    const hours = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
     const secs = Math.floor(seconds % 60);
-    if (mins > 0) {
-        return `${mins} min ${secs} seg`;
+
+    // Si es menos de 1 hora, mostrar solo MM:SS
+    if (hours === 0) {
+        return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
     }
-    return `${secs} seg`;
+
+    // Si es 1 hora o más, mostrar HH:MM:SS
+    return `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 };
 
-export const OperationalTimelinePlayer: React.FC<OperationalTimelinePlayerProps> = ({
+export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePlayerRef, OperationalTimelinePlayerProps>(({
     timeline,
+    siSeries,
+    maxGapMsUsed,
+    officialMetrics,
     segments,
     stabilityEvents,
     speedViolations,
@@ -154,19 +245,219 @@ export const OperationalTimelinePlayer: React.FC<OperationalTimelinePlayerProps>
     geofences,
     ruta,
     onInstantClick
-}) => {
+}, ref) => {
     const [currentIdx, setCurrentIdx] = useState(0);
     const [isPlaying, setIsPlaying] = useState(false);
     const [playSpeed, setPlaySpeed] = useState(1);
     const [playMode, setPlayMode] = useState<'points' | 'time'>('time');
     const [pauseOnEvents, setPauseOnEvents] = useState(false);
     const [highlightMode, setHighlightMode] = useState(false);
+    const [stabilometreMode, setStabilometreMode] = useState<'compact' | 'expanded'>('compact'); // ✅ NUEVO: Modo Stabilometre
+
+    // ✅ NUEVO: Exponer métodos imperativos (ref)
+    useImperativeHandle(ref, () => ({
+        seekTo: (anchorIdx: number) => {
+            if (anchorIdx >= 0 && anchorIdx < timeline.length) {
+                setCurrentIdx(anchorIdx);
+                setIsPlaying(false); // Pausar al navegar
+            }
+        },
+        pause: () => {
+            setIsPlaying(false);
+        },
+        play: () => {
+            setIsPlaying(true);
+        }
+    }), [timeline.length]);
+
+    // ✅ MEJORA: Detectar dispositivos móviles
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+    const isTablet = useMediaQuery(theme.breakpoints.between('md', 'lg'));
 
     const animationFrameRef = useRef<number | null>(null);
     const lastFrameTimeRef = useRef<number>(0);
     const playheadMsRef = useRef<number>(0);
+    const currentIdxRef = useRef<number>(0);
+    const intervalIdRef = useRef<number | null>(null);
+    const playSpeedRef = useRef<number>(1);
+    const playModeRef = useRef<'points' | 'time'>('time');
+    const isPlayingRef = useRef<boolean>(false);
+    const pauseOnEventsRef = useRef<boolean>(false);
+
+    // Actualizar refs cuando cambian los valores
+    useEffect(() => {
+        currentIdxRef.current = currentIdx;
+    }, [currentIdx]);
+
+    useEffect(() => {
+        playSpeedRef.current = playSpeed;
+    }, [playSpeed]);
+
+    useEffect(() => {
+        playModeRef.current = playMode;
+    }, [playMode]);
+
+    useEffect(() => {
+        isPlayingRef.current = isPlaying;
+    }, [isPlaying]);
+
+    useEffect(() => {
+        pauseOnEventsRef.current = pauseOnEvents;
+    }, [pauseOnEvents]);
+
+    // ✅ NUEVO: Validación Fail Seguro del contrato siSeries
+    const [siSeriesValid, setSiSeriesValid] = useState(true);
+    const [siSeriesError, setSiSeriesError] = useState<string | undefined>(undefined);
+
+    useEffect(() => {
+        if (!siSeries || siSeries.length === 0) {
+            // Si no hay siSeries, no es un error (puede ser que no haya mediciones)
+            setSiSeriesValid(true);
+            setSiSeriesError(undefined);
+            return;
+        }
+
+        // Validar length
+        if (siSeries.length !== timeline.length) {
+            logger.error('❌ ERROR CRÍTICO: siSeries.length !== timeline.length', {
+                siSeriesLength: siSeries.length,
+                timelineLength: timeline.length
+            });
+            setSiSeriesValid(false);
+            setSiSeriesError('series mismatch');
+            return;
+        }
+
+        // Validar tMs coinciden
+        for (let i = 0; i < timeline.length; i++) {
+            if (siSeries[i].tMs !== timeline[i].tMs) {
+                logger.error('❌ ERROR CRÍTICO: tMs mismatch en índice', {
+                    index: i,
+                    siSeriesTMs: siSeries[i].tMs,
+                    timelineTMs: timeline[i].tMs
+                });
+                setSiSeriesValid(false);
+                setSiSeriesError('series mismatch');
+                return;
+            }
+        }
+
+        setSiSeriesValid(true);
+        setSiSeriesError(undefined);
+    }, [siSeries, timeline]);
 
     const currentInstant = useMemo(() => timeline[currentIdx] || null, [timeline, currentIdx]);
+
+    // ✅ NUEVO: Calcular estadísticas en tiempo real usando métricas oficiales del backend
+    const realtimeStats = useMemo(() => {
+        if (!currentInstant || timeline.length === 0) {
+            return {
+                distanceKm: 0,
+                totalDistanceKm: officialMetrics?.totalDistanceKm || 0,
+                avgSpeedKmh: 0,
+                eventsCount: { stability: 0, speed: 0, geofence: 0 },
+                totalEventsCount: { stability: 0, speed: 0, geofence: 0 }
+            };
+        }
+
+        // ✅ Usar métricas oficiales del backend si están disponibles
+        let distanceCurrent = 0;
+        let distanceTotal = officialMetrics?.totalDistanceKm || 0;
+
+        // Si tenemos métricas oficiales, calcular distancia actual como porcentaje del progreso
+        if (officialMetrics && timeline.length > 0) {
+            const progress = currentIdx / (timeline.length - 1);
+            distanceCurrent = officialMetrics.totalDistanceKm * progress;
+        } else {
+            // Fallback: calcular desde GPS (sin filtrado)
+            const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
+                const R = 6371; // Radio de la Tierra en km
+                const dLat = (lat2 - lat1) * Math.PI / 180;
+                const dLon = (lon2 - lon1) * Math.PI / 180;
+                const a = 
+                    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+                return R * c;
+            };
+
+            // Calcular distancia hasta el punto actual
+            for (let i = 1; i <= currentIdx && i < timeline.length; i++) {
+                distanceCurrent += calculateDistance(
+                    timeline[i - 1].lat,
+                    timeline[i - 1].lon,
+                    timeline[i].lat,
+                    timeline[i].lon
+                );
+            }
+
+            // Calcular distancia total
+            for (let i = 1; i < timeline.length; i++) {
+                distanceTotal += calculateDistance(
+                    timeline[i - 1].lat,
+                    timeline[i - 1].lon,
+                    timeline[i].lat,
+                    timeline[i].lon
+                );
+            }
+        }
+
+        // Velocidad promedio: usar oficial si está disponible, sino calcular
+        let avgSpeedKmh = officialMetrics?.avgSpeed || 0;
+        
+        if (!officialMetrics) {
+            let totalSpeed = 0;
+            let speedCount = 0;
+            for (let i = 0; i <= currentIdx; i++) {
+                if (timeline[i].speedKmh !== null && timeline[i].speedKmh! > 0) {
+                    totalSpeed += timeline[i].speedKmh!;
+                    speedCount++;
+                }
+            }
+            avgSpeedKmh = speedCount > 0 ? totalSpeed / speedCount : 0;
+        }
+
+        // Contar eventos hasta ahora y totales
+        let stabilityCount = 0;
+        let speedViolationCount = 0;
+        let geofenceCount = 0;
+        let stabilityTotal = 0;
+        let speedViolationTotal = 0;
+        let geofenceTotal = 0;
+
+        for (let i = 0; i < timeline.length; i++) {
+            if (timeline[i].stability) {
+                stabilityTotal++;
+                if (i <= currentIdx) stabilityCount++;
+            }
+            if (timeline[i].speedViolation) {
+                speedViolationTotal++;
+                if (i <= currentIdx) speedViolationCount++;
+            }
+            if (timeline[i].geofenceEvent) {
+                geofenceTotal++;
+                if (i <= currentIdx) geofenceCount++;
+            }
+        }
+
+        return {
+            distanceKm: distanceCurrent,
+            totalDistanceKm: distanceTotal,
+            avgSpeedKmh,
+            eventsCount: {
+                stability: stabilityCount,
+                speed: speedViolationCount,
+                geofence: geofenceCount
+            },
+            totalEventsCount: {
+                stability: stabilityTotal,
+                speed: speedViolationTotal,
+                geofence: geofenceTotal
+            }
+        };
+    }, [timeline, currentIdx, currentInstant, officialMetrics]);
 
     const activeSegment = useMemo(() => {
         if (!currentInstant) return null;
@@ -198,6 +489,142 @@ export const OperationalTimelinePlayer: React.FC<OperationalTimelinePlayerProps>
             } : null
         };
     }, [currentInstant]);
+
+    // ✅ NUEVO: Hook para obtener SI en cada instante (priorizar evento si existe)
+    const currentSI = useMemo(() => {
+        // PRIORIDAD 1: SI del evento de estabilidad en este instante (más preciso)
+        if (eventsAtCurrent.stability?.si !== undefined && eventsAtCurrent.stability.si !== null) {
+            return eventsAtCurrent.stability.si;
+        }
+
+        // PRIORIDAD 2: SI de siSeries (serie temporal continua)
+        if (siSeriesValid && siSeries && siSeries.length > 0) {
+            return siSeries[currentIdx]?.si ?? null;
+        }
+
+        return null;
+    }, [eventsAtCurrent.stability, siSeries, currentIdx, siSeriesValid]);
+
+    // ✅ NUEVO: Calcular remainingStabilityPercent
+    const remainingStabilityPercent = useMemo(() => {
+        if (currentSI === null || currentSI === undefined) {
+            return null;
+        }
+        // Clamp y redondeo
+        const clamped = Math.max(0, Math.min(1, currentSI));
+        return Math.round(clamped * 100);
+    }, [currentSI]);
+
+    // ✅ NUEVO: Calcular stabilometreState
+    const stabilometreState = useMemo(() => {
+        const state = calculateStabilometreState(remainingStabilityPercent);
+
+        // Añadir errorMessage si hay error de validación
+        if (!siSeriesValid && siSeriesError) {
+            return {
+                ...state,
+                hasData: false,
+                errorMessage: `NO DATA (${siSeriesError})`
+            };
+        }
+
+        // Añadir errorMessage si gap > maxGapMs
+        if (currentSI === null && maxGapMsUsed !== undefined) {
+            return {
+                ...state,
+                errorMessage: `NO DATA (gap > ${maxGapMsUsed} ms)`
+            };
+        }
+
+        return state;
+    }, [remainingStabilityPercent, siSeriesValid, siSeriesError, currentSI, maxGapMsUsed]);
+
+    // ✅ NUEVO: Historial de SI para gráfico expandido (últimos 5 min)
+    const siHistory = useMemo(() => {
+        if (!siSeriesValid || !siSeries || siSeries.length === 0 || !currentInstant) {
+            return [];
+        }
+
+        const currentTime = new Date(currentInstant.timestamp).getTime();
+        const fiveMinutesAgo = currentTime - (5 * 60 * 1000);
+
+        const history: Array<{ timestamp: string; si: number | null }> = [];
+        
+        for (let i = Math.max(0, currentIdx - 300); i <= currentIdx; i++) {
+            const point = timeline[i];
+            const siData = siSeries[i];
+            
+            if (point && siData && new Date(point.timestamp).getTime() >= fiveMinutesAgo) {
+                history.push({
+                    timestamp: point.timestamp,
+                    si: siData.si
+                });
+            }
+        }
+
+        return history;
+    }, [timeline, siSeries, currentIdx, currentInstant, siSeriesValid]);
+
+    // ✅ NUEVO: BeepEngine (instancia única con useRef)
+    const beepEngineRef = useRef<BeepEngine | null>(null);
+
+    useEffect(() => {
+        // Crear instancia única
+        if (!beepEngineRef.current) {
+            beepEngineRef.current = new BeepEngine();
+        }
+
+        return () => {
+            // Cleanup en unmount
+            if (beepEngineRef.current) {
+                beepEngineRef.current.cleanup();
+                beepEngineRef.current = null;
+            }
+        };
+    }, []);
+
+    // ✅ NUEVO: Settings del Stabilometre
+    const { settings: stabilometreSettings, toggleEnabled, toggleMuted } = useStabilometreSettings();
+
+    // ✅ NUEVO: Sincronizar BeepEngine con estado
+    useEffect(() => {
+        if (!beepEngineRef.current) return;
+
+        const engine = beepEngineRef.current;
+
+        // Actualizar estado de mute
+        engine.setMuted(stabilometreSettings.muted);
+
+        // Parar si no está reproduciendo o está deshabilitado
+        if (!isPlaying || !stabilometreSettings.enabled) {
+            engine.stop();
+            return;
+        }
+
+        // Armar audio y actualizar beep según estado
+        engine.arm();
+        engine.update(stabilometreState.beepMode, isPlaying);
+    }, [isPlaying, stabilometreState.beepMode, stabilometreSettings.enabled, stabilometreSettings.muted]);
+
+    // ✅ NUEVO: Armar audio en cualquier interacción del usuario
+    useEffect(() => {
+        const armOnInteraction = () => {
+            if (beepEngineRef.current) {
+                beepEngineRef.current.arm();
+            }
+        };
+
+        // Armar en click, touch o keypress
+        window.addEventListener('click', armOnInteraction, { once: true });
+        window.addEventListener('touchstart', armOnInteraction, { once: true });
+        window.addEventListener('keypress', armOnInteraction, { once: true });
+
+        return () => {
+            window.removeEventListener('click', armOnInteraction);
+            window.removeEventListener('touchstart', armOnInteraction);
+            window.removeEventListener('keypress', armOnInteraction);
+        };
+    }, []);
 
     const highlightIndices = useMemo(() => {
         const indices: number[] = [];
@@ -233,94 +660,252 @@ export const OperationalTimelinePlayer: React.FC<OperationalTimelinePlayerProps>
         return [...new Set(indices)].sort((a, b) => a - b);
     }, [segments, stabilityEvents, speedViolations, geofenceEvents]);
 
-    // Lógica de reproducción automática
-    useEffect(() => {
-        if (!isPlaying) {
-            if (animationFrameRef.current) {
-                cancelAnimationFrame(animationFrameRef.current);
-                animationFrameRef.current = null;
+    // Función de búsqueda binaria optimizada para encontrar índice más cercano
+    const findClosestIdx = useCallback((targetMs: number): number => {
+        if (timeline.length === 0) return 0;
+        if (targetMs <= timeline[0].tMs) return 0;
+        if (targetMs >= timeline[timeline.length - 1].tMs) return timeline.length - 1;
+
+        let left = 0;
+        let right = timeline.length - 1;
+
+        while (left < right) {
+            const mid = Math.floor((left + right) / 2);
+            if (timeline[mid].tMs < targetMs) {
+                left = mid + 1;
+            } else {
+                right = mid;
             }
+        }
+
+        // Verificar cuál es más cercano: left o left-1
+        if (left > 0) {
+            const diffLeft = Math.abs(timeline[left].tMs - targetMs);
+            const diffLeftMinus1 = Math.abs(timeline[left - 1].tMs - targetMs);
+            return diffLeft < diffLeftMinus1 ? left : left - 1;
+        }
+        return left;
+    }, [timeline]);
+
+    // Lógica de reproducción automática optimizada
+    useEffect(() => {
+        // Limpiar cualquier animación/intervalo anterior
+        if (animationFrameRef.current) {
+            cancelAnimationFrame(animationFrameRef.current);
+            animationFrameRef.current = null;
+        }
+        if (intervalIdRef.current !== null) {
+            clearInterval(intervalIdRef.current);
+            intervalIdRef.current = null;
+        }
+
+        if (!isPlaying) {
+            lastFrameTimeRef.current = 0;
             return;
         }
 
-        const animate = (currentTime: number) => {
-            if (lastFrameTimeRef.current === 0) {
-                lastFrameTimeRef.current = currentTime;
-                playheadMsRef.current = currentInstant?.tMs || timeline[0]?.tMs || 0;
+        // Usar intervalo para modo 'points' (más eficiente que requestAnimationFrame)
+        if (playMode === 'points') {
+            // Modo puntos: usar setInterval con step basado en velocidad
+            // playSpeed 0.5x = 1 punto cada 200ms, 1x = 1 punto cada 100ms, 2x = 2 puntos cada 50ms, 5x = 5 puntos cada 20ms, 10x = 10 puntos cada 10ms, 30x = 30 puntos cada 3ms
+            const step = Math.max(1, Math.ceil(playSpeed));
+            // Calcular intervalo basado en velocidad: más rápido = menos ms entre actualizaciones
+            // playSpeed 0.5x = 200ms, 1x = 100ms, 2x = 50ms, 5x = 20ms, 10x = 10ms, 30x = 3ms
+            const baseIntervalMs = 100; // Intervalo base para 1x
+            const intervalMs = Math.max(3, Math.floor(baseIntervalMs / playSpeed));
+
+            intervalIdRef.current = window.setInterval(() => {
+                setCurrentIdx(prevIdx => {
+                    if (highlightMode) {
+                        // En modo highlight, avanzar al siguiente highlight
+                        const nextHighlightIdx = highlightIndices.find(idx => idx > prevIdx);
+                        if (nextHighlightIdx !== undefined) {
+                            return nextHighlightIdx;
+                        } else {
+                            setIsPlaying(false);
+                            return timeline.length - 1;
+                        }
+                    }
+
+                    // Calcular siguiente índice: avanzar 'step' puntos según la velocidad actual
+                    const currentSpeed = playSpeedRef.current;
+                    const currentStep = Math.max(1, Math.ceil(currentSpeed));
+                    let nextIdx = prevIdx + currentStep;
+
+                    if (nextIdx >= timeline.length) {
+                        // ✅ AUTO-STOP: Detener reproducción al llegar al final
+                        logger.info('⏹️ Timeline finalizado (modo puntos), deteniendo reproducción');
+                        setIsPlaying(false);
+                        clearInterval(intervalIdRef.current!);
+                        intervalIdRef.current = null;
+                        return timeline.length - 1; // Mantenerse en el último punto
+                    }
+                    
+                    // ✅ NUEVO: Verificar si hay evento de estabilidad en el punto que vamos a alcanzar
+                    if (pauseOnEventsRef.current && timeline[nextIdx]?.stability) {
+                        logger.info('⏸️ Auto-pausa activada por evento de estabilidad en punto:', nextIdx);
+                        setIsPlaying(false);
+                    }
+
+                    return nextIdx;
+                });
+            }, intervalMs);
+        } else {
+            // Modo tiempo: usar requestAnimationFrame con búsqueda binaria
+            // Inicializar playhead al timestamp del índice actual si no está inicializado
+            const startIdx = currentIdxRef.current;
+            if (playheadMsRef.current === 0 || playheadMsRef.current < timeline[0]?.tMs) {
+                playheadMsRef.current = timeline[startIdx]?.tMs || timeline[0]?.tMs || 0;
             }
 
-            const deltaTime = (currentTime - lastFrameTimeRef.current) * playSpeed;
-            lastFrameTimeRef.current = currentTime;
+            const animate = (currentTime: number) => {
+                // Verificar si sigue reproduciendo usando ref (evita closure stale)
+                if (!isPlayingRef.current) {
+                    return;
+                }
 
-            if (playMode === 'time') {
-                playheadMsRef.current += deltaTime;
-
-                // Buscar índice más cercano
-                let newIdx = currentIdx;
-                let minDiff = Infinity;
-                for (let i = 0; i < timeline.length; i++) {
-                    const diff = Math.abs(timeline[i].tMs - playheadMsRef.current);
-                    if (diff < minDiff) {
-                        minDiff = diff;
-                        newIdx = i;
+                // Inicializar lastFrameTime si es la primera vez (cuando cambia la velocidad, se resetea a 0)
+                if (lastFrameTimeRef.current === 0) {
+                    lastFrameTimeRef.current = currentTime;
+                    // Asegurar que el playhead esté en el timestamp correcto del índice actual
+                    const currentIdxValue = currentIdxRef.current;
+                    if (playheadMsRef.current !== timeline[currentIdxValue]?.tMs) {
+                        playheadMsRef.current = timeline[currentIdxValue]?.tMs || timeline[0]?.tMs || 0;
                     }
                 }
 
-                if (newIdx !== currentIdx) {
-                    setCurrentIdx(newIdx);
+                // Calcular deltaTime en milisegundos y multiplicar por playSpeed actual
+                // Si playSpeed es 2x, el tiempo avanza el doble de rápido (deltaTime * 2)
+                // Si playSpeed es 0.5x, el tiempo avanza la mitad de rápido (deltaTime * 0.5)
+                const deltaTimeMs = currentTime - lastFrameTimeRef.current;
+
+                // Solo procesar si ha pasado tiempo suficiente (evitar divisiones por cero o valores muy pequeños)
+                if (deltaTimeMs > 0) {
+                    // ✅ ARREGLO: Leer velocidad directamente del ref en cada frame
+                    const currentSpeed = playSpeedRef.current;
+                    
+                    // En modo tiempo real, el deltaTime es en milisegundos de JS (performance.now())
+                    // pero representa tiempo "real" que pasó. Para simular velocidades, necesitamos
+                    // multiplicar por la velocidad para que el playhead avance más rápido
+                    const scaledDeltaTime = deltaTimeMs * currentSpeed;
+                    lastFrameTimeRef.current = currentTime;
+                    playheadMsRef.current += scaledDeltaTime;
+
+                    // Usar búsqueda binaria para encontrar el índice más cercano al playhead
+                    const newIdx = findClosestIdx(playheadMsRef.current);
+                    const currentIdxValue = currentIdxRef.current;
+
+                    // Asegurar que siempre avance, incluso si hay gaps entre segmentos
+                    if (newIdx === currentIdxValue && playheadMsRef.current > timeline[currentIdxValue]?.tMs) {
+                        // Si el playhead está más adelante que el punto actual, avanzar al siguiente
+                        if (currentIdxValue < timeline.length - 1) {
+                            const nextIdx = currentIdxValue + 1;
+                            currentIdxRef.current = nextIdx;
+                            setCurrentIdx(nextIdx);
+                            // Actualizar playhead al timestamp del siguiente punto para evitar quedarse atascado
+                            playheadMsRef.current = Math.max(playheadMsRef.current, timeline[nextIdx]?.tMs || playheadMsRef.current);
+                            
+                            // ✅ NUEVO: Verificar si hay evento de estabilidad en el punto que acabamos de alcanzar
+                            if (pauseOnEventsRef.current && timeline[nextIdx]?.stability) {
+                                logger.info('⏸️ Auto-pausa activada por evento de estabilidad en punto:', nextIdx);
+                                setIsPlaying(false);
+                                return; // Detener la animación inmediatamente
+                            }
+                        }
+                    } else if (newIdx !== currentIdxValue && newIdx > currentIdxValue) {
+                        // Solo actualizar si el nuevo índice es diferente y mayor (avanzar, no retroceder)
+                        currentIdxRef.current = newIdx;
+                        setCurrentIdx(newIdx);
+                        
+                        // ✅ NUEVO: Verificar si hay evento de estabilidad en el punto que acabamos de alcanzar
+                        if (pauseOnEventsRef.current && timeline[newIdx]?.stability) {
+                            logger.info('⏸️ Auto-pausa activada por evento de estabilidad en punto:', newIdx);
+                            setIsPlaying(false);
+                            return; // Detener la animación inmediatamente
+                        }
+                    }
                 }
 
                 // Verificar si llegamos al final
                 if (playheadMsRef.current >= timeline[timeline.length - 1].tMs) {
-                    setIsPlaying(false);
-                    return;
-                }
-            } else {
-                // Modo puntos
-                const step = Math.max(1, Math.ceil(playSpeed));
-                let nextIdx = currentIdx + step;
-
-                if (highlightMode) {
-                    // Buscar siguiente índice destacado
-                    const nextHighlightIdx = highlightIndices.find(idx => idx > currentIdx);
-                    if (nextHighlightIdx !== undefined) {
-                        nextIdx = nextHighlightIdx;
-                    } else {
-                        setIsPlaying(false);
-                        return;
-                    }
-                }
-
-                if (nextIdx >= timeline.length) {
+                    // ✅ AUTO-STOP: Detener reproducción al llegar al final
+                    logger.info('⏹️ Timeline finalizado, deteniendo reproducción');
                     setIsPlaying(false);
                     setCurrentIdx(timeline.length - 1);
-                    return;
+                    currentIdxRef.current = timeline.length - 1;
+                    playheadMsRef.current = timeline[timeline.length - 1].tMs;
+                    return; // Detener animación
                 }
 
-                setCurrentIdx(nextIdx);
-            }
+                animationFrameRef.current = requestAnimationFrame(animate);
+            };
 
-            // Lógica de auto-pausa en eventos
-            if (pauseOnEvents && currentInstant) {
-                const isRelevantEvent = currentInstant.stability || currentInstant.speedViolation || currentInstant.geofenceEvent;
-                if (isRelevantEvent) {
-                    setIsPlaying(false);
-                    return;
-                }
-            }
-
+            // Resetear lastFrameTime para que el siguiente frame calcule correctamente el deltaTime
+            // Esto permite que cuando cambia la velocidad, el siguiente frame use la nueva velocidad
+            lastFrameTimeRef.current = 0;
             animationFrameRef.current = requestAnimationFrame(animate);
-        };
-
-        animationFrameRef.current = requestAnimationFrame(animate);
+        }
 
         return () => {
             if (animationFrameRef.current) {
                 cancelAnimationFrame(animationFrameRef.current);
+                animationFrameRef.current = null;
+            }
+            if (intervalIdRef.current !== null) {
+                clearInterval(intervalIdRef.current);
+                intervalIdRef.current = null;
             }
             lastFrameTimeRef.current = 0;
         };
-    }, [isPlaying, playSpeed, playMode, highlightMode, pauseOnEvents, currentIdx, timeline, currentInstant, highlightIndices]);
+    }, [isPlaying, playSpeed, playMode, highlightMode, timeline, findClosestIdx, highlightIndices]);
+
+    const handleScrub = useCallback((idx: number) => {
+        // ✅ NUEVO: Parar BeepEngine en scrub
+        if (beepEngineRef.current) {
+            beepEngineRef.current.stop();
+        }
+        setCurrentIdx(idx);
+        setIsPlaying(false);
+    }, []);
+
+    const handleSegmentClick = useCallback((segmentIdx: number) => {
+        const segment = segments[segmentIdx];
+        if (segment?.anchorIdx !== undefined) {
+            handleScrub(segment.anchorIdx);
+        } else if (segment?.startIdx !== undefined) {
+            handleScrub(segment.startIdx);
+        }
+    }, [segments, handleScrub]);
+
+    const handleEventClick = useCallback((eventIdx: number, type: 'stability' | 'speed' | 'geofence') => {
+        let targetIdx: number | undefined;
+
+        if (type === 'stability') {
+            targetIdx = stabilityEvents[eventIdx]?.anchorIdx;
+        } else if (type === 'speed') {
+            targetIdx = speedViolations[eventIdx]?.anchorIdx;
+        } else if (type === 'geofence') {
+            targetIdx = geofenceEvents[eventIdx]?.anchorIdx;
+        }
+
+        if (targetIdx !== undefined) {
+            handleScrub(targetIdx);
+        }
+    }, [stabilityEvents, speedViolations, geofenceEvents, handleScrub]);
+
+    // ✅ NUEVO: Saltar al siguiente evento
+    const jumpToNextEvent = useCallback(() => {
+        // Buscar el siguiente punto con evento
+        for (let i = currentIdx + 1; i < timeline.length; i++) {
+            const point = timeline[i];
+            if (point.stability || point.speedViolation || point.geofenceEvent) {
+                handleScrub(i);
+                logger.info('⏭️ Saltando al siguiente evento en índice:', i);
+                return;
+            }
+        }
+        logger.info('⏭️ No hay más eventos después del punto actual');
+    }, [currentIdx, timeline, handleScrub]);
 
     // Atajos de teclado
     useEffect(() => {
@@ -339,7 +924,12 @@ export const OperationalTimelinePlayer: React.FC<OperationalTimelinePlayerProps>
                     break;
                 case 'ArrowRight': // Flecha derecha para Step Forward
                     event.preventDefault();
-                    setCurrentIdx(prev => Math.min(timeline.length - 1, prev + 1));
+                    // Ctrl+→ para saltar al siguiente evento
+                    if (event.ctrlKey) {
+                        jumpToNextEvent();
+                    } else {
+                        setCurrentIdx(prev => Math.min(timeline.length - 1, prev + 1));
+                    }
                     setIsPlaying(false);
                     break;
                 case '+': // Aumentar velocidad
@@ -371,308 +961,321 @@ export const OperationalTimelinePlayer: React.FC<OperationalTimelinePlayerProps>
         return () => {
             window.removeEventListener('keydown', handleKeyDown);
         };
-    }, [timeline.length, playSpeed]);
+    }, [timeline.length, jumpToNextEvent]);
 
-    const handleScrub = useCallback((idx: number) => {
-        setCurrentIdx(idx);
-        setIsPlaying(false);
+    // ✅ Callbacks para controles del Timeline (deben estar en el nivel superior)
+    const handlePlayPause = useCallback(() => setIsPlaying(prev => !prev), []);
+    const handleStepBack = useCallback(() => setCurrentIdx(prev => Math.max(0, prev - 1)), []);
+    const handleStepForward = useCallback(() => setCurrentIdx(prev => Math.min(timeline.length - 1, prev + 1)), [timeline.length]);
+    const handleSpeedChange = useCallback((speed: number) => setPlaySpeed(speed), []);
+    const handleModeChange = useCallback((mode: 'points' | 'time') => setPlayMode(mode), []);
+    const handlePauseOnEventsChange = useCallback((enabled: boolean) => setPauseOnEvents(enabled), []);
+    const handleHighlightModeChange = useCallback((enabled: boolean) => setHighlightMode(enabled), []);
+
+    // ✅ BALANCED: Padding de 4px para diseño compacto pero legible
+    useEffect(() => {
+        const styleId = 'timeline-compact-override';
+        let styleElement = document.getElementById(styleId) as HTMLStyleElement;
+
+        if (!styleElement) {
+            styleElement = document.createElement('style');
+            styleElement.id = styleId;
+            document.head.appendChild(styleElement);
+        }
+
+        styleElement.textContent = `
+            .timeline-compact-box {
+                padding: 4px !important;
+                margin: 0 !important;
+                margin-bottom: 4px !important;
+                border-radius: 4px !important;
+                background: #ffffff !important;
+                border: 1px solid #e5e7eb !important;
+            }
+            .timeline-compact-box.MuiBox-root,
+            div.timeline-compact-box.MuiBox-root,
+            body div.timeline-compact-box.MuiBox-root,
+            #root .timeline-compact-box.MuiBox-root {
+                padding: 4px !important;
+                margin: 0 !important;
+                margin-bottom: 4px !important;
+            }
+        `;
+
+        return () => {
+            const element = document.getElementById(styleId);
+            if (element) {
+                element.remove();
+            }
+        };
     }, []);
 
-    const handleSegmentClick = useCallback((segmentIdx: number) => {
-        const segment = segments[segmentIdx];
-        if (segment?.anchorIdx !== undefined) {
-            handleScrub(segment.anchorIdx);
-        } else if (segment?.startIdx !== undefined) {
-            handleScrub(segment.startIdx);
-        }
-    }, [segments, handleScrub]);
-
-    const handleEventClick = useCallback((eventIdx: number, type: 'stability' | 'speed' | 'geofence') => {
-        let targetIdx: number | undefined;
-
-        if (type === 'stability') {
-            targetIdx = stabilityEvents[eventIdx]?.anchorIdx;
-        } else if (type === 'speed') {
-            targetIdx = speedViolations[eventIdx]?.anchorIdx;
-        } else if (type === 'geofence') {
-            targetIdx = geofenceEvents[eventIdx]?.anchorIdx;
-        }
-
-        if (targetIdx !== undefined) {
-            handleScrub(targetIdx);
-        }
-    }, [stabilityEvents, speedViolations, geofenceEvents, handleScrub]);
-
+    // ✅ Loading state
     if (timeline.length === 0) {
-        return (
-            <Paper sx={{ p: 3, textAlign: 'center' }}>
-                <p>No hay datos de timeline disponibles</p>
-            </Paper>
-        );
+        return <TimelineSkeleton />;
     }
 
     return (
-        <Grid container spacing={2} sx={{ width: '100%' }}>
-            {/* COLUMNA IZQUIERDA: Timeline arriba, Estado abajo */}
-            <Grid item xs={12} md={6}>
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%' }}>
-                    {/* Timeline Scrubber */}
-                    <TimelineScrubber
-                        timeline={timeline}
-                        segments={segments}
-                        stabilityEvents={stabilityEvents}
-                        speedViolations={speedViolations}
-                        geofenceEvents={geofenceEvents}
-                        currentIdx={currentIdx}
-                        onScrub={handleScrub}
-                        onSegmentClick={handleSegmentClick}
-                        onEventClick={handleEventClick}
-                    />
+        <Box 
+            className="timeline-player-root" 
+            role="region"
+            aria-label="Reproductor de Timeline Operativo"
+            aria-live="polite"
+            sx={{ width: '100%', height: '100%', boxSizing: 'border-box', overflow: 'auto', m: 0, p: 0 }}
+        >
+            {/* Screen Reader Announcements */}
+            <ScreenReaderAnnouncer
+                currentSpeed={currentInstant?.speedKmh}
+                currentEvent={
+                    eventsAtCurrent.stability?.tipo || 
+                    (eventsAtCurrent.speed ? 'Exceso de velocidad' : null) ||
+                    (eventsAtCurrent.geofence ? `Geocerca: ${eventsAtCurrent.geofence.type === 'ENTER' ? 'Entrada' : 'Salida'}` : null)
+                }
+                currentSegment={activeSegment?.labelHuman || activeSegment?.nombre}
+                isPlaying={isPlaying}
+            />
+            
+        <Grid container spacing={0} sx={{ 
+            width: '100%', 
+            maxWidth: '100%',
+            minHeight: '100%',
+            m: 0,
+            p: isMobile ? '2px' : '4px',
+            boxSizing: 'border-box',
+            gap: isMobile ? '2px' : '4px',
+            flexDirection: isMobile ? 'column' : 'row',
+            '& > .MuiGrid-item': { 
+                p: 0,
+                m: 0,
+                boxSizing: 'border-box'
+            } 
+        }}>
+            {/* 🔵 COLUMNA IZQUIERDA: Controles + Timeline + Datos */}
+            <Grid item xs={12} md={6} sx={{
+                p: 0,
+                m: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 0,
+                boxSizing: 'border-box',
+                alignItems: 'stretch',
+                order: isMobile ? 1 : 0
+            }}>
+                {/* 1. Timeline Scrubber con Controles Integrados */}
+                <TimelineScrubber
+                    timeline={timeline}
+                    segments={segments}
+                    stabilityEvents={stabilityEvents}
+                    speedViolations={speedViolations}
+                    geofenceEvents={geofenceEvents}
+                    currentIdx={currentIdx}
+                    onScrub={handleScrub}
+                    onSegmentClick={handleSegmentClick}
+                    onEventClick={handleEventClick}
+                    isPlaying={isPlaying}
+                    playSpeed={playSpeed}
+                    playMode={playMode}
+                    pauseOnEvents={pauseOnEvents}
+                    highlightMode={highlightMode}
+                    onPlayPause={handlePlayPause}
+                    onStepBack={handleStepBack}
+                    onStepForward={handleStepForward}
+                    onSpeedChange={handleSpeedChange}
+                    onModeChange={handleModeChange}
+                    onPauseOnEventsChange={handlePauseOnEventsChange}
+                    onHighlightModeChange={handleHighlightModeChange}
+                    onJumpToNextEvent={jumpToNextEvent}
+                />
 
-                    {/* Estado Actual + Tiempos Acumulados + Eventos */}
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                        {/* Estado Actual */}
-                        {currentInstant && (() => {
-                            const opKeyInfo = OP_KEY_INFO[currentInstant.opKey] || OP_KEY_INFO[5];
-                            return (
-                                <Card>
-                                    <CardContent>
-                                        <Typography variant="h6" gutterBottom>
-                                            Estado Actual
-                                        </Typography>
-
-                                        <Grid container spacing={2}>
-                                            <Grid item xs={12}>
-                                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                                    <Chip
-                                                        icon={opKeyInfo.icon as React.ReactElement}
-                                                        label={opKeyInfo.name}
-                                                        sx={{ bgcolor: opKeyInfo.color, color: 'white' }}
-                                                    />
-                                                </Box>
-                                            </Grid>
-
-                                            <Grid item xs={6}>
-                                                <Typography variant="caption" color="text.secondary">Rotativo</Typography>
-                                                <Typography variant="body1">
-                                                    <Chip
-                                                        label={currentInstant.rotativo}
-                                                        color={currentInstant.rotativo === 'ON' ? 'error' : 'default'}
-                                                        size="small"
-                                                    />
-                                                </Typography>
-                                            </Grid>
-
-                                            <Grid item xs={6}>
-                                                <Typography variant="caption" color="text.secondary">Velocidad</Typography>
-                                                <Typography variant="body1" fontWeight="bold">
-                                                    {currentInstant.speedKmh !== null ? `${currentInstant.speedKmh.toFixed(1)} km/h` : 'N/A'}
-                                                </Typography>
-                                            </Grid>
-
-                                            <Grid item xs={12}>
-                                                <Typography variant="caption" color="text.secondary">Geocerca</Typography>
-                                                <Typography variant="body1">
-                                                    {currentInstant.inGeofence ? (
-                                                        <Chip
-                                                            icon={<MapIcon />}
-                                                            label={currentInstant.geofenceName || currentInstant.geofenceId || 'Geocerca'}
-                                                            color="success"
-                                                            size="small"
-                                                        />
-                                                    ) : (
-                                                        'Fuera de geocerca'
-                                                    )}
-                                                </Typography>
-                                            </Grid>
-
-                                            {activeSegment && (
-                                                <Grid item xs={12}>
-                                                    <Divider sx={{ my: 1 }} />
-                                                    <Typography variant="caption" color="text.secondary">Segmento Activo</Typography>
-                                                    <Typography variant="body2" sx={{ mt: 0.5 }}>
-                                                        {activeSegment.labelHuman || activeSegment.nombre}
-                                                    </Typography>
-                                                    <Typography variant="caption" color="text.secondary">
-                                                        {formatDuration(activeSegment.duracionSegundos)}
-                                                    </Typography>
-                                                </Grid>
-                                            )}
-                                        </Grid>
-                                    </CardContent>
-                                </Card>
-                            );
-                        })()}
-
-                        {/* Tiempos Acumulados */}
-                        {currentInstant?.accumulatedTimes && (
-                            <Card>
-                                <CardContent sx={{ py: 1.5 }}>
-                                    <Typography variant="subtitle1" gutterBottom>
-                                        Tiempos Acumulados
-                                    </Typography>
-
-                                    <Grid container spacing={1}>
-                                        {Object.entries(OP_KEY_INFO).map(([key, info]) => {
-                                            const seconds = currentInstant.accumulatedTimes![Number(key)] || 0;
-                                            if (seconds === 0) return null;
-
-                                            return (
-                                                <Grid item xs={3} key={key}>
-                                                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
-                                                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                                            {info.icon}
-                                                            <Typography variant="body2">{info.name}</Typography>
-                                                        </Box>
-                                                        <Typography variant="body2" fontWeight="bold">
-                                                            {formatDuration(seconds)}
-                                                        </Typography>
-                                                    </Box>
-                                                </Grid>
-                                            );
-                                        })}
-                                    </Grid>
-                                </CardContent>
-                            </Card>
-                        )}
-
-                        {/* Eventos en este instante */}
-                        {(eventsAtCurrent.stability || eventsAtCurrent.speed || eventsAtCurrent.geofence) && (
-                            <Card>
-                                <CardContent>
-                                    <Typography variant="h6" gutterBottom>
-                                        Eventos en este instante
-                                    </Typography>
-
-                                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                                        {eventsAtCurrent.stability && (
-                                            <Paper
-                                                sx={{
-                                                    p: 1.5,
-                                                    bgcolor: eventsAtCurrent.stability.severidad === 'GRAVE' ? 'error.50' :
-                                                        eventsAtCurrent.stability.severidad === 'MODERADA' ? 'warning.50' : 'info.50',
-                                                    cursor: onInstantClick ? 'pointer' : 'default'
-                                                }}
-                                                onClick={() => {
-                                                    if (onInstantClick && currentInstant) {
-                                                        onInstantClick(currentInstant.idx);
-                                                    }
-                                                }}
-                                            >
-                                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                                    <WarningIcon color={eventsAtCurrent.stability.severidad === 'GRAVE' ? 'error' :
-                                                        eventsAtCurrent.stability.severidad === 'MODERADA' ? 'warning' : 'info'} />
-                                                    <Typography variant="body2" fontWeight="bold">
-                                                        Incidencia de Estabilidad
-                                                    </Typography>
-                                                    <Chip
-                                                        label={eventsAtCurrent.stability.severidad}
-                                                        size="small"
-                                                        color={eventsAtCurrent.stability.severidad === 'GRAVE' ? 'error' :
-                                                            eventsAtCurrent.stability.severidad === 'MODERADA' ? 'warning' : 'info'}
-                                                    />
-                                                </Box>
-                                                <Typography variant="caption" color="text.secondary">
-                                                    {eventsAtCurrent.stability.tipo.replace(/_/g, ' ')}
-                                                    {eventsAtCurrent.stability.si !== undefined && ` · SI: ${(eventsAtCurrent.stability.si * 100).toFixed(1)}%`}
-                                                </Typography>
-                                            </Paper>
-                                        )}
-
-                                        {eventsAtCurrent.speed && (
-                                            <Paper
-                                                sx={{
-                                                    p: 1.5,
-                                                    bgcolor: 'warning.50',
-                                                    cursor: onInstantClick ? 'pointer' : 'default'
-                                                }}
-                                                onClick={() => {
-                                                    if (onInstantClick && currentInstant) {
-                                                        onInstantClick(currentInstant.idx);
-                                                    }
-                                                }}
-                                            >
-                                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                                    <SpeedIcon color="warning" />
-                                                    <Typography variant="body2" fontWeight="bold">
-                                                        Exceso de Velocidad
-                                                    </Typography>
-                                                </Box>
-                                                <Typography variant="caption" color="text.secondary">
-                                                    +{eventsAtCurrent.speed.exceso.toFixed(1)} km/h sobre límite de {eventsAtCurrent.speed.limite} km/h
-                                                </Typography>
-                                            </Paper>
-                                        )}
-
-                                        {eventsAtCurrent.geofence && (
-                                            <Paper
-                                                sx={{
-                                                    p: 1.5,
-                                                    bgcolor: eventsAtCurrent.geofence.type === 'ENTER' ? 'success.50' : 'error.50',
-                                                    cursor: onInstantClick ? 'pointer' : 'default'
-                                                }}
-                                                onClick={() => {
-                                                    if (onInstantClick && currentInstant) {
-                                                        onInstantClick(currentInstant.idx);
-                                                    }
-                                                }}
-                                            >
-                                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                                    <MapIcon color={eventsAtCurrent.geofence.type === 'ENTER' ? 'success' : 'error'} />
-                                                    <Typography variant="body2" fontWeight="bold">
-                                                        {eventsAtCurrent.geofence.type === 'ENTER' ? 'Entrada' : 'Salida'} de Geocerca
-                                                    </Typography>
-                                                </Box>
-                                                <Typography variant="caption" color="text.secondary">
-                                                    {eventsAtCurrent.geofence.geofenceName || eventsAtCurrent.geofence.geofenceId}
-                                                </Typography>
-                                            </Paper>
-                                        )}
-                                    </Box>
-                                </CardContent>
-                            </Card>
-                        )}
-                    </Box>
+                {/* Mini-leyenda de colores del timeline */}
+                <Box sx={{ 
+                    display: 'flex', 
+                    gap: 0.5, 
+                    p: '4px',
+                    m: 0,
+                    mb: '4px',
+                    borderRadius: '4px',
+                    bgcolor: '#f9fafb',
+                    border: '1px solid #e5e7eb',
+                    flexWrap: 'wrap',
+                    justifyContent: 'center',
+                    alignItems: 'center'
+                }}>
+                    <Typography variant="caption" sx={{ fontSize: '0.6rem', color: 'text.secondary', fontWeight: 600, mr: 0.5 }}>
+                        Estados:
+                    </Typography>
+                    {Object.entries(OP_KEY_INFO).map(([key, info]) => (
+                        <Box key={key} sx={{ display: 'flex', alignItems: 'center', gap: 0.3 }}>
+                            <Box sx={{ 
+                                width: 10, 
+                                height: 10, 
+                                bgcolor: info.color, 
+                                borderRadius: '2px',
+                                border: '1px solid rgba(0,0,0,0.1)'
+                            }} />
+                            <Typography variant="caption" sx={{ fontSize: '0.6rem', color: 'text.secondary' }}>
+                                {info.name}
+                            </Typography>
+                        </Box>
+                    ))}
                 </Box>
+
+                {/* 2. Estado Actual + Eventos (Componente Unificado) */}
+                <CurrentInstantCard
+                    currentInstant={currentInstant}
+                    activeSegment={activeSegment}
+                    eventsAtCurrent={eventsAtCurrent}
+                    onInstantClick={onInstantClick}
+                />
+
+                {/* 3. Tiempos Acumulados */}
+                {currentInstant?.accumulatedTimes && (
+                    <>
+                        <Box sx={{ 
+                            display: 'flex', 
+                            alignItems: 'center', 
+                            gap: 0.5, 
+                            flexWrap: 'wrap', 
+                            p: '4px',
+                            m: 0,
+                            mb: '4px',
+                            borderRadius: '4px',
+                            bgcolor: '#ffffff',
+                            border: '1px solid #e5e7eb',
+                            transition: 'all 0.2s ease',
+                            '&:hover': {
+                                bgcolor: '#f9fafb',
+                                borderColor: '#d1d5db'
+                            }
+                        }}>
+                            {Object.entries(OP_KEY_INFO).map(([key, info]) => {
+                                const seconds = currentInstant.accumulatedTimes![Number(key)] || 0;
+                                if (seconds === 0) return null;
+
+                                return (
+                                    <Chip
+                                        key={key}
+                                        icon={info.icon as React.ReactElement}
+                                        label={`${info.name}: ${formatDuration(seconds)}`}
+                                        size="small"
+                                        sx={{
+                                            bgcolor: `${info.color}15`,
+                                            color: info.color,
+                                            border: `1px solid ${info.color}40`,
+                                            height: '18px',
+                                            fontSize: '0.65rem',
+                                            fontWeight: 500,
+                                            '& .MuiChip-icon': {
+                                                fontSize: '0.7rem',
+                                                marginLeft: '3px',
+                                                color: info.color
+                                            },
+                                            '& .MuiChip-label': { padding: '0 4px' },
+                                            transition: 'all 0.2s ease',
+                                            '&:hover': {
+                                                bgcolor: `${info.color}25`,
+                                                transform: 'translateY(-1px)',
+                                                boxShadow: `0 2px 4px ${info.color}30`
+                                            }
+                                        }}
+                                    />
+                                );
+                            })}
+                        </Box>
+                    </>
+                )}
+
+                {/* 4. Estadísticas en Tiempo Real */}
+                <RealtimeStats
+                    distanceKm={realtimeStats.distanceKm}
+                    totalDistanceKm={realtimeStats.totalDistanceKm}
+                    avgSpeedKmh={realtimeStats.avgSpeedKmh}
+                    eventsCount={realtimeStats.eventsCount}
+                    totalEventsCount={realtimeStats.totalEventsCount}
+                />
+
+                {/* 5. Próximos Eventos */}
+                <UpcomingEvents
+                    timeline={timeline}
+                    currentIdx={currentIdx}
+                    maxEvents={3}
+                    onEventClick={handleScrub}
+                />
+
             </Grid>
 
-            {/* COLUMNA DERECHA: Play arriba, Mapa abajo */}
-            <Grid item xs={12} md={6}>
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%' }}>
-                    {/* Controls */}
-                    <TimelineControls
-                        isPlaying={isPlaying}
-                        playSpeed={playSpeed}
-                        playMode={playMode}
-                        pauseOnEvents={pauseOnEvents}
-                        highlightMode={highlightMode}
-                        onPlayPause={() => setIsPlaying(prev => !prev)}
-                        onStepBack={() => setCurrentIdx(prev => Math.max(0, prev - 1))}
-                        onStepForward={() => setCurrentIdx(prev => Math.min(timeline.length - 1, prev + 1))}
-                        onSpeedChange={setPlaySpeed}
-                        onModeChange={setPlayMode}
-                        onPauseOnEventsChange={setPauseOnEvents}
-                        onHighlightModeChange={setHighlightMode}
-                    />
-
-                    {/* Mapa */}
-                    <Box sx={{ flex: 1, minHeight: 500 }}>
-                        <RouteMap
-                            ruta={ruta}
-                            timeline={timeline}
-                            currentIdx={currentIdx}
-                            showRouteUntilCurrent={true}
-                            highlightActiveSegment={true}
-                            onPointClick={(anchorIdx) => handleScrub(anchorIdx)}
-                            onEventClick={(type, anchorIdx) => {
-                                if (anchorIdx !== undefined) {
-                                    handleScrub(anchorIdx);
-                                }
-                            }}
+            {/* 🟢 COLUMNA DERECHA: Stabilometre + Mapa */}
+            <Grid item xs={12} md={6} sx={{ 
+                p: 0,
+                m: 0,
+                display: 'flex', 
+                flexDirection: 'column',
+                gap: 0,
+                boxSizing: 'border-box',
+                alignItems: 'stretch',
+                order: isMobile ? 2 : 0,
+                minHeight: isMobile ? '400px' : '600px'
+            }}>
+                {/* 1. Stabilometre HUD */}
+                {stabilometreSettings.enabled && (
+                    stabilometreMode === 'compact' ? (
+                        <StabilometreHUD
+                            state={stabilometreState}
+                            isPlaying={isPlaying}
+                            onMute={toggleMuted}
+                            maxGapMsUsed={maxGapMsUsed}
+                            enabled={stabilometreSettings.enabled}
+                            muted={stabilometreSettings.muted}
+                            onToggleEnabled={toggleEnabled}
+                            hasStabilityEvent={!!eventsAtCurrent.stability}
+                            onToggleExpanded={() => setStabilometreMode('expanded')}
+                            siHistory={siHistory}
                         />
-                    </Box>
+                    ) : (
+                        <StabilometreExpanded
+                            state={stabilometreState}
+                            isPlaying={isPlaying}
+                            onMute={toggleMuted}
+                            onToggleMode={() => setStabilometreMode('compact')}
+                            maxGapMsUsed={maxGapMsUsed}
+                            muted={stabilometreSettings.muted}
+                            siHistory={siHistory}
+                        />
+                    )
+                )}
+
+                {/* Mapa */}
+                <Box
+                    sx={{
+                        flex: 1,
+                        minHeight: isMobile ? 300 : 200,
+                        height: isMobile ? '400px' : '100%',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        overflow: 'hidden',
+                        m: 0,
+                        p: 0
+                    }}
+                >
+                    <RouteMap
+                        ruta={ruta}
+                        timeline={timeline}
+                        currentIdx={currentIdx}
+                        showRouteUntilCurrent={true}
+                        highlightActiveSegment={true}
+                        onPointClick={(anchorIdx) => handleScrub(anchorIdx)}
+                        onEventClick={(type, anchorIdx) => {
+                            if (anchorIdx !== undefined) {
+                                handleScrub(anchorIdx);
+                            }
+                        }}
+                    />
                 </Box>
             </Grid>
         </Grid>
+        </Box>
     );
-};
+});
+
+// ✅ NUEVO: Display name para debugging
+OperationalTimelinePlayer.displayName = 'OperationalTimelinePlayer';

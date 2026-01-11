@@ -8,7 +8,7 @@
  */
 
 import { Map as MapIcon, Route as RouteIcon, Speed as SpeedIcon, Warning as WarningIcon } from '@mui/icons-material';
-import { Box, Card, CardContent, Chip, Typography } from '@mui/material';
+import { Box, Chip, Typography } from '@mui/material';
 import L from 'leaflet';
 import React, { memo, useCallback, useMemo } from 'react';
 import { CircleMarker, MapContainer, Marker, Polygon, Polyline, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet';
@@ -57,6 +57,7 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
     onMapReady
 }) => {
     const mapRef = React.useRef<L.Map | null>(null);
+    const containerRef = React.useRef<HTMLDivElement | null>(null);
 
     // Calcular centro: si hay currentIdx y timeline, centrar en ese punto
     const center: [number, number] = useMemo(() => {
@@ -64,23 +65,62 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
             const currentPoint = timeline[currentIdx];
             return [currentPoint.lat, currentPoint.lon];
         }
-        return [
-            (ruta.bounds.north + ruta.bounds.south) / 2,
-            (ruta.bounds.east + ruta.bounds.west) / 2
-        ];
-    }, [ruta.bounds, currentIdx, timeline]);
+        // Si hay puntos GPS, calcular centro desde los puntos
+        if (ruta.puntos && ruta.puntos.length > 0) {
+            const validPoints = ruta.puntos.filter(p => p.lat !== 0 && p.lon !== 0);
+            if (validPoints.length > 0) {
+                const avgLat = validPoints.reduce((sum, p) => sum + p.lat, 0) / validPoints.length;
+                const avgLon = validPoints.reduce((sum, p) => sum + p.lon, 0) / validPoints.length;
+                return [avgLat, avgLon];
+            }
+        }
+        // Fallback a bounds si están disponibles
+        if (ruta.bounds && ruta.bounds.north !== 0 && ruta.bounds.south !== 0) {
+            return [
+                (ruta.bounds.north + ruta.bounds.south) / 2,
+                (ruta.bounds.east + ruta.bounds.west) / 2
+            ];
+        }
+        // Fallback por defecto (Madrid)
+        return [40.4168, -3.7038];
+    }, [ruta.bounds, ruta.puntos, currentIdx, timeline]);
 
     // Polyline hasta currentIdx si showRouteUntilCurrent está activo
     const polylinePositions = useMemo(() => {
-        if (showRouteUntilCurrent && currentIdx !== undefined && timeline && currentIdx < timeline.length) {
+        // Si showRouteUntilCurrent está activo Y currentIdx es significativo (> 10), mostrar hasta ese punto
+        // Si currentIdx es 0 o muy pequeño, mostrar toda la ruta para que se vea el mapa completo
+        if (showRouteUntilCurrent && currentIdx !== undefined && timeline && currentIdx > 10 && currentIdx < timeline.length) {
             // Subsampling: cada 10 puntos si hay muchos
             const points = timeline.slice(0, currentIdx + 1);
             const subsampled = points.length > 1000
                 ? points.filter((_, idx) => idx % 10 === 0 || idx === points.length - 1)
                 : points;
-            return subsampled.map(p => [p.lat, p.lon] as [number, number]);
+            const filtered = subsampled
+                .filter(p => p.lat !== 0 && p.lon !== 0 && !isNaN(p.lat) && !isNaN(p.lon));
+            return filtered.map(p => [p.lat, p.lon] as [number, number]);
         }
-        return ruta.puntos.map(p => [p.lat, p.lon] as [number, number]);
+        // Usar puntos de ruta (todos o desde timeline si está disponible), filtrando coordenadas inválidas
+        let puntosFuente = ruta.puntos;
+
+        // Si hay timeline y es más completo que ruta.puntos, usar timeline
+        if (timeline && timeline.length > 0 && timeline.length >= ruta.puntos.length) {
+            puntosFuente = timeline.map(tp => ({
+                lat: tp.lat,
+                lon: tp.lon,
+                timestamp: tp.timestamp,
+                speed: tp.speedKmh
+            }));
+        }
+
+        // Subsampling: si hay muchos puntos, mostrar cada N puntos para rendimiento
+        const subsampled = puntosFuente.length > 2000
+            ? puntosFuente.filter((_, idx) => idx % 5 === 0 || idx === puntosFuente.length - 1)
+            : puntosFuente;
+
+        const filtered = subsampled
+            .filter(p => p.lat !== 0 && p.lon !== 0 && !isNaN(p.lat) && !isNaN(p.lon));
+
+        return filtered.map(p => [p.lat, p.lon] as [number, number]);
     }, [ruta.puntos, showRouteUntilCurrent, currentIdx, timeline]);
 
     // Función para encontrar índice en timeline por timestamp
@@ -116,6 +156,73 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
         }
     }, [onPointClick, timeline, findTimelineIdx]);
 
+    // Componente interno para invalidar el tamaño del mapa cuando se monte o cambie el tamaño
+    const MapSizeHandler: React.FC = () => {
+        const map = useMap();
+
+        React.useEffect(() => {
+            // Guardar referencia del mapa
+            mapRef.current = map;
+
+            // Función para invalidar tamaño - siempre invalidar, no verificar
+            const invalidateSize = () => {
+                if (map) {
+                    map.invalidateSize();
+                }
+            };
+
+            // Invalidar tamaño múltiples veces para asegurar que se ajuste correctamente
+            const timers: NodeJS.Timeout[] = [];
+
+            // Primera invalidación inmediata
+            timers.push(setTimeout(invalidateSize, 0));
+
+            // Segunda invalidación después de un breve delay
+            timers.push(setTimeout(invalidateSize, 50));
+
+            // Tercera invalidación después de un delay más largo
+            timers.push(setTimeout(invalidateSize, 100));
+            timers.push(setTimeout(invalidateSize, 200));
+            timers.push(setTimeout(invalidateSize, 500));
+
+            // Observar cambios de tamaño del contenedor del mapa
+            const resizeObserver = new ResizeObserver((entries) => {
+                for (const entry of entries) {
+                    const { width, height } = entry.contentRect;
+                    if (width > 0 && height > 0) {
+                        // Usar requestAnimationFrame para asegurar que el DOM esté actualizado
+                        requestAnimationFrame(() => {
+                            invalidateSize();
+                        });
+                    }
+                }
+            });
+
+            const mapContainer = map.getContainer();
+            if (mapContainer) {
+                resizeObserver.observe(mapContainer);
+
+                // También observar el contenedor padre si existe
+                const parentContainer = mapContainer.parentElement;
+                if (parentContainer) {
+                    resizeObserver.observe(parentContainer);
+                }
+            }
+
+            // También observar el contenedor externo si existe
+            if (containerRef.current) {
+                resizeObserver.observe(containerRef.current);
+            }
+
+            return () => {
+                timers.forEach(timer => clearTimeout(timer));
+                resizeObserver.disconnect();
+            };
+        }, [map]);
+
+        return null;
+    };
+
     // Componente interno para centrar el mapa cuando cambie currentIdx
     const MapCenterHandler: React.FC<{ center: [number, number]; onMapReady?: (map: L.Map) => void }> = ({ center, onMapReady }) => {
         const map = useMap();
@@ -148,62 +255,78 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
         timestamp: string;
     }> = (ruta as any).eventosGeocerca || [];
 
+    // Debug: Log datos recibidos
+    React.useEffect(() => {
+        console.log('🔍 RouteMap - Datos recibidos:', {
+            puntosCount: ruta.puntos?.length || 0,
+            eventosEstabilidad: ruta.eventosEstabilidad?.length || 0,
+            eventosVelocidad: ruta.eventosVelocidad?.length || 0,
+            eventosGeocerca: ruta.eventosGeocerca?.length || 0,
+            geocercas: ruta.geocercas?.length || 0,
+            geofences: geofences.length,
+            geofenceEvents: geofenceEvents.length,
+            timelineLength: timeline?.length || 0,
+            polylinePositionsLength: polylinePositions.length,
+            bounds: ruta.bounds,
+            center
+        });
+    }, [ruta, geofences, geofenceEvents, timeline, polylinePositions, center]);
+
     if (!ruta.puntos || ruta.puntos.length === 0) {
+        console.warn('⚠️ RouteMap - No hay puntos GPS, retornando null');
         return null;
     }
 
     return (
-        <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-            <CardContent sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <RouteIcon color="primary" /> Mapa del Recorrido
-                </Typography>
-
-                <Box sx={{ display: 'flex', gap: 2, mb: 2, flexWrap: 'wrap' }}>
-                    <Chip
-                        icon={<RouteIcon />}
-                        label={`${ruta.puntos.length} puntos GPS`}
-                        color="primary"
-                        variant="outlined"
-                    />
-                    <Chip
-                        icon={<WarningIcon />}
-                        label={`${ruta.eventosEstabilidad?.length || 0} eventos estabilidad`}
-                        color="warning"
-                        variant="outlined"
-                    />
-                    <Chip
-                        icon={<SpeedIcon />}
-                        label={`${ruta.eventosVelocidad?.length || 0} excesos velocidad`}
-                        color="error"
-                        variant="outlined"
-                    />
-                    {geofenceEvents.length > 0 && (
-                        <Chip
-                            icon={<MapIcon />}
-                            label={`${geofenceEvents.length} eventos geocerca`}
-                            color="secondary"
-                            variant="outlined"
-                        />
-                    )}
-                </Box>
-
-                {/* Contenedor mapa con altura fija para evitar cambios de tamaño */}
+        <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0, padding: '0' }}>
+                {/* Contenedor mapa con altura flexible */}
                 <Box
+                    ref={containerRef}
                     sx={{
-                        height: 500,
-                        minHeight: 500,
-                        maxHeight: 500,
-                        borderRadius: 2,
+                        flex: 1,
+                        minHeight: 400,
+                        height: '100%',
+                        borderRadius: 1,
                         overflow: 'hidden',
-                        border: '1px solid #ddd'
+                        border: '1px solid #e0e0e0',
+                        position: 'relative'
                     }}
                 >
                     <MapContainer
                         center={center}
                         zoom={13}
                         style={{ height: '100%', width: '100%' }}
+                        whenReady={(map) => {
+                            // Guardar referencia
+                            mapRef.current = map.target;
+
+                            // Invalidar tamaño cuando el mapa esté listo - múltiples intentos
+                            const invalidate = () => {
+                                if (map.target) {
+                                    map.target.invalidateSize();
+                                }
+                            };
+
+                            // Invalidar inmediatamente
+                            invalidate();
+
+                            // Invalidar después de múltiples delays para asegurar que el contenedor tenga su tamaño final
+                            const delays = [0, 50, 100, 200, 300, 500, 750, 1000, 1500];
+                            delays.forEach(delay => {
+                                setTimeout(invalidate, delay);
+                            });
+
+                            // También usar requestAnimationFrame múltiples veces
+                            requestAnimationFrame(() => {
+                                invalidate();
+                                requestAnimationFrame(() => {
+                                    invalidate();
+                                });
+                            });
+                        }}
                     >
+                        <MapSizeHandler />
                         <TileLayer
                             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                             attribution='&copy; OpenStreetMap contributors'
@@ -229,32 +352,77 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                             ) : null
                         ))}
 
-                        {/* Ruta del recorrido coloreada por velocidad - puntos clickeables */}
-                        {ruta.puntos.map((punto, idx) => {
-                            // Mostrar solo algunos puntos para no saturar (cada 10 puntos)
-                            if (idx % 10 !== 0 && idx !== ruta.puntos.length - 1) return null;
-                            return (
-                                <CircleMarker
-                                    key={`gps-${idx}`}
-                                    center={[punto.lat, punto.lon]}
-                                    radius={3}
-                                    fillColor="#3388ff"
-                                    fillOpacity={0.6}
-                                    color="#fff"
-                                    weight={1}
-                                    eventHandlers={{
-                                        click: () => handlePointClick(punto, idx)
-                                    }}
-                                >
-                                    <Tooltip>
-                                        <strong>Punto GPS</strong><br />
-                                        {new Date(punto.timestamp).toLocaleTimeString('es-ES')}<br />
-                                        Velocidad: {punto.speed.toFixed(1)} km/h<br />
-                                        <em>Click para ver detalles</em>
-                                    </Tooltip>
-                                </CircleMarker>
-                            );
-                        })}
+                        {/* Ruta del recorrido coloreada por velocidad/clave operativa - puntos clickeables */}
+                        {/* Optimización: Solo mostrar puntos individuales si hay pocos, sino solo la polyline */}
+                        {ruta.puntos.length <= 500 ? (
+                            ruta.puntos
+                                .filter((_, idx) => {
+                                    // Subsampling más agresivo: cada 20 puntos si hay muchos
+                                    if (ruta.puntos.length > 200) {
+                                        return idx % 20 === 0 || idx === ruta.puntos.length - 1;
+                                    }
+                                    // Cada 10 puntos si hay pocos
+                                    return idx % 10 === 0 || idx === ruta.puntos.length - 1;
+                                })
+                                .map((punto, idx) => {
+
+                                    // ✅ Colorear según clave operativa si hay timeline, sino por velocidad
+                                    let fillColor = "#3388ff"; // Azul por defecto
+                                    if (timeline && timeline.length > 0) {
+                                        // Buscar punto correspondiente en timeline por timestamp
+                                        const timelinePoint = timeline.find(tp => {
+                                            const tpTime = new Date(tp.timestamp).getTime();
+                                            const puntoTime = new Date(punto.timestamp).getTime();
+                                            return Math.abs(tpTime - puntoTime) < 1000; // 1 segundo de tolerancia
+                                        });
+
+                                        if (timelinePoint) {
+                                            // Colorear según clave operativa
+                                            const opKey = timelinePoint.opKey;
+                                            if (opKey === 0) fillColor = "#6366f1"; // TALLER - indigo
+                                            else if (opKey === 1) fillColor = "#10b981"; // PARQUE - green
+                                            else if (opKey === 2) fillColor = "#ef4444"; // EMERGENCIA - red
+                                            else if (opKey === 3) fillColor = "#f97316"; // INCENDIO - orange
+                                            else fillColor = "#6b7280"; // REGRESO - gray
+                                        } else if (punto.speed !== null && punto.speed !== undefined) {
+                                            // Fallback: colorear por velocidad si no hay timeline
+                                            const speed = punto.speed;
+                                            if (speed < 10) fillColor = "#10b981"; // Verde - lento
+                                            else if (speed < 30) fillColor = "#3b82f6"; // Azul - medio
+                                            else if (speed < 60) fillColor = "#f59e0b"; // Amarillo - rápido
+                                            else fillColor = "#ef4444"; // Rojo - muy rápido
+                                        }
+                                    } else if (punto.speed !== null && punto.speed !== undefined) {
+                                        // Colorear por velocidad si no hay timeline
+                                        const speed = punto.speed;
+                                        if (speed < 10) fillColor = "#10b981"; // Verde - lento
+                                        else if (speed < 30) fillColor = "#3b82f6"; // Azul - medio
+                                        else if (speed < 60) fillColor = "#f59e0b"; // Amarillo - rápido
+                                        else fillColor = "#ef4444"; // Rojo - muy rápido
+                                    }
+
+                                    return (
+                                        <CircleMarker
+                                            key={`gps-${idx}`}
+                                            center={[punto.lat, punto.lon]}
+                                            radius={3}
+                                            fillColor={fillColor}
+                                            fillOpacity={0.6}
+                                            color="#fff"
+                                            weight={1}
+                                            eventHandlers={{
+                                                click: () => handlePointClick(punto, idx)
+                                            }}
+                                        >
+                                            <Tooltip>
+                                                <strong>Punto GPS</strong><br />
+                                                {new Date(punto.timestamp).toLocaleTimeString('es-ES')}<br />
+                                                Velocidad: {punto.speed !== undefined && punto.speed !== null ? `${punto.speed.toFixed(1)} km/h` : 'N/A'}
+                                            </Tooltip>
+                                        </CircleMarker>
+                                    );
+                                })
+                        ) : null}
 
                         {/* Ruta del recorrido coloreada por velocidad */}
                         <Polyline
@@ -320,8 +488,7 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                                         <strong>{evento.tipo}</strong><br />
                                         Severidad: {evento.severidad}<br />
                                         SI: {(evento.si * 100).toFixed(1)}%<br />
-                                        {new Date(evento.timestamp).toLocaleTimeString('es-ES')}<br />
-                                        <em>Click para ver detalles</em>
+                                        {new Date(evento.timestamp).toLocaleTimeString('es-ES')}
                                     </Tooltip>
                                 </CircleMarker>
                             );
@@ -353,10 +520,9 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                                 >
                                     <Tooltip>
                                         <strong>Exceso de Velocidad</strong><br />
-                                        {evento.velocidad.toFixed(0)} km/h (límite: {evento.limite})<br />
-                                        Exceso: +{evento.exceso.toFixed(0)} km/h<br />
-                                        {new Date(evento.timestamp).toLocaleTimeString('es-ES')}<br />
-                                        <em>Click para ver detalles</em>
+                                        {evento.velocidad !== undefined ? `${evento.velocidad.toFixed(0)} km/h` : 'N/A'} (límite: {evento.limite ?? 'N/A'})<br />
+                                        Exceso: +{evento.exceso !== undefined ? `${evento.exceso.toFixed(0)} km/h` : '0 km/h'}<br />
+                                        {new Date(evento.timestamp).toLocaleTimeString('es-ES')}
                                     </Tooltip>
                                 </CircleMarker>
                             );
@@ -395,13 +561,13 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                     </MapContainer>
                 </Box>
 
-                <Box sx={{ mt: 2 }}>
-                    <Typography variant="caption" color="text.secondary">
-                        🔵 Ruta GPS | 🟡🟠🔴 Eventos estabilidad (por severidad) | 🟣 Excesos de velocidad | 🟢 Entrada geocerca | 🔴 Salida geocerca | 🟦 Polígono geocerca
+                <Box sx={{ mt: 0.125, textAlign: 'center' }}>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.6rem' }}>
+                        🔵 GPS | 🟡🟠🔴 Estabilidad | 🟣 Velocidad | 🟢🔴 Geocerca
                     </Typography>
                 </Box>
-            </CardContent>
-        </Card>
+            </Box>
+        </Box>
     );
 });
 
