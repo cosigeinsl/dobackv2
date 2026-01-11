@@ -106,6 +106,34 @@ export default defineConfig({
     rollupOptions: {
       external: [],
       output: {
+        manualChunks: {
+          // Core React libraries
+          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
+
+          // Material UI libraries
+          'vendor-mui': ['@mui/material', '@mui/icons-material', '@emotion/react', '@emotion/styled'],
+
+          // Chart libraries
+          'vendor-charts': ['recharts', 'chart.js', '@ant-design/plots'],
+
+          // Map libraries
+          'vendor-maps': ['leaflet', 'react-leaflet', '@tomtom-international/web-sdk-maps'],
+
+          // Data processing libraries
+          'vendor-data': ['xlsx', 'jspdf', 'jspdf-autotable', 'papaparse', 'file-saver'],
+
+          // State management and utilities
+          'vendor-utils': ['@tanstack/react-query', '@reduxjs/toolkit', 'react-redux', 'axios', 'formik', 'yup'],
+
+          // UI enhancement libraries
+          'vendor-ui': ['react-window', 'react-dropzone', 'react-helmet-async', 'react-hot-toast'],
+
+          // I18n and other utilities
+          'vendor-i18n': ['i18next', 'i18next-http-backend', 'react-i18next'],
+
+          // Other libraries
+          'vendor-other': ['d3', 'antd', 'leaflet']
+        },
         globals: {
           'styled-components': 'styled',
         },
