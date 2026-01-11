@@ -1,4 +1,13 @@
-import { prisma } from '../../config/prisma';
+/**
+ * ⚠️ DEPRECATED - Usar UnifiedAlertsService
+ *
+ * Este servicio se mantiene solo por retrocompatibilidad
+ * Todas las nuevas implementaciones deben usar UnifiedAlertsService
+ *
+ * @deprecated Usar unifiedAlertsService desde v2.0.0 (2026-01-11)
+ */
+
+import { prisma } from '../../lib/prisma';
 import { createLogger } from '../../utils/logger';
 import { OpenAIResponsesService } from '../OpenAIResponsesService';
 
@@ -47,11 +56,21 @@ interface VehicleTrends {
   daysSinceLastMaintenance: number;
 }
 
+/**
+ * @deprecated Usar unifiedAlertsService directamente
+ */
 export class PredictiveAlertEngine {
   private aiService: OpenAIResponsesService;
 
   constructor() {
     this.aiService = new OpenAIResponsesService();
+  }
+
+  /**
+   * Verifica que prisma esté disponible
+   */
+  private isPrismaAvailable(): boolean {
+    return !!(prisma && prisma.session && prisma.maintenanceRecord);
   }
 
   /**
@@ -61,8 +80,8 @@ export class PredictiveAlertEngine {
     logger.info(`Analizando necesidades de mantenimiento para vehículo ${vehicleId}`);
 
     try {
-      // 1. Obtener datos históricos (últimos 90 días)
-      const sessions = await this.getHistoricalSessions(vehicleId, 90);
+      // 1. Obtener datos históricos (últimos 30 días para mejor rendimiento)
+      const sessions = await this.getHistoricalSessions(vehicleId, 30);
       
       if (sessions.length === 0) {
         logger.warn(`No hay datos históricos para vehículo ${vehicleId}`);
@@ -126,23 +145,44 @@ export class PredictiveAlertEngine {
    * Detecta necesidades de mantenimiento para toda la flota de una organización
    */
   async detectFleetMaintenanceNeeds(organizationId: string): Promise<PredictiveAlert[]> {
+    const startTime = Date.now();
     logger.info(`Analizando necesidades de mantenimiento para organización ${organizationId}`);
 
     try {
+      // Verificar que prisma esté disponible
+      if (!this.isPrismaAvailable()) {
+        logger.warn('Prisma no disponible, retornando array vacío');
+        return [];
+      }
+
       const vehicles = await prisma.vehicle.findMany({
-        where: { 
+        where: {
           organizationId,
           active: true,
           status: 'ACTIVE'
         },
-        select: { id: true }
+        select: { id: true },
+        take: 20 // Limitar a 20 vehículos para rendimiento óptimo
       });
+
+      logger.debug(`Encontrados ${vehicles.length} vehículos para analizar`);
 
       const allAlerts: PredictiveAlert[] = [];
 
-      // Analizar cada vehículo en paralelo
-      const alertPromises = vehicles.map(v => this.detectMaintenanceNeeds(v.id));
-      const alertsArrays = await Promise.all(alertPromises);
+      // Analizar cada vehículo en lotes para evitar sobrecargar la BD
+      logger.debug('Analizando vehículos en lotes...');
+      const analysisStart = Date.now();
+      const BATCH_SIZE = 3; // Procesar de 3 en 3 para mejor rendimiento
+      const alertsArrays: PredictiveAlert[][] = [];
+
+      for (let i = 0; i < vehicles.length; i += BATCH_SIZE) {
+        const batch = vehicles.slice(i, i + BATCH_SIZE);
+        const batchPromises = batch.map(v => this.detectMaintenanceNeeds(v.id));
+        const batchResults = await Promise.all(batchPromises);
+        alertsArrays.push(...batchResults);
+        logger.debug(`Procesado lote ${Math.floor(i/BATCH_SIZE) + 1}/${Math.ceil(vehicles.length/BATCH_SIZE)}`);
+      }
+      logger.debug(`Análisis completado en ${Date.now() - analysisStart}ms`);
 
       for (const alerts of alertsArrays) {
         allAlerts.push(...alerts);
@@ -156,7 +196,8 @@ export class PredictiveAlertEngine {
         return b.confidence - a.confidence;
       });
 
-      logger.info(`Generadas ${allAlerts.length} alertas predictivas para organización ${organizationId}`);
+      const totalTime = Date.now() - startTime;
+      logger.info(`Generadas ${allAlerts.length} alertas predictivas para organización ${organizationId} en ${totalTime}ms`);
       return allAlerts;
 
     } catch (error) {
@@ -169,76 +210,108 @@ export class PredictiveAlertEngine {
    * Obtiene sesiones históricas de un vehículo
    */
   private async getHistoricalSessions(vehicleId: string, days: number) {
-    const startDate = new Date();
-    startDate.setDate(startDate.getDate() - days);
+    try {
+      // Verificar que prisma esté disponible
+      if (!this.isPrismaAvailable()) {
+        logger.warn('Prisma no disponible, retornando array vacío');
+        return [];
+      }
 
-    return await prisma.session.findMany({
-      where: {
-        vehicleId,
-        startTime: { gte: startDate },
-        status: 'ACTIVE'
-      },
-      include: {
-        StabilityMeasurement: {
-          select: {
-            avgSI: true
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - days);
+
+      return await prisma.session.findMany({
+        where: {
+          vehicleId,
+          startTime: { gte: startDate },
+          status: 'ACTIVE'
+        },
+        include: {
+          StabilityMeasurement: {
+            select: {
+              si: true
+            }
+          },
+          stability_events: {
+            select: {
+              severity: true
+            }
           }
         },
-        stability_events: {
-          select: {
-            severity: true
-          }
-        }
-      },
-      orderBy: { startTime: 'asc' }
-    });
+        orderBy: { startTime: 'asc' }
+      });
+    } catch (error) {
+      logger.error('Error obteniendo sesiones históricas', { error, vehicleId });
+      return []; // Retornar array vacío en caso de error
+    }
   }
 
   /**
    * Calcula tendencias clave del vehículo
    */
   private async calculateTrends(vehicleId: string, sessions: any[]): Promise<VehicleTrends> {
-    // Calcular tendencia SI (regresión lineal simple)
-    const siValues = sessions
-      .map(s => s.StabilityMeasurement?.[0]?.avgSI)
-      .filter(si => si !== null && si !== undefined);
+    try {
+      // Calcular tendencia SI (regresión lineal simple)
+      const siValues = sessions
+        .map(s => s.StabilityMeasurement?.[0]?.si)
+        .filter(si => si !== null && si !== undefined);
 
-    const siTrend = this.calculateLinearTrend(siValues);
+      const siTrend = this.calculateLinearTrend(siValues);
 
-    // Calcular ratio de eventos graves
-    const totalEvents = sessions.reduce((sum, s) => sum + s.stability_events.length, 0);
-    const graveEvents = sessions.reduce(
-      (sum, s) => sum + s.stability_events.filter(e => e.severity === 'GRAVE').length,
-      0
-    );
-    const eventsRatio = totalEvents > 0 ? graveEvents / totalEvents : 0;
+      // Calcular ratio de eventos graves
+      const totalEvents = sessions.reduce((sum, s) => sum + (s.stability_events?.length || 0), 0);
+      const graveEvents = sessions.reduce(
+        (sum, s) => sum + (s.stability_events?.filter(e => e.severity === 'GRAVE').length || 0),
+        0
+      );
+      const eventsRatio = totalEvents > 0 ? graveEvents / totalEvents : 0;
 
-    // Calcular disponibilidad (simulado - necesitarías el cálculo real)
-    const availabilityTrend = 0; // TODO: implementar cuando tengas KPIs de disponibilidad
+      // Calcular disponibilidad (simulado - necesitarías el cálculo real)
+      const availabilityTrend = 0; // TODO: implementar cuando tengas KPIs de disponibilidad
 
-    // Velocidad promedio
-    const avgSpeed = sessions.length > 0 
-      ? sessions.reduce((sum, s) => sum + (s.avgSpeed || 0), 0) / sessions.length 
-      : 0;
+      // Velocidad promedio
+      const avgSpeed = sessions.length > 0
+        ? sessions.reduce((sum, s) => sum + (s.avgSpeed || 0), 0) / sessions.length
+        : 0;
 
-    // Días desde último mantenimiento
-    const lastMaintenance = await prisma.maintenanceRecord.findFirst({
-      where: { vehicleId },
-      orderBy: { date: 'desc' }
-    });
+      // Días desde último mantenimiento
+      let daysSinceLastMaintenance = 365; // Valor por defecto
 
-    const daysSinceLastMaintenance = lastMaintenance
-      ? Math.floor((Date.now() - lastMaintenance.date.getTime()) / (24 * 60 * 60 * 1000))
-      : 365; // Si no hay registro, asumimos 1 año
+      try {
+        if (this.isPrismaAvailable()) {
+          const lastMaintenance = await prisma.maintenanceRecord.findFirst({
+            where: { vehicleId },
+            orderBy: { fecha: 'desc' }
+          });
 
-    return {
-      siTrend,
-      eventsRatio,
-      availabilityTrend,
-      avgSpeed,
-      kmSinceLastMaintenance: daysSinceLastMaintenance * avgSpeed * 0.5, // Estimación
-      daysSinceLastMaintenance
-    };
+        if (lastMaintenance) {
+          daysSinceLastMaintenance = Math.floor((Date.now() - lastMaintenance.fecha.getTime()) / (24 * 60 * 60 * 1000));
+        }
+        }
+      } catch (error) {
+        logger.warn('No se pudo obtener registros de mantenimiento', { vehicleId });
+      }
+
+      return {
+        siTrend,
+        eventsRatio,
+        availabilityTrend,
+        avgSpeed,
+        kmSinceLastMaintenance: daysSinceLastMaintenance * avgSpeed * 0.5, // Estimación
+        daysSinceLastMaintenance
+      };
+    } catch (error) {
+      logger.error('Error calculando tendencias', { error, vehicleId });
+      // Retornar valores por defecto en caso de error
+      return {
+        siTrend: 0,
+        eventsRatio: 0,
+        availabilityTrend: 0,
+        avgSpeed: 0,
+        kmSinceLastMaintenance: 0,
+        daysSinceLastMaintenance: 365
+      };
+    }
   }
 
   /**
