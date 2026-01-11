@@ -292,16 +292,16 @@ export const NarrativeViewer: React.FC<NarrativeViewerProps> = memo(({ narrativa
                                 </Typography>
                                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 1 }}>
                                     <Typography variant="body2">
-                                        • Velocidad máxima: <strong>{salidaConNarrativa.estadisticas.velocidadMaxKmh} km/h</strong>
+                                        • Velocidad máxima: <strong>{Math.round(salidaConNarrativa.estadisticas.velocidadMaxKmh)} km/h</strong>
                                     </Typography>
                                     <Typography variant="body2">
-                                        • Velocidad promedio: <strong>{salidaConNarrativa.estadisticas.velocidadPromedioKmh} km/h</strong>
+                                        • Velocidad promedio: <strong>{Math.round(salidaConNarrativa.estadisticas.velocidadPromedioKmh)} km/h</strong>
                                     </Typography>
                                     <Typography variant="body2">
-                                        • Tiempo con rotativo: <strong>{salidaConNarrativa.estadisticas.tiempoRotativoMinutos} min</strong>
+                                        • Tiempo con rotativo: <strong>{Math.round(salidaConNarrativa.estadisticas.tiempoRotativoMinutos)} min</strong>
                                     </Typography>
                                     <Typography variant="body2">
-                                        • Tiempo sin rotativo: <strong>{salidaConNarrativa.estadisticas.tiempoSinRotativoMinutos} min</strong>
+                                        • Tiempo sin rotativo: <strong>{Math.round(salidaConNarrativa.estadisticas.tiempoSinRotativoMinutos)} min</strong>
                                     </Typography>
                                     <Typography variant="body2">
                                         • Intervenciones: <strong>{salidaConNarrativa.estadisticas.numeroIntervenciones}</strong>

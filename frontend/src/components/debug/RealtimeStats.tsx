@@ -32,7 +32,7 @@ interface RealtimeStatsProps {
     };
 }
 
-export const RealtimeStats: React.FC<RealtimeStatsProps> = ({
+export const RealtimeStats = React.memo<RealtimeStatsProps>(({
     distanceKm,
     totalDistanceKm,
     avgSpeedKmh,
@@ -148,4 +148,13 @@ export const RealtimeStats: React.FC<RealtimeStatsProps> = ({
             </Box>
         </Box>
     );
-};
+}, (prevProps, nextProps) => {
+    // Solo re-renderizar si cambian métricas relevantes
+    return (
+        prevProps.distanceKm === nextProps.distanceKm &&
+        prevProps.avgSpeedKmh === nextProps.avgSpeedKmh &&
+        prevProps.eventsCount.stability === nextProps.eventsCount.stability &&
+        prevProps.eventsCount.speed === nextProps.eventsCount.speed &&
+        prevProps.eventsCount.geofence === nextProps.eventsCount.geofence
+    );
+});

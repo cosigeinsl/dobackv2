@@ -18,6 +18,48 @@ interface GeocodeResult {
 }
 
 class GeocodeCacheService {
+    private pendingRequests: Map<string, Promise<GeocodeResult | null>> = new Map();
+    private readonly MAX_CONCURRENT = 5; // ✅ NUEVO: Máximo 5 requests paralelas
+
+    /**
+     * ✅ NUEVO: Geocodificar múltiples coordenadas en batch con paralelización
+     */
+    async getAddressBatch(
+        coordinates: Array<{ lat: number; lon: number }>
+    ): Promise<Map<string, string>> {
+        const results = new Map<string, string>();
+        const promises: Promise<void>[] = [];
+        
+        // Procesar en lotes de MAX_CONCURRENT
+        for (let i = 0; i < coordinates.length; i += this.MAX_CONCURRENT) {
+            const batch = coordinates.slice(i, i + this.MAX_CONCURRENT);
+            
+            const batchPromises = batch.map(async ({ lat, lon }) => {
+                const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+                try {
+                    const result = await this.getAddress(lat, lon);
+                    if (result?.address) {
+                        results.set(key, result.address);
+                    } else {
+                        results.set(key, `${lat.toFixed(4)}°, ${lon.toFixed(4)}°`);
+                    }
+                } catch (error: any) {
+                    results.set(key, `${lat.toFixed(4)}°, ${lon.toFixed(4)}°`);
+                }
+            });
+            
+            // Esperar que este lote complete antes de continuar
+            await Promise.all(batchPromises);
+            
+            // Rate limiting: esperar 200ms entre lotes para respetar Nominatim
+            if (i + this.MAX_CONCURRENT < coordinates.length) {
+                await new Promise(resolve => setTimeout(resolve, 200));
+            }
+        }
+        
+        return results;
+    }
+
     /**
      * Obtener dirección del cache o geocodificar si no existe
      */

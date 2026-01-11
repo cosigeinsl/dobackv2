@@ -41,7 +41,7 @@ interface UpcomingEventsProps {
     onEventClick: (idx: number) => void;
 }
 
-export const UpcomingEvents: React.FC<UpcomingEventsProps> = ({
+export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
     timeline,
     currentIdx,
     maxEvents = 5,
@@ -270,4 +270,11 @@ export const UpcomingEvents: React.FC<UpcomingEventsProps> = ({
             ))}
         </Box>
     );
-};
+}, (prevProps, nextProps) => {
+    // Solo re-renderizar si cambia el currentIdx o el timeline
+    return (
+        prevProps.currentIdx === nextProps.currentIdx &&
+        prevProps.timeline === nextProps.timeline &&
+        prevProps.maxEvents === nextProps.maxEvents
+    );
+});

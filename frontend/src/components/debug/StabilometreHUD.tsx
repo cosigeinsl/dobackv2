@@ -32,7 +32,7 @@ interface StabilometreHUDProps {
     siHistory?: Array<{ timestamp: string; si: number | null }>; // ✅ NUEVO: Historial de SI para gráfica
 }
 
-export const StabilometreHUD: React.FC<StabilometreHUDProps> = ({
+export const StabilometreHUD = React.memo<StabilometreHUDProps>(({
     state,
     isPlaying,
     onMute,
@@ -234,5 +234,14 @@ export const StabilometreHUD: React.FC<StabilometreHUDProps> = ({
             </Box>
         </Box>
     );
-};
+}, (prevProps, nextProps) => {
+    // Solo re-renderizar si cambian props relevantes
+    return (
+        prevProps.state === nextProps.state &&
+        prevProps.isPlaying === nextProps.isPlaying &&
+        prevProps.enabled === nextProps.enabled &&
+        prevProps.muted === nextProps.muted &&
+        prevProps.hasStabilityEvent === nextProps.hasStabilityEvent
+    );
+});
 
