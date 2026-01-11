@@ -5,7 +5,7 @@
  */
 
 import { prisma } from '../lib/prisma';
-import { Severity, clasificarSeveridadPorSI } from '../types/severity';
+import { Severity, clasificarSeveridadPorSI } from '../utils/severity';
 import { createLogger } from '../utils/logger';
 
 const logger = createLogger('EventDetector');
@@ -807,11 +807,64 @@ export async function detectarEventosMasivo(sessionIds: string[]): Promise<{
 // ============================================================================
 
 /**
+ * ✅ HELPER: Verificar si un punto está dentro de alguna geocerca (parque o taller)
+ * Usa PostGIS para verificación eficiente
+ */
+async function estaDentroDeGeocerca(
+    lat: number,
+    lon: number,
+    organizationId: string
+): Promise<boolean> {
+    try {
+        // Verificar si el punto está dentro de alguna geocerca activa (parque o taller)
+        // Usar PostGIS para verificación eficiente
+        const result = await prisma.$queryRaw<Array<{ count: bigint }>>`
+            SELECT COUNT(*)::bigint as count
+            FROM "Geofence"
+            WHERE "organizationId" = ${organizationId}
+              AND enabled = true
+              AND (
+                (type = 'CIRCLE' AND "geometryCenter" IS NOT NULL AND "geometryRadius" IS NOT NULL
+                 AND ST_DWithin(
+                     ST_SetSRID(ST_MakePoint(${lon}, ${lat}), 4326)::geography,
+                     ST_SetSRID(ST_MakePoint((("geometryCenter"->>'lng')::text)::float, (("geometryCenter"->>'lat')::text)::float), 4326)::geography,
+                     ("geometryRadius"::float)::int
+                 ))
+                OR
+                (type = 'POLYGON' AND geometry IS NOT NULL
+                 AND ST_Within(
+                     ST_SetSRID(ST_MakePoint(${lon}, ${lat}), 4326),
+                     ST_SetSRID(ST_GeomFromGeoJSON(geometry::text), 4326)
+                 ))
+              )
+        `;
+
+        const count = result[0]?.count ? Number(result[0].count) : 0;
+        return count > 0;
+    } catch (error: any) {
+        logger.warn(`⚠️ Error verificando geocercas para punto (${lat}, ${lon}): ${error.message}`);
+        // En caso de error, no filtrar (mejor guardar que perder datos)
+        return false;
+    }
+}
+
+/**
  * Detecta y GUARDA eventos en la BD para una sesión
  */
 async function detectarYGuardarEventos(sessionId: string): Promise<{ total: number; guardados: number }> {
     try {
         logger.info(`Detectando y guardando eventos para sesión ${sessionId}`);
+
+        // Obtener información de la sesión para organizationId
+        const session = await prisma.session.findUnique({
+            where: { id: sessionId },
+            select: { organizationId: true }
+        });
+
+        if (!session) {
+            logger.error(`Sesión ${sessionId} no encontrada`);
+            return { total: 0, guardados: 0 };
+        }
 
         // Detectar eventos
         const eventos = await detectarEventosSesion(sessionId);
@@ -824,6 +877,7 @@ async function detectarYGuardarEventos(sessionId: string): Promise<{ total: numb
         // Guardar en BD (modelo correcto: stabilityEvent)
         // MANDAMIENTO M3.6: Persistir details.si SIEMPRE
         let guardados = 0;
+        let descartadosPorGeocerca = 0;
         for (const evento of eventos) {
             // ✅ Validar que SI existe antes de guardar
             if (!evento.valores.si && evento.valores.si !== 0) {
@@ -837,12 +891,45 @@ async function detectarYGuardarEventos(sessionId: string): Promise<{ total: numb
                 continue;
             }
 
+            // ✅ NUEVO: NO guardar eventos dentro de geocercas (parques o talleres)
+            const dentroGeocerca = await estaDentroDeGeocerca(
+                evento.lat,
+                evento.lon,
+                session.organizationId
+            );
+
+            if (dentroGeocerca) {
+                logger.debug(`🚫 Evento descartado (dentro de geocerca): ${evento.tipo} en (${evento.lat}, ${evento.lon})`);
+                descartadosPorGeocerca++;
+                continue;
+            }
+
             try {
+                // ✅ CORRECCIÓN: Convertir severidad de enum (GRAVE/MODERADA/LEVE) a minúsculas (grave/moderada/leve)
+                // para guardar en BD según estándar del sistema
+                const severityLower = evento.severidad.toLowerCase() as 'grave' | 'moderada' | 'leve';
+                
+                // ✅ CORRECCIÓN: Si no hay severidad, calcularla desde SI usando umbrales oficiales
+                let finalSeverity = severityLower;
+                if (!finalSeverity && evento.valores.si !== undefined && evento.valores.si !== null) {
+                    const si = normalizeMeasurementSi(evento.valores.si);
+                    if (si <= 0.20) {
+                        finalSeverity = 'grave';
+                    } else if (si <= 0.35) {
+                        finalSeverity = 'moderada';
+                    } else if (si <= 0.50) {
+                        finalSeverity = 'leve';
+                    } else {
+                        finalSeverity = 'leve'; // Por defecto
+                    }
+                }
+                
                 await prisma.stability_events.create({
                     data: {
                         session_id: sessionId,
                         timestamp: evento.timestamp,
                         type: evento.tipo,
+                        severity: finalSeverity, // ✅ CRÍTICO: Guardar severidad en BD
                         lat: evento.lat,
                         lon: evento.lon,
                         speed: evento.valores.velocity || 0,
@@ -873,7 +960,7 @@ async function detectarYGuardarEventos(sessionId: string): Promise<{ total: numb
             }
         }
 
-        logger.info(`Guardados ${guardados} eventos de ${eventos.length} detectados para sesión ${sessionId}`);
+        logger.info(`Guardados ${guardados} eventos de ${eventos.length} detectados para sesión ${sessionId} (${descartadosPorGeocerca} descartados por estar en geocercas)`);
         return { total: eventos.length, guardados };
 
     } catch (error: any) {
@@ -896,7 +983,10 @@ async function detectarYGuardarEventos(sessionId: string): Promise<{ total: numb
  * @param sessionId - ID de la sesión
  * @returns Lista de eventos detectados y guardados
  */
-export async function generateStabilityEventsForSession(sessionId: string): Promise<EventoDetectado[]> {
+export async function generateStabilityEventsForSession(
+    sessionId: string,
+    options?: { force?: boolean }
+): Promise<EventoDetectado[]> {
     logger.info('🚨 Generando eventos de estabilidad (Sistema Híbrido)', { sessionId });
 
     try {
@@ -1661,20 +1751,29 @@ export async function generateStabilityEventsForSession(sessionId: string): Prom
         }
 
         // 7. Verificar si ya existen eventos para esta sesión (usar snake_case)
-        const existingCount = await prisma.$queryRaw<any[]>`
-            SELECT COUNT(*) as count 
-            FROM stability_events 
-            WHERE session_id = ${sessionId}
-        `;
+        // ✅ CORRECCIÓN: Solo saltar si NO se fuerza la regeneración
+        if (!options?.force) {
+            const existingCount = await prisma.$queryRaw<any[]>`
+                SELECT COUNT(*) as count 
+                FROM stability_events 
+                WHERE session_id = ${sessionId}
+            `;
 
-        const count = parseInt((existingCount[0] as any).count);
+            const count = parseInt((existingCount[0] as any).count);
 
-        if (count > 0) {
-            logger.warn('⚠️ Eventos ya existen para esta sesión, saltando creación', {
-                sessionId,
-                existingCount: count
+            if (count > 0) {
+                logger.warn('⚠️ Eventos ya existen para esta sesión, saltando creación (usar force=true para regenerar)', {
+                    sessionId,
+                    existingCount: count
+                });
+                return eventos;
+            }
+        } else {
+            // Si se fuerza, eliminar eventos existentes primero
+            logger.info('🔄 Forzando regeneración de eventos, eliminando eventos existentes...', { sessionId });
+            await prisma.stability_events.deleteMany({
+                where: { session_id: sessionId }
             });
-            return eventos;
         }
 
         // 8. Guardar eventos en BD con TODOS los campos
@@ -1686,7 +1785,29 @@ export async function generateStabilityEventsForSession(sessionId: string): Prom
 
         logger.info(`📍 Filtrando eventos: ${eventos.length} total, ${eventosConGPS.length} con GPS válido`);
 
+        // ✅ NUEVO: Filtrar eventos dentro de geocercas (parques o talleres)
+        const eventosFueraGeocercas: typeof eventosConGPS = [];
+        let descartadosPorGeocerca = 0;
+
         for (const e of eventosConGPS) {
+            const dentroGeocerca = await estaDentroDeGeocerca(
+                e.lat!,
+                e.lon!,
+                session.organizationId
+            );
+
+            if (dentroGeocerca) {
+                logger.debug(`🚫 Evento descartado (dentro de geocerca): ${e.tipo} en (${e.lat}, ${e.lon})`);
+                descartadosPorGeocerca++;
+                continue;
+            }
+
+            eventosFueraGeocercas.push(e);
+        }
+
+        logger.info(`🚫 Eventos filtrados: ${eventosConGPS.length} con GPS, ${eventosFueraGeocercas.length} fuera de geocercas (${descartadosPorGeocerca} descartados)`);
+
+        for (const e of eventosFueraGeocercas) {
             // ✅ CORRECCIÓN: rotativoState solo tiene 2 estados: 0 (apagado) o 1 (encendido)
             // Si no se encontró correlación, usar 0 (apagado) como default
             const rotativoState = (e as any).rotativoState ?? 0;

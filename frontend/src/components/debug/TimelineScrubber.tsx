@@ -10,6 +10,7 @@
 
 import { Box, Slider, Typography } from '@mui/material';
 import React, { useCallback, useMemo } from 'react';
+import { TimelineControlsEnhanced } from './TimelineControlsEnhanced';
 
 interface TimelinePoint {
     idx: number;
@@ -48,13 +49,27 @@ interface TimelineScrubberProps {
     onScrub: (idx: number) => void;
     onSegmentClick: (segmentIdx: number) => void;
     onEventClick: (eventIdx: number, type: 'stability' | 'speed' | 'geofence') => void;
+    // Controles integrados
+    isPlaying?: boolean;
+    playSpeed?: number;
+    playMode?: 'points' | 'time';
+    pauseOnEvents?: boolean;
+    highlightMode?: boolean;
+    onPlayPause?: () => void;
+    onStepBack?: () => void;
+    onStepForward?: () => void;
+    onSpeedChange?: (speed: number) => void;
+    onModeChange?: (mode: 'points' | 'time') => void;
+    onPauseOnEventsChange?: (enabled: boolean) => void;
+    onHighlightModeChange?: (enabled: boolean) => void;
+    onJumpToNextEvent?: () => void;
 }
 
 const OP_KEY_COLORS: Record<number, string> = {
     0: '#6366f1', // TALLER - indigo
-    1: '#10b981', // PARQUE - green
-    2: '#ef4444', // EMERGENCIA - red
-    3: '#f97316', // INCENDIO - orange
+    1: '#3b82f6', // PARQUE - blue (antes verde)
+    2: '#ec4899', // EMERGENCIA - pink (antes rojo)
+    3: '#a855f7', // INCENDIO - purple (antes naranja)
     5: '#6b7280'  // REGRESO - gray
 };
 
@@ -67,7 +82,21 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     currentIdx,
     onScrub,
     onSegmentClick,
-    onEventClick
+    onEventClick,
+    // Controles
+    isPlaying,
+    playSpeed,
+    playMode,
+    pauseOnEvents,
+    highlightMode,
+    onPlayPause,
+    onStepBack,
+    onStepForward,
+    onSpeedChange,
+    onModeChange,
+    onPauseOnEventsChange,
+    onHighlightModeChange,
+    onJumpToNextEvent
 }) => {
     const maxIdx = timeline.length - 1;
 
@@ -181,13 +210,51 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
     }, [timeline]);
 
     return (
-        <Box sx={{ position: 'relative', px: 2, py: 2 }}>
-            {/* Tiempo actual */}
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                <Typography variant="caption" color="text.secondary">
+        <Box sx={{ 
+            position: 'relative', 
+            p: '4px',
+            m: 0,
+            mb: '4px',
+            borderRadius: '4px',
+            bgcolor: '#ffffff',
+            border: '1px solid #e5e7eb',
+            boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
+            transition: 'all 0.2s ease',
+            '&:hover': {
+                boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+                borderColor: '#d1d5db'
+            }
+        }}>
+            {/* Controles + Tiempos en una sola línea */}
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', m: 0, p: 0, gap: 0 }}>
+                {/* Tiempo actual (izquierda) */}
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.6rem', fontWeight: 600, minWidth: '60px' }}>
                     {formatTime(currentIdx)}
                 </Typography>
-                <Typography variant="caption" color="text.secondary">
+
+                {/* Controles (centro) */}
+                {onPlayPause && isPlaying !== undefined && playSpeed && playMode && (
+                    <Box sx={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
+                        <TimelineControlsEnhanced
+                            isPlaying={isPlaying}
+                            playSpeed={playSpeed}
+                            playMode={playMode}
+                            pauseOnEvents={pauseOnEvents || false}
+                            highlightMode={highlightMode || false}
+                            onPlayPause={onPlayPause}
+                            onStepBack={onStepBack || (() => {})}
+                            onStepForward={onStepForward || (() => {})}
+                            onSpeedChange={onSpeedChange || (() => {})}
+                            onModeChange={onModeChange || (() => {})}
+                            onPauseOnEventsChange={onPauseOnEventsChange || (() => {})}
+                            onHighlightModeChange={onHighlightModeChange || (() => {})}
+                            onJumpToNextEvent={onJumpToNextEvent}
+                        />
+                    </Box>
+                )}
+
+                {/* Tiempo final (derecha) */}
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.6rem', fontWeight: 600, minWidth: '60px', textAlign: 'right' }}>
                     {formatTime(maxIdx)}
                 </Typography>
             </Box>
@@ -196,11 +263,14 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
             <Box
                 sx={{
                     position: 'relative',
-                    height: 24,
-                    mb: 1,
-                    borderRadius: 1,
+                    height: 6,
+                    m: 0,
+                    p: 0,
+                    borderRadius: 0.5,
                     overflow: 'hidden',
-                    bgcolor: 'grey.100'
+                    bgcolor: '#f3f4f6',
+                    border: '1px solid #e5e7eb',
+                    boxShadow: 'inset 0 1px 1px rgba(0,0,0,0.04)'
                 }}
             >
                 {segmentBands.map((band, idx) => (
@@ -213,10 +283,12 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                             width: `${band.widthPercent}%`,
                             height: '100%',
                             bgcolor: band.color,
-                            opacity: 0.6,
+                            opacity: 0.7,
                             cursor: 'pointer',
+                            transition: 'all 0.2s ease',
                             '&:hover': {
-                                opacity: 0.8
+                                opacity: 0.9,
+                                boxShadow: `0 0 4px ${band.color}80`
                             }
                         }}
                         title={`${band.nombre} (${formatTime(Math.round((band.startPercent / 100) * maxIdx))})`}
@@ -225,7 +297,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
             </Box>
 
             {/* Slider principal */}
-            <Box sx={{ position: 'relative' }}>
+            <Box sx={{ position: 'relative', m: 0, p: 0 }}>
                 <Slider
                     value={currentIdx}
                     min={0}
@@ -233,13 +305,34 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                     step={1}
                     onChange={handleSliderChange}
                     sx={{
+                        height: '4px',
+                        padding: '1px 0 !important',
+                        margin: '0 !important',
                         '& .MuiSlider-thumb': {
-                            width: 16,
-                            height: 16,
-                            zIndex: 2
+                            width: 10,
+                            height: 10,
+                            zIndex: 2,
+                            boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
+                            border: '1.5px solid #ffffff',
+                            transition: 'all 0.2s ease',
+                            '&:hover': {
+                                width: 12,
+                                height: 12,
+                                boxShadow: '0 1px 3px rgba(0,0,0,0.3)'
+                            },
+                            '&.Mui-active': {
+                                boxShadow: '0 1px 4px rgba(0,0,0,0.4)'
+                            }
                         },
                         '& .MuiSlider-track': {
-                            zIndex: 1
+                            zIndex: 1,
+                            height: 1.5,
+                            borderRadius: 0.75
+                        },
+                        '& .MuiSlider-rail': {
+                            height: 1.5,
+                            borderRadius: 0.75,
+                            bgcolor: '#e5e7eb'
                         }
                     }}
                 />
@@ -251,7 +344,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                         top: '50%',
                         left: 0,
                         right: 0,
-                        height: 8,
+                        height: 6,
                         transform: 'translateY(-50%)',
                         pointerEvents: 'none',
                         zIndex: 3
@@ -267,17 +360,20 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                             sx={{
                                 position: 'absolute',
                                 left: `${tick.percent}%`,
-                                width: 4,
-                                height: 8,
+                                width: 3,
+                                height: 6,
                                 bgcolor: tick.color,
                                 borderRadius: '2px',
                                 transform: 'translateX(-50%)',
                                 cursor: 'pointer',
                                 pointerEvents: 'auto',
+                                boxShadow: '0 1px 1px rgba(0,0,0,0.2)',
+                                transition: 'all 0.2s ease',
                                 '&:hover': {
-                                    width: 6,
-                                    height: 12,
-                                    zIndex: 4
+                                    width: 4,
+                                    height: 8,
+                                    zIndex: 4,
+                                    boxShadow: `0 1px 2px ${tick.color}80`
                                 }
                             }}
                             title={`${tick.type}${tick.severity ? ` - ${tick.severity}` : ''}`}

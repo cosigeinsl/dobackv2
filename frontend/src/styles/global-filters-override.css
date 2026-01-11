@@ -216,3 +216,141 @@
     color: #1e3a8a !important;
     fill: #1e3a8a !important;
 }
+
+/* ========================================
+   AUTOCOMPLETE ESPECÍFICO
+   ======================================== */
+
+/* Input de Autocomplete - sobreescribir padding pequeño */
+.global-filters-bar .MuiAutocomplete-root .MuiOutlinedInput-input,
+.global-filters-bar .MuiAutocomplete-input {
+    padding: 8px 8px 8px 4px !important;
+    font-size: 0.75rem !important;
+    font-weight: 700 !important;
+    color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    min-height: 20px !important;
+    text-overflow: ellipsis !important;
+    overflow: hidden !important;
+    position: relative !important;
+    z-index: 2 !important;
+    background-color: transparent !important;
+}
+
+/* Root de Autocomplete */
+.global-filters-bar .MuiAutocomplete-root .MuiOutlinedInput-root {
+    height: 36px !important;
+    min-height: 36px !important;
+    max-height: 36px !important;
+    padding: 0 34px 0 8px !important;
+    background-color: #ffffff !important;
+    position: relative !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    overflow: hidden !important;
+}
+
+.global-filters-bar .MuiAutocomplete-root .MuiOutlinedInput-root > * {
+    flex-shrink: 0 !important;
+}
+
+.global-filters-bar .MuiAutocomplete-root .MuiOutlinedInput-root fieldset {
+    z-index: 0 !important;
+}
+
+/* Label de Autocomplete */
+.global-filters-bar .MuiAutocomplete-root .MuiInputLabel-root {
+    font-size: 0.75rem !important;
+    font-weight: 600 !important;
+    color: #1e3a8a !important;
+    background-color: #ffffff !important;
+    padding: 0 6px !important;
+    z-index: 11 !important;
+    line-height: 1 !important;
+}
+
+.global-filters-bar .MuiAutocomplete-root .MuiInputLabel-shrink {
+    transform: translate(14px, -9px) scale(0.75) !important;
+    z-index: 11 !important;
+}
+
+/* EndAdornment (iconos) de Autocomplete */
+.global-filters-bar .MuiAutocomplete-endAdornment {
+    right: 6px !important;
+    top: calc(50% - 12px) !important;
+    position: absolute !important;
+    z-index: 3 !important;
+}
+
+.global-filters-bar .MuiAutocomplete-popupIndicator,
+.global-filters-bar .MuiAutocomplete-clearIndicator {
+    color: #000000 !important;
+}
+
+/* Chips de Autocomplete (modo múltiple) - SIN FONDO AZUL */
+.global-filters-bar .MuiAutocomplete-tag,
+.global-filters-bar .MuiChip-root {
+    height: 28px !important;
+    font-size: 0.75rem !important;
+    margin: 0 6px 0 0 !important;
+    font-weight: 700 !important;
+    background-color: transparent !important;
+    color: #000000 !important;
+    border: none !important;
+    max-width: 140px !important;
+    position: relative !important;
+    z-index: 10 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    vertical-align: middle !important;
+}
+
+.global-filters-bar .MuiChip-label {
+    padding: 0 6px 0 0 !important;
+    font-size: 0.75rem !important;
+    font-weight: 700 !important;
+    color: #000000 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    display: flex !important;
+    align-items: center !important;
+}
+
+.global-filters-bar .MuiChip-deleteIcon {
+    font-size: 1.1rem !important;
+    color: #000000 !important;
+    margin: 0 0 0 2px !important;
+}
+
+/* Forzar que el fieldset esté al fondo */
+.global-filters-bar .MuiAutocomplete-root .MuiOutlinedInput-notchedOutline {
+    z-index: 0 !important;
+}
+
+/* Asegurar que el input no tape los chips */
+.global-filters-bar .MuiAutocomplete-root .MuiInputBase-root {
+    z-index: 1 !important;
+}
+
+/* Opciones del dropdown */
+.global-filters-bar .MuiAutocomplete-option {
+    fontSize: 0.75rem !important;
+    padding: 6px 12px !important;
+    color: #000000 !important;
+}
+
+.global-filters-bar .MuiAutocomplete-listbox {
+    maxHeight: 320px !important;
+    fontSize: 0.75rem !important;
+}
+
+/* Texto "Sin resultados" */
+.global-filters-bar .MuiAutocomplete-noOptions {
+    fontSize: 0.75rem !important;
+    color: #666666 !important;
+    padding: 12px 16px !important;
+}

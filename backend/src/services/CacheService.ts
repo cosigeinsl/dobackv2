@@ -298,3 +298,30 @@ export function clearAllCaches() {
     aiCache.clear();
     logger.info('Todos los caches han sido limpiados');
 }
+
+/**
+ * ✅ MEJORA: Invalidar cachés por organización (sin afectar otras orgs)
+ * Se usa después de subir datos para sincronizar todas las vistas
+ */
+export function invalidateCachesByOrganization(organizationId: string) {
+    const caches = [dashboardCache, processingCache, mapDataCache, aiCache];
+    let totalInvalidated = 0;
+
+    for (const cache of caches) {
+        const entries = Array.from((cache as any).cache.keys()) as string[];
+        for (const key of entries) {
+            // Las claves incluyen el organizationId al inicio (formato: orgId:path:params)
+            if (key.startsWith(organizationId)) {
+                cache.delete(key);
+                totalInvalidated++;
+            }
+        }
+    }
+
+    logger.info(`✅ Cachés invalidadas para organización ${organizationId}`, {
+        organizationId,
+        totalInvalidated
+    });
+
+    return totalInvalidated;
+}

@@ -1,14 +1,15 @@
 import { Request, Response, Router } from 'express';
-import { attachOrg } from '../middleware/attachOrg';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { CSVExportService } from '../services/CSVExportService';
 import { logger } from '../utils/logger';
 
 const router = Router();
 
+// ✅ CORRECCIÓN 2026-01-05: Reemplazado attachOrg por requireOrg para seguridad cross-org
 // Aplicar middleware de autenticación y organización
 router.use(authenticate);
-router.use(attachOrg);
+router.use(requireOrg);
 
 /**
  * POST /api/export/telemetry/csv

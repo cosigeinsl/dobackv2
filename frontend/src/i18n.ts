@@ -99,7 +99,7 @@ i18n
                     login_feat_monitor: 'Panel de control: Métricas de rendimiento y disponibilidad.',
                     login_feat_alerts: 'Puntos Negros: Identificación automática de zonas críticas.',
                     login_feat_reports: 'Control de Velocidad: Análisis de velocidades y patrones.',
-                    login_feat_security: 'Sesiones y Recorridos: Gestión de vehículos y rutas.',
+                    login_feat_security: 'Visor Operativo: Gestión de vehículos y rutas.',
                     login_feat_access: 'Acceso seguro con control de roles y permisos.',
                     login_benefit_heading: 'Beneficios',
                     login_benefit_efficiency: 'Optimización operativa con análisis de KPIs',

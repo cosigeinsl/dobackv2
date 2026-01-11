@@ -1,0 +1,32 @@
+/* Estilos específicos para OperationalTimelinePlayer - Anular CSS global */
+/* Máxima especificidad para anular global-improvements.css */
+div.timeline-compact-box.MuiBox-root.MuiBox-root {
+    padding: 6px !important;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+    margin: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 6px !important;
+}
+
+/* Selector aún más específico */
+body div.timeline-compact-box.MuiBox-root {
+    padding: 6px !important;
+    margin-bottom: 6px !important;
+}
+
+/* Selector con ID para máxima prioridad */
+#root .timeline-compact-box.MuiBox-root,
+#root div.timeline-compact-box.MuiBox-root {
+    padding: 6px !important;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+    margin: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 6px !important;
+}
+

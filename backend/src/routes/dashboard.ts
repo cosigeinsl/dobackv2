@@ -1,17 +1,18 @@
 import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import { DashboardController } from '../controllers/DashboardController';
-import { attachOrg } from '../middleware/attachOrg';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 
 const router = Router();
 const dashboardController = new DashboardController();
 const prisma = new PrismaClient();
 
-// Middleware de autenticación y organización para todas las rutas del dashboard
+// ✅ SEGURIDAD: Middleware unificado de autenticación + validación org
+// Reemplazado attachOrg por requireOrg para consistencia y seguridad cross-org
 router.use(authenticate);
-router.use(attachOrg);
+router.use(requireOrg);
 
 // Middleware de logging para todas las rutas del dashboard
 router.use((req, res, next) => {

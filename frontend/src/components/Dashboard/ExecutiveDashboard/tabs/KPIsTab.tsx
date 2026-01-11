@@ -13,7 +13,7 @@ import { useAuth } from '../../../../contexts/AuthContext';
 import { usePDFExportContext } from '../../../../contexts/PDFExportContext';
 import { usePDFExportOptions } from '../../../../contexts/PDFExportOptionsContext';
 import { useGlobalFilters } from '../../../../hooks/useGlobalFilters';
-import { useKPIs } from '../../../../hooks/useKPIs';
+import { useKPIsData, useTimeDistribution } from '../../../../hooks/useUnifiedDataLoader';
 import { usePDFExport } from '../../../../hooks/usePDFExport';
 import { apiService } from '../../../../services/api';
 import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData, PDFSection } from '../../../../services/enhancedPDFExportService';
@@ -374,16 +374,32 @@ export const KPIsTab: React.FC = () => {
     const theme = useTheme();
     const { user } = useAuth();
     const { filters, updateTrigger, vehicles, selectedFireStation } = useGlobalFilters();
+    
+    // Usar hook unificado para cargar KPIs
     const {
-        loading,
-        error,
-        reload,
-        getStateDuration,
-        states,
-        activity,
-        stability,
-        kpis
-    } = useKPIs();
+        data: kpisData,
+        isLoading: loading,
+        error: queryError,
+        refetch: reload
+    } = useKPIsData({
+        enabled: !!user?.organizationId
+    });
+
+    // Extraer datos del formato unificado
+    const kpis = kpisData;
+    const states = kpisData?.states;
+    const activity = kpisData?.activity;
+    const stability = kpisData?.stability;
+
+    // Función para obtener duración de estado (compatibilidad)
+    const getStateDuration = useCallback((key: number): string => {
+        if (!states?.states) return '00:00:00';
+        const state = states.states.find(s => s.key === key);
+        return state?.duration_formatted || '00:00:00';
+    }, [states]);
+
+    // Manejar error
+    const error = queryError ? (queryError instanceof Error ? queryError.message : 'Error desconocido cargando KPIs') : null;
 
     // ✅ Normalizar métricas de estabilidad
     const stabilityNormalized = normalizeStabilityMetrics(stability);
@@ -392,66 +408,23 @@ export const KPIsTab: React.FC = () => {
     const [selectedSeverity, setSelectedSeverity] = useState<'critical' | 'moderate' | 'light' | null>(null);
     const [showEventsModal, setShowEventsModal] = useState(false);
     
-    // Estado para distribución temporal
-    const [timeDistribution, setTimeDistribution] = useState<any[]>([]);
+    // ✅ CORRECCIÓN P1: Usar hook unificado para distribución temporal
+    const { timeDistribution = [] } = useTimeDistribution({
+        enabled: !!user?.organizationId
+    });
 
     // Hook para exportación PDF
     const { exportEnhancedTabToPDF, captureElementEnhanced } = usePDFExport();
     const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
     const { options: exportOptions } = usePDFExportOptions();
 
-    // Usar velocidad promedio del backend (ya calculada correctamente)
-    const avgSpeed = (activity as any)?.average_speed || 0;
+    // ✅ OPTIMIZACIÓN: Memoizar velocidad promedio
+    const avgSpeed = useMemo(() => (activity as any)?.average_speed || 0, [activity]);
 
-    // Preparar datos para gráficas
-    const stateIntervals = (states as StatesSummary | undefined)?.states ?? [];
-
-    // Función para obtener distribución temporal
-    const fetchTimeDistribution = useCallback(async () => {
-        try {
-            const params: any = {
-                organizationId: user?.organizationId
-            };
-
-            // Agregar filtro de fechas
-            if (filters.dateRange?.start) {
-                params.from = filters.dateRange.start;
-            }
-            if (filters.dateRange?.end) {
-                params.to = filters.dateRange.end;
-            }
-
-            // Agregar filtro de vehículos
-            let vehicleIdsToUse: string[] | undefined;
-            if (filters.vehicles && filters.vehicles.length > 0) {
-                vehicleIdsToUse = filters.vehicles;
-            } else if (selectedFireStation && vehicles.length > 0) {
-                vehicleIdsToUse = vehicles.map((v: any) => v.id);
-            }
-
-            if (vehicleIdsToUse && vehicleIdsToUse.length > 0) {
-                params['vehicleIds[]'] = vehicleIdsToUse;
-            }
-
-            const response = await apiService.get('/api/operational-keys/estados-summary', {
-                params
-            });
-
-            if (response.success && response.data?.timeDistribution) {
-                setTimeDistribution(response.data.timeDistribution || []);
-            }
-        } catch (error) {
-            logger.warn('Error cargando distribución temporal para KPIs', { error });
-            setTimeDistribution([]);
-        }
-    }, [user?.organizationId, filters.dateRange?.start, filters.dateRange?.end, filters.vehicles, selectedFireStation, vehicles]);
-
-    // Cargar distribución temporal
-    useEffect(() => {
-        fetchTimeDistribution();
-    }, [fetchTimeDistribution, updateTrigger]);
+    // ✅ OPTIMIZACIÓN: Memoizar state intervals
+    const stateIntervals = useMemo(() => (states as StatesSummary | undefined)?.states ?? [], [states]);
     
-    // Datos para gráfica de pastel de claves operacionales
+    // ✅ OPTIMIZACIÓN: Datos para gráfica de pastel de claves operacionales (ya memoizado)
     const { pieData, pieDataMap } = useMemo(() => {
         const orderedKeys = [0, 1, 2, 3, 5];
         const keyColorMap: { [key: number]: { bg: string; border: string } } = {
@@ -502,6 +475,7 @@ export const KPIsTab: React.FC = () => {
         };
     }, [stateIntervals, theme]);
 
+    // ✅ OPTIMIZACIÓN: Memoizar opciones de gráfica (ya memoizado)
     const pieOptions = useMemo(() => ({
         responsive: true,
         maintainAspectRatio: false,
@@ -534,7 +508,7 @@ export const KPIsTab: React.FC = () => {
         }
     }), [pieDataMap]);
 
-    // Datos para gráfica de barras de eventos por severidad
+    // ✅ OPTIMIZACIÓN: Datos para gráfica de barras de eventos por severidad (ya memoizado)
     const barData = useMemo(() => ({
         labels: ['Críticos', 'Moderados', 'Leves'],
         datasets: [{
@@ -651,7 +625,8 @@ export const KPIsTab: React.FC = () => {
         };
     }, [timeDistribution, hasTimeDistribution, theme]);
 
-    const temporalBarOptions = {
+    // ✅ OPTIMIZACIÓN: Memoizar opciones de gráfica temporal
+    const temporalBarOptions = useMemo(() => ({
         responsive: true,
         maintainAspectRatio: false,
         scales: {
@@ -687,7 +662,7 @@ export const KPIsTab: React.FC = () => {
                 }
             }
         }
-    };
+    }), []);
 
     // Registrar función de exportar en el contexto
     useEffect(() => {

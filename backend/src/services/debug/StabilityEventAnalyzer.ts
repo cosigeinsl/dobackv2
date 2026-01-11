@@ -7,7 +7,7 @@
  * @date 2025-12-09
  */
 
-import { clasificarSeveridadPorSI } from '../../types/severity';
+import { clasificarSeveridadPorSI } from '../../utils/severity';
 import { logger } from '../../utils/logger';
 
 /**

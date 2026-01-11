@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useFiltersContext } from '../contexts/FiltersContext';
 import { apiService } from '../services/api';
@@ -198,28 +198,12 @@ export const useGlobalFilters = () => {
                     try {
                         const parsed = JSON.parse(savedFilters);
                         
-                        // ✅ OPTIMIZACIÓN: Si el rango guardado es muy amplio (>30 días), limpiarlo para evitar cargas lentas
+                        // ✅ CORRECCIÓN: Mantener el rango guardado sin límites (el usuario puede elegir el rango)
                         const savedDateRange = parsed.dateRange || {};
-                        let finalDateRange = { start: '', end: '' };
-                        
-                        if (savedDateRange.start && savedDateRange.end) {
-                            const startDate = new Date(savedDateRange.start);
-                            const endDate = new Date(savedDateRange.end);
-                            const diffTime = Math.abs(endDate.getTime() - startDate.getTime());
-                            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                            
-                            // Si el rango es mayor a 30 días, limpiarlo (no cargar datos)
-                            if (diffDays > 30) {
-                                logger.info(`⚠️ Rango de fechas guardado muy amplio (${diffDays} días), limpiando para optimizar rendimiento`);
-                                finalDateRange = { start: '', end: '' };
-                            } else {
-                                // Si el rango es razonable, mantenerlo
-                                finalDateRange = {
-                                    start: savedDateRange.start || '',
-                                    end: savedDateRange.end || ''
-                                };
-                            }
-                        }
+                        const finalDateRange = {
+                            start: savedDateRange.start || '',
+                            end: savedDateRange.end || ''
+                        };
 
                         const finalFilters = {
                             ...DEFAULT_FILTERS,
@@ -241,12 +225,12 @@ export const useGlobalFilters = () => {
                         }));
                     }
                 } else {
-                    // ✅ OPTIMIZADO: Si no hay filtros guardados, usar filtros por defecto (día anterior - solo 1 día)
+                    // ✅ CORRECCIÓN: Si no hay filtros guardados, usar filtros por defecto (sin límite de fecha)
                     setState(prev => ({
                         ...prev,
                         filters: DEFAULT_FILTERS
                     }));
-                    logger.info('✅ Filtros por defecto inicializados (día anterior - carga rápida con 1 día)');
+                    logger.info('✅ Filtros por defecto inicializados (sin límite de fecha - mostrar todos los datos)');
                 }
 
             } catch (error) {
@@ -261,13 +245,15 @@ export const useGlobalFilters = () => {
         }
     }, [user]);
 
-    // ✅ NUEVO: Auto-seleccionar todos los vehículos cuando no hay selección
+    // ✅ NUEVO: Auto-seleccionar todos los vehículos cuando no hay selección (solo una vez)
+    const hasAutoSelectedRef = useRef(false);
     useEffect(() => {
-        // Solo ejecutar si hay vehículos disponibles y no hay selección
-        if (vehicles.length > 0 && state.filters.vehicles.length === 0) {
+        // Solo ejecutar si hay vehículos disponibles, no hay selección, y no se ha auto-seleccionado ya
+        if (vehicles.length > 0 && state.filters.vehicles.length === 0 && !hasAutoSelectedRef.current) {
             const allVehicleIds = vehicles.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean);
             if (allVehicleIds.length > 0) {
                 logger.info('✅ Auto-seleccionando todos los vehículos (useEffect):', allVehicleIds.length);
+                hasAutoSelectedRef.current = true;
                 setState(prev => {
                     // Verificar que realmente no hay vehículos seleccionados para evitar loops
                     if (prev.filters.vehicles.length === 0) {
@@ -283,7 +269,11 @@ export const useGlobalFilters = () => {
                 });
             }
         }
-    }, [vehicles.length, state.filters.vehicles.length]);
+        // Resetear el flag si se deseleccionan todos los vehículos manualmente
+        if (state.filters.vehicles.length === 0 && vehicles.length > 0) {
+            hasAutoSelectedRef.current = false;
+        }
+    }, [vehicles.length]); // ✅ SOLO vehicles.length, NO state.filters.vehicles.length para evitar loops
 
     // Guardar filtros en localStorage
     const saveFilters = useCallback((filters: GlobalFilters) => {

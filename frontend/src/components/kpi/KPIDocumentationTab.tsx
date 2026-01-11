@@ -1,7 +1,7 @@
 import { BookOpenIcon, ChartBarIcon, ExclamationTriangleIcon, InformationCircleIcon } from '@heroicons/react/24/outline';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
-import { useKPIs } from '../../hooks/useKPIs';
+import { useKPIsData } from '../../hooks/useUnifiedDataLoader';
 
 interface KPIDocumentation {
     id: string;
@@ -258,15 +258,20 @@ const kpiDocumentation: KPIDocumentation[] = [
 
 export const KPIDocumentationTab: React.FC = () => {
     const { filters } = useGlobalFilters();
-    const {
-        loading,
-        error,
-        activity,
-        states,
-        stability,
-        quality,
-        getStateByKey
-    } = useKPIs();
+    const { data: kpisData, isLoading: loading, error: queryError } = useKPIsData();
+    
+    const states = kpisData?.states;
+    const activity = kpisData?.activity;
+    const stability = kpisData?.stability;
+    const quality = kpisData?.quality;
+    
+    // Función para obtener estado por clave
+    const getStateByKey = useCallback((key: number) => {
+        if (!states?.states) return null;
+        return states.states.find(s => s.key === key);
+    }, [states]);
+    
+    const error = queryError ? (queryError instanceof Error ? queryError.message : 'Error desconocido') : null;
     const [searchTerm, setSearchTerm] = useState('');
 
     const filterSummary = useMemo(() => {

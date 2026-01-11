@@ -291,6 +291,7 @@ model Geofence {
   @@index([externalId])
   @@index([organizationId])
   @@index([geometry_postgis], map: "idx_geofence_geom_gist", type: Gist)
+  @@index([organizationId, enabled], map: "idx_geofence_org_enabled")
 }
 
 model GeofenceEvent {
@@ -310,8 +311,8 @@ model GeofenceEvent {
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
   Geofence       Geofence            @relation(fields: [geofenceId], references: [id])
-  Vehicle        Vehicle             @relation(fields: [vehicleId], references: [id])
   Organization   Organization        @relation(fields: [organizationId], references: [id])
+  Vehicle        Vehicle             @relation(fields: [vehicleId], references: [id])
 
   @@index([geofenceId])
   @@index([organizationId])
@@ -351,10 +352,24 @@ model GeofenceVehicleState {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   Geofence       Geofence?    @relation(fields: [geofenceId], references: [id])
-  Vehicle        Vehicle      @relation(fields: [vehicleId], references: [id])
   Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([vehicleId, organizationId])
+}
+
+model GeocodeCache {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  latitude  Decimal  @db.Decimal(8, 4)
+  longitude Decimal  @db.Decimal(9, 4)
+  address   String
+  provider  String?  @default("nominatim") @db.VarChar(50)
+  quality   String?  @db.VarChar(20)
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamp(6)
+
+  @@unique([latitude, longitude], name: "unique_coordinates", map: "unique_coordinates")
+  @@index([latitude, longitude], map: "idx_geocode_cache_coords")
+  @@index([createdAt], map: "idx_geocode_cache_created")
 }
 
 model GestorDeEvento {
@@ -418,6 +433,7 @@ model GpsMeasurement {
   @@index([geog], map: "idx_gps_geog", type: Gist)
   @@index([sessionId, timestamp], map: "idx_gps_timestamp")
   @@index([geog], map: "idx_gpsmeasurement_geog_gist", type: Gist)
+  @@index([sessionId, timestamp], map: "idx_gps_measurement_session_timestamp")
 }
 
 model InformeGenerado {
@@ -517,7 +533,7 @@ model IngestionJob {
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
   Organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  Vehicle        Vehicle?           @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  Vehicle        Vehicle?           @relation(fields: [vehicleId], references: [id])
 
   @@unique([fileHash, organizationId])
   @@index([status, priority])
@@ -772,6 +788,7 @@ model RotativoMeasurement {
   @@index([timestamp])
   @@index([sessionId, key, timestamp], map: "idx_rotativo_key_time")
   @@index([sessionId, state, timestamp], map: "idx_rotativo_state_time")
+  @@index([sessionId, timestamp], map: "idx_rotativo_measurement_session_timestamp")
 }
 
 model ScheduledReport {
@@ -851,11 +868,13 @@ model Session {
   speed_violations           speed_violations[]
   stability_events           stability_events[]
 
-  // ✅ P0 CRÍTICO: Índices para consultas frecuentes de sesiones
   @@index([vehicleId, startTime(sort: Desc)], map: "idx_session_vehicle_date")
   @@index([organizationId, startTime(sort: Desc)], map: "idx_session_org_starttime")
   @@index([organizationId, vehicleId, startTime(sort: Desc)], map: "idx_session_org_vehicle_starttime")
   @@index([organizationId, status], map: "idx_session_org_status")
+  @@index([organizationId])
+  @@index([organizationId, startTime])
+  @@index([vehicleId, startTime])
 }
 
 model SessionProcessingReport {
@@ -928,6 +947,8 @@ model StabilityMeasurement {
 
   @@unique([sessionId, timestamp], map: "stabilitymeasurement_sessionid_timestamp_unique")
   @@index([sessionId, timestamp], map: "idx_stability_timestamp")
+  @@index([sessionId, timestamp], map: "idx_stability_measurement_session_timestamp")
+  @@index([timestamp], map: "idx_stability_measurement_timestamp")
 }
 
 model SugerenciaIA {
@@ -950,7 +971,6 @@ model User {
   email                                           String              @unique
   name                                            String
   password                                        String
-  googleId                                        String?             @unique
   organizationId                                  String?
   createdAt                                       DateTime            @default(now())
   updatedAt                                       DateTime            @updatedAt
@@ -962,6 +982,7 @@ model User {
   passwordChangedAt                               DateTime?
   failedLoginAttempts                             Int                 @default(0)
   lockedUntil                                     DateTime?
+  googleId                                        String?             @unique
   GestorDeEvento                                  GestorDeEvento[]
   InformeGenerado                                 InformeGenerado[]
   LogAuditoria                                    LogAuditoria[]
@@ -1016,10 +1037,9 @@ model Vehicle {
   EventVehicle          EventVehicle[]
   FileState             FileState[]
   GeofenceEvent         GeofenceEvent[]
-  GeofenceVehicleState  GeofenceVehicleState[]
   GestorDeEventoVehicle GestorDeEventoVehicle[]
-  IngestionJob          IngestionJob[]
   InformeGenerado       InformeGenerado[]
+  IngestionJob          IngestionJob[]
   MaintenanceRecord     MaintenanceRecord[]
   MissingFileAlert      MissingFileAlert[]
   ProcessingEvent       ProcessingEvent[]
@@ -1256,6 +1276,7 @@ model speed_violations {
   @@index([violationType], map: "idx_speed_violations_type")
   @@index([organizationId])
   @@index([vehicleId])
+  @@index([sessionId, timestamp], map: "idx_speed_violations_session_timestamp")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -1285,6 +1306,7 @@ model stability_events {
   @@index([type], map: "idx_stability_events_type")
   @@index([session_id], map: "stability_events_session_idx")
   @@index([timestamp], map: "stability_events_time_idx")
+  @@index([session_id, timestamp], map: "idx_stability_events_session_timestamp")
 }
 
 enum AlertSeverity {

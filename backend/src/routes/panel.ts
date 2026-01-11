@@ -1,14 +1,15 @@
 import { Router } from 'express';
 import { PanelController } from '../controllers/PanelController';
-import { attachOrg } from '../middleware/attachOrg';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = Router();
 const panelController = new PanelController();
 
+// ✅ CORRECCIÓN 2026-01-05: Reemplazado attachOrg por requireOrg para seguridad cross-org
 // Middleware de autenticación y organización
 router.use(authenticate);
-router.use(attachOrg);
+router.use(requireOrg);
 
 // Rutas de KPIs
 router.get('/kpis', panelController.getKPIs);

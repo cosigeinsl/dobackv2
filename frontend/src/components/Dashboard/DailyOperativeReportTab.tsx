@@ -816,7 +816,7 @@ export const DailyOperativeReportTab: React.FC = () => {
 
     return (
         <Box sx={{ p: 0 }}>
-            {/* Usar GlobalFiltersBar existente (igual que Sesiones y Recorridos) */}
+            {/* Usar GlobalFiltersBar existente (igual que Visor Operativo) */}
             <GlobalFiltersBar
                 singleVehicle={true}
                 hideEndDate={true}

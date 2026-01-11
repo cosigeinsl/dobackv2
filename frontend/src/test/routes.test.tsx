@@ -153,7 +153,7 @@ describe('Routes Tests', () => {
                 'Estados & Tiempos',
                 'Puntos Negros',
                 'Velocidad',
-                'Sesiones & Recorridos',
+                'Visor Operativo',
             ];
 
             expect(managerTabs.length).toBe(4);

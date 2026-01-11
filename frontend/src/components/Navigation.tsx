@@ -221,7 +221,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             allowedRoles: [UserRole.MANAGER],
         },
         {
-            text: 'Sesiones & Recorridos',
+            text: 'Visor Operativo',
             path: '/dashboard/sesiones',
             icon: <ReportIcon fontSize="small" />,
             allowedRoles: [UserRole.MANAGER],

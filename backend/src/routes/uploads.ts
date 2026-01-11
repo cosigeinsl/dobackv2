@@ -1,14 +1,15 @@
 import { Router } from 'express';
 import { UploadsController } from '../controllers/UploadsController';
-import { attachOrg } from '../middleware/attachOrg';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = Router();
 const uploadsController = new UploadsController();
 
+// ✅ CORRECCIÓN 2026-01-05: Reemplazado attachOrg por requireOrg para seguridad cross-org
 // Aplicar middleware de autenticación y organización a todas las rutas
 router.use(authenticate);
-router.use(attachOrg);
+router.use(requireOrg);
 
 // Rutas para lotes de subida
 router.get('/batches', uploadsController.getBatches);

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useAuth } from '../../../../hooks/useAuth';
 import { useGlobalFilters } from '../../../../hooks/useGlobalFilters';
-import { useKPIs } from '../../../../hooks/useKPIs';
+import { useKPIsData } from '../../../../hooks/useUnifiedDataLoader';
 import { usePDFExport } from '../../../../hooks/usePDFExport';
 import { apiService } from '../../../../services/api';
 import {
@@ -29,7 +29,7 @@ const TAB_LABELS: Record<number, string> = {
     1: 'Puntos Negros',
     2: 'Análisis de Velocidad',
     3: 'Claves Operacionales',
-    4: 'Sesiones y Rutas',
+    4: 'Visor Operativo',
     5: 'Geocercas + Rotativo + GPS'
 };
 
@@ -228,7 +228,10 @@ interface ExportData {
  */
 export const useDashboardExport = () => {
     const { exportEnhancedTabToPDF } = usePDFExport();
-    const { states, activity, stability } = useKPIs();
+    const { data: kpisData } = useKPIsData();
+    const states = kpisData?.states;
+    const activity = kpisData?.activity;
+    const stability = kpisData?.stability;
     const { filters } = useGlobalFilters();
     const { user } = useAuth();
 

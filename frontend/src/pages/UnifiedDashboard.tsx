@@ -297,7 +297,7 @@ const UnifiedDashboard: React.FC = () => {
                             <Tab label={isMobile ? "Estados" : "Estados & Tiempos"} />
                             <Tab label={isMobile ? "Puntos" : "Puntos Negros"} />
                             <Tab label="Velocidad" />
-                            <Tab label={isMobile ? "Sesiones" : "Sesiones & Recorridos"} />
+                            <Tab label={isMobile ? "Visor" : "Visor Operativo"} />
                             <Tab label={isMobile ? "Docs" : "Documentación KPIs"} />
                             <Tab label={isMobile ? "Geocercas" : "Geocercas + Rotativo + GPS"} />
                             {/* ✅ OCULTADO TEMPORALMENTE: Informe Diario Operativo */}
@@ -335,7 +335,7 @@ const UnifiedDashboard: React.FC = () => {
                         </Suspense>
                     </TabPanel>
 
-                    {/* Panel 5: Sesiones & Recorridos */}
+                    {/* Panel 5: Visor Operativo */}
                     <TabPanel value={activeTab} index={4}>
                         <SessionsAndRoutesView onSessionDataChange={() => { }} />
                     </TabPanel>

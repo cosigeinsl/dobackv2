@@ -44,6 +44,7 @@ import {
     Typography
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
+import { useQuery } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -52,6 +53,7 @@ import { RealAIExplanation } from '../components/ai/RealAIExplanation';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { AI_ENDPOINTS } from '../config/api';
 import { useAuth } from '../contexts/AuthContext';
+import { apiService } from '../services/api';
 import { AIChatMessage, AIExplanationDTO } from '../types/ai';
 import { logger } from '../utils/logger';
 
@@ -132,7 +134,6 @@ const UnifiedAI: React.FC = () => {
     const [currentTab, setCurrentTab] = useState(0);
     const [selectedModule, setSelectedModule] = useState<string>('general');
     const [chatMessage, setChatMessage] = useState('');
-    const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     // Estados de IA
@@ -219,7 +220,7 @@ const UnifiedAI: React.FC = () => {
     }, [isAuthenticated, navigate]);
 
     useEffect(() => {
-        loadAIData();
+        // Los datos se cargan automáticamente con React Query
     }, []);
 
     useEffect(() => {
@@ -237,55 +238,69 @@ const UnifiedAI: React.FC = () => {
     }, []);
 
     // Funciones
-    const loadAIData = useCallback(async () => {
-        try {
-            setIsLoading(true);
-            setError(null);
+    // Usar React Query para cargar datos de IA
+    const { data: explanationsData, isLoading: loadingExplanations } = useQuery({
+        queryKey: ['ai', 'explanations', { days: 30 }],
+        queryFn: async () => {
+            const response = await apiService.get(AI_ENDPOINTS.EXPLANATIONS, {
+                params: { days: 30 }
+            });
+            return response.data;
+        },
+        staleTime: 5 * 60 * 1000, // 5 minutos
+        gcTime: 10 * 60 * 1000, // 10 minutos
+        retry: 2
+    });
 
-            // Cargar datos reales desde la API
-            const [explanationsRes, statsRes, patternsRes] = await Promise.all([
-                fetch(`${AI_ENDPOINTS.EXPLANATIONS}?days=30`, {
-                    headers: {
-                        'Authorization': `Bearer ${localStorage.getItem('token')}`
-                    }
-                }),
-                fetch(AI_ENDPOINTS.STATS, {
-                    headers: {
-                        'Authorization': `Bearer ${localStorage.getItem('token')}`
-                    }
-                }),
-                fetch(`${AI_ENDPOINTS.PATTERNS}?days=30`, {
-                    headers: {
-                        'Authorization': `Bearer ${localStorage.getItem('token')}`
-                    }
-                })
-            ]);
+    const { data: statsData, isLoading: loadingStats } = useQuery({
+        queryKey: ['ai', 'stats'],
+        queryFn: async () => {
+            const response = await apiService.get(AI_ENDPOINTS.STATS);
+            return response.data;
+        },
+        staleTime: 5 * 60 * 1000,
+        gcTime: 10 * 60 * 1000,
+        retry: 2
+    });
 
-            // Intentar cargar recomendaciones de vehículos (opcional, puede no existir)
-            let vehicleRecommendationsData = { success: false, data: [] };
+    const { data: patternsData, isLoading: loadingPatterns } = useQuery({
+        queryKey: ['ai', 'patterns', { days: 30 }],
+        queryFn: async () => {
+            const response = await apiService.get(AI_ENDPOINTS.PATTERNS, {
+                params: { days: 30 }
+            });
+            return response.data;
+        },
+        staleTime: 5 * 60 * 1000,
+        gcTime: 10 * 60 * 1000,
+        retry: 2
+    });
+
+    const { data: vehicleRecommendationsData } = useQuery({
+        queryKey: ['ai', 'suggestions', 'vehicles'],
+        queryFn: async () => {
             try {
-                const vehicleRecommendationsRes = await fetch(AI_ENDPOINTS.SUGGESTIONS_VEHICLES, {
-                    headers: {
-                        'Authorization': `Bearer ${localStorage.getItem('token')}`
-                    }
-                });
-                if (vehicleRecommendationsRes.ok) {
-                    vehicleRecommendationsData = await vehicleRecommendationsRes.json();
-                }
+                const response = await apiService.get(AI_ENDPOINTS.SUGGESTIONS_VEHICLES);
+                return response.data;
             } catch (e) {
-                // Endpoint no disponible, continuar sin recomendaciones de vehículos
                 logger.debug('Endpoint de recomendaciones de vehículos no disponible');
+                return { success: false, data: [] };
             }
+        },
+        staleTime: 5 * 60 * 1000,
+        gcTime: 10 * 60 * 1000,
+        retry: 1
+    });
 
-            const explanationsData = await explanationsRes.json();
-            const statsData = await statsRes.json();
-            const patternsData = await patternsRes.json();
+    // Combinar estados de carga
+    const isLoading = loadingExplanations || loadingStats || loadingPatterns;
 
-            if (explanationsData.success) {
+    // Actualizar estados cuando cambian los datos
+    useEffect(() => {
+        if (explanationsData?.success) {
                 setExplanations(explanationsData.data || []);
 
-                // Establecer métricas desde datos reales
-                if (statsData.success && statsData.data) {
+            if (statsData?.success && statsData.data) {
                     setAiMetrics({
                         totalExplanations: statsData.data.totalSessions || 0,
                         totalSuggestions: statsData.data.recommendationsGenerated || 0,
@@ -298,24 +313,17 @@ const UnifiedAI: React.FC = () => {
                     });
                 }
 
-                if (patternsData.success) {
+            if (patternsData?.success) {
                     setPatterns(patternsData.data || []);
                 }
 
-                // Extraer sugerencias de las explicaciones y agregar recomendaciones específicas de vehículos
+            // Extraer sugerencias
                 const explanationSuggestions = explanationsData.data?.flatMap((exp: any) => exp.suggestions || []) || [];
-                const vehicleSuggestions = vehicleRecommendationsData.success ? (vehicleRecommendationsData.data || []) : [];
+            const vehicleSuggestions = vehicleRecommendationsData?.success ? (vehicleRecommendationsData.data || []) : [];
                 const allSuggestions = [...explanationSuggestions, ...vehicleSuggestions];
                 setSuggestions(allSuggestions);
             }
-
-        } catch (error) {
-            logger.error('Error cargando datos de IA:', error);
-            setError('Error al cargar los datos de IA');
-        } finally {
-            setIsLoading(false);
-        }
-    }, []);
+    }, [explanationsData, statsData, patternsData, vehicleRecommendationsData]);
 
     const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
         setCurrentTab(newValue);
@@ -343,20 +351,13 @@ const UnifiedAI: React.FC = () => {
         setIsAnalyzing(true);
 
         try {
-            // Enviar mensaje real a la API
-            const response = await fetch(AI_ENDPOINTS.CHAT_MESSAGES('session-1'), {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${localStorage.getItem('token')}`
-                },
-                body: JSON.stringify({
+            // Enviar mensaje real a la API usando apiService
+            const response = await apiService.post(AI_ENDPOINTS.CHAT_MESSAGES('session-1'), {
                     content: currentMessage,
                     context: { module: selectedModule }
-                })
             });
 
-            const data = await response.json();
+            const data = response.data || response;
 
             if (data.success && data.data) {
                 setChatMessages(prev => [...prev, data.data]);
@@ -398,18 +399,11 @@ const UnifiedAI: React.FC = () => {
             setExplainingSuggestion(suggestionId);
             setError(null);
 
-            const response = await fetch(AI_ENDPOINTS.SUGGESTION_EXPLAIN(suggestionId), {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${localStorage.getItem('token')}`
-                },
-                body: JSON.stringify({
+            const response = await apiService.post(AI_ENDPOINTS.SUGGESTION_EXPLAIN(suggestionId), {
                     context: { module: selectedModule }
-                })
             });
 
-            const data = await response.json();
+            const data = response.data || response;
 
             if (data.success && data.data) {
                 setSuggestionExplanation(data.data);

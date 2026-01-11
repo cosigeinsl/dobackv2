@@ -529,7 +529,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                         { id: 0, name: 'Estados & Tiempos', icon: ClockIcon },
                         { id: 1, name: 'Puntos Negros', icon: MapIcon },
                         { id: 2, name: 'Velocidad', icon: ChartBarIcon },
-                        { id: 3, name: 'Sesiones & Recorridos', icon: MapIcon }
+                        { id: 3, name: 'Visor Operativo', icon: MapIcon }
                     ].map((tab) => (
                         <button
                             key={tab.id}
@@ -942,7 +942,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                     <SpeedTab />
                 </TabPanel>
 
-                {/* Pestaña 3: Sesiones & Recorridos */}
+                {/* Pestaña 3: Visor Operativo */}
                 <TabPanel value={activeTab} index={3}>
                     <div className="space-y-6">
                         {/* Selectores */}

@@ -13,22 +13,23 @@ import {
     PlayArrow,
     SkipNext,
     SkipPrevious,
-    SlowMotionVideo
+    SlowMotionVideo,
+    Warning as WarningIcon,
+    FastForward as NextEventIcon
 } from '@mui/icons-material';
 import {
     Box,
     Button,
     ButtonGroup,
-    Chip,
     FormControl,
     IconButton,
     MenuItem,
     Select,
-    Switch,
     Tooltip,
-    Typography
+    ToggleButton
 } from '@mui/material';
 import React from 'react';
+import { useMediaQuery, useTheme as useMuiTheme } from '@mui/material';
 
 interface TimelineControlsProps {
     isPlaying: boolean;
@@ -43,6 +44,7 @@ interface TimelineControlsProps {
     onModeChange: (mode: 'points' | 'time') => void;
     onPauseOnEventsChange: (enabled: boolean) => void;
     onHighlightModeChange: (enabled: boolean) => void;
+    onJumpToNextEvent?: () => void; // ✅ NUEVO: Saltar al siguiente evento
 }
 
 const SPEED_OPTIONS = [0.5, 1, 2, 5, 10, 30];
@@ -59,40 +61,121 @@ export const TimelineControls: React.FC<TimelineControlsProps> = ({
     onSpeedChange,
     onModeChange,
     onPauseOnEventsChange,
-    onHighlightModeChange
+    onHighlightModeChange,
+    onJumpToNextEvent
 }) => {
+    const muiTheme = useMuiTheme();
+    const isMobile = useMediaQuery(muiTheme.breakpoints.down('sm'));
+
+    // Tamaños adaptativos para móvil
+    const controlSizes = isMobile ? {
+        stepBtn: { width: '24px', height: '24px', icon: '14px' },
+        playBtn: { width: '28px', height: '28px', icon: '18px' },
+        actionBtn: { width: '26px', height: '26px', icon: '14px' },
+        containerHeight: '32px',
+        fontSize: '0.65rem',
+        btnHeight: '24px',
+        padding: '3px'
+    } : {
+        stepBtn: { width: '16px', height: '16px', icon: '11px' },
+        playBtn: { width: '20px', height: '20px', icon: '13px' },
+        actionBtn: { width: '20px', height: '20px', icon: '11px' },
+        containerHeight: '22px',
+        fontSize: '0.6rem',
+        btnHeight: '20px',
+        padding: '1px'
+    };
+
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'nowrap', p: 1, bgcolor: 'grey.50', borderRadius: 2, overflowX: 'auto' }}>
+        <Box sx={{ 
+            display: 'flex', 
+            alignItems: 'center', 
+            justifyContent: 'center', 
+            gap: isMobile ? 0.4 : 0.2, 
+            flexWrap: isMobile ? 'wrap' : 'nowrap', 
+            p: '0 !important', 
+            m: '0 !important',
+            bgcolor: 'transparent',
+            border: 'none',
+            borderRadius: 0,
+            boxShadow: 'none',
+            height: controlSizes.containerHeight,
+            boxSizing: 'border-box'
+        }}>
             {/* Play/Pause y Step */}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Tooltip title="Anterior">
-                    <IconButton onClick={onStepBack} size="small">
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.1 }}>
+                <Tooltip title="Anterior (←)">
+                    <IconButton 
+                        onClick={onStepBack} 
+                        size="small" 
+                        sx={{ 
+                            padding: '1px !important',
+                            minWidth: `${controlSizes.stepBtn.width} !important`,
+                            width: `${controlSizes.stepBtn.width} !important`,
+                            height: `${controlSizes.stepBtn.height} !important`,
+                            '& .MuiSvgIcon-root': { fontSize: `${controlSizes.stepBtn.icon} !important` }
+                        }}
+                    >
                         <SkipPrevious />
                     </IconButton>
                 </Tooltip>
 
-                <Tooltip title={isPlaying ? 'Pausar' : 'Reproducir'}>
-                    <IconButton onClick={onPlayPause} color="primary" size="large">
+                <Tooltip title={isPlaying ? 'Pausar (Espacio)' : 'Reproducir (Espacio)'}>
+                    <IconButton 
+                        onClick={onPlayPause} 
+                        color="primary" 
+                        size="small" 
+                        sx={{ 
+                            padding: '2px !important',
+                            minWidth: `${controlSizes.playBtn.width} !important`,
+                            width: `${controlSizes.playBtn.width} !important`,
+                            height: `${controlSizes.playBtn.height} !important`,
+                            bgcolor: 'primary.main',
+                            color: 'white',
+                            '& .MuiSvgIcon-root': { fontSize: `${controlSizes.playBtn.icon} !important` }
+                        }}
+                    >
                         {isPlaying ? <Pause /> : <PlayArrow />}
                     </IconButton>
                 </Tooltip>
 
-                <Tooltip title="Siguiente">
-                    <IconButton onClick={onStepForward} size="small">
+                <Tooltip title="Siguiente (→)">
+                    <IconButton 
+                        onClick={onStepForward} 
+                        size="small" 
+                        sx={{ 
+                            padding: '1px !important',
+                            minWidth: `${controlSizes.stepBtn.width} !important`,
+                            width: `${controlSizes.stepBtn.width} !important`,
+                            height: `${controlSizes.stepBtn.height} !important`,
+                            '& .MuiSvgIcon-root': { fontSize: `${controlSizes.stepBtn.icon} !important` }
+                        }}
+                    >
                         <SkipNext />
                     </IconButton>
                 </Tooltip>
             </Box>
 
             {/* Velocidad */}
-            <FormControl size="small" sx={{ minWidth: 80 }}>
+            <FormControl size="small" sx={{ minWidth: isMobile ? 60 : 50, height: `${controlSizes.btnHeight} !important`, minHeight: `${controlSizes.btnHeight} !important`, maxHeight: `${controlSizes.btnHeight} !important` }}>
                 <Select
                     value={playSpeed}
                     onChange={(e) => onSpeedChange(Number(e.target.value))}
-                    startAdornment={playSpeed < 1 ? <SlowMotionVideo sx={{ mr: 1, fontSize: 18 }} /> : <FastForward sx={{ mr: 1, fontSize: 18 }} />}
+                    startAdornment={playSpeed < 1 ? <SlowMotionVideo sx={{ mr: 0.1, fontSize: isMobile ? 12 : 10, color: 'text.secondary' }} /> : <FastForward sx={{ mr: 0.1, fontSize: isMobile ? 12 : 10, color: 'text.secondary' }} />}
+                    sx={{ 
+                        fontSize: `${controlSizes.fontSize} !important`, 
+                        height: `${controlSizes.btnHeight} !important`,
+                        minHeight: `${controlSizes.btnHeight} !important`,
+                        maxHeight: `${controlSizes.btnHeight} !important`,
+                        borderRadius: 0.5,
+                        '& .MuiSelect-select': {
+                            padding: isMobile ? '2px 6px !important' : '1px 4px !important',
+                            lineHeight: isMobile ? '24px !important' : '22px !important'
+                        }
+                    }}
                 >
                     {SPEED_OPTIONS.map(speed => (
-                        <MenuItem key={speed} value={speed}>
+                        <MenuItem key={speed} value={speed} sx={{ fontSize: controlSizes.fontSize, padding: isMobile ? '4px 12px' : '2px 8px', minHeight: 'auto' }}>
                             {speed}x
                         </MenuItem>
                     ))}
@@ -100,48 +183,88 @@ export const TimelineControls: React.FC<TimelineControlsProps> = ({
             </FormControl>
 
             {/* Modo de reproducción */}
-            <ButtonGroup size="small" variant="outlined">
+            <ButtonGroup size="small" variant="outlined" sx={{ height: `${controlSizes.btnHeight} !important`, minHeight: `${controlSizes.btnHeight} !important`, maxHeight: `${controlSizes.btnHeight} !important` }}>
                 <Button
                     variant={playMode === 'points' ? 'contained' : 'outlined'}
                     onClick={() => onModeChange('points')}
+                    sx={{ 
+                        fontSize: `${controlSizes.fontSize} !important`, 
+                        padding: isMobile ? '2px 8px !important' : '1px 6px !important', 
+                        minWidth: 'auto',
+                        minHeight: `${controlSizes.btnHeight} !important`,
+                        height: `${controlSizes.btnHeight} !important`,
+                        fontWeight: playMode === 'points' ? 600 : 400
+                    }}
                 >
-                    Por puntos
+                    {isMobile ? 'Puntos' : 'Por puntos'}
                 </Button>
                 <Button
                     variant={playMode === 'time' ? 'contained' : 'outlined'}
                     onClick={() => onModeChange('time')}
+                    sx={{ 
+                        fontSize: `${controlSizes.fontSize} !important`, 
+                        padding: isMobile ? '2px 8px !important' : '1px 6px !important', 
+                        minWidth: 'auto',
+                        minHeight: `${controlSizes.btnHeight} !important`,
+                        height: `${controlSizes.btnHeight} !important`,
+                        fontWeight: playMode === 'time' ? 600 : 400
+                    }}
                 >
-                    Tiempo real
+                    {isMobile ? 'Tiempo' : 'Tiempo real'}
                 </Button>
             </ButtonGroup>
 
-            {/* Toggles */}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Switch
-                        checked={pauseOnEvents}
-                        onChange={(e) => onPauseOnEventsChange(e.target.checked)}
-                        size="small"
-                    />
-                    <Typography variant="caption">Pausar en eventos</Typography>
-                </Box>
+            {/* Pausar en eventos de estabilidad */}
+            <Tooltip title={pauseOnEvents ? "Desactivar pausa en eventos de estabilidad" : "Pausar automáticamente en eventos de estabilidad"}>
+                <IconButton
+                    onClick={() => onPauseOnEventsChange(!pauseOnEvents)}
+                    size="small"
+                    sx={{
+                        padding: '2px !important',
+                        minWidth: `${controlSizes.actionBtn.width} !important`,
+                        width: `${controlSizes.actionBtn.width} !important`,
+                        height: `${controlSizes.actionBtn.height} !important`,
+                        bgcolor: pauseOnEvents ? 'warning.light' : 'transparent',
+                        color: pauseOnEvents ? 'warning.dark' : 'text.secondary',
+                        border: pauseOnEvents ? '1px solid' : '1px solid transparent',
+                        borderColor: pauseOnEvents ? 'warning.main' : 'transparent',
+                        '& .MuiSvgIcon-root': { fontSize: `${controlSizes.actionBtn.icon} !important` },
+                        '&:hover': {
+                            bgcolor: pauseOnEvents ? 'warning.light' : 'action.hover'
+                        }
+                    }}
+                >
+                    <WarningIcon />
+                </IconButton>
+            </Tooltip>
 
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Switch
-                        checked={highlightMode}
-                        onChange={(e) => onHighlightModeChange(e.target.checked)}
+            {/* Saltar al siguiente evento */}
+            {onJumpToNextEvent && (
+                <Tooltip title={isMobile ? "Siguiente evento" : "Ir al siguiente evento (Ctrl+→)"}>
+                    <IconButton
+                        onClick={onJumpToNextEvent}
                         size="small"
-                    />
-                    <Typography variant="caption">Solo eventos</Typography>
-                </Box>
-            </Box>
+                        sx={{
+                            padding: '2px !important',
+                            minWidth: `${controlSizes.actionBtn.width} !important`,
+                            width: `${controlSizes.actionBtn.width} !important`,
+                            height: `${controlSizes.actionBtn.height} !important`,
+                            bgcolor: 'transparent',
+                            color: 'primary.main',
+                            border: '1px solid',
+                            borderColor: 'primary.main',
+                            '& .MuiSvgIcon-root': { fontSize: `${controlSizes.actionBtn.icon} !important` },
+                            '&:hover': {
+                                bgcolor: 'primary.main',
+                                color: 'white'
+                            }
+                        }}
+                    >
+                        <NextEventIcon />
+                    </IconButton>
+                </Tooltip>
+            )}
 
-            {/* Estado actual */}
-            <Chip
-                label={isPlaying ? `Reproduciendo ${playSpeed}x` : 'Pausado'}
-                color={isPlaying ? 'primary' : 'default'}
-                size="small"
-            />
         </Box>
     );
 };

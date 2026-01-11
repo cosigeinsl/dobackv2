@@ -1,10 +1,16 @@
 import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
+import { requireOrg } from '../middleware/requireOrg';
+import { authenticate } from '../middleware/auth';
 import { logger } from '../utils/logger';
 import { normalizeSeverityUpper } from '../utils/severity';
 
 const router = Router();
 const prisma = new PrismaClient();
+
+// ✅ SEGURIDAD: Middleware de autenticación para todas las rutas
+router.use(authenticate);
+router.use(requireOrg);
 
 type RawSi = number | string | null | undefined;
 
@@ -40,9 +46,15 @@ function formatSiDisplay(si: number): string {
 }
 
 function classifySeverityBySi(si: number): 'G' | 'M' | 'L' {
-    if (si < 0.20) return 'G';
-    if (si < 0.35) return 'M';
-    return 'L';
+    // ✅ CORRECCIÓN: Clasificación según umbrales oficiales
+    // SI <= 0.20 → grave (G)
+    // 0.20 < SI <= 0.35 → moderada (M)
+    // 0.35 < SI <= 0.50 → leve (L)
+    // SI > 0.50 → leve (L)
+    if (si <= 0.20) return 'G';
+    if (si <= 0.35) return 'M';
+    if (si <= 0.50) return 'L';
+    return 'L'; // SI > 0.50 también es leve
 }
 
 async function resolveFallbackSi(
@@ -157,7 +169,7 @@ router.get('/', async (req, res) => {
     try {
         const organizationId = (req as any).user?.organizationId;
         const {
-            limit = '100',
+            limit = 'all', // ✅ CORRECCIÓN: Cambiado de '100' a 'all' por defecto
             includeGPS = 'false',
             vehicleIds,
             startDate,

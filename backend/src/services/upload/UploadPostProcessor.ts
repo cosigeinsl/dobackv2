@@ -15,6 +15,7 @@ import { logger } from '../../utils/logger';
 import { generateStabilityEventsForSession } from '../eventDetector';
 import { geofenceDetectorService } from '../geoprocessing/GeofenceDetectorService';
 import { kpiCacheService } from '../KPICacheService';
+import { invalidateCachesByOrganization } from '../CacheService';
 import { convertSegmentsToOperationalKeys, generateOperationalSegments } from '../OperationalKeyCalculator';
 
 export interface SessionEventsSummary {
@@ -353,11 +354,115 @@ export class UploadPostProcessor {
             // No fallar el procesamiento completo si falla geocercas
         }
 
+        // 5. ✅ VIOLACIONES DE VELOCIDAD (NUEVO - CRÍTICO PARA RENDIMIENTO)
+        // Procesar y guardar violaciones durante el upload para evitar recalcular en tiempo real
+        try {
+            logger.debug(`🚦 Ejecutando análisis de velocidad para sesión ${sessionId}`);
+            
+            const { detectarExcesosSesion } = await import('../speedAnalyzer');
+            const excesos = await detectarExcesosSesion(sessionId);
+
+            if (excesos.length > 0) {
+                const session = await prisma.session.findUnique({
+                    where: { id: sessionId },
+                    select: {
+                        vehicleId: true,
+                        organizationId: true
+                    }
+                });
+
+                if (session) {
+                    // Filtrar violaciones dentro de geocercas (parques o talleres)
+                    const speedViolationsData: any[] = [];
+                    let descartadasPorGeocerca = 0;
+
+                    for (const exceso of excesos) {
+                        // Verificar si está dentro de una geocerca
+                        const geocercaResult = await prisma.$queryRaw<Array<{ count: bigint }>>`
+                            SELECT COUNT(*)::bigint as count
+                            FROM "Geofence"
+                            WHERE "organizationId" = ${session.organizationId}
+                              AND enabled = true
+                              AND (
+                                (type = 'CIRCLE' AND "geometryCenter" IS NOT NULL AND "geometryRadius" IS NOT NULL
+                                 AND ST_DWithin(
+                                     ST_SetSRID(ST_MakePoint(${exceso.lon}, ${exceso.lat}), 4326)::geography,
+                                     ST_SetSRID(ST_MakePoint((("geometryCenter"->>'lng')::text)::float, (("geometryCenter"->>'lat')::text)::float), 4326)::geography,
+                                     ("geometryRadius"::float)::int
+                                 ))
+                                OR
+                                (type = 'POLYGON' AND geometry IS NOT NULL
+                                 AND ST_Within(
+                                     ST_SetSRID(ST_MakePoint(${exceso.lon}, ${exceso.lat}), 4326),
+                                     ST_SetSRID(ST_GeomFromGeoJSON(geometry::text), 4326)
+                                 ))
+                              )
+                        `.catch(() => {
+                            return [{ count: BigInt(0) }];
+                        });
+
+                        const count = geocercaResult[0]?.count ? Number(geocercaResult[0].count) : 0;
+                        const dentro = count > 0;
+
+                        if (dentro) {
+                            descartadasPorGeocerca++;
+                            continue;
+                        }
+
+                        // Convertir ExcesoVelocidad a formato de speed_violations
+                        speedViolationsData.push({
+                            id: `${sessionId}_${exceso.timestamp.getTime()}_${exceso.lat}_${exceso.lon}`.replace(/[^a-zA-Z0-9_-]/g, '_'),
+                            sessionId: sessionId,
+                            timestamp: exceso.timestamp,
+                            lat: exceso.lat,
+                            lon: exceso.lon,
+                            speed: exceso.velocidad,
+                            speedLimit: exceso.limite,
+                            excess: exceso.exceso,
+                            violationType: exceso.severidad === 'GRAVE' ? 'grave' : exceso.severidad === 'MODERADA' ? 'moderada' : 'leve',
+                            roadType: exceso.tipoVia || 'unknown',
+                            rotativoOn: exceso.rotativoOn || false,
+                            inPark: false,
+                            vehicleId: session.vehicleId,
+                            organizationId: session.organizationId,
+                            confidence: 'calculated',
+                            source: 'speedAnalyzer'
+                        });
+                    }
+
+                    if (speedViolationsData.length > 0) {
+                        // Limpiar registros previos para esta sesión
+                        await prisma.speed_violations.deleteMany({
+                            where: { sessionId: sessionId }
+                        }).catch(() => {});
+
+                        // Guardar nuevas violaciones
+                        await prisma.speed_violations.createMany({
+                            data: speedViolationsData,
+                            skipDuplicates: true
+                        });
+
+                        summary.speedViolations = speedViolationsData.length;
+                        logger.info(`✅ ${speedViolationsData.length} violaciones de velocidad guardadas para sesión ${sessionId} (${descartadasPorGeocerca} descartadas por estar en geocercas)`);
+                    } else {
+                        logger.info(`✅ ${descartadasPorGeocerca} violaciones de velocidad descartadas (todas dentro de geocercas) para sesión ${sessionId}`);
+                    }
+                }
+            } else {
+                logger.debug(`   ℹ️ No se detectaron excesos de velocidad para sesión ${sessionId}`);
+            }
+        } catch (speedError: any) {
+            logger.warn(`⚠️ Error analizando violaciones de velocidad para sesión ${sessionId}:`, speedError?.message);
+            // No fallar el procesamiento completo si falla velocidad
+        }
+
         return summary;
     }
 
     /**
-     * Invalida el cache de KPIs para la organización
+     * ✅ MEJORA: Invalida TODAS las cachés relevantes para la organización
+     * Esto asegura que Panel de Control, Puntos Negros, Velocidad y Sesiones
+     * muestren los datos actualizados inmediatamente después de subir archivos
      */
     private static async invalidateCache(sessionId: string): Promise<void> {
         const session = await prisma.session.findUnique({
@@ -370,9 +475,19 @@ export class UploadPostProcessor {
             return;
         }
 
-        kpiCacheService.invalidate(session.organizationId);
-        logger.info('✅ Cache de KPIs invalidado', {
-            organizationId: session.organizationId
+        const organizationId = session.organizationId;
+
+        // 1. Invalidar cache de KPIs (específico)
+        kpiCacheService.invalidate(organizationId);
+        
+        // 2. Invalidar TODAS las cachés de endpoint por organización
+        // Esto incluye: dashboard, hotspots, speed, sessions, telemetry
+        const totalInvalidated = invalidateCachesByOrganization(organizationId);
+
+        logger.info('✅ Todas las cachés invalidadas para organización', {
+            organizationId,
+            kpiCacheInvalidated: true,
+            endpointCachesInvalidated: totalInvalidated
         });
     }
 

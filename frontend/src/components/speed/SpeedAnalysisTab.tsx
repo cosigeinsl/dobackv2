@@ -14,17 +14,21 @@ import {
     TileLayer
 } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
+import { FixedSizeList } from 'react-window';
 import { MAP_CONFIG, SPEED_ENDPOINTS } from '../../config/api';
 import { getOrganizationId } from '../../config/organization';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { useSpeedData } from '../../hooks/useUnifiedDataLoader';
 import { usePDFExport } from '../../hooks/usePDFExport';
 import { apiService } from '../../services/api';
 import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData } from '../../services/enhancedPDFExportService';
 import { SpeedViolation, SpeedViolationRoadType } from '../../types/deviceControl';
 import { formatTimestamp } from '../../utils/formatters';
+import { normalizeBackendViolations } from '../../utils/kpiTransformers';
 import { logger } from '../../utils/logger';
 import { getVehicleParkCenter } from '../../utils/mapHelpers';
 import LocationDisplay from '../LocationDisplay';
@@ -191,25 +195,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
         ([value, label]) => ({ value: value as SpeedViolationRoadType, label })
     );
 
-    type BackendSpeedViolation = Omit<SpeedViolation, 'violationType'> & {
-        violationType: 'grave' | 'moderada' | 'leve' | 'correcto';
-        roadType: SpeedViolationRoadType;
-    };
-
-    // ✅ CORRECCIÓN P0: Eliminar conversión 'moderada' → 'moderado' (usar 'moderada' directamente)
-    const normalizeBackendViolations = (data: BackendSpeedViolation[]): SpeedViolation[] => {
-        return data
-            .filter(violation =>
-                violation.violationType === 'grave' ||
-                violation.violationType === 'moderada' ||
-                violation.violationType === 'leve'
-            )
-            .map(violation => ({
-                ...violation,
-                // Mantener 'moderada' sin conversión y asegurar tipo correcto
-                violationType: violation.violationType as 'grave' | 'moderada' | 'leve'
-            }));
-    };
+    // ✅ CORRECCIÓN P0: normalizeBackendViolations ahora está en kpiTransformers.ts
 
     // Estados de filtros
     const [rotativoFilter, setRotativoFilter] = useState<'all' | 'on' | 'off'>('all');
@@ -217,14 +203,12 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
     const [violationFilter, setViolationFilter] = useState<'all' | 'grave' | 'moderada' | 'leve'>('all');
     const [roadTypeFilter, setRoadTypeFilter] = useState<'all' | SpeedViolationRoadType>('all');
 
-    // Estados de datos
-    const [violations, setViolations] = useState<SpeedViolation[]>([]);
-    const [criticalZones, setCriticalZones] = useState<any[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    // ✅ CORRECCIÓN P1: Estados para estadísticas del backend (evitar cálculos redundantes)
-    const [backendStats, setBackendStats] = useState<any>(null);
-    const [backendSummary, setBackendSummary] = useState<any>(null);
+    // ✅ OPTIMIZACIÓN: Debounce para filtros que pueden cambiar rápido
+    const debouncedViolationFilter = useDebouncedValue(violationFilter, 300);
+    const debouncedRoadTypeFilter = useDebouncedValue(roadTypeFilter, 300);
+
+    // ✅ CORRECCIÓN P0: Usar hook unificado en lugar de estados manuales
+    // Estados de datos ahora vienen de useSpeedData
 
     // ✅ CORRECCIÓN: Calcular centro inicial según parque del vehículo seleccionado
     const initialCenterFromPark = useMemo((): [number, number] => {
@@ -251,104 +235,34 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
     const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
     const { options: exportOptions } = usePDFExportOptions();
 
-    // Cargar datos
-    const loadData = useCallback(async () => {
-        // ✅ Definir validOrgId FUERA del try para usarlo en catch
-        const validOrgId = getOrganizationId(organizationId);
-        
-        try {
-            setLoading(true);
-            setError(null);
-
-            logger.info('Cargando datos de velocidad', { organizationId: validOrgId });
-
-            // ✅ CORRECCIÓN P0: Ya no hay conversión necesaria, usar directamente
-            const violationFilterParam = violationFilter;
-            const params = new URLSearchParams({
-                organizationId: validOrgId,
-                rotativoOn: rotativoFilter,
-                violationType: violationFilterParam
-            });
-
-            if (roadTypeFilter && roadTypeFilter !== 'all') {
-                params.append('roadType', roadTypeFilter);
-            }
-
-            if (vehicleIds && vehicleIds.length > 0) {
-                params.append('vehicleIds', vehicleIds.join(','));
-            }
-            if (startDate) params.append('startDate', startDate);
-            if (endDate) params.append('endDate', endDate);
-
-            // Cargar violaciones
-            const violationsResponse = await apiService.get<{ violations: BackendSpeedViolation[]; total: number; stats: any; summary?: any }>(
-                `${SPEED_ENDPOINTS.VIOLATIONS}?${params.toString()}`
-            );
-
-            if (violationsResponse.success && violationsResponse.data) {
-                const normalizedViolations = normalizeBackendViolations(violationsResponse.data.violations || []);
-                setViolations(normalizedViolations);
-
-                // ✅ CORRECCIÓN P1: Guardar estadísticas del backend (evitar cálculos redundantes)
-                if (violationsResponse.data.stats) {
-                    setBackendStats(violationsResponse.data.stats);
-                }
-                if (violationsResponse.data.summary) {
-                    setBackendSummary(violationsResponse.data.summary);
-                }
-            }
-
-            // Cargar zonas críticas
-            const zonesResponse = await apiService.get<{ ranking: any[]; total: number; data?: { ranking: any[] } }>(
-                `${SPEED_ENDPOINTS.CRITICAL_ZONES}?${params.toString()}`
-            );
-
-            if (zonesResponse.success && zonesResponse.data) {
-                // ✅ CORRECCIÓN: Parsear respuesta correctamente (puede venir en data.ranking o directamente en ranking)
-                const root: any = zonesResponse as any;
-                const dataRank: any = (root.data && root.data.data) ? root.data.data : zonesResponse.data;
-                const rankingData = dataRank?.ranking || dataRank?.data?.ranking || zonesResponse.data.ranking || [];
-                
-                logger.info('Ranking de velocidad cargado', {
-                    success: zonesResponse.success,
-                    hasData: !!zonesResponse.data,
-                    rankingLength: rankingData.length,
-                    firstZone: rankingData[0]
-                });
-                
-                setCriticalZones(rankingData);
-            } else {
-                logger.warn('No se pudo cargar ranking de velocidad', {
-                    success: zonesResponse.success,
-                    hasData: !!zonesResponse.data,
-                    error: zonesResponse.error
-                });
-                setCriticalZones([]);
-            }
-
-            logger.info(`Datos de velocidad cargados: ${violationsResponse.data?.violations?.length || 0} violaciones`);
-
-        } catch (err: any) {
-            // ✅ Manejo de errores mejorado con mensaje detallado
-            logger.error('Error cargando datos de velocidad:', {
-                error: err.message,
-                stack: err.stack,
-                organizationId: validOrgId,
-                filters: { rotativoFilter, violationFilter, roadTypeFilter }
-            });
-            
-            const errorMessage = err.response?.data?.message || err.message || 'Error desconocido';
-            setError(`Error al cargar datos de velocidad: ${errorMessage}. Verifique que haya sesiones procesadas con datos GPS válidos.`);
-        } finally {
-            setLoading(false);
+    // ✅ OPTIMIZACIÓN: Usar filtros debounceados en la llamada API
+    const {
+        violations: violationsData,
+        criticalZones: criticalZonesData,
+        stats: backendStats,
+        summary: backendSummary,
+        isLoading: loading,
+        error: queryError,
+        refetch: refetchSpeedData
+    } = useSpeedData({
+        enabled: !!user?.organizationId,
+        additionalParams: {
+            rotativoOn: rotativoFilter,
+            violationType: debouncedViolationFilter,
+            ...(debouncedRoadTypeFilter && debouncedRoadTypeFilter !== 'all' ? { roadType: debouncedRoadTypeFilter } : {})
         }
-        // ✅ P0 CRÍTICO: Actualizar dependencias para reaccionar a cambios en filtros globales
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [filterVersion, updateTrigger, organizationId, vehicleIds, startDate, endDate, rotativoFilter, violationFilter, roadTypeFilter]);
+    });
 
-    useEffect(() => {
-        loadData();
-    }, [loadData]);
+    // Extraer datos del hook y normalizar violaciones
+    const violations = useMemo(() => {
+        if (!violationsData || violationsData.length === 0) return [];
+        return normalizeBackendViolations(violationsData as any[]);
+    }, [violationsData]);
+
+    const criticalZones = criticalZonesData || [];
+    const error = queryError ? (queryError instanceof Error ? queryError.message : 'Error desconocido') : null;
+
+    // ✅ ELIMINADO: loadData callback y useEffect - ahora se usa useSpeedData que maneja todo automáticamente
 
     // Obtener color según tipo de violación usando theme (memoizado)
     const getViolationColor = useCallback((violationType: string): string => {
@@ -806,6 +720,19 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
         const grave = violations.filter(v => v.violationType === 'grave').length;
         const moderada = violations.filter(v => v.violationType === 'moderada').length;
         const leve = violations.filter(v => v.violationType === 'leve').length;
+        
+        logger.debug('📊 Estadísticas de Velocidad calculadas', {
+            total,
+            grave,
+            moderada,
+            leve,
+            violationsSample: violations.slice(0, 5).map(v => ({
+                id: v.id,
+                violationType: v.violationType,
+                speed: v.speed,
+                speedLimit: v.speedLimit
+            }))
+        });
         const withRotativo = violations.filter(v => v.rotativoOn).length;
         const withoutRotativo = violations.filter(v => !v.rotativoOn).length;
 
@@ -845,7 +772,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                         <h3 className="font-semibold text-base">Error al cargar datos de velocidad</h3>
                         <p className="text-sm mt-1">{error}</p>
                         <button
-                            onClick={loadData}
+                            onClick={() => refetchSpeedData()}
                             className="mt-3 px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium"
                         >
                             Reintentar
@@ -1094,84 +1021,97 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                     </div>
                 </div>
 
-                {/* Ranking de tramos con excesos */}
+                {/* Ranking de tramos con excesos - CON VIRTUALIZACIÓN */}
                 <div className="lg:col-span-1">
                     <div className="rounded-lg shadow-md border border-slate-200 p-6" style={{ backgroundColor: '#ffffff', display: 'flex', flexDirection: 'column', height: '100%' }}>
                         <h3 className="text-base font-semibold text-white mb-4 border-b border-slate-200 pb-4" style={{ backgroundColor: '#1e3a8a', padding: '16px 24px', borderRadius: '8px 8px 0 0', marginBottom: '16px', flexShrink: 0 }}>
                             🏁 Ranking de Tramos con Excesos
                         </h3>
 
-                        <div className="space-y-3 h-[500px] overflow-y-auto pr-2" style={{ backgroundColor: '#ffffff', flex: '1 1 auto' }}>
-                            {criticalZones.length === 0 ? (
-                                <div className="text-center py-8 text-slate-500" style={{ backgroundColor: '#ffffff' }}>
-                                    <p>No hay tramos críticos para mostrar</p>
-                                    {violations.length > 0 ? (
-                                        <p className="text-sm mt-2">
-                                            Hay {violations.length} exceso(s) pero no se formaron clusters con los filtros actuales.
-                                            <br />
-                                            Intenta ajustar los filtros para ver más resultados.
-                                        </p>
-                                    ) : (
-                                        <p className="text-sm mt-2">Ajusta los filtros para ver más resultados</p>
-                                    )}
-                                </div>
-                            ) : (
-                            criticalZones.map((zone) => (
-                                <div
-                                    key={zone.rank}
-                                    className="border border-slate-200 rounded-xl p-4 cursor-pointer hover:shadow-md transition-all"
-                                    style={{ backgroundColor: '#ffffff' }}
-                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#bfdbfe'}
-                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#ffffff'}
-                                    onClick={() => handleZoneClick(zone)}
+                        {criticalZones.length === 0 ? (
+                            <div className="text-center py-8 text-slate-500" style={{ backgroundColor: '#ffffff' }}>
+                                <p>No hay tramos críticos para mostrar</p>
+                                {violations.length > 0 ? (
+                                    <p className="text-sm mt-2">
+                                        Hay {violations.length} exceso(s) pero no se formaron clusters con los filtros actuales.
+                                        <br />
+                                        Intenta ajustar los filtros para ver más resultados.
+                                    </p>
+                                ) : (
+                                    <p className="text-sm mt-2">Ajusta los filtros para ver más resultados</p>
+                                )}
+                            </div>
+                        ) : (
+                            <div style={{ flex: '1 1 auto', backgroundColor: '#ffffff' }}>
+                                <FixedSizeList
+                                    height={500}
+                                    itemCount={criticalZones.length}
+                                    itemSize={140}
+                                    width="100%"
+                                    style={{ paddingRight: '8px' }}
                                 >
-                                    <div className="flex items-start gap-3">
-                                        <div className={`text-2xl font-bold ${zone.rank === 1 ? 'text-yellow-500' :
-                                            zone.rank === 2 ? 'text-slate-400' :
-                                                zone.rank === 3 ? 'text-amber-600' :
-                                                    'text-slate-600'
-                                            }`}>
-                                            {zone.rank}
-                                        </div>
+                                    {({ index, style }) => {
+                                        const zone = criticalZones[index];
+                                        return (
+                                            <div style={{...style, padding: '0 8px 12px 0'}}>
+                                                <div
+                                                    key={zone.rank}
+                                                    className="border border-slate-200 rounded-xl p-4 cursor-pointer hover:shadow-md transition-all"
+                                                    style={{ backgroundColor: '#ffffff', height: '128px' }}
+                                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#bfdbfe'}
+                                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#ffffff'}
+                                                    onClick={() => handleZoneClick(zone)}
+                                                >
+                                                    <div className="flex items-start gap-3">
+                                                        <div className={`text-2xl font-bold ${zone.rank === 1 ? 'text-yellow-500' :
+                                                            zone.rank === 2 ? 'text-slate-400' :
+                                                                zone.rank === 3 ? 'text-amber-600' :
+                                                                    'text-slate-600'
+                                                            }`}>
+                                                            {zone.rank}
+                                                        </div>
 
-                                        <div className="flex-1">
-                                            <div className="font-semibold text-slate-800 mb-1">
-                                                <LocationDisplay
-                                                    lat={zone.lat}
-                                                    lng={zone.lng}
-                                                    fallbackText={zone.location}
-                                                />
+                                                        <div className="flex-1">
+                                                            <div className="font-semibold text-slate-800 mb-1 text-sm">
+                                                                <LocationDisplay
+                                                                    lat={zone.lat}
+                                                                    lng={zone.lng}
+                                                                    fallbackText={zone.location}
+                                                                />
+                                                            </div>
+
+                                                            <div className="text-xs text-slate-600 space-y-1">
+                                                                <div className="flex justify-between">
+                                                                    <span>Total violaciones:</span>
+                                                                    <span className="font-bold">{zone.totalViolations}</span>
+                                                                </div>
+
+                                                                <div className="flex justify-between">
+                                                                    <span>Exceso promedio:</span>
+                                                                    <span className="font-bold text-orange-600">{zone.avgExcess} km/h</span>
+                                                                </div>
+
+                                                                <div className="flex gap-1 mt-2">
+                                                                    <span className="px-2 py-0.5 bg-red-100 text-red-700 rounded-lg text-xs font-medium">
+                                                                        🔴 {zone.grave}
+                                                                    </span>
+                                                                    <span className="px-2 py-0.5 bg-orange-100 text-orange-700 rounded-lg text-xs font-medium">
+                                                                        🟠 {zone.moderada || 0}
+                                                                    </span>
+                                                                    <span className="px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded-lg text-xs font-medium">
+                                                                        🟡 {zone.leve}
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
                                             </div>
-
-                                            <div className="text-sm text-slate-600 space-y-1">
-                                                <div className="flex justify-between">
-                                                    <span>Total violaciones:</span>
-                                                    <span className="font-bold">{zone.totalViolations}</span>
-                                                </div>
-
-                                                <div className="flex justify-between">
-                                                    <span>Exceso promedio:</span>
-                                                    <span className="font-bold text-orange-600">{zone.avgExcess} km/h</span>
-                                                </div>
-
-                                                <div className="flex gap-2 mt-2">
-                                                    <span className="px-2 py-0.5 bg-red-100 text-red-700 rounded-lg text-xs font-medium">
-                                                        🔴 {zone.grave}
-                                                    </span>
-                                                    <span className="px-2 py-0.5 bg-orange-100 text-orange-700 rounded-lg text-xs font-medium">
-                                                            🟠 {zone.moderada || 0}
-                                                    </span>
-                                                    <span className="px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded-lg text-xs font-medium">
-                                                        🟡 {zone.leve}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))
-                            )}
-                        </div>
+                                        );
+                                    }}
+                                </FixedSizeList>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>

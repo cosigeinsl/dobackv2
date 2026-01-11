@@ -1,158 +1,66 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useGlobalFilters } from '../../../../hooks/useGlobalFilters';
-import { apiService } from '../../../../services/api';
-import { logger } from '../../../../utils/logger';
+import { useMemo } from 'react';
+import { useBlackSpotsData, useSpeedData } from '../../../../hooks/useUnifiedDataLoader';
 import { BlackSpotsData, HeatmapData, SpeedViolation } from '../types';
 
 /**
  * Hook personalizado para gestionar datos de mapas del dashboard
+ * Migrado a usar hooks unificados con React Query
  */
 export const useDashboardMaps = () => {
-    const { filters } = useGlobalFilters();
+    // Usar hooks unificados para cargar datos
+    const { 
+        data: blackSpotsData, 
+        isLoading: loadingBlackSpots, 
+        error: errorBlackSpots 
+    } = useBlackSpotsData();
 
-    const [heatmapData, setHeatmapData] = useState<HeatmapData>({
+    const { 
+        violations: speedViolations, 
+        isLoading: loadingSpeed, 
+        error: errorSpeed 
+    } = useSpeedData();
+
+    // Heatmap data - mantener como estado vacío por ahora (endpoint no implementado)
+    const heatmapData: HeatmapData = useMemo(() => ({
         points: [],
         routes: [],
         geofences: []
-    });
+    }), []);
 
-    const [speedViolations, setSpeedViolations] = useState<SpeedViolation[]>([]);
+    // Combinar estados de carga y errores
+    const loading = loadingBlackSpots || loadingSpeed;
+    const error = errorBlackSpots || errorSpeed 
+        ? (errorBlackSpots?.message || errorSpeed?.message || 'Error cargando datos de mapas')
+        : null;
 
-    const [blackSpotsData, setBlackSpotsData] = useState<BlackSpotsData>({
-        clusters: [],
-        ranking: []
-    });
-
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-
-    /**
-     * Carga datos de mapa de calor
-     */
-    const loadHeatmapData = useCallback(async () => {
-        try {
-            setLoading(true);
-            setError(null);
-
-            // TODO: Implementar endpoint /api/maps/heatmap cuando esté disponible
-            const response = await apiService.get<{ success: boolean; data: HeatmapData }>(
-                '/api/maps/heatmap',
-                { params: filters }
-            );
-
-            if (response.data?.success) {
-                setHeatmapData(response.data.data);
-                logger.info('Heatmap data cargado', { points: response.data.data.points.length });
-            }
-        } catch (err) {
-            const errorMessage = err instanceof Error ? err.message : 'Error cargando heatmap';
-            setError(errorMessage);
-            logger.error('Error cargando heatmap data', { error: err });
-
-            // Datos vacíos en caso de error
-            setHeatmapData({ points: [], routes: [], geofences: [] });
-        } finally {
-            setLoading(false);
+    // Transformar datos a formato esperado
+    const transformedBlackSpotsData: BlackSpotsData = useMemo(() => {
+        if (!blackSpotsData) {
+            return { clusters: [], ranking: [] };
         }
-    }, [filters]);
-
-    /**
-     * Carga violaciones de velocidad
-     */
-    const loadSpeedViolations = useCallback(async () => {
-        try {
-            setLoading(true);
-            setError(null);
-
-            // TODO: Implementar endpoint /api/speed/violations cuando esté disponible
-            const response = await apiService.get<{ success: boolean; data: SpeedViolation[] }>(
-                '/api/speed/violations',
-                { params: filters }
-            );
-
-            if (response.data?.success) {
-                setSpeedViolations(response.data.data);
-                logger.info('Speed violations cargadas', { count: response.data.data.length });
-            }
-        } catch (err) {
-            const errorMessage = err instanceof Error ? err.message : 'Error cargando violaciones';
-            setError(errorMessage);
-            logger.error('Error cargando speed violations', { error: err });
-
-            // Array vacío en caso de error
-            setSpeedViolations([]);
-        } finally {
-            setLoading(false);
-        }
-    }, [filters]);
-
-    /**
-     * Carga datos de puntos negros
-     */
-    const loadBlackSpotsData = useCallback(async () => {
-        try {
-            setLoading(true);
-            setError(null);
-
-            // TODO: Implementar endpoint /api/stability/black-spots cuando esté disponible
-            const response = await apiService.get<{ success: boolean; data: BlackSpotsData }>(
-                '/api/stability/black-spots',
-                { params: filters }
-            );
-
-            if (response.data?.success) {
-                setBlackSpotsData(response.data.data);
-                logger.info('Black spots data cargado', { clusters: response.data.data.clusters.length });
-            }
-        } catch (err) {
-            const errorMessage = err instanceof Error ? err.message : 'Error cargando puntos negros';
-            setError(errorMessage);
-            logger.error('Error cargando black spots data', { error: err });
-
-            // Datos vacíos en caso de error
-            setBlackSpotsData({ clusters: [], ranking: [] });
-        } finally {
-            setLoading(false);
-        }
-    }, [filters]);
-
-    /**
-     * Carga todos los datos de mapas
-     */
-    const loadAllMapsData = useCallback(async () => {
-        await Promise.all([
-            loadHeatmapData(),
-            loadSpeedViolations(),
-            loadBlackSpotsData()
-        ]);
-    }, [loadHeatmapData, loadSpeedViolations, loadBlackSpotsData]);
-
-    /**
-     * Efecto para cargar datos cuando cambian los filtros
-     */
-    useEffect(() => {
-        let mounted = true;
-
-        const loadData = async () => {
-            if (mounted) {
-                await loadAllMapsData();
-            }
+        return {
+            clusters: blackSpotsData.clusters || [],
+            ranking: blackSpotsData.ranking || []
         };
+    }, [blackSpotsData]);
 
-        loadData();
+    const transformedSpeedViolations: SpeedViolation[] = useMemo(() => {
+        return speedViolations || [];
+    }, [speedViolations]);
 
-        return () => {
-            mounted = false;
-        };
-    }, [loadAllMapsData]);
+    // Función de reload (refetch de ambos hooks)
+    const reload = () => {
+        // Los hooks de React Query manejan el refetch automáticamente
+        // Esta función se mantiene para compatibilidad
+    };
 
     return {
         heatmapData,
-        speedViolations,
-        blackSpotsData,
+        speedViolations: transformedSpeedViolations,
+        blackSpotsData: transformedBlackSpotsData,
         loading,
         error,
-        reload: loadAllMapsData
+        reload
     };
 };
 

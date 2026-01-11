@@ -225,13 +225,33 @@ const StabilityEventPopup: React.FC<StabilityEventPopupProps> = ({ event }) => {
                 🕐 {new Date(event.timestamp).toLocaleString('es-ES')}
             </div>
 
-            {/* Datos técnicos en grid - sin velocidad por ahora */}
+            {/* Datos técnicos en grid */}
             <div style={{
                 padding: '12px 16px',
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr',
                 gap: '8px'
             }}>
+                {/* Velocidad */}
+                {speed !== null && (
+                    <div style={{
+                        padding: '6px 10px',
+                        borderRadius: '6px',
+                        textAlign: 'center',
+                        background: '#e3f2fd',
+                        border: '2px solid #2196f3'
+                    }}>
+                        <div style={{ fontSize: '10px', color: '#666', marginBottom: '3px' }}>VELOCIDAD</div>
+                        <div style={{
+                            fontSize: '16px',
+                            fontWeight: 'bold',
+                            color: '#1976d2'
+                        }}>
+                            {speed.toFixed(1)} km/h
+                        </div>
+                    </div>
+                )}
+
                 {/* Rotativo */}
                 <div style={{
                     padding: '6px 10px',
@@ -260,7 +280,8 @@ const StabilityEventPopup: React.FC<StabilityEventPopupProps> = ({ event }) => {
                         borderRadius: '6px',
                         textAlign: 'center',
                         background: siPercent < 30 ? '#ffebee' : siPercent < 50 ? '#fff3e0' : '#e8f5e9',
-                        border: `2px solid ${siPercent < 30 ? '#f44336' : siPercent < 50 ? '#ff9800' : '#4caf50'}`
+                        border: `2px solid ${siPercent < 30 ? '#f44336' : siPercent < 50 ? '#ff9800' : '#4caf50'}`,
+                        gridColumn: speed !== null ? 'span 2' : 'span 1'
                     }}>
                         <div style={{ fontSize: '10px', color: '#666', marginBottom: '3px' }}>ÍNDICE ESTABILIDAD (SI)</div>
                         <div style={{

@@ -155,6 +155,10 @@ const SPEED_LIMIT_CACHE_MAX_DISTANCE2 = Math.pow(0.002, 2); // ≈200 m
 const SPEED_LIMIT_CACHE_MAX_AGE_MS = 120_000; // 2 minutos
 
 let lastSpeedLimitEntry: SpeedLimitCacheEntry | null = null;
+let cacheHitCount = 0;
+let cacheMissCount = 0;
+let lastLogTime = 0;
+const LOG_INTERVAL_MS = 5000; // Log cada 5 segundos
 
 export async function obtenerLimiteVelocidadOptimizado(
     lat: number,
@@ -167,11 +171,14 @@ export async function obtenerLimiteVelocidadOptimizado(
         const distanceSquared = distancia2(lat, lon, lastSpeedLimitEntry.lat, lastSpeedLimitEntry.lon);
 
         if (age <= SPEED_LIMIT_CACHE_MAX_AGE_MS && distanceSquared <= SPEED_LIMIT_CACHE_MAX_DISTANCE2) {
-            logger.debug('Reutilizando límite TomTom cacheado', {
-                lat,
-                lon,
-                speedLimit: lastSpeedLimitEntry.speedLimit
-            });
+            cacheHitCount++;
+            // ✅ OPTIMIZACIÓN: Solo loguear cada 5 segundos para evitar spam
+            if (now - lastLogTime >= LOG_INTERVAL_MS) {
+                logger.debug(`[SpeedAnalyzer] Cache hits: ${cacheHitCount}, misses: ${cacheMissCount}`, {
+                    cacheHitRate: `${((cacheHitCount / (cacheHitCount + cacheMissCount)) * 100).toFixed(1)}%`
+                });
+                lastLogTime = now;
+            }
             return lastSpeedLimitEntry;
         }
     }
@@ -186,12 +193,19 @@ export async function obtenerLimiteVelocidadOptimizado(
             timestamp: now
         };
         lastSpeedLimitEntry = entry;
+        cacheMissCount++;
 
-        logger.debug('Límite TomTom consultado', {
-            lat,
-            lon,
-            speedLimit: entry.speedLimit
-        });
+        // ✅ OPTIMIZACIÓN: Solo loguear consultas reales cada 5 segundos
+        if (now - lastLogTime >= LOG_INTERVAL_MS) {
+            logger.debug(`[SpeedAnalyzer] Consulta TomTom realizada`, {
+                lat,
+                lon,
+                speedLimit: entry.speedLimit,
+                cacheHits: cacheHitCount,
+                cacheMisses: cacheMissCount
+            });
+            lastLogTime = now;
+        }
 
         return entry;
     } catch (error: unknown) {
@@ -762,10 +776,11 @@ export async function processGPSArrayForSpeedAnalysis(
  * Agrupa excesos de velocidad en episodios continuos
  * ✅ MEJORADO: Usa ventana temporal configurable y agrupa excesos cercanos
  * Un episodio es un conjunto de excesos sin pausa > timeWindow segundos
+ * ✅ ACTUALIZADO: Ventana por defecto cambiada de 30s a 10s para mayor granularidad
  */
 export function agruparPorEpisodios(
     excesos: ExcesoVelocidad[],
-    timeWindowSeconds: number = 30
+    timeWindowSeconds: number = 10  // ✅ CAMBIO: De 30 a 10 segundos
 ): EpisodioExceso[] {
     if (excesos.length === 0) {
         logger.debug('agruparPorEpisodios: No hay excesos para agrupar');
@@ -857,13 +872,13 @@ function crearEpisodio(excesos: ExcesoVelocidad[], index: number): EpisodioExces
 
     // Severidad basada en el máximo exceso
     let severidad: 'GRAVE' | 'MODERADA' | 'LEVE';
-    let violationType: 'grave' | 'moderado' | 'leve';
+    let violationType: 'grave' | 'moderada' | 'leve';
     if (maxExceso.exceso > 20) {
         severidad = 'GRAVE';
         violationType = 'grave';
     } else if (maxExceso.exceso > 10) {
         severidad = 'MODERADA';
-        violationType = 'moderado';
+        violationType = 'moderada'; // ✅ CORRECCIÓN: 'moderada' no 'moderado'
     } else {
         severidad = 'LEVE';
         violationType = 'leve';

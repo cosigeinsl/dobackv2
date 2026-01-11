@@ -55,7 +55,7 @@ const PAGE_NAMES: Record<string, string> = {
     '/dashboard/estados-tiempos': 'Estados y Tiempos',
     '/dashboard/puntos-negros': 'Puntos Negros',
     '/dashboard/velocidad': 'Velocidad',
-    '/dashboard/sesiones': 'Sesiones y Recorridos',
+    '/dashboard/sesiones': 'Visor Operativo',
     '/dashboard/documentacion-kpis': 'Documentación KPIs',
     '/dashboard/geocercas': 'Geocercas + Rotativo + GPS',
     // Retrocompatibilidad con query params
@@ -63,14 +63,14 @@ const PAGE_NAMES: Record<string, string> = {
     '/dashboard?tab=1': 'Estados y Tiempos',
     '/dashboard?tab=2': 'Puntos Negros',
     '/dashboard?tab=3': 'Velocidad',
-    '/dashboard?tab=4': 'Sesiones y Recorridos',
+    '/dashboard?tab=4': 'Visor Operativo',
     '/dashboard?tab=5': 'Documentación KPIs',
     '/dashboard?tab=6': 'Geocercas + Rotativo + GPS',
     // Rutas legacy
     '/estados-tiempos': 'Estados y Tiempos',
     '/puntos-negros': 'Puntos Negros',
     '/velocidad': 'Velocidad',
-    '/sesiones': 'Sesiones y Recorridos'
+    '/sesiones': 'Visor Operativo'
 };
 
 const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
@@ -158,7 +158,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 includeSessionAnalysis: false
             });
         } else if (path === '/dashboard/sesiones' || fullPath.includes('dashboard?tab=4') || path === '/sesiones') {
-            // Sesiones y Recorridos
+            // Visor Operativo
             setOptions({
                 includeKPIs: true,
                 includeCharts: true,
@@ -266,7 +266,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
         } else if (path === '/dashboard/velocidad' || fullPath.includes('dashboard?tab=3') || path === '/velocidad') {
             return 'Velocidad: Análisis completo de excesos de velocidad con todos los detalles.';
         } else if (path === '/dashboard/sesiones' || fullPath.includes('dashboard?tab=4') || path === '/sesiones') {
-            return 'Sesiones y Recorridos: Análisis completo del día con mapa día completo y análisis de cada salida.';
+            return 'Visor Operativo: Análisis completo del día con mapa día completo y análisis de cada salida.';
         } else {
             return 'Panel de Control: Reporte completo con todos los KPIs, claves operacionales y eventos.';
         }
