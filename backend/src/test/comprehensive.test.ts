@@ -106,8 +106,8 @@ describe('Comprehensive Backend Tests', () => {
                 organizationId: 'org-1',
                 vehicleId: 'vehicle-1',
                 date: new Date('2025-10-21'),
-                expectedFiles: ['CAN', 'GPS', 'ESTABILIDAD', 'ROTATIVO'],
-                missingFiles: ['CAN'],
+                expectedFiles: ['GPS', 'ESTABILIDAD', 'ROTATIVO'],
+                missingFiles: ['GPS'],
                 status: 'PENDING',
                 severity: 'WARNING',
             };

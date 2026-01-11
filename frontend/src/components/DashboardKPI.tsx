@@ -12,7 +12,7 @@ interface DashboardMetrics {
     totalVehicles?: number;
     activeVehicles?: number;
     totalStabilitySessions?: number;
-    totalCANGPSSessions?: number;
+    totalGPSSessions?: number;
     totalAlarms?: number;
     totalAlerts?: number;
     activeAlerts?: number;
@@ -44,7 +44,7 @@ const DashboardKPI: React.FC = () => {
     const items = [
         { label: t('vehiculos_8'), value: metrics?.totalVehicles ?? metrics?.activeVehicles ?? 0, icon: <DirectionsCarIcon sx={iconSx} color="primary" /> },
         { label: t('sesiones_de_estabilidad'), value: (metrics as any)?.recentEvents?.length ?? metrics?.totalStabilitySessions ?? 0, icon: <TimelineIcon sx={iconSx} color="secondary" /> },
-        { label: t('datos_cangps'), value: (metrics as any)?.totalCANGPSSessions ?? 0, icon: <GpsFixedIcon sx={iconSx} color="success" /> },
+        { label: t('datos_gps'), value: (metrics as any)?.totalGPSSessions ?? 0, icon: <GpsFixedIcon sx={iconSx} color="success" /> },
         { label: t('alarmas'), value: metrics?.totalAlerts ?? metrics?.activeAlerts ?? 0, icon: <WarningAmberIcon sx={iconSx} color="error" /> }
     ];
 

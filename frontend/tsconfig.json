@@ -53,6 +53,7 @@
     "src/test-auth.ts",
     "src/test-login.ts",
     "src/test-setup.ts",
+    "src/components/backup sesiones/**",
     "node_modules"
   ],
   "references": [

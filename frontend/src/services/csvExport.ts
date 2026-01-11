@@ -6,7 +6,6 @@ export interface CSVExportOptions {
     startDate?: Date;
     endDate?: Date;
     includeGPS?: boolean;
-    includeCAN?: boolean;
     includeStability?: boolean;
     includeRotativo?: boolean;
     includeEvents?: boolean;
@@ -32,7 +31,6 @@ export class CSVExportService {
                 startDate: options.startDate?.toISOString(),
                 endDate: options.endDate?.toISOString(),
                 includeGPS: options.includeGPS ?? true,
-                includeCAN: options.includeCAN ?? true,
                 includeStability: options.includeStability ?? true,
                 includeRotativo: options.includeRotativo ?? true,
                 includeEvents: options.includeEvents ?? true

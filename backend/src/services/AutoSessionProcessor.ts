@@ -167,10 +167,16 @@ export class AutoSessionProcessor extends EventEmitter {
 
     /**
      * Verifica si un grupo está completo para procesamiento
+     * ✅ REQUISITO ESTRICTO: Deben estar TODOS los archivos obligatorios
      */
     private isGroupComplete(group: SessionGroup): boolean {
-        // Un grupo está completo si tiene al menos GPS o ESTABILIDAD
-        return group.files.GPS.length > 0 || group.files.ESTABILIDAD.length > 0;
+        // Los 3 tipos obligatorios son: ROTATIVO, GPS, ESTABILIDAD (CAN no se utiliza)
+        const hasRotativo = group.files.ROTATIVO.length > 0;
+        const hasGPS = group.files.GPS.length > 0;
+        const hasEstabilidad = group.files.ESTABILIDAD.length > 0;
+
+        // ✅ Todos los obligatorios deben estar presentes
+        return hasRotativo && hasGPS && hasEstabilidad;
     }
 
     /**

@@ -15,6 +15,7 @@ import { Router, Request, Response } from 'express';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { ingestionService } from '../services/IngestionService';
+import { IngestionController } from '../controllers/IngestionController';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
@@ -555,6 +556,320 @@ router.post('/fix-pending', async (req: Request, res: Response) => {
     } catch (error: any) {
         logger.error('Error ejecutando corrección de archivos PENDING', error);
         return res.status(500).json({
+            success: false,
+            error: error.message,
+            details: process.env.NODE_ENV === 'development' ? error.stack : undefined
+        });
+    }
+});
+
+/**
+ * GET /api/ingestion/dashboard/summary
+ * Resumen general del estado de ingesta para dashboard
+ */
+router.get('/dashboard/summary', IngestionController.getSummary);
+
+/**
+ * GET /api/ingestion/dashboard/status
+ * Estado detallado de ingesta por vehículo y día para dashboard
+ */
+router.get('/dashboard/status', IngestionController.getStatus);
+
+/**
+ * GET /api/ingestion/daily-summary
+ * Resumen diario detallado de subidas exitosas y fallidas por vehículo
+ */
+router.get('/daily-summary', async (req: Request, res: Response) => {
+    try {
+        const orgId = (req as any).orgId;
+        const { date } = req.query;
+
+        // Usar fecha proporcionada o fecha de hoy
+        const targetDate = date ? new Date(date as string) : new Date();
+        const dateStr = targetDate.toISOString().split('T')[0];
+        const startOfDay = new Date(`${dateStr}T00:00:00.000Z`);
+        const endOfDay = new Date(`${dateStr}T23:59:59.999Z`);
+
+        logger.info('Buscando resumen diario para fecha:', dateStr);
+
+        logger.info('Obteniendo resumen diario de ingesta', { orgId, date: dateStr });
+
+        // 1. Obtener resumen del IngestionService (jobs de ingesta automática)
+        let ingestionJobs = [];
+        try {
+            ingestionJobs = await prisma.ingestionJob.findMany({
+                where: {
+                    organizationId: orgId,
+                    detectedAt: { gte: startOfDay, lt: endOfDay }
+                },
+                include: {
+                    Vehicle: {
+                        select: {
+                            id: true,
+                            name: true,
+                            identifier: true
+                        }
+                    }
+                },
+                orderBy: { detectedAt: 'desc' }
+            });
+        } catch (error: any) {
+            logger.warn('Error obteniendo jobs de ingestion (posiblemente tabla no existe)', error.message);
+        }
+
+        // 2. Obtener archivos subidos y sesiones del nuevo servicio
+        const uploadedFiles = await prisma.archivoSubido.findMany({
+            where: {
+                vehiculoId: {
+                    in: await prisma.vehicle.findMany({
+                        where: { organizationId: orgId, active: true },
+                        select: { id: true }
+                    }).then(vehicles => vehicles.map(v => v.id))
+                },
+                fechaSubida: { gte: startOfDay, lt: endOfDay }
+            },
+            include: {
+                Vehicle: {
+                    select: {
+                        id: true,
+                        name: true,
+                        identifier: true
+                    }
+                }
+            },
+            orderBy: { fechaSubida: 'desc' }
+        });
+
+        const sessions = await prisma.session.findMany({
+            where: {
+                organizationId: orgId,
+                createdAt: { gte: startOfDay, lt: endOfDay }
+            },
+            include: {
+                Vehicle: {
+                    select: {
+                        id: true,
+                        name: true,
+                        identifier: true
+                    }
+                }
+            },
+            orderBy: { createdAt: 'desc' }
+        });
+
+        // 3. Agrupar información por vehículo
+        const vehicleSummary = new Map<string, {
+            vehicleId: string;
+            vehicleName: string;
+            vehicleIdentifier: string;
+            successfulSessions: number;
+            failedUploads: number;
+            missingFiles: string[];
+            sessionIds: string[];
+            uploadedFiles: { type: string; filename: string; uploadedAt: string }[];
+            ingestionJobs: any[];
+            lastActivity: string;
+        }>();
+
+        // Procesar archivos subidos
+        uploadedFiles.forEach(file => {
+            const vehicleId = file.vehiculoId;
+            const key = vehicleId;
+
+            if (!vehicleSummary.has(key)) {
+                vehicleSummary.set(key, {
+                    vehicleId,
+                    vehicleName: file.Vehicle?.name || 'Desconocido',
+                    vehicleIdentifier: file.Vehicle?.identifier || '',
+                    successfulSessions: 0,
+                    failedUploads: 0,
+                    missingFiles: [],
+                    sessionIds: [],
+                    uploadedFiles: [],
+                    ingestionJobs: [],
+                    lastActivity: file.fechaSubida.toISOString()
+                });
+            }
+
+            const vehicle = vehicleSummary.get(key)!;
+            vehicle.uploadedFiles.push({
+                type: file.tipo,
+                filename: file.nombreArchivo,
+                uploadedAt: file.fechaSubida.toISOString()
+            });
+            if (file.fechaSubida.toISOString() > vehicle.lastActivity) {
+                vehicle.lastActivity = file.fechaSubida.toISOString();
+            }
+        });
+
+        // Procesar sesiones creadas
+        sessions.forEach(session => {
+            const vehicleId = session.vehicleId;
+            const key = vehicleId;
+
+            if (!vehicleSummary.has(key)) {
+                vehicleSummary.set(key, {
+                    vehicleId,
+                    vehicleName: session.Vehicle?.name || 'Desconocido',
+                    vehicleIdentifier: session.Vehicle?.identifier || '',
+                    successfulSessions: 0,
+                    failedUploads: 0,
+                    missingFiles: [],
+                    sessionIds: [],
+                    uploadedFiles: [],
+                    ingestionJobs: [],
+                    lastActivity: session.createdAt.toISOString()
+                });
+            }
+
+            const vehicle = vehicleSummary.get(key)!;
+            vehicle.successfulSessions++;
+            vehicle.sessionIds.push(session.id);
+            if (session.createdAt.toISOString() > vehicle.lastActivity) {
+                vehicle.lastActivity = session.createdAt.toISOString();
+            }
+        });
+
+        // Procesar jobs de ingestion
+        ingestionJobs.forEach(job => {
+            const vehicleId = job.vehicleId;
+            const key = vehicleId;
+
+            if (!vehicleSummary.has(key)) {
+                vehicleSummary.set(key, {
+                    vehicleId,
+                    vehicleName: job.Vehicle?.name || 'Desconocido',
+                    vehicleIdentifier: job.Vehicle?.identifier || '',
+                    successfulSessions: 0,
+                    failedUploads: 0,
+                    missingFiles: [],
+                    sessionIds: [],
+                    uploadedFiles: [],
+                    ingestionJobs: [],
+                    lastActivity: job.detectedAt.toISOString()
+                });
+            }
+
+            const vehicle = vehicleSummary.get(key)!;
+            vehicle.ingestionJobs.push({
+                id: job.id,
+                fileName: job.fileName,
+                fileType: job.fileType,
+                status: job.status,
+                errorMessage: job.errorMessage,
+                detectedAt: job.detectedAt.toISOString(),
+                completedAt: job.completedAt?.toISOString()
+            });
+
+            if (job.status === 'FAILED') {
+                vehicle.failedUploads++;
+            }
+
+            if (job.detectedAt.toISOString() > vehicle.lastActivity) {
+                vehicle.lastActivity = job.detectedAt.toISOString();
+            }
+        });
+
+        // Determinar archivos faltantes para cada vehículo
+        // Los archivos obligatorios son: ESTABILIDAD, GPS, ROTATIVO
+        const requiredFileTypes = ['ESTABILIDAD', 'GPS', 'ROTATIVO'];
+
+        for (const [vehicleId, vehicle] of vehicleSummary.entries()) {
+            const uploadedTypes = new Set(vehicle.uploadedFiles.map(f => f.type));
+            const missing = requiredFileTypes.filter(type => !uploadedTypes.has(type));
+
+            if (missing.length > 0) {
+                vehicle.missingFiles = missing;
+                // Si faltan archivos obligatorios y no se creó sesión, contar como fallo
+                if (vehicle.successfulSessions === 0) {
+                    vehicle.failedUploads = Math.max(vehicle.failedUploads, 1);
+                }
+            }
+        }
+
+        // Convertir a array y ordenar por última actividad
+        const summary = Array.from(vehicleSummary.values())
+            .sort((a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime());
+
+        // Estadísticas generales del día
+        const totalVehicles = summary.length;
+        const totalSuccessfulSessions = summary.reduce((sum, v) => sum + v.successfulSessions, 0);
+        const totalFailedUploads = summary.reduce((sum, v) => sum + v.failedUploads, 0);
+        const vehiclesWithIssues = summary.filter(v => v.failedUploads > 0 || v.missingFiles.length > 0).length;
+
+        // Si no hay datos para la fecha específica, buscar información de fechas recientes
+        let recentActivityMessage = null;
+        if (totalVehicles === 0) {
+            try {
+                // Buscar la fecha más reciente con actividad
+                const recentSession = await prisma.session.findFirst({
+                    where: { organizationId: orgId },
+                    orderBy: { createdAt: 'desc' },
+                    select: { createdAt: true }
+                });
+
+                const recentFile = await prisma.archivoSubido.findFirst({
+                    where: {
+                        vehiculoId: {
+                            in: await prisma.vehicle.findMany({
+                                where: { organizationId: orgId, active: true },
+                                select: { id: true }
+                            }).then(vehicles => vehicles.map(v => v.id))
+                        }
+                    },
+                    orderBy: { fechaSubida: 'desc' },
+                    select: { fechaSubida: true }
+                });
+
+                const mostRecentDate = recentSession && recentFile
+                    ? (recentSession.createdAt > recentFile.fechaSubida ? recentSession.createdAt : recentFile.fechaSubida)
+                    : (recentSession?.createdAt || recentFile?.fechaSubida);
+
+                if (mostRecentDate) {
+                    const recentDateStr = mostRecentDate.toISOString().split('T')[0];
+                    recentActivityMessage = `No hay actividad registrada para ${dateStr}. La última actividad fue el ${new Date(recentDateStr).toLocaleDateString('es-ES', {
+                        weekday: 'long',
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                    })}.`;
+                } else {
+                    recentActivityMessage = `No hay actividad registrada para ${dateStr}. No se encontraron datos históricos en el sistema.`;
+                }
+            } catch (error) {
+                logger.warn('Error buscando actividad reciente:', error);
+                recentActivityMessage = `No hay actividad registrada para ${dateStr}.`;
+            }
+        }
+
+        const response = {
+            date: dateStr,
+            summary: {
+                totalVehicles,
+                totalSuccessfulSessions,
+                totalFailedUploads,
+                vehiclesWithIssues
+            },
+            vehicles: summary,
+            message: recentActivityMessage
+        };
+
+        logger.info('Resumen diario generado', {
+            date: dateStr,
+            totalVehicles,
+            totalSuccessfulSessions,
+            totalFailedUploads,
+            vehiclesWithIssues
+        });
+
+        res.json({
+            success: true,
+            data: response
+        });
+
+    } catch (error: any) {
+        logger.error('Error obteniendo resumen diario de ingesta', error);
+        res.status(500).json({
             success: false,
             error: error.message,
             details: process.env.NODE_ENV === 'development' ? error.stack : undefined

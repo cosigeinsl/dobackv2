@@ -489,7 +489,7 @@ export class GestorDeEventoService {
             return await prisma.gestorDeEvento.findMany({
                 where: safeFiltros,
                 include: {
-                    conditions: true,
+                    EventCondition: true,
                     vehicles: true,
                     createdBy: true,
                     executions: true,

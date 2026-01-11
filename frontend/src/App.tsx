@@ -1,7 +1,8 @@
-﻿import { Chart } from 'chart.js';
+import { Chart } from 'chart.js';
 import zoomPlugin from 'chartjs-plugin-zoom';
 import React from 'react';
 import { Toaster } from 'react-hot-toast';
+import { AuthProvider } from './contexts/AuthContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PDFExportProvider } from './contexts/PDFExportContext';
 import { PDFExportOptionsProvider } from './contexts/PDFExportOptionsContext';
@@ -17,38 +18,40 @@ Chart.register(zoomPlugin);
 const App: React.FC = () => {
     return (
         <ErrorBoundary>
-            <PDFExportProvider>
-            <PDFExportOptionsProvider>
-            <VehicleProvider>
-                {/* <TestLogin /> */}
-                <AppRoutes />
-                <Toaster
-                    position="top-right"
-                    toastOptions={{
-                        duration: 4000,
-                        style: {
-                            background: '#363636',
-                            color: '#fff',
-                        },
-                        success: {
-                            duration: 3000,
-                            iconTheme: {
-                                primary: '#4ade80',
-                                secondary: '#fff',
-                            },
-                        },
-                        error: {
-                            duration: 5000,
-                            iconTheme: {
-                                primary: '#ef4444',
-                                secondary: '#fff',
-                            },
-                        },
-                    }}
-                />
-            </VehicleProvider>
-            </PDFExportOptionsProvider>
-            </PDFExportProvider>
+            <AuthProvider>
+                <PDFExportProvider>
+                    <PDFExportOptionsProvider>
+                        <VehicleProvider>
+                            {/* <TestLogin /> */}
+                            <AppRoutes />
+                            <Toaster
+                                position="top-right"
+                                toastOptions={{
+                                    duration: 4000,
+                                    style: {
+                                        background: '#363636',
+                                        color: '#fff',
+                                    },
+                                    success: {
+                                        duration: 3000,
+                                        iconTheme: {
+                                            primary: '#4ade80',
+                                            secondary: '#fff',
+                                        },
+                                    },
+                                    error: {
+                                        duration: 5000,
+                                        iconTheme: {
+                                            primary: '#ef4444',
+                                            secondary: '#fff',
+                                        },
+                                    },
+                                }}
+                            />
+                        </VehicleProvider>
+                    </PDFExportOptionsProvider>
+                </PDFExportProvider>
+            </AuthProvider>
         </ErrorBoundary>
     );
 };

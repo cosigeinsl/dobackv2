@@ -57,7 +57,6 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
 
     // Opciones de inclusión
     const [includeGPS, setIncludeGPS] = useState(true);
-    const [includeCAN, setIncludeCAN] = useState(true);
     const [includeStability, setIncludeStability] = useState(true);
     const [includeRotativo, setIncludeRotativo] = useState(true);
     const [includeEvents, setIncludeEvents] = useState(true);
@@ -81,7 +80,6 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
             const options: ExportOptions = {
                 format,
                 includeGPS,
-                includeCAN,
                 includeStability,
                 includeRotativo,
                 includeEvents,
@@ -119,7 +117,6 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
     }, [
         format,
         includeGPS,
-        includeCAN,
         includeStability,
         includeRotativo,
         includeEvents,
@@ -278,16 +275,6 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({
                                                 />
                                             }
                                             label="Datos GPS"
-                                        />
-                                        <FormControlLabel
-                                            control={
-                                                <Checkbox
-                                                    checked={includeCAN}
-                                                    onChange={(e) => setIncludeCAN(e.target.checked)}
-                                                    disabled={isExporting}
-                                                />
-                                            }
-                                            label="Datos CAN"
                                         />
                                         <FormControlLabel
                                             control={

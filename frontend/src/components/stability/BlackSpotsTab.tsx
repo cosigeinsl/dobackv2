@@ -13,15 +13,14 @@ import {
 } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
 import { FixedSizeList } from 'react-window';
-import { HOTSPOT_ENDPOINTS, MAP_CONFIG } from '../../config/api';
+import { MAP_CONFIG } from '../../config/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
-import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
-import { useBlackSpotsData } from '../../hooks/useUnifiedDataLoader';
+import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { usePDFExport } from '../../hooks/usePDFExport';
-import { apiService } from '../../services/api';
+import { useBlackSpotsData } from '../../hooks/useUnifiedDataLoader';
 import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData } from '../../services/enhancedPDFExportService';
 import { getSeverityColor } from '../../utils/formatters';
 import { logger } from '../../utils/logger';
@@ -29,12 +28,13 @@ import { getVehicleParkCenter } from '../../utils/mapHelpers';
 import ClusterPopup from '../ClusterPopup';
 import EventDetailsErrorBoundary from '../EventDetailsErrorBoundary';
 import EventDetailsModal from '../EventDetailsModal';
-import StabilityEventDetailModal from '../StabilityEventDetailModal';
-import StabilityEventPopup from '../StabilityEventPopup';
 import SelectedFiltersBar from '../filters/SelectedFiltersBar';
 import LocationDisplay from '../LocationDisplay';
 import { MapControls } from '../maps/MapControls';
 import { MapUpdater } from '../maps/MapUpdater';
+import StabilityEventDetailModal from '../StabilityEventDetailModal';
+import StabilityEventPopup from '../StabilityEventPopup';
+import TabExportButton from '../export/TabExportButton';
 
 interface BlackSpotsTabProps {
     onDataLoaded?: (data: { clusters: any[]; ranking: any[] }) => void; // Callback para compartir datos
@@ -189,7 +189,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     const clusters = clustersData || [];
     const ranking = rankingData || [];
     const error = queryError ? (queryError instanceof Error ? queryError.message : 'Error desconocido') : null;
-    
+
     // Extraer estadísticas del hook
     const rankingStatisticsFromHook = rankingStatistics || null;
     const apiTotalsFromHook = apiTotals || null;
@@ -744,7 +744,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             moderadaCount += counts.moderada || 0;
             leveCount += counts.leve || 0;
         });
-        
+
         logger.debug('📊 Estadísticas calculadas desde clusters', {
             totalClusters,
             totalEvents,
@@ -1090,6 +1090,15 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 <SelectedFiltersBar />
             </div>
 
+            {/* Botón Exportar PDF */}
+            <div style={{ margin: '0 24px 16px 24px' }}>
+                <TabExportButton
+                    onExport={handleExportPDF}
+                    isExporting={isExporting}
+                    label="Exportar Reporte de Puntos Negros"
+                />
+            </div>
+
             {/* Mensaje si no hay datos - Unificado */}
             {!loading && clusters.length === 0 && (
                 <div className="border border-blue-200 rounded-lg p-4" style={{ backgroundColor: '#ffffff', margin: '0 24px' }}>
@@ -1293,7 +1302,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                     {({ index, style }) => {
                                         const zone = ranking[index];
                                         return (
-                                            <div style={{...style, padding: '0 8px 12px 0'}}>
+                                            <div style={{ ...style, padding: '0 8px 12px 0' }}>
                                                 <div
                                                     key={`zone-${zone.rank || index}`}
                                                     className="border border-slate-200 rounded-lg p-4 cursor-pointer hover:shadow-md transition-all"

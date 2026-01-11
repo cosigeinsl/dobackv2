@@ -15,6 +15,7 @@ import { getIngestionDataFolder } from '../config/paths';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { emailService } from './EmailService';
+import { IngestionHistoryService } from './IngestionHistoryService';
 import { UnifiedFileProcessorV2 } from './upload/UnifiedFileProcessorV2';
 
 interface ParsedFileName {
@@ -531,43 +532,80 @@ export class IngestionService {
                     //     continue;
                     // }
 
-                    // ✅ CAMBIO: Procesar grupos aunque estén incompletos (igual que el procesamiento masivo)
-                    // El UnifiedFileProcessorV2 puede manejar grupos incompletos
-                    // ✅ MEJORA: Usar parsed ya calculado (no volver a parsear)
+                    // ✅ CRÍTICO: Verificar que TODOS los archivos obligatorios estén presentes
+                    // Los 3 tipos obligatorios son: ROTATIVO, GPS, ESTABILIDAD (CAN no se utiliza)
                     const fileTypes = new Set(jobsWithParsed.map(item => item.parsed.type).filter(Boolean));
 
+                    const hasCAN = fileTypes.has('CAN'); // No se utiliza
                     const hasEstabilidad = fileTypes.has('ESTABILIDAD');
                     const hasGPS = fileTypes.has('GPS');
                     const hasRotativo = fileTypes.has('ROTATIVO');
 
-                    // Advertir si falta algún archivo, pero procesar igual (como hace el procesamiento masivo)
-                    if (!hasEstabilidad || !hasGPS || !hasRotativo) {
-                        const missing = [];
-                        if (!hasEstabilidad) missing.push('ESTABILIDAD');
-                        if (!hasGPS) missing.push('GPS');
-                        if (!hasRotativo) missing.push('ROTATIVO');
+                    // ✅ REQUISITO ESTRICTO: Deben estar presentes TODOS los archivos obligatorios
+                    const hasAllRequired = hasRotativo && hasGPS && hasEstabilidad;
 
-                        logger.warn(`⚠️ [${vehicleId}] [${dateFormatted}] Grupo incompleto. Faltan: ${missing.join(', ')}. Procesando con archivos disponibles...`, {
+                    if (!hasAllRequired) {
+                        const missing = [];
+                        if (!hasRotativo) missing.push('ROTATIVO');
+                        if (!hasGPS) missing.push('GPS');
+                        if (!hasEstabilidad) missing.push('ESTABILIDAD');
+
+                        logger.warn(`❌ [${vehicleId}] [${dateFormatted}] SESIÓN RECHAZADA - Faltan archivos obligatorios: ${missing.join(', ')}. Esperando archivos completos...`, {
                             vehicleId,
                             date: dateFormatted,
                             groupKey,
                             filesInGroup: jobs.map(j => j.fileName),
-                            missingTypes: missing
+                            missingTypes: missing,
+                            hasRotativo,
+                            hasGPS,
+                            hasEstabilidad,
+                            hasCAN // No utilizado
                         });
-                        addLog(`⚠️ [${vehicleId}] [${dateFormatted}] Grupo incompleto. Faltan: ${missing.join(', ')}`, {
+                        addLog(`❌ [${vehicleId}] [${dateFormatted}] SESIÓN RECHAZADA - Faltan archivos obligatorios: ${missing.join(', ')}`, {
                             filesInGroup: jobs.map(j => j.fileName),
-                            missingTypes: missing
+                            missingTypes: missing,
+                            reason: 'Archivos obligatorios faltantes'
                         });
-                    } else {
-                        logger.info(`✅ [${vehicleId}] [${dateFormatted}] Grupo completo. Procesando ${jobs.length} archivos...`, {
-                            vehicleId,
-                            date: dateFormatted,
-                            files: jobs.map(j => j.fileName)
-                        });
-                        addLog(`✅ [${vehicleId}] [${dateFormatted}] Grupo completo. Procesando ${jobs.length} archivos`, {
-                            files: jobs.map(j => j.fileName)
-                        });
+
+                        // ✅ IMPORTANTE: NO procesar, mantener jobs como PENDING para próximos intentos
+                        // Los jobs permanecerán en estado PENDING hasta que llegue el grupo completo
+                        result.errors.push(`[${vehicleId}] [${dateFormatted}] Sesión rechazada por archivos faltantes: ${missing.join(', ')}`);
+                        gruposFallidosReal++;
+                        continue; // Saltar al siguiente grupo
                     }
+
+                    // ✅ Solo procesar si tiene todos los archivos obligatorios
+                    const canNote = hasCAN ? ' (con CAN adicional)' : '';
+                    logger.info(`✅ [${vehicleId}] [${dateFormatted}] Grupo completo y válido. Procesando ${jobs.length} archivos${canNote}...`, {
+                        vehicleId,
+                        date: dateFormatted,
+                        files: jobs.map(j => j.fileName),
+                        hasRotativo,
+                        hasGPS,
+                        hasEstabilidad,
+                        hasCAN
+                    });
+                    addLog(`✅ [${vehicleId}] [${dateFormatted}] Grupo completo y válido. Procesando ${jobs.length} archivos${canNote}`, {
+                        files: jobs.map(j => j.fileName),
+                        fileTypes: Array.from(fileTypes)
+                    });
+
+                    // 📝 REGISTRAR EN HISTORIAL: Inicio de procesamiento
+                    await IngestionHistoryService.logProcessOperation(
+                        firstJob.organizationId,
+                        vehicleId,
+                        new Date(`${dateFormatted}T00:00:00.000Z`),
+                        jobs.map(job => ({
+                            fileName: job.fileName,
+                            filePath: job.filePath,
+                            type: parsed.type,
+                            size: job.fileSize
+                        })),
+                        [], // sessionsCreated se actualizará después
+                        [], // errors se actualizarán después
+                        0,  // processingTime se actualizará después
+                        'PROCESSING'
+                    );
 
                     // Marcar todos los jobs del grupo como PROCESSING
                     await prisma.ingestionJob.updateMany({
@@ -596,6 +634,66 @@ export class IngestionService {
                         parsed.vehicleId,
                         firstJob.organizationId
                     );
+
+                    // ✅ CRÍTICO: Verificar si ya existe una sesión para este vehículo y fecha
+                    // Si existe, rechazar el procesamiento para evitar sesiones duplicadas/fragmentadas
+                    const existingSession = await prisma.session.findFirst({
+                        where: {
+                            vehicleId: vehicle.id,
+                            createdAt: {
+                                gte: new Date(`${dateFormatted}T00:00:00.000Z`),
+                                lt: new Date(`${dateFormatted}T23:59:59.999Z`)
+                            }
+                        },
+                        select: {
+                            id: true,
+                            createdAt: true
+                        }
+                    });
+
+                    if (existingSession) {
+                        logger.warn(`🚫 [${vehicleId}] [${dateFormatted}] SESIÓN YA EXISTE - Rechazando archivos tardíos`, {
+                            vehicleId,
+                            date: dateFormatted,
+                            existingSessionId: existingSession.id,
+                            existingSessionCreated: existingSession.createdAt,
+                            filesAttempted: jobs.map(j => j.fileName)
+                        });
+                        addLog(`🚫 [${vehicleId}] [${dateFormatted}] SESIÓN YA EXISTE - Rechazando archivos tardíos`, {
+                            existingSessionId: existingSession.id,
+                            filesAttempted: jobs.map(j => j.fileName)
+                        });
+
+                        // Marcar jobs como COMPLETED (ya que no se pueden procesar)
+                        await prisma.ingestionJob.updateMany({
+                            where: {
+                                id: { in: jobs.map(j => j.id) }
+                            },
+                            data: {
+                                status: 'COMPLETED',
+                                completedAt: new Date(),
+                                sessionIds: [existingSession.id],
+                                notes: `Rechazado: sesión ya existe (${existingSession.id})`
+                            }
+                        });
+
+                        // 📝 REGISTRAR EN HISTORIAL: Archivos tardíos rechazados
+                        await IngestionHistoryService.logError(
+                            firstJob.organizationId,
+                            vehicleId,
+                            new Date(`${dateFormatted}T00:00:00.000Z`),
+                            'PROCESS',
+                            new Error(`Sesión ya existe: ${existingSession.id}`),
+                            {
+                                reason: 'existing_session',
+                                existingSessionId: existingSession.id,
+                                filesRejected: jobs.map(j => j.fileName)
+                            }
+                        );
+
+                        result.errors.push(`[${vehicleId}] [${dateFormatted}] Archivos tardíos rechazados - sesión ya existe: ${existingSession.id}`);
+                        continue; // Saltar al siguiente grupo
+                    }
 
                     // Actualizar todos los jobs con vehicleId si no tenían
                     await prisma.ingestionJob.updateMany({
@@ -890,6 +988,24 @@ export class IngestionService {
                     result.sessionIds.push(...processingResult.sessionIds);
                     gruposCompletadosReal++;
 
+                    // 📝 REGISTRAR EN HISTORIAL: Procesamiento completado exitosamente
+                    const processingStartTime = new Date(); // Esto debería ser el tiempo real de inicio
+                    await IngestionHistoryService.logProcessOperation(
+                        firstJob.organizationId,
+                        vehicleId,
+                        new Date(`${dateFormatted}T00:00:00.000Z`),
+                        jobs.map(job => ({
+                            fileName: job.fileName,
+                            filePath: job.filePath,
+                            type: parsed.type,
+                            size: job.fileSize
+                        })),
+                        processingResult.sessionIds,
+                        [], // No hay errores en caso exitoso
+                        Date.now() - processingStartTime.getTime(),
+                        'COMPLETED'
+                    );
+
                     // ✅ CRÍTICO: Ejecutar post-procesamiento (generar eventos y segmentos)
                     if (processingResult.sessionIds && processingResult.sessionIds.length > 0) {
                         try {
@@ -1001,7 +1117,7 @@ export class IngestionService {
                     // ✅ NUEVO: Actualizar resumen por vehículo
                     const sessionsCreated = processingResult.sesionesCreadas || processingResult.sessionIds.length;
                     const sessionsRejected = processingResult.sesionesRechazadasPorFiltro || 0;
-                    
+
                     // ✅ NUEVO: Capturar razones de descarte de sesiones
                     const rejectedSessionsDetails = processingResult.problemas?.filter(p => p.tipo === 'RECHAZADA_FILTRO_AUTOMATICO') || [];
                     const invalidSessionsDetails = processingResult.problemas?.filter(p => p.tipo === 'INVALIDA_ESTRUCTURA') || [];
@@ -1069,9 +1185,21 @@ export class IngestionService {
                     gruposFallidosReal++;
                     result.errors.push(`Grupo ${groupKey}: ${error.message}`);
 
+                    // 📝 REGISTRAR EN HISTORIAL: Error en procesamiento
+                    await IngestionHistoryService.logError(
+                        firstJob.organizationId,
+                        vehicleId,
+                        new Date(`${dateFormatted}T00:00:00.000Z`),
+                        'PROCESS',
+                        error,
+                        {
+                            groupKey,
+                            filesInGroup: jobs.map(j => j.fileName),
+                            fileTypes: Array.from(fileTypes)
+                        }
+                    );
+
                     // ✅ NUEVO: Actualizar resumen por vehículo (error)
-                    const vehicleId = parsed.vehicleId;
-                    const dateFormatted = this.formatParsedDate(parsed.date);
                     const summaryKey = `${vehicleId}_${parsed.date}`;
                     
                     if (!vehicleSummaryMap.has(summaryKey)) {

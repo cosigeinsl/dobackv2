@@ -220,7 +220,7 @@ const FileUploadManager: React.FC = () => {
 
                 // Acceder a deleted directamente desde response (no response.data)
                 const deleted = (response as any).deleted || {};
-                const message = `✅ Todos los datos del vehículo DOBACK024 han sido eliminados exitosamente\n\nEliminados:\n- ${deleted.sessions || 0} sesiones\n- ${deleted.gps || 0} mediciones GPS\n- ${deleted.can || 0} mediciones CAN\n- ${deleted.rotativo || 0} mediciones Rotativo\n- ${deleted.estabilidad || 0} mediciones Estabilidad`;
+                const message = `✅ Todos los datos del vehículo DOBACK024 han sido eliminados exitosamente\n\nEliminados:\n- ${deleted.sessions || 0} sesiones\n- ${deleted.gps || 0} mediciones GPS\n- ${deleted.rotativo || 0} mediciones Rotativo\n- ${deleted.estabilidad || 0} mediciones Estabilidad`;
                 
                 alert(message);
             } else {
@@ -287,7 +287,7 @@ const FileUploadManager: React.FC = () => {
             const errors: string[] = [];
 
             files.forEach(file => {
-                const fileNamePattern = /^(ESTABILIDAD|GPS|ROTATIVO|CAN)_DOBACK\d+_\d{8}\.txt$/;
+                const fileNamePattern = /^(ESTABILIDAD|GPS|ROTATIVO)_DOBACK\d+_\d{8}\.txt$/;
                 if (fileNamePattern.test(file.name)) {
                     validFiles.push(file);
                 } else {
@@ -728,7 +728,7 @@ const FileUploadManager: React.FC = () => {
     const groupFilesByVehicle = (files: File[]) => {
         const groups: { [key: string]: File[] } = {};
         files.forEach(file => {
-            const match = file.name.match(/^(ESTABILIDAD|GPS|ROTATIVO|CAN)_DOBACK(\d+)_(\d{8})\.txt$/);
+            const match = file.name.match(/^(ESTABILIDAD|GPS|ROTATIVO)_DOBACK(\d+)_(\d{8})\.txt$/);
             if (match) {
                 const vehicleId = `DOBACK${match[2]}`;
                 if (!groups[vehicleId]) {
@@ -870,7 +870,7 @@ const FileUploadManager: React.FC = () => {
                     Subida Manual de Archivos
                 </Typography>
                 <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
-                    Sube múltiples archivos de datos de vehículos (Estabilidad, GPS, Rotativo, CAN) para procesamiento manual
+                    Sube múltiples archivos de datos de vehículos (Estabilidad, GPS, Rotativo) para procesamiento manual
                 </Typography>
 
                 {/* Zona de subida múltiple */}
@@ -985,7 +985,7 @@ const FileUploadManager: React.FC = () => {
                                             </Typography>
                                             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 1 }}>
                                                 {files.map((file, index) => {
-                                                    const match = file.name.match(/^(ESTABILIDAD|GPS|ROTATIVO|CAN)_/);
+                                                    const match = file.name.match(/^(ESTABILIDAD|GPS|ROTATIVO)_/);
                                                     const type = match?.[1]?.toLowerCase() || 'unknown';
                                                     return (
                                                         <Chip
@@ -1011,8 +1011,7 @@ const FileUploadManager: React.FC = () => {
                             <Typography variant="body2">
                                 <strong>Estabilidad:</strong> ESTABILIDAD_DOBACK###_YYYYMMDD.txt<br />
                                 <strong>GPS:</strong> GPS_DOBACK###_YYYYMMDD.txt<br />
-                                <strong>Rotativo:</strong> ROTATIVO_DOBACK###_YYYYMMDD.txt<br />
-                                <strong>CAN:</strong> CAN_DOBACK###_YYYYMMDD.txt
+                                <strong>Rotativo:</strong> ROTATIVO_DOBACK###_YYYYMMDD.txt
                             </Typography>
                         </Alert>
                     </CardContent>
@@ -1215,7 +1214,6 @@ const FileUploadManager: React.FC = () => {
                                                 <TableCell>Estabilidad</TableCell>
                                                 <TableCell>GPS</TableCell>
                                                 <TableCell>Rotativo</TableCell>
-                                                <TableCell>CAN</TableCell>
                                                 <TableCell>Sesiones</TableCell>
                                                 <TableCell>Mediciones</TableCell>
                                             </TableRow>
@@ -1231,7 +1229,6 @@ const FileUploadManager: React.FC = () => {
                                                     <TableCell>{vehicle.files.estabilidad}</TableCell>
                                                     <TableCell>{vehicle.files.gps}</TableCell>
                                                     <TableCell>{vehicle.files.rotativo}</TableCell>
-                                                    <TableCell>{vehicle.files.can || 0}</TableCell>
                                                     <TableCell>{vehicle.sessions}</TableCell>
                                                     <TableCell>{vehicle.measurements.toLocaleString()}</TableCell>
                                                 </TableRow>
@@ -1659,7 +1656,7 @@ const FileUploadManager: React.FC = () => {
 
                             <Box component="ul" sx={{ mb: 3, pl: 2, '& li': { mb: 1 } }}>
                                 <li>Todas las sesiones</li>
-                                <li>Todas las mediciones (GPS, CAN, Rotativo, Estabilidad)</li>
+                                <li>Todas las mediciones (GPS, Rotativo, Estabilidad)</li>
                                 <li>Todos los eventos de estabilidad</li>
                                 <li>Todos los segmentos operacionales</li>
                                 <li>Toda la caché de KPIs</li>
@@ -1788,7 +1785,7 @@ const FileUploadManager: React.FC = () => {
 
                             <Box component="ul" sx={{ mb: 3, pl: 2, '& li': { mb: 1 } }}>
                                 <li>Todas las sesiones</li>
-                                <li>Todas las mediciones (GPS, CAN, Rotativo, Estabilidad)</li>
+                                <li>Todas las mediciones (GPS, Rotativo, Estabilidad)</li>
                                 <li>Todos los eventos de estabilidad</li>
                                 <li>Todos los segmentos operacionales</li>
                                 <li>Toda la caché de KPIs</li>

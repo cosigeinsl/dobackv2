@@ -1,34 +1,34 @@
-/**
- * ⚠️ DEPRECATED - Usar UnifiedAlertsService
- *
- * Este servicio se mantiene solo por retrocompatibilidad
- * Todas las nuevas implementaciones deben usar UnifiedAlertsService
- *
- * @deprecated Usar unifiedAlertsService desde v2.0.0 (2026-01-11)
- */
-
-import { unifiedAlertsService, Alert, AlertsResponse } from '../UnifiedAlertsService';
+import { PredictiveAlertEngine, PredictiveAlert } from './PredictiveAlertEngine';
+import { OperationalAlertEngine, OperationalAlert } from './OperationalAlertEngine';
 import { createLogger } from '../../utils/logger';
 
 const logger = createLogger('AlertsService');
 
-/**
- * @deprecated Usar unifiedAlertsService directamente
- */
-export type Alert = Alert;
+export type Alert = PredictiveAlert | OperationalAlert;
 
-/**
- * @deprecated Usar unifiedAlertsService directamente
- */
-export interface AlertsResponse = AlertsResponse;
+export interface AlertsResponse {
+  alerts: Alert[];
+  summary: {
+    total: number;
+    critical: number;
+    high: number;
+    medium: number;
+    low: number;
+    byType: Record<string, number>;
+  };
+}
 
-/**
- * @deprecated Usar unifiedAlertsService directamente
- */
 export class AlertsService {
+  private predictiveEngine: PredictiveAlertEngine;
+  private operationalEngine: OperationalAlertEngine;
+
+  constructor() {
+    this.predictiveEngine = new PredictiveAlertEngine();
+    this.operationalEngine = new OperationalAlertEngine();
+  }
 
   /**
-   * @deprecated Usar unifiedAlertsService.getAlertsForOrganization()
+   * Obtiene todas las alertas para una organización
    */
   async getAlertsForOrganization(
     organizationId: string,
@@ -38,24 +38,139 @@ export class AlertsService {
       vehicleId?: string;
     }
   ): Promise<AlertsResponse> {
-    logger.warn('AlertsService.getAlertsForOrganization() está deprecated. Usar unifiedAlertsService.getAlertsForOrganization()');
-    return await unifiedAlertsService.getAlertsForOrganization(organizationId, filters);
+    logger.info(`Obteniendo alertas para organización ${organizationId}`);
+
+    try {
+      // Obtener alertas predictivas y operacionales en paralelo
+      const [predictiveAlerts, operationalAlerts] = await Promise.all([
+        this.predictiveEngine.detectFleetMaintenanceNeeds(organizationId),
+        this.operationalEngine.monitorFleetHealth(organizationId)
+      ]);
+
+      // Combinar todas las alertas
+      let allAlerts: Alert[] = [...predictiveAlerts, ...operationalAlerts];
+
+      // Aplicar filtros
+      if (filters?.severity && filters.severity.length > 0) {
+        allAlerts = allAlerts.filter(a => filters.severity!.includes(a.severity));
+      }
+
+      if (filters?.types && filters.types.length > 0) {
+        allAlerts = allAlerts.filter(a => filters.types!.includes(a.type));
+      }
+
+      if (filters?.vehicleId) {
+        allAlerts = allAlerts.filter(a => 
+          'vehicleId' in a && a.vehicleId === filters.vehicleId
+        );
+      }
+
+      // Generar resumen
+      const summary = this.generateSummary(allAlerts);
+
+      logger.info(`Generadas ${allAlerts.length} alertas totales`, { summary });
+
+      return {
+        alerts: allAlerts,
+        summary
+      };
+
+    } catch (error) {
+      logger.error('Error obteniendo alertas', { error, organizationId });
+      throw error;
+    }
   }
 
   /**
-   * @deprecated Usar unifiedAlertsService.getCriticalAlerts()
+   * Obtiene alertas críticas (CRITICAL y HIGH) para dashboard ejecutivo
    */
   async getCriticalAlerts(organizationId: string): Promise<Alert[]> {
-    logger.warn('AlertsService.getCriticalAlerts() está deprecated. Usar unifiedAlertsService.getCriticalAlerts()');
-    return await unifiedAlertsService.getCriticalAlerts(organizationId);
+    try {
+      // Timeout de 15 segundos máximo para mejor rendimiento
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Alert generation timeout')), 12000)
+      );
+
+      const alertsPromise = this.getAlertsForOrganization(organizationId, {
+        severity: ['CRITICAL', 'HIGH']
+      });
+
+      const response = await Promise.race([alertsPromise, timeoutPromise]);
+
+      // Limitar a top 10
+      return response.alerts.slice(0, 10);
+    } catch (error) {
+      logger.warn('Timeout generando alertas críticas, retornando alertas básicas', { organizationId });
+      // Retornar alertas básicas de ejemplo si hay timeout
+      return [
+        {
+          id: 'timeout_fallback_1',
+          type: 'SYSTEM_TIMEOUT',
+          severity: 'MEDIUM',
+          message: 'Sistema de alertas temporalmente lento - usando datos básicos',
+          action: 'Las alertas completas estarán disponibles pronto',
+          createdAt: new Date()
+        }
+      ];
+    }
   }
 
   /**
-   * @deprecated Usar unifiedAlertsService.getAlertsForVehicle()
+   * Obtiene alertas para un vehículo específico
    */
   async getAlertsForVehicle(vehicleId: string): Promise<Alert[]> {
-    logger.warn('AlertsService.getAlertsForVehicle() está deprecated. Usar unifiedAlertsService.getAlertsForVehicle()');
-    return await unifiedAlertsService.getAlertsForVehicle(vehicleId);
+    logger.info(`Obteniendo alertas para vehículo ${vehicleId}`);
+
+    try {
+      const [predictiveAlerts] = await Promise.all([
+        this.predictiveEngine.detectMaintenanceNeeds(vehicleId)
+      ]);
+
+      return predictiveAlerts;
+
+    } catch (error) {
+      logger.error('Error obteniendo alertas de vehículo', { error, vehicleId });
+      throw error;
+    }
   }
 
+  /**
+   * Genera resumen de alertas
+   */
+  private generateSummary(alerts: Alert[]): AlertsResponse['summary'] {
+    const summary = {
+      total: alerts.length,
+      critical: 0,
+      high: 0,
+      medium: 0,
+      low: 0,
+      byType: {} as Record<string, number>
+    };
+
+    for (const alert of alerts) {
+      // Contar por severidad
+      switch (alert.severity) {
+        case 'CRITICAL':
+          summary.critical++;
+          break;
+        case 'HIGH':
+          summary.high++;
+          break;
+        case 'MEDIUM':
+          summary.medium++;
+          break;
+        case 'LOW':
+          summary.low++;
+          break;
+      }
+
+      // Contar por tipo
+      if (!summary.byType[alert.type]) {
+        summary.byType[alert.type] = 0;
+      }
+      summary.byType[alert.type]++;
+    }
+
+    return summary;
+  }
 }

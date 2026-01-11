@@ -196,11 +196,12 @@ export const DailyOperativeReportTab: React.FC = () => {
                 }
             );
 
-            if (!missionsResponse.success || !missionsResponse.data?.missions) {
+            if (!missionsResponse.success || !missionsResponse.data) {
                 throw new Error('No se pudieron cargar las misiones del día');
             }
 
-            const loadedMissions = missionsResponse.data.missions;
+            const responseData = missionsResponse.data as { missions: Mission[] };
+            const loadedMissions = responseData.missions;
             setMissions(loadedMissions);
 
             // 2. Calcular KPIs del día

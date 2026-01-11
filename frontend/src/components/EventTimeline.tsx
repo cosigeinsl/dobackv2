@@ -195,7 +195,7 @@ export const EventTimeline: React.FC<EventTimelineProps> = ({
                             title={
                                 <Box>
                                     <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
-                                        {event.level.toUpperCase()} - SI: {event.perc.toFixed(1)}%
+                                        {event.level.toUpperCase()} - SI: {(event.perc || 0).toFixed(1)}%
                                     </Typography>
                                     <Typography variant="caption">
                                         {new Date(event.timestamp).toLocaleString()}

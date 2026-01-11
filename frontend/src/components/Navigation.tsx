@@ -16,7 +16,9 @@ import {
     Assignment as ReportIcon,
     ShowChart as StabilityIcon,
     Memory as TelemetryIcon,
-    Assessment as AssessmentIcon
+    Assessment as AssessmentIcon,
+    History as HistoryIcon,
+    Email as EmailIcon
 } from '@mui/icons-material';
 import {
     AppBar,
@@ -69,6 +71,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
     const { hasPermission } = usePermissions();
     const [userMenuAnchor, setUserMenuAnchor] = useState<null | HTMLElement>(null);
     const theme = useTheme();
+
 
     // Manejo del menú de usuario
     const handleUserMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
@@ -137,7 +140,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
         {
             text: 'Ingesta Automática',
             path: '/ingestion',
-            icon: <AutoIngestionIcon fontSize="small" />,
+            icon: <AssessmentIcon fontSize="small" />,
             // ✅ ADMIN Y MANAGER
             allowedRoles: [UserRole.ADMIN, UserRole.MANAGER],
             requiredPermission: Permission.SESSIONS_UPLOAD,
@@ -234,13 +237,6 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
         //     allowedRoles: [UserRole.MANAGER],
         //     requiredPermission: Permission.SESSIONS_VIEW,
         // },
-        {
-            text: 'Ingesta Automática',
-            path: '/ingestion',
-            icon: <AutoIngestionIcon fontSize="small" />,
-            allowedRoles: [UserRole.MANAGER],
-            requiredPermission: Permission.SESSIONS_UPLOAD,
-        }
     ], []);
 
     // ✅ Filtrar ítems por permisos granulares
@@ -329,6 +325,26 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                     </ListItemIcon>
                     <ListItemText
                         primary="Mi Perfil"
+                        primaryTypographyProps={{ fontSize: '0.85rem' }}
+                    />
+                </MenuItem>
+                {/* Reportes Automatizados - Disponible para todos los usuarios */}
+                <MenuItem component={Link} to="/automated-reports" onClick={handleUserMenuClose} dense>
+                    <ListItemIcon>
+                        <EmailIcon fontSize="small" />
+                    </ListItemIcon>
+                    <ListItemText
+                        primary="Reportes Automatizados"
+                        primaryTypographyProps={{ fontSize: '0.85rem' }}
+                    />
+                </MenuItem>
+
+                <MenuItem component={Link} to="/ingestion" onClick={handleUserMenuClose} dense>
+                    <ListItemIcon>
+                        <HistoryIcon fontSize="small" />
+                    </ListItemIcon>
+                    <ListItemText
+                        primary="Estado de Ingesta"
                         primaryTypographyProps={{ fontSize: '0.85rem' }}
                     />
                 </MenuItem>
@@ -449,8 +465,8 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                     anchorEl={userMenuAnchor}
                     open={Boolean(userMenuAnchor)}
                     onClose={handleUserMenuClose}
-                    transformOrigin={{ horizontal: 'right', vertical: 'top' }}
-                    anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
+                transformOrigin={{ horizontal: 'right', vertical: 'top' }}
+                anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
                 >
                     <MenuItem onClick={() => { handleUserMenuClose(); navigate('/profile'); }} dense>
                         <ListItemIcon>
@@ -461,6 +477,27 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                             primaryTypographyProps={{ fontSize: '0.85rem' }}
                         />
                     </MenuItem>
+                    <MenuItem onClick={() => { handleUserMenuClose(); navigate('/ingestion'); }} dense>
+                        <ListItemIcon>
+                            <HistoryIcon fontSize="small" />
+                        </ListItemIcon>
+                        <ListItemText
+                            primary="Estado de Ingesta"
+                            primaryTypographyProps={{ fontSize: '0.85rem' }}
+                        />
+                    </MenuItem>
+
+                    {/* Reportes Automatizados - Disponible para todos los usuarios */}
+                    <MenuItem component={Link} to="/automated-reports" onClick={handleUserMenuClose} dense>
+                        <ListItemIcon>
+                            <EmailIcon fontSize="small" />
+                        </ListItemIcon>
+                        <ListItemText
+                            primary="Reportes Automatizados"
+                            primaryTypographyProps={{ fontSize: '0.85rem' }}
+                        />
+                    </MenuItem>
+
                     <MenuItem onClick={handleLogout} dense>
                         <ListItemIcon>
                             <LogoutIcon fontSize="small" />

@@ -20,7 +20,7 @@ export function useKPIsData(options?: {
     gcTime?: number;
 }) {
     const { user } = useAuth();
-    const { filters, getApiQuery } = useGlobalFilters();
+    const { filters, getApiQuery, filterVersion, updateTrigger } = useGlobalFilters();
 
     const apiQuery = getApiQuery();
     const queryOptions: UnifiedDataOptions = {
@@ -30,7 +30,7 @@ export function useKPIsData(options?: {
         vehicleIds: apiQuery['vehicleIds[]'] || (apiQuery.vehicleIds ? (Array.isArray(apiQuery.vehicleIds) ? apiQuery.vehicleIds : [apiQuery.vehicleIds]) : undefined)
     };
 
-    const queryKey = ['kpis', 'unified', queryOptions, (filters as any).filterVersion || 0];
+    const queryKey = ['kpis', 'unified', queryOptions, filterVersion, updateTrigger];
 
     const queryConfig: UseQueryOptions<KPIData, Error> = {
         queryKey,
@@ -68,7 +68,7 @@ export function useBlackSpotsData(options?: {
     additionalParams?: Record<string, any>;
 }) {
     const { user } = useAuth();
-    const { getApiQuery } = useGlobalFilters();
+    const { getApiQuery, filterVersion, updateTrigger } = useGlobalFilters();
 
     const apiQuery = getApiQuery();
 
@@ -77,12 +77,12 @@ export function useBlackSpotsData(options?: {
         organizationId: user?.organizationId,
         ...(apiQuery.startDate || apiQuery.from ? { startDate: apiQuery.startDate || apiQuery.from } : {}),
         ...(apiQuery.endDate || apiQuery.to ? { endDate: apiQuery.endDate || apiQuery.to } : {}),
-        ...(apiQuery['vehicleIds[]'] && apiQuery['vehicleIds[]'].length > 0
-            ? { vehicleIds: apiQuery['vehicleIds[]'] }
+        ...(apiQuery.vehicles
+            ? { vehicleIds: apiQuery.vehicles.split(',') }
             : {})
     };
 
-    const queryKey = ['blackSpots', 'unified', baseParams, options?.additionalParams];
+    const queryKey = ['blackSpots', 'unified', baseParams, options?.additionalParams, filterVersion, updateTrigger];
 
     const query = useQuery({
         queryKey,
@@ -112,24 +112,51 @@ export function useBlackSpotsData(options?: {
                 });
             }
 
-            // Construir parámetros para ranking (similar pero con limit y force)
+            // Construir parámetros para ranking (similar pero con limit)
             const rankingParams = new URLSearchParams(criticalPointsParams);
             rankingParams.append('limit', '15');
-            rankingParams.append('force', 'true');
+            // forceRefresh se añade en la llamada API para consistencia
 
-            // Cargar ambos endpoints en paralelo
+            // ✅ DEBUG: Log de llamadas a hotspots
+            logger.info('🔍 Calling hotspots APIs:', {
+                criticalPoints: {
+                    url: `/api/hotspots/critical-points?${criticalPointsParams.toString()}`,
+                    params: Object.fromEntries(criticalPointsParams)
+                },
+                ranking: {
+                    url: `/api/hotspots/ranking?${rankingParams.toString()}`,
+                    params: Object.fromEntries(rankingParams)
+                }
+            });
+
+            // Cargar ambos endpoints en paralelo (forceRefresh=true para debugging)
             const [clustersResponse, rankingResponse] = await Promise.all([
-                apiService.get(`/api/hotspots/critical-points?${criticalPointsParams.toString()}`),
-                apiService.get(`/api/hotspots/ranking?${rankingParams.toString()}`)
+                apiService.get(`/api/hotspots/critical-points?${criticalPointsParams.toString()}&forceRefresh=true`),
+                apiService.get(`/api/hotspots/ranking?${rankingParams.toString()}&forceRefresh=true`)
             ]);
+
+            logger.info('🔍 Hotspots API responses:', {
+                clusters: {
+                    success: (clustersResponse as any).success,
+                    dataLength: (clustersResponse as any).data?.clusters ? (clustersResponse as any).data.clusters.length : 'no clusters',
+                    error: (clustersResponse as any).error || (clustersResponse as any).message
+                },
+                ranking: {
+                    success: (rankingResponse as any).success,
+                    dataLength: (rankingResponse as any).data?.ranking ? (rankingResponse as any).data.ranking.length : 'no ranking',
+                    error: (rankingResponse as any).error || (rankingResponse as any).message,
+                    rankingDataKeys: (rankingResponse as any).data ? Object.keys((rankingResponse as any).data) : 'no data keys'
+                }
+            });
 
             // Extraer datos de clusters
             let clustersData: any;
             if ((clustersResponse as any).success !== undefined) {
                 const resp = clustersResponse as unknown as { success: boolean; data: any };
                 if (resp.success && resp.data) {
-                    const root: any = resp as any;
-                    clustersData = (root.data && root.data.data) ? root.data.data : resp.data;
+                    // ✅ CORRECCIÓN: El backend retorna { success: true, data: { clusters: [...] } }
+                    // resp.data es el objeto que contiene clusters, statistics, etc.
+                    clustersData = resp.data;
                 } else {
                     throw new Error('Invalid clusters response format');
                 }
@@ -142,8 +169,8 @@ export function useBlackSpotsData(options?: {
             if ((rankingResponse as any).success !== undefined) {
                 const resp = rankingResponse as unknown as { success: boolean; data: any };
                 if (resp.success && resp.data) {
-                    const root: any = resp as any;
-                    rankingData = (root.data && root.data.data) ? root.data.data : resp.data;
+                    // ✅ CORRECCIÓN: El backend retorna { success: true, data: { ranking: [...] } }
+                    rankingData = resp.data;
                 } else {
                     throw new Error('Invalid ranking response format');
                 }
@@ -153,11 +180,42 @@ export function useBlackSpotsData(options?: {
 
             // Extraer ranking de la respuesta
             const rankingResponseData = rankingResponse as any;
-            const ranking = rankingData?.ranking || rankingData?.data?.ranking || rankingResponseData?.data?.ranking || [];
+            const ranking = rankingData?.ranking || rankingResponseData?.data?.ranking || [];
+
+            logger.info('🔍 HOTSPOTS DEBUG - Ranking extraction:', {
+                rankingDataType: typeof rankingData,
+                rankingDataKeys: rankingData ? Object.keys(rankingData) : 'null/undefined',
+                rankingDataRanking: rankingData?.ranking,
+                rankingDataRankingLength: rankingData?.ranking?.length,
+                rankingResponseDataRanking: rankingResponseData?.data?.ranking,
+                rankingResponseDataRankingLength: rankingResponseData?.data?.ranking?.length,
+                finalRankingLength: ranking?.length
+            });
+
+            // Debug logging
+            logger.info('🔍 HOTSPOTS DEBUG - Processing response data:', {
+                clustersDataType: typeof clustersData,
+                clustersDataKeys: clustersData ? Object.keys(clustersData) : 'null/undefined',
+                clustersDataClusters: clustersData?.clusters,
+                clustersDataClustersLength: clustersData?.clusters?.length,
+                rankingDataType: typeof rankingData,
+                rankingDataKeys: rankingData ? Object.keys(rankingData) : 'null/undefined',
+                rankingLength: ranking?.length
+            });
+
+            // ✅ CORRECCIÓN: Ahora clustersData es resp.data, así que clustersData.clusters es correcto
+            const clustersArray = Array.isArray(clustersData?.clusters) ? clustersData.clusters : [];
+            const rankingArray = Array.isArray(ranking) ? ranking : [];
+
+            logger.info('🔍 HOTSPOTS DEBUG - Final data extraction:', {
+                clustersArrayLength: clustersArray.length,
+                rankingArrayLength: rankingArray.length,
+                statistics: clustersData?.statistics
+            });
 
             return {
-                clusters: Array.isArray(clustersData?.clusters) ? clustersData.clusters : [],
-                ranking: Array.isArray(ranking) ? ranking : [],
+                clusters: clustersArray,
+                ranking: rankingArray,
                 statistics: clustersData?.statistics || rankingData?.statistics || null,
                 apiTotals: clustersData?.statistics ? {
                     totalEvents: clustersData.statistics.totalEvents ?? 0,
@@ -198,7 +256,7 @@ export function useSpeedData(options?: {
     additionalParams?: Record<string, any>;
 }) {
     const { user } = useAuth();
-    const { getApiQuery } = useGlobalFilters();
+    const { getApiQuery, filterVersion, updateTrigger } = useGlobalFilters();
 
     const apiQuery = getApiQuery();
 
@@ -207,12 +265,12 @@ export function useSpeedData(options?: {
         organizationId: user?.organizationId,
         ...(apiQuery.startDate || apiQuery.from ? { startDate: apiQuery.startDate || apiQuery.from } : {}),
         ...(apiQuery.endDate || apiQuery.to ? { endDate: apiQuery.endDate || apiQuery.to } : {}),
-        ...(apiQuery['vehicleIds[]'] && apiQuery['vehicleIds[]'].length > 0
-            ? { vehicleIds: apiQuery['vehicleIds[]'].join(',') }
+        ...(apiQuery.vehicles
+            ? { vehicleIds: apiQuery.vehicles }
             : {})
     };
 
-    const queryKey = ['speed', 'unified', baseParams, options?.additionalParams];
+    const queryKey = ['speed', 'unified', baseParams, options?.additionalParams, filterVersion, updateTrigger];
 
     const query = useQuery({
         queryKey,
@@ -243,11 +301,36 @@ export function useSpeedData(options?: {
             // Construir parámetros para critical-zones (mismos que violations)
             const zonesParams = new URLSearchParams(violationsParams);
 
-            // Cargar ambos endpoints en paralelo
+            // ✅ DEBUG: Log de llamadas a speed
+            logger.info('🔍 Calling speed APIs:', {
+                violations: {
+                    url: `/api/speed/violations?${violationsParams.toString()}`,
+                    params: Object.fromEntries(violationsParams)
+                },
+                zones: {
+                    url: `/api/speed/critical-zones?${zonesParams.toString()}`,
+                    params: Object.fromEntries(zonesParams)
+                }
+            });
+
+            // Cargar ambos endpoints en paralelo (forceRefresh=true para debugging)
             const [violationsResponse, zonesResponse] = await Promise.all([
-                apiService.get(`/api/speed/violations?${violationsParams.toString()}`),
-                apiService.get(`/api/speed/critical-zones?${zonesParams.toString()}`)
+                apiService.get(`/api/speed/violations?${violationsParams.toString()}&forceRefresh=true`),
+                apiService.get(`/api/speed/critical-zones?${zonesParams.toString()}&forceRefresh=true`)
             ]);
+
+            logger.info('🔍 Speed API responses:', {
+                violations: {
+                    success: (violationsResponse as any).success,
+                    dataLength: (violationsResponse as any).data ? Array.isArray((violationsResponse as any).data) ? (violationsResponse as any).data.length : 'not array' : 'no data',
+                    error: (violationsResponse as any).error || (violationsResponse as any).message
+                },
+                zones: {
+                    success: (zonesResponse as any).success,
+                    dataLength: (zonesResponse as any).data ? Array.isArray((zonesResponse as any).data) ? (zonesResponse as any).data.length : 'not array' : 'no data',
+                    error: (zonesResponse as any).error || (zonesResponse as any).message
+                }
+            });
 
             // Extraer datos de violations
             let violationsData: any;
@@ -315,26 +398,29 @@ export function useSessionsData(options?: {
     additionalParams?: Record<string, any>;
 }) {
     const { user } = useAuth();
-    const { getApiQuery } = useGlobalFilters();
+    const { getApiQuery, filterVersion, updateTrigger } = useGlobalFilters();
 
     const page = options?.page ?? 1;
     const limit = options?.limit ?? 50;
     const apiQuery = getApiQuery();
+
 
     // Construir parámetros de query
     const queryParams: Record<string, any> = {
         page: String(page),
         limit: String(limit),
         organizationId: user?.organizationId,
-        ...(apiQuery.startDate || apiQuery.from ? { from: apiQuery.startDate || apiQuery.from } : {}),
-        ...(apiQuery.endDate || apiQuery.to ? { to: apiQuery.endDate || apiQuery.to } : {}),
+        // ✅ ESTANDARIZADO: Usar startDate/endDate para consistencia con otras APIs
+        ...(apiQuery.startDate ? { startDate: apiQuery.startDate } : {}),
+        ...(apiQuery.endDate ? { endDate: apiQuery.endDate } : {}),
         ...(apiQuery['vehicleIds[]'] && apiQuery['vehicleIds[]'].length > 0
             ? { vehicleId: apiQuery['vehicleIds[]'][0] } // Solo primer vehículo para compatibilidad
             : {}),
         ...(options?.additionalParams || {})
     };
 
-    const queryKey = ['sessions', 'unified', queryParams, page, limit];
+
+    const queryKey = ['sessions', 'unified', queryParams, page, limit, filterVersion, updateTrigger];
 
     const query = useQuery({
         queryKey,
@@ -394,7 +480,7 @@ export function useTimeDistribution(options?: {
     staleTime?: number;
 }) {
     const { user } = useAuth();
-    const { getApiQuery, filters, vehicles, selectedFireStation } = useGlobalFilters();
+    const { getApiQuery, filters, vehicles, selectedFireStation, filterVersion, updateTrigger } = useGlobalFilters();
 
     const apiQuery = getApiQuery();
 
@@ -417,7 +503,7 @@ export function useTimeDistribution(options?: {
         queryParams['vehicleIds[]'] = vehicleIdsToUse;
     }
 
-    const queryKey = ['timeDistribution', 'unified', queryParams];
+    const queryKey = ['timeDistribution', 'unified', queryParams, filterVersion, updateTrigger];
 
     const query = useQuery({
         queryKey,
@@ -479,7 +565,7 @@ export function useSessionsRanking(options?: {
     staleTime?: number;
 }) {
     const { user } = useAuth();
-    const { getApiQuery, filters } = useGlobalFilters();
+    const { getApiQuery, filters, filterVersion, updateTrigger } = useGlobalFilters();
 
     const apiQuery = getApiQuery();
     const metric = options?.metric || 'events';
@@ -501,7 +587,7 @@ export function useSessionsRanking(options?: {
         queryParams.vehicleIds = filters.vehicles.join(',');
     }
 
-    const queryKey = ['sessionsRanking', 'unified', queryParams, metric, limit];
+    const queryKey = ['sessionsRanking', 'unified', queryParams, metric, limit, filterVersion, updateTrigger];
 
     const query = useQuery({
         queryKey,
@@ -575,6 +661,7 @@ export function useSessionsTimeline(options?: {
     staleTime?: number;
 }) {
     const { user } = useAuth();
+    const { filterVersion, updateTrigger } = useGlobalFilters();
     const sessionIds = options?.sessionIds || [];
 
     // ✅ CORRECCIÓN: Calcular isEnabled basándose en sessionIds, ignorando options?.enabled si hay sessionIds
@@ -582,7 +669,7 @@ export function useSessionsTimeline(options?: {
     const hasSessionIds = sessionIds.length > 0;
     const isEnabled = (options?.enabled !== false) && !!user?.organizationId && hasSessionIds;
     // ✅ Incluir hasSessionIds en queryKey para que React Query detecte cambios cuando sessionIds pasa de vacío a tener valores
-    const queryKey = ['sessionsTimeline', 'unified', sessionIds.sort().join(','), isEnabled, hasSessionIds];
+    const queryKey = ['sessionsTimeline', 'unified', sessionIds.sort().join(','), isEnabled, hasSessionIds, filterVersion, updateTrigger];
 
     const query = useQuery({
         queryKey,
@@ -681,9 +768,10 @@ export function useSessionRoute(options?: {
     staleTime?: number;
 }) {
     const { user } = useAuth();
+    const { filterVersion, updateTrigger } = useGlobalFilters();
     const sessionId = options?.sessionId;
 
-    const queryKey = ['sessionRoute', 'unified', sessionId];
+    const queryKey = ['sessionRoute', 'unified', sessionId, filterVersion, updateTrigger];
 
     const query = useQuery({
         queryKey,
@@ -726,10 +814,11 @@ export function useDailyReport(options?: {
     staleTime?: number;
 }) {
     const { user } = useAuth();
+    const { filterVersion, updateTrigger } = useGlobalFilters();
     const vehicleId = options?.vehicleId;
     const date = options?.date;
 
-    const queryKey = ['dailyReport', 'unified', vehicleId, date];
+    const queryKey = ['dailyReport', 'unified', vehicleId, date, filterVersion, updateTrigger];
 
     const query = useQuery({
         queryKey,

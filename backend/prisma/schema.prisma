@@ -622,9 +622,16 @@ model OrganizationConfig {
   notificationSettings Json
   stabilityThresholds  Json
   telemetryThresholds  Json
-  createdAt            DateTime       @default(now())
-  updatedAt            DateTime       @updatedAt
-  Organization         Organization   @relation(fields: [organizationId], references: [id])
+
+  // Automated Reports Configuration
+  automatedReportsEnabled    Boolean   @default(false)
+  automatedReportsFrequency  String? // 'weekly' | 'monthly'
+  automatedReportsRecipients String[]  @default([])
+  automatedReportsLastSent   DateTime?
+
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  Organization Organization @relation(fields: [organizationId], references: [id])
 }
 
 model Park {

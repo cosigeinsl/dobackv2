@@ -542,18 +542,19 @@ export const useGlobalFilters = () => {
     const getApiQuery = useCallback(() => {
         const query: any = {};
 
+
         // Vehículos
         // ✅ NUEVO: Solo enviar filtro de vehículos si hay selección específica
         // Si todos los vehículos disponibles están seleccionados, no enviar filtro (equivalente a "todos")
         const currentVehicles = state.filters.vehicles || [];
-        const availableVehicleIds = vehicles.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean);
+        const availableVehicleIds = vehicles.map((v: any) => v.id || v.identifier).filter(Boolean);
         
         // Verificar si todos los vehículos disponibles están seleccionados
-        const allVehiclesSelected = currentVehicles.length > 0 && 
+        const allVehiclesSelected = currentVehicles.length > 0 &&
             availableVehicleIds.length > 0 &&
             currentVehicles.length === availableVehicleIds.length &&
             currentVehicles.every(id => availableVehicleIds.includes(id));
-        
+
         // Solo enviar filtro si hay selección específica (no todos)
         if (currentVehicles.length > 0 && !allVehiclesSelected) {
             // Compatibilidad hacia atrás para endpoints antiguos
@@ -571,10 +572,12 @@ export const useGlobalFilters = () => {
             }
 
             const start = dateRange.start || (dateRange as any).startDate || (dateRange as any).from;
-            const end = dateRange.end || (dateRange as any).endDate || (dateRange as any).to;
+            let end = dateRange.end || (dateRange as any).endDate || (dateRange as any).to;
+
 
             return { start, end };
         })();
+
 
         if (normalizedRange.start) {
             query.startDate = normalizedRange.start;
@@ -614,6 +617,7 @@ export const useGlobalFilters = () => {
         if (user?.organizationId) {
             query.organizationId = user.organizationId;
         }
+
 
         return query;
     }, [state.filters, user, vehicles]);

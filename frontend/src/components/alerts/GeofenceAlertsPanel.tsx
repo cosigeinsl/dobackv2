@@ -93,7 +93,8 @@ export const GeofenceAlertsPanel: React.FC = () => {
             setError(null);
         } catch (err) {
             logger.error('Error cargando alertas:', err);
-            setError(err instanceof Error ? err.message : 'Error desconocido');
+            const errorMsg = (err as Error).message || 'Error desconocido';
+            setError(errorMsg);
         } finally {
             setLoading(false);
         }

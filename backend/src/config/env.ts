@@ -55,6 +55,7 @@ const envSchema = z.object({
     SMTP_PORT: z.string().transform(Number).optional(),
     SMTP_USER: z.string().optional(),
     SMTP_PASS: z.string().optional(),
+    SMTP_FROM: z.string().optional(),
 
     // Storage
     STORAGE_TYPE: z.enum(['local', 's3']).default('local'),

@@ -193,7 +193,7 @@ router.get('/alerts', async (req: Request, res: Response) => {
                             select: {
                                 id: true,
                                 name: true,
-                                dobackId: true
+                                identifier: true
                             }
                         }
                     }

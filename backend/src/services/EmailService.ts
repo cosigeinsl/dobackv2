@@ -14,10 +14,15 @@ import { logger } from '../utils/logger';
 const TEST_EMAIL = process.env.INGESTION_TEST_EMAIL || 'ahermoso@rugexport.de';
 
 interface EmailOptions {
-    to: string;
+    to: string | string[];
     subject: string;
     html: string;
     text?: string;
+    attachments?: Array<{
+        filename: string;
+        content: Buffer;
+        contentType?: string;
+    }>;
 }
 
 interface IngestionSuccessData {
@@ -174,24 +179,35 @@ export class EmailService {
      */
     private async sendEmail(options: EmailOptions): Promise<void> {
         try {
-            const mailOptions = {
+            const mailOptions: any = {
                 from: this.fromEmail,
-                to: options.to,
+                to: Array.isArray(options.to) ? options.to.join(', ') : options.to,
                 subject: options.subject,
                 html: options.html,
                 text: options.text || this.htmlToText(options.html)
             };
 
+            // Agregar adjuntos si existen
+            if (options.attachments && options.attachments.length > 0) {
+                mailOptions.attachments = options.attachments.map(attachment => ({
+                    filename: attachment.filename,
+                    content: attachment.content,
+                    contentType: attachment.contentType || 'application/octet-stream'
+                }));
+            }
+
             const info = await this.transporter.sendMail(mailOptions);
             logger.debug('Email enviado', {
                 messageId: info.messageId,
-                to: options.to
+                to: options.to,
+                attachments: options.attachments?.length || 0
             });
         } catch (error) {
             logger.error('Error enviando email', {
                 error,
                 to: options.to,
-                subject: options.subject
+                subject: options.subject,
+                attachments: options.attachments?.length || 0
             });
             throw error;
         }

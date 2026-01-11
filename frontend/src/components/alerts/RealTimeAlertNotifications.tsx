@@ -121,8 +121,8 @@ export const RealTimeAlertNotifications: React.FC<RealTimeAlertNotificationsProp
                 }
             });
 
-            if (response.success && response.data && 'alerts' in response.data) {
-                const alerts = (response.data as any).alerts as any[];
+            if (response.success && response.data && 'alerts' in (response.data as Record<string, unknown>)) {
+                const alerts = ((response.data as Record<string, unknown>).alerts as unknown[]) as any[];
 
                 // Filtrar alertas nuevas (que no estén ya en las notificaciones)
                 const existingIds = notifications.map(n => n.id);
@@ -220,7 +220,7 @@ export const RealTimeAlertNotifications: React.FC<RealTimeAlertNotificationsProp
             onClose={handleClose}
             anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
             TransitionComponent={Slide}
-            TransitionProps={{ direction: 'left' }}
+            TransitionProps={{ direction: 'left' } as any}
             sx={{
                 mt: 8, // Espacio para el header
                 zIndex: 9999

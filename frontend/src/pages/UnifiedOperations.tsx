@@ -1,7 +1,8 @@
 import {
     Notifications as AlertsIcon,
     Event as EventsIcon,
-    Build as MaintenanceIcon
+    Build as MaintenanceIcon,
+    CloudUpload as UploadIcon
 } from '@mui/icons-material';
 import {
     Box,
@@ -12,15 +13,18 @@ import {
     useMediaQuery,
     useTheme
 } from '@mui/material';
-import React, { Suspense, lazy, useState } from 'react';
+import React, { Suspense, lazy, useState, useEffect } from 'react';
+import { useSearchParams, Navigate } from 'react-router-dom';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { OptimizedLoadingSpinner } from '../components/ui/OptimizedLoadingSpinner';
 import { logger } from '../utils/logger';
+import { useAuth } from '../hooks/useAuth';
 
 // Lazy loading de componentes
-const GestorEventos = lazy(() => import('../components/events/GestorEventos').then(module => ({ default: module.GestorEventos })));
+const GestorEventos = lazy(() => import('../components/events/GestorEventos'));
 const AlertsManager = lazy(() => import('./AlertsManager'));
 const MaintenanceManager = lazy(() => import('./MaintenanceManager'));
+const IngestionStatusDashboard = lazy(() => import('../components/operations/IngestionStatusDashboard'));
 
 interface TabPanelProps {
     children?: React.ReactNode;
@@ -52,10 +56,26 @@ TabPanel.displayName = 'TabPanel';
 const UnifiedOperations: React.FC = () => {
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+    const [searchParams, setSearchParams] = useSearchParams();
     const [currentTab, setCurrentTab] = useState(0);
+    const { user } = useAuth();
+
+    // Leer pestaña inicial desde parámetros de query
+    useEffect(() => {
+        const tabParam = searchParams.get('tab');
+        if (tabParam) {
+            const tabIndex = parseInt(tabParam, 10);
+            if (!isNaN(tabIndex) && tabIndex >= 0 && tabIndex <= 3) {
+                setCurrentTab(tabIndex);
+                logger.info(`[UnifiedOperations] Pestaña inicial desde query: ${tabIndex}`);
+            }
+        }
+    }, [searchParams]);
 
     const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
         setCurrentTab(newValue);
+        // Actualizar URL con la nueva pestaña
+        setSearchParams({ tab: newValue.toString() });
         logger.info(`[UnifiedOperations] Cambio a pestaña: ${newValue}`);
     };
 
@@ -67,20 +87,23 @@ const UnifiedOperations: React.FC = () => {
                 minHeight: 'calc(100vh - 80px)',
                 width: '100%',
                 backgroundColor: 'background.default',
-                p: { xs: 2, sm: 3 }
+                p: { xs: 2, sm: 3, md: 4 }
             }}>
                 {/* Header */}
-                <Box sx={{ mb: 3 }}>
-                    <Typography variant="h5" fontWeight="bold" gutterBottom>
-                        Operaciones
+                <Box sx={{ mb: 4, textAlign: 'center' }}>
+                    <Typography variant="h4" fontWeight="bold" gutterBottom sx={{ color: 'primary.main' }}>
+                        🛠️ Operaciones
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 600, mx: 'auto' }}>
                         Gestión de Eventos, Alertas y Mantenimiento
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+                        Estado de Ingesta disponible en el menú lateral
                     </Typography>
                 </Box>
 
                 {/* Tabs Navigation */}
-                <Card sx={{ mb: 2, borderRadius: 2 }}>
+                <Card sx={{ mb: 2, borderRadius: 2, boxShadow: 2 }}>
                     <Tabs
                         value={currentTab}
                         onChange={handleTabChange}
@@ -90,12 +113,17 @@ const UnifiedOperations: React.FC = () => {
                         sx={{
                             borderBottom: 1,
                             borderColor: 'divider',
+                            minHeight: 64,
                             '& .MuiTab-root': {
-                                minHeight: isMobile ? 48 : 64,
+                                minHeight: 64,
                                 textTransform: 'none',
                                 fontWeight: 500,
-                                fontSize: isMobile ? '0.8rem' : '0.95rem',
-                                padding: isMobile ? theme.spacing(1, 1.5) : theme.spacing(1.5, 2)
+                                fontSize: isMobile ? '0.85rem' : '1rem',
+                                padding: theme.spacing(1.5, 2.5),
+                                minWidth: isMobile ? 100 : 120
+                            },
+                            '& .MuiTabs-indicator': {
+                                height: 3
                             }
                         }}
                     >
@@ -120,13 +148,27 @@ const UnifiedOperations: React.FC = () => {
                             id="operations-tab-2"
                             aria-controls="operations-tabpanel-2"
                         />
+                        <Tab
+                            icon={<UploadIcon />}
+                            label="Estado Ingesta"
+                            iconPosition="start"
+                            id="operations-tab-3"
+                            aria-controls="operations-tabpanel-3"
+                        />
                     </Tabs>
                 </Card>
 
                 {/* Tab Content */}
-                <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
+                <Box sx={{
+                    flexGrow: 1,
+                    overflow: 'auto',
+                    backgroundColor: 'background.paper',
+                    borderRadius: 2,
+                    boxShadow: 1,
+                    minHeight: 'calc(100vh - 280px)'
+                }}>
                     <TabPanel value={currentTab} index={0}>
-                        <Box sx={{ p: 3 }}>
+                        <Box sx={{ p: { xs: 2, sm: 3, md: 4 } }}>
                             <Suspense fallback={<OptimizedLoadingSpinner />}>
                                 <GestorEventos />
                             </Suspense>
@@ -134,7 +176,7 @@ const UnifiedOperations: React.FC = () => {
                     </TabPanel>
 
                     <TabPanel value={currentTab} index={1}>
-                        <Box sx={{ p: 3 }}>
+                        <Box sx={{ p: { xs: 2, sm: 3, md: 4 } }}>
                             <Suspense fallback={<OptimizedLoadingSpinner />}>
                                 <AlertsManager />
                             </Suspense>
@@ -142,9 +184,19 @@ const UnifiedOperations: React.FC = () => {
                     </TabPanel>
 
                     <TabPanel value={currentTab} index={2}>
-                        <Box sx={{ p: 3 }}>
+                        <Box sx={{ p: { xs: 2, sm: 3, md: 4 } }}>
                             <Suspense fallback={<OptimizedLoadingSpinner />}>
                                 <MaintenanceManager />
+                            </Suspense>
+                        </Box>
+                    </TabPanel>
+
+                    <TabPanel value={currentTab} index={3}>
+                        <Box sx={{ p: { xs: 2, sm: 3, md: 4 } }}>
+                            <Suspense fallback={<OptimizedLoadingSpinner />}>
+                                <IngestionStatusDashboard
+                                    organizationId={user?.organizationId || ''}
+                                />
                             </Suspense>
                         </Box>
                     </TabPanel>

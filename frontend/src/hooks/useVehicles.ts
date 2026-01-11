@@ -17,15 +17,15 @@ export const useVehicles = () => {
         queryKey: ['vehicles'],
         queryFn: async (): Promise<Vehicle[]> => {
             try {
-                logger.info('Obteniendo lista de vehículos');
-                const response = await api.get('/api/vehicles');
+                logger.info('Obteniendo lista de vehículos desde /api/dashboard/vehicles');
+                const response = await api.get('/api/dashboard/vehicles');
 
-                if (response.data && Array.isArray(response.data)) {
-                    logger.info(`Vehículos obtenidos: ${response.data.length}`);
-                    return response.data;
+                if (response.data && response.data.success && Array.isArray(response.data.data)) {
+                    logger.info(`Vehículos obtenidos: ${response.data.data.length}`);
+                    return response.data.data;
                 }
 
-                logger.warn('Respuesta de vehículos vacía o inválida');
+                logger.warn('Respuesta de vehículos vacía o inválida:', response.data);
                 return [];
             } catch (error: any) {
                 logger.error('Error obteniendo vehículos:', error);

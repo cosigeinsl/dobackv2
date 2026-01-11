@@ -34,8 +34,13 @@ const AlertsPage = lazy(() => import('./pages/AlertsPage'));
 const ManagerAdministration = lazy(() => import('./pages/ManagerAdministration'));
 const SystemStatusPage = lazy(() => import('./pages/SystemStatusPage'));
 const IngestionDashboard = lazy(() => import('./pages/IngestionDashboard'));
+const DailyIngestionSummary = lazy(() => import('./pages/DailyIngestionSummary'));
+const UnifiedIngestionPage = lazy(() => import('./pages/UnifiedIngestionPage'));
 const DataConsistencyChecker = lazy(() => import('./pages/DataConsistencyChecker'));
 const DebugDailyAnalysis = lazy(() => import('./pages/DebugDailyAnalysis'));
+const ReportesUnificadosPage = lazy(() => import('./pages/ReportesUnificadosPage'));
+// const AutomatedReportsPage = lazy(() => import('./pages/AutomatedReportsPage'));
+import AutomatedReportsPage from './pages/AutomatedReportsPage';
 
 // Regular imports for frequently used pages
 import { ObservabilityPage } from './components/observability/ObservabilityPage';
@@ -256,7 +261,7 @@ export const AppRoutes: React.FC = () => {
                 <Route path="/reports" element={
                     <ProtectedRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedReports />
+                            <ReportesUnificadosPage />
                         </Suspense>
                     </ProtectedRoute>
                 } />
@@ -273,6 +278,11 @@ export const AppRoutes: React.FC = () => {
                 <Route path="/perfil" element={
                     <ProtectedRoute>
                         <Perfil />
+                    </ProtectedRoute>
+                } />
+                <Route path="/automated-reports" element={
+                    <ProtectedRoute>
+                        <Navigate to="/reports" replace />
                     </ProtectedRoute>
                 } />
                 <Route path="/upload-session" element={

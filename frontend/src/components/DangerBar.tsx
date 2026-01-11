@@ -13,18 +13,32 @@ import {
     YAxis
 } from 'recharts';
 import { t } from "../i18n";
-import {
-    DangerInfo,
-    ProcessedTelemetryPoint,
-    TelemetryData,
-    TrendInfo,
-    VehicleConfig
-} from '../types/stability';
 import { logger } from '../utils/logger';
 import {
     calculateDangerInfo,
     calculateDangerTrend
 } from '../utils/stabilityCalculations';
+
+// ✅ Definir tipos localmente si no existen
+type ProcessedTelemetryPoint = any;
+type TelemetryData = any;
+type VehicleConfig = any;
+
+interface DangerInfo {
+    dangerLevel: number;
+    level: string;
+    color: string;
+    description: string;
+    ltrValue?: number;
+    ssfValue?: number;
+    drsValue?: number;
+}
+
+interface TrendInfo {
+    trend: string;
+    changeRate: number;
+    direction: string;
+}
 
 interface DangerBarProps {
     telemetryData: TelemetryData[];
@@ -90,7 +104,7 @@ const DangerBar: React.FC<DangerBarProps> = ({
         logger.info('DangerBar: Último dato de telemetría:', latestData);
 
         try {
-            const info = calculateDangerInfo(latestData, vehicleConfig);
+            const info = calculateDangerInfo(latestData, vehicleConfig) as DangerInfo;
             logger.info('DangerBar: Info de peligrosidad calculada:', info);
             return info;
         } catch (error) {
@@ -117,7 +131,7 @@ const DangerBar: React.FC<DangerBarProps> = ({
             };
         }
 
-        return calculateDangerTrend(telemetryData, vehicleConfig);
+        return calculateDangerTrend(telemetryData, vehicleConfig) as TrendInfo;
     }, [telemetryData, vehicleConfig]);
 
     // Procesar datos para gráficas
@@ -132,7 +146,7 @@ const DangerBar: React.FC<DangerBarProps> = ({
             .filter(data => data.timestamp > cutoffTime)
             .map(data => {
                 // Calcular información de peligrosidad para este punto
-                const info = calculateDangerInfo(data, vehicleConfig);
+                const info = calculateDangerInfo(data, vehicleConfig) as DangerInfo;
 
                 return {
                     timestamp: data.timestamp,

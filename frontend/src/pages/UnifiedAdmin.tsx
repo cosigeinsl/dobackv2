@@ -13,7 +13,8 @@ import {
     Search as SearchIcon,
     Settings as SettingsIcon,
     CloudUpload as UploadIcon,
-    DirectionsCar as VehicleIcon
+    DirectionsCar as VehicleIcon,
+    Email as EmailIcon
 } from '@mui/icons-material';
 import {
     Alert,
@@ -51,6 +52,7 @@ import {
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { logger } from '../utils/logger';
+import AutomatedReportsManagement from '../components/admin/AutomatedReportsManagement';
 
 // Interfaces
 interface TabPanelProps {
@@ -543,6 +545,11 @@ const UnifiedAdmin: React.FC = () => {
                             label="Sistema"
                             iconPosition="start"
                         />
+                        <Tab
+                            icon={<EmailIcon />}
+                            label="Reportes Automatizados"
+                            iconPosition="start"
+                        />
                     </Tabs>
                 </Box>
 
@@ -904,6 +911,11 @@ const UnifiedAdmin: React.FC = () => {
                             </Card>
                         </Grid>
                     </Grid>
+                </TabPanel>
+
+                {/* Pestaña: Reportes Automatizados */}
+                <TabPanel value={activeTab} index={4}>
+                    <AutomatedReportsManagement />
                 </TabPanel>
             </Paper>
 

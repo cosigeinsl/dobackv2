@@ -223,7 +223,6 @@ const UnifiedReports: React.FC = () => {
                 { name: 'startDate', type: 'date', label: 'Fecha Inicio', required: true },
                 { name: 'endDate', type: 'date', label: 'Fecha Fin', required: true },
                 { name: 'vehicleId', type: 'select', label: 'Vehículo', required: false, options: ['Todos', 'DOBACK027', 'DOBACK015', 'DOBACK042'] },
-                { name: 'includeCAN', type: 'boolean', label: 'Incluir Datos CAN Detallados', required: false, defaultValue: true },
                 { name: 'includeViolations', type: 'boolean', label: 'Incluir Análisis de Violaciones', required: false, defaultValue: true }
             ]
         },
@@ -334,7 +333,7 @@ const UnifiedReports: React.FC = () => {
             createdAt: '2024-12-20T09:15:00Z',
             expiresAt: '2025-06-20T09:15:00Z',
             sizeBytes: 0,
-            parameters: { startDate: '2024-10-01', endDate: '2024-12-31', vehicleId: 'Todos', includeCAN: true }
+            parameters: { startDate: '2024-10-01', endDate: '2024-12-31', vehicleId: 'Todos' }
         },
         {
             id: '4',

@@ -74,8 +74,6 @@ const getTypeColor = (type: EventType) => {
             return 'primary';
         case EventType.STABILITY:
             return 'warning';
-        case EventType.CAN:
-            return 'secondary';
         default:
             return 'default';
     }
@@ -478,7 +476,6 @@ export const GestorEventos = () => {
                                 onChange={(e: SelectChangeEvent) => setFormData({ ...formData, tipo: e.target.value as EventType })}
                             >
                                 <MenuItem value={EventType.STABILITY}>{t('estabilidad_5')}</MenuItem>
-                                <MenuItem value={EventType.CAN}>{t('can_1')}</MenuItem>
                                 <MenuItem value={EventType.COMBINED}>{t('combinado_1')}</MenuItem>
                             </Select>
                         </FormControl>
@@ -547,4 +544,6 @@ export const GestorEventos = () => {
             </Dialog>
         </Box>
     );
-}; 
+};
+
+export default GestorEventos; 

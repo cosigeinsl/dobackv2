@@ -89,7 +89,7 @@ router.post('/register', async (req, res) => {
                 name,
                 email,
                 password: hashedPassword,
-                role: role || 'USER',
+                role: role || 'VIEWER', // Rol por defecto válido
                 status: 'ACTIVE',
                 organizationId: organization.id
             },
@@ -204,6 +204,152 @@ router.get(
 router.get('/verify', authenticate, authController.verifyToken);
 
 router.post('/refresh-token', authController.refreshToken);
+
+// Endpoint para obtener perfil actualizado del usuario (fuerza refresh desde BD)
+router.get('/profile', authenticate, async (req: Request, res: Response) => {
+    try {
+        const userId = req.user?.id;
+        if (!userId) {
+            return res.status(401).json({
+                success: false,
+                error: 'Usuario no autenticado'
+            });
+        }
+
+        // Consulta simple usando Prisma directamente
+        const user = await prisma.user.findUnique({
+            where: { id: userId },
+            select: {
+                id: true,
+                email: true,
+                name: true,
+                role: true,
+                organizationId: true,
+                status: true,
+                createdAt: true,
+                updatedAt: true
+            }
+        });
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                error: 'Usuario no encontrado'
+            });
+        }
+
+        res.json({
+            success: true,
+            data: {
+                id: user.id,
+                email: user.email,
+                name: user.name,
+                role: user.role,
+                organizationId: user.organizationId,
+                status: user.status,
+                settings: {
+                    language: 'es',
+                    theme: 'light',
+                    timezone: 'Europe/Madrid'
+                }
+            }
+        });
+    } catch (error) {
+        logger.error('Error en endpoint /profile', { error });
+        res.status(500).json({
+            success: false,
+            error: 'Error interno del servidor'
+        });
+    }
+});
+
+// Endpoint de diagnóstico para debugging
+router.get('/diagnose', authenticate, async (req: Request, res: Response) => {
+    try {
+        const user = req.user;
+        const userFromDB = await prisma.user.findUnique({
+            where: { id: user?.id },
+            select: {
+                id: true,
+                email: true,
+                name: true,
+                role: true,
+                organizationId: true,
+                status: true
+            }
+        });
+
+        res.json({
+            success: true,
+            diagnosis: {
+                userFromToken: user,
+                userFromDB: userFromDB,
+                tokenValid: !!user,
+                roleMatch: user?.role === userFromDB?.role,
+                timestamp: new Date().toISOString()
+            }
+        });
+
+    } catch (error) {
+        logger.error('Error en diagnóstico', error);
+        res.status(500).json({
+            success: false,
+            error: 'Error en diagnóstico'
+        });
+    }
+});
+
+// Endpoint para forzar actualización de perfil (limpia caché del frontend)
+router.post('/refresh-profile', authenticate, async (req: Request, res: Response) => {
+    try {
+        const userId = req.user?.id;
+        if (!userId) {
+            return res.status(401).json({
+                success: false,
+                error: 'Usuario no autenticado'
+            });
+        }
+
+        logger.info('🔄 Forzando actualización de perfil para usuario:', userId);
+
+        // Forzar recarga desde base de datos
+        const user = await prisma.user.findUnique({
+            where: { id: userId },
+            select: {
+                id: true,
+                email: true,
+                name: true,
+                role: true,
+                organizationId: true,
+                status: true,
+                createdAt: true,
+                updatedAt: true
+            }
+        });
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                error: 'Usuario no encontrado'
+            });
+        }
+
+        logger.info('✅ Perfil actualizado forzosamente:', { email: user.email, role: user.role });
+
+        res.json({
+            success: true,
+            message: 'Perfil actualizado exitosamente',
+            data: user
+        });
+
+    } catch (error) {
+        logger.error('Error forzando actualización de perfil', error);
+        res.status(500).json({
+            success: false,
+            error: 'Error interno del servidor'
+        });
+    }
+});
 
 router.get('/me', authenticate, authController.getCurrentUser);
 

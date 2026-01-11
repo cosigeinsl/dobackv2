@@ -10,6 +10,7 @@ import * as cron from 'node-cron';
 import { AlertService } from '../services/AlertService';
 import { ScheduledReportService } from '../services/ScheduledReportService';
 import { ingestionService } from '../services/IngestionService';
+import { initializeReportScheduler } from '../services/ReportScheduler';
 import { logger } from '../utils/logger';
 
 /**
@@ -18,36 +19,57 @@ import { logger } from '../utils/logger';
 export function initializeCronJobs(): void {
     logger.info('🕐 Inicializando cron jobs del sistema');
 
-    // ==================== VERIFICACIÓN DIARIA DE ARCHIVOS FALTANTES ====================
-    // Ejecutar todos los días a las 08:00 AM (Europe/Madrid)
-    cron.schedule(
-        '0 8 * * *',  // Minuto 0, Hora 8, Todos los días
-        async () => {
-            logger.info('⏰ Ejecutando verificación diaria de archivos faltantes');
-            try {
-                const alerts = await AlertService.checkMissingFiles();
-                logger.info('✅ Verificación completada', {
-                    alertsCreated: alerts.length
-                });
-            } catch (error) {
-                logger.error('❌ Error en verificación diaria de archivos', error);
-            }
-        },
-        {
-            timezone: 'Europe/Madrid'
-        }
-    );
+    // ==================== VERIFICACIÓN FRECUENTE DE ARCHIVOS FALTANTES ====================
+    // Ejecutar cada 2 horas durante horario laboral (07:00, 09:00, 11:00, 13:00, 15:00, 17:00)
+    const alertHours = [7, 9, 11, 13, 15, 17];
 
-    logger.info('✅ Cron job de verificación de archivos configurado (08:00 AM diario)');
+    for (const hour of alertHours) {
+        cron.schedule(
+            `0 ${hour} * * *`,  // Minuto 0, Hora específica, Todos los días
+            async () => {
+                logger.info(`⏰ Ejecutando verificación frecuente de archivos faltantes (${hour.toString().padStart(2, '0')}:00)`);
+                try {
+                    // Verificar archivos faltantes del día actual y del día anterior
+                    const [currentDayAlerts, previousDayAlerts] = await Promise.all([
+                        AlertService.checkMissingFilesForDate(new Date()), // Día actual
+                        AlertService.checkMissingFilesForDate(new Date(Date.now() - 24 * 60 * 60 * 1000)) // Día anterior
+                    ]);
+
+                    logger.info('✅ Verificación completada', {
+                        currentDayAlerts: currentDayAlerts.length,
+                        previousDayAlerts: previousDayAlerts.length,
+                        totalAlerts: currentDayAlerts.length + previousDayAlerts.length
+                    });
+                } catch (error) {
+                    logger.error('❌ Error en verificación frecuente de archivos', error);
+                }
+            },
+            {
+                timezone: 'Europe/Madrid'
+            }
+        );
+    }
+
+    logger.info('✅ Cron jobs de verificación de archivos configurados (cada 2 horas: 07:00, 09:00, 11:00, 13:00, 15:00, 17:00)');
 
     // ==================== INICIALIZACIÓN DE REPORTES PROGRAMADOS ====================
     // Inicializar reportes programados al arrancar el servidor
     ScheduledReportService.initializeScheduledReports()
         .then(() => {
-            logger.info('✅ Reportes programados inicializados');
+            logger.info('✅ Reportes programados antiguos inicializados');
         })
         .catch(error => {
-            logger.error('❌ Error inicializando reportes programados', error);
+            logger.error('❌ Error inicializando reportes programados antiguos', error);
+        });
+
+    // ==================== INICIALIZACIÓN DE REPORTES EJECUTIVOS AUTOMATIZADOS ====================
+    // Inicializar sistema de reportes ejecutivos automatizados
+    initializeReportScheduler()
+        .then(() => {
+            logger.info('✅ Sistema de reportes ejecutivos automatizados inicializado');
+        })
+        .catch(error => {
+            logger.error('❌ Error inicializando reportes ejecutivos automatizados', error);
         });
 
     // ==================== LIMPIEZA DE DATOS ANTIGUOS ====================
