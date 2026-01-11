@@ -1,4 +1,13 @@
-import { prisma } from '../../config/prisma';
+/**
+ * ⚠️ DEPRECATED - Usar UnifiedAlertsService
+ *
+ * Este servicio se mantiene solo por retrocompatibilidad
+ * Todas las nuevas implementaciones deben usar UnifiedAlertsService
+ *
+ * @deprecated Usar unifiedAlertsService desde v2.0.0 (2026-01-11)
+ */
+
+import { prisma } from '../../lib/prisma';
 import { createLogger } from '../../utils/logger';
 
 const logger = createLogger('OperationalAlertEngine');
@@ -25,33 +34,57 @@ interface AvailabilityTrend {
   change: number;
 }
 
+/**
+ * @deprecated Usar unifiedAlertsService directamente
+ */
 export class OperationalAlertEngine {
+  /**
+   * Verifica que prisma esté disponible
+   */
+  private isPrismaAvailable(): boolean {
+    return !!(prisma && prisma.vehicle && prisma.session && prisma.SpeedViolation);
+  }
+
   /**
    * Monitorea la salud de la flota y genera alertas operacionales
    */
   async monitorFleetHealth(organizationId: string): Promise<OperationalAlert[]> {
+    const startTime = Date.now();
     logger.info(`Monitoreando salud de flota para organización ${organizationId}`);
 
     const alerts: OperationalAlert[] = [];
 
     try {
       // 1. Verificar disponibilidad cayendo
+      logger.debug('Verificando tendencias de disponibilidad...');
+      const availabilityStart = Date.now();
       const availabilityAlerts = await this.checkAvailabilityTrends(organizationId);
+      logger.debug(`Disponibilidad verificada en ${Date.now() - availabilityStart}ms`);
       alerts.push(...availabilityAlerts);
 
       // 2. Verificar excesos de velocidad recurrentes
+      logger.debug('Verificando violaciones recurrentes...');
+      const violationsStart = Date.now();
       const violationAlerts = await this.checkRecurringViolations(organizationId);
+      logger.debug(`Violaciones verificadas en ${Date.now() - violationsStart}ms`);
       alerts.push(...violationAlerts);
 
       // 3. Verificar tiempo de respuesta aumentando
+      logger.debug('Verificando tiempo de respuesta...');
+      const responseStart = Date.now();
       const responseTimeAlerts = await this.checkResponseTimeTrends(organizationId);
+      logger.debug(`Tiempo de respuesta verificado en ${Date.now() - responseStart}ms`);
       alerts.push(...responseTimeAlerts);
 
       // 4. Verificar vehículos offline
+      logger.debug('Verificando vehículos offline...');
+      const offlineStart = Date.now();
       const offlineAlerts = await this.checkOfflineVehicles(organizationId);
+      logger.debug(`Vehículos offline verificados en ${Date.now() - offlineStart}ms`);
       alerts.push(...offlineAlerts);
 
-      logger.info(`Generadas ${alerts.length} alertas operacionales para ${organizationId}`);
+      const totalTime = Date.now() - startTime;
+      logger.info(`Generadas ${alerts.length} alertas operacionales para ${organizationId} en ${totalTime}ms`);
       return alerts;
 
     } catch (error) {
@@ -156,17 +189,22 @@ export class OperationalAlertEngine {
     const alerts: OperationalAlert[] = [];
 
     try {
+      // Verificar que prisma esté disponible
+      if (!this.isPrismaAvailable()) {
+        logger.warn('Prisma no disponible, saltando verificación de violaciones');
+        return alerts;
+      }
       // Obtener violaciones de los últimos 7 días
       const sevenDaysAgo = new Date();
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
-      const violations = await prisma.speedViolation.findMany({
+      const violations = await prisma.SpeedViolation.findMany({
         where: {
           organizationId,
           timestamp: { gte: sevenDaysAgo }
         },
         include: {
-          vehicle: {
+          Vehicle: {
             select: { id: true, name: true }
           }
         }
@@ -176,10 +214,10 @@ export class OperationalAlertEngine {
       const violationsByVehicle = new Map<string, { vehicle: any; count: number; locations: string[] }>();
 
       for (const violation of violations) {
-        const key = violation.vehicleId;
+        const key = violation.Vehicle?.id || 'unknown';
         if (!violationsByVehicle.has(key)) {
           violationsByVehicle.set(key, {
-            vehicle: violation.vehicle,
+            vehicle: violation.Vehicle,
             count: 0,
             locations: []
           });
@@ -187,9 +225,11 @@ export class OperationalAlertEngine {
         const data = violationsByVehicle.get(key)!;
         data.count++;
         // Simplificación: agrupar por coordenadas redondeadas
-        const location = `${violation.lat.toFixed(2)},${violation.lng.toFixed(2)}`;
-        if (!data.locations.includes(location)) {
-          data.locations.push(location);
+        if (violation.lat && violation.lng) {
+          const location = `${violation.lat.toFixed(2)},${violation.lng.toFixed(2)}`;
+          if (!data.locations.includes(location)) {
+            data.locations.push(location);
+          }
         }
       }
 
@@ -232,6 +272,11 @@ export class OperationalAlertEngine {
     const alerts: OperationalAlert[] = [];
 
     try {
+      // Verificar que prisma esté disponible
+      if (!this.isPrismaAvailable()) {
+        logger.warn('Prisma no disponible, saltando verificación de tiempo de respuesta');
+        return alerts;
+      }
       // Obtener sesiones del último mes
       const lastMonth = new Date();
       lastMonth.setDate(lastMonth.getDate() - 30);
@@ -246,7 +291,7 @@ export class OperationalAlertEngine {
           RotativoMeasurement: {
             select: {
               timestamp: true,
-              valueKey2: true
+              state: true
             },
             orderBy: { timestamp: 'asc' }
           }
@@ -303,8 +348,8 @@ export class OperationalAlertEngine {
     let count = 0;
 
     for (const session of sessions) {
-      // Encontrar primer momento con rotativo encendido
-      const firstRotativo = session.RotativoMeasurement.find((m: any) => m.valueKey2 > 0);
+      // Encontrar primer momento con rotativo encendido (simplificación: cualquier estado)
+      const firstRotativo = session.RotativoMeasurement?.find((m: any) => m.state);
       if (firstRotativo && session.startTime) {
         const responseTime = (firstRotativo.timestamp.getTime() - session.startTime.getTime()) / (1000 * 60); // minutos
         if (responseTime > 0 && responseTime < 120) { // Filtrar outliers
@@ -324,6 +369,11 @@ export class OperationalAlertEngine {
     const alerts: OperationalAlert[] = [];
 
     try {
+      // Verificar que prisma esté disponible
+      if (!this.isPrismaAvailable()) {
+        logger.warn('Prisma no disponible, saltando verificación de vehículos offline');
+        return alerts;
+      }
       const vehicles = await prisma.vehicle.findMany({
         where: {
           organizationId,
@@ -336,7 +386,8 @@ export class OperationalAlertEngine {
             take: 1,
             select: { startTime: true }
           }
-        }
+        },
+        take: 100 // Limitar a 100 vehículos para evitar timeouts
       });
 
       const now = new Date();
