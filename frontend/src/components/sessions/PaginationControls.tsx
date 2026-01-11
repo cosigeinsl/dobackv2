@@ -1,56 +1,64 @@
-/**
- * Controles de Paginación
- * Componente modularizado para paginación de sesiones
- */
-
-import { Pagination, Typography, Box } from '@mui/material';
+import { Box, Pagination, Typography } from '@mui/material';
 import React from 'react';
 
 interface PaginationControlsProps {
     page: number;
+    totalPages: number;
     totalItems: number;
     itemsPerPage: number;
-    hasMore?: boolean;
-    onPageChange: (page: number) => void;
+    onPageChange: (newPage: number) => void;
+    disabled?: boolean;
 }
 
+/**
+ * Componente de controles de paginación reutilizable
+ */
 export const PaginationControls: React.FC<PaginationControlsProps> = ({
     page,
+    totalPages,
     totalItems,
     itemsPerPage,
-    hasMore = false,
-    onPageChange
+    onPageChange,
+    disabled = false
 }) => {
-    const totalPages = Math.ceil(totalItems / itemsPerPage);
+    const startItem = (page - 1) * itemsPerPage + 1;
+    const endItem = Math.min(page * itemsPerPage, totalItems);
 
-    if (totalItems === 0) {
+    const handleChange = (_event: React.ChangeEvent<unknown>, value: number) => {
+        onPageChange(value);
+    };
+
+    if (totalPages <= 1) {
         return null;
     }
 
     return (
-        <Box sx={{ 
-            display: 'flex', 
-            justifyContent: 'space-between', 
-            alignItems: 'center',
-            p: 2,
-            borderTop: '1px solid #e2e8f0'
-        }}>
+        <Box 
+            sx={{ 
+                display: 'flex', 
+                justifyContent: 'space-between', 
+                alignItems: 'center',
+                mt: 3,
+                mb: 2,
+                flexWrap: 'wrap',
+                gap: 2
+            }}
+        >
             <Typography variant="body2" color="text.secondary">
-                Mostrando {Math.min((page - 1) * itemsPerPage + 1, totalItems)} - {Math.min(page * itemsPerPage, totalItems)} de {totalItems}
-                {hasMore && ' (puede haber más)'}
+                Mostrando {startItem}-{endItem} de {totalItems} sesiones
             </Typography>
             
-            {totalPages > 1 && (
-                <Pagination
-                    count={totalPages}
-                    page={page}
-                    onChange={(_, newPage) => onPageChange(newPage)}
-                    color="primary"
-                    size="small"
-                    showFirstButton
-                    showLastButton
-                />
-            )}
+            <Pagination
+                count={totalPages}
+                page={page}
+                onChange={handleChange}
+                color="primary"
+                showFirstButton
+                showLastButton
+                disabled={disabled}
+                siblingCount={1}
+                boundaryCount={1}
+            />
         </Box>
     );
 };
