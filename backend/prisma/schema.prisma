@@ -78,6 +78,7 @@ model AdvancedVehicleKPI {
   @@index([date])
   @@index([organizationId, date])
   @@index([vehicleId, date])
+  @@index([organizationId, vehicleId, date(sort: Desc)], map: "idx_adv_kpi_org_vehicle_date")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -1277,6 +1278,7 @@ model speed_violations {
   @@index([organizationId])
   @@index([vehicleId])
   @@index([sessionId, timestamp], map: "idx_speed_violations_session_timestamp")
+  @@index([organizationId, violationType, timestamp(sort: Desc)], map: "idx_speed_org_type_time")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -1307,6 +1309,7 @@ model stability_events {
   @@index([session_id], map: "stability_events_session_idx")
   @@index([timestamp], map: "stability_events_time_idx")
   @@index([session_id, timestamp], map: "idx_stability_events_session_timestamp")
+  @@index([session_id, severity, timestamp(sort: Desc)], map: "idx_stability_session_sev_time")
 }
 
 enum AlertSeverity {

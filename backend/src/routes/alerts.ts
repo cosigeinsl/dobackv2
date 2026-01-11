@@ -1,67 +1,114 @@
-/**
- * Rutas de Alertas
- */
+import { Router, Request, Response } from 'express';
+import { AlertsService } from '../services/alerts/AlertsService';
+import { requireAuth } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
+import { createLogger } from '../utils/logger';
 
-import { Router } from 'express';
-import { AlertController } from '../controllers/AlertController';
-import { authenticate } from '../middleware/auth';
-import { requirePermission, requireRole } from '../middleware/authorization';
-import { UserRole } from '../types/domain';
-import { Permission } from '../types/permissions';
-
+const logger = createLogger('AlertsController');
 const router = Router();
-
-// Todas las rutas requieren autenticación
-router.use(authenticate);
+const alertsService = new AlertsService();
 
 /**
  * GET /api/alerts
- * Obtener alertas de la organización del usuario
- * ADMIN y MANAGER
+ * Obtiene todas las alertas para la organización del usuario
  */
-router.get('/',
-    requirePermission(Permission.ALERTS_VIEW),
-    AlertController.getAlerts
+router.get(
+  '/',
+  requireAuth,
+  requireOrg,
+  async (req: Request, res: Response) => {
+    try {
+      const organizationId = req.organizationId!;
+      const { severity, types, vehicleId } = req.query;
+
+      const filters: any = {};
+      
+      if (severity) {
+        filters.severity = typeof severity === 'string' ? [severity] : severity;
+      }
+      
+      if (types) {
+        filters.types = typeof types === 'string' ? [types] : types;
+      }
+      
+      if (vehicleId) {
+        filters.vehicleId = vehicleId as string;
+      }
+
+      const response = await alertsService.getAlertsForOrganization(
+        organizationId,
+        filters
+      );
+
+      res.json(response);
+
+    } catch (error: any) {
+      logger.error('Error obteniendo alertas', { error: error.message });
+      res.status(500).json({
+        error: 'Error al obtener alertas',
+        details: error.message
+      });
+    }
+  }
 );
 
 /**
- * GET /api/alerts/stats
- * Obtener estadísticas de alertas
- * ADMIN y MANAGER
+ * GET /api/alerts/critical
+ * Obtiene solo alertas críticas y de alta prioridad
  */
-router.get('/stats',
-    requirePermission(Permission.ALERTS_VIEW),
-    AlertController.getStats
+router.get(
+  '/critical',
+  requireAuth,
+  requireOrg,
+  async (req: Request, res: Response) => {
+    try {
+      const organizationId = req.organizationId!;
+
+      const alerts = await alertsService.getCriticalAlerts(organizationId);
+
+      res.json({
+        alerts,
+        count: alerts.length
+      });
+
+    } catch (error: any) {
+      logger.error('Error obteniendo alertas críticas', { error: error.message });
+      res.status(500).json({
+        error: 'Error al obtener alertas críticas',
+        details: error.message
+      });
+    }
+  }
 );
 
 /**
- * POST /api/alerts/:id/resolve
- * Resolver una alerta
- * ADMIN y MANAGER
+ * GET /api/alerts/vehicle/:vehicleId
+ * Obtiene alertas para un vehículo específico
  */
-router.post('/:id/resolve',
-    requirePermission(Permission.ALERTS_RESOLVE),
-    AlertController.resolveAlert
-);
+router.get(
+  '/vehicle/:vehicleId',
+  requireAuth,
+  requireOrg,
+  async (req: Request, res: Response) => {
+    try {
+      const { vehicleId } = req.params;
 
-/**
- * POST /api/alerts/:id/ignore
- * Ignorar una alerta
- * ADMIN y MANAGER
- */
-router.post('/:id/ignore',
-    requirePermission(Permission.ALERTS_RESOLVE),
-    AlertController.ignoreAlert
-);
+      const alerts = await alertsService.getAlertsForVehicle(vehicleId);
 
-/**
- * POST /api/alerts/check
- * Ejecutar verificación manual de archivos faltantes
- * Solo ADMIN
- */
-router.post('/check',
-    requireRole([UserRole.ADMIN]),
-    AlertController.checkMissingFiles
+      res.json({
+        vehicleId,
+        alerts,
+        count: alerts.length
+      });
+
+    } catch (error: any) {
+      logger.error('Error obteniendo alertas de vehículo', { error: error.message });
+      res.status(500).json({
+        error: 'Error al obtener alertas de vehículo',
+        details: error.message
+      });
+    }
+  }
 );
 
 export default router;
