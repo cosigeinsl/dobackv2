@@ -60,7 +60,9 @@ export function useNarratives(options?: {
             }
 
             const sessionIdsParam = sessionIds.join(',');
-            const response = await apiService.get<any>(`/api/sessions/timeline/narratives?sessionIds=${sessionIdsParam}`);
+            const response = await apiService.get<any>(`/api/sessions/timeline/narratives?sessionIds=${sessionIdsParam}`, {
+                timeout: 120000 // 2 minutos para narrativas (proceso puede ser lento)
+            });
 
             if (response.success && response.narrativas) {
                 if (process.env.NODE_ENV === 'development') {

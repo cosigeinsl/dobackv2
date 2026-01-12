@@ -41,10 +41,6 @@ const DASHBOARD_ROUTES = {
     '/dashboard/velocidad': { tabIndex: 3, permission: Permission.STABILITY_VIEW_BLACK_SPOTS },
     '/dashboard/sesiones': { tabIndex: 4, permission: Permission.SESSIONS_VIEW },
     '/dashboard/visor-operativo': { tabIndex: 5, permission: Permission.SESSIONS_VIEW },
-    '/dashboard/documentacion-kpis': { tabIndex: 6, permission: Permission.DASHBOARD_VIEW_MANAGER },
-    '/dashboard/geocercas': { tabIndex: 7, permission: Permission.GEOFENCES_VIEW },
-    // ✅ OCULTADO TEMPORALMENTE: Informe Diario Operativo
-    // '/dashboard/informe-diario': { tabIndex: 8, permission: Permission.SESSIONS_VIEW, fallbackPermission: Permission.DASHBOARD_VIEW_MANAGER },
 } as const;
 
 interface TabPanelProps {
@@ -324,10 +320,6 @@ const UnifiedDashboard: React.FC = () => {
                             <Tab label="Velocidad" />
                             <Tab label={isMobile ? "Sesiones" : "Sesiones y Recorridos"} />
                             {user?.email === 'ahermoso@rugexport.de' && <Tab label={isMobile ? "Visor" : "Visor Operativo"} />}
-                            <Tab label={isMobile ? "Docs" : "Documentación KPIs"} />
-                            <Tab label={isMobile ? "Geocercas" : "Geocercas + Rotativo + GPS"} />
-                            {/* ✅ OCULTADO TEMPORALMENTE: Informe Diario Operativo */}
-                            {/* <Tab label={isMobile ? "Informe" : "Informe Diario Operativo"} /> */}
                         </Tabs>
                     )}
 
@@ -372,27 +364,6 @@ const UnifiedDashboard: React.FC = () => {
                             <SessionsAndRoutesView onSessionDataChange={() => { }} />
                         </TabPanel>
                     )}
-
-                    {/* Panel 6/7: Documentación KPIs */}
-                    <TabPanel value={activeTab} index={user?.email === 'ahermoso@rugexport.de' ? (isManager ? 5 : 6) : (isManager ? 4 : 5)}>
-                        <Suspense fallback={<OptimizedLoadingSpinner message="Cargando documentación de KPIs..." variant="skeleton" />}>
-                            <KPIDocumentationTab />
-                        </Suspense>
-                    </TabPanel>
-
-                    {/* Panel 7/8: Geocercas + Rotativo + GPS */}
-                    <TabPanel value={activeTab} index={user?.email === 'ahermoso@rugexport.de' ? (isManager ? 6 : 7) : (isManager ? 5 : 6)}>
-                        <Suspense fallback={<OptimizedLoadingSpinner message="Cargando reporte de geocercas..." variant="skeleton" />}>
-                            <GeofencesReportTab />
-                        </Suspense>
-                    </TabPanel>
-
-                    {/* ✅ OCULTADO TEMPORALMENTE: Panel 9: Informe Diario Operativo */}
-                    {/* <TabPanel value={activeTab} index={8}>
-                        <Suspense fallback={<OptimizedLoadingSpinner message="Cargando informe diario..." variant="skeleton" />}>
-                            <DailyOperativeReportTab />
-                        </Suspense>
-                    </TabPanel> */}
                 </Box>
             </DashboardErrorBoundary>
         </FilteredPageWrapper>

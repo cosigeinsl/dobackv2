@@ -70,10 +70,11 @@ export class AutoSessionProcessor extends EventEmitter {
         // Iniciar monitoreo de archivos
         this.fileWatcher.startWatching(basePath);
 
-        // Procesar cola de archivos pendientes
-        await this.processPendingFiles();
+        // ❌ DESACTIVADO: No procesar archivos históricos al inicio
+        // Solo monitorear nuevos archivos que lleguen
+        // await this.processPendingFiles();
 
-        logger.info('✅ Procesamiento automático iniciado');
+        logger.info('✅ Procesamiento automático iniciado (solo archivos nuevos)');
     }
 
     /**
@@ -93,7 +94,7 @@ export class AutoSessionProcessor extends EventEmitter {
      * Maneja archivos detectados
      */
     private async handleFileDetected(fileInfo: FileInfo): Promise<void> {
-        logger.info(`📄 Archivo detectado: ${fileInfo.fileName}`);
+        // No loggear cada archivo - solo al procesar sesión completa
 
         // Agrupar archivos por vehículo y fecha
         await this.groupFiles(fileInfo);
@@ -114,6 +115,16 @@ export class AutoSessionProcessor extends EventEmitter {
         );
 
         if (!group) {
+            // Obtener organizationId correcto desde la BD
+            const org = await prisma.organization.findFirst({
+                where: { name: 'Bomberos Madrid' }
+            });
+
+            if (!org) {
+                logger.warn(`⚠️ Organización 'Bomberos Madrid' no encontrada, saltando archivo ${fileInfo.fileName}`);
+                return;
+            }
+
             // Crear nuevo grupo
             group = {
                 vehicleId: fileInfo.vehicleId,
@@ -124,7 +135,7 @@ export class AutoSessionProcessor extends EventEmitter {
                     ESTABILIDAD: [],
                     ROTATIVO: []
                 },
-                organizationId: 'CMadrid' // Por ahora hardcodeado, después se puede hacer dinámico
+                organizationId: org.id // Usar UUID correcto
             };
             this.processingQueue.push(group);
         }
@@ -132,7 +143,7 @@ export class AutoSessionProcessor extends EventEmitter {
         // Agregar archivo al grupo
         group.files[fileInfo.fileType].push(fileInfo);
 
-        logger.info(`📁 Archivo agregado al grupo: ${groupKey} (${fileInfo.fileType})`);
+        // No loggear cada archivo agregado - solo al procesar sesión completa
     }
 
     /**
@@ -183,16 +194,52 @@ export class AutoSessionProcessor extends EventEmitter {
      * Procesa un grupo de archivos como sesión
      */
     private async processSessionGroup(group: SessionGroup): Promise<ProcessingResult> {
-        logger.info(`🔄 Procesando grupo: ${group.vehicleId}_${group.date}`);
-
         try {
-            // Obtener vehículo
+            // Obtener o crear vehículo
             const vehicle = await this.getVehicle(group.vehicleId, group.organizationId);
             if (!vehicle) {
                 throw new Error(`Vehículo ${group.vehicleId} no encontrado`);
             }
 
+            logger.info(`🔄 Procesando sesión: ${group.vehicleId} - ${group.date}`);
+
             // Procesar archivos
+            // Verificar si ya existe una sesión para este vehículo y fecha
+            // Convertir fecha YYYYMMDD a Date
+            const sessionDate = new Date(
+                parseInt(group.date.substring(0, 4)), // year
+                parseInt(group.date.substring(4, 6)) - 1, // month (0-indexed)
+                parseInt(group.date.substring(6, 8)) // day
+            );
+
+            const existingSession = await prisma.session.findFirst({
+                where: {
+                    vehicleId: vehicle.id,
+                    startTime: {
+                        gte: sessionDate,
+                        lt: new Date(sessionDate.getTime() + 24 * 60 * 60 * 1000) // Mismo día
+                    }
+                }
+            });
+
+            if (existingSession) {
+                logger.debug(`⏭️ Sesión ya existe para ${group.vehicleId} - ${group.date}, saltando...`);
+                // Remover grupo de la cola sin procesar
+                const index = this.processingQueue.findIndex(g =>
+                    g.vehicleId === group.vehicleId && g.date === group.date
+                );
+                if (index !== -1) {
+                    this.processingQueue.splice(index, 1);
+                }
+                return {
+                    success: true,
+                    sessionId: existingSession.id,
+                    filesProcessed: 0,
+                    dataInserted: { gps: 0, stability: 0, can: 0, rotativo: 0 },
+                    kpisCalculated: false
+                };
+            }
+
             const processedData = await this.processFiles(group);
 
             // Crear sesión
@@ -205,11 +252,9 @@ export class AutoSessionProcessor extends EventEmitter {
             let segmentsGenerated = 0;
             let eventsGenerated = 0;
             try {
-                logger.info(`🔄 Ejecutando post-procesamiento para sesión ${session.id}`);
                 const postProcessResult = await UploadPostProcessor.process([session.id]);
                 segmentsGenerated = postProcessResult.segmentsGenerated;
                 eventsGenerated = postProcessResult.eventsGenerated;
-                logger.info(`✅ Post-procesamiento completado: ${segmentsGenerated} segmentos, ${eventsGenerated} eventos`);
             } catch (postProcessError: any) {
                 logger.error(`⚠️ Error en post-procesamiento para sesión ${session.id}:`, postProcessError);
                 // Continuar aunque falle el post-procesamiento (compatibilidad hacia atrás)
@@ -228,10 +273,12 @@ export class AutoSessionProcessor extends EventEmitter {
             // Calcular KPIs avanzados (después de generar segmentos operacionales)
             let kpisCalculated = false;
             try {
-                const sessionDate = new Date(group.date);
+                const year = parseInt(group.date.substring(0, 4));
+                const month = parseInt(group.date.substring(4, 6)) - 1;
+                const day = parseInt(group.date.substring(6, 8));
+                const sessionDate = new Date(year, month, day);
                 await this.kpiService.calculateAndStoreDailyKPIs(vehicle.id, sessionDate, group.organizationId);
                 kpisCalculated = true;
-                logger.info(`📊 KPIs calculados para ${group.vehicleId} en ${group.date}`);
             } catch (kpiError) {
                 logger.error(`⚠️ Error calculando KPIs para ${group.vehicleId}:`, kpiError);
             }
@@ -253,7 +300,7 @@ export class AutoSessionProcessor extends EventEmitter {
             };
 
             this.emit('sessionProcessed', group, result);
-            logger.info(`✅ Grupo procesado exitosamente: ${group.vehicleId}_${group.date}`);
+            logger.info(`✅ Sesión procesada: ${group.vehicleId} - ${group.date} | GPS: ${processedData.gpsData.length}, EST: ${processedData.stabilityData.length}, ROT: ${processedData.rotativoData.length} | Segmentos: ${segmentsGenerated}, Eventos: ${eventsGenerated}, KPIs: ${kpisCalculated ? 'OK' : 'NO'}`);
 
             return result;
 
@@ -275,14 +322,38 @@ export class AutoSessionProcessor extends EventEmitter {
 
     /**
      * Obtiene un vehículo por ID y organización
+     * Si no existe, lo crea automáticamente
      */
     private async getVehicle(vehicleId: string, organizationId: string) {
-        return await prisma.vehicle.findFirst({
+        // Buscar vehículo existente
+        let vehicle = await prisma.vehicle.findFirst({
             where: {
                 name: vehicleId,
                 organizationId: organizationId
             }
         });
+
+        // Si no existe, crear automáticamente
+        if (!vehicle) {
+            logger.info(`🚗 Vehículo ${vehicleId} no encontrado, creando automáticamente...`);
+            
+            vehicle = await prisma.vehicle.create({
+                data: {
+                    name: vehicleId,
+                    organizationId: organizationId,
+                    type: 'FIRE_TRUCK',
+                    status: 'ACTIVE',
+                    licensePlate: vehicleId,
+                    brand: 'Desconocida',
+                    model: 'Desconocido',
+                    year: new Date().getFullYear()
+                }
+            });
+
+            logger.info(`✅ Vehículo ${vehicleId} creado automáticamente`);
+        }
+
+        return vehicle;
     }
 
     /**
@@ -309,7 +380,7 @@ export class AutoSessionProcessor extends EventEmitter {
                 const result = parseGPSFile(buffer, descartes);
                 const data = result.sessions.flatMap(s => s.data);
                 gpsData.push(...data);
-                logger.info(`📍 Procesados ${data.length} puntos GPS de ${fileInfo.fileName} (${result.metadata.totalSessions} sesiones)`);
+                logger.debug(`📍 Procesados ${data.length} puntos GPS de ${fileInfo.fileName}`);
             } catch (error) {
                 logger.error(`❌ Error procesando GPS ${fileInfo.fileName}:`, error);
             }
@@ -323,7 +394,7 @@ export class AutoSessionProcessor extends EventEmitter {
                 const result = parseStabilityFile(buffer, descartes);
                 const data = result.sessions.flatMap(s => s.data);
                 stabilityData.push(...data);
-                logger.info(`⚖️ Procesados ${data.length} puntos de estabilidad de ${fileInfo.fileName} (${result.metadata.totalSessions} sesiones)`);
+                logger.debug(`⚖️ Procesados ${data.length} puntos de estabilidad de ${fileInfo.fileName}`);
             } catch (error) {
                 logger.error(`❌ Error procesando estabilidad ${fileInfo.fileName}:`, error);
             }
@@ -337,7 +408,7 @@ export class AutoSessionProcessor extends EventEmitter {
                 const result = parseCANFile(buffer, descartes);
                 const data = result.sessions.flatMap(s => s.data);
                 canData.push(...data);
-                logger.info(`🚗 Procesados ${data.length} frames CAN de ${fileInfo.fileName} (${result.metadata.totalSessions} sesiones)`);
+                logger.debug(`🚗 Procesados ${data.length} frames CAN de ${fileInfo.fileName}`);
             } catch (error) {
                 logger.error(`❌ Error procesando CAN ${fileInfo.fileName}:`, error);
             }
@@ -351,7 +422,7 @@ export class AutoSessionProcessor extends EventEmitter {
                 const result = parseRotativoFile(buffer, descartes);
                 const data = result.sessions.flatMap(s => s.data);
                 rotativoData.push(...data);
-                logger.info(`🔄 Procesados ${data.length} puntos rotativo de ${fileInfo.fileName} (${result.metadata.totalSessions} sesiones)`);
+                logger.debug(`🔄 Procesados ${data.length} puntos rotativo de ${fileInfo.fileName}`);
             } catch (error) {
                 logger.error(`❌ Error procesando rotativo ${fileInfo.fileName}:`, error);
             }
@@ -418,7 +489,7 @@ export class AutoSessionProcessor extends EventEmitter {
             }
         });
 
-        logger.info(`✅ Sesión creada: ${session.id} (${sessionNumber})`);
+        logger.debug(`✅ Sesión creada: ${session.id} (número: ${sessionNumber})`);
         return session;
     }
 
@@ -428,7 +499,7 @@ export class AutoSessionProcessor extends EventEmitter {
     private async insertSessionData(sessionId: string, data: any): Promise<void> {
         // Insertar datos GPS
         if (data.gpsData.length > 0) {
-            logger.info(`📍 Insertando ${data.gpsData.length} puntos GPS`);
+            logger.debug(`📍 Insertando ${data.gpsData.length} puntos GPS`);
 
             for (let i = 0; i < data.gpsData.length; i += 1000) {
                 const batch = data.gpsData.slice(i, i + 1000).map((point: any) => ({
@@ -456,7 +527,7 @@ export class AutoSessionProcessor extends EventEmitter {
 
         // Insertar datos de estabilidad
         if (data.stabilityData.length > 0) {
-            logger.info(`⚖️ Insertando ${data.stabilityData.length} puntos de estabilidad`);
+            logger.debug(`⚖️ Insertando ${data.stabilityData.length} puntos de estabilidad`);
 
             for (let i = 0; i < data.stabilityData.length; i += 1000) {
                 const batch = data.stabilityData
@@ -493,7 +564,7 @@ export class AutoSessionProcessor extends EventEmitter {
 
         // Insertar datos CAN
         if (data.canData.length > 0) {
-            logger.info(`🚗 Insertando ${data.canData.length} frames CAN`);
+            logger.debug(`🚗 Insertando ${data.canData.length} frames CAN`);
 
             for (let i = 0; i < data.canData.length; i += 1000) {
                 const batch = data.canData.slice(i, i + 1000).map((point: any) => ({
@@ -517,7 +588,7 @@ export class AutoSessionProcessor extends EventEmitter {
 
         // Insertar datos rotativo
         if (data.rotativoData.length > 0) {
-            logger.info(`🔄 Insertando ${data.rotativoData.length} puntos rotativo`);
+            logger.debug(`🔄 Insertando ${data.rotativoData.length} puntos rotativo`);
 
             for (let i = 0; i < data.rotativoData.length; i += 1000) {
                 const batch = data.rotativoData.slice(i, i + 1000).map((point: any) => ({

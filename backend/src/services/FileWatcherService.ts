@@ -34,7 +34,8 @@ export class FileWatcherService extends EventEmitter {
     }
 
     private setupEventHandlers() {
-        this.on('fileDetected', this.handleFileDetected.bind(this));
+        // Los eventos son manejados por AutoSessionProcessor
+        // No es necesario handlers internos adicionales
         this.on('fileProcessed', this.handleFileProcessed.bind(this));
         this.on('fileError', this.handleFileError.bind(this));
     }
@@ -198,12 +199,11 @@ export class FileWatcherService extends EventEmitter {
             // Analizar el archivo
             const fileInfo = this.analyzeFile(filePath);
             if (!fileInfo) {
-                logger.warn(`⚠️ No se pudo analizar archivo: ${filePath}`);
+                // No loggear - ya se maneja en analyzeFile si es necesario
                 return;
             }
 
-            logger.info(`📄 Archivo detectado: ${fileInfo.fileName} (${fileInfo.fileType})`);
-
+            // No loggear archivos individuales - solo sesiones completas procesadas
             // Emitir evento de archivo detectado
             this.emit('fileDetected', fileInfo);
 
@@ -214,20 +214,30 @@ export class FileWatcherService extends EventEmitter {
 
     /**
      * Analiza un archivo y extrae información
+     * Formato esperado: TIPO_DOBACK###_YYYYMMDD.txt (SIN número de secuencia)
      */
     private analyzeFile(filePath: string): FileInfo | null {
         try {
             const fileName = path.basename(filePath);
             const stats = fs.statSync(filePath);
 
-            // Parsear nombre del archivo: TIPO_DOBACK<vehículo>_<YYYYMMDD>_<secuencia>.txt
-            const match = fileName.match(/^([A-Z_]+)_DOBACK(\d+)_(\d{8})_(\d+)\.txt$/);
+            // Formato: TIPO_DOBACK###_YYYYMMDD.txt (sin secuencia)
+            const match = fileName.match(/^([A-Z_]+)_DOBACK(\d+)_(\d{8})\.txt$/);
+
             if (!match) {
+                // Ignorar archivos RealTime silenciosamente
+                if (fileName.includes('RealTime') || fileName.includes('realTime')) {
+                    return null;
+                }
+                // Ignorar archivos temporales y ocultos
+                if (fileName.endsWith('.tmp') || fileName.startsWith('.')) {
+                    return null;
+                }
                 logger.warn(`⚠️ Formato de archivo no reconocido: ${fileName}`);
                 return null;
             }
 
-            const [, fileTypeStr, vehicleId, dateStr, sequenceStr] = match;
+            const [, fileTypeStr, vehicleId, dateStr] = match;
 
             // Mapear tipo de archivo
             let fileType: FileInfo['fileType'];
@@ -255,7 +265,7 @@ export class FileWatcherService extends EventEmitter {
                 vehicleId: `DOBACK${vehicleId}`,
                 fileType,
                 date: dateStr,
-                sequence: parseInt(sequenceStr),
+                sequence: 0, // Siempre 0 porque no hay secuencia
                 size: stats.size,
                 lastModified: stats.mtime
             };
@@ -277,8 +287,8 @@ export class FileWatcherService extends EventEmitter {
      * Maneja archivos detectados
      */
     private handleFileDetected(fileInfo: FileInfo): void {
-        logger.info(`🔍 Archivo detectado: ${fileInfo.fileName}`);
-
+        // No loggear aquí - el AutoSessionProcessor ya loggea
+        
         // Marcar como pendiente de procesamiento
         this.processedFiles.set(this.getFileKey(fileInfo.filePath), {
             fileInfo,

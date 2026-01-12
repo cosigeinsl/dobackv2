@@ -157,27 +157,6 @@ export const AppRoutes: React.FC = () => {
                         </Suspense>
                     </ProtectedRoute>
                 } />
-                <Route path="/dashboard/documentacion-kpis" element={
-                    <ProtectedRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedDashboard />
-                        </Suspense>
-                    </ProtectedRoute>
-                } />
-                <Route path="/dashboard/geocercas" element={
-                    <ProtectedRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedDashboard />
-                        </Suspense>
-                    </ProtectedRoute>
-                } />
-                <Route path="/dashboard/informe-diario" element={
-                    <ProtectedRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedDashboard />
-                        </Suspense>
-                    </ProtectedRoute>
-                } />
                 <Route path="/vehicles" element={
                     <ProtectedRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>

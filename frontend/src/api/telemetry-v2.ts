@@ -134,23 +134,25 @@ export class TelemetryAPI {
     }>> {
         try {
             const response = await apiService.get<{
-                data: Array<{
-                    vehicleId: string;
-                    vehicleName: string;
-                    vehicleIdentifier: string;
-                    date: string;
-                    sessionIds: string[];
-                    totalDistanceKm: number;
-                    totalDurationSeconds: number;
-                    avgSpeed: number;
-                    maxSpeed: number;
-                    totalEvents: number;
-                    severity: {
-                        grave: number;
-                        moderada: number;
-                        leve: number;
-                    };
-                }>;
+                data: {
+                    summaries: Array<{
+                        vehicleId: string;
+                        vehicleName: string;
+                        vehicleIdentifier: string;
+                        date: string;
+                        sessionIds: string[];
+                        totalDistanceKm: number;
+                        totalDurationSeconds: number;
+                        avgSpeed: number;
+                        maxSpeed: number;
+                        totalEvents: number;
+                        severity: {
+                            grave: number;
+                            moderada: number;
+                            leve: number;
+                        };
+                    }>;
+                };
             }>('/api/telemetry-v2/sessions/daily-summary', {
                 params: {
                     from: params.from,
@@ -165,7 +167,9 @@ export class TelemetryAPI {
                 throw new Error(response.error || 'No se pudieron obtener los resúmenes diarios');
             }
 
-            return response.data || [];
+            // ✅ CORRECCIÓN CRÍTICA: Backend devuelve { data: { summaries: [...] } }
+            // Necesitamos extraer el array de summaries, no data directamente
+            return response.data?.summaries || [];
         } catch (error) {
             logger.error('Error obteniendo resúmenes diarios', { error, params });
             throw error;

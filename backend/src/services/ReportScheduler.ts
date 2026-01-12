@@ -54,7 +54,7 @@ export class ReportScheduler {
       }
     ];
 
-    logger.info('✅ Tareas programadas inicializadas', {
+    logger.debug('✅ Tareas programadas inicializadas', {
       taskCount: this.tasks.length,
       tasks: this.tasks.map(t => ({ id: t.id, name: t.name, enabled: t.enabled }))
     });
@@ -115,7 +115,7 @@ export class ReportScheduler {
       // Calcular próxima ejecución
       task.nextRun = this.getNextRunDate(task.cronExpression);
 
-      logger.info(`📅 Tarea programada: ${task.name}`, {
+      logger.debug(`📅 Tarea programada: ${task.name}`, {
         id: task.id,
         cronExpression: task.cronExpression,
         nextRun: task.nextRun
