@@ -134,7 +134,9 @@ package-lock.json
 !frontend/package-lock.json
 yarn.lock
 pnpm-lock.yaml
-*.sql 
+*.sql
+!backend/prisma/migrations/**/*.sql
+!database/migrations/**/*.sql
 backend/config.env 
 config.env 
 *.env 

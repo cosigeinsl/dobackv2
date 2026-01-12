@@ -30,6 +30,7 @@ const KPIDocumentationTab = lazy(() =>
 
 // Import directo de SessionsAndRoutesView (no lazy por named export)
 import { SessionsAndRoutesView } from '../components/sessions/SessionsAndRoutesView';
+import { SessionsSimpleView } from '../components/sessions/SessionsSimpleView';
 
 // Mapeo de rutas amigables a índices de tabs y permisos requeridos
 const DASHBOARD_ROUTES = {
@@ -39,10 +40,11 @@ const DASHBOARD_ROUTES = {
     '/dashboard/puntos-negros': { tabIndex: 2, permission: Permission.STABILITY_VIEW_BLACK_SPOTS },
     '/dashboard/velocidad': { tabIndex: 3, permission: Permission.STABILITY_VIEW_BLACK_SPOTS },
     '/dashboard/sesiones': { tabIndex: 4, permission: Permission.SESSIONS_VIEW },
-    '/dashboard/documentacion-kpis': { tabIndex: 5, permission: Permission.DASHBOARD_VIEW_MANAGER },
-    '/dashboard/geocercas': { tabIndex: 6, permission: Permission.GEOFENCES_VIEW },
+    '/dashboard/visor-operativo': { tabIndex: 5, permission: Permission.SESSIONS_VIEW },
+    '/dashboard/documentacion-kpis': { tabIndex: 6, permission: Permission.DASHBOARD_VIEW_MANAGER },
+    '/dashboard/geocercas': { tabIndex: 7, permission: Permission.GEOFENCES_VIEW },
     // ✅ OCULTADO TEMPORALMENTE: Informe Diario Operativo
-    // '/dashboard/informe-diario': { tabIndex: 7, permission: Permission.SESSIONS_VIEW, fallbackPermission: Permission.DASHBOARD_VIEW_MANAGER },
+    // '/dashboard/informe-diario': { tabIndex: 8, permission: Permission.SESSIONS_VIEW, fallbackPermission: Permission.DASHBOARD_VIEW_MANAGER },
 } as const;
 
 interface TabPanelProps {
@@ -77,7 +79,9 @@ const UnifiedDashboard: React.FC = () => {
 
     const [activeTab, setActiveTab] = useState(0);
     const shouldFetchSummary = activeTab === 0;
-    const shouldShowFilters = activeTab !== 4;
+    // ✅ CORRECCIÓN: Ocultar filtros del FilteredPageWrapper en Visor Operativo tanto para ADMIN (index 4) como para MANAGER (index 3)
+    const visorOperativoIndex = isManager() ? 3 : 4;
+    const shouldShowFilters = activeTab !== visorOperativoIndex;
 
     // Usar hooks optimizados - SIN AUTO REFRESH
     const {
@@ -318,7 +322,8 @@ const UnifiedDashboard: React.FC = () => {
                             {!isManager && <Tab label={isMobile ? "Estados" : "Estados & Tiempos"} />}
                             <Tab label={isMobile ? "Puntos" : "Puntos Negros"} />
                             <Tab label="Velocidad" />
-                            <Tab label={isMobile ? "Visor" : "Visor Operativo"} />
+                            <Tab label={isMobile ? "Sesiones" : "Sesiones y Recorridos"} />
+                            {user?.email === 'ahermoso@rugexport.de' && <Tab label={isMobile ? "Visor" : "Visor Operativo"} />}
                             <Tab label={isMobile ? "Docs" : "Documentación KPIs"} />
                             <Tab label={isMobile ? "Geocercas" : "Geocercas + Rotativo + GPS"} />
                             {/* ✅ OCULTADO TEMPORALMENTE: Informe Diario Operativo */}
@@ -356,27 +361,34 @@ const UnifiedDashboard: React.FC = () => {
                         </Suspense>
                     </TabPanel>
 
-                    {/* Panel 4/5: Visor Operativo */}
+                    {/* Panel 4/5: Sesiones y Recorridos (Simple) */}
                     <TabPanel value={activeTab} index={isManager ? 3 : 4}>
-                        <SessionsAndRoutesView onSessionDataChange={() => { }} />
+                        <SessionsSimpleView />
                     </TabPanel>
 
-                    {/* Panel 5/6: Documentación KPIs */}
-                    <TabPanel value={activeTab} index={isManager ? 4 : 5}>
+                    {/* Panel 5/6: Visor Operativo - SOLO ahermoso@rugexport.de */}
+                    {user?.email === 'ahermoso@rugexport.de' && (
+                        <TabPanel value={activeTab} index={isManager ? 4 : 5}>
+                            <SessionsAndRoutesView onSessionDataChange={() => { }} />
+                        </TabPanel>
+                    )}
+
+                    {/* Panel 6/7: Documentación KPIs */}
+                    <TabPanel value={activeTab} index={user?.email === 'ahermoso@rugexport.de' ? (isManager ? 5 : 6) : (isManager ? 4 : 5)}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando documentación de KPIs..." variant="skeleton" />}>
                             <KPIDocumentationTab />
                         </Suspense>
                     </TabPanel>
 
-                    {/* Panel 6/7: Geocercas + Rotativo + GPS */}
-                    <TabPanel value={activeTab} index={isManager ? 5 : 6}>
+                    {/* Panel 7/8: Geocercas + Rotativo + GPS */}
+                    <TabPanel value={activeTab} index={user?.email === 'ahermoso@rugexport.de' ? (isManager ? 6 : 7) : (isManager ? 5 : 6)}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando reporte de geocercas..." variant="skeleton" />}>
                             <GeofencesReportTab />
                         </Suspense>
                     </TabPanel>
 
-                    {/* ✅ OCULTADO TEMPORALMENTE: Panel 8: Informe Diario Operativo */}
-                    {/* <TabPanel value={activeTab} index={7}>
+                    {/* ✅ OCULTADO TEMPORALMENTE: Panel 9: Informe Diario Operativo */}
+                    {/* <TabPanel value={activeTab} index={8}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando informe diario..." variant="skeleton" />}>
                             <DailyOperativeReportTab />
                         </Suspense>
