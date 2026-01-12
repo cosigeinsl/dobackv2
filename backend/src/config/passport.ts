@@ -4,25 +4,11 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
 export const configurePassport = () => {
-    // Log INMEDIATO para verificar que la función se ejecuta
-    console.log('═══════════════════════════════════════════════════');
-    console.log('🔧 INICIANDO configurePassport()');
-    console.log('═══════════════════════════════════════════════════');
-    
     const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
     const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
     const GOOGLE_CALLBACK_URL = process.env.GOOGLE_CALLBACK_URL || 'http://localhost:9998/api/auth/google/callback';
 
-    console.log('GOOGLE_CLIENT_ID:', GOOGLE_CLIENT_ID ? '✅ Definido' : '❌ Undefined');
-    console.log('GOOGLE_CLIENT_SECRET:', GOOGLE_CLIENT_SECRET ? '✅ Definido' : '❌ Undefined');
-    
-    logger.info('🔧 Configurando Passport con Google OAuth 2.0...');
-    logger.debug('Variables de entorno:', {
-        hasClientId: !!GOOGLE_CLIENT_ID,
-        hasClientSecret: !!GOOGLE_CLIENT_SECRET,
-        clientIdPreview: GOOGLE_CLIENT_ID ? GOOGLE_CLIENT_ID.substring(0, 20) + '...' : 'undefined',
-        callbackUrl: GOOGLE_CALLBACK_URL,
-    });
+    logger.info('✅ Passport configurando Google OAuth...');
 
     if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
         logger.warn('⚠️ Google OAuth no configurado. GOOGLE_CLIENT_ID o GOOGLE_CLIENT_SECRET no encontrados');

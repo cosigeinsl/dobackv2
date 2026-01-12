@@ -687,7 +687,9 @@ export function useSessionsTimeline(options?: {
             }
 
             const sessionIdsParam = sessionIds.join(',');
-            const response = await apiService.get<any>(`/api/sessions/timeline?sessionIds=${sessionIdsParam}`);
+            const response = await apiService.get<any>(`/api/sessions/timeline?sessionIds=${sessionIdsParam}`, {
+                timeout: 120000 // 2 minutos para timeline (puede tener muchos puntos GPS)
+            });
 
             if (process.env.NODE_ENV === 'development') {
                 logger.info('📥 Respuesta de timeline operativo recibida', {
@@ -732,6 +734,7 @@ export function useSessionsTimeline(options?: {
     });
 
     // ✅ DEBUG: Log del estado de la query (solo en desarrollo)
+    // CORRECCIÓN: Eliminar queryKey de dependencias para evitar loop infinito
     useEffect(() => {
         if (process.env.NODE_ENV === 'development') {
             const calculatedEnabled = options?.enabled !== false && !!user?.organizationId && sessionIds.length > 0;
@@ -746,11 +749,11 @@ export function useSessionsTimeline(options?: {
                 sessionIdsCount: sessionIds.length,
                 sessionIds: sessionIds.slice(0, 5),
                 organizationId: user?.organizationId,
-                optionsEnabled: options?.enabled,
-                queryKey: queryKey.join(',')
+                optionsEnabled: options?.enabled
             });
         }
-    }, [query.isLoading, query.isFetching, query.isError, query.data, sessionIds.length, isEnabled, user?.organizationId, options?.enabled, queryKey]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [query.isLoading, query.isFetching, query.isError, sessionIds.length, isEnabled]);
 
     return {
         ...query,

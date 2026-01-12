@@ -179,7 +179,9 @@ export const useOptimizedDashboard = (config: DashboardConfig = {}): OptimizedDa
             setErrors({});
 
             try {
-                await refreshData(true);
+                // ✅ CORRECCIÓN: Llamar directamente a loadDashboardData en lugar de refreshData
+                // para evitar dependencia circular
+                await loadDashboardData();
                 setIsReady(true);
                 logger.info('Dashboard inicializado exitosamente');
             } catch (error) {
@@ -191,26 +193,41 @@ export const useOptimizedDashboard = (config: DashboardConfig = {}): OptimizedDa
         };
 
         initializeDashboard();
-    }, [isAuthenticated, refreshData]);
+        // ✅ CORRECCIÓN: Solo ejecutar cuando cambie isAuthenticated o loadDashboardData
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isAuthenticated, loadDashboardData]);
 
     // Auto-refresh configurable
     useEffect(() => {
+        // ✅ CORRECCIÓN: Deshabilitar auto-refresh si está deshabilitado en config
         if (!finalConfig.enableAutoRefresh || !isReady) {
+            cleanup();
             return;
         }
 
         const scheduleNextRefresh = () => {
             cleanup();
             refreshTimerRef.current = setTimeout(async () => {
-                await refreshData();
-                scheduleNextRefresh();
+                try {
+                    await loadDashboardData();
+                    scheduleNextRefresh();
+                } catch (error) {
+                    logger.error('Error en auto-refresh:', error);
+                    // No programar siguiente refresh en caso de error
+                }
             }, finalConfig.refreshInterval);
         };
 
+        logger.info('📅 Programando auto-refresh del dashboard', { 
+            interval: finalConfig.refreshInterval,
+            enabled: finalConfig.enableAutoRefresh 
+        });
         scheduleNextRefresh();
 
         return cleanup;
-    }, [finalConfig.enableAutoRefresh, finalConfig.refreshInterval, isReady, refreshData, cleanup]);
+        // ✅ CORRECCIÓN: Solo depender de configuración y loadDashboardData, no de refreshData
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [finalConfig.enableAutoRefresh, finalConfig.refreshInterval, isReady, loadDashboardData]);
 
     // Limpieza al desmontar
     useEffect(() => {

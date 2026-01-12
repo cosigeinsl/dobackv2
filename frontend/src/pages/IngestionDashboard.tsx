@@ -168,12 +168,12 @@ const IngestionDashboard: React.FC = () => {
         const isManager = user?.role === 'MANAGER';
         const isAllowedEmail = user?.email === 'ahermoso@rugexport.de';
 
-        if (isAdmin || (isManager && isAllowedEmail) && !dailySummary) {
+        // ✅ CORRECCIÓN: Precedencia de operadores correcta
+        if ((isAdmin || (isManager && isAllowedEmail)) && !dailySummary) {
             setAutoFindData(true);
             loadData();
-            // Actualizar cada 30 segundos
-            const interval = setInterval(loadData, 30000);
-            return () => clearInterval(interval);
+            // ✅ CORRECCIÓN: NO usar setInterval automático - solo recargar manualmente
+            // El auto-refresh cada 30s causaba problemas cuando el backend se reiniciaba
         }
     }, [user]);
 
@@ -183,7 +183,8 @@ const IngestionDashboard: React.FC = () => {
         const isManager = user?.role === 'MANAGER';
         const isAllowedEmail = user?.email === 'ahermoso@rugexport.de';
 
-        if (isAdmin || (isManager && isAllowedEmail) && dailySummary && !autoFindData) {
+        // ✅ CORRECCIÓN: Precedencia de operadores correcta
+        if ((isAdmin || (isManager && isAllowedEmail)) && dailySummary && !autoFindData) {
             loadData();
         }
     }, [selectedDate]);
@@ -196,30 +197,43 @@ const IngestionDashboard: React.FC = () => {
             // Cargar resumen diario (con búsqueda automática si es necesario)
             let dateToUse = selectedDate;
             if (autoFindData) {
+                logger.info('🔍 Buscando datos recientes de los últimos 7 días...');
                 const today = new Date();
-                for (let i = 0; i < 30; i++) {
+                let dataFound = false;
+
+                // ✅ CORRECCIÓN: Buscar solo los últimos 7 días (no 30) para evitar sobrecarga
+                for (let i = 0; i < 7 && !dataFound; i++) {
                     const testDate = new Date(today);
                     testDate.setDate(today.getDate() - i);
                     const dateStr = testDate.toISOString().split('T')[0];
 
                     try {
+                        logger.info(`🔍 Probando fecha: ${dateStr}`);
                         const dailyResponse = await apiService.get<{ success: boolean; data: DailySummary }>(
                             `/api/ingestion/daily-summary?date=${dateStr}`
                         );
 
                         if (dailyResponse.success && dailyResponse.data && dailyResponse.data.summary.totalVehicles > 0) {
+                            logger.info(`✅ Datos encontrados para: ${dateStr}`);
                             setSelectedDate(dateStr);
                             setDailySummary(dailyResponse.data);
                             setAutoFindData(false);
                             dateToUse = dateStr;
+                            dataFound = true;
                             break;
                         }
-                    } catch (err) {
+                    } catch (err: any) {
+                        logger.warn(`⚠️ Error buscando datos para ${dateStr}:`, err.message);
                         continue;
                     }
                 }
-                if (autoFindData) {
+
+                // ✅ CORRECCIÓN: Si no se encontraron datos, mostrar mensaje claro
+                if (!dataFound) {
                     setAutoFindData(false);
+                    setError('No se encontraron datos de los últimos 7 días. Usa el selector de fecha para buscar en un rango específico.');
+                    setLoading(false);
+                    return;
                 }
             } else {
                 const dailyResponse = await apiService.get<{ success: boolean; data: DailySummary }>(
@@ -243,7 +257,7 @@ const IngestionDashboard: React.FC = () => {
             }
         } catch (err: any) {
             logger.error('Error cargando datos de ingesta', err);
-            setError(err.message || 'Error cargando datos');
+            setError(err.message || 'Error cargando datos. Verifica que el backend esté funcionando correctamente.');
         } finally {
             setLoading(false);
         }

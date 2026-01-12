@@ -24,7 +24,7 @@ import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { useRouteExportFunction } from '../../hooks/useRouteExportFunction';
-import { useDailyReport, useSessionsData, useSessionsRanking } from '../../hooks/useUnifiedDataLoader';
+import { useDailyReport, useSessionsData, useSessionsRanking, useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
 import { useVehicles } from '../../hooks/useVehicles';
 import { apiService } from '../../services/api';
 import { formatDuration } from '../../utils/formatters';
@@ -32,6 +32,7 @@ import { normalizeBackendViolations } from '../../utils/kpiTransformers';
 import { logger } from '../../utils/logger';
 import { NarrativeViewer } from '../debug/NarrativeViewer';
 import GlobalFiltersBar from '../filters/GlobalFiltersBar';
+import { useNarratives } from '../../hooks/useNarratives';
 import TabExportButton from '../export/TabExportButton';
 import { DailyTimelineContainer } from './DailyTimelineContainer';
 
@@ -334,6 +335,21 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     }, [timelineSessionIds, selectedVehicleId, selectedDay, dailySummaries]);
 
     //✅ sessionIds y hooks de timeline/narratives MOVIDOS a DailyTimelineContainer
+    // ✅ CORRECCIÓN: Agregar hook de timeline para obtener timelineData
+    const { timelineData } = useSessionsTimeline({
+        sessionIds: timelineSessionIds,
+        enabled: timelineSessionIds.length > 0
+    });
+
+    // ✅ Hook de narrativas (lazy loading - solo carga cuando se expande el acordeón)
+    const {
+        narrativas,
+        isLoading: loadingNarrativas,
+        error: errorNarrativas
+    } = useNarratives({
+        sessionIds: timelineSessionIds,
+        enabled: narrativesExpanded && timelineSessionIds.length > 0
+    });
 
     // ✅ CORRECCIÓN P2: Usar hook unificado para daily report
     const {
@@ -481,7 +497,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 const backendSummaries = await TelemetryAPI.getDailySummary({
                     from,
                     to,
-                    vehicleId: selectedVehicleId || undefined
+                    vehicleId: selectedVehicleId || undefined,
+                    refresh: true, // ✅ Forzar bypass del caché para obtener datos frescos
+                    _t: Date.now() // ✅ Timestamp único para evitar caché del navegador
                 });
 
                 // 🔍 DEBUG: Log de respuesta del backend
@@ -553,7 +571,10 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         };
 
         loadDailySummaries();
-    }, [selectedVehicleId, filters.dateRange?.start, filters.dateRange?.end, selectedDay]);
+        // ✅ CORRECCIÓN: Solo depender de las fechas y vehicleId, NO de selectedDay
+        // selectedDay se deriva de dateRange.start, así que no necesitamos incluirlo
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedVehicleId, filters.dateRange?.start]);
 
     const sessionDayIdentifier = useMemo(() => {
         if (!selectedVehicleId || !selectedDay) {

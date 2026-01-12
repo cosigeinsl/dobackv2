@@ -579,14 +579,21 @@ export const useGlobalFilters = () => {
         })();
 
 
-        if (normalizedRange.start) {
+        // ✅ CORRECCIÓN CRÍTICA: Solo enviar fechas si ambas están presentes
+        // Si solo hay una, no enviar nada (backend usará rango por defecto)
+        if (normalizedRange.start && normalizedRange.end) {
             query.startDate = normalizedRange.start;
             query.from = normalizedRange.start;
-        }
-        if (normalizedRange.end) {
             query.endDate = normalizedRange.end;
             query.to = normalizedRange.end;
+        } else if (normalizedRange.start) {
+            // Si solo hay start, usar el mismo día como end
+            query.startDate = normalizedRange.start;
+            query.from = normalizedRange.start;
+            query.endDate = normalizedRange.start;
+            query.to = normalizedRange.start;
         }
+        // Si solo hay end o ninguna, no enviar nada
 
         // Rotativo
         if (state.filters.rotativo !== 'all') {

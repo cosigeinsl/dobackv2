@@ -25,53 +25,23 @@ app.use(passport.initialize());
 // No esperar para no bloquear el inicio del servidor
 (async () => {
     try {
-        console.log('[SERVER] Iniciando inicialización de geocercas...');
         logger.info('[SERVER] Iniciando inicialización de geocercas...');
         
         // Importar dinámicamente para evitar dependencia circular
         const { initializeGeofenceServices } = await import('./geofenceServices');
-        console.log('[SERVER] Módulo geofenceServices importado correctamente');
         
         const result = await initializeGeofenceServices(prisma);
         if (result) {
-            console.log('[SERVER] ✅ Servicios de geocercas inicializados correctamente');
-            logger.info('✅ Servicios de geocercas inicializados correctamente');
+            logger.info('✅ Servicios de geocercas inicializados');
         } else {
-            console.log('[SERVER] ⚠️ Servicios de geocercas no se pudieron inicializar');
-            logger.warn('⚠️ Servicios de geocercas no se pudieron inicializar (continuando sin ellos)');
+            logger.warn('⚠️ Servicios de geocercas no disponibles');
         }
     } catch (error: any) {
-        console.error('[SERVER] ❌ ERROR CAPTURADO EN IIFE:', error);
-        console.error('[SERVER] Mensaje:', error?.message);
-        console.error('[SERVER] Stack:', error?.stack);
-        console.error('[SERVER] Tipo:', typeof error);
-        console.error('[SERVER] String:', String(error));
-        console.error('[SERVER] JSON:', JSON.stringify(error, Object.getOwnPropertyNames(error)));
-        
-        // Logging detallado con logger
-        logger.error('❌ Error inicializando servicios de geocercas');
-        logger.error(`   Tipo: ${typeof error}`);
-        logger.error(`   Mensaje: ${error?.message || '(sin mensaje)'}`);
-        logger.error(`   Nombre: ${error?.name || '(sin nombre)'}`);
-        logger.error(`   String: ${String(error)}`);
-        if (error?.stack) {
-            const stackLines = error.stack.split('\n');
-            stackLines.slice(0, 20).forEach((line: string) => {
-                logger.error(`   ${line}`);
-            });
-        } else {
-            logger.error('   (sin stack trace)');
-        }
-        if (error?.code) logger.error(`   Código: ${error.code}`);
-        if (error?.errno) logger.error(`   Errno: ${error.errno}`);
-        if (error?.syscall) logger.error(`   Syscall: ${error.syscall}`);
-        if (error?.path) logger.error(`   Path: ${error.path}`);
-        
-        logger.warn('⚠️ Continuando sin servicios de geocercas para permitir inicio del servidor');
+        logger.error('❌ Error inicializando servicios de geocercas:', error?.message || String(error));
+        logger.warn('⚠️ Continuando sin servicios de geocercas');
     }
 })().catch((error: any) => {
-    console.error('[SERVER] ❌ ERROR NO CAPTURADO EN IIFE:', error);
-    logger.error('❌ Error no capturado en inicialización de geocercas:', error);
+    logger.error('❌ Error no capturado en inicialización de geocercas:', error?.message || String(error));
 });
 
 // Importar rutas DESPUÉS de inicializar servicios
