@@ -611,27 +611,25 @@ model Organization {
   User                  User[]
   Vehicle               Vehicle[]
   Zone                  Zone[]
+  case_studies          case_studies[]
   daily_kpi             daily_kpi[]
   speed_violations      speed_violations[]
 }
 
 model OrganizationConfig {
-  id                   String         @id @default(dbgenerated("gen_random_uuid()"))
-  organizationId       String         @unique
-  reportSchedule       ReportSchedule @default(MONTHLY)
-  notificationSettings Json
-  stabilityThresholds  Json
-  telemetryThresholds  Json
-
-  // Automated Reports Configuration
-  automatedReportsEnabled    Boolean   @default(false)
-  automatedReportsFrequency  String? // 'weekly' | 'monthly'
-  automatedReportsRecipients String[]  @default([])
+  id                         String         @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId             String         @unique
+  reportSchedule             ReportSchedule @default(MONTHLY)
+  notificationSettings       Json
+  stabilityThresholds        Json
+  telemetryThresholds        Json
+  createdAt                  DateTime       @default(now())
+  updatedAt                  DateTime       @updatedAt
+  automatedReportsEnabled    Boolean        @default(false)
+  automatedReportsFrequency  String?
   automatedReportsLastSent   DateTime?
-
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
-  Organization Organization @relation(fields: [organizationId], references: [id])
+  automatedReportsRecipients String[]       @default([])
+  Organization               Organization   @relation(fields: [organizationId], references: [id])
 }
 
 model Park {
@@ -853,6 +851,7 @@ model Session {
   matchedgeometry            String?
   matchedconfidence          Float?
   processingversion          String?                      @default("1.0") @db.VarChar(20)
+  trainingMetadata           Json?
   ArchivoSubido              ArchivoSubido[]
   CanMeasurement             CanMeasurement[]
   DataQualityMetrics         DataQualityMetrics?
@@ -871,6 +870,7 @@ model Session {
   SessionUploadLog           SessionUploadLog[]
   StabilityMeasurement       StabilityMeasurement[]
   SugerenciaIA               SugerenciaIA[]
+  case_studies               case_studies[]
   operational_state_segments operational_state_segments[]
   processing_log             processing_log[]
   speed_violations           speed_violations[]
@@ -1006,6 +1006,7 @@ model User {
   UserConfig                                      UserConfig?
   Vehicle                                         Vehicle[]
   ZoneAudit                                       ZoneAudit[]
+  case_studies                                    case_studies[]
 
   @@index([email])
   @@index([organizationId, role])
@@ -1290,19 +1291,24 @@ model speed_violations {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model stability_events {
-  id              String   @id @default(dbgenerated("(gen_random_uuid())::text"))
-  session_id      String
-  timestamp       DateTime @db.Timestamptz(6)
-  lat             Float?
-  lon             Float?
-  type            String
-  details         Json?
-  rotativoState   Int?
-  speed           Float?
-  severity        String?  @default("LEVE") @db.VarChar(20)
-  keyType         Int?
-  interpolatedGPS Boolean? @default(false)
-  Session         Session  @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_session")
+  id                 String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  session_id         String
+  timestamp          DateTime @db.Timestamptz(6)
+  lat                Float?
+  lon                Float?
+  type               String
+  details            Json?
+  rotativoState      Int?
+  speed              Float?
+  severity           String?  @default("LEVE") @db.VarChar(20)
+  keyType            Int?
+  interpolatedGPS    Boolean? @default(false)
+  turn_direction     String?  @db.VarChar(10)
+  lateral_accel      Float?
+  longitudinal_accel Float?
+  vertical_accel     Float?
+  angular_velocity   Float?
+  Session            Session  @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_session")
 
   @@index([keyType, timestamp(sort: Desc)], map: "idx_stability_events_key_type")
   @@index([rotativoState], map: "idx_stability_events_rotativo")
@@ -1317,6 +1323,45 @@ model stability_events {
   @@index([timestamp], map: "stability_events_time_idx")
   @@index([session_id, timestamp], map: "idx_stability_events_session_timestamp")
   @@index([session_id, severity, timestamp(sort: Desc)], map: "idx_stability_session_sev_time")
+  @@unique([session_id, timestamp, type], name: "unique_event_per_session")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model case_studies {
+  id              String        @id @default(dbgenerated("(gen_random_uuid())::text"))
+  title           String        @db.VarChar(200)
+  description     String?
+  type            String        @db.VarChar(50)
+  tags            String[]
+  score           Int?
+  session_id      String?
+  vehicle_id      String        @db.VarChar(50)
+  vehicle_name    String?       @db.VarChar(200)
+  event_count     Int?          @default(0)
+  duration        Int?
+  distance        Decimal?      @db.Decimal(10, 2)
+  avg_speed       Decimal?      @db.Decimal(6, 2)
+  max_speed       Decimal?      @db.Decimal(6, 2)
+  rotativo_time   Int?
+  session_date    DateTime?     @db.Timestamp(6)
+  thumbnail_url   String?
+  is_favorite     Boolean?      @default(false)
+  created_by      String?
+  organization_id String?
+  created_at      DateTime?     @default(now()) @db.Timestamp(6)
+  updated_at      DateTime?     @default(now()) @db.Timestamp(6)
+  User            User?         @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+  Organization    Organization? @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  Session         Session?      @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([created_by], map: "idx_case_studies_created_by")
+  @@index([session_date(sort: Desc)], map: "idx_case_studies_date")
+  @@index([organization_id], map: "idx_case_studies_organization")
+  @@index([session_id], map: "idx_case_studies_session")
+  @@index([tags], map: "idx_case_studies_tags", type: Gin)
+  @@index([type], map: "idx_case_studies_type")
+  @@index([vehicle_id], map: "idx_case_studies_vehicle")
 }
 
 enum AlertSeverity {
