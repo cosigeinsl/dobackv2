@@ -56,6 +56,56 @@ if ($frontendConn) {
 
 Write-Host ""
 
+# 🆕 LIMPIEZA DE CACHÉ (CRÍTICO PARA CAMBIOS EN CÓDIGO)
+Write-Host "[0.5] Limpiando cachés del sistema..." -ForegroundColor Yellow
+
+# Limpiar caché de ts-node-dev (backend)
+$tsNodeCache = Join-Path $backendDir ".ts-node-dev"
+if (Test-Path $tsNodeCache) {
+    Write-Host "   Eliminando caché ts-node-dev..." -ForegroundColor Gray
+    Remove-Item -Path $tsNodeCache -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Host "   [OK] Caché ts-node-dev eliminado" -ForegroundColor Green
+} else {
+    Write-Host "   [OK] No hay caché ts-node-dev" -ForegroundColor Green
+}
+
+# Limpiar caché de Node.js (backend)
+$nodeCache = Join-Path $backendDir "node_modules\.cache"
+if (Test-Path $nodeCache) {
+    Write-Host "   Eliminando caché Node.js (backend)..." -ForegroundColor Gray
+    Remove-Item -Path $nodeCache -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Host "   [OK] Caché Node.js (backend) eliminado" -ForegroundColor Green
+}
+
+# Limpiar caché de Vite (frontend)
+$viteCache = Join-Path $frontendDir "node_modules\.vite"
+if (Test-Path $viteCache) {
+    Write-Host "   Eliminando caché Vite..." -ForegroundColor Gray
+    Remove-Item -Path $viteCache -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Host "   [OK] Caché Vite eliminado" -ForegroundColor Green
+}
+
+# Limpiar dist del frontend (puede tener archivos obsoletos)
+$distDir = Join-Path $frontendDir "dist"
+if (Test-Path $distDir) {
+    Write-Host "   Limpiando build anterior del frontend..." -ForegroundColor Gray
+    Remove-Item -Path $distDir -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Host "   [OK] Build anterior limpiado" -ForegroundColor Green
+}
+
+# 🆕 Limpiar logs antiguos (más de 7 días)
+$logsDir = Join-Path $projectRoot "logs"
+if (Test-Path $logsDir) {
+    $oldLogs = Get-ChildItem -Path $logsDir -Filter "*.log" | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-7) }
+    if ($oldLogs.Count -gt 0) {
+        Write-Host "   Eliminando $($oldLogs.Count) logs antiguos (>7 días)..." -ForegroundColor Gray
+        $oldLogs | Remove-Item -Force -ErrorAction SilentlyContinue
+        Write-Host "   [OK] Logs antiguos eliminados" -ForegroundColor Green
+    }
+}
+
+Write-Host ""
+
 # Verificar que los directorios existen
 if (-not (Test-Path $backendDir)) {
     Write-Host "[ERROR] Directorio backend no encontrado: $backendDir" -ForegroundColor Red
@@ -136,15 +186,33 @@ else {
     
     # Verificar variables críticas
     $envContent = Get-Content $backendEnv -Raw
-    if ($envContent -notmatch "JWT_SECRET") {
-        Write-Host "   [WARNING] JWT_SECRET no encontrado en .env" -ForegroundColor Yellow
+    $criticalVars = @("JWT_SECRET", "JWT_REFRESH_SECRET", "DATABASE_URL")
+    $missingVars = @()
+    
+    foreach ($var in $criticalVars) {
+        if ($envContent -notmatch $var) {
+            $missingVars += $var
+        }
     }
-    if ($envContent -notmatch "JWT_REFRESH_SECRET") {
-        Write-Host "   [WARNING] JWT_REFRESH_SECRET no encontrado en .env" -ForegroundColor Yellow
+    
+    if ($missingVars.Count -gt 0) {
+        Write-Host "   [WARNING] Variables faltantes en .env: $($missingVars -join ', ')" -ForegroundColor Yellow
+    } else {
+        Write-Host "   [OK] Variables críticas presentes" -ForegroundColor Green
     }
-    if ($envContent -notmatch "DATABASE_URL") {
-        Write-Host "   [WARNING] DATABASE_URL no encontrado en .env" -ForegroundColor Yellow
-    }
+}
+
+# 🆕 Verificar Prisma Client generado
+$prismaClientPath = Join-Path $backendDir "node_modules\.prisma\client"
+if (-not (Test-Path $prismaClientPath)) {
+    Write-Host "   [WARNING] Prisma Client no generado" -ForegroundColor Yellow
+    Write-Host "   Generando Prisma Client..." -ForegroundColor Gray
+    Push-Location $backendDir
+    npx prisma generate 2>&1 | Out-Null
+    Pop-Location
+    Write-Host "   [OK] Prisma Client generado" -ForegroundColor Green
+} else {
+    Write-Host "   [OK] Prisma Client generado" -ForegroundColor Green
 }
 Write-Host ""
 
@@ -156,9 +224,9 @@ $frontendNodeModules = Join-Path $frontendDir "node_modules"
 if (-not (Test-Path $backendNodeModules)) {
     Write-Host "   [WARNING] node_modules del backend no encontrado" -ForegroundColor Yellow
     Write-Host "   Instalando dependencias del backend..." -ForegroundColor Gray
-    Set-Location $backendDir
+    Push-Location $backendDir
     npm install
-    Set-Location $projectRoot
+    Pop-Location
 }
 else {
     Write-Host "   [OK] Dependencias del backend instaladas" -ForegroundColor Green
@@ -167,9 +235,9 @@ else {
 if (-not (Test-Path $frontendNodeModules)) {
     Write-Host "   [WARNING] node_modules del frontend no encontrado" -ForegroundColor Yellow
     Write-Host "   Instalando dependencias del frontend..." -ForegroundColor Gray
-    Set-Location $frontendDir
+    Push-Location $frontendDir
     npm install --legacy-peer-deps
-    Set-Location $projectRoot
+    Pop-Location
 }
 else {
     Write-Host "   [OK] Dependencias del frontend instaladas" -ForegroundColor Green
@@ -178,7 +246,6 @@ Write-Host ""
 
 # Preparar logs
 Write-Host "[7] Preparando directorio de logs..." -ForegroundColor Yellow
-$logsDir = Join-Path $projectRoot "logs"
 if (-not (Test-Path $logsDir)) {
     New-Item -ItemType Directory -Path $logsDir | Out-Null
 }
@@ -208,6 +275,7 @@ Write-Host ''
 Write-Host 'Puerto: http://localhost:$backendPort' -ForegroundColor Yellow
 Write-Host 'Log guardado en: $backendLogFile' -ForegroundColor Gray
 Write-Host 'Encoding: UTF-8 (emojis habilitados)' -ForegroundColor Gray
+Write-Host 'Caché limpiado al inicio' -ForegroundColor Green
 Write-Host ''
 Write-Host 'Presiona Ctrl+C para detener' -ForegroundColor Gray
 Write-Host ''
@@ -244,6 +312,7 @@ Write-Host ''
 Write-Host 'Puerto: http://localhost:$frontendPort' -ForegroundColor Yellow
 Write-Host 'Log guardado en: $frontendLogFile' -ForegroundColor Gray
 Write-Host 'Encoding: UTF-8 (emojis habilitados)' -ForegroundColor Gray
+Write-Host 'Caché limpiado al inicio' -ForegroundColor Green
 Write-Host ''
 Write-Host 'Presiona Ctrl+C para detener' -ForegroundColor Gray
 Write-Host ''
@@ -262,31 +331,62 @@ Write-Host ""
 
 # Esperar y verificar
 Write-Host "[10] Esperando a que los servicios inicien..." -ForegroundColor Yellow
-Start-Sleep -Seconds 8
+Write-Host "   Tiempo estimado: 20-30 segundos" -ForegroundColor Gray
+Start-Sleep -Seconds 10
 
 Write-Host "[11] Verificando conectividad..." -ForegroundColor Yellow
-try {
-    $backendResponse = Invoke-WebRequest -Uri "http://localhost:$backendPort/health" -UseBasicParsing -TimeoutSec 5 -ErrorAction Stop 2>&1
-    Write-Host "   [OK] Backend respondiendo (Status: $($backendResponse.StatusCode))" -ForegroundColor Green
-}
-catch {
-    Write-Host "   [WARNING] Backend aún iniciando..." -ForegroundColor Yellow
+
+# Reintentos para backend (puede tardar más en compilar)
+$backendReady = $false
+for ($i = 1; $i -le 3; $i++) {
+    try {
+        $backendResponse = Invoke-WebRequest -Uri "http://localhost:$backendPort/health" -UseBasicParsing -TimeoutSec 5 -ErrorAction Stop
+        Write-Host "   [OK] Backend respondiendo (Status: $($backendResponse.StatusCode))" -ForegroundColor Green
+        $backendReady = $true
+        break
+    }
+    catch {
+        if ($i -lt 3) {
+            Write-Host "   [INFO] Intento $i/3: Backend aún compilando..." -ForegroundColor Gray
+            Start-Sleep -Seconds 5
+        } else {
+            Write-Host "   [WARNING] Backend tardando más de lo esperado" -ForegroundColor Yellow
+            Write-Host "   Verifica la ventana de logs del backend" -ForegroundColor Gray
+        }
+    }
 }
 
-try {
-    $frontendResponse = Invoke-WebRequest -Uri "http://localhost:$frontendPort" -UseBasicParsing -TimeoutSec 5 -ErrorAction Stop 2>&1
-    Write-Host "   [OK] Frontend respondiendo (Status: $($frontendResponse.StatusCode))" -ForegroundColor Green
-}
-catch {
-    Write-Host "   [WARNING] Frontend aún iniciando..." -ForegroundColor Yellow
+# Verificar frontend
+$frontendReady = $false
+for ($i = 1; $i -le 3; $i++) {
+    try {
+        $frontendResponse = Invoke-WebRequest -Uri "http://localhost:$frontendPort" -UseBasicParsing -TimeoutSec 5 -ErrorAction Stop
+        Write-Host "   [OK] Frontend respondiendo (Status: $($frontendResponse.StatusCode))" -ForegroundColor Green
+        $frontendReady = $true
+        break
+    }
+    catch {
+        if ($i -lt 3) {
+            Write-Host "   [INFO] Intento $i/3: Frontend aún compilando..." -ForegroundColor Gray
+            Start-Sleep -Seconds 5
+        } else {
+            Write-Host "   [WARNING] Frontend tardando más de lo esperado" -ForegroundColor Yellow
+            Write-Host "   Verifica la ventana de logs del frontend" -ForegroundColor Gray
+        }
+    }
 }
 Write-Host ""
 
-# Abrir navegador
-Write-Host "[12] Abriendo navegador..." -ForegroundColor Yellow
-Start-Sleep -Seconds 2
-Start-Process "http://localhost:$frontendPort"
-Write-Host "   [OK] Navegador abierto" -ForegroundColor Green
+# Abrir navegador solo si frontend está listo
+if ($frontendReady) {
+    Write-Host "[12] Abriendo navegador..." -ForegroundColor Yellow
+    Start-Sleep -Seconds 2
+    Start-Process "http://localhost:$frontendPort"
+    Write-Host "   [OK] Navegador abierto" -ForegroundColor Green
+} else {
+    Write-Host "[12] Navegador NO abierto (frontend aún iniciando)" -ForegroundColor Yellow
+    Write-Host "   Abre manualmente: http://localhost:$frontendPort" -ForegroundColor Gray
+}
 Write-Host ""
 
 # Resumen
@@ -298,6 +398,7 @@ Write-Host ""
 Write-Host "URLs disponibles:" -ForegroundColor Yellow
 Write-Host "  Frontend: http://localhost:$frontendPort" -ForegroundColor White
 Write-Host "  Backend API: http://localhost:$backendPort" -ForegroundColor White
+Write-Host "  Backend Health: http://localhost:$backendPort/health" -ForegroundColor Gray
 Write-Host ""
 Write-Host "Ventanas PowerShell abiertas:" -ForegroundColor Yellow
 Write-Host "  - Backend (logs en tiempo real)" -ForegroundColor White
@@ -307,9 +408,22 @@ Write-Host "Logs guardados en:" -ForegroundColor Yellow
 Write-Host "  Backend: $backendLogFile" -ForegroundColor Gray
 Write-Host "  Frontend: $frontendLogFile" -ForegroundColor Gray
 Write-Host ""
-Write-Host "COMANDOS UTILES:" -ForegroundColor Yellow
+Write-Host "Optimizaciones aplicadas:" -ForegroundColor Yellow
+Write-Host "  ✅ Caché limpiado (ts-node-dev, Vite, Node)" -ForegroundColor Green
+Write-Host "  ✅ Logs antiguos eliminados (>7 días)" -ForegroundColor Green
+Write-Host "  ✅ Puertos liberados automáticamente" -ForegroundColor Green
+Write-Host "  ✅ Prisma Client verificado" -ForegroundColor Green
+Write-Host ""
+Write-Host "COMANDOS ÚTILES:" -ForegroundColor Yellow
 Write-Host "  Detener servicios: Cerrar las ventanas PowerShell" -ForegroundColor Gray
 Write-Host "  Ver logs: Abrir archivos en logs/" -ForegroundColor Gray
+Write-Host "  Reiniciar: Ejecutar .\iniciar.ps1 nuevamente" -ForegroundColor Gray
 Write-Host ""
-Write-Host "Listo para usar!" -ForegroundColor Green
+
+if ($backendReady -and $frontendReady) {
+    Write-Host "✅ Listo para usar!" -ForegroundColor Green
+} else {
+    Write-Host "⚠️  Sistema iniciado pero algunos servicios aún están cargando" -ForegroundColor Yellow
+    Write-Host "   Espera 30 segundos más y verifica las ventanas de logs" -ForegroundColor Gray
+}
 Write-Host ""

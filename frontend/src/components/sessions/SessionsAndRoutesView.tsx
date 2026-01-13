@@ -35,6 +35,9 @@ import GlobalFiltersBar from '../filters/GlobalFiltersBar';
 import { useNarratives } from '../../hooks/useNarratives';
 import TabExportButton from '../export/TabExportButton';
 import { DailyTimelineContainer } from './DailyTimelineContainer';
+import { SaveCaseStudyModal } from '../formacion/SaveCaseStudyModal';
+import { ComparisonView } from '../formacion/ComparisonView';
+import { EvaluateSessionModal } from '../formacion/EvaluateSessionModal';
 
 interface Session {
     id: string;
@@ -175,6 +178,11 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     // ✅ MEJORA: Estado para indicador de progreso en exportación PDF
     const [exportingPDF, setExportingPDF] = useState(false);
+    
+    // Estado para modales de formación
+    const [saveCaseModalOpen, setSaveCaseModalOpen] = useState(false);
+    const [comparisonModalOpen, setComparisonModalOpen] = useState(false);
+    const [evaluateModalOpen, setEvaluateModalOpen] = useState(false);
 
     // ✅ MEJORA: Atajos de teclado para navegación y acciones
     useEffect(() => {
@@ -1192,6 +1200,12 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                 si: event.si,
                                 roll: event.roll,
                                 ay: event.ay,
+                                // ✅ NUEVOS CAMPOS: Dirección y aceleraciones
+                                turn_direction: event.turn_direction,
+                                lateral_accel: event.lateral_accel,
+                                longitudinal_accel: event.longitudinal_accel,
+                                vertical_accel: event.vertical_accel,
+                                angular_velocity: event.angular_velocity,
                                 ax: event.ax,
                                 az: event.az,
                                 gx: event.gx,
@@ -2173,9 +2187,19 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     }
 
     return (
-        <div className="space-y-3" id="sesiones-tab-content" style={{ padding: '0', backgroundColor: '#ffffff' }}>
-            {/* Barra de filtros unificada */}
-            <div style={{ margin: '0 12px 12px 12px' }}>
+        <div className="space-y-0" id="sesiones-tab-content" style={{ padding: '0', margin: '0', backgroundColor: 'transparent', minHeight: '100%' }}>
+            {/* Barra de filtros unificada - Fija al header */}
+            <div style={{ 
+                margin: '0', 
+                padding: '12px 16px', 
+                backgroundColor: '#ffffff', 
+                borderBottom: '1px solid #e5e7eb',
+                position: 'fixed',
+                top: '64px',
+                left: 0,
+                right: 0,
+                zIndex: 999
+            }}>
                 <GlobalFiltersBar
                     hideEndDate={true}
                     hidePresets={true}
@@ -2189,47 +2213,58 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     selectedVehicleId={selectedVehicleId}
                     dailySummaries={dailySummaries}
                     sessions={sessions}
+                    showFormacionButtons={true}
+                    onCompareClick={() => setComparisonModalOpen(true)}
+                    onSaveCaseClick={() => setSaveCaseModalOpen(true)}
+                    onEvaluateClick={() => setEvaluateModalOpen(true)}
                 />
-
-                {/* ✅ MEJORA: Controles de paginación más visibles */}
-                {sessions.length > 0 && pagination && (
-                    <Paper elevation={1} sx={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        p: 2,
-                        mt: 2,
-                        borderRadius: 2
-                    }}>
-                        <Box>
-                            <Typography variant="body1" fontWeight={600}>
-                                Página {page} de {pagination.totalPages || 1}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                                Mostrando {((page - 1) * limit) + 1} - {Math.min(page * limit, pagination.total || sessions.length)} de {pagination.total || sessions.length} sesiones
-                            </Typography>
-                        </Box>
-                        <Pagination
-                            count={pagination.totalPages || Math.ceil((pagination.total || sessions.length) / limit)}
-                            page={page}
-                            onChange={(event, value) => {
-                                setPage(value);
-                                // Scroll al inicio del contenido
-                                const content = document.getElementById('sesiones-tab-content');
-                                if (content) {
-                                    content.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                                }
-                            }}
-                            color="primary"
-                            size="large"
-                            siblingCount={2}
-                            boundaryCount={1}
-                            showFirstButton
-                            showLastButton
-                        />
-                    </Paper>
-                )}
             </div>
+
+            {/* Contenedor del contenido con padding-top para compensar filtros fijos */}
+            <div style={{ paddingTop: '80px' }}>
+
+            {/* ✅ MEJORA: Controles de paginación más visibles */}
+            {sessions.length > 0 && pagination && (
+                <Paper elevation={0} sx={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    p: 2,
+                    mt: 2,
+                    mb: 2,
+                    mx: 2,
+                    borderRadius: 2,
+                    border: '1px solid #e5e7eb',
+                    backgroundColor: '#ffffff'
+                }}>
+                    <Box>
+                        <Typography variant="body1" fontWeight={600}>
+                            Página {page} de {pagination.totalPages || 1}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                            Mostrando {((page - 1) * limit) + 1} - {Math.min(page * limit, pagination.total || sessions.length)} de {pagination.total || sessions.length} sesiones
+                        </Typography>
+                    </Box>
+                    <Pagination
+                        count={pagination.totalPages || Math.ceil((pagination.total || sessions.length) / limit)}
+                        page={page}
+                        onChange={(event, value) => {
+                            setPage(value);
+                            // Scroll al inicio del contenido
+                            const content = document.getElementById('sesiones-tab-content');
+                            if (content) {
+                                content.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }
+                        }}
+                        color="primary"
+                        size="large"
+                        siblingCount={2}
+                        boundaryCount={1}
+                        showFirstButton
+                        showLastButton
+                    />
+                </Paper>
+            )}
 
             {/* Botones Exportar PDF - Movidos a GlobalFiltersBar */}
 
@@ -2537,10 +2572,78 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                     label="Exportar Reporte de Sesión"
                                 />
                             )}
+                            
+                            {/* Botones de formación movidos arriba - este bloque ya no se usa */}
                     </div>
                 </div>
-            )
-            }
+            )}
+            </div>
+
+            {/* Modal para comparar sesiones */}
+            {currentDailySummary && (
+                <ComparisonView
+                    open={comparisonModalOpen}
+                    onClose={() => setComparisonModalOpen(false)}
+                    initialSessionA={{
+                        vehicleId: selectedVehicleId,
+                        sessionId: currentDailySummary.sessionIds?.[0] || ''
+                    }}
+                />
+            )}
+
+            {/* Modal para guardar caso de estudio */}
+            {currentDailySummary && routeData && (
+                <SaveCaseStudyModal
+                    open={saveCaseModalOpen}
+                    onClose={() => setSaveCaseModalOpen(false)}
+                    sessionData={{
+                        sessionId: currentDailySummary.sessionIds?.[0] || '',
+                        vehicleId: selectedVehicleId,
+                        vehicleName: currentDailySummary.vehicleName,
+                        date: selectedDay,
+                        duration: currentDailySummary.totalDuration || 0,
+                        distance: currentDailySummary.totalKm || 0,
+                        avgSpeed: currentDailySummary.avgSpeed || 0,
+                        maxSpeed: currentDailySummary.maxSpeed || 0,
+                        eventCount: currentDailySummary.eventCount || 0,
+                        rotativoTime: currentDailySummary.rotativoTime
+                    }}
+                    onSuccess={() => {
+                        setSnackbar({
+                            open: true,
+                            message: '✅ Caso de estudio guardado correctamente',
+                            severity: 'success'
+                        });
+                    }}
+                />
+            )}
+
+            {/* Modal para evaluar sesión */}
+            {currentDailySummary && routeData && (
+                <EvaluateSessionModal
+                    open={evaluateModalOpen}
+                    onClose={() => setEvaluateModalOpen(false)}
+                    sessionData={{
+                        sessionId: currentDailySummary.sessionIds?.[0] || '',
+                        vehicleId: selectedVehicleId,
+                        vehicleName: currentDailySummary.vehicleName,
+                        date: selectedDay,
+                        duration: currentDailySummary.totalDurationSeconds || 0,
+                        distance: currentDailySummary.totalDistanceKm || 0,
+                        avgSpeed: currentDailySummary.avgSpeed || 0,
+                        maxSpeed: currentDailySummary.maxSpeed || 0,
+                        eventCount: currentDailySummary.eventCount || 0,
+                        rotativoTime: currentDailySummary.rotativoTime
+                    }}
+                    onSuccess={() => {
+                        setSnackbar({
+                            open: true,
+                            message: '✅ Evaluación guardada correctamente',
+                            severity: 'success'
+                        });
+                    }}
+                />
+            )}
 
             {/* ✅ MEJORA: Snackbar para mensajes (reemplazo de alert()) */}
             <Snackbar

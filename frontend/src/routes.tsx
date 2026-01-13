@@ -42,6 +42,16 @@ const ReportesUnificadosPage = lazy(() => import('./pages/ReportesUnificadosPage
 // const AutomatedReportsPage = lazy(() => import('./pages/AutomatedReportsPage'));
 import AutomatedReportsPage from './pages/AutomatedReportsPage';
 
+// 🆕 Visor para Formación (legacy)
+const VisorPage = lazy(() => import('./pages/VisorPage'));
+
+// 🎓 Aplicación de Formación para Emergencias
+const FormacionLayout = lazy(() => import('./components/formacion/FormacionLayout').then(m => ({ default: m.FormacionLayout })));
+const LoginFormacion = lazy(() => import('./pages/formacion/LoginFormacion').then(m => ({ default: m.LoginFormacion })));
+const VisorFormacionPage = lazy(() => import('./pages/formacion/VisorFormacionPage').then(m => ({ default: m.VisorFormacionPage })));
+const CasosEstudioPage = lazy(() => import('./pages/formacion/CasosEstudioPage').then(m => ({ default: m.CasosEstudioPage })));
+const EvaluacionPage = lazy(() => import('./pages/formacion/EvaluacionPage').then(m => ({ default: m.EvaluacionPage })));
+
 // Regular imports for frequently used pages
 import { ObservabilityPage } from './components/observability/ObservabilityPage';
 import { SingleSessionUpload } from './components/upload/SingleSessionUpload';
@@ -95,7 +105,20 @@ export const AppRoutes: React.FC = () => {
                 <Route path="/register" element={
                     isAuthenticated ? <Navigate to="/dashboard" replace /> : <Register />
                 } />
+                {/* 🆕 Login específico para visor (redirige a /visor en vez de /dashboard) */}
+                <Route path="/login-visor" element={
+                    isAuthenticated ? <Navigate to="/visor" replace /> : <Login />
+                } />
             </Route>
+
+            {/* 🆕 Ruta del Visor Operativo (sin MainLayout, solo el visor) */}
+            <Route path="/visor" element={
+                <ProtectedRoute>
+                    <Suspense fallback={<PageLoadingSpinner />}>
+                        <VisorPage />
+                    </Suspense>
+                </ProtectedRoute>
+            } />
 
             {/* Rutas protegidas */}
             <Route element={<MainLayout />}>
@@ -356,6 +379,42 @@ export const AppRoutes: React.FC = () => {
                             <RouteAnalysis />
                         </Suspense>
                     </ProtectedRoute>
+                } />
+            </Route>
+
+            {/* 🎓 APLICACIÓN DE FORMACIÓN PARA EMERGENCIAS */}
+            {/* Login de formación (ruta pública) */}
+            <Route path="/login-formacion" element={
+                isAuthenticated ? <Navigate to="/formacion/visor" replace /> : (
+                    <Suspense fallback={<PageLoadingSpinner />}>
+                        <LoginFormacion />
+                    </Suspense>
+                )
+            } />
+
+            {/* Rutas de formación (protegidas con layout propio) */}
+            <Route path="/formacion" element={
+                <ProtectedRoute>
+                    <Suspense fallback={<PageLoadingSpinner />}>
+                        <FormacionLayout />
+                    </Suspense>
+                </ProtectedRoute>
+            }>
+                <Route index element={<Navigate to="/formacion/visor" replace />} />
+                <Route path="visor" element={
+                    <Suspense fallback={<PageLoadingSpinner />}>
+                        <VisorFormacionPage />
+                    </Suspense>
+                } />
+                <Route path="casos" element={
+                    <Suspense fallback={<PageLoadingSpinner />}>
+                        <CasosEstudioPage />
+                    </Suspense>
+                } />
+                <Route path="evaluacion" element={
+                    <Suspense fallback={<PageLoadingSpinner />}>
+                        <EvaluacionPage />
+                    </Suspense>
                 } />
             </Route>
 

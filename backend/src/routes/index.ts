@@ -87,6 +87,8 @@ import uploadUnifiedRoutes from './upload-unified';
 import uploadsRoutes from './uploads';
 import vehicleRoutes from './vehicles';
 import zonesRoutes from './zones';
+import caseStudiesRoutes from './caseStudies';
+import evaluationsRoutes from './evaluations';
 
 // ✅ Cache instance para timeline (30 minutos TTL)
 const cacheService = new CacheService({ ttl: 30 * 60 * 1000 });
@@ -616,6 +618,12 @@ router.get('/sessions/timeline', authenticate, requireOrg, async (req, res) => {
                 severity: true,
                 speed: true,
                 rotativoState: true,
+        // ✅ NUEVO: Campos de dirección y aceleraciones
+        turn_direction: true,
+        lateral_accel: true,
+        longitudinal_accel: true,
+        vertical_accel: true,
+        angular_velocity: true,
                 details: true,
                 keyType: true
             }
@@ -2942,6 +2950,10 @@ router.post('/clean-all-sessions', authenticate, async (req, res) => {
 
 // System status routes
 router.use('/system', systemStatusRoutes);
+
+// Case Studies routes (Formación)
+router.use('/case-studies', caseStudiesRoutes);
+router.use('/evaluations', evaluationsRoutes);
 
 export default router;
 

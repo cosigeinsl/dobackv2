@@ -428,8 +428,7 @@ export async function generateTimelineFromSessions(
         }
     });
 
-    // 3. Cargar eventos de estabilidad usando queryRaw para evitar problemas con nombres de campos
-    // Usar findMany de Prisma en lugar de queryRaw para evitar problemas con nombres de columnas
+    // 3. Cargar eventos de estabilidad con campos nuevos de dirección
     const stabilityEventsRaw = await prisma.stability_events.findMany({
         where: {
             session_id: { in: sessionIds }
@@ -446,7 +445,13 @@ export async function generateTimelineFromSessions(
             speed: true,
             rotativoState: true,
             details: true,
-            keyType: true
+            keyType: true,
+            // ✅ NUEVO: Campos de dirección y aceleraciones
+        turn_direction: true,
+        lateral_accel: true,
+        longitudinal_accel: true,
+        vertical_accel: true,
+        angular_velocity: true
         }
     }).catch((error) => {
         logger.error('Error cargando eventos de estabilidad:', error);
@@ -1018,7 +1023,12 @@ export async function generateTimelineFromSessions(
                 stability: {
                     tipo: e.type,
                     severidad: e.severity,
-                    si: details?.si
+                    si: details?.si,
+                    // ✅ NUEVO: Campos de dirección
+                turnDirection: e.turn_direction,
+                lateralAccel: e.lateral_accel,
+                longitudinalAccel: e.longitudinal_accel,
+                verticalAccel: e.vertical_accel
                 }
             };
         }
@@ -1031,7 +1041,12 @@ export async function generateTimelineFromSessions(
             si: (e.details as any)?.si,
             lat: e.lat || 0,
             lon: e.lon || 0,
-            anchorIdx
+            anchorIdx,
+            // ✅ NUEVO: Campos de dirección
+                turnDirection: e.turn_direction,
+                lateralAccel: e.lateral_accel,
+                longitudinalAccel: e.longitudinal_accel,
+                verticalAccel: e.vertical_accel
         };
     });
 

@@ -143,20 +143,24 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
             const evaluationData = {
                 sessionId: sessionData.sessionId,
                 studentName: studentName.trim(),
-                score,
+                score: Number(score), // Asegurar que es número
                 status,
-                rating,
+                rating: Number(rating), // Asegurar que es número
                 notes: notes.trim(),
-                strongPoints,
-                improvementAreas,
-                eventCount: sessionData.eventCount,
-                duration: sessionData.duration,
+                strongPoints: strongPoints.filter(p => p.trim()),
+                improvementAreas: improvementAreas.filter(a => a.trim()),
+                eventCount: sessionData.eventCount || 0,
+                duration: sessionData.duration || 0,
                 vehicleId: sessionData.vehicleId,
                 vehicleName: sessionData.vehicleName,
                 sessionDate: sessionData.date
             };
 
+            logger.info('📤 Enviando evaluación al backend:', evaluationData);
+
             const response = await apiService.post('/api/evaluations', evaluationData);
+            
+            logger.info('📥 Respuesta del backend:', response);
 
             if (response.success) {
                 logger.info('✅ Evaluación creada exitosamente');

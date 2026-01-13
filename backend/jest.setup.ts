@@ -1,11 +1,12 @@
 import { createMockPrisma } from './src/test/utils';
 
-// Configurar variables de entorno para tests
-process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/DobackSoft_test';
+// ✅ FASE -1: Configurar variables de entorno para tests con credenciales correctas
+process.env.DATABASE_URL = 'postgresql://postgres:cosigein@localhost:5432/dobacksoft?schema=public';
 process.env.JWT_SECRET = 'test-secret-key';
 process.env.JWT_EXPIRES_IN = '1h';
 process.env.PORT = '3001';
 process.env.NODE_ENV = 'test';
+process.env.USE_ADVANCED_DETECTOR = 'false';
 process.env.EMAIL_HOST = 'smtp.test.com';
 process.env.EMAIL_PORT = '587';
 process.env.EMAIL_USER = 'test@test.com';

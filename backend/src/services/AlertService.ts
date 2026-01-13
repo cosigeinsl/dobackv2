@@ -76,17 +76,17 @@ export class AlertService {
                 const uploadedFiles = await prisma.archivoSubido.findMany({
                     where: {
                         vehiculoId: vehicle.id,
-                        uploadedAt: {
+                        fechaSubida: {
                             gte: checkDate,
                             lte: endOfCheckDate
                         }
                     },
                     select: {
-                        fileType: true
+                        tipo: true
                     }
                 });
 
-                const uploadedTypes = [...new Set(uploadedFiles.map(f => f.fileType))];
+                const uploadedTypes = [...new Set(uploadedFiles.map(f => f.tipo))];
                 const missingTypes = expectedFileTypes.filter(type => !uploadedTypes.includes(type));
 
                 // Solo crear alerta si faltan archivos Y es un día laboral (no crear alertas para días futuros)

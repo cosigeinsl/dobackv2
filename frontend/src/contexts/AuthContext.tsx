@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { authService } from '../services/auth';
 import { apiService } from '../services/api';
 import { AuthContextType, AuthState, RegisterPayload, UserRole } from '../types/auth';
@@ -226,7 +226,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     initialize();
   }, []);
 
-  const login = async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string) => {
     try {
       setState((prev) => ({ ...prev, isLoading: true, error: null }));
       logger.info('Iniciando proceso de login', { email });
@@ -269,9 +269,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }));
       throw error;
     }
-  };
+  }, []);
 
-  const register = async (payload: RegisterPayload) => {
+  const register = useCallback(async (payload: RegisterPayload) => {
     try {
       setState((prev) => ({ ...prev, isLoading: true, error: null }));
       await authService.register(payload);
@@ -295,9 +295,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }));
       throw error;
     }
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await authService.logout();
     } finally {
@@ -308,9 +308,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading: false,
       }));
     }
-  };
+  }, []);
 
-  const refreshToken = async () => {
+  const refreshToken = useCallback(async () => {
     try {
       await authService.refreshToken();
       const user = authService.getCurrentUser();
@@ -329,12 +329,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         error: error instanceof Error ? error.message : 'Error al refrescar token',
       }));
     }
-  };
+  }, []);
 
-  const hasRole = (role: UserRole): boolean => authService.hasRole(role);
-  const isAdmin = (): boolean => hasRole('ADMIN');
+  const hasRole = useCallback((role: UserRole): boolean => authService.hasRole(role), []);
+  const isAdmin = useCallback((): boolean => authService.hasRole('ADMIN'), []);
 
-  const switchRole = async (newRole: string) => {
+  const switchRole = useCallback(async (newRole: string) => {
     try {
       setState((prev) => ({ ...prev, isLoading: true }));
       logger.info('Cambiando rol temporalmente', { newRole });
@@ -359,9 +359,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }));
       throw error;
     }
-  };
+  }, []);
 
-  const value: AuthContextType = {
+  const value: AuthContextType = useMemo(() => ({
     ...state,
     login,
     register,
@@ -370,7 +370,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     hasRole,
     isAdmin,
     switchRole,
-  };
+  }), [
+    state.user,
+    state.isAuthenticated,
+    state.isLoading,
+    state.error,
+    state.isInitialized,
+    login,
+    register,
+    logout,
+    refreshToken,
+    hasRole,
+    isAdmin,
+    switchRole
+  ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

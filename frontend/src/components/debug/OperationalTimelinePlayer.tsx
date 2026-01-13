@@ -83,6 +83,11 @@ interface TimelinePoint {
         tipo: string;
         severidad: string;
         si?: number;
+        // ✅ NUEVO: Dirección y aceleraciones
+        turnDirection?: 'derecha' | 'izquierda' | 'frontal' | 'recto';
+        lateralAccel?: number;
+        longitudinalAccel?: number;
+        verticalAccel?: number;
     };
     speedViolation?: {
         limite: number;
@@ -124,6 +129,11 @@ interface OperationalTimelinePlayerProps {
         severidad: string;
         si?: number;
         anchorIdx?: number;
+        // ✅ NUEVO: Dirección y aceleraciones
+        turnDirection?: 'derecha' | 'izquierda' | 'frontal' | 'recto';
+        lateralAccel?: number;
+        longitudinalAccel?: number;
+        verticalAccel?: number;
     }>;
     speedViolations: Array<{
         id?: string;
@@ -1230,6 +1240,9 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                             hasStabilityEvent={!!eventsAtCurrent.stability}
                             onToggleExpanded={() => setStabilometreMode('expanded')}
                             siHistory={siHistory}
+                            // ✅ NUEVO: Pasar dirección y aceleración lateral desde evento actual
+                            turnDirection={currentInstant?.stability?.turnDirection}
+                            lateralAccel={currentInstant?.stability?.lateralAccel}
                         />
                     ) : (
                         <StabilometreExpanded

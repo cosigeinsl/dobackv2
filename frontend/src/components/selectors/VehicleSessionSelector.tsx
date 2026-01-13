@@ -50,7 +50,8 @@ export const VehicleSessionSelector: React.FC<VehicleSessionSelectorProps> = ({
         const loadVehicles = async () => {
             setLoading(true);
             try {
-                const data = await apiService.get('/api/vehicles');
+                logger.info('🚗 Cargando vehículos desde /api/dashboard/vehicles');
+                const data = await apiService.get('/api/dashboard/vehicles');
                 if (data.success && data.data && Array.isArray(data.data)) {
                     // Mapear vehículos de PostgreSQL al formato esperado
                     const mappedVehicles: Vehicle[] = data.data.map((v: any) => ({
@@ -79,17 +80,27 @@ export const VehicleSessionSelector: React.FC<VehicleSessionSelectorProps> = ({
     useEffect(() => {
         const loadSessions = async () => {
             if (!selectedVehicleId) {
+                logger.info('⚠️ No hay vehículo seleccionado, limpiando sesiones');
                 setSessions([]);
                 return;
             }
 
+            logger.info('🔍 Cargando sesiones para vehículo:', selectedVehicleId);
             setLoading(true);
             try {
                 const data = await apiService.get(`/api/sessions?vehicleId=${selectedVehicleId}&limit=20`);
+                logger.info('📥 Respuesta de /api/sessions:', { 
+                    success: data.success, 
+                    dataExists: !!data.data, 
+                    isArray: Array.isArray(data.data),
+                    count: data.data?.length || 0
+                });
+                
                 if (data.success && data.data && Array.isArray(data.data)) {
                     // Mapear sesiones de PostgreSQL al formato esperado
                     // Solo incluir sesiones que tienen datos GPS válidos (pointsCount > 0)
                     const sessionsWithGPS = data.data.filter((s: any) => (s.pointsCount || s.gpsPoints || 0) > 0);
+                    logger.info(`✅ Sesiones con GPS: ${sessionsWithGPS.length} de ${data.data.length} total`);
 
                     const mappedSessions: Session[] = sessionsWithGPS
                         .map((s: any) => {
@@ -133,12 +144,18 @@ export const VehicleSessionSelector: React.FC<VehicleSessionSelectorProps> = ({
                                 status: s.status || 'completed'
                             };
                         });
+                    logger.info(`✅ Sesiones mapeadas: ${mappedSessions.length}`, mappedSessions.slice(0, 3));
                     setSessions(mappedSessions);
                 } else {
+                    logger.warn('⚠️ No hay datos de sesiones o formato incorrecto', data);
                     setSessions([]);
                 }
-            } catch (error) {
-                logger.error('Error cargando sesiones', { error });
+            } catch (error: any) {
+                logger.error('❌ Error cargando sesiones:', { 
+                    error: error.message,
+                    vehicleId: selectedVehicleId,
+                    endpoint: `/api/sessions?vehicleId=${selectedVehicleId}&limit=20`
+                });
                 setSessions([]);
             } finally {
                 setLoading(false);
@@ -163,9 +180,9 @@ export const VehicleSessionSelector: React.FC<VehicleSessionSelectorProps> = ({
 
     return (
         <Box className={`${className}`}>
-            <Grid container spacing={1} alignItems="center">
+            <Grid container spacing={2} alignItems="center">
                 {/* Selector de Vehículo */}
-                <Grid item xs={12} sm={6}>
+                <Grid item xs={6}>
                     <FormControl fullWidth size="small">
                         <InputLabel id="vehicle-select-label">
                             <Box display="flex" alignItems="center" gap={0.5}>
@@ -193,7 +210,7 @@ export const VehicleSessionSelector: React.FC<VehicleSessionSelectorProps> = ({
 
                 {/* Selector de Sesión */}
                 {showSessionSelector && (
-                    <Grid item xs={12} sm={6}>
+                    <Grid item xs={6}>
                         <FormControl fullWidth size="small" disabled={!selectedVehicleId}>
                             <InputLabel id="session-select-label">
                                 <Box display="flex" alignItems="center" gap={0.5}>

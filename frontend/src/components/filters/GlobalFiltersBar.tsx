@@ -1,4 +1,5 @@
 import { Delete as DeleteIcon, PictureAsPdf as PdfIcon, Save as SaveIcon } from '@mui/icons-material';
+import { useEffect } from 'react';
 import {
     Autocomplete,
     Box,
@@ -43,6 +44,11 @@ interface GlobalFiltersBarProps {
     selectedVehicleId?: string | null;
     dailySummaries?: Array<{ vehicleId: string; date: string }>;
     sessions?: Array<{ vehicleId: string; dateKey?: string }>;
+    // 🆕 Botones de formación
+    onCompareClick?: () => void;
+    onSaveCaseClick?: () => void;
+    onEvaluateClick?: () => void;
+    showFormacionButtons?: boolean;
 }
 
 const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
@@ -57,7 +63,11 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     reportGenerationProgress = null,
     selectedVehicleId,
     dailySummaries = [],
-    sessions = []
+    sessions = [],
+    onCompareClick,
+    onSaveCaseClick,
+    onEvaluateClick,
+    showFormacionButtons = false
 }) => {
     const { user } = useAuth();
     const isManager = user?.role === 'MANAGER';
@@ -74,6 +84,19 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
         applyPreset,
         activePreset
     } = useGlobalFilters();
+    
+    // 🔍 DEBUG: Ver qué datos tenemos
+    useEffect(() => {
+        logger.info('🔍 GlobalFiltersBar - Estado actual:', {
+            vehiclesCount: vehicles.length,
+            fireStationsCount: fireStations.length,
+            selectedFireStation,
+            hideParks,
+            hidePDFButton,
+            vehicles: vehicles.slice(0, 3),
+            fireStations: fireStations.slice(0, 3)
+        });
+    }, [vehicles, fireStations, hideParks]);
 
     // Hook para exportación PDF
     const { exportPDF, isExporting } = usePDFExportContext();
@@ -968,6 +991,71 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 {reportGenerationProgress.currentDate}
                             </Typography>
                         )}
+                    </Box>
+                )}
+
+                {/* ✅ BOTONES DE FORMACIÓN */}
+                {showFormacionButtons && (
+                    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexShrink: 0 }}>
+                        <Button
+                            variant="contained"
+                            size="small"
+                            onClick={onCompareClick}
+                            sx={{
+                                backgroundColor: '#9333ea',
+                                color: 'white',
+                                fontSize: '0.75rem',
+                                fontWeight: 600,
+                                height: '32px',
+                                px: 2,
+                                textTransform: 'none',
+                                '&:hover': {
+                                    backgroundColor: '#7e22ce'
+                                }
+                            }}
+                        >
+                            🟣 Comparar
+                        </Button>
+
+                        <Button
+                            variant="contained"
+                            size="small"
+                            onClick={onSaveCaseClick}
+                            sx={{
+                                backgroundColor: '#2563eb',
+                                color: 'white',
+                                fontSize: '0.75rem',
+                                fontWeight: 600,
+                                height: '32px',
+                                px: 2,
+                                textTransform: 'none',
+                                '&:hover': {
+                                    backgroundColor: '#1d4ed8'
+                                }
+                            }}
+                        >
+                            🔵 Guardar Caso
+                        </Button>
+
+                        <Button
+                            variant="contained"
+                            size="small"
+                            onClick={onEvaluateClick}
+                            sx={{
+                                backgroundColor: '#ea580c',
+                                color: 'white',
+                                fontSize: '0.75rem',
+                                fontWeight: 600,
+                                height: '32px',
+                                px: 2,
+                                textTransform: 'none',
+                                '&:hover': {
+                                    backgroundColor: '#c2410c'
+                                }
+                            }}
+                        >
+                            🟠 Evaluar
+                        </Button>
                     </Box>
                 )}
 

@@ -584,7 +584,7 @@ model GestorDeEventoVehicle {
 }
 
 model GpsMeasurement {
-  id         String                        @id @default(dbgenerated("gen_random_uuid()"))
+  id         String                                 @id @default(dbgenerated("gen_random_uuid()"))
   latitude   Float
   longitude  Float
   altitude   Float
@@ -592,7 +592,7 @@ model GpsMeasurement {
   satellites Int
   quality    String?
   sessionId  String
-  createdAt  DateTime                      @default(now())
+  createdAt  DateTime                               @default(now())
   hdop       Float?
   timestamp  DateTime
   updatedAt  DateTime
@@ -600,7 +600,7 @@ model GpsMeasurement {
   heading    Float?
   accuracy   Float?
   geog       Unsupported("geography(Point, 4326)")?
-  Session    Session                       @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  Session    Session                                @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([sessionId, timestamp], map: "gpsmeasurement_sessionid_timestamp_unique")
   @@index([geog], map: "idx_gps_geog", type: Gist)
@@ -672,20 +672,20 @@ model Notification {
 }
 
 model OrganizationConfig {
-  id                           String         @id @default(dbgenerated("gen_random_uuid()"))
-  organizationId               String         @unique
-  reportSchedule               ReportSchedule @default(MONTHLY)
-  notificationSettings         Json
-  stabilityThresholds          Json
-  telemetryThresholds          Json
+  id                         String         @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId             String         @unique
+  reportSchedule             ReportSchedule @default(MONTHLY)
+  notificationSettings       Json
+  stabilityThresholds        Json
+  telemetryThresholds        Json
   // Automated Reports Configuration
-  automatedReportsEnabled      Boolean        @default(false)
-  automatedReportsFrequency    String?        // 'weekly' | 'monthly'
-  automatedReportsRecipients   String[]       @default([])
-  automatedReportsLastSent     DateTime?
-  createdAt                    DateTime       @default(now())
-  updatedAt                    DateTime
-  Organization                 Organization   @relation(fields: [organizationId], references: [id])
+  automatedReportsEnabled    Boolean        @default(false)
+  automatedReportsFrequency  String? // 'weekly' | 'monthly'
+  automatedReportsRecipients String[]       @default([])
+  automatedReportsLastSent   DateTime?
+  createdAt                  DateTime       @default(now())
+  updatedAt                  DateTime
+  Organization               Organization   @relation(fields: [organizationId], references: [id])
 }
 
 model ParkKPI {
@@ -885,9 +885,9 @@ model ZoneAudit {
 // ❌ ELIMINADO: debug_overspeed (Tabla debug ignorada, sin utilidad)
 
 model stability_events {
-  id              String                        @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id              String   @id @default(dbgenerated("(gen_random_uuid())::text"))
   session_id      String
-  timestamp       DateTime                      @db.Timestamptz(6)
+  timestamp       DateTime @db.Timestamptz(6)
   lat             Float?
   lon             Float?
   type            String
@@ -896,9 +896,17 @@ model stability_events {
   rotativoState   Int? // Estado del rotativo (0=apagado, 1=encendido, 2=clave2, 5=clave5)
   details         Json?
   keyType         Int? // Tipo de clave operacional en el momento del evento (0, 2, 5)
-  interpolatedGPS Boolean                       @default(false) // Si las coordenadas GPS fueron interpoladas
-  geog            Unsupported("geography(Point, 4326)")?
-  Session         Session                       @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_session")
+  interpolatedGPS Boolean  @default(false) // Si las coordenadas GPS fueron interpoladas
+
+  // ✅ NUEVOS CAMPOS - Dirección y detalles de maniobra
+  turnDirection     String? @map("turn_direction") // 'derecha' | 'izquierda' | 'frontal' | 'recto' - Dirección de la curva/maniobra (basado en ax)
+  lateralAccel      Float?  @map("lateral_accel") // Aceleración lateral (ax) en m/s²
+  longitudinalAccel Float?  @map("longitudinal_accel") // Aceleración longitudinal (ay) en m/s²
+  verticalAccel     Float?  @map("vertical_accel") // Aceleración vertical (az) en m/s²
+  angularVelocity   Float?  @map("angular_velocity") // Magnitud velocidad angular total (sqrt(gx²+gy²+gz²)) en °/s
+
+  geog    Unsupported("geography(Point, 4326)")?
+  Session Session                                @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_session")
 
   @@index([session_id], map: "idx_stability_events_session")
   @@index([session_id, timestamp(sort: Desc)], map: "idx_stability_events_session_time")
@@ -908,6 +916,7 @@ model stability_events {
   @@index([type], map: "idx_stability_events_type")
   @@index([speed], map: "idx_stability_events_speed")
   @@index([rotativoState], map: "idx_stability_events_rotativo")
+  @@index([turnDirection], map: "idx_stability_events_turn_direction") // ✅ NUEVO índice para filtrar por dirección
   @@index([geog], map: "idx_stability_events_geog", type: Gist)
 }
 
@@ -954,31 +963,31 @@ model GeofenceUsageLog {
 /// Tabla para persistir violaciones de velocidad (Mandamiento M6)
 /// Cada registro es un punto GPS que excede el límite de velocidad
 model SpeedViolation {
-  id            String   @id @default(dbgenerated("gen_random_uuid()"))
-  sessionId     String
-  vehicleId     String
+  id             String   @id @default(dbgenerated("gen_random_uuid()"))
+  sessionId      String
+  vehicleId      String
   organizationId String
-  timestamp     DateTime @db.Timestamptz(6)
-  lat           Float
-  lon           Float
-  snappedLat    Float?
-  snappedLon    Float?
-  speed         Float
-  speedLimit    Float
-  excess        Float
-  violationType String // 'correcto' | 'leve' | 'moderada' | 'grave'
-  roadType      String // 'urban' | 'interurban' | 'highway'
-  source        String   @default("google") // 'google' | 'cache' | 'tomtom' | 'default'
-  confidence    String   @default("unknown") // 'high' | 'medium' | 'low' | 'unknown'
-  placeId       String?
-  metadata      Json?
-  rotativoOn    Boolean
-  inPark        Boolean
-  createdAt     DateTime @default(now())
+  timestamp      DateTime @db.Timestamptz(6)
+  lat            Float
+  lon            Float
+  snappedLat     Float?
+  snappedLon     Float?
+  speed          Float
+  speedLimit     Float
+  excess         Float
+  violationType  String // 'correcto' | 'leve' | 'moderada' | 'grave'
+  roadType       String // 'urban' | 'interurban' | 'highway'
+  source         String   @default("google") // 'google' | 'cache' | 'tomtom' | 'default'
+  confidence     String   @default("unknown") // 'high' | 'medium' | 'low' | 'unknown'
+  placeId        String?
+  metadata       Json?
+  rotativoOn     Boolean
+  inPark         Boolean
+  createdAt      DateTime @default(now())
 
-  Session       Session       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  Vehicle       Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  Organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Session      Session      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  Vehicle      Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  Organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([sessionId])
   @@index([sessionId, violationType])
@@ -1187,22 +1196,22 @@ enum ProcessingStatus {
 }
 
 model IngestionHistory {
-  id                String              @id @default(dbgenerated("gen_random_uuid()"))
-  organizationId    String
-  vehicleId         String
-  date              DateTime            // Fecha del día que se procesó
-  operationType     String              // 'SCAN', 'PROCESS', 'VALIDATE', 'CREATE_SESSION', 'ERROR'
-  status            ProcessingStatus    @default(STARTED)
-  filesProcessed    Json?               // Lista de archivos procesados con metadata
-  sessionsCreated   String[]            @default([]) // IDs de sesiones creadas
-  errors            Json?               // Errores encontrados durante el proceso
-  metadata          Json?               // Información adicional (duración, tamaño archivos, etc.)
-  processingTime    Int?                // Tiempo de procesamiento en ms
-  createdAt         DateTime            @default(now())
-  updatedAt         DateTime            @updatedAt
+  id              String           @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId  String
+  vehicleId       String
+  date            DateTime // Fecha del día que se procesó
+  operationType   String // 'SCAN', 'PROCESS', 'VALIDATE', 'CREATE_SESSION', 'ERROR'
+  status          ProcessingStatus @default(STARTED)
+  filesProcessed  Json? // Lista de archivos procesados con metadata
+  sessionsCreated String[]         @default([]) // IDs de sesiones creadas
+  errors          Json? // Errores encontrados durante el proceso
+  metadata        Json? // Información adicional (duración, tamaño archivos, etc.)
+  processingTime  Int? // Tiempo de procesamiento en ms
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
-  Organization      Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  Vehicle           Vehicle             @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  Organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Vehicle      Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, date, operationType])
   @@index([vehicleId, date])
