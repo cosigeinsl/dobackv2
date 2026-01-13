@@ -166,6 +166,18 @@ export function useBlackSpotsData(options?: {
 
             // Extraer datos de ranking
             let rankingData: any;
+            const rankingResponseData = rankingResponse as any;
+            
+            // 🔍 DEBUG: Ver estructura exacta de la respuesta
+            logger.info('🔍 DEBUG - rankingResponse structure:', {
+                hasSuccess: rankingResponseData?.success !== undefined,
+                success: rankingResponseData?.success,
+                hasData: !!rankingResponseData?.data,
+                dataKeys: rankingResponseData?.data ? Object.keys(rankingResponseData.data) : 'no data',
+                dataRanking: rankingResponseData?.data?.ranking,
+                dataRankingLength: rankingResponseData?.data?.ranking?.length
+            });
+            
             if ((rankingResponse as any).success !== undefined) {
                 const resp = rankingResponse as unknown as { success: boolean; data: any };
                 if (resp.success && resp.data) {
@@ -179,7 +191,6 @@ export function useBlackSpotsData(options?: {
             }
 
             // Extraer ranking de la respuesta
-            const rankingResponseData = rankingResponse as any;
             const ranking = rankingData?.ranking || rankingResponseData?.data?.ranking || [];
 
             logger.info('🔍 HOTSPOTS DEBUG - Ranking extraction:', {
@@ -189,7 +200,12 @@ export function useBlackSpotsData(options?: {
                 rankingDataRankingLength: rankingData?.ranking?.length,
                 rankingResponseDataRanking: rankingResponseData?.data?.ranking,
                 rankingResponseDataRankingLength: rankingResponseData?.data?.ranking?.length,
-                finalRankingLength: ranking?.length
+                finalRankingLength: ranking?.length,
+                // 🔍 CRÍTICO: Ver estructura del primer elemento
+                firstRankingItem: ranking?.[0],
+                firstItemKeys: ranking?.[0] ? Object.keys(ranking[0]) : 'no item',
+                firstItemLat: ranking?.[0]?.lat,
+                firstItemLng: ranking?.[0]?.lng
             });
 
             // Debug logging
@@ -207,14 +223,33 @@ export function useBlackSpotsData(options?: {
             const clustersArray = Array.isArray(clustersData?.clusters) ? clustersData.clusters : [];
             const rankingArray = Array.isArray(ranking) ? ranking : [];
 
+            // ✅ FIX CRÍTICO: Si clustersArray está vacío, usar rankingArray para el mapa
+            // El backend ahora devuelve todos los campos necesarios en el ranking
+            const finalClustersForMap = clustersArray.length > 0 
+                ? clustersArray 
+                : rankingArray.map((rankItem: any) => ({
+                    ...rankItem,
+                    // ✅ Solo mapear si no existen ya en el backend
+                    id: rankItem.id || `ranking_${rankItem.rank}`,
+                    frequency: rankItem.frequency || rankItem.totalEvents || 0,
+                    events: rankItem.events || [],
+                    vehicleIds: rankItem.vehicleIds || [],
+                    severity_counts: rankItem.severity_counts || {
+                        grave: rankItem.grave || 0,
+                        moderada: rankItem.moderada || 0,
+                        leve: rankItem.leve || 0
+                    }
+                }));
+
             logger.info('🔍 HOTSPOTS DEBUG - Final data extraction:', {
                 clustersArrayLength: clustersArray.length,
                 rankingArrayLength: rankingArray.length,
+                finalClustersForMapLength: finalClustersForMap.length,
                 statistics: clustersData?.statistics
             });
 
             return {
-                clusters: clustersArray,
+                clusters: finalClustersForMap,  // ✅ Usar ranking como fallback
                 ranking: rankingArray,
                 statistics: clustersData?.statistics || rankingData?.statistics || null,
                 apiTotals: clustersData?.statistics ? {

@@ -164,41 +164,43 @@ const ClusterPopup: React.FC<ClusterPopupProps> = ({ cluster, onShowDetails }) =
                 </div>
             </div>
 
-            {/* Botón para ver detalles */}
-            <div style={{
-                padding: '16px 20px',
-                background: '#f1f5f9',
-                borderTop: '1px solid #e2e8f0'
-            }}>
-                <button
-                    onClick={() => onShowDetails(cluster)}
-                    style={{
-                        width: '100%',
-                        padding: '12px',
-                        background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
-                        color: 'white',
-                        border: 'none',
-                        borderRadius: '8px',
-                        fontSize: '14px',
-                        fontWeight: '600',
-                        cursor: 'pointer',
-                        transition: 'all 0.2s ease',
-                        boxShadow: '0 2px 4px rgba(59, 130, 246, 0.3)'
-                    }}
-                    onMouseOver={(e) => {
-                        e.currentTarget.style.background = 'linear-gradient(135deg, #2563eb, #1e40af)';
-                        e.currentTarget.style.transform = 'translateY(-1px)';
-                        e.currentTarget.style.boxShadow = '0 4px 8px rgba(59, 130, 246, 0.4)';
-                    }}
-                    onMouseOut={(e) => {
-                        e.currentTarget.style.background = 'linear-gradient(135deg, #3b82f6, #1d4ed8)';
-                        e.currentTarget.style.transform = 'translateY(0)';
-                        e.currentTarget.style.boxShadow = '0 2px 4px rgba(59, 130, 246, 0.3)';
-                    }}
-                >
-                    🔍 Ver Detalles de Eventos
-                </button>
-            </div>
+            {/* Botón para ver detalles - solo si hay eventos individuales */}
+            {cluster.events && cluster.events.length > 0 && (
+                <div style={{
+                    padding: '16px 20px',
+                    background: '#f1f5f9',
+                    borderTop: '1px solid #e2e8f0'
+                }}>
+                    <button
+                        onClick={() => onShowDetails(cluster)}
+                        style={{
+                            width: '100%',
+                            padding: '12px',
+                            background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '8px',
+                            fontSize: '14px',
+                            fontWeight: '600',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s ease',
+                            boxShadow: '0 2px 4px rgba(59, 130, 246, 0.3)'
+                        }}
+                        onMouseOver={(e) => {
+                            e.currentTarget.style.background = 'linear-gradient(135deg, #2563eb, #1e40af)';
+                            e.currentTarget.style.transform = 'translateY(-1px)';
+                            e.currentTarget.style.boxShadow = '0 4px 8px rgba(59, 130, 246, 0.4)';
+                        }}
+                        onMouseOut={(e) => {
+                            e.currentTarget.style.background = 'linear-gradient(135deg, #3b82f6, #1d4ed8)';
+                            e.currentTarget.style.transform = 'translateY(0)';
+                            e.currentTarget.style.boxShadow = '0 2px 4px rgba(59, 130, 246, 0.3)';
+                        }}
+                    >
+                        🔍 Ver Detalles de Eventos ({cluster.events.length})
+                    </button>
+                </div>
+            )}
 
             {/* Coordenadas */}
             <div style={{

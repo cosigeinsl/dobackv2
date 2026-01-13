@@ -362,7 +362,9 @@ async function clusterEventsPostGIS(
         if (cluster.grave_count > 0) dominantSeverity = 'grave';
         else if (cluster.moderada_count > 0) dominantSeverity = 'moderada';
 
-        const events = (cluster.event_list || []).map((event: any) => {
+        // ✅ FIX TDZ: Procesar eventos del cluster primero
+        const rawEventsList = cluster.event_list || [];
+        const processedEventsList = rawEventsList.map((event: any) => {
             // ✅ CORRECCIÓN: Parsear details PRIMERO (siempre, no solo si no hay velocidad)
             let details = event.details;
             if (typeof details === 'string') {
@@ -410,7 +412,7 @@ async function clusterEventsPostGIS(
             }
 
             // ✅ Logging para depuración (solo para el primer evento del primer cluster)
-            if (idx === 0 && events.indexOf(event) === 0) {
+            if (idx === 0 && rawEventsList.indexOf(event) === 0) {
                 logger.debug('🔍 Procesando velocidad del evento', {
                     eventId: event.id,
                     speedDirect: event.speed,
@@ -441,9 +443,9 @@ async function clusterEventsPostGIS(
         let temporalFrequency = 1;
         let groupedEvents: any[] = [];
 
-        if (events.length > 0 && timeWindowSeconds > 0) {
+        if (processedEventsList.length > 0 && timeWindowSeconds > 0) {
             // Ordenar eventos por timestamp
-            const sortedEvents = [...events].sort((a, b) => {
+            const sortedEvents = [...processedEventsList].sort((a, b) => {
                 const timeA = new Date(a.timestamp || a.last_occurrence || 0).getTime();
                 const timeB = new Date(b.timestamp || b.last_occurrence || 0).getTime();
                 return timeA - timeB;
@@ -522,24 +524,24 @@ async function clusterEventsPostGIS(
             temporalFrequency = temporalWindows.length;
 
             // ✅ Verificación de seguridad: asegurar que siempre haya eventos agrupados
-            if (groupedEvents.length === 0 && events.length > 0) {
+            if (groupedEvents.length === 0 && processedEventsList.length > 0) {
                 logger.warn('Agrupación temporal resultó en 0 eventos, usando eventos originales', {
                     clusterId: cluster.cluster_id,
-                    eventsCount: events.length,
+                    eventsCount: processedEventsList.length,
                     temporalWindows: temporalWindows.length
                 });
-                groupedEvents = events;
-                temporalFrequency = events.length;
+                groupedEvents = processedEventsList;
+                temporalFrequency = processedEventsList.length;
             }
         } else {
             // Sin agrupación temporal, usar eventos originales
-            groupedEvents = events;
-            temporalFrequency = parseInt(cluster.frequency) || events.length || 1;
+            groupedEvents = processedEventsList;
+            temporalFrequency = parseInt(cluster.frequency) || processedEventsList.length || 1;
         }
 
         // ✅ IMPORTANTE: Mantener frecuencia original para filtros, pero usar frecuencia temporal para display
         // La frecuencia original es la cantidad de eventos espaciales del cluster
-        const originalFrequency = parseInt(cluster.frequency) || events.length || 1;
+        const originalFrequency = parseInt(cluster.frequency) || processedEventsList.length || 1;
 
         return {
             id: `postgis_cluster_${cluster.cluster_id || idx}`,
@@ -667,7 +669,7 @@ function clusterEvents(events: any[], radiusMeters: number = 20, timeWindowSecon
 
         if (clusterIndices.length === 0) continue;
 
-        const clusterEventsList = clusterIndices.map(idx => normalizedEvents[idx].data);
+        const processedEventsList = clusterIndices.map(idx => normalizedEvents[idx].data);
         const severityCounts = { grave: 0, moderada: 0, leve: 0 };
         const vehicleIdsSet = new Set<string>();
         let lastOccurrence: string | Date | undefined;
@@ -711,9 +713,9 @@ function clusterEvents(events: any[], radiusMeters: number = 20, timeWindowSecon
         let temporalFrequency = 1;
         let groupedEvents: any[] = [];
 
-        if (clusterEventsList.length > 0 && timeWindowSeconds > 0) {
+        if (processedEventsList.length > 0 && timeWindowSeconds > 0) {
             // Ordenar eventos por timestamp
-            const sortedEvents = [...clusterEventsList].sort((a, b) => {
+            const sortedEvents = [...processedEventsList].sort((a, b) => {
                 const timeA = new Date(a.timestamp || a.last_occurrence || 0).getTime();
                 const timeB = new Date(b.timestamp || b.last_occurrence || 0).getTime();
                 return timeA - timeB;
@@ -792,24 +794,24 @@ function clusterEvents(events: any[], radiusMeters: number = 20, timeWindowSecon
             temporalFrequency = temporalWindows.length;
 
             // ✅ Verificación de seguridad: asegurar que siempre haya eventos agrupados
-            if (groupedEvents.length === 0 && clusterEventsList.length > 0) {
+            if (groupedEvents.length === 0 && processedEventsList.length > 0) {
                 logger.warn('Agrupación temporal resultó en 0 eventos, usando eventos originales', {
                     clusterIndex: clusters.length,
-                    eventsCount: clusterEventsList.length,
+                    eventsCount: processedEventsList.length,
                     temporalWindows: temporalWindows.length
                 });
-                groupedEvents = clusterEventsList;
-                temporalFrequency = clusterEventsList.length;
+                groupedEvents = processedEventsList;
+                temporalFrequency = processedEventsList.length;
             }
         } else {
             // Sin agrupación temporal, usar eventos originales
-            groupedEvents = clusterEventsList;
-            temporalFrequency = clusterEventsList.length;
+            groupedEvents = processedEventsList;
+            temporalFrequency = processedEventsList.length;
         }
 
         // ✅ IMPORTANTE: Mantener frecuencia original para filtros, pero usar frecuencia temporal para display
         // La frecuencia original es la cantidad de eventos espaciales del cluster
-        const originalFrequency = clusterEventsList.length;
+        const originalFrequency = processedEventsList.length;
 
         clusters.push({
             id: `cluster_${clusters.length}`,
@@ -1831,7 +1833,13 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
                 lat: cluster.lat,
                 lng: cluster.lng,
                 lastOccurrence: cluster.lastOccurrence,
-                dominantSeverity: cluster.dominantSeverity || 'leve'
+                dominantSeverity: cluster.dominantSeverity || 'leve',
+                // ✅ NUEVO: Incluir eventos y vehicleIds para el mapa
+                events: cluster.events || [],
+                vehicleIds: cluster.vehicleIds || [],
+                id: cluster.id,
+                frequency: cluster.frequency || cluster.totalEvents || 0,
+                severity_counts: cluster.severity_counts
             };
 
             logger.debug(`Ranking item ${index + 1}:`, rankingItem);
