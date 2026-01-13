@@ -149,7 +149,6 @@ async function clusterEventsPostGIS(
         conditions.push(Prisma.sql`se.type LIKE ${'%' + eventType + '%'}`);
     }
 
-    const whereClause = Prisma.join(conditions, Prisma.sql` AND `);
     const safeRadiusMeters = Math.max(5, Math.min(2000, Number.isFinite(radiusMeters) ? radiusMeters : 30));
     const safeMinPoints = Math.max(1, Number.isFinite(minFrequency) ? Math.floor(minFrequency) : 1);
     // ✅ PAGINACIÓN: Límite configurable de eventos por cluster
@@ -166,7 +165,61 @@ async function clusterEventsPostGIS(
     
     let clusteredEvents;
     try {
-        clusteredEvents = await prisma.$queryRaw<any>(Prisma.sql`
+        // ✅ Construir WHERE dinámicamente sin Prisma.join() por compatibilidad
+        let whereClause = `se.geog IS NOT NULL AND s."organizationId" = '${organizationId}'`;
+        const params: any[] = [];
+        let paramIndex = 1;
+        
+        if (fromDate) {
+            whereClause += ` AND se.timestamp >= $${paramIndex++}`;
+            params.push(fromDate);
+        }
+        if (toDate) {
+            const inclusiveTo = new Date(toDate.getTime());
+            whereClause += ` AND se.timestamp <= $${paramIndex++}`;
+            params.push(inclusiveTo);
+        }
+        if (vehicleIds && vehicleIds.length > 0) {
+            const uniqueVehicleIds = Array.from(new Set(vehicleIds.filter(Boolean)));
+            if (uniqueVehicleIds.length > 0) {
+                const placeholders = uniqueVehicleIds.map(() => `$${paramIndex++}`).join(', ');
+                whereClause += ` AND s."vehicleId" IN (${placeholders})`;
+                params.push(...uniqueVehicleIds);
+            }
+        }
+        if (severityValue) {
+            whereClause += ` AND UPPER(se.severity) = $${paramIndex++}`;
+            params.push(severityValue);
+        }
+        if (rotativo && rotativo !== 'all') {
+            const rotativoValue = rotativo === 'on' ? 1 : 0;
+            whereClause += ` AND COALESCE(se."rotativoState", 0) = $${paramIndex++}`;
+            params.push(rotativoValue);
+        }
+        if (turnDirection && turnDirection !== 'all') {
+            whereClause += ` AND se.turn_direction = $${paramIndex++}`;
+            params.push(turnDirection);
+        }
+        if (eventType && eventType !== 'all') {
+            whereClause += ` AND se.type LIKE $${paramIndex++}`;
+            params.push('%' + eventType + '%');
+        }
+        
+        // Guardar el índice actual para los parámetros de clustering
+        const radiusParamIndex = paramIndex++;
+        const minPointsParamIndex = paramIndex++;
+        const minPointsParamIndex2 = paramIndex++;
+        const limitParamIndex = paramIndex++;
+        const sampleLimitParamIndex = paramIndex++;
+        
+        // Agregar parámetros de clustering al final
+        params.push(safeRadiusMeters);
+        params.push(safeMinPoints);
+        params.push(safeMinPoints);
+        params.push(clusterReturnLimit);
+        params.push(eventSampleLimit);
+        
+        clusteredEvents = await prisma.$queryRawUnsafe<any>(`
         WITH event_data AS (
             SELECT 
                 se.id,
@@ -196,7 +249,7 @@ async function clusterEventsPostGIS(
         clustered AS (
             SELECT 
                 *,
-                ST_ClusterDBSCAN(geom_3857, ${safeRadiusMeters}, ${safeMinPoints}) OVER () as cluster_id
+                ST_ClusterDBSCAN(geom_3857, $${radiusParamIndex}::float8, $${minPointsParamIndex}::int) OVER () as cluster_id
             FROM event_data
         )
         SELECT 
@@ -211,11 +264,11 @@ async function clusterEventsPostGIS(
                 THEN string_to_array(base.vehicle_ids, ',')
                 ELSE ARRAY[]::text[]
             END as vehicle_ids,
-            COALESCE(events.vehicle_names, ARRAY[]::text[]) as vehicle_names,
+            COALESCE(event_details.vehicle_names, ARRAY[]::text[]) as vehicle_names,
             base.grave_count,
             base.moderada_count,
             base.leve_count,
-            COALESCE(events.events_json, '[]'::jsonb) as events
+            COALESCE(event_details.events_json, jsonb_build_array()) as event_list
         FROM (
             SELECT 
                 cluster_id,
@@ -233,9 +286,9 @@ async function clusterEventsPostGIS(
             FROM clustered
             WHERE cluster_id IS NOT NULL
             GROUP BY cluster_id
-            HAVING COUNT(DISTINCT id) >= ${safeMinPoints}
+            HAVING COUNT(DISTINCT id) >= $${minPointsParamIndex2}::int
             ORDER BY frequency DESC, last_occurrence DESC
-            LIMIT ${clusterReturnLimit}
+            LIMIT $${limitParamIndex}::int
         ) as base
         LEFT JOIN LATERAL (
             SELECT 
@@ -256,7 +309,7 @@ async function clusterEventsPostGIS(
                             'vehicleId', sub."vehicleId",
                             'vehicleName', sub."vehicleName",
                             'speed', sub.speed,
-                            'details', COALESCE(sub.details, '{}'::jsonb),
+                            'details', COALESCE(sub.details, jsonb_build_object()),
                             'turnDirection', sub."turnDirection",
                             'lateralAccel', sub."lateralAccel",
                             'longitudinalAccel', sub."longitudinalAccel",
@@ -286,13 +339,13 @@ async function clusterEventsPostGIS(
                         FROM clustered
                         WHERE cluster_id = base.cluster_id
                         ORDER BY timestamp DESC
-                        LIMIT ${eventSampleLimit}
+                        LIMIT $${sampleLimitParamIndex}::int
                     ) as sub
                 ) as events_json
             FROM clustered
             WHERE cluster_id = base.cluster_id
-        ) as events ON TRUE
-    `);
+        ) as event_details ON TRUE
+    `, ...params);
     } catch (sqlError: any) {
         logger.error('❌ ERROR SQL en clusterEventsPostGIS:', {
             message: sqlError.message,
@@ -309,7 +362,7 @@ async function clusterEventsPostGIS(
         if (cluster.grave_count > 0) dominantSeverity = 'grave';
         else if (cluster.moderada_count > 0) dominantSeverity = 'moderada';
 
-        const events = (cluster.events || []).map((event: any) => {
+        const events = (cluster.event_list || []).map((event: any) => {
             // ✅ CORRECCIÓN: Parsear details PRIMERO (siempre, no solo si no hay velocidad)
             let details = event.details;
             if (typeof details === 'string') {
@@ -1060,7 +1113,7 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                     }
                 );
                 filteredClusters = filteredClusters.filter(cluster => cluster.frequency >= minFrequency);
-                eventosProcesados = filteredClusters.flatMap(cluster => Array.isArray(cluster.events) ? cluster.events : []);
+                eventosProcesados = filteredClusters.flatMap(cluster => Array.isArray(cluster.event_list) ? cluster.event_list : []);
                 logger.info(`Clusters PostGIS generados: ${filteredClusters.length}`);
             } catch (error) {
                 logger.warn('Error en clustering PostGIS, usando fallback JavaScript', { error });
@@ -1283,7 +1336,7 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
         if (mode === 'single' && filteredClusters.length > 0) {
             const singleEvents: any[] = [];
             filteredClusters.forEach(cluster => {
-                cluster.events.forEach((e: any, idx: number) => {
+                cluster.event_list.forEach((e: any, idx: number) => {
                     singleEvents.push({
                         id: `single_${cluster.id}_${idx}`,
                         lat: e.lat,
@@ -1503,6 +1556,22 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
     try {
         // ✅ CORRECCIÓN P0: Usar organizationId validado por middleware (sin fallback)
         const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        
+        // 🔍 LOGGING DIAGNÓSTICO: Capturar usuario y parámetros
+        const userInfo = {
+            userId: (req as any).user?.id,
+            email: (req as any).user?.email,
+            role: (req as any).user?.role,
+            organizationId: (req as any).user?.organizationId,
+            orgIdFromMiddleware: (req as any).orgId,
+            finalOrgId: organizationId
+        };
+        logger.info('🔍 [DIAGNÓSTICO] Petición /ranking recibida', {
+            ...userInfo,
+            queryParams: req.query,
+            timestamp: new Date().toISOString()
+        });
+        
         if (!organizationId) {
             logger.error('Organization ID no encontrado en /ranking');
             return res.status(400).json({
@@ -1627,16 +1696,16 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
         // ✅ Asegurar que todos los clusters tengan severity_counts correctos ANTES de filtrar
         clusters = clusters.map(cluster => {
             // Si no tiene severity_counts, calcularlo desde los eventos
-            if (!cluster.severity_counts && cluster.events && Array.isArray(cluster.events)) {
-                const grave = cluster.events.filter((e: any) => {
+            if (!cluster.severity_counts && cluster.event_list && Array.isArray(cluster.event_list)) {
+                const grave = cluster.event_list.filter((e: any) => {
                     const sev = e.severity?.toLowerCase() || 'leve';
                     return sev === 'grave' || sev === 'crítica';
                 }).length;
-                const moderada = cluster.events.filter((e: any) => {
+                const moderada = cluster.event_list.filter((e: any) => {
                     const sev = e.severity?.toLowerCase() || 'leve';
                     return sev === 'moderada';
                 }).length;
-                const leve = cluster.events.filter((e: any) => {
+                const leve = cluster.event_list.filter((e: any) => {
                     const sev = e.severity?.toLowerCase() || 'leve';
                     return sev === 'leve' && sev !== 'grave' && sev !== 'moderada';
                 }).length;

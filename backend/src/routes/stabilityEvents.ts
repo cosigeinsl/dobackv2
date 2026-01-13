@@ -128,6 +128,12 @@ async function transformEvents(
             timestamp: event.timestamp.toISOString(),
             event_type: event.type || 'EVENTO_ESTABILIDAD',
             severity,
+            // ✅ FASE 1: Añadir turnDirection
+            turn_direction: event.turn_direction || 'recto',
+            lateral_accel: event.lateral_accel || valores.ax || 0,
+            longitudinal_accel: event.longitudinal_accel || valores.ay || 0,
+            vertical_accel: event.vertical_accel || valores.az || 0,
+            angular_velocity: event.angular_velocity || 0,
             speed: detallesCan(details)?.vehicleSpeed || 0,
             speed_limit: detallesCan(details)?.speedLimit || 50,
             rotativo: !!detallesCan(details)?.rotativo,
@@ -138,6 +144,7 @@ async function transformEvents(
             ltr: valores.ltr || 0,
             ssf: valores.ssf || 0,
             drs: valores.drs || 0,
+            // Mantener compatibilidad con nombres legacy
             lateral_acceleration: valores.ay || 0,
             longitudinal_acceleration: valores.ax || 0,
             vertical_acceleration: valores.az || 0,

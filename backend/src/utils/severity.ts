@@ -123,19 +123,22 @@ export function normalizeSI(rawSi: unknown): number | null {
 export function classifySeverityFromSI(
     si: number | null | undefined,
     fallbackSeverity?: string | null
-): NormalizedSeverity {
-    // Si hay SI válido, usarlo como fuente de verdad
-    if (si !== null && si !== undefined && !isNaN(si) && si > 0) {
+): NormalizedSeverity | null {
+    // ✅ FASE 0: Si hay SI válido (incluyendo 0), usarlo como fuente de verdad
+    if (si !== null && si !== undefined && !isNaN(si) && si >= 0) {
         if (si <= SEVERITY_THRESHOLDS.GRAVE_MAX) {
             return 'GRAVE';
         } else if (si <= SEVERITY_THRESHOLDS.MODERADA_MAX) {
             return 'MODERADA';
-        } else {
+        } else if (si <= SEVERITY_THRESHOLDS.LEVE_MAX) {
             return 'LEVE';
+        } else {
+            // SI >= 0.50: NORMAL, no guardar evento
+            return null;
         }
     }
 
-    // Fallback: usar campo severity normalizado
+    // Fallback: usar campo severity normalizado si no hay SI válido
     return normalizeSeverityUpper(fallbackSeverity);
 }
 
@@ -145,8 +148,9 @@ export function classifySeverityFromSI(
 export function classifySeverityFromSILower(
     si: number | null | undefined,
     fallbackSeverity?: string | null
-): NormalizedSeverityLower {
-    return classifySeverityFromSI(si, fallbackSeverity).toLowerCase() as NormalizedSeverityLower;
+): NormalizedSeverityLower | null {
+    const severity = classifySeverityFromSI(si, fallbackSeverity);
+    return severity ? (severity.toLowerCase() as NormalizedSeverityLower) : null;
 }
 
 export function normalizeSeverityUpper(severity?: string | null): NormalizedSeverity {

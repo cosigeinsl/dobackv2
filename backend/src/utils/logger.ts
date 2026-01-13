@@ -105,8 +105,7 @@ if (process.env.LOG_FILE) {
     logTransports.push(
         new winston.transports.File({
             filename: logFilePath,
-            format: logFormat,
-            encoding: 'utf8' // ✅ Asegurar encoding UTF-8
+            format: logFormat
         })
     );
 }
