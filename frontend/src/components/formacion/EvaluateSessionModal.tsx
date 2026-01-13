@@ -1,0 +1,441 @@
+/**
+ * EvaluateSessionModal - Modal para evaluar sesiones de conducción
+ * 
+ * Permite a instructores evaluar sesiones con:
+ * - Puntuación (0-100)
+ * - Estado (aprobado/mejorable/suspendido)
+ * - Rating (1-5 estrellas)
+ * - Comentarios
+ * - Puntos fuertes
+ * - Áreas de mejora
+ * 
+ * @version 1.0
+ * @date 2026-01-13
+ */
+
+import React, { useState } from 'react';
+import {
+    Dialog,
+    DialogTitle,
+    DialogContent,
+    DialogActions,
+    Box,
+    TextField,
+    Button,
+    IconButton,
+    Typography,
+    Slider,
+    RadioGroup,
+    FormControlLabel,
+    Radio,
+    Rating,
+    Chip,
+    Alert,
+    CircularProgress,
+    Autocomplete,
+    Paper,
+    Divider
+} from '@mui/material';
+import {
+    Close as CloseIcon,
+    CheckCircle as CheckIcon,
+    Warning as WarningIcon,
+    Error as ErrorIcon,
+    Star as StarIcon
+} from '@mui/icons-material';
+import { apiService } from '../../services/api';
+import { logger } from '../../utils/logger';
+
+interface EvaluateSessionModalProps {
+    open: boolean;
+    onClose: () => void;
+    sessionData: {
+        sessionId: string;
+        vehicleId: string;
+        vehicleName: string;
+        date: string;
+        duration: number;
+        distance: number;
+        avgSpeed: number;
+        maxSpeed: number;
+        eventCount: number;
+        rotativoTime?: number;
+    };
+    onSuccess?: () => void;
+}
+
+const STRONG_POINTS_OPTIONS = [
+    'Control de velocidad',
+    'Conducción suave',
+    'Buen uso del rotativo',
+    'Respeto de normas',
+    'Anticipación',
+    'Estabilidad',
+    'Tiempo de respuesta',
+    'Manejo de emergencias',
+    'Conducción eficiente',
+    'Seguridad'
+];
+
+const IMPROVEMENT_AREAS_OPTIONS = [
+    'Exceso de velocidad',
+    'Frenadas bruscas',
+    'Giros bruscos',
+    'Uso del rotativo',
+    'Respeto de señales',
+    'Anticipación',
+    'Estabilidad en curvas',
+    'Tiempo de reacción',
+    'Conducción agresiva',
+    'Eficiencia de ruta'
+];
+
+export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
+    open,
+    onClose,
+    sessionData,
+    onSuccess
+}) => {
+    const [score, setScore] = useState<number>(75);
+    const [status, setStatus] = useState<'aprobado' | 'mejorable' | 'suspendido'>('mejorable');
+    const [rating, setRating] = useState<number>(3);
+    const [notes, setNotes] = useState<string>('');
+    const [strongPoints, setStrongPoints] = useState<string[]>([]);
+    const [improvementAreas, setImprovementAreas] = useState<string[]>([]);
+    const [studentName, setStudentName] = useState<string>('');
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    // Auto-determinar status basado en score
+    React.useEffect(() => {
+        if (score >= 80) {
+            setStatus('aprobado');
+        } else if (score >= 60) {
+            setStatus('mejorable');
+        } else {
+            setStatus('suspendido');
+        }
+    }, [score]);
+
+    const handleSubmit = async () => {
+        try {
+            setLoading(true);
+            setError(null);
+
+            // Validar campos obligatorios
+            if (!notes.trim()) {
+                setError('Los comentarios son obligatorios');
+                return;
+            }
+
+            if (!studentName.trim()) {
+                setError('El nombre del estudiante/conductor es obligatorio');
+                return;
+            }
+
+            logger.info('📝 Creando evaluación', {
+                sessionId: sessionData.sessionId,
+                score,
+                status,
+                rating
+            });
+
+            const evaluationData = {
+                sessionId: sessionData.sessionId,
+                studentName: studentName.trim(),
+                score,
+                status,
+                rating,
+                notes: notes.trim(),
+                strongPoints,
+                improvementAreas,
+                eventCount: sessionData.eventCount,
+                duration: sessionData.duration,
+                vehicleId: sessionData.vehicleId,
+                vehicleName: sessionData.vehicleName,
+                sessionDate: sessionData.date
+            };
+
+            const response = await apiService.post('/api/evaluations', evaluationData);
+
+            if (response.success) {
+                logger.info('✅ Evaluación creada exitosamente');
+                onSuccess?.();
+                onClose();
+            } else {
+                throw new Error(response.message || 'Error creando evaluación');
+            }
+        } catch (err: any) {
+            logger.error('❌ Error creando evaluación:', err);
+            setError(err.message || 'Error al crear la evaluación');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const getStatusColor = (s: string) => {
+        switch (s) {
+            case 'aprobado': return '#4caf50';
+            case 'mejorable': return '#ff9800';
+            case 'suspendido': return '#f44336';
+            default: return '#9e9e9e';
+        }
+    };
+
+    const getStatusIcon = (s: string) => {
+        switch (s) {
+            case 'aprobado': return <CheckIcon />;
+            case 'mejorable': return <WarningIcon />;
+            case 'suspendido': return <ErrorIcon />;
+            default: return null;
+        }
+    };
+
+    return (
+        <Dialog
+            open={open}
+            onClose={onClose}
+            maxWidth="md"
+            fullWidth
+            PaperProps={{
+                sx: {
+                    borderRadius: 2,
+                    maxHeight: '90vh'
+                }
+            }}
+        >
+            <DialogTitle sx={{
+                bgcolor: 'primary.main',
+                color: 'white',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                py: 1.5
+            }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <StarIcon />
+                    <Typography variant="h6" component="span">
+                        Evaluar Sesión
+                    </Typography>
+                </Box>
+                <IconButton onClick={onClose} sx={{ color: 'white' }}>
+                    <CloseIcon />
+                </IconButton>
+            </DialogTitle>
+
+            <DialogContent sx={{ p: 3 }}>
+                {error && (
+                    <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+                        {error}
+                    </Alert>
+                )}
+
+                {/* Resumen de sesión */}
+                <Paper elevation={2} sx={{ p: 2, mb: 3, bgcolor: '#f5f5f5' }}>
+                    <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+                        📊 Resumen de Sesión
+                    </Typography>
+                    <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mt: 1 }}>
+                        <Chip label={`🚒 ${sessionData.vehicleName}`} size="small" />
+                        <Chip label={`📅 ${new Date(sessionData.date).toLocaleDateString('es-ES')}`} size="small" />
+                        <Chip label={`⏱️ ${Math.floor(sessionData.duration / 60)} min`} size="small" />
+                        <Chip label={`📍 ${sessionData.distance.toFixed(1)} km`} size="small" />
+                        <Chip label={`🚨 ${sessionData.eventCount} eventos`} size="small" color="warning" />
+                    </Box>
+                </Paper>
+
+                {/* Nombre del estudiante */}
+                <TextField
+                    label="Nombre del Conductor/Estudiante"
+                    fullWidth
+                    required
+                    value={studentName}
+                    onChange={(e) => setStudentName(e.target.value)}
+                    placeholder="Ej: Juan Pérez"
+                    sx={{ mb: 3 }}
+                    helperText="Nombre de la persona que condujo en esta sesión"
+                />
+
+                {/* Puntuación con slider */}
+                <Box sx={{ mb: 3 }}>
+                    <Typography variant="subtitle1" gutterBottom fontWeight="bold">
+                        Puntuación (0-100)
+                    </Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                        <Slider
+                            value={score}
+                            onChange={(_, value) => setScore(value as number)}
+                            min={0}
+                            max={100}
+                            marks={[
+                                { value: 0, label: '0' },
+                                { value: 25, label: '25' },
+                                { value: 50, label: '50' },
+                                { value: 75, label: '75' },
+                                { value: 100, label: '100' }
+                            ]}
+                            valueLabelDisplay="on"
+                            sx={{ flex: 1 }}
+                        />
+                        <Typography
+                            variant="h4"
+                            fontWeight="bold"
+                            sx={{ color: getStatusColor(status), minWidth: '60px', textAlign: 'center' }}
+                        >
+                            {score}
+                        </Typography>
+                    </Box>
+                </Box>
+
+                {/* Estado */}
+                <Box sx={{ mb: 3 }}>
+                    <Typography variant="subtitle1" gutterBottom fontWeight="bold">
+                        Estado
+                    </Typography>
+                    <RadioGroup
+                        row
+                        value={status}
+                        onChange={(e) => setStatus(e.target.value as any)}
+                    >
+                        <FormControlLabel
+                            value="aprobado"
+                            control={<Radio />}
+                            label={
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: getStatusColor('aprobado') }}>
+                                    <CheckIcon fontSize="small" />
+                                    Aprobado
+                                </Box>
+                            }
+                        />
+                        <FormControlLabel
+                            value="mejorable"
+                            control={<Radio />}
+                            label={
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: getStatusColor('mejorable') }}>
+                                    <WarningIcon fontSize="small" />
+                                    Mejorable
+                                </Box>
+                            }
+                        />
+                        <FormControlLabel
+                            value="suspendido"
+                            control={<Radio />}
+                            label={
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: getStatusColor('suspendido') }}>
+                                    <ErrorIcon fontSize="small" />
+                                    Suspendido
+                                </Box>
+                            }
+                        />
+                    </RadioGroup>
+                </Box>
+
+                {/* Rating con estrellas */}
+                <Box sx={{ mb: 3 }}>
+                    <Typography variant="subtitle1" gutterBottom fontWeight="bold">
+                        Valoración
+                    </Typography>
+                    <Rating
+                        value={rating}
+                        onChange={(_, value) => setRating(value || 3)}
+                        size="large"
+                    />
+                </Box>
+
+                <Divider sx={{ my: 3 }} />
+
+                {/* Comentarios */}
+                <TextField
+                    label="Comentarios del Instructor"
+                    fullWidth
+                    required
+                    multiline
+                    rows={4}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Describe el desempeño, observaciones importantes, recomendaciones..."
+                    sx={{ mb: 3 }}
+                    helperText={`${notes.length} caracteres`}
+                />
+
+                {/* Puntos fuertes */}
+                <Autocomplete
+                    multiple
+                    options={STRONG_POINTS_OPTIONS}
+                    value={strongPoints}
+                    onChange={(_, newValue) => setStrongPoints(newValue)}
+                    freeSolo
+                    renderTags={(value, getTagProps) =>
+                        value.map((option, index) => (
+                            <Chip
+                                label={option}
+                                {...getTagProps({ index })}
+                                color="success"
+                                size="small"
+                            />
+                        ))
+                    }
+                    renderInput={(params) => (
+                        <TextField
+                            {...params}
+                            label="Puntos Fuertes"
+                            placeholder="Selecciona o escribe..."
+                            helperText="Aspectos positivos de la conducción"
+                        />
+                    )}
+                    sx={{ mb: 3 }}
+                />
+
+                {/* Áreas de mejora */}
+                <Autocomplete
+                    multiple
+                    options={IMPROVEMENT_AREAS_OPTIONS}
+                    value={improvementAreas}
+                    onChange={(_, newValue) => setImprovementAreas(newValue)}
+                    freeSolo
+                    renderTags={(value, getTagProps) =>
+                        value.map((option, index) => (
+                            <Chip
+                                label={option}
+                                {...getTagProps({ index })}
+                                color="warning"
+                                size="small"
+                            />
+                        ))
+                    }
+                    renderInput={(params) => (
+                        <TextField
+                            {...params}
+                            label="Áreas de Mejora"
+                            placeholder="Selecciona o escribe..."
+                            helperText="Aspectos a mejorar en futuras sesiones"
+                        />
+                    )}
+                />
+            </DialogContent>
+
+            <DialogActions sx={{ p: 2, gap: 1 }}>
+                <Button onClick={onClose} disabled={loading}>
+                    Cancelar
+                </Button>
+                <Button
+                    variant="contained"
+                    onClick={handleSubmit}
+                    disabled={loading || !notes.trim() || !studentName.trim()}
+                    startIcon={loading ? <CircularProgress size={20} /> : getStatusIcon(status)}
+                    sx={{
+                        bgcolor: getStatusColor(status),
+                        '&:hover': {
+                            bgcolor: getStatusColor(status),
+                            filter: 'brightness(0.9)'
+                        }
+                    }}
+                >
+                    {loading ? 'Guardando...' : 'Guardar Evaluación'}
+                </Button>
+            </DialogActions>
+        </Dialog>
+    );
+};
+
+export default EvaluateSessionModal;
