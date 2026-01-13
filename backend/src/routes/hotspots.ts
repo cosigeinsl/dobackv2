@@ -64,6 +64,9 @@ function buildHotspotCacheKey(
         minFrequency?: number;
         mode?: string;
         limit?: number;
+        // ✅ NUEVO: Filtros adicionales
+        turnDirection?: string;
+        eventType?: string;
     }
 ): string {
     const sortedVehicles = params.vehicleIds ? [...params.vehicleIds].sort().join(',') : 'all-vehicles';
@@ -78,7 +81,10 @@ function buildHotspotCacheKey(
         params.clusterRadius !== undefined ? `r:${params.clusterRadius}` : 'r:default',
         params.minFrequency !== undefined ? `f:${params.minFrequency}` : 'f:default',
         params.mode ?? 'cluster',
-        params.limit !== undefined ? `l:${params.limit}` : 'l:default'
+        params.limit !== undefined ? `l:${params.limit}` : 'l:default',
+        // ✅ NUEVO
+        params.turnDirection ?? 'dir:all',
+        params.eventType ?? 'type:all'
     ];
     return parts.join('|');
 }
@@ -94,9 +100,12 @@ async function clusterEventsPostGIS(
         vehicleIds?: string[];
         severity?: string;
         rotativo?: string;
+        // ✅ NUEVO: Filtros por dirección y tipo de evento
+        turnDirection?: string;
+        eventType?: string;
     } = {}
 ): Promise<any[]> {
-    const { from, to, vehicleIds, severity, rotativo } = filters;
+    const { from, to, vehicleIds, severity, rotativo, turnDirection, eventType } = filters;
 
     const fromDate = toDateOrUndefined(from);
     const toDate = toDateOrUndefined(to);
@@ -128,16 +137,36 @@ async function clusterEventsPostGIS(
         const rotativoValue = rotativo === 'on' ? 1 : 0;
         conditions.push(Prisma.sql`COALESCE(se."rotativoState", 0) = ${rotativoValue}`);
     }
+    
+    // ✅ NUEVO: Filtro por dirección de curva
+    if (turnDirection && turnDirection !== 'all') {
+        conditions.push(Prisma.sql`se.turn_direction = ${turnDirection}`);
+    }
+    
+    // ✅ NUEVO: Filtro por tipo de evento específico
+    if (eventType && eventType !== 'all') {
+        // Buscar en type que puede contener múltiples tipos separados por coma
+        conditions.push(Prisma.sql`se.type LIKE ${'%' + eventType + '%'}`);
+    }
 
     const whereClause = Prisma.join(conditions, Prisma.sql` AND `);
     const safeRadiusMeters = Math.max(5, Math.min(2000, Number.isFinite(radiusMeters) ? radiusMeters : 30));
     const safeMinPoints = Math.max(1, Number.isFinite(minFrequency) ? Math.floor(minFrequency) : 1);
     // ✅ PAGINACIÓN: Límite configurable de eventos por cluster
-    const eventSampleLimit = Math.min(filters.eventsPerClusterLimit || 50, 200);
+    const eventSampleLimit = 50; // Fijo en 50 eventos por cluster
     const clusterReturnLimit = 250;
 
     // Query PostGIS con ST_ClusterDBSCAN
-    const clusteredEvents = await prisma.$queryRaw<any>(Prisma.sql`
+    logger.debug('🔍 Ejecutando query PostGIS clusterEventsPostGIS', {
+        radiusMeters: safeRadiusMeters,
+        minPoints: safeMinPoints,
+        eventSampleLimit,
+        clusterReturnLimit
+    });
+    
+    let clusteredEvents;
+    try {
+        clusteredEvents = await prisma.$queryRaw<any>(Prisma.sql`
         WITH event_data AS (
             SELECT 
                 se.id,
@@ -151,6 +180,11 @@ async function clusterEventsPostGIS(
                 se."rotativoState",
                 se.severity,
                 se.speed,
+                se.turn_direction as "turnDirection",
+                se.lateral_accel as "lateralAccel",
+                se.longitudinal_accel as "longitudinalAccel",
+                se.vertical_accel as "verticalAccel",
+                se.angular_velocity as "angularVelocity",
                 s."vehicleId",
                 v.name as "vehicleName",
                 v.identifier as "vehicleIdentifier"
@@ -177,11 +211,11 @@ async function clusterEventsPostGIS(
                 THEN string_to_array(base.vehicle_ids, ',')
                 ELSE ARRAY[]::text[]
             END as vehicle_ids,
-            COALESCE(events.vehicle_names, '{}')::text[] as vehicle_names,
+            COALESCE(events.vehicle_names, ARRAY[]::text[]) as vehicle_names,
             base.grave_count,
             base.moderada_count,
             base.leve_count,
-            COALESCE(events.events_json, jsonb_build_array()) as events
+            COALESCE(events.events_json, '[]'::jsonb) as events
         FROM (
             SELECT 
                 cluster_id,
@@ -205,21 +239,31 @@ async function clusterEventsPostGIS(
         ) as base
         LEFT JOIN LATERAL (
             SELECT 
-                array_agg(DISTINCT COALESCE("vehicleName", "vehicleIdentifier", "vehicleId")) FILTER (WHERE COALESCE("vehicleName", "vehicleIdentifier", "vehicleId") IS NOT NULL) as vehicle_names,
+                COALESCE(
+                    array_agg(DISTINCT COALESCE("vehicleName", "vehicleIdentifier", "vehicleId")),
+                    ARRAY[]::text[]
+                ) as vehicle_names,
                 (
-                    SELECT jsonb_agg(jsonb_build_object(
-                        'id', sub.id,
-                        'lat', sub.lat,
-                        'lng', sub.lon,
-                        'timestamp', sub.timestamp,
-                        'severity', sub.severity,
-                        'type', sub.type,
-                        'rotativoState', sub."rotativoState",
-                        'vehicleId', sub."vehicleId",
-                        'vehicleName', sub."vehicleName",
-                        'speed', sub.speed,
-                        'details', COALESCE(sub.details, '{}'::jsonb)
-                    ) ORDER BY sub.timestamp DESC)
+                    SELECT jsonb_agg(
+                        jsonb_build_object(
+                            'id', sub.id,
+                            'lat', sub.lat,
+                            'lng', sub.lon,
+                            'timestamp', sub.timestamp,
+                            'severity', sub.severity,
+                            'type', sub.type,
+                            'rotativoState', sub."rotativoState",
+                            'vehicleId', sub."vehicleId",
+                            'vehicleName', sub."vehicleName",
+                            'speed', sub.speed,
+                            'details', COALESCE(sub.details, '{}'::jsonb),
+                            'turnDirection', sub."turnDirection",
+                            'lateralAccel', sub."lateralAccel",
+                            'longitudinalAccel', sub."longitudinalAccel",
+                            'verticalAccel', sub."verticalAccel",
+                            'angularVelocity', sub."angularVelocity"
+                        )
+                    )
                     FROM (
                         SELECT 
                             id,
@@ -233,7 +277,12 @@ async function clusterEventsPostGIS(
                             "vehicleName",
                             "vehicleIdentifier",
                             speed,
-                            details
+                            details,
+                            "turnDirection",
+                            "lateralAccel",
+                            "longitudinalAccel",
+                            "verticalAccel",
+                            "angularVelocity"
                         FROM clustered
                         WHERE cluster_id = base.cluster_id
                         ORDER BY timestamp DESC
@@ -244,6 +293,14 @@ async function clusterEventsPostGIS(
             WHERE cluster_id = base.cluster_id
         ) as events ON TRUE
     `);
+    } catch (sqlError: any) {
+        logger.error('❌ ERROR SQL en clusterEventsPostGIS:', {
+            message: sqlError.message,
+            code: sqlError.code,
+            stack: sqlError.stack?.split('\n').slice(0, 5)
+        });
+        throw sqlError;
+    }
 
     // Transformar a formato esperado por el endpoint
     const processedClusters = clusteredEvents.map((cluster, idx) => {
@@ -760,6 +817,9 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
         const to = (req.query.to as string) || (req.query.endDate as string);
         const mode = (req.query.mode as string) || 'cluster';
         const forceRefresh = (req.query.force as string) === 'true';
+        // ✅ NUEVO: Filtros de dirección y tipo de evento
+        const turnDirectionFilter = (req.query.turnDirection as string) || 'all';
+        const eventTypeFilter = (req.query.eventType as string) || 'all';
 
         const dateFrom = from ? new Date(from) : undefined;
         const dateToExclusive = to ? (() => {
@@ -777,7 +837,10 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
             vehicleIds,
             clusterRadius,
             minFrequency,
-            mode
+            mode,
+            // ✅ NUEVO: Incluir en cache key
+            turnDirection: turnDirectionFilter,
+            eventType: eventTypeFilter
         });
 
         if (!forceRefresh) {
@@ -990,7 +1053,10 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                         to,
                         vehicleIds,
                         severity: severityFilter !== 'all' ? severityFilter : undefined,
-                        rotativo: rotativoFilter
+                        rotativo: rotativoFilter,
+                        // ✅ NUEVO: Filtros de dirección y tipo
+                        turnDirection: turnDirectionFilter !== 'all' ? turnDirectionFilter : undefined,
+                        eventType: eventTypeFilter !== 'all' ? eventTypeFilter : undefined
                     }
                 );
                 filteredClusters = filteredClusters.filter(cluster => cluster.frequency >= minFrequency);
@@ -1451,6 +1517,9 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
         const startDate = req.query.startDate as string | undefined;
         const endDate = req.query.endDate as string | undefined;
         const forceRefresh = (req.query.force as string) === 'true';
+        // ✅ NUEVO: Filtros de dirección y tipo de evento
+        const turnDirectionFilter = (req.query.turnDirection as string) || 'all';
+        const eventTypeFilter = (req.query.eventType as string) || 'all';
 
         // ✅ CORRECCIÓN CRÍTICA: Reutilizar clusters de critical-points directamente desde cache
         // Esto asegura que el ranking muestre exactamente los mismos clusters que el mapa
@@ -1474,7 +1543,10 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
             severity: severityFilter,
             rotativo: rotativoFilter,
             vehicleIds,
-            limit
+            limit,
+            // ✅ NUEVO
+            turnDirection: turnDirectionFilter,
+            eventType: eventTypeFilter
         });
 
         // ✅ Intentar obtener clusters desde cache de critical-points primero
@@ -1487,7 +1559,10 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
             vehicleIds,
             clusterRadius,
             minFrequency,
-            mode: 'cluster'
+            mode: 'cluster',
+            // ✅ NUEVO
+            turnDirection: turnDirectionFilter,
+            eventType: eventTypeFilter
         });
 
         let clusters: any[] = [];
@@ -1523,13 +1598,20 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
                         to: endDate,
                         vehicleIds,
                         severity: severityFilter !== 'all' ? severityFilter : undefined,
-                        rotativo: rotativoFilter
+                        rotativo: rotativoFilter,
+                        // ✅ NUEVO: Filtros de dirección y tipo
+                        turnDirection: turnDirectionFilter !== 'all' ? turnDirectionFilter : undefined,
+                        eventType: eventTypeFilter !== 'all' ? eventTypeFilter : undefined
                     }
                 );
 
                 logger.info(`Ranking con PostGIS: ${clusters.length} clusters encontrados`);
-            } catch (postgisError) {
-                logger.error('Error en PostGIS clustering para ranking:', postgisError);
+            } catch (postgisError: any) {
+                logger.error('Error en PostGIS clustering para ranking:', {
+                    message: postgisError.message,
+                    code: postgisError.code,
+                    stack: postgisError.stack?.split('\n').slice(0, 10).join('\n')
+                });
                 const emptyPayload = {
                     success: true,
                     data: {
