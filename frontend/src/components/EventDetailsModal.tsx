@@ -54,6 +54,12 @@ interface EventDetail {
     rotativoState?: number;
     category?: string;
     categoryDescription?: string;
+    // ✅ NUEVOS CAMPOS: Dirección de giro y aceleraciones
+    turn_direction?: 'derecha' | 'izquierda' | 'frontal' | 'recto';
+    lateral_accel?: number;
+    longitudinal_accel?: number;
+    vertical_accel?: number;
+    angular_velocity?: number;
 }
 
 interface EventDetailsModalProps {
@@ -429,6 +435,41 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                                                                     </Typography>
                                                                 ) : null;
                                                             })()}
+                                                            {/* ✅ NUEVO: Dirección de giro */}
+                                                            {event.turn_direction && event.turn_direction !== 'recto' && (
+                                                                <Typography variant="body2" color="text.secondary">
+                                                                    🔄 Giro: {
+                                                                        event.turn_direction === 'izquierda' ? '⬅️ Izquierda' :
+                                                                        event.turn_direction === 'derecha' ? '➡️ Derecha' :
+                                                                        event.turn_direction === 'frontal' ? '⬆️ Frontal' :
+                                                                        '↕️ Recto'
+                                                                    }
+                                                                </Typography>
+                                                            )}
+                                                            {/* ✅ NUEVO: Aceleración lateral */}
+                                                            {event.lateral_accel !== undefined && event.lateral_accel !== null && Math.abs(event.lateral_accel) > 0.1 && (
+                                                                <Typography variant="body2" color="text.secondary">
+                                                                    ↔️ Acel. Lateral: {event.lateral_accel.toFixed(2)} m/s²
+                                                                </Typography>
+                                                            )}
+                                                            {/* ✅ NUEVO: Aceleración longitudinal */}
+                                                            {event.longitudinal_accel !== undefined && event.longitudinal_accel !== null && Math.abs(event.longitudinal_accel) > 0.1 && (
+                                                                <Typography variant="body2" color="text.secondary">
+                                                                    ⬆️ Acel. Longitud.: {event.longitudinal_accel.toFixed(2)} m/s²
+                                                                </Typography>
+                                                            )}
+                                                            {/* ✅ NUEVO: Aceleración vertical */}
+                                                            {event.vertical_accel !== undefined && event.vertical_accel !== null && Math.abs(event.vertical_accel - 9.81) > 1 && (
+                                                                <Typography variant="body2" color="text.secondary">
+                                                                    ⬇️ Acel. Vertical: {event.vertical_accel.toFixed(2)} m/s²
+                                                                </Typography>
+                                                            )}
+                                                            {/* ✅ NUEVO: Velocidad angular */}
+                                                            {event.angular_velocity !== undefined && event.angular_velocity !== null && event.angular_velocity > 5 && (
+                                                                <Typography variant="body2" color="text.secondary">
+                                                                    🔄 Vel. Angular: {event.angular_velocity.toFixed(1)} °/s
+                                                                </Typography>
+                                                            )}
                                                         </Box>
                                                     }
                                                 />

@@ -1,7 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import { vi } from 'vitest';
 import { EventSeverity, EventType, UserRole } from '../types/enums';
 
 export const mockRequest = (data: any = {}): Partial<Request> => ({
@@ -15,9 +14,9 @@ export const mockRequest = (data: any = {}): Partial<Request> => ({
 
 export const mockResponse = (): Partial<Response> => {
     const res: Partial<Response> = {};
-    res.status = vi.fn().mockReturnValue(res);
-    res.json = vi.fn().mockReturnValue(res);
-    res.send = vi.fn().mockReturnValue(res);
+    res.status = jest.fn().mockReturnValue(res);
+    res.json = jest.fn().mockReturnValue(res);
+    res.send = jest.fn().mockReturnValue(res);
     return res;
 };
 
@@ -60,98 +59,98 @@ export const mockEvent = {
 export const createMockPrisma = () => {
     return {
         user: {
-            findUnique: vi.fn(),
-            findMany: vi.fn(),
-            create: vi.fn(),
-            update: vi.fn(),
-            delete: vi.fn()
+            findUnique: jest.fn(),
+            findMany: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            delete: jest.fn()
         },
         organization: {
-            findUnique: vi.fn(),
-            findMany: vi.fn(),
-            create: vi.fn(),
-            update: vi.fn(),
-            delete: vi.fn()
+            findUnique: jest.fn(),
+            findMany: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            delete: jest.fn()
         },
         vehicle: {
-            findUnique: vi.fn(),
-            findMany: vi.fn(),
-            create: vi.fn(),
-            update: vi.fn(),
-            delete: vi.fn()
+            findUnique: jest.fn(),
+            findMany: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            delete: jest.fn()
         },
         session: {
-            findUnique: vi.fn(),
-            findMany: vi.fn(),
-            create: vi.fn(),
-            update: vi.fn(),
-            delete: vi.fn()
+            findUnique: jest.fn(),
+            findMany: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            delete: jest.fn()
         },
         event: {
-            findUnique: vi.fn(),
-            findMany: vi.fn(),
-            create: vi.fn(),
-            update: vi.fn(),
-            delete: vi.fn()
+            findUnique: jest.fn(),
+            findMany: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            delete: jest.fn()
         },
         eventVehicle: {
-            findUnique: vi.fn(),
-            findMany: vi.fn(),
-            create: vi.fn(),
-            update: vi.fn(),
-            delete: vi.fn(),
-            deleteMany: vi.fn()
+            findUnique: jest.fn(),
+            findMany: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            delete: jest.fn(),
+            deleteMany: jest.fn()
         },
         telemetry: {
-            findUnique: vi.fn(),
-            findMany: vi.fn(),
-            create: vi.fn(),
-            update: vi.fn(),
-            delete: vi.fn()
+            findUnique: jest.fn(),
+            findMany: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            delete: jest.fn()
         },
         rule: {
-            findUnique: vi.fn(),
-            findMany: vi.fn(),
-            create: vi.fn(),
-            update: vi.fn(),
-            delete: vi.fn()
+            findUnique: jest.fn(),
+            findMany: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            delete: jest.fn()
         },
         alarm: {
-            findUnique: vi.fn(),
-            findMany: vi.fn(),
-            create: vi.fn(),
-            update: vi.fn(),
-            delete: vi.fn()
+            findUnique: jest.fn(),
+            findMany: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            delete: jest.fn()
         },
         maintenanceRequest: {
-            findUnique: vi.fn(),
-            findMany: vi.fn(),
-            create: vi.fn(),
-            update: vi.fn(),
-            delete: vi.fn()
+            findUnique: jest.fn(),
+            findMany: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            delete: jest.fn()
         },
         auditLog: {
-            findUnique: vi.fn(),
-            findMany: vi.fn(),
-            create: vi.fn(),
-            update: vi.fn(),
-            delete: vi.fn()
+            findUnique: jest.fn(),
+            findMany: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            delete: jest.fn()
         },
-        $disconnect: vi.fn(),
-        $connect: vi.fn(),
-        $executeRaw: vi.fn(),
-        $queryRaw: vi.fn(),
-        $transaction: vi.fn()
+        $disconnect: jest.fn(),
+        $connect: jest.fn(),
+        $executeRaw: jest.fn(),
+        $queryRaw: jest.fn(),
+        $transaction: jest.fn()
     } as unknown as PrismaClient;
 };
 
 // Mock de logger para tests
 export const createMockLogger = () => ({
-    error: vi.fn(),
-    warn: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
-    verbose: vi.fn()
+    error: jest.fn(),
+    warn: jest.fn(),
+    info: jest.fn(),
+    debug: jest.fn(),
+    verbose: jest.fn()
 });
 
 // Funciones auxiliares para tests

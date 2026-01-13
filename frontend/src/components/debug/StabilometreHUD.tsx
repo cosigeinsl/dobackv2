@@ -30,6 +30,9 @@ interface StabilometreHUDProps {
     hasStabilityEvent?: boolean; // ✅ NUEVO: Indica si hay evento de estabilidad en este instante
     onToggleExpanded?: () => void; // ✅ NUEVO: Cambiar a modo expandido
     siHistory?: Array<{ timestamp: string; si: number | null }>; // ✅ NUEVO: Historial de SI para gráfica
+    // ✅ NUEVO: Dirección de la maniobra actual
+    turnDirection?: 'derecha' | 'izquierda' | 'frontal' | 'recto';
+    lateralAccel?: number; // ax en m/s²
 }
 
 export const StabilometreHUD = React.memo<StabilometreHUDProps>(({
@@ -42,7 +45,10 @@ export const StabilometreHUD = React.memo<StabilometreHUDProps>(({
     onToggleEnabled,
     hasStabilityEvent = false,
     onToggleExpanded,
-    siHistory = []
+    siHistory = [],
+    // ✅ NUEVO: Dirección y aceleración lateral
+    turnDirection = 'recto',
+    lateralAccel = 0
 }) => {
     if (!enabled) {
         return (
@@ -174,27 +180,51 @@ export const StabilometreHUD = React.memo<StabilometreHUDProps>(({
         >
             {/* Layout horizontal ultra-compacto */}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 0, m: 0, justifyContent: 'space-between' }}>
-                {/* LEDs mini */}
-                <Box sx={{ display: 'flex', gap: 0.2, alignItems: 'center' }}>
-                    {state.ledsOn.map((on, i) => (
-                        <Box
-                            key={i}
-                            sx={{
-                                width: '6px',
-                                height: '6px',
-                                borderRadius: '50%',
-                                bgcolor: getLEDColor(i),
-                                border: on ? '1px solid' : 'none',
-                                borderColor: on ? (state.flashEligible ? '#dc2626' : '#6b7280') : 'transparent',
-                                boxShadow: on && state.flashEligible ? '0 0 3px rgba(239, 68, 68, 0.5)' : 'none',
-                                animation: state.flashEligible && on ? 'flash 0.5s infinite' : 'none',
-                                '@keyframes flash': {
-                                    '0%, 100%': { opacity: 1 },
-                                    '50%': { opacity: 0.4 }
-                                }
-                            }}
-                        />
-                    ))}
+                {/* LEDs mini con indicador de dirección */}
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.3, alignItems: 'center' }}>
+                    {/* Barra de LEDs */}
+                    <Box sx={{ display: 'flex', gap: 0.2, alignItems: 'center' }}>
+                        {state.ledsOn.map((on, i) => (
+                            <Box
+                                key={i}
+                                sx={{
+                                    width: '6px',
+                                    height: '6px',
+                                    borderRadius: '50%',
+                                    bgcolor: getLEDColor(i),
+                                    border: on ? '1px solid' : 'none',
+                                    borderColor: on ? (state.flashEligible ? '#dc2626' : '#6b7280') : 'transparent',
+                                    boxShadow: on && state.flashEligible ? '0 0 3px rgba(239, 68, 68, 0.5)' : 'none',
+                                    animation: state.flashEligible && on ? 'flash 0.5s infinite' : 'none',
+                                    '@keyframes flash': {
+                                        '0%, 100%': { opacity: 1 },
+                                        '50%': { opacity: 0.4 }
+                                    }
+                                }}
+                            />
+                        ))}
+                    </Box>
+                    
+                    {/* ✅ NUEVO: Indicador de dirección de curva */}
+                    {turnDirection !== 'recto' && Math.abs(lateralAccel) > 0.5 && (
+                        <Box sx={{ 
+                            display: 'flex', 
+                            alignItems: 'center', 
+                            gap: 0.3,
+                            opacity: 0.7
+                        }}>
+                            <Typography sx={{ 
+                                fontSize: '8px', 
+                                lineHeight: 1,
+                                color: 'text.secondary',
+                                fontWeight: 600
+                            }}>
+                                {turnDirection === 'derecha' ? '→' : 
+                                 turnDirection === 'izquierda' ? '←' : 
+                                 turnDirection === 'frontal' ? '↑' : ''}
+                            </Typography>
+                        </Box>
+                    )}
                 </Box>
 
                 {/* Porcentaje mini */}

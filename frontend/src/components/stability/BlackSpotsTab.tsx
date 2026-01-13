@@ -46,6 +46,9 @@ type FiltersSnapshot = {
     rotativo: 'all' | 'on' | 'off';
     clusterRadius: number;
     individualMode: boolean;
+    // ✅ NUEVO: Filtros de dirección y tipo de evento
+    turnDirection: 'all' | 'derecha' | 'izquierda' | 'frontal';
+    eventType: 'all' | 'CURVA' | 'FRENADA' | 'ACELERACION' | 'VUELCO';
 };
 
 // ✅ ELIMINADO: useDebouncedValue - React Query maneja el debounce automáticamente
@@ -113,6 +116,9 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     const [rotativoFilter, setRotativoFilter] = useState<'all' | 'on' | 'off'>('all');
     const [clusterRadius, setClusterRadius] = useState(30); // default más amplio
     const [individualMode, setIndividualMode] = useState<boolean>(false); // modo eventos individuales (sin clustering)
+    // ✅ NUEVO: Filtros de dirección y tipo de evento
+    const [turnDirectionFilter, setTurnDirectionFilter] = useState<'all' | 'derecha' | 'izquierda' | 'frontal'>('all');
+    const [eventTypeFilter, setEventTypeFilter] = useState<'all' | 'CURVA' | 'FRENADA' | 'ACELERACION' | 'VUELCO'>('all');
 
     // ✅ OPTIMIZACIÓN: Debounce para evitar llamadas excesivas a la API (300ms)
     const debouncedMinFrequency = useDebouncedValue(minFrequency, 300);
@@ -161,8 +167,11 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         minFrequency: debouncedMinFrequency,
         rotativo: rotativoFilter,
         clusterRadius: debouncedClusterRadius,
-        individualMode
-    }), [severityFilter, debouncedMinFrequency, rotativoFilter, debouncedClusterRadius, individualMode]);
+        individualMode,
+        // ✅ NUEVO
+        turnDirection: turnDirectionFilter,
+        eventType: eventTypeFilter
+    }), [severityFilter, debouncedMinFrequency, rotativoFilter, debouncedClusterRadius, individualMode, turnDirectionFilter, eventTypeFilter]);
 
     // Usar hook unificado para cargar datos
     const {
@@ -181,7 +190,10 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             minFrequency: filtersState.minFrequency.toString(),
             rotativoOn: filtersState.rotativo,
             clusterRadius: filtersState.clusterRadius.toString(),
-            mode: filtersState.individualMode ? 'single' : 'cluster'
+            mode: filtersState.individualMode ? 'single' : 'cluster',
+            // ✅ NUEVO: Filtros de dirección y tipo
+            turnDirection: filtersState.turnDirection,
+            eventType: filtersState.eventType
         }
     });
 
@@ -1024,6 +1036,50 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                         }`}
                                 >
                                     {filter === 'all' ? 'Todos' : filter === 'on' ? 'ON' : 'OFF'}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* ✅ NUEVO: Filtro de dirección de curva */}
+                    <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                            Dirección de Curva
+                        </label>
+                        <div className="flex gap-1.5">
+                            {(['all', 'derecha', 'izquierda', 'frontal'] as const).map((filter) => (
+                                <button
+                                    key={filter}
+                                    onClick={() => setTurnDirectionFilter(filter)}
+                                    className={`px-2 py-1 rounded-lg text-xs font-medium transition-colors flex-1 ${turnDirectionFilter === filter
+                                        ? 'bg-blue-600 text-white'
+                                        : 'bg-white text-slate-700 border border-slate-300'
+                                        }`}
+                                >
+                                    {filter === 'all' ? 'Todas' : 
+                                     filter === 'derecha' ? '→' :
+                                     filter === 'izquierda' ? '←' : '↑'}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* ✅ NUEVO: Filtro de tipo de evento */}
+                    <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                            Tipo de Maniobra
+                        </label>
+                        <div className="flex gap-1.5">
+                            {(['all', 'CURVA', 'FRENADA', 'ACELERACION', 'VUELCO'] as const).map((filter) => (
+                                <button
+                                    key={filter}
+                                    onClick={() => setEventTypeFilter(filter)}
+                                    className={`px-2 py-1 rounded-lg text-xs font-medium transition-colors flex-1 ${eventTypeFilter === filter
+                                        ? 'bg-blue-600 text-white'
+                                        : 'bg-white text-slate-700 border border-slate-300'
+                                        }`}
+                                >
+                                    {filter === 'all' ? 'Todas' : filter.charAt(0) + filter.slice(1).toLowerCase()}
                                 </button>
                             ))}
                         </div>

@@ -31,7 +31,7 @@ router.post('/', authenticate, requireOrg, async (req, res) => {
                 vehicleId: true,
                 startTime: true,
                 endTime: true,
-                vehicle: { select: { identifier: true } }
+                Vehicle: { select: { identifier: true } }  // ✅ Mayúscula
             },
             orderBy: { startTime: 'desc' }
         });
@@ -78,7 +78,7 @@ router.post('/', authenticate, requireOrg, async (req, res) => {
 
                 resultados.push({
                     sessionId: sesion.id,
-                    vehicleIdentifier: sesion.vehicle?.identifier || 'N/A',
+                    vehicleIdentifier: sesion.Vehicle?.identifier || 'N/A',  // ✅ Mayúscula
                     eventosNuevos: eventos.length,
                     status: 'processed'
                 });
@@ -88,7 +88,7 @@ router.post('/', authenticate, requireOrg, async (req, res) => {
                 sesionesConError++;
                 resultados.push({
                     sessionId: sesion.id,
-                    vehicleIdentifier: sesion.vehicle?.identifier || 'N/A',
+                    vehicleIdentifier: sesion.Vehicle?.identifier || 'N/A',  // ✅ Mayúscula
                     eventosNuevos: 0,
                     status: 'error',
                     error: error.message

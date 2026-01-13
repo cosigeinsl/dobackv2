@@ -1,5 +1,23 @@
 /**
- * 🚨 SERVICIO DE DETECCIÓN DE EVENTOS DE ESTABILIDAD
+ * @deprecated USAR EventDetectorFactory.createDetector() EN SU LUGAR
+ * 
+ * Este detector es LEGACY y solo debe usarse para:
+ * - Análisis de informes offline
+ * - Procesamiento histórico
+ * 
+ * Para generación de eventos en producción, usar:
+ * ```typescript
+ * import { EventDetectorFactory } from './EventDetectorFactory';
+ * const detector = EventDetectorFactory.createDetector();
+ * await detector.detectEvents(sessionId);
+ * ```
+ * 
+ * DETECTOR CANÓNICO: EventDetectorWithGPS
+ * - Correlaciona estabilidad + GPS + CAN
+ * - Usa siValidator (sin si_normalized)
+ * - Previene duplicados con constraint único
+ * 
+ * 🚨 SERVICIO DE DETECCIÓN DE EVENTOS DE ESTABILIDAD (LEGACY)
  * Basado en tabla de eventos con índice SI
  * Última actualización: 06/Nov/2025 - Enum severidades centralizado (ChatGPT P3-11)
  */

@@ -34,6 +34,17 @@ import { logger } from '../utils/logger';
 
 const router = Router();
 
+// ⚠️ DEPRECATION WARNING: Log warning cuando se use esta ruta
+router.use((req, res, next) => {
+    logger.warn('⚠️ RUTA DEPRECATED USADA: /api/upload/*', {
+        ruta: req.path,
+        metodo: req.method,
+        migracion: 'Usar /api/upload/unified en su lugar',
+        documentacion: 'Ver docs/API_UPLOAD.md'
+    });
+    next();
+});
+
 // ✅ Todas las rutas requieren autenticación y pertenecer a la organización del usuario
 router.use(authenticate, validateOrganization);
 

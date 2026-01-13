@@ -108,8 +108,16 @@ export interface EventoDetectadoV2 {
         ay_g_max?: number;
         ay_g_promedio?: number;
         duracion_sostenida?: number;
+        ax_promedio?: number; // ✅ NUEVO: Para calcular dirección
+        angularVelocity?: number; // ✅ NUEVO: Magnitud velocidad angular
     };
     descripcion: string;
+    // ✅ NUEVOS CAMPOS DE DIRECCIÓN
+    turnDirection?: 'derecha' | 'izquierda' | 'frontal' | 'recto';
+    lateralAccel?: number;
+    longitudinalAccel?: number;
+    verticalAccel?: number;
+    angularVelocity?: number;
     // GPS (se añade en correlación)
     lat?: number;
     lon?: number;
@@ -139,6 +147,40 @@ function clasificarSeveridadPorSI(si: number): SeveridadV2 | null {
  */
 function calcularAyG(ay_ms2: number): number {
     return Math.abs(ay_ms2) / G;
+}
+
+/**
+ * Calcula la dirección de la maniobra basándose en aceleración lateral (ax)
+ * 
+ * Del firmware Doback (línea 1758-1900):
+ * - ax > 0 → Giro a DERECHA (LEDs encienden izquierda→derecha)
+ * - ax < 0 → Giro a IZQUIERDA (LEDs encienden derecha→izquierda)
+ * - |ax| < umbral && |ay| significativo → Movimiento FRONTAL
+ * - |ax| y |ay| bajos → RECTO
+ * 
+ * @param ax Aceleración lateral en m/s²
+ * @param ay Aceleración longitudinal en m/s²
+ * @returns Dirección de la maniobra
+ */
+function calcularDireccionManiobra(ax: number, ay: number): 'derecha' | 'izquierda' | 'frontal' | 'recto' {
+    const AX_THRESHOLD = 0.5; // m/s² (~50 mg) - umbral mínimo para considerar lateral
+    const AY_THRESHOLD = 2.0; // m/s² (~200 mg) - umbral para frenada/aceleración
+    
+    const axAbs = Math.abs(ax);
+    const ayAbs = Math.abs(ay);
+    
+    // Prioridad 1: Movimiento lateral significativo (curva)
+    if (axAbs > AX_THRESHOLD) {
+        return ax > 0 ? 'derecha' : 'izquierda';
+    }
+    
+    // Prioridad 2: Movimiento longitudinal sin lateral (frenada/aceleración)
+    if (ayAbs > AY_THRESHOLD && axAbs <= AX_THRESHOLD) {
+        return 'frontal';
+    }
+    
+    // Sin movimiento significativo
+    return 'recto';
 }
 
 /**
@@ -197,6 +239,12 @@ function determinarTipoEvento(ventana: MedicionEstabilidad[]): {
     const roll_max = Math.max(...ventana.map(m => Math.abs(m.roll)));
     const ay_g_max = Math.max(...ventana.map(m => calcularAyG(m.ay)));
     const ay_g_promedio = ventana.reduce((sum, m) => sum + calcularAyG(m.ay), 0) / ventana.length;
+    
+    // ✅ NUEVO: Calcular ax promedio y velocidad angular para dirección
+    const ax_promedio = ventana.reduce((sum, m) => sum + m.ax, 0) / ventana.length;
+    const angularVelocity = Math.max(...ventana.map(m => 
+        Math.sqrt(Math.pow(m.gx, 2) + Math.pow(m.gy, 2) + Math.pow(m.gz, 2))
+    ));
 
     // Duración sostenida de ay > 0.30g
     const duracion_sostenida = calcularDuracionSostenida(
@@ -210,7 +258,7 @@ function determinarTipoEvento(ventana: MedicionEstabilidad[]): {
         roll_max < CONFIG.MANIOBRA_BRUSCA.roll_max) {
         return {
             tipo: 'MANIOBRA_BRUSCA',
-            valores: { gy_max, roll_max }
+            valores: { gy_max, roll_max, ax_promedio, angularVelocity }
         };
     }
 
@@ -222,7 +270,7 @@ function determinarTipoEvento(ventana: MedicionEstabilidad[]): {
         return {
             tipo: 'INCLINACION_LATERAL_EXCESIVA',
             subtipo: 'ESTATICO',
-            valores: { roll_max, ay_g_promedio, gy_max }
+            valores: { roll_max, ay_g_promedio, gy_max, ax_promedio, angularVelocity }
         };
     }
 
@@ -235,7 +283,7 @@ function determinarTipoEvento(ventana: MedicionEstabilidad[]): {
         return {
             tipo: 'CURVA_VELOCIDAD_EXCESIVA',
             subtipo: 'DINAMICO',
-            valores: { ay_g_max, roll_max, gy_max, duracion_sostenida }
+            valores: { ay_g_max, roll_max, gy_max, duracion_sostenida, ax_promedio, angularVelocity }
         };
     }
 
@@ -243,31 +291,43 @@ function determinarTipoEvento(ventana: MedicionEstabilidad[]): {
     // Evento detectado por SI pero no coincide con patrón específico
     return {
         tipo: 'RIESGO_VUELCO',
-        valores: { roll_max, gy_max, ay_g_max }
+        valores: { roll_max, gy_max, ay_g_max, ax_promedio, angularVelocity }
     };
 }
 
 /**
- * Generar descripción del evento según tipo
+ * Generar descripción del evento según tipo CON DIRECCIÓN
+ * 
+ * ✅ MEJORADO: Incluye dirección de la maniobra basándose en ax
  */
 function generarDescripcion(tipo: TipoEventoV2, valores: any, si: number): string {
     const siPorcentaje = (si * 100).toFixed(1);
+    
+    // ✅ NUEVO: Calcular dirección para incluir en narrativa
+    const ax_promedio = valores.ax_promedio || 0;
+    const ay_promedio = valores.ay_g_promedio ? valores.ay_g_promedio * G : 0;
+    const direccion = calcularDireccionManiobra(ax_promedio, ay_promedio);
+    
+    // Texto de dirección para narrativas
+    const textoDir = direccion === 'derecha' ? ' a la derecha' : 
+                     direccion === 'izquierda' ? ' a la izquierda' : 
+                     direccion === 'frontal' ? ' frontal' : '';
 
     switch (tipo) {
         case 'MANIOBRA_BRUSCA':
-            return `Maniobra brusca (giro/volantazo): ωroll=${valores.gy_max.toFixed(1)}°/s, roll=${valores.roll_max.toFixed(1)}°, SI=${siPorcentaje}%`;
+            return `Maniobra brusca${textoDir} (giro/volantazo): ωroll=${valores.gy_max.toFixed(1)}°/s, roll=${valores.roll_max.toFixed(1)}°, SI=${siPorcentaje}%`;
 
         case 'INCLINACION_LATERAL_EXCESIVA':
-            return `Inclinación lateral excesiva (estático): roll=${valores.roll_max.toFixed(1)}°, ay=${valores.ay_g_promedio.toFixed(2)}g, SI=${siPorcentaje}%`;
+            return `Inclinación lateral excesiva${textoDir} (estático): roll=${valores.roll_max.toFixed(1)}°, ay=${valores.ay_g_promedio.toFixed(2)}g, SI=${siPorcentaje}%`;
 
         case 'CURVA_VELOCIDAD_EXCESIVA':
-            return `Curva a velocidad excesiva: ay=${valores.ay_g_max.toFixed(2)}g, roll=${valores.roll_max.toFixed(1)}°, duración=${(valores.duracion_sostenida * 1000).toFixed(0)}ms, SI=${siPorcentaje}%`;
+            return `Curva${textoDir} a velocidad excesiva: ay=${valores.ay_g_max.toFixed(2)}g, roll=${valores.roll_max.toFixed(1)}°, duración=${(valores.duracion_sostenida * 1000).toFixed(0)}ms, SI=${siPorcentaje}%`;
 
         case 'RIESGO_VUELCO':
-            return `Riesgo de vuelco (genérico): roll=${valores.roll_max.toFixed(1)}°, ωroll=${valores.gy_max.toFixed(1)}°/s, ay=${valores.ay_g_max.toFixed(2)}g, SI=${siPorcentaje}%`;
+            return `Riesgo de vuelco${textoDir} (genérico): roll=${valores.roll_max.toFixed(1)}°, ωroll=${valores.gy_max.toFixed(1)}°/s, ay=${valores.ay_g_max.toFixed(2)}g, SI=${siPorcentaje}%`;
 
         default:
-            return `Evento de estabilidad: SI=${siPorcentaje}%`;
+            return `Evento de estabilidad${textoDir}: SI=${siPorcentaje}%`;
     }
 }
 
@@ -334,6 +394,13 @@ export async function detectarEventosSesionV2(sessionId: string): Promise<Evento
             // ⚠️ PASO 3: DETERMINAR TIPO DE EVENTO SEGÚN FENÓMENO FÍSICO
             const { tipo, subtipo, valores } = determinarTipoEvento(ventana);
 
+            // ✅ PASO 3.5: CALCULAR DIRECCIÓN Y MÉTRICAS ADICIONALES
+            const ax_promedio = valores.ax_promedio || 0;
+            const ay_promedio = ventana.reduce((sum, m) => sum + m.ay, 0) / ventana.length;
+            const az_promedio = ventana.reduce((sum, m) => sum + m.az, 0) / ventana.length;
+            const turnDirection = calcularDireccionManiobra(ax_promedio, ay_promedio);
+            const angularVelocity = valores.angularVelocity || 0;
+
             // Crear evento
             const evento: EventoDetectadoV2 = {
                 tipo,
@@ -343,7 +410,13 @@ export async function detectarEventosSesionV2(sessionId: string): Promise<Evento
                 sessionId,
                 si: si_min, // ⚠️ Guardar SI original
                 valores,
-                descripcion: generarDescripcion(tipo, valores, si_min)
+                descripcion: generarDescripcion(tipo, valores, si_min),
+                // ✅ NUEVOS CAMPOS DE DIRECCIÓN
+                turnDirection,
+                lateralAccel: ax_promedio,
+                longitudinalAccel: ay_promedio,
+                verticalAccel: az_promedio,
+                angularVelocity
             };
 
             eventos.push(evento);
@@ -522,11 +595,19 @@ export async function guardarEventosV2(eventos: EventoDetectadoV2[]): Promise<nu
                     lat: evento.lat || null,
                     lon: evento.lon || null,
                     speed: evento.speed || null,
+                // ✅ NUEVOS CAMPOS DE DIRECCIÓN
+                turn_direction: evento.turnDirection || null,
+                lateral_accel: evento.lateralAccel || null,
+                longitudinal_accel: evento.longitudinalAccel || null,
+                vertical_accel: evento.verticalAccel || null,
+                angular_velocity: evento.angularVelocity || null,
                     details: {
                         si: evento.si, // ⚠️ MANDAMIENTO M3.6: SI obligatorio
                         ...evento.valores,
                         subtipo: evento.subtipo,
-                        description: evento.descripcion
+                        description: evento.descripcion,
+                        // ✅ Incluir también en details para compatibilidad
+                        turnDirection: evento.turnDirection
                     }
                 }
             });
