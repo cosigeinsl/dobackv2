@@ -46,10 +46,10 @@ export const RealtimeStats = React.memo<RealtimeStatsProps>(({
     return (
         <Box
             sx={{
-                p: '4px',
+                p: '2px',
                 m: 0,
-                mb: '4px',
-                borderRadius: '4px',
+                mb: '2px',
+                borderRadius: '2px',
                 bgcolor: '#ffffff',
                 border: '1px solid #e5e7eb',
                 display: 'flex',

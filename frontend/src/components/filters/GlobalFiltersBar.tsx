@@ -47,7 +47,6 @@ interface GlobalFiltersBarProps {
     // 🆕 Botones de formación
     onCompareClick?: () => void;
     onSaveCaseClick?: () => void;
-    onEvaluateClick?: () => void;
     showFormacionButtons?: boolean;
 }
 
@@ -66,7 +65,6 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     sessions = [],
     onCompareClick,
     onSaveCaseClick,
-    onEvaluateClick,
     showFormacionButtons = false
 }) => {
     const { user } = useAuth();
@@ -1001,6 +999,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             variant="contained"
                             size="small"
                             onClick={onCompareClick}
+                            disableRipple
                             sx={{
                                 backgroundColor: '#9333ea',
                                 color: 'white',
@@ -1009,8 +1008,18 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 height: '32px',
                                 px: 2,
                                 textTransform: 'none',
+                                boxShadow: 'none',
                                 '&:hover': {
-                                    backgroundColor: '#7e22ce'
+                                    backgroundColor: '#9333ea',
+                                    boxShadow: 'none'
+                                },
+                                '&:active': {
+                                    backgroundColor: '#9333ea',
+                                    boxShadow: 'none'
+                                },
+                                '&:focus': {
+                                    backgroundColor: '#9333ea',
+                                    boxShadow: 'none'
                                 }
                             }}
                         >
@@ -1021,6 +1030,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             variant="contained"
                             size="small"
                             onClick={onSaveCaseClick}
+                            disableRipple
                             sx={{
                                 backgroundColor: '#2563eb',
                                 color: 'white',
@@ -1029,33 +1039,24 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 height: '32px',
                                 px: 2,
                                 textTransform: 'none',
+                                boxShadow: 'none',
                                 '&:hover': {
-                                    backgroundColor: '#1d4ed8'
+                                    backgroundColor: '#2563eb',
+                                    boxShadow: 'none'
+                                },
+                                '&:active': {
+                                    backgroundColor: '#2563eb',
+                                    boxShadow: 'none'
+                                },
+                                '&:focus': {
+                                    backgroundColor: '#2563eb',
+                                    boxShadow: 'none'
                                 }
                             }}
                         >
                             🔵 Guardar Caso
                         </Button>
 
-                        <Button
-                            variant="contained"
-                            size="small"
-                            onClick={onEvaluateClick}
-                            sx={{
-                                backgroundColor: '#ea580c',
-                                color: 'white',
-                                fontSize: '0.75rem',
-                                fontWeight: 600,
-                                height: '32px',
-                                px: 2,
-                                textTransform: 'none',
-                                '&:hover': {
-                                    backgroundColor: '#c2410c'
-                                }
-                            }}
-                        >
-                            🟠 Evaluar
-                        </Button>
                     </Box>
                 )}
 

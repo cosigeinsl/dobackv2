@@ -1,0 +1,864 @@
+/**
+ * ComparisonPage - Comparador Dual - Estructura Idéntica al Visor Operativo
+ * 
+ * Comparador que es exactamente igual al visor operativo pero con dos sesiones:
+ * - Columna izquierda: Dos sets completos de controles/timeline/estadísticas (sesión A arriba, sesión B abajo)
+ * - Columna derecha: Dos HUDs de estabilidad + Mapa compartido con ambas rutas
+ * 
+ * @version 5.0 - ESTRUCTURA IDÉNTICA AL VISOR
+ * @date 2026-01-13
+ */
+
+import {
+    ArrowBack as ArrowBackIcon,
+    CompareArrows as CompareIcon
+} from '@mui/icons-material';
+import {
+    Alert,
+    AppBar,
+    Box,
+    Button,
+    CircularProgress,
+    Grid,
+    IconButton,
+    Paper,
+    Toolbar,
+    Typography
+} from '@mui/material';
+import { styled } from '@mui/material/styles';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { OperationalTimelinePlayer, OperationalTimelinePlayerRef } from '../../components/debug/OperationalTimelinePlayer';
+import { StabilometreHUD } from '../../components/debug/StabilometreHUD';
+import { SharedRouteMap } from '../../components/formacion/SharedRouteMap';
+import { VehicleSessionSelector } from '../../components/selectors/VehicleSessionSelector';
+import { useStabilometreSettings } from '../../hooks/useStabilometreSettings';
+import { useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
+import { apiService } from '../../services/api';
+import { logger } from '../../utils/logger';
+import { calculateStabilometreState } from '../../utils/stabilometre/domain';
+
+// Styled components para eliminar todos los paddings
+const NoPaddingPaper = styled(Paper)({
+    padding: '0 !important',
+    margin: '0 !important',
+    '&.MuiPaper-root': {
+        padding: '0 !important',
+        margin: '0 !important'
+    }
+});
+
+const NoPaddingBox = styled(Box)({
+    padding: '0 !important',
+    margin: '0 !important',
+    '&.MuiBox-root': {
+        padding: '0 !important',
+        margin: '0 !important'
+    }
+});
+
+// Estilos compartidos para selectores (evitar duplicación)
+const selectorWrapperStyles = {
+    width: '100%',
+    maxWidth: '100%',
+    overflow: 'hidden',
+    '& .MuiGrid-container': {
+        spacing: '0 !important',
+        margin: '0 !important',
+        padding: '0 !important',
+        width: '100%',
+        maxWidth: '100%'
+    },
+    '& .MuiGrid-item': {
+        padding: '0 !important',
+        margin: '0 !important',
+        minWidth: 0,
+        overflow: 'hidden'
+    },
+    '& .MuiFormControl-root': {
+        margin: '0 !important',
+        padding: '0 !important',
+        width: '100%',
+        maxWidth: '100%'
+    },
+    '& .MuiInputBase-root': {
+        width: '100%',
+        maxWidth: '100%',
+        overflow: 'hidden'
+    },
+    '& .MuiSelect-select': {
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap'
+    }
+} as const;
+
+interface SessionInfo {
+    vehicleId: string;
+    vehicleName: string;
+    date: string;
+    sessionId: string;
+}
+
+export const ComparisonPage: React.FC = () => {
+    const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+
+    // Obtener parámetros iniciales de la URL
+    const initialVehicleIdA = searchParams.get('vehicleIdA') || '';
+    const initialSessionIdA = searchParams.get('sessionIdA') || '';
+
+    // Estado para sesión A (principal)
+    const [sessionA, setSessionA] = useState<SessionInfo | null>(null);
+    const [loadingA, setLoadingA] = useState(false);
+
+    // Estado para sesión B (comparación)
+    const [vehicleIdB, setVehicleIdB] = useState('');
+    const [sessionIdB, setSessionIdB] = useState('');
+    const [sessionB, setSessionB] = useState<SessionInfo | null>(null);
+    const [loadingB, setLoadingB] = useState(false);
+
+    const [error, setError] = useState<string | null>(null);
+
+    // Refs para los dos OperationalTimelinePlayer
+    const playerARef = useRef<OperationalTimelinePlayerRef>(null);
+    const playerBRef = useRef<OperationalTimelinePlayerRef>(null);
+
+    // Estados para currentIdx de cada sesión (para sincronizar el mapa)
+    const [currentIdxA, setCurrentIdxA] = useState(0);
+    const [currentIdxB, setCurrentIdxB] = useState(0);
+
+    // Settings del stabilometre (compartidos para ambos)
+    const { settings: stabilometreSettings, toggleEnabled, toggleMuted } = useStabilometreSettings();
+
+    // Cargar sesión A inicial si viene en la URL
+    useEffect(() => {
+        if (initialSessionIdA) {
+            loadSessionInfo(initialSessionIdA, 'A');
+        } else if (initialVehicleIdA) {
+            setSessionA({
+                vehicleId: initialVehicleIdA,
+                vehicleName: '',
+                date: '',
+                sessionId: ''
+            });
+        }
+    }, [initialSessionIdA, initialVehicleIdA]);
+
+    // Cargar info de sesión B cuando se seleccione
+    useEffect(() => {
+        if (sessionIdB) {
+            loadSessionInfo(sessionIdB, 'B');
+        } else {
+            setSessionB(null);
+        }
+    }, [sessionIdB]);
+
+    // Cargar info de sesión A cuando se seleccione
+    const handleSessionASelect = async (vehicleId: string, sessionId: string) => {
+        if (sessionId) {
+            await loadSessionInfo(sessionId, 'A');
+        } else {
+            setSessionA({
+                vehicleId,
+                vehicleName: '',
+                date: '',
+                sessionId: ''
+            });
+        }
+    };
+
+    const loadSessionInfo = async (sessionId: string, side: 'A' | 'B') => {
+        const setLoading = side === 'A' ? setLoadingA : setLoadingB;
+        const setSession = side === 'A' ? setSessionA : setSessionB;
+
+        setLoading(true);
+        setError(null);
+
+        try {
+            logger.info(`🔍 Cargando info de sesión ${side}:`, sessionId);
+
+            const response = await apiService.get(`/api/stability/session/${sessionId}/data`);
+
+            if (!response.success || !response.data) {
+                throw new Error('No se pudieron cargar los datos de la sesión');
+            }
+
+            const sessionData = response.data;
+            const sessionDate = sessionData.startTime
+                ? new Date(sessionData.startTime).toISOString().split('T')[0]
+                : '';
+
+            const sessionInfo: SessionInfo = {
+                vehicleId: sessionData.vehicleId,
+                vehicleName: sessionData.vehicleName || `Vehículo ${sessionData.vehicleId}`,
+                date: sessionDate,
+                sessionId: sessionData.sessionId || sessionId
+            };
+
+            setSession(sessionInfo);
+            logger.info(`✅ Sesión ${side} cargada:`, sessionInfo);
+        } catch (err: any) {
+            logger.error(`❌ Error cargando sesión ${side}:`, err);
+            setError(`Error cargando sesión ${side}: ${err.message}`);
+            setSession(null);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleReset = () => {
+        setVehicleIdB('');
+        setSessionIdB('');
+        setSessionB(null);
+        setError(null);
+    };
+
+    const bothSessionsReady = sessionA && sessionA.date && sessionB && sessionB.date;
+
+    // Cargar timelines para ambas sesiones
+    const { data: primaryTimelineData, isLoading: primaryLoading } = useSessionsTimeline({
+        sessionIds: sessionA?.sessionId ? [sessionA.sessionId] : [],
+        enabled: !!sessionA?.sessionId
+    });
+
+    const { data: comparisonTimelineData, isLoading: comparisonLoading } = useSessionsTimeline({
+        sessionIds: sessionB?.sessionId ? [sessionB.sessionId] : [],
+        enabled: !!sessionB?.sessionId
+    });
+
+    // Calcular si se puede renderizar el mapa (puede mostrar rutas incluso si una sesión está cargando)
+    const canRenderMap = useMemo(() => {
+        const hasData = !!(
+            bothSessionsReady &&
+            primaryTimelineData &&
+            comparisonTimelineData &&
+            (primaryTimelineData.timeline?.length > 0 || primaryTimelineData.ruta?.puntos?.length > 0) &&
+            (comparisonTimelineData.timeline?.length > 0 || comparisonTimelineData.ruta?.puntos?.length > 0)
+        );
+
+        if (process.env.NODE_ENV === 'development') {
+            logger.info('🔍 canRenderMap check', {
+                bothSessionsReady,
+                hasPrimaryData: !!primaryTimelineData,
+                hasComparisonData: !!comparisonTimelineData,
+                primaryTimelineLength: primaryTimelineData?.timeline?.length || 0,
+                primaryRutaLength: primaryTimelineData?.ruta?.puntos?.length || 0,
+                comparisonTimelineLength: comparisonTimelineData?.timeline?.length || 0,
+                comparisonRutaLength: comparisonTimelineData?.ruta?.puntos?.length || 0,
+                canRender: hasData
+            });
+        }
+
+        return hasData;
+    }, [bothSessionsReady, primaryTimelineData, comparisonTimelineData]);
+
+    // Calcular si se pueden renderizar las sesiones (necesita ambas completamente cargadas)
+    const canRenderSessions = useMemo(() => {
+        return !!(
+            bothSessionsReady &&
+            !primaryLoading &&
+            !comparisonLoading &&
+            primaryTimelineData &&
+            comparisonTimelineData &&
+            primaryTimelineData.timeline &&
+            primaryTimelineData.timeline.length > 0 &&
+            comparisonTimelineData.timeline &&
+            comparisonTimelineData.timeline.length > 0
+        );
+    }, [bothSessionsReady, primaryLoading, comparisonLoading, primaryTimelineData, comparisonTimelineData]);
+
+    // Debug: Log estado de carga (solo en desarrollo y solo cuando cambian estados críticos)
+    useEffect(() => {
+        if (process.env.NODE_ENV === 'development') {
+            const shouldLog = bothSessionsReady || primaryLoading || comparisonLoading;
+            if (shouldLog) {
+                logger.info('🔍 ComparisonPage - Estado de carga', {
+                    bothSessionsReady,
+                    sessionA: sessionA ? { date: sessionA.date, sessionId: sessionA.sessionId } : null,
+                    sessionB: sessionB ? { date: sessionB.date, sessionId: sessionB.sessionId } : null,
+                    primaryLoading,
+                    comparisonLoading,
+                    canRenderMap,
+                    canRenderSessions,
+                    primaryTimelineLength: primaryTimelineData?.timeline?.length || 0,
+                    comparisonTimelineLength: comparisonTimelineData?.timeline?.length || 0
+                });
+            }
+        }
+    }, [bothSessionsReady, primaryLoading, comparisonLoading, canRenderMap, canRenderSessions]);
+
+    // Callbacks para cambios de currentIdx
+    const handleCurrentIdxChangeA = (idx: number) => {
+        setCurrentIdxA(idx);
+    };
+
+    const handleCurrentIdxChangeB = (idx: number) => {
+        setCurrentIdxB(idx);
+    };
+
+    // Callbacks para cambios de isPlaying
+    const handlePlayingChangeA = (playing: boolean) => {
+        setIsPlayingA(playing);
+    };
+
+    const handlePlayingChangeB = (playing: boolean) => {
+        setIsPlayingB(playing);
+    };
+
+    // Función helper para calcular estado del stabilometre (evita duplicación)
+    const calculateStabilometreStateFromTimeline = useMemo(() => {
+        return (
+            timelineData: typeof primaryTimelineData,
+            currentIdx: number
+        ) => {
+            if (!timelineData || !timelineData.timeline || currentIdx >= timelineData.timeline.length) {
+                return null;
+            }
+
+            const currentPoint = timelineData.timeline[currentIdx];
+            if (!currentPoint) return null;
+
+            // Obtener SI del punto actual (prioridad: evento > siSeries)
+            let currentSI: number | null = null;
+
+            if (currentPoint.stability?.si !== undefined && currentPoint.stability.si !== null) {
+                currentSI = currentPoint.stability.si;
+            } else if (timelineData.siSeries && timelineData.siSeries.length > currentIdx) {
+                currentSI = timelineData.siSeries[currentIdx]?.si ?? null;
+            }
+
+            // Calcular remainingStabilityPercent
+            const remainingStabilityPercent = currentSI !== null && currentSI !== undefined
+                ? Math.round(Math.max(0, Math.min(1, currentSI)) * 100)
+                : null;
+
+            return calculateStabilometreState(remainingStabilityPercent);
+        };
+    }, []);
+
+    // Calcular estado del stabilometre para cada sesión
+    const stabilometreStateA = useMemo(() => {
+        return calculateStabilometreStateFromTimeline(primaryTimelineData, currentIdxA);
+    }, [currentIdxA, primaryTimelineData, calculateStabilometreStateFromTimeline]);
+
+    const stabilometreStateB = useMemo(() => {
+        return calculateStabilometreStateFromTimeline(comparisonTimelineData, currentIdxB);
+    }, [currentIdxB, comparisonTimelineData, calculateStabilometreStateFromTimeline]);
+
+    // Estados para isPlaying (por ahora ambos pueden reproducirse independientemente)
+    const [isPlayingA, setIsPlayingA] = useState(false);
+    const [isPlayingB, setIsPlayingB] = useState(false);
+
+    // Inyectar estilos para eliminar todos los paddings
+    useEffect(() => {
+        const styleId = 'comparison-page-no-padding';
+        let styleElement = document.getElementById(styleId) as HTMLStyleElement;
+
+        if (!styleElement) {
+            styleElement = document.createElement('style');
+            styleElement.id = styleId;
+            document.head.appendChild(styleElement);
+        }
+
+        styleElement.textContent = `
+            /* Eliminar todos los paddings y márgenes en ComparisonPage */
+            #root [class*="ComparisonPage"],
+            .comparison-page-container,
+            .comparison-page-container .MuiPaper-root,
+            .comparison-page-container .MuiBox-root,
+            .comparison-page-container .MuiGrid-container,
+            .comparison-page-container .MuiGrid-item,
+            .comparison-page-container .MuiFormControl-root,
+            .comparison-page-container .MuiInputBase-root {
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            
+            .comparison-page-container .MuiGrid-container {
+                spacing: 0 !important;
+            }
+        `;
+
+        return () => {
+            const element = document.getElementById(styleId);
+            if (element) {
+                element.remove();
+            }
+        };
+    }, []);
+
+    return (
+        <Box
+            className="comparison-page-container"
+            sx={{
+                minHeight: '100vh',
+                width: '100%',
+                maxWidth: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                bgcolor: 'background.default',
+                overflow: 'auto',
+                '& .MuiPaper-root': {
+                    padding: '0 !important',
+                    margin: '0 !important'
+                },
+                '& .MuiBox-root': {
+                    padding: '0 !important',
+                    margin: '0 !important'
+                }
+            }}
+        >
+            {/* Barra superior */}
+            <AppBar position="static" sx={{ bgcolor: 'primary.main', flexShrink: 0, width: '100%', maxWidth: '100%', overflow: 'hidden' }}>
+                <Toolbar sx={{
+                    minHeight: '48px !important',
+                    py: 0.5,
+                    width: '100%',
+                    maxWidth: '100%',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1
+                }}>
+                    <IconButton
+                        edge="start"
+                        color="inherit"
+                        onClick={() => navigate(-1)}
+                        sx={{ mr: 1, flexShrink: 0 }}
+                        size="small"
+                        aria-label="Volver atrás"
+                    >
+                        <ArrowBackIcon />
+                    </IconButton>
+                    <CompareIcon sx={{ mr: 1, fontSize: '1.2rem', flexShrink: 0 }} />
+                    <Typography
+                        variant="h6"
+                        component="div"
+                        sx={{
+                            flexGrow: 1,
+                            fontSize: '1rem',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            minWidth: 0
+                        }}
+                    >
+                        Comparador Dual
+                    </Typography>
+                    {bothSessionsReady && (
+                        <Button
+                            variant="outlined"
+                            onClick={handleReset}
+                            sx={{
+                                color: 'white',
+                                borderColor: 'white',
+                                fontSize: '0.75rem',
+                                py: 0.25,
+                                flexShrink: 0,
+                                minWidth: 'auto',
+                                px: 1
+                            }}
+                            size="small"
+                        >
+                            Reset
+                        </Button>
+                    )}
+                </Toolbar>
+            </AppBar>
+
+            {/* Contenido */}
+            <Box sx={{
+                flex: 1,
+                p: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                minHeight: 0,
+                width: '100%',
+                overflow: 'hidden',
+                height: 'calc(100vh - 48px)' // Altura del AppBar es 48px según minHeight
+            }}>
+                {error && (
+                    <Alert severity="error" sx={{ mb: 0, flexShrink: 0, py: 0 }} onClose={() => setError(null)}>
+                        {error}
+                    </Alert>
+                )}
+
+                {/* Selectores de sesiones - MUY Compactos */}
+                <NoPaddingBox sx={{
+                    mb: 0,
+                    display: 'flex',
+                    gap: 0,
+                    flexShrink: 0,
+                    width: '100%',
+                    maxWidth: '100%',
+                    overflow: 'hidden'
+                }}>
+                    {/* Selector Sesión A */}
+                    <NoPaddingPaper elevation={1} sx={{
+                        flex: 1,
+                        bgcolor: '#eff6ff',
+                        border: '1px solid #3b82f6',
+                        minWidth: 0,
+                        maxWidth: '50%',
+                        overflow: 'hidden'
+                    }}>
+                        <Typography variant="caption" fontWeight="bold" sx={{ mb: 0, color: '#3b82f6', fontSize: '0.7rem', display: 'block' }}>
+                            Sesión A (Principal)
+                        </Typography>
+                        {loadingA && <CircularProgress size={16} sx={{ mb: 0 }} />}
+                        <NoPaddingBox sx={selectorWrapperStyles}>
+                            <VehicleSessionSelector
+                                selectedVehicleId={sessionA?.vehicleId || ''}
+                                selectedSessionId={sessionA?.sessionId || ''}
+                                onVehicleChange={(vehicleId) => {
+                                    setSessionA({
+                                        vehicleId,
+                                        vehicleName: '',
+                                        date: '',
+                                        sessionId: ''
+                                    });
+                                }}
+                                onSessionChange={(sessionId) => {
+                                    if (sessionA?.vehicleId) {
+                                        handleSessionASelect(sessionA.vehicleId, sessionId);
+                                    }
+                                }}
+                                showSessionSelector={true}
+                            />
+                        </NoPaddingBox>
+                        {sessionA && sessionA.date && (
+                            <Typography variant="caption" color="text.secondary" sx={{ mt: 0, display: 'block', fontSize: '0.65rem' }}>
+                                {sessionA.vehicleName} · {new Date(sessionA.date).toLocaleDateString('es-ES')}
+                            </Typography>
+                        )}
+                    </NoPaddingPaper>
+
+                    {/* Selector Sesión B */}
+                    <NoPaddingPaper elevation={1} sx={{
+                        flex: 1,
+                        bgcolor: '#f0fdf4',
+                        border: '1px solid #10b981',
+                        minWidth: 0,
+                        maxWidth: '50%',
+                        overflow: 'hidden',
+                        p: 0.5 // Padding mínimo para legibilidad
+                    }}>
+                        <Typography variant="caption" fontWeight="bold" sx={{ mb: 0.25, color: '#10b981', fontSize: '0.7rem', display: 'block' }}>
+                            Sesión B (Comparación)
+                        </Typography>
+                        {loadingB && <CircularProgress size={16} sx={{ mb: 0 }} />}
+                        <NoPaddingBox sx={selectorWrapperStyles}>
+                            <VehicleSessionSelector
+                                selectedVehicleId={vehicleIdB}
+                                selectedSessionId={sessionIdB}
+                                onVehicleChange={setVehicleIdB}
+                                onSessionChange={setSessionIdB}
+                                showSessionSelector={true}
+                            />
+                        </NoPaddingBox>
+                        {sessionB && sessionB.date && (
+                            <Typography variant="caption" color="text.secondary" sx={{ mt: 0, display: 'block', fontSize: '0.65rem' }}>
+                                {sessionB.vehicleName} · {new Date(sessionB.date).toLocaleDateString('es-ES')}
+                            </Typography>
+                        )}
+                    </NoPaddingPaper>
+                </NoPaddingBox>
+
+                {/* Área principal: Grid 2 columnas */}
+                {bothSessionsReady ? (
+                    (primaryLoading || comparisonLoading) ? (
+                        <Box sx={{
+                            flex: 1,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexDirection: 'column',
+                            gap: 0
+                        }}>
+                            <CircularProgress />
+                            <Typography variant="body2" color="text.secondary">
+                                Cargando timelines...
+                            </Typography>
+                        </Box>
+                    ) : canRenderSessions ? (
+                        <Box sx={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            width: '100%',
+                            maxWidth: '100%',
+                            flex: 1,
+                            minHeight: 0,
+                            overflow: 'auto',
+                            position: 'relative',
+                            '&.MuiBox-root': {
+                                padding: '0 !important',
+                                margin: '0 !important'
+                            }
+                        }}>
+                            {/* MAPA COMPARTIDO ARRIBA */}
+                            <Box sx={{
+                                width: '100%',
+                                height: '30vh',
+                                minHeight: 250,
+                                maxHeight: 350,
+                                flexShrink: 0,
+                                overflow: 'hidden',
+                                borderBottom: '2px solid',
+                                borderColor: 'divider',
+                                bgcolor: 'background.paper',
+                                mb: 0,
+                                position: 'relative'
+                            }}>
+                                {canRenderMap ? (
+                                    <SharedRouteMap
+                                        rutaA={{
+                                            puntos: primaryTimelineData.ruta?.puntos || [],
+                                            eventosEstabilidad: primaryTimelineData.ruta?.eventosEstabilidad || [],
+                                            eventosVelocidad: primaryTimelineData.ruta?.eventosVelocidad || [],
+                                            eventosGeocerca: primaryTimelineData.ruta?.eventosGeocerca || [],
+                                            geocercas: primaryTimelineData.ruta?.geocercas || primaryTimelineData.geofences || [],
+                                            bounds: primaryTimelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
+                                        }}
+                                        rutaB={{
+                                            puntos: comparisonTimelineData.ruta?.puntos || [],
+                                            eventosEstabilidad: comparisonTimelineData.ruta?.eventosEstabilidad || [],
+                                            eventosVelocidad: comparisonTimelineData.ruta?.eventosVelocidad || [],
+                                            eventosGeocerca: comparisonTimelineData.ruta?.eventosGeocerca || [],
+                                            geocercas: comparisonTimelineData.ruta?.geocercas || comparisonTimelineData.geofences || [],
+                                            bounds: comparisonTimelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
+                                        }}
+                                        timelineA={primaryTimelineData.timeline || []}
+                                        timelineB={comparisonTimelineData.timeline || []}
+                                        currentIdxA={currentIdxA}
+                                        currentIdxB={currentIdxB}
+                                    />
+                                ) : (
+                                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
+                                        <CircularProgress />
+                                    </Box>
+                                )}
+                            </Box>
+
+                            {/* SESIONES ABAJO: Grid 2 columnas */}
+                            {canRenderSessions ? (
+                                <Grid container spacing={0} sx={{
+                                    width: '100%',
+                                    flex: 1,
+                                    minHeight: 0,
+                                    overflow: 'hidden' // Cambiar de visible a hidden para evitar problemas de layout
+                                }}>
+                                    {/* COLUMNA IZQUIERDA - Sesión A + HUD A */}
+                                    <Grid item xs={12} md={6} sx={{
+                                        p: 0,
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        minHeight: 0,
+                                        overflow: 'visible',
+                                        borderRight: { md: '1px solid' },
+                                        borderColor: 'divider',
+                                        pr: 0
+                                    }}>
+                                        {/* HUD Sesión A */}
+                                        {stabilometreStateA && (
+                                            <Box sx={{ flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider' }}>
+                                                <StabilometreHUD
+                                                    state={stabilometreStateA}
+                                                    isPlaying={isPlayingA}
+                                                    onMute={toggleMuted}
+                                                    maxGapMsUsed={primaryTimelineData?.maxGapMsUsed}
+                                                    enabled={stabilometreSettings.enabled}
+                                                    muted={stabilometreSettings.muted}
+                                                    onToggleEnabled={toggleEnabled}
+                                                    hasStabilityEvent={!!(primaryTimelineData?.timeline?.[currentIdxA]?.stability)}
+                                                />
+                                            </Box>
+                                        )}
+
+                                        {/* Sesión A - Timeline */}
+                                        <Box sx={{
+                                            flex: 1,
+                                            minHeight: 0,
+                                            overflow: 'auto', // Cambiar de visible a auto para permitir scroll
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            width: '100%'
+                                        }}>
+                                            {primaryLoading ? (
+                                                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', p: 0 }}>
+                                                    <CircularProgress />
+                                                </Box>
+                                            ) : primaryTimelineData && primaryTimelineData.timeline && primaryTimelineData.timeline.length > 0 ? (
+                                                <OperationalTimelinePlayer
+                                                    ref={playerARef}
+                                                    hideMap={true}
+                                                    timeline={primaryTimelineData.timeline || []}
+                                                    siSeries={primaryTimelineData.siSeries || []}
+                                                    maxGapMsUsed={primaryTimelineData.maxGapMsUsed}
+                                                    officialMetrics={primaryTimelineData.officialMetrics}
+                                                    segments={primaryTimelineData.segments || []}
+                                                    stabilityEvents={primaryTimelineData.stabilityEvents || []}
+                                                    speedViolations={primaryTimelineData.speedViolations || []}
+                                                    geofenceEvents={primaryTimelineData.geofenceEvents || []}
+                                                    geofences={primaryTimelineData.geofences || []}
+                                                    ruta={{
+                                                        puntos: primaryTimelineData.ruta?.puntos || [],
+                                                        eventosEstabilidad: primaryTimelineData.ruta?.eventosEstabilidad || [],
+                                                        eventosVelocidad: primaryTimelineData.ruta?.eventosVelocidad || [],
+                                                        eventosGeocerca: primaryTimelineData.ruta?.eventosGeocerca || [],
+                                                        geocercas: primaryTimelineData.ruta?.geocercas || primaryTimelineData.geofences || [],
+                                                        bounds: primaryTimelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
+                                                    }}
+                                                    onCurrentIdxChange={handleCurrentIdxChangeA}
+                                                    onPlayingChange={handlePlayingChangeA}
+                                                />
+                                            ) : (
+                                                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', p: 0 }}>
+                                                    <Typography variant="body2" color="text.secondary">
+                                                        No hay datos de timeline para la sesión A
+                                                    </Typography>
+                                                </Box>
+                                            )}
+                                        </Box>
+                                    </Grid>
+
+                                    {/* COLUMNA DERECHA - Sesión B + HUD B */}
+                                    <Grid item xs={12} md={6} sx={{
+                                        p: 0,
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        minHeight: 0,
+                                        overflow: 'visible',
+                                        pl: 0
+                                    }}>
+                                        {/* HUD Sesión B */}
+                                        {stabilometreStateB && (
+                                            <Box sx={{ flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider' }}>
+                                                <StabilometreHUD
+                                                    state={stabilometreStateB}
+                                                    isPlaying={isPlayingB}
+                                                    onMute={toggleMuted}
+                                                    maxGapMsUsed={comparisonTimelineData?.maxGapMsUsed}
+                                                    enabled={stabilometreSettings.enabled}
+                                                    muted={stabilometreSettings.muted}
+                                                    onToggleEnabled={toggleEnabled}
+                                                    hasStabilityEvent={!!(comparisonTimelineData?.timeline?.[currentIdxB]?.stability)}
+                                                />
+                                            </Box>
+                                        )}
+
+                                        {/* Sesión B - Timeline */}
+                                        <Box sx={{
+                                            flex: 1,
+                                            minHeight: 0,
+                                            overflow: 'visible',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            width: '100%'
+                                        }}>
+                                            {comparisonLoading ? (
+                                                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', p: 0 }}>
+                                                    <CircularProgress />
+                                                </Box>
+                                            ) : comparisonTimelineData && comparisonTimelineData.timeline && comparisonTimelineData.timeline.length > 0 ? (
+                                                <OperationalTimelinePlayer
+                                                    ref={playerBRef}
+                                                    hideMap={true}
+                                                    timeline={comparisonTimelineData.timeline || []}
+                                                    siSeries={comparisonTimelineData.siSeries || []}
+                                                    maxGapMsUsed={comparisonTimelineData.maxGapMsUsed}
+                                                    officialMetrics={comparisonTimelineData.officialMetrics}
+                                                    segments={comparisonTimelineData.segments || []}
+                                                    stabilityEvents={comparisonTimelineData.stabilityEvents || []}
+                                                    speedViolations={comparisonTimelineData.speedViolations || []}
+                                                    geofenceEvents={comparisonTimelineData.geofenceEvents || []}
+                                                    geofences={comparisonTimelineData.geofences || []}
+                                                    ruta={{
+                                                        puntos: comparisonTimelineData.ruta?.puntos || [],
+                                                        eventosEstabilidad: comparisonTimelineData.ruta?.eventosEstabilidad || [],
+                                                        eventosVelocidad: comparisonTimelineData.ruta?.eventosVelocidad || [],
+                                                        eventosGeocerca: comparisonTimelineData.ruta?.eventosGeocerca || [],
+                                                        geocercas: comparisonTimelineData.ruta?.geocercas || comparisonTimelineData.geofences || [],
+                                                        bounds: comparisonTimelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
+                                                    }}
+                                                    onCurrentIdxChange={handleCurrentIdxChangeB}
+                                                    onPlayingChange={handlePlayingChangeB}
+                                                />
+                                            ) : (
+                                                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', p: 0 }}>
+                                                    <Typography variant="body2" color="text.secondary">
+                                                        No hay datos de timeline para la sesión B
+                                                    </Typography>
+                                                </Box>
+                                            )}
+                                        </Box>
+                                    </Grid>
+                                </Grid>
+                            ) : (
+                                <Box sx={{
+                                    width: '100%',
+                                    flex: 1,
+                                    minHeight: 300,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexDirection: 'column',
+                                    gap: 1
+                                }}>
+                                    <CircularProgress />
+                                    <Typography variant="body2" color="text.secondary">
+                                        Cargando sesiones...
+                                    </Typography>
+                                </Box>
+                            )}
+                        </Box>
+                    ) : (
+                        <Box sx={{
+                            flex: 1,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexDirection: 'column',
+                            gap: 0,
+                            bgcolor: 'background.paper',
+                            borderRadius: 0,
+                            p: 0
+                        }}>
+                            <Typography variant="h6" color="text.secondary">
+                                Esperando datos de las sesiones...
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                                {!primaryTimelineData && 'Cargando sesión A...'}
+                                {!comparisonTimelineData && 'Cargando sesión B...'}
+                                {primaryTimelineData && !primaryTimelineData.timeline && 'Sesión A sin timeline'}
+                                {comparisonTimelineData && !comparisonTimelineData.timeline && 'Sesión B sin timeline'}
+                            </Typography>
+                        </Box>
+                    )
+                ) : (
+                    <Box sx={{
+                        flex: 1,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexDirection: 'column',
+                        gap: 1,
+                        bgcolor: 'background.paper',
+                        borderRadius: 1,
+                        p: 3
+                    }}>
+                        <CompareIcon sx={{ fontSize: '3rem', color: 'text.secondary', mb: 1, opacity: 0.5 }} />
+                        <Typography variant="h6" color="text.secondary">
+                            Selecciona dos sesiones para comparar
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', maxWidth: 400 }}>
+                            Usa los selectores de arriba para elegir las sesiones A y B
+                        </Typography>
+                    </Box>
+                )}
+            </Box>
+        </Box>
+    );
+};
+
+export default ComparisonPage;

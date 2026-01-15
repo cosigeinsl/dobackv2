@@ -380,9 +380,9 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                                             // Colorear según clave operativa
                                             const opKey = timelinePoint.opKey;
                                             if (opKey === 0) fillColor = "#6366f1"; // TALLER - indigo
-                                            else if (opKey === 1) fillColor = "#10b981"; // PARQUE - green
-                                            else if (opKey === 2) fillColor = "#ef4444"; // EMERGENCIA - red
-                                            else if (opKey === 3) fillColor = "#f97316"; // INCENDIO - orange
+                                            else if (opKey === 1) fillColor = "#0ea5e9"; // PARQUE - cyan
+                                            else if (opKey === 2) fillColor = "#ec4899"; // EMERGENCIA - rosa
+                                            else if (opKey === 3) fillColor = "#f59e0b"; // INCENDIO - ámbar
                                             else fillColor = "#6b7280"; // REGRESO - gray
                                         } else if (punto.speed !== null && punto.speed !== undefined) {
                                             // Fallback: colorear por velocidad si no hay timeline
@@ -470,8 +470,8 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                                     center={[evento.lat, evento.lon]}
                                     radius={8}
                                     fillColor={
-                                        evento.severidad === 'GRAVE' ? '#ef4444' :
-                                            evento.severidad === 'MODERADA' ? '#f97316' : '#eab308'
+                                        evento.severidad === 'GRAVE' || evento.severidad === 'grave' ? '#dc2626' :
+                                            evento.severidad === 'MODERADA' || evento.severidad === 'moderada' ? '#ea580c' : '#facc15'
                                     }
                                     fillOpacity={0.8}
                                     color="#fff"
@@ -503,10 +503,7 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                                     key={`vel-${idx}`}
                                     center={[evento.lat, evento.lon]}
                                     radius={6}
-                                    fillColor={
-                                        evento.tipo === 'EXCESO_GRAVE' ? '#7c3aed' :
-                                            evento.tipo === 'EXCESO_MODERADO' ? '#8b5cf6' : '#a78bfa'
-                                    }
+                                    fillColor="#8b5cf6" // Color único para velocidad según leyenda
                                     fillOpacity={0.8}
                                     color="#fff"
                                     weight={2}
@@ -537,7 +534,7 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                                     key={`gfe-${idx}`}
                                     center={[evt.lat, evt.lon]}
                                     radius={10}
-                                    fillColor={evt.type === 'ENTER' ? '#22c55e' : '#ef4444'}
+                                    fillColor={evt.type === 'ENTER' ? '#22c55e' : '#1e40af'}
                                     fillOpacity={0.75}
                                     color="#fff"
                                     weight={2}

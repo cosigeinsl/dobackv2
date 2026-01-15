@@ -240,11 +240,11 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                         📊 Resumen de Sesión
                     </Typography>
                     <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mt: 1 }}>
-                        <Chip label={`🚒 ${sessionData.vehicleName}`} size="small" />
-                        <Chip label={`📅 ${new Date(sessionData.date).toLocaleDateString('es-ES')}`} size="small" />
-                        <Chip label={`⏱️ ${Math.floor(sessionData.duration / 60)} min`} size="small" />
-                        <Chip label={`📍 ${sessionData.distance.toFixed(1)} km`} size="small" />
-                        <Chip label={`🚨 ${sessionData.eventCount} eventos`} size="small" color="warning" />
+                        <Chip label={`🚒 ${sessionData.vehicleName || 'N/A'}`} size="small" />
+                        <Chip label={`📅 ${sessionData.date ? new Date(sessionData.date).toLocaleDateString('es-ES') : 'N/A'}`} size="small" />
+                        <Chip label={`⏱️ ${sessionData.duration ? Math.floor(sessionData.duration / 60) : 0} min`} size="small" />
+                        <Chip label={`📍 ${(sessionData.distance ?? 0).toFixed(1)} km`} size="small" />
+                        <Chip label={`🚨 ${sessionData.eventCount ?? 0} eventos`} size="small" color="warning" />
                     </Box>
                 </Paper>
 

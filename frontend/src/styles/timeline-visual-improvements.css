@@ -68,7 +68,7 @@
 .timeline-section-title {
     font-size: 11px !important;
     font-weight: 600 !important;
-    margin-bottom: 4px !important;
+    margin-bottom: 2px !important;
 }
 
 /* Labels y texto normal */
@@ -80,12 +80,12 @@
 .MuiChip-root {
     font-size: 9px !important;
     height: 18px !important;
-    padding: 2px 6px !important;
+    padding: 2px 3px !important;
 }
 
 .MuiChip-label {
     font-size: 9px !important;
-    padding: 0 4px !important;
+    padding: 0 2px !important;
 }
 
 /* ================================================
@@ -142,8 +142,8 @@
    ================================================ */
 
 .timeline-controls-container {
-    padding: 2px 4px !important;
-    gap: 4px !important;
+    padding: 1px 2px !important;
+    gap: 2px !important;
 }
 
 .timeline-control-button {
@@ -165,7 +165,7 @@
 }
 
 .timeline-speed-select .MuiSelect-select {
-    padding: 2px 6px !important;
+    padding: 2px 3px !important;
     font-size: 10px !important;
 }
 
@@ -187,7 +187,7 @@
     display: flex !important;
     flex-direction: column !important;
     justify-content: center !important;
-    padding: 4px 6px !important;
+    padding: 2px 3px !important;
 }
 
 .timeline-summary-box .MuiTypography-root {
@@ -206,8 +206,8 @@
     background-color: transparent !important;
     border: none !important;
     border-radius: 0 !important;
-    padding: 2px !important;
-    margin-bottom: 2px !important;
+    padding: 1px !important;
+    margin-bottom: 1px !important;
     box-shadow: none !important;
     transition: none !important;
 }
@@ -220,8 +220,8 @@
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
-    margin-bottom: 2px !important;
-    padding-bottom: 2px !important;
+    margin-bottom: 1px !important;
+    padding-bottom: 1px !important;
     border-bottom: none !important;
 }
 

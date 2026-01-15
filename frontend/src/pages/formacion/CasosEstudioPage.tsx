@@ -41,7 +41,17 @@ import {
     Menu,
     MenuItem,
     ListItemIcon,
-    ListItemText
+    ListItemText,
+    Tabs,
+    Tab,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TableRow,
+    TablePagination,
+    Snackbar
 } from '@mui/material';
 import {
     Search as SearchIcon,
@@ -61,7 +71,8 @@ import {
     CheckCircle as CheckIcon,
     Error as ErrorIcon,
     MoreVert as MoreIcon,
-    Close as CloseIcon
+    Close as CloseIcon,
+    Assignment as AssignmentIcon
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
@@ -72,6 +83,7 @@ interface CaseStudy {
     description?: string;
     vehicleId: string;
     vehicleName?: string;
+    sessionId?: string;
     sessionDate?: string;
     type: 'buena-practica' | 'error-comun' | 'caso-critico';
     tags: string[];
@@ -82,10 +94,15 @@ interface CaseStudy {
     avgSpeed?: number;
     maxSpeed?: number;
     isFavorite: boolean;
+    correctAnswers?: {
+        criticalEvents: string[];
+        mainIssues: string[];
+    } | null;
     createdBy?: string;
     createdAt: string;
     thumbnailUrl?: string;
 }
+
 
 // Casos se cargan desde API
 
@@ -123,11 +140,36 @@ export const CasosEstudioPage: React.FC = () => {
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [caseToDelete, setCaseToDelete] = useState<CaseStudy | null>(null);
     const [deleting, setDeleting] = useState(false);
+    const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' | 'info' | 'warning' }>({
+        open: false,
+        message: '',
+        severity: 'info'
+    });
+    const [togglingFavorite, setTogglingFavorite] = useState<string | null>(null);
+    const [page, setPage] = useState(0);
+    const [rowsPerPage, setRowsPerPage] = useState(12);
+    const [selectedTags, setSelectedTags] = useState<string[]>([]);
+    const [sortBy, setSortBy] = useState<'date' | 'title' | 'score'>('date');
+    const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+    const [availableTags, setAvailableTags] = useState<string[]>([]);
 
-    // Cargar casos desde API
+    // Debounce para búsqueda
     useEffect(() => {
-        loadCases();
-    }, [filterType, showOnlyFavorites]);
+        const timer = setTimeout(() => {
+            loadCases();
+        }, searchQuery ? 500 : 0); // Esperar 500ms si hay búsqueda, si no cargar inmediatamente
+
+        return () => clearTimeout(timer);
+    }, [filterType, showOnlyFavorites, searchQuery, selectedTags, sortBy, sortOrder]);
+
+    // Extraer tags únicos de los casos
+    useEffect(() => {
+        const allTags = new Set<string>();
+        cases.forEach(c => {
+            (c.tags || []).forEach(tag => allTags.add(tag));
+        });
+        setAvailableTags(Array.from(allTags).sort());
+    }, [cases]);
 
     const loadCases = async () => {
         setLoading(true);
@@ -135,13 +177,55 @@ export const CasosEstudioPage: React.FC = () => {
             const params: any = {};
             if (filterType) params.type = filterType;
             if (showOnlyFavorites) params.isFavorite = 'true';
+            // Conectar búsqueda al backend para mejor rendimiento
+            if (searchQuery && searchQuery.trim()) {
+                params.searchQuery = searchQuery.trim();
+            }
+            // Filtro por tags
+            if (selectedTags.length > 0) {
+                params.tags = selectedTags.join(',');
+            }
 
             logger.info('🔍 Cargando casos de estudio...', params);
             const response = await apiService.get('/api/case-studies', { params });
 
             if (response.success && response.data) {
                 logger.info('✅ Casos cargados:', response.data.length);
-                setCases(response.data);
+                // Asegurar que correctAnswers se parsea si viene como string
+                const casesData = Array.isArray(response.data) ? response.data : (response.data.cases || []);
+                const parsedCases = casesData.map((c: any) => ({
+                    ...c,
+                    correctAnswers: typeof c.correctAnswers === 'string' 
+                        ? (() => {
+                            try {
+                                return JSON.parse(c.correctAnswers);
+                            } catch {
+                                return null;
+                            }
+                        })()
+                        : c.correctAnswers
+                }));
+                
+                // Ordenar casos
+                const sortedCases = [...parsedCases].sort((a, b) => {
+                    let comparison = 0;
+                    switch (sortBy) {
+                        case 'date':
+                            const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+                            const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+                            comparison = dateA - dateB;
+                            break;
+                        case 'title':
+                            comparison = (a.title || '').localeCompare(b.title || '');
+                            break;
+                        case 'score':
+                            comparison = (a.score || 0) - (b.score || 0);
+                            break;
+                    }
+                    return sortOrder === 'asc' ? comparison : -comparison;
+                });
+                
+                setCases(sortedCases);
             } else {
                 logger.warn('⚠️ No se pudieron cargar casos');
                 setCases([]);
@@ -149,34 +233,42 @@ export const CasosEstudioPage: React.FC = () => {
         } catch (error) {
             logger.error('❌ Error cargando casos:', error);
             setCases([]);
+            setSnackbar({
+                open: true,
+                message: 'Error al cargar casos de estudio',
+                severity: 'error'
+            });
         } finally {
             setLoading(false);
         }
     };
 
-    // Filtrar casos
+
+    // Filtrar casos (ahora la búsqueda se hace en el backend, pero mantenemos filtros locales)
     const filteredCases = useMemo(() => {
         return cases.filter(c => {
-            // Búsqueda
-            if (searchQuery) {
-                const query = searchQuery.toLowerCase();
-                const matchesSearch = 
-                    c.title.toLowerCase().includes(query) ||
-                    c.description.toLowerCase().includes(query) ||
-                    c.vehicleName.toLowerCase().includes(query) ||
-                    c.tags.some(t => t.toLowerCase().includes(query));
-                if (!matchesSearch) return false;
-            }
-
-            // Filtro por tipo
+            // Filtro por tipo (si no se aplicó en backend)
             if (filterType && c.type !== filterType) return false;
 
-            // Solo favoritos
+            // Solo favoritos (si no se aplicó en backend)
             if (showOnlyFavorites && !c.isFavorite) return false;
+
+            // Filtro por tags seleccionados
+            if (selectedTags.length > 0) {
+                const caseTags = c.tags || [];
+                const hasAllTags = selectedTags.every(tag => caseTags.includes(tag));
+                if (!hasAllTags) return false;
+            }
 
             return true;
         });
-    }, [cases, searchQuery, filterType, showOnlyFavorites]);
+    }, [cases, filterType, showOnlyFavorites, selectedTags]);
+
+    // Paginación
+    const paginatedCases = useMemo(() => {
+        const startIndex = page * rowsPerPage;
+        return filteredCases.slice(startIndex, startIndex + rowsPerPage);
+    }, [filteredCases, page, rowsPerPage]);
 
     // Estadísticas
     const stats = useMemo(() => ({
@@ -189,6 +281,7 @@ export const CasosEstudioPage: React.FC = () => {
 
     // Toggle favorito
     const toggleFavorite = async (id: string) => {
+        setTogglingFavorite(id);
         try {
             logger.info('⭐ Toggle favorito:', id);
             const response = await apiService.post(`/api/case-studies/${id}/favorite`, {});
@@ -198,9 +291,21 @@ export const CasosEstudioPage: React.FC = () => {
                 setCases(cases.map(c => 
                     c.id === id ? { ...c, isFavorite: response.data.isFavorite } : c
                 ));
+                setSnackbar({
+                    open: true,
+                    message: response.data.isFavorite ? 'Añadido a favoritos' : 'Eliminado de favoritos',
+                    severity: 'success'
+                });
             }
-        } catch (error) {
+        } catch (error: any) {
             logger.error('❌ Error toggleando favorito:', error);
+            setSnackbar({
+                open: true,
+                message: error.message || 'Error al actualizar favorito',
+                severity: 'error'
+            });
+        } finally {
+            setTogglingFavorite(null);
         }
     };
 
@@ -218,6 +323,71 @@ export const CasosEstudioPage: React.FC = () => {
     const handleMenuClose = () => {
         setMenuAnchor(null);
         setMenuCaseId(null);
+    };
+
+    // Compartir caso
+    const handleShare = async () => {
+        if (!menuCaseId) return;
+        const caseStudy = cases.find(c => c.id === menuCaseId);
+        if (!caseStudy) return;
+
+        const url = `${window.location.origin}/formacion/visor?case=${caseStudy.id}`;
+        try {
+            await navigator.clipboard.writeText(url);
+            setSnackbar({
+                open: true,
+                message: 'Enlace copiado al portapapeles',
+                severity: 'success'
+            });
+        } catch (error) {
+            setSnackbar({
+                open: true,
+                message: 'Error al copiar enlace',
+                severity: 'error'
+            });
+        }
+        handleMenuClose();
+    };
+
+    // Descargar caso como JSON
+    const handleDownload = () => {
+        if (!menuCaseId) return;
+        const caseStudy = cases.find(c => c.id === menuCaseId);
+        if (!caseStudy) return;
+
+        const dataStr = JSON.stringify(caseStudy, null, 2);
+        const dataBlob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(dataBlob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `caso-${caseStudy.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.json`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+
+        setSnackbar({
+            open: true,
+            message: 'Caso descargado correctamente',
+            severity: 'success'
+        });
+        handleMenuClose();
+    };
+
+    // Editar caso
+    const handleEdit = () => {
+        if (!menuCaseId) return;
+        const caseStudy = cases.find(c => c.id === menuCaseId);
+        if (caseStudy && caseStudy.sessionId) {
+            navigate(`/formacion/visor?session=${caseStudy.sessionId}&editCase=${caseStudy.id}`);
+        } else {
+            setSnackbar({
+                open: true,
+                message: 'Este caso no tiene sesión asociada para editar',
+                severity: 'warning'
+            });
+        }
+        handleMenuClose();
     };
 
     // Abrir diálogo de eliminar
@@ -247,12 +417,21 @@ export const CasosEstudioPage: React.FC = () => {
                 setCases(cases.filter(c => c.id !== caseToDelete.id));
                 setDeleteDialogOpen(false);
                 setCaseToDelete(null);
+                setSnackbar({
+                    open: true,
+                    message: 'Caso de estudio eliminado correctamente',
+                    severity: 'success'
+                });
             } else {
-                throw new Error(response.message || 'Error eliminando caso');
+                throw new Error(response.error || response.message || 'Error eliminando caso');
             }
         } catch (error: any) {
             logger.error('❌ Error eliminando caso:', error);
-            alert(error.message || 'Error al eliminar el caso de estudio');
+            setSnackbar({
+                open: true,
+                message: error.response?.data?.error || error.message || 'Error al eliminar el caso de estudio',
+                severity: 'error'
+            });
         } finally {
             setDeleting(false);
         }
@@ -264,8 +443,9 @@ export const CasosEstudioPage: React.FC = () => {
         setCaseToDelete(null);
     };
 
+
     return (
-        <Box sx={{ p: 2, height: '100%', overflow: 'auto', bgcolor: 'background.default' }}>
+        <Box sx={{ p: 3, height: '100%', overflow: 'auto', bgcolor: 'background.default' }}>
             {/* Header */}
             <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <Box>
@@ -280,6 +460,7 @@ export const CasosEstudioPage: React.FC = () => {
                     <Button
                         variant="contained"
                         startIcon={<AddIcon />}
+                        onClick={() => navigate('/formacion/visor')}
                         sx={{
                             bgcolor: 'primary.main',
                             '&:hover': { bgcolor: 'primary.dark' }
@@ -290,16 +471,56 @@ export const CasosEstudioPage: React.FC = () => {
                 )}
             </Box>
 
+            {/* Contenido */}
+            <>
+
             {/* Estadísticas */}
             <Grid container spacing={2} sx={{ mb: 3 }}>
                 <Grid item xs={6} sm={3}>
-                    <Paper sx={{ p: 2, textAlign: 'center', bgcolor: 'background.default' }}>
+                    <Paper 
+                        elevation={1} 
+                        sx={{ 
+                            p: 2, 
+                            textAlign: 'center', 
+                            bgcolor: 'background.paper',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s',
+                            '&:hover': {
+                                elevation: 3,
+                                transform: 'translateY(-2px)'
+                            }
+                        }}
+                        onClick={() => {
+                            setFilterType(null);
+                            setShowOnlyFavorites(false);
+                            setSelectedTags([]);
+                            setPage(0);
+                        }}
+                    >
                         <Typography variant="h4" fontWeight="bold">{stats.total}</Typography>
                         <Typography variant="caption" color="text.secondary">Total casos</Typography>
                     </Paper>
                 </Grid>
                 <Grid item xs={6} sm={3}>
-                    <Paper sx={{ p: 2, textAlign: 'center', bgcolor: '#22c55e15', border: '1px solid #22c55e' }}>
+                    <Paper 
+                        elevation={1} 
+                        sx={{ 
+                            p: 2, 
+                            textAlign: 'center', 
+                            bgcolor: '#22c55e15', 
+                            border: '1px solid #22c55e',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s',
+                            '&:hover': {
+                                elevation: 3,
+                                transform: 'translateY(-2px)'
+                            }
+                        }}
+                        onClick={() => {
+                            setFilterType('buena-practica');
+                            setPage(0);
+                        }}
+                    >
                         <Typography variant="h4" fontWeight="bold" sx={{ color: '#22c55e' }}>
                             {stats.buenaPractica}
                         </Typography>
@@ -307,7 +528,25 @@ export const CasosEstudioPage: React.FC = () => {
                     </Paper>
                 </Grid>
                 <Grid item xs={6} sm={3}>
-                    <Paper sx={{ p: 2, textAlign: 'center', bgcolor: '#f59e0b15', border: '1px solid #f59e0b' }}>
+                    <Paper 
+                        elevation={1} 
+                        sx={{ 
+                            p: 2, 
+                            textAlign: 'center', 
+                            bgcolor: '#f59e0b15', 
+                            border: '1px solid #f59e0b',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s',
+                            '&:hover': {
+                                elevation: 3,
+                                transform: 'translateY(-2px)'
+                            }
+                        }}
+                        onClick={() => {
+                            setFilterType('error-comun');
+                            setPage(0);
+                        }}
+                    >
                         <Typography variant="h4" fontWeight="bold" sx={{ color: '#f59e0b' }}>
                             {stats.errorComun}
                         </Typography>
@@ -315,7 +554,25 @@ export const CasosEstudioPage: React.FC = () => {
                     </Paper>
                 </Grid>
                 <Grid item xs={6} sm={3}>
-                    <Paper sx={{ p: 2, textAlign: 'center', bgcolor: '#ef444415', border: '1px solid #ef4444' }}>
+                    <Paper 
+                        elevation={1} 
+                        sx={{ 
+                            p: 2, 
+                            textAlign: 'center', 
+                            bgcolor: '#ef444415', 
+                            border: '1px solid #ef4444',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s',
+                            '&:hover': {
+                                elevation: 3,
+                                transform: 'translateY(-2px)'
+                            }
+                        }}
+                        onClick={() => {
+                            setFilterType('caso-critico');
+                            setPage(0);
+                        }}
+                    >
                         <Typography variant="h4" fontWeight="bold" sx={{ color: '#ef4444' }}>
                             {stats.casoCritico}
                         </Typography>
@@ -325,7 +582,7 @@ export const CasosEstudioPage: React.FC = () => {
             </Grid>
 
             {/* Filtros */}
-            <Paper elevation={0} sx={{ p: 2, mb: 3, border: '1px solid', borderColor: 'divider' }}>
+            <Paper elevation={1} sx={{ p: 2, mb: 3, border: '1px solid', borderColor: 'divider' }}>
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
                     {/* Búsqueda */}
                     <TextField
@@ -337,7 +594,11 @@ export const CasosEstudioPage: React.FC = () => {
                         InputProps={{
                             startAdornment: (
                                 <InputAdornment position="start">
-                                    <SearchIcon sx={{ color: 'text.secondary' }} />
+                                    {loading ? (
+                                        <CircularProgress size={20} />
+                                    ) : (
+                                        <SearchIcon sx={{ color: 'text.secondary' }} />
+                                    )}
                                 </InputAdornment>
                             )
                         }}
@@ -367,7 +628,10 @@ export const CasosEstudioPage: React.FC = () => {
                     {/* Solo favoritos */}
                     <Tooltip title="Solo favoritos">
                         <IconButton
-                            onClick={() => setShowOnlyFavorites(!showOnlyFavorites)}
+                            onClick={() => {
+                                setShowOnlyFavorites(!showOnlyFavorites);
+                                setPage(0);
+                            }}
                             color={showOnlyFavorites ? 'warning' : 'default'}
                         >
                             <Badge badgeContent={stats.favorites} color="warning">
@@ -376,19 +640,82 @@ export const CasosEstudioPage: React.FC = () => {
                         </IconButton>
                     </Tooltip>
 
+                    {/* Filtro por tags */}
+                    {availableTags.length > 0 && (
+                        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', alignItems: 'center' }}>
+                            <Typography variant="caption" color="text.secondary">Tags:</Typography>
+                            {availableTags.slice(0, 5).map(tag => (
+                                <Chip
+                                    key={tag}
+                                    label={tag}
+                                    size="small"
+                                    onClick={() => {
+                                        setSelectedTags(prev => 
+                                            prev.includes(tag) 
+                                                ? prev.filter(t => t !== tag)
+                                                : [...prev, tag]
+                                        );
+                                        setPage(0);
+                                    }}
+                                    color={selectedTags.includes(tag) ? 'primary' : 'default'}
+                                    variant={selectedTags.includes(tag) ? 'filled' : 'outlined'}
+                                    sx={{ fontSize: '0.7rem', height: 24 }}
+                                />
+                            ))}
+                            {availableTags.length > 5 && (
+                                <Chip
+                                    label={`+${availableTags.length - 5}`}
+                                    size="small"
+                                    sx={{ fontSize: '0.7rem', height: 24 }}
+                                />
+                            )}
+                        </Box>
+                    )}
+
+                    {/* Ordenamiento */}
+                    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                        <Typography variant="caption" color="text.secondary">Ordenar:</Typography>
+                        <ToggleButtonGroup
+                            value={sortBy}
+                            exclusive
+                            onChange={(_, value) => value && setSortBy(value)}
+                            size="small"
+                        >
+                            <ToggleButton value="date" size="small">Fecha</ToggleButton>
+                            <ToggleButton value="title" size="small">Título</ToggleButton>
+                            <ToggleButton value="score" size="small">Puntuación</ToggleButton>
+                        </ToggleButtonGroup>
+                        <IconButton
+                            size="small"
+                            onClick={() => {
+                                setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc');
+                                loadCases();
+                            }}
+                        >
+                            {sortOrder === 'asc' ? '↑' : '↓'}
+                        </IconButton>
+                    </Box>
+
                     {/* Limpiar filtros */}
-                    {(searchQuery || filterType || showOnlyFavorites) && (
+                    {(searchQuery || filterType || showOnlyFavorites || selectedTags.length > 0) && (
                         <Button
                             size="small"
                             onClick={() => {
                                 setSearchQuery('');
                                 setFilterType(null);
                                 setShowOnlyFavorites(false);
+                                setSelectedTags([]);
+                                setPage(0);
                             }}
                         >
                             Limpiar filtros
                         </Button>
                     )}
+
+                    {/* Contador de resultados */}
+                    <Typography variant="body2" color="text.secondary" sx={{ ml: 'auto' }}>
+                        {filteredCases.length} {filteredCases.length === 1 ? 'caso' : 'casos'} encontrado{filteredCases.length === 1 ? '' : 's'}
+                    </Typography>
                 </Box>
             </Paper>
 
@@ -405,12 +732,14 @@ export const CasosEstudioPage: React.FC = () => {
                     }
                 </Alert>
             ) : (
+                <>
                 <Grid container spacing={2}>
-                    {filteredCases.map((caseStudy) => {
+                    {paginatedCases.map((caseStudy) => {
                         const config = typeConfig[caseStudy.type];
                         return (
                             <Grid item xs={12} sm={6} md={4} key={caseStudy.id}>
                                 <Card
+                                    elevation={1}
                                     sx={{
                                         height: '100%',
                                         display: 'flex',
@@ -419,7 +748,8 @@ export const CasosEstudioPage: React.FC = () => {
                                         borderColor: 'divider',
                                         '&:hover': {
                                             borderColor: config.color,
-                                            boxShadow: `0 4px 20px ${config.color}20`
+                                            boxShadow: `0 4px 20px ${config.color}20`,
+                                            elevation: 4
                                         },
                                         transition: 'all 0.2s'
                                     }}
@@ -461,6 +791,7 @@ export const CasosEstudioPage: React.FC = () => {
                                         {/* Favorito */}
                                         <IconButton
                                             onClick={() => toggleFavorite(caseStudy.id)}
+                                            disabled={togglingFavorite === caseStudy.id}
                                             sx={{
                                                 position: 'absolute',
                                                 top: 4,
@@ -468,42 +799,48 @@ export const CasosEstudioPage: React.FC = () => {
                                                 color: caseStudy.isFavorite ? '#ffc107' : 'rgba(255,255,255,0.5)'
                                             }}
                                         >
-                                            {caseStudy.isFavorite ? <StarIcon /> : <StarBorderIcon />}
+                                            {togglingFavorite === caseStudy.id ? (
+                                                <CircularProgress size={20} sx={{ color: '#ffc107' }} />
+                                            ) : (
+                                                caseStudy.isFavorite ? <StarIcon /> : <StarBorderIcon />
+                                            )}
                                         </IconButton>
                                     </Box>
 
                                     <CardContent sx={{ flex: 1 }}>
-                                        {/* Tipo */}
-                                        <Chip
-                                            icon={config.icon}
-                                            label={config.label}
-                                            size="small"
-                                            sx={{
-                                                bgcolor: `${config.color}20`,
-                                                color: config.color,
-                                                mb: 1,
-                                                '& .MuiChip-icon': { color: config.color }
-                                            }}
-                                        />
+                                        <Box sx={{ display: 'flex', gap: 1, mb: 1, flexWrap: 'wrap' }}>
+                                            <Chip
+                                                icon={config.icon}
+                                                label={config.label}
+                                                size="small"
+                                                sx={{
+                                                    bgcolor: `${config.color}20`,
+                                                    color: config.color,
+                                                    '& .MuiChip-icon': { color: config.color }
+                                                }}
+                                            />
+                                        </Box>
 
                                         <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
                                             {caseStudy.title}
                                         </Typography>
 
-                                        <Typography
-                                            variant="body2"
-                                            color="text.secondary"
-                                            sx={{
-                                                mb: 2,
-                                                overflow: 'hidden',
-                                                textOverflow: 'ellipsis',
-                                                display: '-webkit-box',
-                                                WebkitLineClamp: 2,
-                                                WebkitBoxOrient: 'vertical'
-                                            }}
-                                        >
-                                            {caseStudy.description}
-                                        </Typography>
+                                        {caseStudy.description && (
+                                            <Typography
+                                                variant="body2"
+                                                color="text.secondary"
+                                                sx={{
+                                                    mb: 2,
+                                                    overflow: 'hidden',
+                                                    textOverflow: 'ellipsis',
+                                                    display: '-webkit-box',
+                                                    WebkitLineClamp: 2,
+                                                    WebkitBoxOrient: 'vertical'
+                                                }}
+                                            >
+                                                {caseStudy.description}
+                                            </Typography>
+                                        )}
 
                                         {/* Metadatos */}
                                         <Box sx={{ display: 'flex', gap: 2, color: 'text.secondary', fontSize: '0.75rem' }}>
@@ -539,18 +876,20 @@ export const CasosEstudioPage: React.FC = () => {
                                     </CardContent>
 
                                     <CardActions sx={{ justifyContent: 'space-between', px: 2, pb: 2 }}>
-                                        <Button
-                                            variant="contained"
-                                            size="small"
-                                            startIcon={<PlayIcon />}
-                                            onClick={() => openCase(caseStudy)}
-                                            sx={{
-                                                bgcolor: config.color,
-                                                '&:hover': { bgcolor: config.color, filter: 'brightness(0.9)' }
-                                            }}
-                                        >
-                                            Ver caso
-                                        </Button>
+                                        <Box sx={{ display: 'flex', gap: 1 }}>
+                                            <Button
+                                                variant="contained"
+                                                size="small"
+                                                startIcon={<PlayIcon />}
+                                                onClick={() => openCase(caseStudy)}
+                                                sx={{
+                                                    bgcolor: config.color,
+                                                    '&:hover': { bgcolor: config.color, filter: 'brightness(0.9)' }
+                                                }}
+                                            >
+                                                Ver caso
+                                            </Button>
+                                        </Box>
                                         <IconButton
                                             size="small"
                                             onClick={(e) => handleMenuOpen(e, caseStudy.id)}
@@ -563,7 +902,28 @@ export const CasosEstudioPage: React.FC = () => {
                         );
                     })}
                 </Grid>
+                
+                {/* Paginación */}
+                {filteredCases.length > rowsPerPage && (
+                    <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+                        <TablePagination
+                            component="div"
+                            count={filteredCases.length}
+                            page={page}
+                            onPageChange={(_, newPage) => setPage(newPage)}
+                            rowsPerPage={rowsPerPage}
+                            onRowsPerPageChange={(e) => {
+                                setRowsPerPage(parseInt(e.target.value, 10));
+                                setPage(0);
+                            }}
+                            rowsPerPageOptions={[6, 12, 24, 48]}
+                            labelRowsPerPage="Casos por página:"
+                        />
+                    </Box>
+                )}
+                </>
             )}
+            </>
 
             {/* Menú contextual */}
             <Menu
@@ -659,6 +1019,22 @@ export const CasosEstudioPage: React.FC = () => {
                     </Button>
                 </DialogActions>
             </Dialog>
+
+            {/* Snackbar para feedback */}
+            <Snackbar
+                open={snackbar.open}
+                autoHideDuration={4000}
+                onClose={() => setSnackbar({ ...snackbar, open: false })}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+            >
+                <Alert 
+                    onClose={() => setSnackbar({ ...snackbar, open: false })} 
+                    severity={snackbar.severity}
+                    sx={{ width: '100%' }}
+                >
+                    {snackbar.message}
+                </Alert>
+            </Snackbar>
         </Box>
     );
 };

@@ -25,7 +25,7 @@ import {
     Typography,
     Alert,
     Autocomplete,
-    CircularProgress
+    CircularProgress,
 } from '@mui/material';
 import {
     CheckCircle as CheckIcon,
@@ -109,15 +109,23 @@ export const SaveCaseStudyModal: React.FC<SaveCaseStudyModalProps> = ({
         setError(null);
 
         try {
+            // Validar título antes de enviar
+            const trimmedTitle = title.trim();
+            if (!trimmedTitle) {
+                setError('El título es obligatorio');
+                return;
+            }
+
             logger.info('💾 Guardando caso de estudio:', {
-                title,
+                title: trimmedTitle,
                 type,
                 sessionId: sessionData.sessionId
             });
 
-            const response = await apiService.post('/api/case-studies', {
-                title: title.trim(),
-                description: description.trim() || undefined,
+            // Preparar datos para enviar - NO hacer trim de description para preservar espacios
+            const payload = {
+                title: trimmedTitle,
+                description: description || undefined, // Preservar espacios en descripción
                 type,
                 tags,
                 score,
@@ -130,9 +138,17 @@ export const SaveCaseStudyModal: React.FC<SaveCaseStudyModalProps> = ({
                 avgSpeed: sessionData.avgSpeed,
                 maxSpeed: sessionData.maxSpeed,
                 rotativoTime: sessionData.rotativoTime,
-                sessionDate: sessionData.date,
+                sessionDate: sessionData.date ? new Date(sessionData.date).toISOString() : undefined,
                 isFavorite: false
+            };
+
+            logger.debug('📤 Payload enviado:', {
+                ...payload,
+                titleLength: payload.title.length,
+                descriptionLength: payload.description?.length || 0
             });
+
+            const response = await apiService.post('/api/case-studies', payload);
 
             if (response.success) {
                 logger.info('✅ Caso de estudio guardado:', response.data);
@@ -150,8 +166,13 @@ export const SaveCaseStudyModal: React.FC<SaveCaseStudyModalProps> = ({
                 throw new Error(response.error || 'Error desconocido');
             }
         } catch (err: any) {
-            logger.error('❌ Error guardando caso de estudio:', err);
-            setError(err.message || 'Error al guardar el caso de estudio');
+            logger.error('❌ Error guardando caso de estudio:', {
+                error: err,
+                response: err.response?.data,
+                message: err.message
+            });
+            const errorMessage = err.response?.data?.error || err.response?.data?.details || err.message || 'Error al guardar el caso de estudio';
+            setError(errorMessage);
         } finally {
             setSaving(false);
         }
@@ -214,10 +235,38 @@ export const SaveCaseStudyModal: React.FC<SaveCaseStudyModalProps> = ({
                     label="Título del caso *"
                     fullWidth
                     value={title}
-                    onChange={(e) => setTitle(e.target.value)}
+                    onChange={(e) => {
+                        // Asegurar que se permite cualquier carácter incluyendo espacios
+                        setTitle(e.target.value);
+                    }}
+                    onKeyDown={(e) => {
+                        // Permitir todos los caracteres, especialmente espacios
+                        if (e.key === ' ' || e.key === 'Space') {
+                            // No hacer preventDefault, permitir el espacio
+                            return;
+                        }
+                    }}
                     placeholder="Ej: Intervención modelo en accidente de tráfico"
-                    sx={{ mb: 2 }}
-                    inputProps={{ maxLength: 200 }}
+                    sx={{ 
+                        mb: 2,
+                        '& .MuiOutlinedInput-input': {
+                            textTransform: 'none !important',
+                            '&::placeholder': {
+                                textTransform: 'none !important'
+                            }
+                        }
+                    }}
+                    InputProps={{
+                        onKeyDown: (e) => {
+                            // No bloquear ningún carácter
+                            e.stopPropagation();
+                        }
+                    }}
+                    inputProps={{ 
+                        maxLength: 200,
+                        type: 'text',
+                        style: { textTransform: 'none' }
+                    }}
                     helperText={`${title.length}/200 caracteres`}
                     required
                 />
@@ -229,10 +278,38 @@ export const SaveCaseStudyModal: React.FC<SaveCaseStudyModalProps> = ({
                     multiline
                     rows={4}
                     value={description}
-                    onChange={(e) => setDescription(e.target.value)}
+                    onChange={(e) => {
+                        // Asegurar que se permite cualquier carácter incluyendo espacios
+                        setDescription(e.target.value);
+                    }}
+                    onKeyDown={(e) => {
+                        // Permitir todos los caracteres, especialmente espacios
+                        if (e.key === ' ' || e.key === 'Space') {
+                            // No hacer preventDefault, permitir el espacio
+                            return;
+                        }
+                    }}
                     placeholder="Describe qué hace especial esta sesión y qué se puede aprender de ella..."
-                    sx={{ mb: 2 }}
-                    inputProps={{ maxLength: 500 }}
+                    sx={{ 
+                        mb: 2,
+                        '& .MuiOutlinedInput-input': {
+                            textTransform: 'none !important',
+                            '&::placeholder': {
+                                textTransform: 'none !important'
+                            }
+                        }
+                    }}
+                    InputProps={{
+                        onKeyDown: (e) => {
+                            // No bloquear ningún carácter
+                            e.stopPropagation();
+                        }
+                    }}
+                    inputProps={{ 
+                        maxLength: 500,
+                        type: 'text',
+                        style: { textTransform: 'none' }
+                    }}
                     helperText={`${description.length}/500 caracteres`}
                 />
 

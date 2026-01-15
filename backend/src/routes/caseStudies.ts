@@ -31,7 +31,8 @@ router.use(authenticate);
  */
 router.get('/stats', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user?.organizationId;
+        const user = (req as any).user;
+        const organizationId = user?.organizationId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -73,7 +74,8 @@ router.get('/stats', async (req: Request, res: Response) => {
  */
 router.get('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user?.organizationId;
+        const user = (req as any).user;
+        const organizationId = user?.organizationId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -131,7 +133,8 @@ router.get('/', async (req: Request, res: Response) => {
 router.get('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = req.user?.organizationId;
+        const user = (req as any).user;
+        const organizationId = user?.organizationId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -188,8 +191,9 @@ router.get('/:id', async (req: Request, res: Response) => {
  */
 router.post('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user?.organizationId;
-        const userId = req.user?.userId;
+        const user = (req as any).user;
+        const organizationId = user?.organizationId;
+        const userId = user?.userId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -217,8 +221,25 @@ router.post('/', async (req: Request, res: Response) => {
             });
         }
 
+        // Convertir sessionDate de string ISO a Date si viene como string
+        let sessionDate = req.body.sessionDate;
+        if (sessionDate && typeof sessionDate === 'string') {
+            try {
+                sessionDate = new Date(sessionDate);
+                // Validar que la fecha sea válida
+                if (isNaN(sessionDate.getTime())) {
+                    logger.warn('⚠️ Fecha de sesión inválida, usando null:', req.body.sessionDate);
+                    sessionDate = null;
+                }
+            } catch (error) {
+                logger.warn('⚠️ Error parseando fecha de sesión, usando null:', error);
+                sessionDate = null;
+            }
+        }
+
         const params = {
             ...req.body,
+            sessionDate: sessionDate || undefined,
             createdBy: userId,
             organizationId
         };
@@ -247,7 +268,8 @@ router.post('/', async (req: Request, res: Response) => {
 router.put('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = req.user?.organizationId;
+        const user = (req as any).user;
+        const organizationId = user?.organizationId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -290,8 +312,9 @@ router.put('/:id', async (req: Request, res: Response) => {
 router.delete('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = req.user?.organizationId;
-        const userRole = req.user?.role;
+        const user = (req as any).user;
+        const organizationId = user?.organizationId;
+        const userRole = user?.role;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -340,7 +363,8 @@ router.delete('/:id', async (req: Request, res: Response) => {
 router.post('/:id/favorite', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = req.user?.organizationId;
+        const user = (req as any).user;
+        const organizationId = user?.organizationId;
 
         if (!organizationId) {
             return res.status(400).json({

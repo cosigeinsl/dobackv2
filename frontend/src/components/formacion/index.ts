@@ -14,3 +14,8 @@ export { ComparisonView } from './ComparisonView';
 export { ComparisonStats } from './ComparisonStats';
 export { EvaluateSessionModal } from './EvaluateSessionModal';
 export { DriverProfileSelector, DriverProfileBadge, getProfileDescription, getProfileColor } from './DriverProfileSelector';
+export { DualVisorComparison } from './DualVisorComparison';
+export { StabilityHUD3D } from './StabilityHUD3D';
+export { CertificatePDF } from './CertificatePDF';
+export { StudentExerciseModal } from './StudentExerciseModal';
+export { ReviewExerciseModal } from './ReviewExerciseModal';

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useQuery, UseQueryOptions } from '@tanstack/react-query';
 import { useAuth } from '../contexts/AuthContext';
 import { apiService } from '../services/api';
@@ -455,7 +455,8 @@ export function useSessionsData(options?: {
     };
 
 
-    const queryKey = ['sessions', 'unified', queryParams, page, limit, filterVersion, updateTrigger];
+    // ✅ CORRECCIÓN: Incluir organizationId explícitamente en queryKey para que React Query detecte cambios
+    const queryKey = ['sessions', 'unified', user?.organizationId, queryParams, page, limit, filterVersion, updateTrigger];
 
     const query = useQuery({
         queryKey,
@@ -470,22 +471,101 @@ export function useSessionsData(options?: {
                 }
             });
 
-            const response = await apiService.get(`/api/telemetry-v2/sessions?${params.toString()}`);
+            const url = `/api/telemetry-v2/sessions?${params.toString()}`;
+            logger.info('🔍 useSessionsData - URL de petición:', { 
+                url, 
+                queryParams,
+                hasVehicleId: !!queryParams.vehicleId,
+                vehicleId: queryParams.vehicleId,
+                hasStartDate: !!queryParams.startDate,
+                startDate: queryParams.startDate,
+                hasEndDate: !!queryParams.endDate,
+                endDate: queryParams.endDate
+            });
+
+            const response = await apiService.get(url);
+
+            // ✅ DEBUG: Log detallado de la respuesta
+            if (process.env.NODE_ENV === 'development') {
+                logger.info('📥 useSessionsData - Respuesta recibida:', {
+                    success: (response as any).success,
+                    hasData: !!(response as any).data,
+                    dataType: typeof (response as any).data,
+                    dataIsArray: Array.isArray((response as any).data),
+                    dataLength: Array.isArray((response as any).data) ? (response as any).data.length : 'N/A',
+                    responseKeys: Object.keys(response),
+                    pagination: (response as any).pagination,
+                    fullResponse: JSON.stringify(response).substring(0, 500)
+                });
+            }
 
             // Extraer datos de la respuesta
             let data: any;
             if ((response as any).success !== undefined) {
-                const resp = response as unknown as { success: boolean; data: any[]; pagination: any };
-                if (resp.success && resp.data) {
+                const resp = response as unknown as { success: boolean; data: any; pagination: any };
+                if (resp.success) {
+                    // ✅ CORRECCIÓN: Verificar que data sea un array
+                    let sessionsArray: any[] = [];
+                    
+                    if (Array.isArray(resp.data)) {
+                        // Caso 1: data es directamente un array
+                        sessionsArray = resp.data;
+                    } else if (resp.data && typeof resp.data === 'object') {
+                        // Caso 2: data es un objeto, buscar array de sesiones dentro
+                        if (Array.isArray(resp.data.sessions)) {
+                            sessionsArray = resp.data.sessions;
+                        } else if (Array.isArray(resp.data.data)) {
+                            sessionsArray = resp.data.data;
+                        } else {
+                            // data es un objeto vacío o sin sesiones
+                            if (process.env.NODE_ENV === 'development') {
+                                logger.warn('⚠️ useSessionsData - data es un objeto sin array de sesiones:', {
+                                    dataKeys: Object.keys(resp.data),
+                                    dataType: typeof resp.data,
+                                    isEmpty: Object.keys(resp.data).length === 0
+                                });
+                            }
+                            sessionsArray = [];
+                        }
+                    }
+                    
                     data = {
-                        sessions: resp.data,
-                        pagination: resp.pagination
+                        sessions: sessionsArray,
+                        pagination: resp.pagination || null
                     };
+                    
+                    if (process.env.NODE_ENV === 'development') {
+                        logger.info('✅ useSessionsData - Sesiones extraídas:', {
+                            count: sessionsArray.length,
+                            sample: sessionsArray.slice(0, 3).map((s: any) => ({
+                                id: s.id || s.sessionId,
+                                vehicleId: s.vehicleId,
+                                startTime: s.startTime
+                            }))
+                        });
+                    }
                 } else {
-                    throw new Error('Invalid response format');
+                    logger.warn('⚠️ useSessionsData - Respuesta sin success:', {
+                        success: resp.success,
+                        hasData: !!resp.data
+                    });
+                    data = {
+                        sessions: [],
+                        pagination: null
+                    };
                 }
             } else {
+                // Respuesta sin campo success
                 data = response as unknown as { sessions: any[]; pagination: any };
+                if (!Array.isArray(data.sessions)) {
+                    data.sessions = [];
+                }
+                if (process.env.NODE_ENV === 'development') {
+                    logger.info('✅ useSessionsData - Respuesta directa (sin success):', {
+                        hasSessions: !!data.sessions,
+                        sessionsCount: Array.isArray(data.sessions) ? data.sessions.length : 'N/A'
+                    });
+                }
             }
 
             return data;
@@ -497,9 +577,67 @@ export function useSessionsData(options?: {
         retryDelay: 1000
     });
 
+    // ✅ Asegurar que data siempre sea un array
+    const sessionsData = useMemo(() => {
+        if (!query.data) {
+            return [];
+        }
+        
+        // Caso 1: query.data tiene sessions (formato estándar)
+        if ('sessions' in query.data && Array.isArray(query.data.sessions)) {
+            return query.data.sessions;
+        }
+        
+        // Caso 2: query.data es directamente un array
+        if (Array.isArray(query.data)) {
+            return query.data;
+        }
+        
+        // Caso 3: query.data tiene data que es un array
+        if ('data' in query.data) {
+            if (Array.isArray(query.data.data)) {
+                return query.data.data;
+            }
+            // Si data.data tiene sessions
+            if (query.data.data && typeof query.data.data === 'object' && 'sessions' in query.data.data) {
+                const nestedSessions = query.data.data.sessions;
+                return Array.isArray(nestedSessions) ? nestedSessions : [];
+            }
+        }
+        
+        // Caso 4: query.data es un objeto con propiedades que podrían ser arrays de sesiones
+        if (typeof query.data === 'object') {
+            // Buscar cualquier propiedad que sea un array y tenga objetos con estructura de sesión
+            for (const key in query.data) {
+                const value = (query.data as any)[key];
+                if (Array.isArray(value) && value.length > 0) {
+                    // Verificar si parece ser un array de sesiones (tiene id o sessionId)
+                    const firstItem = value[0];
+                    if (firstItem && (firstItem.id || firstItem.sessionId || firstItem.vehicleId)) {
+                        if (process.env.NODE_ENV === 'development') {
+                            logger.debug(`✅ useSessionsData: Encontrado array de sesiones en propiedad "${key}"`);
+                        }
+                        return value;
+                    }
+                }
+            }
+        }
+        
+        // Si llegamos aquí, el formato no es reconocido
+        // Solo loggear en desarrollo para no spamear en producción
+        if (process.env.NODE_ENV === 'development') {
+            logger.debug('⚠️ useSessionsData: Formato no reconocido, retornando array vacío', {
+                dataType: typeof query.data,
+                dataKeys: typeof query.data === 'object' ? Object.keys(query.data) : 'N/A',
+                dataSample: typeof query.data === 'object' ? JSON.stringify(query.data).substring(0, 200) : query.data
+            });
+        }
+        return [];
+    }, [query.data]);
+
     return {
         ...query,
-        data: query.data?.sessions || [],
+        data: sessionsData,
         pagination: query.data?.pagination || null,
         meta: query.data?.pagination || null,
         hasMore: query.data?.pagination?.hasMore || false

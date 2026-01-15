@@ -1,16 +1,30 @@
 /**
  * Evaluations Routes - Endpoints para evaluaciones de sesiones
  * 
- * @version 1.0
+ * @version 2.0 - SEGURO con Pool
  * @date 2026-01-13
  */
 
 import { Router, Request, Response } from 'express';
+import { Pool } from 'pg';
 import { authenticate } from '../middleware/auth';
-import EvaluationService from '../services/EvaluationService';
+import { EvaluationService } from '../services/EvaluationService';
+import { StudentService } from '../services/StudentService';
+import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
 const router = Router();
+
+// Obtener instancia del pool desde app.locals
+const getService = (req: Request): EvaluationService => {
+    const pool: Pool = req.app.locals.pool;
+    return new EvaluationService(pool);
+};
+
+const getStudentService = (req: Request): StudentService => {
+    const pool: Pool = req.app.locals.pool;
+    return new StudentService(pool);
+};
 
 // Middleware de autenticación para todas las rutas
 router.use(authenticate);
@@ -44,7 +58,8 @@ router.get('/', async (req: Request, res: Response) => {
             offset: req.query.offset ? Number(req.query.offset) : 0
         };
 
-        const result = await EvaluationService.listEvaluations(filters);
+        const service = getService(req);
+        const result = await service.listEvaluations(filters);
 
         res.json({
             success: true,
@@ -79,7 +94,8 @@ router.get('/stats', async (req: Request, res: Response) => {
             });
         }
 
-        const stats = await EvaluationService.getStatistics(organizationId);
+        const service = getService(req);
+        const stats = await service.getStatistics(organizationId);
 
         res.json({
             success: true,
@@ -119,7 +135,8 @@ router.get('/student/:studentId/progress', async (req: Request, res: Response) =
             });
         }
 
-        const progress = await EvaluationService.getStudentProgress(studentId, organizationId);
+        const service = getService(req);
+        const progress = await service.getStudentProgress(studentId, organizationId);
 
         res.json({
             success: true,
@@ -159,7 +176,8 @@ router.get('/:id', async (req: Request, res: Response) => {
             });
         }
 
-        const evaluation = await EvaluationService.getEvaluationById(id, organizationId);
+        const service = getService(req);
+        const evaluation = await service.getEvaluationById(id, organizationId);
 
         if (!evaluation) {
             return res.status(404).json({
@@ -271,7 +289,59 @@ router.post('/', async (req: Request, res: Response) => {
             organizationId
         };
 
-        const evaluation = await EvaluationService.createEvaluation(evaluationData);
+        const service = getService(req);
+        const evaluation = await service.createEvaluation(evaluationData);
+
+        // ✅ Actualizar progreso del estudiante si hay studentId y duration
+        if (evaluation.studentId && evaluation.duration) {
+            try {
+                const studentService = getStudentService(req);
+                
+                // Obtener distancia de la sesión si no se proporcionó
+                let distance = req.body.distance;
+                if (!distance && evaluation.sessionId) {
+                    try {
+                        // Intentar obtener distancia desde la sesión (matcheddistance en metros)
+                        const session = await prisma.session.findUnique({
+                            where: { id: evaluation.sessionId },
+                            select: { matcheddistance: true }
+                        });
+                        
+                        if (session?.matcheddistance) {
+                            distance = session.matcheddistance / 1000; // Convertir metros a km
+                        } else {
+                            distance = 0;
+                        }
+                    } catch (sessionError: any) {
+                        logger.warn('⚠️ No se pudo obtener distancia de la sesión:', {
+                            sessionId: evaluation.sessionId,
+                            error: sessionError.message
+                        });
+                        distance = 0;
+                    }
+                }
+
+                await studentService.updateStudentProgress(evaluation.studentId, {
+                    duration: evaluation.duration, // en segundos
+                    distance: distance || 0, // en km
+                    score: evaluation.score,
+                    approved: evaluation.status === 'aprobado'
+                });
+
+                logger.info('✅ Progreso del estudiante actualizado', {
+                    studentId: evaluation.studentId,
+                    duration: evaluation.duration,
+                    distance: distance || 0,
+                    hours: (evaluation.duration / 3600).toFixed(2)
+                });
+            } catch (progressError: any) {
+                // No fallar la creación de la evaluación si falla la actualización del progreso
+                logger.warn('⚠️ Error actualizando progreso del estudiante (no crítico):', {
+                    error: progressError.message,
+                    studentId: evaluation.studentId
+                });
+            }
+        }
 
         res.status(201).json({
             success: true,
@@ -406,7 +476,8 @@ router.delete('/:id', async (req: Request, res: Response) => {
             });
         }
 
-        await EvaluationService.deleteEvaluation(id, organizationId);
+        const service = getService(req);
+        await service.deleteEvaluation(id, organizationId);
 
         res.json({
             success: true,

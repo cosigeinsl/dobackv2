@@ -45,85 +45,27 @@ import {
 } from '@mui/icons-material';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { evaluationsService, Evaluation as EvaluationType } from '../../services/evaluations';
+import { logger } from '../../utils/logger';
+import { useEffect } from 'react';
+import { CircularProgress, Alert } from '@mui/material';
 
 interface Evaluation {
     id: string;
     sessionId: string;
-    vehicleId: string;
-    vehicleName: string;
+    vehicleId?: string;
+    vehicleName?: string;
+    sessionDate?: string;
     date: string;
     score: number;
     previousScore: number | null;
     eventCount: number;
-    duration: number;
+    duration?: number;
     instructorName: string;
     rating: number | null;
     notes?: string;
     status: 'aprobado' | 'mejorable' | 'suspendido';
 }
-
-// Datos de ejemplo
-const mockEvaluations: Evaluation[] = [
-    {
-        id: 'eval-1',
-        sessionId: 'sess-1',
-        vehicleId: 'BOMBA-01',
-        vehicleName: 'Bomba Urbana 01',
-        date: '2026-01-10',
-        score: 85,
-        previousScore: 78,
-        eventCount: 3,
-        duration: 45,
-        instructorName: 'García',
-        rating: 4,
-        notes: 'Buena mejora en control de velocidad',
-        status: 'aprobado'
-    },
-    {
-        id: 'eval-2',
-        sessionId: 'sess-2',
-        vehicleId: 'BOMBA-02',
-        vehicleName: 'Bomba Rural 02',
-        date: '2026-01-08',
-        score: 72,
-        previousScore: 75,
-        eventCount: 5,
-        duration: 38,
-        instructorName: 'López',
-        rating: 3,
-        notes: 'Necesita mejorar frenado suave',
-        status: 'mejorable'
-    },
-    {
-        id: 'eval-3',
-        sessionId: 'sess-3',
-        vehicleId: 'ESCALA-01',
-        vehicleName: 'Auto Escala 01',
-        date: '2026-01-05',
-        score: 55,
-        previousScore: null,
-        eventCount: 12,
-        duration: 28,
-        instructorName: 'Martínez',
-        rating: 2,
-        notes: 'Primera evaluación, muchos eventos críticos',
-        status: 'suspendido'
-    },
-    {
-        id: 'eval-4',
-        sessionId: 'sess-4',
-        vehicleId: 'BOMBA-01',
-        vehicleName: 'Bomba Urbana 01',
-        date: '2026-01-03',
-        score: 78,
-        previousScore: 70,
-        eventCount: 4,
-        duration: 52,
-        instructorName: 'García',
-        rating: 4,
-        status: 'aprobado'
-    }
-];
 
 const statusConfig = {
     aprobado: { label: 'Aprobado', color: '#22c55e', bgcolor: '#22c55e15' },
@@ -134,7 +76,60 @@ const statusConfig = {
 export const EvaluacionPage: React.FC = () => {
     const { user } = useAuth();
     const navigate = useNavigate();
-    const [evaluations] = useState<Evaluation[]>(mockEvaluations);
+    const [evaluations, setEvaluations] = useState<Evaluation[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+
+    // Cargar evaluaciones desde la API
+    useEffect(() => {
+        const loadEvaluations = async () => {
+            try {
+                setLoading(true);
+                setError(null);
+                
+                logger.info('📋 Cargando evaluaciones desde API');
+                const result = await evaluationsService.list();
+                
+                // Transformar datos de la API al formato esperado
+                const transformedEvaluations: Evaluation[] = result.evaluations.map((evaluation, index, arr) => {
+                    // Buscar evaluación anterior para calcular previousScore
+                    const previousEval = arr.slice(index + 1).find(e => 
+                        e.studentId === evaluation.studentId || 
+                        e.vehicleId === evaluation.vehicleId
+                    );
+                    
+                    return {
+                        id: evaluation.id,
+                        sessionId: evaluation.sessionId,
+                        vehicleId: evaluation.vehicleId,
+                        vehicleName: evaluation.vehicleName || evaluation.vehicleId || 'Sin vehículo',
+                        date: evaluation.sessionDate 
+                            ? new Date(evaluation.sessionDate).toISOString().split('T')[0]
+                            : evaluation.createdAt.split('T')[0],
+                        sessionDate: evaluation.sessionDate,
+                        score: evaluation.score,
+                        previousScore: previousEval?.score || null,
+                        eventCount: evaluation.eventCount || 0,
+                        duration: evaluation.duration,
+                        instructorName: user?.name || 'Instructor',
+                        rating: evaluation.rating || null,
+                        notes: evaluation.notes || undefined,
+                        status: evaluation.status
+                    };
+                });
+                
+                setEvaluations(transformedEvaluations);
+                logger.info('✅ Evaluaciones cargadas', { count: transformedEvaluations.length });
+            } catch (err: any) {
+                logger.error('❌ Error cargando evaluaciones:', err);
+                setError(err.message || 'Error al cargar evaluaciones');
+            } finally {
+                setLoading(false);
+            }
+        };
+        
+        loadEvaluations();
+    }, [user]);
 
     // Calcular estadísticas
     const stats = useMemo(() => {
@@ -172,8 +167,39 @@ export const EvaluacionPage: React.FC = () => {
         return <TrendingFlatIcon sx={{ color: 'text.secondary' }} />;
     };
 
+    if (loading) {
+        return (
+            <Box sx={{ 
+                display: 'flex', 
+                justifyContent: 'center', 
+                alignItems: 'center', 
+                height: '100%',
+                flexDirection: 'column',
+                gap: 2
+            }}>
+                <CircularProgress />
+                <Typography variant="body2" color="text.secondary">
+                    Cargando evaluaciones...
+                </Typography>
+            </Box>
+        );
+    }
+
+    if (error) {
+        return (
+            <Box sx={{ p: 2 }}>
+                <Alert severity="error" sx={{ mb: 2 }}>
+                    {error}
+                </Alert>
+                <Button variant="contained" onClick={() => window.location.reload()}>
+                    Reintentar
+                </Button>
+            </Box>
+        );
+    }
+
     return (
-        <Box sx={{ p: 2, height: '100%', overflow: 'auto', bgcolor: 'background.default' }}>
+        <Box sx={{ p: 3, height: '100%', overflow: 'auto', bgcolor: 'background.default' }}>
             {/* Header */}
             <Box sx={{ mb: 3 }}>
                 <Typography variant="h5" fontWeight="bold" gutterBottom>
@@ -281,7 +307,7 @@ export const EvaluacionPage: React.FC = () => {
             </Grid>
 
             {/* Tabla de evaluaciones */}
-            <Paper elevation={0} sx={{ border: '1px solid', borderColor: 'divider' }}>
+            <Paper elevation={1} sx={{ border: '1px solid', borderColor: 'divider' }}>
                 <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: 'divider' }}>
                     <Typography variant="h6" fontWeight="bold">
                         Historial de Evaluaciones
@@ -303,7 +329,16 @@ export const EvaluacionPage: React.FC = () => {
                             </TableRow>
                         </TableHead>
                         <TableBody>
-                            {evaluations.map((evaluation) => {
+                            {evaluations.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={9} align="center" sx={{ py: 4 }}>
+                                        <Typography variant="body2" color="text.secondary">
+                                            No hay evaluaciones disponibles
+                                        </Typography>
+                                    </TableCell>
+                                </TableRow>
+                            ) : (
+                                evaluations.map((evaluation) => {
                                 const config = statusConfig[evaluation.status];
                                 return (
                                     <TableRow key={evaluation.id} hover>
@@ -395,7 +430,7 @@ export const EvaluacionPage: React.FC = () => {
                                         </TableCell>
                                     </TableRow>
                                 );
-                            })}
+                            }))}
                         </TableBody>
                     </Table>
                 </TableContainer>
@@ -403,7 +438,7 @@ export const EvaluacionPage: React.FC = () => {
 
             {/* Notas del instructor (si hay) */}
             {evaluations.filter(e => e.notes).length > 0 && (
-                <Paper elevation={0} sx={{ mt: 3, p: 2, border: '1px solid', borderColor: 'divider' }}>
+                <Paper elevation={1} sx={{ mt: 3, p: 2, border: '1px solid', borderColor: 'divider' }}>
                     <Typography variant="h6" fontWeight="bold" gutterBottom>
                         <SchoolIcon sx={{ mr: 1, verticalAlign: 'middle' }} />
                         Comentarios del Instructor

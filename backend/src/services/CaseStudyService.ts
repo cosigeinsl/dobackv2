@@ -30,6 +30,10 @@ interface CaseStudy {
     sessionDate?: Date;
     thumbnailUrl?: string;
     isFavorite: boolean;
+    correctAnswers?: {
+        criticalEvents: string[];
+        mainIssues: string[];
+    } | null;
     createdBy?: string;
     organizationId: string;
     createdAt: Date;
@@ -54,6 +58,10 @@ interface CreateCaseStudyParams {
     sessionDate?: Date;
     thumbnailUrl?: string;
     isFavorite?: boolean;
+    correctAnswers?: {
+        criticalEvents: string[];
+        mainIssues: string[];
+    } | null;
     createdBy?: string;
     organizationId: string;
 }
@@ -65,6 +73,10 @@ interface UpdateCaseStudyParams {
     tags?: string[];
     score?: number;
     isFavorite?: boolean;
+    correctAnswers?: {
+        criticalEvents: string[];
+        mainIssues: string[];
+    } | null;
 }
 
 interface CaseStudyFilters {
@@ -98,9 +110,9 @@ export class CaseStudyService {
                     title, description, type, tags, score,
                     session_id, vehicle_id, vehicle_name,
                     event_count, duration, distance, avg_speed, max_speed, rotativo_time,
-                    session_date, thumbnail_url, is_favorite,
+                    session_date, thumbnail_url, is_favorite, correct_answers,
                     created_by, organization_id
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
                 RETURNING *
             `;
 
@@ -122,6 +134,7 @@ export class CaseStudyService {
                 params.sessionDate || null,
                 params.thumbnailUrl || null,
                 params.isFavorite || false,
+                params.correctAnswers ? JSON.stringify(params.correctAnswers) : null,
                 params.createdBy || null,
                 params.organizationId
             ];
@@ -176,6 +189,11 @@ export class CaseStudyService {
     async listCaseStudies(filters: CaseStudyFilters): Promise<{ cases: CaseStudy[]; total: number }> {
         const client = await this.pool.connect();
         try {
+            // Validar que organizationId existe
+            if (!filters.organizationId) {
+                throw new Error('Organization ID es requerido');
+            }
+
             const whereClauses: string[] = ['organization_id = $1'];
             const values: any[] = [filters.organizationId];
             let paramIndex = 2;
@@ -260,7 +278,18 @@ export class CaseStudyService {
 
             const casesResult = await client.query(casesQuery, [...values, limit, offset]);
 
-            const cases = casesResult.rows.map(row => this.mapRowToCaseStudy(row));
+            const cases = casesResult.rows.map(row => {
+                try {
+                    return this.mapRowToCaseStudy(row);
+                } catch (mapError) {
+                    logger.error('❌ Error mapeando fila de caso de estudio:', {
+                        error: mapError,
+                        row: row
+                    });
+                    // Continuar con otras filas aunque una falle
+                    return null;
+                }
+            }).filter(c => c !== null) as CaseStudy[];
 
             logger.info('📊 Casos de estudio listados:', {
                 total,
@@ -269,8 +298,16 @@ export class CaseStudyService {
             });
 
             return { cases, total };
-        } catch (error) {
-            logger.error('❌ Error listando casos de estudio:', error);
+        } catch (error: any) {
+            logger.error('❌ Error listando casos de estudio:', {
+                error: error.message,
+                stack: error.stack,
+                filters
+            });
+            // Verificar si es un error de tabla no existe
+            if (error.message && error.message.includes('does not exist')) {
+                throw new Error('La tabla case_studies no existe. Por favor, ejecuta las migraciones de base de datos.');
+            }
             throw error;
         } finally {
             client.release();
@@ -320,6 +357,12 @@ export class CaseStudyService {
             if (updates.isFavorite !== undefined) {
                 setClauses.push(`is_favorite = $${paramIndex}`);
                 values.push(updates.isFavorite);
+                paramIndex++;
+            }
+
+            if (updates.correctAnswers !== undefined) {
+                setClauses.push(`correct_answers = $${paramIndex}`);
+                values.push(updates.correctAnswers ? JSON.stringify(updates.correctAnswers) : null);
                 paramIndex++;
             }
 
@@ -451,6 +494,23 @@ export class CaseStudyService {
      * Mapear fila de base de datos a objeto CaseStudy
      */
     private mapRowToCaseStudy(row: any): CaseStudy {
+        // correct_answers es JSONB, ya viene parseado como objeto, no necesita JSON.parse()
+        let correctAnswers = null;
+        if (row.correct_answers) {
+            // Si es string, parsearlo; si ya es objeto, usarlo directamente
+            if (typeof row.correct_answers === 'string') {
+                try {
+                    correctAnswers = JSON.parse(row.correct_answers);
+                } catch (e) {
+                    logger.warn('⚠️ Error parseando correct_answers:', e);
+                    correctAnswers = null;
+                }
+            } else {
+                // Ya es un objeto (JSONB)
+                correctAnswers = row.correct_answers;
+            }
+        }
+
         return {
             id: row.id,
             title: row.title,
@@ -461,7 +521,7 @@ export class CaseStudyService {
             sessionId: row.session_id,
             vehicleId: row.vehicle_id,
             vehicleName: row.vehicle_name,
-            eventCount: row.event_count,
+            eventCount: row.event_count || 0,
             duration: row.duration,
             distance: row.distance ? parseFloat(row.distance) : undefined,
             avgSpeed: row.avg_speed ? parseFloat(row.avg_speed) : undefined,
@@ -469,7 +529,8 @@ export class CaseStudyService {
             rotativoTime: row.rotativo_time,
             sessionDate: row.session_date,
             thumbnailUrl: row.thumbnail_url,
-            isFavorite: row.is_favorite,
+            isFavorite: row.is_favorite || false,
+            correctAnswers: correctAnswers,
             createdBy: row.created_by,
             organizationId: row.organization_id,
             createdAt: row.created_at,

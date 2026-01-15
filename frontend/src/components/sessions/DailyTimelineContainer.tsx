@@ -87,8 +87,8 @@ export const DailyTimelineContainer: React.FC<DailyTimelineContainerProps> = ({
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                gap: 2,
-                p: 4,
+                gap: 1,
+                p: 2,
                 bgcolor: 'background.paper',
                 borderRadius: 2
             }}>
@@ -213,9 +213,9 @@ export const DailyTimelineContainer: React.FC<DailyTimelineContainerProps> = ({
     // ✅ Renderizar timeline operativo
     return (
         <>
-            <div className="flex items-center gap-1" style={{ backgroundColor: '#1e3a8a', padding: '1px 4px', borderRadius: '2px', marginBottom: '0' }}>
+            <div className="flex items-center gap-1" style={{ backgroundColor: '#1e3a8a', padding: '2px 6px', borderRadius: '2px', marginBottom: '2px' }}>
                 <MapIcon className="h-3 w-3 text-white" />
-                <h3 className="text-sm font-semibold text-white" style={{ margin: 0, fontSize: '0.7rem' }}>
+                <h3 className="text-xs font-semibold text-white" style={{ margin: 0, fontSize: '0.65rem' }}>
                     {currentDailySummary?.vehicleName || ''} · {currentDailySummary?.displayDate || selectedDay || 'Selecciona un día'}
                 </h3>
             </div>
@@ -251,14 +251,14 @@ export const DailyTimelineContainer: React.FC<DailyTimelineContainerProps> = ({
 
             {/* ✅ Panel de resumen diario (si existe) */}
             {currentDailySummary && (
-                <Box sx={{ mt: 2 }}>
+                <Box sx={{ mt: 0.5 }}>
                     <DailySummaryPanel summary={currentDailySummary} />
                 </Box>
             )}
 
             {/* ✅ Narrativas (si existen) */}
             {narrativesData && narrativesData.narratives && narrativesData.narratives.length > 0 && (
-                <Box sx={{ mt: 2 }}>
+                <Box sx={{ mt: 0.5 }}>
                     <NarrativeViewer 
                         narratives={narrativesData.narratives}
                         isLoading={loadingNarratives}

@@ -13,7 +13,7 @@ import { Box, Skeleton, Grid } from '@mui/material';
 
 export const TimelineSkeleton: React.FC = () => {
     return (
-        <Box sx={{ width: '100%', height: '100%', p: '4px' }}>
+        <Box sx={{ width: '100%', height: '100%', p: '2px' }}>
             <Grid container spacing={1} sx={{ height: '100%' }}>
                 {/* Columna Izquierda */}
                 <Grid item xs={12} md={6} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>

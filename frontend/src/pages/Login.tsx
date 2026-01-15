@@ -28,7 +28,7 @@ import { logger } from '../utils/logger';
 
 export const Login: React.FC = () => {
     const { isAuthenticated } = useAuth();
-    const { t, isReady, isLoading: translationsLoading } = useSafeTranslation();
+    const { isReady, isLoading: translationsLoading } = useSafeTranslation();
     const navigate = useNavigate();
     const location = useLocation();
     const [mounted, setMounted] = useState(false);
@@ -205,7 +205,7 @@ export const Login: React.FC = () => {
                                     textAlign: 'center'
                                 }}
                             >
-                                {String(t('login_marketing_product'))}
+                                Sistema de análisis y gestión de flotas.
                             </Typography>
 
                             {/* Características */}
@@ -224,15 +224,15 @@ export const Login: React.FC = () => {
                                     }}
                                 >
                                     <InfoIcon sx={{ fontSize: '1.5rem', color: '#ef4444' }} />
-                                    <span style={{ fontWeight: 900 }}>{String(t('login_feature_heading'))}</span>
+                                    <span style={{ fontWeight: 900 }}>Características Principales</span>
                                 </Typography>
                                 <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none' }}>
                                     {[
-                                        { icon: '📊', text: t('login_feat_monitor'), boldPrefix: 'Panel de control:' },
-                                        { icon: '📍', text: t('login_feat_alerts'), boldPrefix: 'Puntos Negros:' },
-                                        { icon: '⚡', text: t('login_feat_reports'), boldPrefix: 'Control de Velocidad:' },
-                                        { icon: '🚗', text: t('login_feat_security'), boldPrefix: 'Visor Operativo:' },
-                                        { icon: '🔐', text: t('login_feat_access') }
+                                        { icon: '📊', text: 'Panel de control: Métricas de rendimiento y disponibilidad.', boldPrefix: 'Panel de control:' },
+                                        { icon: '📍', text: 'Puntos Negros: Identificación automática de zonas críticas.', boldPrefix: 'Puntos Negros:' },
+                                        { icon: '⚡', text: 'Control de Velocidad: Análisis de velocidades y patrones.', boldPrefix: 'Control de Velocidad:' },
+                                        { icon: '🚗', text: 'Visor Operativo: Gestión de vehículos y rutas.', boldPrefix: 'Visor Operativo:' },
+                                        { icon: '🔐', text: 'Acceso seguro con control de roles y permisos.' }
                                     ].map((item, index) => {
                                         const text = String(item.text);
                                         const hasBoldPrefix = item.boldPrefix && text.startsWith(item.boldPrefix);
@@ -341,13 +341,13 @@ export const Login: React.FC = () => {
                                     }}
                                 >
                                     <StarIcon sx={{ fontSize: '1.5rem', color: '#ef4444' }} />
-                                    <span style={{ fontWeight: 900 }}>{String(t('login_benefit_heading'))}</span>
+                                    <span style={{ fontWeight: 900 }}>Beneficios</span>
                                 </Typography>
                                 <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none' }}>
                                     {[
-                                        { icon: '📈', text: t('login_benefit_efficiency') },
-                                        { icon: '💰', text: t('login_benefit_cost') },
-                                        { icon: '🛡️', text: t('login_benefit_security') }
+                                        { icon: '📈', text: 'Optimización operativa con análisis de KPIs' },
+                                        { icon: '💰', text: 'Reducción de costos optimizando rutas' },
+                                        { icon: '🛡️', text: 'Mayor seguridad con detección proactiva' }
                                     ].map((item, index) => (
                                         <Box
                                             key={index}
@@ -411,11 +411,9 @@ const LoginForm: React.FC<LoginFormProps> = ({ mounted }) => {
     const [emailError, setEmailError] = useState<string | null>(null);
     const [passwordError, setPasswordError] = useState<string | null>(null);
     const { login, isLoading } = useAuth();
-    const { t } = useSafeTranslation();
-
     const [loginData, setLoginData] = useState({
-        email: 'admin@cosigein.com',
-        password: 'admin123'
+        email: '',
+        password: ''
     });
 
     // Validación de email en tiempo real
@@ -606,9 +604,10 @@ const LoginForm: React.FC<LoginFormProps> = ({ mounted }) => {
                     margin="none"
                     required
                     fullWidth
-                    label={String(t('login_email'))}
+                    label="Correo electrónico *"
                     autoComplete="email"
                     autoFocus
+                    placeholder="ahermoso@rugexport.de"
                     value={loginData.email}
                     onChange={handleEmailChange}
                     error={!!emailError}
@@ -673,9 +672,10 @@ const LoginForm: React.FC<LoginFormProps> = ({ mounted }) => {
                     margin="normal"
                     required
                     fullWidth
-                    label={String(t('login_password'))}
+                    label="Contraseña *"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
+                    placeholder="•••••••••••••••"
                     value={loginData.password}
                     onChange={handlePasswordChange}
                     error={!!passwordError}
@@ -820,7 +820,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ mounted }) => {
                             {isLoading ? (
                                 <CircularProgress size={24} sx={{ color: 'white' }} />
                             ) : (
-                                String(t('login_button'))
+                                'Iniciar Sesión'
                             )}
                         </Button>
                     </Grid>

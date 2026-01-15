@@ -18,6 +18,7 @@ import {
     useTheme
 } from '@mui/material';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { SESSION_ENDPOINTS, SPEED_ENDPOINTS } from '../../config/api';
 import { getOrganizationId } from '../../config/organization';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
@@ -36,7 +37,6 @@ import { useNarratives } from '../../hooks/useNarratives';
 import TabExportButton from '../export/TabExportButton';
 import { DailyTimelineContainer } from './DailyTimelineContainer';
 import { SaveCaseStudyModal } from '../formacion/SaveCaseStudyModal';
-import { ComparisonView } from '../formacion/ComparisonView';
 import { EvaluateSessionModal } from '../formacion/EvaluateSessionModal';
 
 interface Session {
@@ -85,13 +85,56 @@ interface SessionsAndRoutesViewProps {
 }
 
 export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ onSessionDataChange }) => {
+    const navigate = useNavigate();
     const theme = useTheme();
     const { user } = useAuth();
     // ✅ CORRECCIÓN P0: Usar hook unificado con paginación
     const exportFunction = useRouteExportFunction();  // ✅ Usar función de exportar
-    const { filters, updateFilters } = useGlobalFilters();
+    const { filters, updateFilters, isLoading: filtersLoading, vehicles: globalVehicles } = useGlobalFilters();
     const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
     const { data: vehicles = [] } = useVehicles(); // ✅ Obtener lista de vehículos para nombres
+    
+    // ✅ CORRECCIÓN: Estado para rastrear si los datos iniciales están listos
+    const [isInitialDataReady, setIsInitialDataReady] = useState(false);
+    const initialLoadTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    
+    // ✅ CORRECCIÓN: Efecto para detectar cuando los vehículos están disponibles
+    useEffect(() => {
+        // Limpiar timeout anterior si existe
+        if (initialLoadTimeoutRef.current) {
+            clearTimeout(initialLoadTimeoutRef.current);
+            initialLoadTimeoutRef.current = null;
+        }
+        
+        if (user?.organizationId) {
+            if (globalVehicles.length > 0 || vehicles.length > 0) {
+                // Si hay vehículos disponibles, marcar como listo
+                if (!isInitialDataReady) {
+                    logger.info('✅ Datos iniciales listos en visor', {
+                        globalVehiclesCount: globalVehicles.length,
+                        vehiclesCount: vehicles.length
+                    });
+                    setIsInitialDataReady(true);
+                }
+            } else if (!filtersLoading) {
+                // Si no hay vehículos y no está cargando, esperar un poco más
+                // Timeout de seguridad: después de 3 segundos, marcar como listo de todas formas
+                initialLoadTimeoutRef.current = setTimeout(() => {
+                    logger.info('⏰ Timeout de carga inicial, marcando como listo');
+                    setIsInitialDataReady(true);
+                }, 3000);
+            }
+        } else {
+            // Si no hay usuario, resetear estado
+            setIsInitialDataReady(false);
+        }
+        
+        return () => {
+            if (initialLoadTimeoutRef.current) {
+                clearTimeout(initialLoadTimeoutRef.current);
+            }
+        };
+    }, [user?.organizationId, globalVehicles.length, vehicles.length, filtersLoading, isInitialDataReady]);
 
     const sessionRouteCache = useRef<Map<string, {
         route: Array<{ lat: number; lng: number; speed: number; timestamp: Date }>;
@@ -113,7 +156,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     // Nota: useSessionsData ya usa getApiQuery() que incluye filtros globales automáticamente
     // Los additionalParams solo se usan para parámetros adicionales específicos
     const {
-        data: sessionsData = [],
+        data: sessionsDataRaw,
         isLoading: sessionsLoading,
         pagination,
         hasMore
@@ -124,8 +167,45 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         // ✅ Los filtros globales (vehicles, dateRange) se aplican automáticamente desde getApiQuery()
     });
 
+    // ✅ CORRECCIÓN: Asegurar que sessionsData siempre sea un array
+    const sessionsData = useMemo(() => {
+        // Si es undefined o null, retornar array vacío
+        if (!sessionsDataRaw) {
+            return [];
+        }
+        
+        // Si ya es un array, retornarlo directamente
+        if (Array.isArray(sessionsDataRaw)) {
+            return sessionsDataRaw;
+        }
+        
+        // Si es un objeto con propiedad 'sessions'
+        if (typeof sessionsDataRaw === 'object' && 'sessions' in sessionsDataRaw) {
+            const sessions = sessionsDataRaw.sessions;
+            return Array.isArray(sessions) ? sessions : [];
+        }
+        
+        // Si es un objeto pero no tiene 'sessions', puede ser que sea el objeto completo de respuesta
+        if (typeof sessionsDataRaw === 'object' && 'data' in sessionsDataRaw) {
+            const data = sessionsDataRaw.data;
+            if (Array.isArray(data)) {
+                return data;
+            }
+            if (data && typeof data === 'object' && 'sessions' in data) {
+                return Array.isArray(data.sessions) ? data.sessions : [];
+            }
+        }
+        
+        // Cualquier otro caso: loggear y retornar array vacío
+        logger.warn('sessionsDataRaw tiene formato inesperado:', sessionsDataRaw);
+        return [];
+    }, [sessionsDataRaw]);
+
     // Convertir sessionsData a formato Session[]
     const sessions = useMemo(() => {
+        if (!Array.isArray(sessionsData)) {
+            return [];
+        }
         return sessionsData.map((s: any) => ({
             id: s.id || s.sessionId,
             vehicleId: s.vehicleId,
@@ -181,7 +261,6 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     
     // Estado para modales de formación
     const [saveCaseModalOpen, setSaveCaseModalOpen] = useState(false);
-    const [comparisonModalOpen, setComparisonModalOpen] = useState(false);
     const [evaluateModalOpen, setEvaluateModalOpen] = useState(false);
 
     // ✅ MEJORA: Atajos de teclado para navegación y acciones
@@ -2175,12 +2254,16 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return maxSpeed;
     }, [routeData?.route]);
 
-    if (sessionsLoading) {
+    // ✅ CORRECCIÓN: Mostrar loading si los filtros están cargando o si no hay vehículos disponibles aún
+    // También verificar si los datos iniciales están listos
+    const isInitialLoading = filtersLoading || (user?.organizationId && !isInitialDataReady && (globalVehicles.length === 0 && vehicles.length === 0));
+    
+    if (sessionsLoading || isInitialLoading) {
         return (
             <Box sx={{ p: 3 }}>
                 <LinearProgress />
                 <Typography variant="body2" sx={{ mt: 2 }}>
-                    Cargando sesiones...
+                    {filtersLoading || !isInitialDataReady ? 'Cargando datos iniciales...' : 'Cargando sesiones...'}
                 </Typography>
             </Box>
         );
@@ -2191,7 +2274,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             {/* Barra de filtros unificada - Fija al header */}
             <div style={{ 
                 margin: '0', 
-                padding: '12px 16px', 
+                padding: '8px 12px', 
                 backgroundColor: '#ffffff', 
                 borderBottom: '1px solid #e5e7eb',
                 position: 'fixed',
@@ -2214,14 +2297,23 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     dailySummaries={dailySummaries}
                     sessions={sessions}
                     showFormacionButtons={true}
-                    onCompareClick={() => setComparisonModalOpen(true)}
+                    onCompareClick={() => {
+                        // Navegar a la página del comparador con parámetros
+                        const params = new URLSearchParams();
+                        if (selectedVehicleId) {
+                            params.set('vehicleIdA', selectedVehicleId);
+                        }
+                        if (currentDailySummary?.sessionIds?.[0]) {
+                            params.set('sessionIdA', currentDailySummary.sessionIds[0]);
+                        }
+                        navigate(`/formacion/comparador?${params.toString()}`);
+                    }}
                     onSaveCaseClick={() => setSaveCaseModalOpen(true)}
-                    onEvaluateClick={() => setEvaluateModalOpen(true)}
                 />
             </div>
 
             {/* Contenedor del contenido con padding-top para compensar filtros fijos */}
-            <div style={{ paddingTop: '80px' }}>
+            <div style={{ paddingTop: '60px' }}>
 
             {/* ✅ MEJORA: Controles de paginación más visibles */}
             {sessions.length > 0 && pagination && (
@@ -2229,11 +2321,11 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    p: 2,
-                    mt: 2,
-                    mb: 2,
-                    mx: 2,
-                    borderRadius: 2,
+                    p: 1,
+                    mt: 0.5,
+                    mb: 0.5,
+                    mx: 0.5,
+                    borderRadius: 1,
                     border: '1px solid #e5e7eb',
                     backgroundColor: '#ffffff'
                 }}>
@@ -2280,7 +2372,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
             {/* ✅ NUEVO: Reporte narrativo cronológico del día (lazy loading) */}
             {timelineData && timelineSessionIds.length > 0 && (
-                <Box sx={{ mx: 1.5, my: 2 }}>
+                <Box sx={{ mx: 1, my: 1 }}>
                     <Accordion
                         expanded={narrativesExpanded}
                         onChange={(_, isExpanded) => setNarrativesExpanded(isExpanded)}
@@ -2345,7 +2437,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             {/* Reporte diario para exportar PDF - Solo visible para ADMIN (no MANAGER) */}
             {user?.role === 'ADMIN' && (
                 <div className="rounded-xl shadow-sm border border-slate-200 p-2" style={{ margin: '0 12px', backgroundColor: '#ffffff' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                         <h3 className="text-sm font-semibold text-white" style={{ backgroundColor: '#1e3a8a', padding: '8px 12px', borderRadius: '6px', margin: 0 }}>
                             Exportar PDF
                         </h3>
@@ -2579,17 +2671,6 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             )}
             </div>
 
-            {/* Modal para comparar sesiones */}
-            {currentDailySummary && (
-                <ComparisonView
-                    open={comparisonModalOpen}
-                    onClose={() => setComparisonModalOpen(false)}
-                    initialSessionA={{
-                        vehicleId: selectedVehicleId,
-                        sessionId: currentDailySummary.sessionIds?.[0] || ''
-                    }}
-                />
-            )}
 
             {/* Modal para guardar caso de estudio */}
             {currentDailySummary && routeData && (
