@@ -18,7 +18,8 @@ export const VisorFormacionPage: React.FC = () => {
             minHeight: '100%',
             width: '100%',
             m: 0,
-            p: 0
+            p: 0,
+            bgcolor: 'background.default'
         }}>
             <SessionsAndRoutesView />
         </Box>

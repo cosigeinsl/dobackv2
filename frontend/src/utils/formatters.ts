@@ -353,3 +353,15 @@ export function formatTimeOnly(date: string | number | Date | null | undefined):
     }
 }
 
+/**
+ * Formatea velocidad en km/h
+ * @param speed - Velocidad en km/h (number, null o undefined)
+ * @returns String formateado: "45.5 km/h" o "Sin datos" si es inválido
+ */
+export function formatSpeed(speed: number | null | undefined): string {
+    if (speed === null || speed === undefined || !Number.isFinite(speed)) {
+        return 'Sin datos';
+    }
+    return `${speed.toFixed(1)} km/h`;
+}
+

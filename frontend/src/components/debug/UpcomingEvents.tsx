@@ -71,6 +71,7 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
             details?: string;
             distance: number;
             timeUntil: string;
+            geofenceType?: 'ENTER' | 'EXIT';
         }> = [];
 
         const currentPoint = timeline[currentIdx];
@@ -135,7 +136,8 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
                     title: point.geofenceEvent.type === 'ENTER' ? 'Entrada' : 'Salida',
                     details: point.geofenceEvent.geofenceName || 'Geocerca',
                     distance,
-                    timeUntil
+                    timeUntil,
+                    geofenceType: point.geofenceEvent.type
                 });
                 continue;
             }
@@ -157,14 +159,19 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
         }
     };
 
-    const getColor = (type: string, severity?: string) => {
+    const getColor = (type: string, severity?: string, geofenceType?: 'ENTER' | 'EXIT') => {
         if (type === 'stability') {
-            if (severity === 'GRAVE') return { bg: '#fee2e2', border: '#ef4444', text: '#991b1b' };
-            if (severity === 'MODERADA') return { bg: '#fed7aa', border: '#f97316', text: '#9a3412' };
-            return { bg: '#dbeafe', border: '#3b82f6', text: '#1e40af' };
+            if (severity === 'GRAVE' || severity === 'grave') return { bg: '#fee2e2', border: '#dc2626', text: '#dc2626' };
+            if (severity === 'MODERADA' || severity === 'moderada') return { bg: '#fed7aa', border: '#ea580c', text: '#ea580c' };
+            return { bg: '#fef9c3', border: '#facc15', text: '#b45309' }; // Leve - amarillo
         }
-        if (type === 'speed') return { bg: '#fef3c7', border: '#f59e0b', text: '#92400e' };
-        if (type === 'geofence') return { bg: '#d1fae5', border: '#10b981', text: '#065f46' };
+        if (type === 'speed') return { bg: '#f3e8ff', border: '#8b5cf6', text: '#7c3aed' }; // Púrpura (igual que leyenda)
+        if (type === 'geofence') {
+            if (geofenceType === 'EXIT') {
+                return { bg: '#dbeafe', border: '#1e40af', text: '#1e40af' }; // Azul oscuro para salida (igual que leyenda)
+            }
+            return { bg: '#d1fae5', border: '#22c55e', text: '#16a34a' }; // Verde para entrada (igual que leyenda)
+        }
         return { bg: '#f3f4f6', border: '#9ca3af', text: '#374151' };
     };
 
@@ -175,7 +182,7 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
     return (
         <Box
             sx={{
-                p: '4px',
+                p: '2px',
                 m: 0,
                 mb: 0,
                 borderRadius: '4px',
@@ -193,7 +200,7 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
             }}
         >
             {upcomingEvents.slice(0, 3).map((event, idx) => {
-                const colors = getColor(event.type, event.severity);
+                const colors = getColor(event.type, event.severity, event.geofenceType);
                 return (
                     <Box
                         key={idx}

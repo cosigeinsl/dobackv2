@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { apiService } from '../services/api';
 import { DEFAULT_FILTERS, DEFAULT_FILTER_PRESETS, FilterPreset, FilterState, GlobalFilters } from '../types/filters';
 import { logger } from '../utils/logger';
@@ -43,10 +43,28 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const [fireStations, setFireStations] = useState<any[]>([]);
     const [selectedFireStation, setSelectedFireStation] = useState<string>('');
     const [roadTypes, setRoadTypes] = useState<string[]>([]);
+    
+    // ✅ REF para rastrear el último estado de autenticación
+    const lastAuthStateRef = useRef<{ isAuthenticated: boolean; userId?: string; orgId?: string }>({
+        isAuthenticated: false
+    });
+    
+    // ✅ REF para forzar carga cuando el usuario se autentica
+    const forceLoadRef = useRef<boolean>(false);
+    
+    // ✅ REF para evitar cargas duplicadas
+    const isLoadingDataRef = useRef<boolean>(false);
 
     // Cargar datos iniciales
     useEffect(() => {
         const loadInitialData = async () => {
+            // ✅ Evitar cargas duplicadas
+            if (isLoadingDataRef.current) {
+                logger.info('⏸️ FiltersContext: Carga ya en progreso, saltando...');
+                return;
+            }
+            
+            isLoadingDataRef.current = true;
             try {
                 setState(prev => ({ ...prev, isLoading: true }));
 
@@ -183,28 +201,127 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 setRoadTypes(['autopista', 'urbana', 'rural', 'túnel', 'especial']);
             } finally {
                 setState(prev => ({ ...prev, isLoading: false }));
+                isLoadingDataRef.current = false; // ✅ Resetear flag
             }
         };
 
+        // ✅ Detectar cambio de autenticación
+        const authChanged = 
+            lastAuthStateRef.current.isAuthenticated !== isAuthenticated ||
+            lastAuthStateRef.current.userId !== user?.id ||
+            lastAuthStateRef.current.orgId !== user?.organizationId;
+        
+        // ✅ Detectar si el usuario se acaba de autenticar
+        const justAuthenticated = !lastAuthStateRef.current.isAuthenticated && isAuthenticated;
+        
+        if (authChanged) {
+            logger.info('🔄 FiltersContext: Estado de autenticación cambió', {
+                oldAuth: lastAuthStateRef.current.isAuthenticated,
+                newAuth: isAuthenticated,
+                oldUserId: lastAuthStateRef.current.userId,
+                newUserId: user?.id,
+                oldOrgId: lastAuthStateRef.current.orgId,
+                newOrgId: user?.organizationId,
+                justAuthenticated
+            });
+            lastAuthStateRef.current = {
+                isAuthenticated,
+                userId: user?.id,
+                orgId: user?.organizationId
+            };
+            
+            // ✅ Si el usuario se acaba de autenticar, forzar carga
+            if (justAuthenticated) {
+                forceLoadRef.current = true;
+                logger.info('🚀 FiltersContext: Usuario se acaba de autenticar, forzando carga');
+            }
+        }
+
+        // ✅ LOG INICIAL para diagnosticar
+        logger.info('🔄 FiltersContext useEffect ejecutado', {
+            authLoading,
+            isAuthenticated,
+            hasUser: !!user,
+            userId: user?.id,
+            organizationId: user?.organizationId,
+            authChanged,
+            vehiclesCount: vehicles.length
+        });
+
         // Solo cargar datos si la autenticación está completa y el usuario está autenticado
         if (!authLoading && isAuthenticated && user?.id && user?.organizationId) {
-            logger.info('Usuario autenticado detectado, cargando datos de filtros...', {
-                userId: user.id,
-                organizationId: user.organizationId
-            });
-            // Pequeño delay para asegurar que el token está disponible
-            const timeoutId = setTimeout(() => {
+            // ✅ Si se fuerza la carga (usuario se acaba de autenticar), cargar siempre
+            if (forceLoadRef.current) {
+                forceLoadRef.current = false; // Resetear flag
+                logger.info('🚀 FiltersContext: Forzando carga (usuario se acaba de autenticar)', {
+                    userId: user.id,
+                    organizationId: user.organizationId,
+                    vehiclesCount: vehicles.length
+                });
                 loadInitialData();
-            }, 100);
+                return;
+            }
+            
+            // ✅ Si ya hay vehículos cargados Y no cambió la autenticación Y no se fuerza la carga, no recargar
+            const cacheKey = `vehicles_loaded_${user.id}_${user.organizationId}`;
+            const hasCache = localStorage.getItem(cacheKey);
+            
+            if (vehicles.length > 0 && !authChanged && !justAuthenticated && hasCache && !forceLoadRef.current) {
+                logger.info('✅ FiltersContext: Vehículos ya cargados, saltando recarga', {
+                    vehiclesCount: vehicles.length,
+                    authChanged,
+                    justAuthenticated,
+                    hasCache: !!hasCache
+                });
+                return;
+            }
+            
+            logger.info('✅ FiltersContext: Usuario autenticado detectado, cargando datos de filtros...', {
+                userId: user.id,
+                organizationId: user.organizationId,
+                vehiclesCount: vehicles.length,
+                justAuthenticated,
+                authChanged
+            });
+            
+            // ✅ Cargar inmediatamente si no hay vehículos o si cambió la autenticación
+            const shouldLoadImmediately = vehicles.length === 0 || authChanged || justAuthenticated;
+            const delay = shouldLoadImmediately ? 0 : 100;
+            
+            logger.info('🚀 FiltersContext: Programando carga de datos', {
+                delay,
+                vehiclesCount: vehicles.length,
+                authChanged,
+                justAuthenticated,
+                shouldLoadImmediately
+            });
+            
+            const timeoutId = setTimeout(() => {
+                logger.info('🚀 FiltersContext: Ejecutando loadInitialData', {
+                    delay,
+                    vehiclesCount: vehicles.length,
+                    authChanged,
+                    justAuthenticated
+                });
+                loadInitialData();
+            }, delay);
 
             return () => clearTimeout(timeoutId);
         } else if (!authLoading && !isAuthenticated) {
-            logger.warn('Usuario no autenticado, no se cargarán datos de filtros');
+            logger.warn('⚠️ FiltersContext: Usuario no autenticado, no se cargarán datos de filtros', {
+                authLoading,
+                isAuthenticated,
+                hasUser: !!user
+            });
         } else if (authLoading) {
-            logger.info('Autenticación en progreso, esperando...');
+            logger.info('⏳ FiltersContext: Autenticación en progreso, esperando...', {
+                authLoading,
+                isAuthenticated,
+                hasUser: !!user
+            });
         } else {
-            logger.warn('Usuario no autenticado o datos incompletos', {
-                user,
+            logger.warn('⚠️ FiltersContext: Usuario no autenticado o datos incompletos', {
+                hasUser: !!user,
                 isAuthenticated,
                 authLoading,
                 hasUserId: !!user?.id,
@@ -212,6 +329,7 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
             });
         }
     }, [user?.id, user?.organizationId, isAuthenticated, authLoading]);
+    
 
     const saveFilters = useCallback((filters: GlobalFilters) => {
         if (user?.id) {

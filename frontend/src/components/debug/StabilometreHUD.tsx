@@ -165,10 +165,10 @@ export const StabilometreHUD = React.memo<StabilometreHUDProps>(({
     return (
         <Box
             sx={{
-                p: '4px',
+                p: '2px',
                 m: 0,
-                mb: '4px',
-                borderRadius: '4px',
+                mb: '2px',
+                borderRadius: '2px',
                 bgcolor: '#ffffff',
                 border: '1px solid #e5e7eb',
                 transition: 'all 0.2s ease',
@@ -247,7 +247,7 @@ export const StabilometreHUD = React.memo<StabilometreHUDProps>(({
                         size="small" 
                         onClick={onMute} 
                         sx={{ 
-                            padding: '4px', 
+                            padding: '2px', 
                             minWidth: 0,
                             bgcolor: muted ? '#fee2e2' : '#d1fae5',
                             '&:hover': {

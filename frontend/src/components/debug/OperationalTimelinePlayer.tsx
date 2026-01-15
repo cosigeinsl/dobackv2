@@ -31,7 +31,9 @@ import {
     Home as HomeIcon,
     Map as MapIcon,
     Speed as SpeedIcon,
-    Warning as WarningIcon
+    Warning as WarningIcon,
+    LocationOn as LocationIcon,
+    Fence as FenceIcon
 } from '@mui/icons-material';
 import {
     Box,
@@ -111,6 +113,7 @@ interface OperationalTimelinePlayerProps {
     siSeries: Array<{ tMs: number; si: number | null }>; // ✅ NUEVO: Serie temporal SI
     maxGapMsUsed?: number; // ✅ NUEVO: Valor usado en backend para determinar si=null
     officialMetrics?: OfficialMetrics; // ✅ NUEVO: Métricas oficiales del backend
+    hideMap?: boolean; // ✅ NUEVO: Ocultar mapa (útil para comparador con mapa compartido)
     segments: Array<{
         clave: number;
         nombre: string;
@@ -209,6 +212,8 @@ interface OperationalTimelinePlayerProps {
         };
     };
     onInstantClick?: (anchorIdx: number) => void;
+    onCurrentIdxChange?: (currentIdx: number) => void; // ✅ NUEVO: Callback para cambios de currentIdx
+    onPlayingChange?: (isPlaying: boolean) => void; // ✅ NUEVO: Callback para cambios de isPlaying
 }
 
 // ✅ NUEVO: Interface para métodos imperativos (ref)
@@ -216,16 +221,18 @@ export interface OperationalTimelinePlayerRef {
     seekTo: (anchorIdx: number) => void;
     pause: () => void;
     play: () => void;
+    getCurrentIdx: () => number; // ✅ NUEVO: Obtener currentIdx actual
+    getStabilometreState: () => any; // ✅ NUEVO: Obtener estado del stabilometre
 }
 
 const SPEED_OPTIONS = [0.5, 1, 2, 5, 10, 30];
 
 const OP_KEY_INFO: Record<number, { name: string; icon: React.ReactElement; color: string }> = {
-    0: { name: 'Clave 0', icon: <BuildIcon />, color: '#6366f1' },
-    1: { name: 'Clave 1', icon: <HomeIcon />, color: '#3b82f6' },
-    2: { name: 'Clave 2', icon: <CarIcon />, color: '#ec4899' },
-    3: { name: 'Clave 3', icon: <FireIcon />, color: '#a855f7' },
-    5: { name: 'Clave 5', icon: <CarIcon />, color: '#6b7280' }
+    0: { name: 'Clave 0', icon: <BuildIcon />, color: '#6366f1' }, // Indigo
+    1: { name: 'Clave 1', icon: <HomeIcon />, color: '#0ea5e9' }, // Cyan (cambiar de azul)
+    2: { name: 'Clave 2', icon: <CarIcon />, color: '#ec4899' }, // Rosa
+    3: { name: 'Clave 3', icon: <FireIcon />, color: '#f59e0b' }, // Ámbar (cambiar de púrpura)
+    5: { name: 'Clave 5', icon: <CarIcon />, color: '#6b7280' } // Gris
 };
 
 const formatDuration = (seconds: number): string => {
@@ -254,7 +261,10 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
     geofenceEvents,
     geofences,
     ruta,
-    onInstantClick
+    onInstantClick,
+    hideMap = false,
+    onCurrentIdxChange,
+    onPlayingChange
 }, ref) => {
     const [currentIdx, setCurrentIdx] = useState(0);
     const [isPlaying, setIsPlaying] = useState(false);
@@ -263,6 +273,9 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
     const [pauseOnEvents, setPauseOnEvents] = useState(false);
     const [highlightMode, setHighlightMode] = useState(false);
     const [stabilometreMode, setStabilometreMode] = useState<'compact' | 'expanded'>('compact'); // ✅ NUEVO: Modo Stabilometre
+
+    // ✅ NUEVO: Ref para almacenar stabilometreState (para useImperativeHandle)
+    const stabilometreStateRef = useRef<any>(null);
 
     // ✅ NUEVO: Exponer métodos imperativos (ref)
     useImperativeHandle(ref, () => ({
@@ -277,8 +290,10 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
         },
         play: () => {
             setIsPlaying(true);
-        }
-    }), [timeline.length]);
+        },
+        getCurrentIdx: () => currentIdx,
+        getStabilometreState: () => stabilometreStateRef.current
+    }), [timeline.length, currentIdx]);
 
     // ✅ MEJORA: Detectar dispositivos móviles
     const theme = useTheme();
@@ -298,7 +313,11 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
     // Actualizar refs cuando cambian los valores
     useEffect(() => {
         currentIdxRef.current = currentIdx;
-    }, [currentIdx]);
+        // ✅ NUEVO: Notificar cambios de currentIdx
+        if (onCurrentIdxChange) {
+            onCurrentIdxChange(currentIdx);
+        }
+    }, [currentIdx, onCurrentIdxChange]);
 
     useEffect(() => {
         playSpeedRef.current = playSpeed;
@@ -310,7 +329,11 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
 
     useEffect(() => {
         isPlayingRef.current = isPlaying;
-    }, [isPlaying]);
+        // ✅ NUEVO: Notificar cambios de isPlaying
+        if (onPlayingChange) {
+            onPlayingChange(isPlaying);
+        }
+    }, [isPlaying, onPlayingChange]);
 
     useEffect(() => {
         pauseOnEventsRef.current = pauseOnEvents;
@@ -548,6 +571,11 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
 
         return state;
     }, [remainingStabilityPercent, siSeriesValid, siSeriesError, currentSI, maxGapMsUsed]);
+
+    // ✅ NUEVO: Actualizar ref cuando cambie stabilometreState
+    useEffect(() => {
+        stabilometreStateRef.current = stabilometreState;
+    }, [stabilometreState]);
 
     // ✅ NUEVO: Historial de SI para gráfico expandido (últimos 5 min)
     const siHistory = useMemo(() => {
@@ -995,10 +1023,10 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
 
         styleElement.textContent = `
             .timeline-compact-box {
-                padding: 4px !important;
+                padding: 2px !important;
                 margin: 0 !important;
-                margin-bottom: 4px !important;
-                border-radius: 4px !important;
+                margin-bottom: 2px !important;
+                border-radius: 2px !important;
                 background: #ffffff !important;
                 border: 1px solid #e5e7eb !important;
             }
@@ -1006,9 +1034,9 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
             div.timeline-compact-box.MuiBox-root,
             body div.timeline-compact-box.MuiBox-root,
             #root .timeline-compact-box.MuiBox-root {
-                padding: 4px !important;
+                padding: 2px !important;
                 margin: 0 !important;
-                margin-bottom: 4px !important;
+                margin-bottom: 2px !important;
             }
         `;
 
@@ -1050,9 +1078,9 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
             maxWidth: '100%',
             minHeight: '100%',
             m: 0,
-            p: isMobile ? '2px' : '4px',
+            p: isMobile ? '1px' : '2px',
             boxSizing: 'border-box',
-            gap: isMobile ? '2px' : '4px',
+            gap: isMobile ? '1px' : '2px',
             flexDirection: isMobile ? 'column' : 'row',
             '& > .MuiGrid-item': { 
                 p: 0,
@@ -1060,8 +1088,8 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                 boxSizing: 'border-box'
             } 
         }}>
-            {/* 🔵 COLUMNA IZQUIERDA: Controles + Timeline + Datos */}
-            <Grid item xs={12} md={6} sx={{
+            {/* 🔵 COLUMNA IZQUIERDA: Controles + Timeline + Datos (ocupa todo si hideMap=true) */}
+            <Grid item xs={12} md={hideMap ? 12 : 6} sx={{
                 p: 0,
                 m: 0,
                 display: 'flex',
@@ -1097,37 +1125,154 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                     onJumpToNextEvent={jumpToNextEvent}
                 />
 
-                {/* Mini-leyenda de colores del timeline */}
+                {/* Leyenda en dos líneas */}
                 <Box sx={{ 
-                    display: 'flex', 
-                    gap: 0.5, 
-                    p: '4px',
-                    m: 0,
-                    mb: '4px',
-                    borderRadius: '4px',
-                    bgcolor: '#f9fafb',
-                    border: '1px solid #e5e7eb',
-                    flexWrap: 'wrap',
-                    justifyContent: 'center',
-                    alignItems: 'center'
+                    px: 0.5,
+                    py: 0.25,
+                    mb: 0.25,
+                    borderRadius: 1,
+                    bgcolor: 'background.paper',
+                    border: '1px solid',
+                    borderColor: 'divider'
                 }}>
-                    <Typography variant="caption" sx={{ fontSize: '0.6rem', color: 'text.secondary', fontWeight: 600, mr: 0.5 }}>
-                        Estados:
-                    </Typography>
-                    {Object.entries(OP_KEY_INFO).map(([key, info]) => (
-                        <Box key={key} sx={{ display: 'flex', alignItems: 'center', gap: 0.3 }}>
-                            <Box sx={{ 
-                                width: 10, 
-                                height: 10, 
-                                bgcolor: info.color, 
-                                borderRadius: '2px',
-                                border: '1px solid rgba(0,0,0,0.1)'
-                            }} />
-                            <Typography variant="caption" sx={{ fontSize: '0.6rem', color: 'text.secondary' }}>
-                                {info.name}
-                            </Typography>
-                        </Box>
-                    ))}
+                    {/* Primera línea: Estados */}
+                    <Box sx={{ 
+                        display: 'flex', 
+                        gap: 0.25, 
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        mb: 0.25
+                    }}>
+                        <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'text.secondary', mr: 0.25, fontWeight: 600 }}>
+                            Estados:
+                        </Typography>
+                        {Object.entries(OP_KEY_INFO).map(([key, info]) => {
+                            const label = key === '0' ? 'Taller' : info.name;
+                            return (
+                                <Chip
+                                    key={key}
+                                    icon={React.cloneElement(info.icon, { sx: { fontSize: '0.7rem' } })}
+                                    label={label}
+                                    size="small"
+                                    sx={{
+                                        height: '20px',
+                                        fontSize: '0.65rem',
+                                        bgcolor: `${info.color}15`,
+                                        color: info.color,
+                                        border: `1px solid ${info.color}40`,
+                                        '& .MuiChip-icon': {
+                                            fontSize: '0.7rem',
+                                            color: info.color,
+                                            marginLeft: '2px'
+                                        },
+                                    '& .MuiChip-label': { 
+                                        padding: '0 3px',
+                                        fontWeight: 500
+                                    }
+                                    }}
+                                />
+                            );
+                        })}
+                    </Box>
+
+                    {/* Segunda línea: Eventos */}
+                    <Box sx={{ 
+                        display: 'flex', 
+                        gap: 0.25, 
+                        flexWrap: 'wrap',
+                        alignItems: 'center'
+                    }}>
+                        <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'text.secondary', mr: 0.25, fontWeight: 600 }}>
+                            Eventos:
+                        </Typography>
+                        {/* Eventos de estabilidad */}
+                        <Chip
+                            icon={<WarningIcon sx={{ fontSize: '0.7rem' }} />}
+                            label="Grave"
+                            size="small"
+                            sx={{
+                                height: '20px',
+                                fontSize: '0.65rem',
+                                bgcolor: '#dc262615',
+                                color: '#dc2626',
+                                border: '1px solid #dc262640',
+                                '& .MuiChip-icon': { fontSize: '0.7rem', color: '#dc2626', marginLeft: '2px' },
+                                '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
+                            }}
+                        />
+                        <Chip
+                            icon={<WarningIcon sx={{ fontSize: '0.7rem' }} />}
+                            label="Moderada"
+                            size="small"
+                            sx={{
+                                height: '20px',
+                                fontSize: '0.65rem',
+                                bgcolor: '#ea580c15',
+                                color: '#ea580c',
+                                border: '1px solid #ea580c40',
+                                '& .MuiChip-icon': { fontSize: '0.7rem', color: '#ea580c', marginLeft: '2px' },
+                                '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
+                            }}
+                        />
+                        <Chip
+                            icon={<WarningIcon sx={{ fontSize: '0.7rem' }} />}
+                            label="Leve"
+                            size="small"
+                            sx={{
+                                height: '20px',
+                                fontSize: '0.65rem',
+                                bgcolor: '#facc1515',
+                                color: '#b45309',
+                                border: '1px solid #facc1540',
+                                '& .MuiChip-icon': { fontSize: '0.7rem', color: '#b45309', marginLeft: '2px' },
+                                '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
+                            }}
+                        />
+                        {/* Evento de velocidad */}
+                        <Chip
+                            icon={<SpeedIcon sx={{ fontSize: '0.7rem' }} />}
+                            label="Velocidad"
+                            size="small"
+                            sx={{
+                                height: '20px',
+                                fontSize: '0.65rem',
+                                bgcolor: '#8b5cf615',
+                                color: '#8b5cf6',
+                                border: '1px solid #8b5cf640',
+                                '& .MuiChip-icon': { fontSize: '0.7rem', color: '#8b5cf6', marginLeft: '2px' },
+                                '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
+                            }}
+                        />
+                        {/* Eventos de geofencia */}
+                        <Chip
+                            icon={<FenceIcon sx={{ fontSize: '0.7rem' }} />}
+                            label="Entrada"
+                            size="small"
+                            sx={{
+                                height: '20px',
+                                fontSize: '0.65rem',
+                                bgcolor: '#22c55e15',
+                                color: '#16a34a',
+                                border: '1px solid #22c55e40',
+                                '& .MuiChip-icon': { fontSize: '0.7rem', color: '#16a34a', marginLeft: '2px' },
+                                '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
+                            }}
+                        />
+                        <Chip
+                            icon={<FenceIcon sx={{ fontSize: '0.7rem' }} />}
+                            label="Salida"
+                            size="small"
+                            sx={{
+                                height: '20px',
+                                fontSize: '0.65rem',
+                                bgcolor: '#1e40af15',
+                                color: '#1e40af',
+                                border: '1px solid #1e40af40',
+                                '& .MuiChip-icon': { fontSize: '0.7rem', color: '#1e40af', marginLeft: '2px' },
+                                '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
+                            }}
+                        />
+                    </Box>
                 </Box>
 
                 {/* 2. Estado Actual + Eventos (Componente Unificado) */}
@@ -1144,12 +1289,12 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                         <Box sx={{ 
                             display: 'flex', 
                             alignItems: 'center', 
-                            gap: 0.5, 
-                            flexWrap: 'wrap', 
-                            p: '4px',
+                            gap: 0.25,
+                            flexWrap: 'wrap',
+                            p: '2px',
                             m: 0,
-                            mb: '4px',
-                            borderRadius: '4px',
+                            mb: '2px',
+                            borderRadius: '2px',
                             bgcolor: '#ffffff',
                             border: '1px solid #e5e7eb',
                             transition: 'all 0.2s ease',
@@ -1180,7 +1325,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                                                 marginLeft: '3px',
                                                 color: info.color
                                             },
-                                            '& .MuiChip-label': { padding: '0 4px' },
+                                            '& .MuiChip-label': { padding: '0 2px' },
                                             transition: 'all 0.2s ease',
                                             '&:hover': {
                                                 bgcolor: `${info.color}25`,
@@ -1214,18 +1359,19 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
 
             </Grid>
 
-            {/* 🟢 COLUMNA DERECHA: Stabilometre + Mapa */}
-            <Grid item xs={12} md={6} sx={{ 
-                p: 0,
-                m: 0,
-                display: 'flex', 
-                flexDirection: 'column',
-                gap: 0,
-                boxSizing: 'border-box',
-                alignItems: 'stretch',
-                order: isMobile ? 2 : 0,
-                minHeight: isMobile ? '400px' : '600px'
-            }}>
+            {/* 🟢 COLUMNA DERECHA: Stabilometre + Mapa (oculto si hideMap=true) */}
+            {!hideMap && (
+                <Grid item xs={12} md={6} sx={{ 
+                    p: 0,
+                    m: 0,
+                    display: 'flex', 
+                    flexDirection: 'column',
+                    gap: 0,
+                    boxSizing: 'border-box',
+                    alignItems: 'stretch',
+                    order: isMobile ? 2 : 0,
+                    minHeight: isMobile ? '400px' : '600px'
+                }}>
                 {/* 1. Stabilometre HUD */}
                 {stabilometreSettings.enabled && (
                     stabilometreMode === 'compact' ? (
@@ -1285,6 +1431,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                     />
                 </Box>
             </Grid>
+            )}
         </Grid>
         </Box>
     );

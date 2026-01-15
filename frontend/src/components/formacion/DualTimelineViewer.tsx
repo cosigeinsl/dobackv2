@@ -56,6 +56,7 @@ interface DualTimelineViewerProps {
     mode: 'single' | 'dual' | 'overlay';
     primaryVehicleId: string;
     primaryDate: string;
+    primarySessionId?: string; // ✅ ID de sesión directo (tiene prioridad sobre búsqueda por fecha/vehículo)
     comparisonSessionId: string | null;
     onComparisonSelect: (sessionId: string | null) => void;
 }
@@ -64,6 +65,7 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
     mode,
     primaryVehicleId,
     primaryDate,
+    primarySessionId,
     comparisonSessionId,
     onComparisonSelect
 }) => {
@@ -74,10 +76,21 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
     const [sessionSelectorOpen, setSessionSelectorOpen] = useState(false);
 
     // Obtener datos de sesiones para el selector
+    // ✅ CORRECCIÓN: Pasar fechas y vehículo específicos cuando hay primaryDate/primaryVehicleId para sobrescribir filtros globales
+    const normalizedPrimaryDate = primaryDate && primaryDate.includes('/') 
+        ? primaryDate.split('/').reverse().join('-').replace(/(\d{2})-(\d{2})-(\d{4})/, '$3-$2-$1') // DD/MM/YYYY -> YYYY-MM-DD
+        : primaryDate;
+
     const { data: sessionsDataRaw, isLoading: sessionsLoading } = useSessionsData({
         page: 1,
-        limit: 50,
-        enabled: true
+        limit: 100, // Aumentar límite para asegurar que se carguen todas las sesiones
+        enabled: true,
+        // ✅ IMPORTANTE: Sobrescribir fechas Y vehículo para usar solo los valores seleccionados
+        additionalParams: (normalizedPrimaryDate && primaryVehicleId) ? {
+            startDate: normalizedPrimaryDate,
+            endDate: normalizedPrimaryDate,
+            vehicleId: primaryVehicleId // ✅ Asegurar que se envíe el vehicleId correcto
+        } : undefined
     });
 
     // Asegurar que sessionsData sea siempre un array
@@ -91,14 +104,62 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
 
     // Calcular sessionIds del día seleccionado (principal)
     const primarySessionIds = useMemo(() => {
-        if (!primaryVehicleId || !primaryDate) return [];
+        // ✅ Si se proporciona primarySessionId directamente, usarlo (modo dual del comparador)
+        if (primarySessionId) {
+            logger.debug('✅ DualTimelineViewer: Usando primarySessionId directo', { primarySessionId });
+            return [primarySessionId];
+        }
+
+        // Si no hay primarySessionId, buscar por fecha y vehículo (modo normal)
+        if (!primaryVehicleId || !primaryDate) {
+            logger.debug('⚠️ DualTimelineViewer: Faltan primaryVehicleId o primaryDate', {
+                primaryVehicleId,
+                primaryDate
+            });
+            return [];
+        }
+
+        // Normalizar fecha seleccionada a formato YYYY-MM-DD
+        const normalizedSelectedDate = primaryDate.includes('/') 
+            ? primaryDate.split('/').reverse().join('-').replace(/(\d{2})-(\d{2})-(\d{4})/, '$3-$2-$1') // DD/MM/YYYY -> YYYY-MM-DD
+            : primaryDate;
+
         // Filtrar sesiones que coincidan con vehículo y fecha
         const matchingSessions = sessionsData.filter((s: any) => {
-            const sessionDate = s.startTime ? new Date(s.startTime).toISOString().split('T')[0] : '';
-            return s.vehicleId === primaryVehicleId && sessionDate === primaryDate;
+            const vehicleMatch = s.vehicleId === primaryVehicleId;
+            
+            // Normalizar fecha de la sesión
+            let sessionDate = '';
+            if (s.startTime) {
+                try {
+                    sessionDate = new Date(s.startTime).toISOString().split('T')[0];
+                } catch (e) {
+                    logger.warn('Error parseando startTime en DualTimelineViewer:', s.startTime, e);
+                }
+            } else if (s.startDateIso) {
+                sessionDate = s.startDateIso;
+            } else if (s.dateKey) {
+                sessionDate = s.dateKey;
+            }
+
+            return vehicleMatch && sessionDate === normalizedSelectedDate;
         });
-        return matchingSessions.map((s: any) => s.id || s.sessionId);
-    }, [sessionsData, primaryVehicleId, primaryDate]);
+
+        const sessionIds = matchingSessions.map((s: any) => s.id || s.sessionId).filter(Boolean);
+
+        if (process.env.NODE_ENV === 'development') {
+            logger.debug('🔍 DualTimelineViewer: primarySessionIds calculados', {
+                primaryVehicleId,
+                primaryDate,
+                normalizedSelectedDate,
+                sessionsDataCount: sessionsData.length,
+                matchingSessionsCount: matchingSessions.length,
+                sessionIds
+            });
+        }
+
+        return sessionIds;
+    }, [sessionsData, primaryVehicleId, primaryDate, primarySessionId]);
 
     // Cargar timeline principal
     const {
@@ -201,6 +262,10 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
 
     // Renderizar sin datos
     if (!primaryTimelineData || !primaryTimelineData.timeline || primaryTimelineData.timeline.length === 0) {
+        // Verificar si hay sesiones pero no timeline
+        const hasSessions = primarySessionIds.length > 0;
+        const hasSessionsData = sessionsData.length > 0;
+        
         return (
             <Box
                 sx={{
@@ -214,26 +279,62 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                 }}
             >
                 <Alert severity="info">
-                    No hay datos disponibles para la fecha y vehículo seleccionados.
+                    {hasSessions 
+                        ? `Se encontraron ${primarySessionIds.length} sesión(es) pero no hay datos de timeline disponibles. Esto puede deberse a que las sesiones no tienen puntos GPS o hay un problema al cargar los datos.`
+                        : hasSessionsData
+                        ? `No se encontraron sesiones para el vehículo "${primaryVehicleId}" en la fecha "${primaryDate}". Hay ${sessionsData.length} sesión(es) disponibles en total.`
+                        : 'No hay datos disponibles para la fecha y vehículo seleccionados. Verifica que los filtros sean correctos y que haya sesiones disponibles.'
+                    }
                 </Alert>
+                {process.env.NODE_ENV === 'development' && (
+                    <Box sx={{ mt: 2, p: 2, bgcolor: 'background.paper', borderRadius: 1, maxWidth: '600px' }}>
+                        <Typography variant="caption" component="pre" sx={{ fontSize: '0.75rem', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                            Debug Info:{'\n'}
+                            - primaryVehicleId: {primaryVehicleId}{'\n'}
+                            - primaryDate: {primaryDate}{'\n'}
+                            - primarySessionIds: {JSON.stringify(primarySessionIds)}{'\n'}
+                            - sessionsData count: {sessionsData.length}{'\n'}
+                            - sessionsLoading: {sessionsLoading ? 'true' : 'false'}{'\n'}
+                            - primaryLoading: {primaryLoading ? 'true' : 'false'}{'\n'}
+                            - primaryError: {primaryError ? primaryError.message : 'null'}{'\n'}
+                            - primaryTimelineData: {primaryTimelineData ? 'exists' : 'null'}{'\n'}
+                            {sessionsData.length > 0 && (
+                                <>
+                                    - Sample sessions:{'\n'}
+                                    {sessionsData.slice(0, 3).map((s: any, idx: number) => 
+                                        `  [${idx}] id: ${s.id || s.sessionId}, vehicleId: ${s.vehicleId}, date: ${s.startTime ? new Date(s.startTime).toISOString().split('T')[0] : 'N/A'}${'\n'}`
+                                    ).join('')}
+                                </>
+                            )}
+                        </Typography>
+                    </Box>
+                )}
             </Box>
         );
     }
 
     return (
-        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
-            {/* Controles de sincronización (solo en modo dual/overlay) */}
+        <Box sx={{ 
+            flex: 1, 
+            display: 'flex', 
+            flexDirection: 'column', 
+            minHeight: 0,
+            overflow: 'hidden' // ✅ Solo overflow hidden en el contenedor principal
+        }}>
+            {/* Controles de sincronización (solo en modo dual/overlay) - MUY Compacto */}
             {mode !== 'single' && (
                 <Paper
                     elevation={0}
                     sx={{
-                        p: 1,
+                        p: 0.5,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         borderBottom: '1px solid',
                         borderColor: 'divider',
-                        bgcolor: 'background.default'
+                        bgcolor: 'background.default',
+                        flexShrink: 0,
+                        minHeight: 'auto' // ✅ Altura mínima automática
                     }}
                 >
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -272,8 +373,13 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                 </Paper>
             )}
 
-            {/* Área del visor */}
-            <Box sx={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+            {/* Área del visor - SIN OVERFLOW ANIDADO */}
+            <Box sx={{ 
+                flex: 1, 
+                display: 'flex',
+                minHeight: 0,
+                overflow: 'hidden' // ✅ Solo overflow hidden aquí
+            }}>
                 {mode === 'overlay' && comparisonSessionId && comparisonTimelineData ? (
                     // Modo overlay: un solo mapa con dos rutas
                     <ComparisonOverlay
@@ -283,54 +389,127 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                         comparisonLabel="Sesión comparada"
                     />
                 ) : mode === 'dual' && comparisonSessionId && comparisonTimelineData ? (
-                    // Modo dual: dos timelines lado a lado
-                    <Box sx={{ flex: 1, display: 'flex', gap: 1, p: 1, overflow: 'hidden' }}>
+                    // Modo dual: dos timelines lado a lado - MÁXIMO ESPACIO VERTICAL
+                    <Box sx={{ 
+                        flex: 1, 
+                        display: 'flex', 
+                        gap: 0.5, 
+                        p: 0.25,
+                        minHeight: 0,
+                        minWidth: 0,
+                        overflow: 'hidden',
+                        width: '100%',
+                        maxWidth: '100%',
+                        height: '100%' // ✅ Forzar altura completa
+                    }}>
                         {/* Timeline principal */}
-                        <Box sx={{ flex: 1, overflow: 'auto', border: '2px solid', borderColor: 'primary.main', borderRadius: 2 }}>
-                            <Box sx={{ p: 1, bgcolor: 'primary.main', color: 'white' }}>
-                                <Typography variant="caption" fontWeight="bold">
+                        <Box sx={{ 
+                            flex: 1, 
+                            display: 'flex',
+                            flexDirection: 'column',
+                            minHeight: 0,
+                            minWidth: 0,
+                            overflow: 'hidden',
+                            border: '3px solid', 
+                            borderColor: 'primary.main', 
+                            borderRadius: 2,
+                            height: '100%' // ✅ Forzar altura completa
+                        }}>
+                            <Box sx={{ p: 0.5, bgcolor: 'primary.main', color: 'white', flexShrink: 0 }}>
+                                <Typography variant="caption" fontWeight="bold" sx={{ fontSize: '0.7rem' }}>
                                     PRINCIPAL: {primaryVehicleId} · {primaryDate}
                                 </Typography>
                             </Box>
-                            <OperationalTimelinePlayer
-                                ref={primaryTimelineRef}
-                                timeline={primaryTimelineData.timeline || []}
-                                siSeries={primaryTimelineData.siSeries || []}
-                                maxGapMsUsed={primaryTimelineData.maxGapMsUsed}
-                                segments={primaryTimelineData.segments || []}
-                                stabilityEvents={primaryTimelineData.stabilityEvents || []}
-                                speedViolations={primaryTimelineData.speedViolations || []}
-                                geofenceEvents={primaryTimelineData.geofenceEvents || []}
-                                geofences={primaryTimelineData.geofences || []}
-                                ruta={{
-                                    puntos: primaryTimelineData.ruta?.puntos || [],
-                                    bounds: primaryTimelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
-                                }}
-                            />
+                            <Box sx={{ 
+                                flex: 1, 
+                                minHeight: 0,
+                                minWidth: 0,
+                                overflow: 'hidden',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                height: '100%' // ✅ Forzar altura completa
+                            }}>
+                                <Box sx={{ 
+                                    flex: 1, 
+                                    minHeight: 0,
+                                    minWidth: 0,
+                                    overflow: 'auto', 
+                                    width: '100%',
+                                    maxWidth: '100%',
+                                    height: '100%' // ✅ Forzar altura completa
+                                }}>
+                                    <OperationalTimelinePlayer
+                                        ref={primaryTimelineRef}
+                                        timeline={primaryTimelineData.timeline || []}
+                                        siSeries={primaryTimelineData.siSeries || []}
+                                        maxGapMsUsed={primaryTimelineData.maxGapMsUsed}
+                                        segments={primaryTimelineData.segments || []}
+                                        stabilityEvents={primaryTimelineData.stabilityEvents || []}
+                                        speedViolations={primaryTimelineData.speedViolations || []}
+                                        geofenceEvents={primaryTimelineData.geofenceEvents || []}
+                                        geofences={primaryTimelineData.geofences || []}
+                                        ruta={{
+                                            puntos: primaryTimelineData.ruta?.puntos || [],
+                                            bounds: primaryTimelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
+                                        }}
+                                    />
+                                </Box>
+                            </Box>
                         </Box>
 
                         {/* Timeline comparación */}
-                        <Box sx={{ flex: 1, overflow: 'auto', border: '2px solid', borderColor: 'secondary.main', borderRadius: 2 }}>
-                            <Box sx={{ p: 1, bgcolor: 'secondary.main', color: 'white' }}>
-                                <Typography variant="caption" fontWeight="bold">
+                        <Box sx={{ 
+                            flex: 1, 
+                            display: 'flex',
+                            flexDirection: 'column',
+                            minHeight: 0,
+                            minWidth: 0,
+                            overflow: 'hidden',
+                            border: '3px solid', 
+                            borderColor: 'secondary.main', 
+                            borderRadius: 2,
+                            height: '100%' // ✅ Forzar altura completa
+                        }}>
+                            <Box sx={{ p: 0.5, bgcolor: 'secondary.main', color: 'white', flexShrink: 0 }}>
+                                <Typography variant="caption" fontWeight="bold" sx={{ fontSize: '0.7rem' }}>
                                     COMPARACIÓN: {comparisonSessionId.slice(0, 12)}...
                                 </Typography>
                             </Box>
-                            <OperationalTimelinePlayer
-                                ref={comparisonTimelineRef}
-                                timeline={comparisonTimelineData.timeline || []}
-                                siSeries={comparisonTimelineData.siSeries || []}
-                                maxGapMsUsed={comparisonTimelineData.maxGapMsUsed}
-                                segments={comparisonTimelineData.segments || []}
-                                stabilityEvents={comparisonTimelineData.stabilityEvents || []}
-                                speedViolations={comparisonTimelineData.speedViolations || []}
-                                geofenceEvents={comparisonTimelineData.geofenceEvents || []}
-                                geofences={comparisonTimelineData.geofences || []}
-                                ruta={{
-                                    puntos: comparisonTimelineData.ruta?.puntos || [],
-                                    bounds: comparisonTimelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
-                                }}
-                            />
+                            <Box sx={{ 
+                                flex: 1, 
+                                minHeight: 0,
+                                minWidth: 0,
+                                overflow: 'hidden',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                height: '100%' // ✅ Forzar altura completa
+                            }}>
+                                <Box sx={{ 
+                                    flex: 1, 
+                                    minHeight: 0,
+                                    minWidth: 0,
+                                    overflow: 'auto', 
+                                    width: '100%',
+                                    maxWidth: '100%',
+                                    height: '100%' // ✅ Forzar altura completa
+                                }}>
+                                    <OperationalTimelinePlayer
+                                        ref={comparisonTimelineRef}
+                                        timeline={comparisonTimelineData.timeline || []}
+                                        siSeries={comparisonTimelineData.siSeries || []}
+                                        maxGapMsUsed={comparisonTimelineData.maxGapMsUsed}
+                                        segments={comparisonTimelineData.segments || []}
+                                        stabilityEvents={comparisonTimelineData.stabilityEvents || []}
+                                        speedViolations={comparisonTimelineData.speedViolations || []}
+                                        geofenceEvents={comparisonTimelineData.geofenceEvents || []}
+                                        geofences={comparisonTimelineData.geofences || []}
+                                        ruta={{
+                                            puntos: comparisonTimelineData.ruta?.puntos || [],
+                                            bounds: comparisonTimelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
+                                        }}
+                                    />
+                                </Box>
+                            </Box>
                         </Box>
                     </Box>
                 ) : (

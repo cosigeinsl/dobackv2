@@ -16,7 +16,6 @@ import { Login } from './pages/Login';
 // Lazy load main pages for better performance
 const GeofencesManager = lazy(() => import('./pages/GeofencesManager'));
 const UnifiedGeofences = lazy(() => import('./pages/UnifiedGeofences'));
-const EmergencyModules = lazy(() => import('./pages/EmergencyModules'));
 const AlertsManager = lazy(() => import('./pages/AlertsManager'));
 const MaintenanceManager = lazy(() => import('./pages/MaintenanceManager'));
 const RouteAnalysis = lazy(() => import('./pages/RouteAnalysis'));
@@ -30,7 +29,6 @@ const UnifiedAdmin = lazy(() => import('./pages/UnifiedAdmin'));
 const UnifiedOperations = lazy(() => import('./pages/UnifiedOperations'));
 const AdministrationPage = lazy(() => import('./pages/AdministrationPage'));
 const SystemDiagnostics = lazy(() => import('./pages/SystemDiagnostics'));
-const AlertsPage = lazy(() => import('./pages/AlertsPage'));
 const ManagerAdministration = lazy(() => import('./pages/ManagerAdministration'));
 const SystemStatusPage = lazy(() => import('./pages/SystemStatusPage'));
 const IngestionDashboard = lazy(() => import('./pages/IngestionDashboard'));
@@ -51,6 +49,10 @@ const LoginFormacion = lazy(() => import('./pages/formacion/LoginFormacion').the
 const VisorFormacionPage = lazy(() => import('./pages/formacion/VisorFormacionPage').then(m => ({ default: m.VisorFormacionPage })));
 const CasosEstudioPage = lazy(() => import('./pages/formacion/CasosEstudioPage').then(m => ({ default: m.CasosEstudioPage })));
 const EvaluacionPage = lazy(() => import('./pages/formacion/EvaluacionPage').then(m => ({ default: m.EvaluacionPage })));
+const EstudiantesPage = lazy(() => import('./pages/formacion/EstudiantesPage').then(m => ({ default: m.EstudiantesPage })));
+const VisorOperativoPage = lazy(() => import('./pages/formacion/VisorOperativoPage').then(m => ({ default: m.VisorOperativoPage })));
+const ComparisonPage = lazy(() => import('./pages/formacion/ComparisonPage').then(m => ({ default: m.ComparisonPage })));
+const SubidaManualPage = lazy(() => import('./pages/formacion/SubidaManualPage').then(m => ({ default: m.SubidaManualPage })));
 
 // Regular imports for frequently used pages
 import { ObservabilityPage } from './components/observability/ObservabilityPage';
@@ -241,13 +243,6 @@ export const AppRoutes: React.FC = () => {
                         </Suspense>
                     </ProtectedRoute>
                 } />
-                <Route path="/alerts" element={
-                    <ProtectedRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <AlertsPage />
-                        </Suspense>
-                    </ProtectedRoute>
-                } />
                 <Route path="/observability" element={
                     <ProtectedRoute>
                         <ObservabilityPage />
@@ -325,9 +320,7 @@ export const AppRoutes: React.FC = () => {
                 } />
                 <Route path="/emergency-modules" element={
                     <ProtectedRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <EmergencyModules />
-                        </Suspense>
+                        <Navigate to="/dashboard" replace />
                     </ProtectedRoute>
                 } />
                 <Route path="/analytics" element={
@@ -414,6 +407,26 @@ export const AppRoutes: React.FC = () => {
                 <Route path="evaluacion" element={
                     <Suspense fallback={<PageLoadingSpinner />}>
                         <EvaluacionPage />
+                    </Suspense>
+                } />
+                <Route path="estudiantes" element={
+                    <Suspense fallback={<PageLoadingSpinner />}>
+                        <EstudiantesPage />
+                    </Suspense>
+                } />
+                <Route path="visor-operativo" element={
+                    <Suspense fallback={<PageLoadingSpinner />}>
+                        <VisorOperativoPage />
+                    </Suspense>
+                } />
+                <Route path="comparador" element={
+                    <Suspense fallback={<PageLoadingSpinner />}>
+                        <ComparisonPage />
+                    </Suspense>
+                } />
+                <Route path="subida-manual" element={
+                    <Suspense fallback={<PageLoadingSpinner />}>
+                        <SubidaManualPage />
                     </Suspense>
                 } />
             </Route>

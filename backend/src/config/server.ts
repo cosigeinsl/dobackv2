@@ -7,10 +7,14 @@ import { AppError } from '../middleware/error';
 import { logger } from '../utils/logger';
 import { config } from './env';
 import { configurePassport } from './passport';
+import pool from './database';
 // ⚠️ IMPORT DINÁMICO: geofenceServices se importa dinámicamente para evitar dependencia circular
 // No importar aquí, se importará dinámicamente en el IIFE
 
 const app = express();
+
+// ✅ Configurar pool de base de datos en app.locals para acceso en rutas
+app.locals.pool = pool;
 
 // ✅ FIX: Configurar trust proxy para Apache2 reverse proxy
 // Esto permite que express-rate-limit funcione correctamente con X-Forwarded-For

@@ -67,10 +67,19 @@ interface TimelineScrubberProps {
 
 const OP_KEY_COLORS: Record<number, string> = {
     0: '#6366f1', // TALLER - indigo
-    1: '#3b82f6', // PARQUE - blue (antes verde)
-    2: '#ec4899', // EMERGENCIA - pink (antes rojo)
-    3: '#a855f7', // INCENDIO - purple (antes naranja)
-    5: '#6b7280'  // REGRESO - gray
+    1: '#0ea5e9', // PARQUE - cyan (igual que leyenda)
+    2: '#ec4899', // EMERGENCIA - pink (igual que leyenda)
+    3: '#f59e0b', // INCENDIO - ámbar (igual que leyenda)
+    5: '#6b7280'  // REGRESO - gray (igual que leyenda)
+};
+
+// Mapeo de claves a nombres de leyenda
+const OP_KEY_LABELS: Record<number, string> = {
+    0: 'Taller',
+    1: 'Clave 1',
+    2: 'Clave 2',
+    3: 'Clave 3',
+    5: 'Clave 5'
 };
 
 export const TimelineScrubber = React.memo<TimelineScrubberProps>(({
@@ -128,21 +137,29 @@ export const TimelineScrubber = React.memo<TimelineScrubberProps>(({
             color: string;
             type: 'stability' | 'speed' | 'geofence';
             severity?: string;
+            label: string; // Nombre para el hover (igual que leyenda)
         }> = [];
 
         stabilityEvents.forEach((evt, idx) => {
             if (evt.anchorIdx !== undefined) {
                 const percent = (evt.anchorIdx / maxIdx) * 100;
-                let color = '#fbbf24'; // LEVE - yellow
-                if (evt.severidad === 'GRAVE') color = '#ef4444'; // red
-                else if (evt.severidad === 'MODERADA') color = '#f97316'; // orange
+                let color = '#facc15'; // LEVE - yellow (mismo que leyenda)
+                let label = 'Leve';
+                if (evt.severidad === 'GRAVE' || evt.severidad === 'grave') {
+                    color = '#dc2626'; // red (mismo que leyenda)
+                    label = 'Grave';
+                } else if (evt.severidad === 'MODERADA' || evt.severidad === 'moderada') {
+                    color = '#ea580c'; // orange (mismo que leyenda)
+                    label = 'Moderada';
+                }
 
                 ticks.push({
                     idx,
                     percent,
                     color,
                     type: 'stability',
-                    severity: evt.severidad
+                    severity: evt.severidad,
+                    label
                 });
             }
         });
@@ -153,8 +170,9 @@ export const TimelineScrubber = React.memo<TimelineScrubberProps>(({
                 ticks.push({
                     idx,
                     percent,
-                    color: '#a855f7', // purple
-                    type: 'speed'
+                    color: '#8b5cf6', // purple medium (igual que leyenda)
+                    type: 'speed',
+                    label: 'Velocidad'
                 });
             }
         });
@@ -165,8 +183,9 @@ export const TimelineScrubber = React.memo<TimelineScrubberProps>(({
                 ticks.push({
                     idx,
                     percent,
-                    color: evt.type === 'ENTER' ? '#10b981' : '#ef4444', // green / red
-                    type: 'geofence'
+                    color: evt.type === 'ENTER' ? '#22c55e' : '#1e40af', // green / blue (igual que leyenda)
+                    type: 'geofence',
+                    label: evt.type === 'ENTER' ? 'Entrada' : 'Salida'
                 });
             }
         });
@@ -212,10 +231,10 @@ export const TimelineScrubber = React.memo<TimelineScrubberProps>(({
     return (
         <Box sx={{ 
             position: 'relative', 
-            p: '4px',
+            p: '2px',
             m: 0,
-            mb: '4px',
-            borderRadius: '4px',
+            mb: '2px',
+            borderRadius: '2px',
             bgcolor: '#ffffff',
             border: '1px solid #e5e7eb',
             boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
@@ -291,7 +310,7 @@ export const TimelineScrubber = React.memo<TimelineScrubberProps>(({
                                 boxShadow: `0 0 4px ${band.color}80`
                             }
                         }}
-                        title={`${band.nombre} (${formatTime(Math.round((band.startPercent / 100) * maxIdx))})`}
+                        title={`${OP_KEY_LABELS[band.clave] || band.nombre} (${formatTime(Math.round((band.startPercent / 100) * maxIdx))})`}
                     />
                 ))}
             </Box>
@@ -376,7 +395,7 @@ export const TimelineScrubber = React.memo<TimelineScrubberProps>(({
                                     boxShadow: `0 1px 2px ${tick.color}80`
                                 }
                             }}
-                            title={`${tick.type}${tick.severity ? ` - ${tick.severity}` : ''}`}
+                            title={tick.label}
                         />
                     ))}
                 </Box>

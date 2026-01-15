@@ -42,7 +42,7 @@ export class StabilityController {
                     }
                 },
                 include: {
-                    vehicle: {
+                    Vehicle: {
                         select: {
                             id: true,
                             name: true,
@@ -80,7 +80,7 @@ export class StabilityController {
             const formattedSessions = sessions.map(session => ({
                 id: session.id,
                 vehicleId: session.vehicleId,
-                vehicleName: session.vehicle.name,
+                vehicleName: session.Vehicle.name,
                 startTime: session.startTime.toISOString(),
                 endTime: session.endTime?.toISOString() || null,
                 duration: session.endTime
@@ -154,7 +154,7 @@ export class StabilityController {
             const sessions = await prisma.session.findMany({
                 where,
                 include: {
-                    vehicle: {
+                    Vehicle: {
                         select: {
                             id: true,
                             name: true,
@@ -181,7 +181,7 @@ export class StabilityController {
             const formattedSessions = sessions.map(session => ({
                 id: session.id,
                 vehicleId: session.vehicleId,
-                vehicleName: session.vehicle.name,
+                vehicleName: session.Vehicle.name,
                 startTime: session.startTime.toISOString(),
                 endTime: session.endTime?.toISOString() || null,
                 dataPoints: session._count.stabilityMeasurements,
@@ -219,7 +219,7 @@ export class StabilityController {
                     organizationId: orgId
                 },
                 include: {
-                    vehicle: {
+                    Vehicle: {
                         select: {
                             id: true,
                             name: true,
@@ -286,7 +286,7 @@ export class StabilityController {
                 id: session.id,
                 orgId: session.organizationId,
                 vehicleId: session.vehicleId,
-                vehicleName: session.vehicle.name,
+                vehicleName: session.Vehicle.name,
                 startedAt: session.startTime.toISOString(),
                 endedAt: session.endTime?.toISOString() || null,
                 duration: session.endTime
@@ -345,7 +345,7 @@ export class StabilityController {
                     organizationId: orgId
                 },
                 include: {
-                    vehicle: {
+                    Vehicle: {
                         select: {
                             id: true,
                             name: true
@@ -445,7 +445,7 @@ export class StabilityController {
                 data: {
                     sessionId: id,
                     vehicleId: session.vehicleId,
-                    vehicleName: session.vehicle.name,
+                    vehicleName: session.Vehicle.name,
                     startTime: session.startTime.toISOString(),
                     endTime: session.endTime?.toISOString() || null,
                     measurements,
@@ -612,7 +612,7 @@ export class StabilityController {
                     organizationId: orgId
                 },
                 include: {
-                    vehicle: {
+                    Vehicle: {
                         select: {
                             id: true,
                             name: true
@@ -647,7 +647,7 @@ export class StabilityController {
                     if (measurements.length === 0) {
                         return {
                             sessionId: session.id,
-                            vehicleName: session.vehicle.name,
+                            vehicleName: session.Vehicle.name,
                             startTime: session.startTime.toISOString(),
                             stabilityScore: 0,
                             avgSI: 0,
@@ -664,7 +664,7 @@ export class StabilityController {
 
                     return {
                         sessionId: session.id,
-                        vehicleName: session.vehicle.name,
+                        vehicleName: session.Vehicle.name,
                         startTime: session.startTime.toISOString(),
                         endTime: session.endTime?.toISOString(),
                         duration: session.endTime
@@ -1003,7 +1003,7 @@ export class StabilityController {
                 include: {
                     Session: {
                         include: {
-                            vehicle: true
+                            Vehicle: true
                         }
                     }
                 },
@@ -1026,7 +1026,7 @@ export class StabilityController {
                     lng: event.lon,
                     timestamp: event.timestamp.toISOString(),
                     vehicleId: event.Session.vehicleId,
-                    vehicleName: event.Session.vehicle.name,
+                    vehicleName: event.Session.Vehicle.name,
                     eventType: event.type,
                     severity: details.level || 'medium',
                     speed: details.can?.vehicleSpeed || 0,
@@ -1131,7 +1131,7 @@ export class StabilityController {
                 include: {
                     Session: {
                         include: {
-                            vehicle: true
+                            Vehicle: true
                         }
                     }
                 },
@@ -1148,7 +1148,7 @@ export class StabilityController {
                     lng: event.lon,
                     timestamp: event.timestamp.toISOString(),
                     vehicleId: event.Session.vehicleId,
-                    vehicleName: event.Session.vehicle.name,
+                    vehicleName: event.Session.Vehicle.name,
                     eventType: event.type,
                     severity: details.level || 'medium',
                     speed: details.can?.vehicleSpeed || 0,

@@ -75,11 +75,11 @@ interface TimelineStatusPanelProps {
 }
 
 const OP_KEY_INFO: Record<number, { name: string; icon: React.ReactNode; color: string }> = {
-    0: { name: 'Clave 0', icon: <BuildIcon />, color: '#6366f1' },
-    1: { name: 'Clave 1', icon: <HomeIcon />, color: '#10b981' },
-    2: { name: 'Clave 2', icon: <CarIcon />, color: '#ef4444' },
-    3: { name: 'Clave 3', icon: <FireIcon />, color: '#f97316' },
-    5: { name: 'Clave 5', icon: <CarIcon />, color: '#6b7280' }
+    0: { name: 'Clave 0', icon: <BuildIcon />, color: '#6366f1' }, // Indigo
+    1: { name: 'Clave 1', icon: <HomeIcon />, color: '#0ea5e9' }, // Cyan
+    2: { name: 'Clave 2', icon: <CarIcon />, color: '#ec4899' }, // Rosa
+    3: { name: 'Clave 3', icon: <FireIcon />, color: '#f59e0b' }, // Ámbar
+    5: { name: 'Clave 5', icon: <CarIcon />, color: '#6b7280' } // Gris
 };
 
 const formatDuration = (seconds: number): string => {

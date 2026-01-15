@@ -88,7 +88,9 @@ import uploadsRoutes from './uploads';
 import vehicleRoutes from './vehicles';
 import zonesRoutes from './zones';
 import caseStudiesRoutes from './caseStudies';
+import studentExercisesRoutes from './studentExercises';
 import evaluationsRoutes from './evaluations';
+import studentsRoutes from './students';
 
 // ✅ Cache instance para timeline (30 minutos TTL)
 const cacheService = new CacheService({ ttl: 30 * 60 * 1000 });
@@ -2953,7 +2955,9 @@ router.use('/system', systemStatusRoutes);
 
 // Case Studies routes (Formación)
 router.use('/case-studies', caseStudiesRoutes);
+router.use('/student-exercises', studentExercisesRoutes);
 router.use('/evaluations', evaluationsRoutes);
+router.use('/students', studentsRoutes);
 
 export default router;
 

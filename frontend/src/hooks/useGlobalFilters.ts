@@ -34,9 +34,38 @@ export const useGlobalFilters = () => {
     const [selectedFireStation, setSelectedFireStation] = useState<string>('');
     const [roadTypes, setRoadTypes] = useState<string[]>([]);
 
+    // ✅ REF para evitar cargas duplicadas
+    const hasLoadedRef = useRef(false);
+    const loadingRef = useRef(false);
+    const mountedRef = useRef(false);
+    const lastUserIdRef = useRef<string | undefined>(undefined);
+    const lastOrgIdRef = useRef<string | undefined>(undefined);
+
     // Cargar datos iniciales
     useEffect(() => {
+        // ✅ LOG INICIAL para diagnosticar
+        logger.info('🔄 useGlobalFilters useEffect ejecutado', {
+            hasUser: !!user,
+            userId: user?.id,
+            organizationId: user?.organizationId,
+            vehiclesCount: vehicles.length
+        });
+
         const loadInitialData = async () => {
+            // ✅ Evitar cargas duplicadas
+            if (loadingRef.current) {
+                logger.info('⏸️ Carga ya en progreso, saltando...');
+                return;
+            }
+
+            // ✅ Evitar recargar si ya se cargaron los datos para este usuario
+            const cacheKey = `vehicles_loaded_${user?.id}_${user?.organizationId}`;
+            if (hasLoadedRef.current && localStorage.getItem(cacheKey)) {
+                logger.info('✅ Datos ya cargados para este usuario, saltando carga inicial');
+                return;
+            }
+
+            loadingRef.current = true;
             try {
                 setState(prev => ({ ...prev, isLoading: true }));
 
@@ -81,8 +110,26 @@ export const useGlobalFilters = () => {
                 logger.info('Todos los parkIds:', vehiclesWithPark.map((v: any) => ({ name: v.name, parkId: v.parkId })));
                 logger.info('🔍 DEBUG: Vehículos disponibles:', vehiclesWithPark.map((v: any) => ({ id: v.id, name: v.name, parkId: v.parkId })));
 
+                logger.info('🔄 useGlobalFilters: Actualizando estado de vehículos', {
+                    count: vehiclesWithPark.length,
+                    vehicleIds: vehiclesWithPark.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean)
+                });
+
                 setVehicles(vehiclesWithPark);
                 setAllVehicles(vehiclesWithPark); // Guardar todos los vehículos
+
+                // ✅ Marcar como cargado si se cargaron vehículos
+                if (vehiclesWithPark.length > 0) {
+                    hasLoadedRef.current = true;
+                    const cacheKey = `vehicles_loaded_${user?.id}_${user?.organizationId}`;
+                    localStorage.setItem(cacheKey, 'true');
+                    logger.info('✅ Vehículos cargados y marcados como listos:', {
+                        count: vehiclesWithPark.length,
+                        cacheKey
+                    });
+                } else {
+                    logger.warn('⚠️ useGlobalFilters: No se cargaron vehículos');
+                }
 
                 // ✅ NUEVO: Si no hay vehículos seleccionados, seleccionar todos automáticamente
                 setState(prev => {
@@ -237,13 +284,108 @@ export const useGlobalFilters = () => {
                 logger.error('Error loading initial filter data:', error);
             } finally {
                 setState(prev => ({ ...prev, isLoading: false }));
+                loadingRef.current = false;
             }
         };
 
-        if (user) {
-            loadInitialData();
+        // ✅ Marcar como montado
+        const isFirstMount = !mountedRef.current;
+        if (isFirstMount) {
+            mountedRef.current = true;
+            logger.info('🔄 useGlobalFilters: Componente montado por primera vez', {
+                hasUser: !!user,
+                hasOrganizationId: !!user?.organizationId
+            });
         }
-    }, [user]);
+
+        // ✅ Detectar cambio de usuario u organización
+        const userIdChanged = lastUserIdRef.current !== user?.id;
+        const orgIdChanged = lastOrgIdRef.current !== user?.organizationId;
+        if (userIdChanged || orgIdChanged) {
+            logger.info('🔄 useGlobalFilters: Usuario u organización cambió, reseteando flags', {
+                userIdChanged,
+                orgIdChanged,
+                oldUserId: lastUserIdRef.current,
+                newUserId: user?.id,
+                oldOrgId: lastOrgIdRef.current,
+                newOrgId: user?.organizationId
+            });
+            hasLoadedRef.current = false;
+            lastUserIdRef.current = user?.id;
+            lastOrgIdRef.current = user?.organizationId;
+        }
+
+        // ✅ CORRECCIÓN: Solo cargar datos cuando el usuario esté completamente listo (con organizationId)
+        if (user?.organizationId) {
+            // ✅ Si ya hay vehículos cargados para este usuario Y no es el primer montaje Y no está cargando, no recargar
+            const cacheKey = `vehicles_loaded_${user.id}_${user.organizationId}`;
+            const hasCache = localStorage.getItem(cacheKey);
+            
+            // ✅ SOLO saltar si NO es el primer montaje, hay vehículos en estado, hay cache Y no está cargando
+            if (!isFirstMount && vehicles.length > 0 && hasLoadedRef.current && hasCache && !loadingRef.current) {
+                logger.info('✅ useGlobalFilters: Vehículos ya cargados para este usuario, saltando carga', {
+                    vehiclesCount: vehicles.length,
+                    hasCache: !!hasCache
+                });
+                return;
+            }
+
+            // ✅ Si es el primer montaje O no hay vehículos O no hay cache O está cargando O cambió el usuario, cargar
+            const shouldLoad = isFirstMount || vehicles.length === 0 || !hasCache || userIdChanged || orgIdChanged;
+            
+            // ✅ NO cargar si ya está cargando (evitar duplicados)
+            if (loadingRef.current) {
+                logger.info('⏸️ useGlobalFilters: Ya está cargando, saltando...');
+                return;
+            }
+            
+            if (shouldLoad) {
+                logger.info('🔄 useGlobalFilters: Usuario listo, cargando datos iniciales', {
+                    userId: user.id,
+                    organizationId: user.organizationId,
+                    hasLoaded: hasLoadedRef.current,
+                    vehiclesCount: vehicles.length,
+                    isFirstMount,
+                    hasCache: !!hasCache,
+                    isLoading: loadingRef.current,
+                    userIdChanged,
+                    orgIdChanged,
+                    shouldLoad
+                });
+                loadInitialData();
+            } else {
+                logger.info('⏸️ useGlobalFilters: Saltando carga (condiciones no cumplidas)', {
+                    isFirstMount,
+                    vehiclesCount: vehicles.length,
+                    hasCache: !!hasCache,
+                    isLoading: loadingRef.current,
+                    userIdChanged,
+                    orgIdChanged,
+                    shouldLoad
+                });
+            }
+        } else if (user && !user.organizationId) {
+            logger.info('⏳ useGlobalFilters: Usuario presente pero sin organizationId, esperando...', {
+                userId: user.id
+            });
+        } else if (!user) {
+            logger.info('⏳ useGlobalFilters: No hay usuario aún, esperando...');
+            // ✅ Resetear flag cuando no hay usuario
+            hasLoadedRef.current = false;
+            lastUserIdRef.current = undefined;
+            lastOrgIdRef.current = undefined;
+        }
+    }, [user?.organizationId, user?.id, user]); // ✅ Incluir user completo para detectar cuando se carga
+
+    // ✅ DEBUG: Verificar cuando se actualizan los vehículos
+    useEffect(() => {
+        if (vehicles.length > 0) {
+            logger.info('✅ useGlobalFilters: Estado de vehículos actualizado', {
+                count: vehicles.length,
+                vehicleIds: vehicles.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean).slice(0, 5)
+            });
+        }
+    }, [vehicles.length]);
 
     // ✅ NUEVO: Auto-seleccionar todos los vehículos cuando no hay selección (solo una vez)
     const hasAutoSelectedRef = useRef(false);

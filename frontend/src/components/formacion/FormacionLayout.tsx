@@ -50,12 +50,18 @@ const FormacionLayoutContent: React.FC = () => {
     const currentTab = useMemo(() => {
         const path = location.pathname;
         if (path.includes('/formacion/casos')) return 1;
-        if (path.includes('/formacion/evaluacion')) return 2;
+        if (path.includes('/formacion/comparador')) return 2;
+        if (path.includes('/formacion/subida-manual')) return 3;
         return 0; // visor por defecto
     }, [location.pathname]);
 
     const handleTabChange = (_: React.SyntheticEvent, newValue: number) => {
-        const paths = ['/formacion/visor', '/formacion/casos', '/formacion/evaluacion'];
+        const paths = [
+            '/formacion/visor',
+            '/formacion/casos',
+            '/formacion/comparador',
+            '/formacion/subida-manual'
+        ];
         navigate(paths[newValue]);
     };
 
@@ -123,9 +129,10 @@ const FormacionLayoutContent: React.FC = () => {
                             }
                         }}
                     >
-                        <Tab label="Visor Operativo" />
-                        <Tab label="Casos de Estudio" />
-                        <Tab label="Evaluaciones" />
+                        <Tab label="Visor" />
+                        <Tab label="Casos" />
+                        <Tab label="Comparador" />
+                        <Tab label="Subida manual" />
                     </Tabs>
 
                     {/* Usuario y logout */}
@@ -160,7 +167,7 @@ const FormacionLayoutContent: React.FC = () => {
                     mt: `${HEADER_HEIGHT}px`,
                     height: `calc(100vh - ${HEADER_HEIGHT}px)`,
                     overflow: 'auto',
-                    bgcolor: '#f5f7fa',
+                    bgcolor: 'background.default',
                     p: 0,
                     m: 0
                 }}

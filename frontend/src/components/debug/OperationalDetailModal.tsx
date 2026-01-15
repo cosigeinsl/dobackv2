@@ -91,9 +91,9 @@ interface OperationalDetailModalProps {
 
 const OP_KEY_NAMES: Record<number, { name: string; icon: React.ReactNode; color: string }> = {
     0: { name: 'TALLER', icon: <BuildIcon />, color: '#6366f1' },
-    1: { name: 'PARQUE', icon: <HomeIcon />, color: '#10b981' },
-    2: { name: 'EMERGENCIA', icon: <CarIcon />, color: '#ef4444' },
-    3: { name: 'INCENDIO', icon: <FireIcon />, color: '#f97316' },
+    1: { name: 'PARQUE', icon: <HomeIcon />, color: '#0ea5e9' }, // Cyan (igual que OP_KEY_INFO)
+    2: { name: 'EMERGENCIA', icon: <CarIcon />, color: '#ec4899' }, // Rosa (igual que OP_KEY_INFO)
+    3: { name: 'INCENDIO', icon: <FireIcon />, color: '#f59e0b' }, // Ámbar (igual que OP_KEY_INFO)
     5: { name: 'REGRESO', icon: <CarIcon />, color: '#6b7280' }
 };
 

@@ -341,7 +341,8 @@ export const ComparisonOverlay: React.FC<ComparisonOverlayProps> = ({
                             radius={6}
                             pathOptions={{
                                 color: '#fff',
-                                fillColor: event.severidad === 'grave' ? '#ef4444' : '#f59e0b',
+                                fillColor: event.severidad === 'grave' || event.severidad === 'GRAVE' ? '#dc2626' :
+                                    event.severidad === 'moderada' || event.severidad === 'MODERADA' ? '#ea580c' : '#facc15',
                                 fillOpacity: 1,
                                 weight: 2
                             }}
@@ -364,7 +365,8 @@ export const ComparisonOverlay: React.FC<ComparisonOverlayProps> = ({
                             radius={6}
                             pathOptions={{
                                 color: COMPARISON_COLOR,
-                                fillColor: event.severidad === 'grave' ? '#ef4444' : '#f59e0b',
+                                fillColor: event.severidad === 'grave' || event.severidad === 'GRAVE' ? '#dc2626' :
+                                    event.severidad === 'moderada' || event.severidad === 'MODERADA' ? '#ea580c' : '#facc15',
                                 fillOpacity: 1,
                                 weight: 2
                             }}

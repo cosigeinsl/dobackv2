@@ -250,6 +250,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const user = authService.getCurrentUser();
       const isAuthenticated = authService.isAuthenticated();
 
+      logger.info('🔄 AuthContext: Actualizando estado después del login', {
+        hasUser: !!user,
+        userId: user?.id,
+        organizationId: user?.organizationId,
+        isAuthenticated,
+        wasAuthenticated: state.isAuthenticated
+      });
+
       setState((prev) => ({
         ...prev,
         user,
@@ -259,6 +267,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }));
 
       logger.info('Login exitoso', { userRole: user?.role, email: user?.email });
+      
+      // ✅ Forzar un pequeño delay para asegurar que el estado se propague
+      setTimeout(() => {
+        logger.info('✅ AuthContext: Estado actualizado después del login', {
+          userId: user?.id,
+          organizationId: user?.organizationId,
+          isAuthenticated: authService.isAuthenticated()
+        });
+      }, 50);
 
     } catch (error) {
       logger.error('Error en login', error);
