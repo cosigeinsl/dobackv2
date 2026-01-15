@@ -773,7 +773,76 @@ model VehicleConfiguration {
 
 ---
 
-## 9. FLUJO DE DATOS ACTUAL
+## 9. TESTS Y VALIDACIONES
+
+### 9.1 Tests de EventDetectorWithGPS
+
+**Archivo:** `backend/src/services/EventDetectorWithGPS.test.ts`
+
+**Cobertura:**
+- ✅ Tests de integración con siValidator
+- ✅ Tests de idempotencia (upsert)
+- ✅ Tests de turnDirection (giro derecha/izquierda/frontal/recto)
+- ✅ Tests de clasificación de severidad (GRAVE, MODERADA, LEVE)
+- ✅ Tests de tipos de eventos (FRENADA, ACELERACION, etc.)
+
+**Tests de turnDirection:**
+- ✅ `ax > 0.5` → 'derecha'
+- ✅ `ax < -0.5` → 'izquierda'
+- ✅ `|ay| > 2.0 && |ax| <= 0.5` → 'frontal'
+- ✅ `|ax| <= 0.5 && |ay| <= 2.0` → 'recto'
+
+**Gaps identificados:**
+- ❌ NO hay tests que verifiquen interpretación física (ax vs roll)
+- ❌ NO hay tests con datos reales del firmware
+- ❌ NO hay tests de coherencia entre ax y roll
+
+### 9.2 Tests de siValidator
+
+**Archivo:** `backend/src/utils/siValidator.test.ts`
+
+**Cobertura:**
+- ✅ SI válido en rango [0, 1]
+- ✅ SI = 0 (inclinación crítica)
+- ✅ SI negativo (clampeado a 0)
+- ✅ Conversión desde porcentaje (85, 150, 200)
+- ✅ SI > 1 (clampeado a 1)
+
+**Gaps identificados:**
+- ❌ NO hay tests de valores RAW sin convertir (> 10)
+- ❌ NO hay tests de validación de accmag
+- ❌ NO hay tests de coherencia con firmware
+
+### 9.3 Tests de Otros Detectores
+
+**Tests encontrados:**
+- `backend/src/services/ImpactDetector.test.ts`
+- `backend/src/services/SlopeDetector.test.ts`
+- `backend/src/services/CompoundEventDetector.test.ts`
+- `backend/src/services/EventDetectorFactory.test.ts`
+
+**Gaps identificados:**
+- ❌ NO hay tests de `generateStabilityEventsForSession` (legacy)
+- ❌ NO hay tests de `eventDetectorV2`
+- ❌ NO hay tests comparativos entre detectores
+
+### 9.4 Validaciones en Producción
+
+**Validaciones actuales:**
+- ✅ Parser valida formato de archivos
+- ✅ siValidator valida y normaliza SI
+- ✅ DataCorrelationService valida correlación GPS
+- ✅ EventDetectorWithGPS valida datos antes de guardar
+
+**Validaciones faltantes:**
+- ❌ NO se valida accmag en rango 980-1030
+- ❌ NO se valida coherencia entre ax y roll
+- ❌ NO se valida coherencia entre ay y pitch
+- ❌ NO se detectan valores RAW sin convertir
+
+---
+
+## 10. FLUJO DE DATOS ACTUAL
 
 ### 9.1 Flujo: Upload → Eventos → Reportes
 
@@ -821,7 +890,7 @@ model VehicleConfiguration {
 
 ---
 
-## 10. RECOMENDACIONES PRIORIZADAS
+## 11. RECOMENDACIONES PRIORIZADAS
 
 ### Alta Prioridad
 
@@ -896,7 +965,7 @@ model VehicleConfiguration {
 
 ---
 
-## 11. TABLA COMPARATIVA EXHAUSTIVA
+## 12. TABLA COMPARATIVA EXHAUSTIVA
 
 ### 11.1 Comparación: DobackSoft vs cabina.txt (Firmware)
 
@@ -936,7 +1005,7 @@ model VehicleConfiguration {
 
 ---
 
-## 12. DISCREPANCIAS CRÍTICAS DETALLADAS
+## 13. DISCREPANCIAS CRÍTICAS DETALLADAS
 
 ### 12.1 Dirección de Giro - Análisis Físico
 
@@ -1009,7 +1078,7 @@ const AY_THRESHOLD = 2.0;  // m/s²
 
 ---
 
-## 13. CONCLUSIÓN Y PRÓXIMOS PASOS
+## 14. CONCLUSIÓN Y PRÓXIMOS PASOS
 
 ### 13.1 Estado Actual Resumido
 
