@@ -31,6 +31,15 @@ export class IngestionHistoryService {
      */
     static async logOperation(data: IngestionLogData): Promise<void> {
         try {
+            // ✅ Verificar si el modelo ingestionHistory existe en Prisma
+            if (!prisma.ingestionHistory) {
+                logger.debug('📝 Historial de ingesta no disponible (modelo no existe en Prisma)', {
+                    operationType: data.operationType,
+                    vehicleId: data.vehicleId
+                });
+                return;
+            }
+
             await prisma.ingestionHistory.create({
                 data: {
                     organizationId: data.organizationId,

@@ -22,6 +22,7 @@ import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { usePDFExport } from '../../hooks/usePDFExport';
 import { useBlackSpotsData } from '../../hooks/useUnifiedDataLoader';
 import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData } from '../../services/enhancedPDFExportService';
+import { formatSelectedVehicleLabel } from '../kpi/utils/kpiAnalysis';
 import { getSeverityColor } from '../../utils/formatters';
 import { logger } from '../../utils/logger';
 import { getVehicleParkCenter } from '../../utils/mapHelpers';
@@ -105,6 +106,11 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     const { user } = useAuth();
     const { filters, vehicles, filterVersion, updateTrigger } = useGlobalFilters();
 
+    const vehicleFilterLabel = useMemo(
+        () => formatSelectedVehicleLabel(filters.vehicles, vehicles),
+        [filters.vehicles, vehicles]
+    );
+
     const organizationId = user?.organizationId || '';
     const vehicleIds = filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : undefined;
     const startDate = filters.dateRange?.start;
@@ -112,7 +118,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
     // Estados de filtros locales (específicos de Puntos Negros)
     const [severityFilter, setSeverityFilter] = useState<'all' | 'grave' | 'moderada' | 'leve'>('all');
-    const [minFrequency, setMinFrequency] = useState(2);
+    // ✅ CORRECCIÓN: Cambiar minFrequency por defecto a 1 para mostrar eventos individuales también
+    const [minFrequency, setMinFrequency] = useState(1);
     const [rotativoFilter, setRotativoFilter] = useState<'all' | 'on' | 'off'>('all');
     const [clusterRadius, setClusterRadius] = useState(30); // default más amplio
     const [individualMode, setIndividualMode] = useState<boolean>(false); // modo eventos individuales (sin clustering)
@@ -464,7 +471,9 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             });
 
             // ✅ CORRECCIÓN P1: Usar estadísticas del backend directamente (evitar cálculos redundantes)
-            const totalEvents = rankingStatisticsFromHook?.totalEvents ?? ranking.reduce((sum, spot) => sum + (spot.totalEvents || 0), 0);
+            const totalEventsRaw = rankingStatisticsFromHook?.totalEvents ?? ranking.reduce((sum, spot) => sum + (spot.totalEvents || 0), 0);
+            // ✅ CORRECCIÓN: Asegurar que totalEvents sea un número válido (no null, undefined, o NaN)
+            const totalEvents = (typeof totalEventsRaw === 'number' && !isNaN(totalEventsRaw)) ? totalEventsRaw : 0;
             const graveSpots = ranking.filter(spot => spot.grave > 0).length;
 
             // ✅ LOG adicional para debug
@@ -496,35 +505,214 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 },
                 {
                     title: 'Promedio Eventos por Zona',
-                    value: ranking.length > 0 ? (totalEvents / ranking.length).toFixed(1) : 0,
+                    value: ranking.length > 0 && totalEvents > 0 ? (totalEvents / ranking.length).toFixed(1) : '0.0',
                     category: 'info',
                     description: 'Promedio de eventos por zona critica. Indica la concentracion de incidencias en cada punto identificado.'
                 }
             ];
 
-            // Incluir todos los puntos negros si se solicita, sino top 50
-            const spotsToInclude = exportOptions?.includeAllEvents
+            // Incluir todos los puntos negros si se solicita explícitamente, sino top 50
+            const spotsToInclude = exportOptions?.includeAllEvents === true
                 ? ranking
                 : ranking.slice(0, 50);
 
-            const blackSpotsDetails = spotsToInclude.map(spot => ({
-                rank: spot.rank,
-                location: spot.location || `${spot.lat?.toFixed(4)}, ${spot.lng?.toFixed(4)}`,
-                totalEvents: spot.totalEvents,
-                grave: spot.grave || 0,
-                moderada: spot.moderada || 0,
-                leve: spot.leve || 0,
-                frequency: spot.totalEvents,
-                dominantSeverity: spot.dominantSeverity || 'leve',
-                coordinates: { lat: spot.lat, lng: spot.lng }
-            }));
+            const blackSpotsDetails = spotsToInclude.map(spot => {
+                // ✅ CORRECCIÓN: Validar coordenadas antes de usar toFixed
+                const formatCoordinate = (coord: any): string => {
+                    if (coord == null || isNaN(coord)) return 'N/A';
+                    return Number(coord).toFixed(4);
+                };
+                return {
+                    rank: spot.rank,
+                    location: spot.location || `${formatCoordinate(spot.lat)}, ${formatCoordinate(spot.lng)}`,
+                    totalEvents: spot.totalEvents,
+                    grave: spot.grave || 0,
+                    moderada: spot.moderada || 0,
+                    leve: spot.leve || 0,
+                    frequency: spot.totalEvents,
+                    dominantSeverity: spot.dominantSeverity || 'leve',
+                    coordinates: { lat: spot.lat, lng: spot.lng }
+                };
+            });
 
-            // ✅ CORRECCIÓN: Eliminar tabla de ranking redundante (ya está en el desglose individual)
-            // Tablas detalladas
+            // ✅ NUEVO: Crear tablas detalladas si se solicitan
             const tables: EnhancedTableData[] = [];
+            if ((exportOptions?.includeTables || exportOptions?.includeEvents) && blackSpotsDetails.length > 0) {
+                // Agrupar puntos negros por severidad dominante
+                const graveSpots = blackSpotsDetails.filter(spot => spot.dominantSeverity === 'grave');
+                const moderadaSpots = blackSpotsDetails.filter(spot => spot.dominantSeverity === 'moderada');
+                const leveSpots = blackSpotsDetails.filter(spot => spot.dominantSeverity === 'leve');
 
-            // Capturar gráficas si se solicitan
+                // Tabla de puntos negros GRAVES
+                if (graveSpots.length > 0) {
+                    tables.push({
+                        title: 'Puntos Negros - Severidad GRAVE',
+                        subtitle: `${graveSpots.length} zona(s) crítica(s) con eventos graves`,
+                        headers: ['Rank', 'Ubicación', 'Total Eventos', 'Graves', 'Moderadas', 'Leves', 'Frecuencia'],
+                        rows: graveSpots.map(spot => [
+                            spot.rank,
+                            spot.location || 'N/A',
+                            spot.totalEvents,
+                            spot.grave,
+                            spot.moderada,
+                            spot.leve,
+                            spot.frequency
+                        ]),
+                        columnWidths: [15, 60, 20, 20, 20, 20, 20]
+                    });
+                }
+
+                // Tabla de puntos negros MODERADAS
+                if (moderadaSpots.length > 0) {
+                    tables.push({
+                        title: 'Puntos Negros - Severidad MODERADA',
+                        subtitle: `${moderadaSpots.length} zona(s) crítica(s) con eventos moderados`,
+                        headers: ['Rank', 'Ubicación', 'Total Eventos', 'Graves', 'Moderadas', 'Leves', 'Frecuencia'],
+                        rows: moderadaSpots.map(spot => [
+                            spot.rank,
+                            spot.location || 'N/A',
+                            spot.totalEvents,
+                            spot.grave,
+                            spot.moderada,
+                            spot.leve,
+                            spot.frequency
+                        ]),
+                        columnWidths: [15, 60, 20, 20, 20, 20, 20]
+                    });
+                }
+
+                // Tabla de puntos negros LEVES
+                if (leveSpots.length > 0) {
+                    tables.push({
+                        title: 'Puntos Negros - Severidad LEVE',
+                        subtitle: `${leveSpots.length} zona(s) crítica(s) con eventos leves`,
+                        headers: ['Rank', 'Ubicación', 'Total Eventos', 'Graves', 'Moderadas', 'Leves', 'Frecuencia'],
+                        rows: leveSpots.map(spot => [
+                            spot.rank,
+                            spot.location || 'N/A',
+                            spot.totalEvents,
+                            spot.grave,
+                            spot.moderada,
+                            spot.leve,
+                            spot.frequency
+                        ]),
+                        columnWidths: [15, 60, 20, 20, 20, 20, 20]
+                    });
+                }
+            }
+
+            // ✅ NUEVO: Generar gráficas si se solicitan
             const charts: any[] = [];
+            if (exportOptions?.includeCharts && ranking.length > 0) {
+                try {
+                    // Gráfica de distribución por severidad
+                    const graveCount = ranking.reduce((sum, spot) => sum + (spot.grave || 0), 0);
+                    const moderadaCount = ranking.reduce((sum, spot) => sum + (spot.moderada || 0), 0);
+                    const leveCount = ranking.reduce((sum, spot) => sum + (spot.leve || 0), 0);
+
+                    if (graveCount > 0 || moderadaCount > 0 || leveCount > 0) {
+                        // Generar gráfica de pastel usando QuickChart.io
+                        const chartUrl = `https://quickchart.io/chart?c=${encodeURIComponent(JSON.stringify({
+                            type: 'pie',
+                            data: {
+                                labels: ['Graves', 'Moderadas', 'Leves'],
+                                datasets: [{
+                                    data: [graveCount, moderadaCount, leveCount],
+                                    backgroundColor: ['#dc2626', '#f97316', '#eab308']
+                                }]
+                            },
+                            options: {
+                                title: {
+                                    display: true,
+                                    text: 'Distribución de Eventos por Severidad',
+                                    fontSize: 16
+                                },
+                                legend: {
+                                    position: 'bottom'
+                                }
+                            }
+                        }))}`;
+
+                        // ✅ CORRECCIÓN: Convertir URL de QuickChart a base64
+                        try {
+                            const response = await fetch(chartUrl);
+                            const blob = await response.blob();
+                            const reader = new FileReader();
+                            const base64Image = await new Promise<string>((resolve, reject) => {
+                                reader.onloadend = () => resolve(reader.result as string);
+                                reader.onerror = reject;
+                                reader.readAsDataURL(blob);
+                            });
+
+                            charts.push({
+                                type: 'pie',
+                                title: 'Distribución de Eventos por Severidad',
+                                subtitle: `Total: ${graveCount + moderadaCount + leveCount} eventos`,
+                                image: base64Image
+                            });
+                        } catch (fetchError) {
+                            logger.warn('Error convirtiendo gráfica de pastel a base64', { fetchError });
+                        }
+                    }
+
+                    // Gráfica de top 10 puntos negros por frecuencia
+                    if (ranking.length > 0) {
+                        const top10 = ranking.slice(0, 10);
+                        const chartUrl = `https://quickchart.io/chart?c=${encodeURIComponent(JSON.stringify({
+                            type: 'bar',
+                            data: {
+                                labels: top10.map((spot, idx) => `#${idx + 1}`),
+                                datasets: [{
+                                    label: 'Total Eventos',
+                                    data: top10.map(spot => spot.totalEvents || 0),
+                                    backgroundColor: top10.map(spot => {
+                                        if (spot.dominantSeverity === 'grave') return '#dc2626';
+                                        if (spot.dominantSeverity === 'moderada') return '#f97316';
+                                        return '#eab308';
+                                    })
+                                }]
+                            },
+                            options: {
+                                title: {
+                                    display: true,
+                                    text: 'Top 10 Puntos Negros por Frecuencia',
+                                    fontSize: 16
+                                },
+                                scales: {
+                                    yAxes: [{
+                                        ticks: {
+                                            beginAtZero: true
+                                        }
+                                    }]
+                                }
+                            }
+                        }))}`;
+
+                        // ✅ CORRECCIÓN: Convertir URL de QuickChart a base64
+                        try {
+                            const response = await fetch(chartUrl);
+                            const blob = await response.blob();
+                            const reader = new FileReader();
+                            const base64Image = await new Promise<string>((resolve, reject) => {
+                                reader.onloadend = () => resolve(reader.result as string);
+                                reader.onerror = reject;
+                                reader.readAsDataURL(blob);
+                            });
+
+                            charts.push({
+                                type: 'bar',
+                                title: 'Top 10 Puntos Negros por Frecuencia',
+                                subtitle: 'Zonas con mayor concentración de eventos',
+                                image: base64Image
+                            });
+                        } catch (fetchError) {
+                            logger.warn('Error convirtiendo gráfica de barras a base64', { fetchError });
+                        }
+                    }
+                } catch (error) {
+                    logger.warn('Error generando gráficas para PDF de puntos negros', { error });
+                }
+            }
 
             // Capturar mapa si se solicita
             let mapImage: string | null = null;
@@ -673,10 +861,26 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                         type: 'text',
                         content: generateBlackSpotsAnalysisComment(ranking.length, totalEvents, graveSpots)
                     }
-                ]
+                ],
+                // ✅ CRÍTICO: Pasar opciones de exportación para que el servicio las respete
+                exportOptions: exportOptions || {
+                    includeKPIs: true,
+                    includeCharts: true,
+                    includeMaps: true,
+                    includeEvents: true,
+                    includeTables: true,
+                    includeAllEvents: true
+                },
+                filters: {
+                    vehicle: vehicleFilterLabel,
+                    dateRange: filters.dateRange?.start && filters.dateRange?.end ? {
+                        start: new Date(filters.dateRange.start).toLocaleDateString('es-ES'),
+                        end: new Date(filters.dateRange.end).toLocaleDateString('es-ES')
+                    } : undefined
+                }
             };
 
-            // ✅ CORRECCIÓN: Las opciones de exportación ya se pasan automáticamente por el contexto
+            // ✅ CORRECCIÓN: Las opciones de exportación ahora se pasan en exportData.exportOptions
             await exportEnhancedTabToPDF(exportData);
             logger.info('PDF de puntos negros exportado exitosamente');
         } catch (error: any) {
@@ -1146,14 +1350,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 <SelectedFiltersBar />
             </div>
 
-            {/* Botón Exportar PDF */}
-            <div style={{ margin: '0 24px 16px 24px' }}>
-                <TabExportButton
-                    onExport={handleExportPDF}
-                    isExporting={isExporting}
-                    label="Exportar Reporte de Puntos Negros"
-                />
-            </div>
+            {/* ✅ ELIMINADO: Botón de exportación duplicado - usar el botón PDF de GlobalFiltersBar */}
 
             {/* Mensaje si no hay datos - Unificado */}
             {!loading && clusters.length === 0 && (
@@ -1178,7 +1375,14 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                         <span className="text-sm text-amber-800">
                             <strong>{eventsWithoutCoords}</strong> evento{eventsWithoutCoords !== 1 ? 's' : ''} no se muestra{eventsWithoutCoords !== 1 ? 'n' : ''} en el mapa por falta de coordenadas GPS válidas
                             <span className="text-amber-600 ml-1">
-                                ({((eventsWithoutCoords / totalEventsIncludingNoCoords) * 100).toFixed(1)}% del total)
+                                {(() => {
+                                    const eventsWithoutCoordsNum = Number(eventsWithoutCoords) || 0;
+                                    const totalEventsNum = Number(totalEventsIncludingNoCoords) || 0;
+                                    if (totalEventsNum > 0) {
+                                        return `(${((eventsWithoutCoordsNum / totalEventsNum) * 100).toFixed(1)}% del total)`;
+                                    }
+                                    return '';
+                                })()}
                             </span>
                         </span>
                     </div>
@@ -1470,7 +1674,13 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                                     <div className="flex justify-between">
                                                         <span>Coordenadas:</span>
                                                         <span className="text-xs font-mono">
-                                                            {incident.lat?.toFixed(6)}, {incident.lng?.toFixed(6)}
+                                                            {(() => {
+                                                                const formatCoord = (coord: any): string => {
+                                                                    if (coord == null || isNaN(coord)) return 'N/A';
+                                                                    return Number(coord).toFixed(6);
+                                                                };
+                                                                return `${formatCoord(incident.lat)}, ${formatCoord(incident.lng)}`;
+                                                            })()}
                                                         </span>
                                                     </div>
                                                     {incident.rotativo_on !== undefined && (
@@ -1499,7 +1709,13 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                         open={showEventDetails}
                         onClose={handleCloseEventDetails}
                         events={selectedCluster.events || []}
-                        location={selectedCluster.location || `${selectedCluster.lat?.toFixed(4)}, ${selectedCluster.lng?.toFixed(4)}`}
+                        location={selectedCluster.location || (() => {
+                            const formatCoord = (coord: any): string => {
+                                if (coord == null || isNaN(coord)) return 'N/A';
+                                return Number(coord).toFixed(4);
+                            };
+                            return `${formatCoord(selectedCluster.lat)}, ${formatCoord(selectedCluster.lng)}`;
+                        })()}
                         coordinates={{ lat: selectedCluster.lat, lng: selectedCluster.lng }}
                     />
                 </EventDetailsErrorBoundary>

@@ -26,6 +26,14 @@ router.get('/metrics/export', observabilityController.exportMetrics);
 router.get('/health', observabilityController.getHealth);
 router.get('/health/:checkName', observabilityController.getHealthCheck);
 
+// Rutas para gestión de errores
+router.post('/errors', observabilityController.captureError);
+router.get('/errors', observabilityController.getErrors);
+router.post('/errors/:id/resolve', observabilityController.resolveError);
+
+// Rutas para Web Vitals
+router.post('/web-vitals', observabilityController.captureWebVital);
+
 // Rutas para gestión de alertas
 router.get('/alerts', observabilityController.getAlerts);
 router.get('/alerts/:id', observabilityController.getAlert);
@@ -41,8 +49,14 @@ router.get('/tests/:id', observabilityController.getTestResult);
 // Rutas para estadísticas de observabilidad
 router.get('/stats', observabilityController.getObservabilityStats);
 
+// Rutas para métricas de caché y BullMQ
+router.get('/cache-queue-metrics', observabilityController.getCacheAndQueueMetrics);
+
 // Rutas para configuración de observabilidad
 router.get('/settings', observabilityController.getObservabilitySettings);
 router.put('/settings', observabilityController.updateObservabilitySettings);
+
+// Ruta para borrar todas las sesiones (⚠️ OPERACIÓN DESTRUCTIVA)
+router.post('/sessions/delete-all', observabilityController.deleteAllSessions);
 
 export default router;

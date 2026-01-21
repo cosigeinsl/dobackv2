@@ -13,6 +13,9 @@
 
 import { EventDetectorWithGPS } from './EventDetectorWithGPS';
 import { AdvancedEventDetector } from './AdvancedEventDetector';
+import { createLogger } from '../utils/logger';
+
+const logger = createLogger('EventDetectorFactory');
 
 export interface IEventDetector {
     detectEvents(sessionId: string): Promise<DetectionResult>;
@@ -29,10 +32,25 @@ export interface DetectionResult {
 /**
  * Factory para crear detector canónico
  * 
+ * ⚠️ IMPORTANTE: Todos los servicios deben usar este factory
+ * para garantizar consistencia en la detección de eventos.
+ * 
+ * DETECTOR CANÓNICO: EventDetectorWithGPS
+ * - Usado en todas las rutas activas (/api/generate-events, /api/generate-events/session/:id)
+ * - Usado en todos los servicios (UploadPostProcessor, AutoSessionProcessor, BulkProcessingService)
+ * - Reemplaza el detector legacy generateStabilityEventsForSession
+ * 
  * @example
  * ```typescript
  * const detector = EventDetectorFactory.createDetector();
  * const result = await detector.detectEvents(sessionId);
+ * ```
+ * 
+ * @example Uso directo (recomendado):
+ * ```typescript
+ * import { EventDetectorWithGPS } from './EventDetectorWithGPS';
+ * const detector = new EventDetectorWithGPS();
+ * const result = await detector.detectarYGuardarEventos(sessionId);
  * ```
  */
 export class EventDetectorFactory {
@@ -50,7 +68,7 @@ export class EventDetectorFactory {
         const useAdvanced = process.env.USE_ADVANCED_DETECTOR === 'true';
         
         if (mode === 'experimental' && useAdvanced) {
-            console.warn('[EventDetectorFactory] Usando AdvancedEventDetector (experimental)');
+            logger.warn('Usando AdvancedEventDetector (experimental)');
             return new AdvancedEventDetector();
         }
         

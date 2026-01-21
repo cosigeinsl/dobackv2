@@ -1,3 +1,19 @@
+/**
+ * @deprecated Este servicio está deprecado. Usar IngestionService en su lugar.
+ * 
+ * AutomaticDataUploadService será eliminado en una versión futura.
+ * Todas las funcionalidades han sido migradas a IngestionService que incluye:
+ * - FileWatcher para detección automática
+ * - Tracking en base de datos (IngestionJob)
+ * - Dashboard y estadísticas
+ * - Filtrado por organización
+ * 
+ * Para migrar:
+ * - Usar ingestionService.startFileWatcher() en lugar de start()
+ * - Usar ingestionService.scanAndEnqueue() para escaneo manual
+ * - Usar ingestionService.processPendingJobs() para procesar archivos
+ */
+
 import { EventEmitter } from 'events';
 import path from 'path';
 import { logger } from '../utils/logger';

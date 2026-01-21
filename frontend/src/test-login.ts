@@ -1,15 +1,16 @@
 import { authService } from './services/auth';
 import { t } from "./i18n";
+import { logger } from '@/utils/logger';
 
 async function testLogin() {
     try {
-        console.log('Iniciando prueba de login...');
+        logger.info('Iniciando prueba de login...');
         const result = await authService.login('admin@cosigein.com', 'admin123');
-        console.log('Login exitoso:', result);
-        console.log('Usuario autenticado:', result.user);
-        console.log('Token de acceso:', result.access_token);
+        logger.info('Login exitoso:', result);
+        logger.info('Usuario autenticado:', result.user);
+        logger.info('Token de acceso:', result.access_token);
     } catch (error) {
-        console.error('Error en el login:', error);
+        logger.error('Error en el login:', error);
     }
 }
 

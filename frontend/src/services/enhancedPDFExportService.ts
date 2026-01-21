@@ -5,6 +5,8 @@ import { compressImage } from '../utils/imageCompression';
 import { logger } from '../utils/logger';
 // ✅ CORRECCIÓN P1: Importar límites unificados para PDFs
 import { PDF_GENERAL_LIMITS, PDF_TABLE_LIMITS, PDF_VEHICLE_LIMITS } from '../utils/pdfLimits';
+// ✅ NUEVO: Importar utilidades de versión y metadatos
+import { getSystemVersion, generateReportId, formatFullDate } from '../utils/report/getSystemVersion';
 
 // ===========================
 // INTERFACES MEJORADAS
@@ -34,6 +36,9 @@ export interface EnhancedTabExportData {
     filters?: FilterData;
     appliedFilters?: Record<string, string>;
     generatedBy?: string;
+    reportId?: string; // ✅ NUEVO: ID único del reporte
+    generatedAt?: Date; // ✅ NUEVO: Fecha de generación
+    organizationName?: string; // ✅ NUEVO: Nombre de organización
 
     // ✅ CORRECCIÓN: Opciones de exportación para controlar qué se incluye
     exportOptions?: {
@@ -380,6 +385,14 @@ class EnhancedPDFExportService {
                 exportData.blackSpots = await this.geocodeLocations(exportData.blackSpots, { fastMode: useFastMode });
             }
 
+            // ✅ NUEVO: Añadir metadatos si no están presentes
+            if (!exportData.reportId) {
+                exportData.reportId = generateReportId();
+            }
+            if (!exportData.generatedAt) {
+                exportData.generatedAt = new Date();
+            }
+
             const pdf = new jsPDF({
                 orientation: 'portrait',
                 unit: 'mm',
@@ -429,25 +442,21 @@ class EnhancedPDFExportService {
             yPosition = this.renderExecutiveSummary(pdf, exportData, margin, contentWidth, yPosition, checkPageBreak);
 
             // ===== KPIS DETALLADOS =====
-            // ✅ CORRECCIÓN: Filtrar KPIs para mostrar solo Horas de Conducción, Kilómetros Recorridos y Velocidad Promedio
+            // ✅ CORRECCIÓN: Mostrar todos los KPIs (el filtro anterior solo aplicaba a ciertos módulos)
             if (includeKPIs && exportData.kpis && exportData.kpis.length > 0) {
                 checkPageBreak(60);
-                const filteredKPIs = exportData.kpis.filter(kpi => {
-                    const title = kpi.title.toLowerCase();
-                    return title.includes('horas de conducción') ||
-                        title.includes('kilómetros recorridos') ||
-                        title.includes('kilometros recorridos') ||
-                        title.includes('velocidad promedio');
-                });
-                if (filteredKPIs.length > 0) {
-                    yPosition = this.renderEnhancedKPIs(pdf, filteredKPIs, margin, contentWidth, yPosition, checkPageBreak);
-                }
+                // ✅ NUEVO: Mostrar todos los KPIs sin filtrar (cada módulo ya prepara sus KPIs relevantes)
+                yPosition = this.renderEnhancedKPIs(pdf, exportData.kpis, margin, contentWidth, yPosition, checkPageBreak);
             }
 
             // ===== CONTENIDO ESPECÍFICO POR MÓDULO =====
             if (includeEvents && exportData.speedViolations && exportData.speedViolations.length > 0) {
                 checkPageBreak(80);
                 yPosition = this.renderSpeedViolationsSection(pdf, exportData.speedViolations, margin, contentWidth, yPosition, checkPageBreak);
+                
+                // ✅ NUEVO: Tablas separadas por tipo de violación
+                checkPageBreak(100);
+                yPosition = this.renderSpeedViolationsByType(pdf, exportData.speedViolations, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
             }
 
             if (includeEvents && exportData.blackSpots && exportData.blackSpots.length > 0) {
@@ -504,6 +513,12 @@ class EnhancedPDFExportService {
     // ===========================
 
     private renderEnhancedCover(pdf: jsPDF, exportData: EnhancedTabExportData, pageWidth: number, yPosition: number): number {
+        // ✅ MEJORA: Obtener metadatos del sistema
+        const systemVersion = getSystemVersion();
+        const reportId = exportData.reportId || generateReportId();
+        const generatedAt = exportData.generatedAt || new Date();
+        const fullDate = formatFullDate(generatedAt);
+
         // Fondo de header
         pdf.setFillColor(...this.colors.primary);
         pdf.rect(0, 0, pageWidth, 60, 'F');
@@ -544,38 +559,71 @@ class EnhancedPDFExportService {
 
         yPosition += 20;
 
-        // ✅ CORRECCIÓN: Eliminar redundancia - la fecha ya aparece en el subtítulo
-        // No mostrar la caja de "Fecha de Generacion" para evitar duplicación
+        // ✅ NUEVO: Caja de Metadatos del Reporte
+        pdf.setFillColor(248, 250, 252); // Gris muy claro
+        const metadataBoxHeight = 60;
+        pdf.roundedRect(15, yPosition, pageWidth - 30, metadataBoxHeight, 3, 3, 'F');
 
-        // Filtros aplicados en caja destacada
+        pdf.setFontSize(11);
+        pdf.setTextColor(...this.colors.primary);
+        pdf.setFont('helvetica', 'bold');
+        pdf.text('INFORMACIÓN DEL REPORTE', 20, yPosition + 7);
+
+        pdf.setFontSize(8);
+        pdf.setTextColor(...this.colors.text);
+        pdf.setFont('helvetica', 'normal');
+        let metadataY = yPosition + 14;
+
+        // Versión del software
+        pdf.text(`Versión del Software: ${systemVersion.full}`, 20, metadataY);
+        metadataY += 5;
+
+        // Fecha y hora de generación completa
+        pdf.text(`Fecha de Generación: ${fullDate}`, 20, metadataY);
+        metadataY += 5;
+
+        // ID único del reporte
+        pdf.text(`ID del Reporte: ${reportId}`, 20, metadataY);
+        metadataY += 5;
+
+        // Usuario generador
+        if (exportData.generatedBy) {
+            pdf.text(`Generado por: ${exportData.generatedBy}`, 20, metadataY);
+            metadataY += 5;
+        }
+
+        // Organización
+        if (exportData.organizationName) {
+            pdf.text(`Organización: ${exportData.organizationName}`, 20, metadataY);
+            metadataY += 5;
+        }
+
+        // Filtros aplicados (si existen)
         if (exportData.filters && (exportData.filters.vehicle || exportData.filters.dateRange || exportData.filters.company)) {
-            pdf.setFillColor(239, 246, 255); // Azul claro
-            pdf.roundedRect(15, yPosition, pageWidth - 30, 35, 3, 3, 'F');
-
-            pdf.setFontSize(11);
+            metadataY += 3;
+            pdf.setFont('helvetica', 'bold');
             pdf.setTextColor(...this.colors.primary);
-            pdf.text('FILTROS APLICADOS', 20, yPosition + 7);
-
-            pdf.setFontSize(9);
+            pdf.text('Filtros Aplicados:', 20, metadataY);
+            metadataY += 5;
+            pdf.setFont('helvetica', 'normal');
             pdf.setTextColor(...this.colors.text);
-            let filterY = yPosition + 14;
 
             if (exportData.filters.vehicle) {
-                pdf.text(`- Vehículo: ${exportData.filters.vehicle}`, 20, filterY);
-                filterY += 5;
+                pdf.text(`  • Vehículo: ${exportData.filters.vehicle}`, 20, metadataY);
+                metadataY += 4;
             }
 
             if (exportData.filters.dateRange) {
-                pdf.text(`- Periodo: ${exportData.filters.dateRange.start} - ${exportData.filters.dateRange.end}`, 20, filterY);
-                filterY += 5;
+                pdf.text(`  • Período: ${exportData.filters.dateRange.start} - ${exportData.filters.dateRange.end}`, 20, metadataY);
+                metadataY += 4;
             }
 
             if (exportData.filters.company) {
-                pdf.text(`- Empresa: ${exportData.filters.company}`, 20, filterY);
+                pdf.text(`  • Empresa: ${exportData.filters.company}`, 20, metadataY);
             }
-
-            yPosition += 42;
         }
+
+        yPosition += metadataBoxHeight + 10;
 
         return yPosition;
     }
@@ -1536,6 +1584,11 @@ class EnhancedPDFExportService {
         pageHeight: number,
         margin: number
     ): void {
+        // ✅ MEJORA: Obtener metadatos del sistema
+        const systemVersion = getSystemVersion();
+        const generatedAt = exportData.generatedAt || new Date();
+        const fullDate = formatFullDate(generatedAt);
+        const reportId = exportData.reportId || generateReportId();
         const totalPages = pdf.internal.pages.length - 1;
 
         for (let i = 1; i <= totalPages; i++) {
@@ -1545,42 +1598,50 @@ class EnhancedPDFExportService {
             pdf.setDrawColor(...this.colors.border);
             pdf.line(margin, pageHeight - 15, pageWidth - margin, pageHeight - 15);
 
-            // ✅ MEJORA: Footer con fecha de generación, versión y página
-            const appVersion = (import.meta as any).env?.VITE_APP_VERSION || '3.0.0';
-            const generationDate = new Date().toLocaleString('es-ES', {
-                day: '2-digit',
-                month: '2-digit',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit'
-            });
-
             pdf.setFontSize(7);
             pdf.setTextColor(...this.colors.textSecondary);
-            
-            // Fecha de generación (izquierda)
+
+            // ✅ MEJORA: Footer detallado con versión, fecha completa, página y copyright
+            const footerY = pageHeight - 10;
+
+            // Versión del software (izquierda)
             pdf.text(
-                `Generado: ${generationDate}`,
+                `DobackSoft ${systemVersion.full}`,
                 margin,
-                pageHeight - 10,
-                { align: 'left' }
+                footerY
             );
 
-            // Versión del software (centro)
+            // Fecha de generación (centro-izquierda)
             pdf.text(
-                `DobackSoft v${appVersion}`,
-                pageWidth / 2,
-                pageHeight - 10,
-                { align: 'center' }
+                `Generado: ${fullDate}`,
+                pageWidth / 2 - 40,
+                footerY
             );
 
-            // Número de página (derecha)
+            // Página X de Y (centro-derecha)
             pdf.text(
                 `Página ${i} de ${totalPages}`,
+                pageWidth / 2 + 20,
+                footerY
+            );
+
+            // Copyright (derecha)
+            pdf.text(
+                `© ${new Date().getFullYear()} DobackSoft - Todos los derechos reservados`,
                 pageWidth - margin,
-                pageHeight - 10,
+                footerY,
                 { align: 'right' }
             );
+
+            // ✅ NUEVO: Línea adicional con ID del reporte (si hay espacio)
+            if (totalPages === 1 || i === 1) {
+                pdf.setFontSize(6);
+                pdf.text(
+                    `ID: ${reportId}`,
+                    margin,
+                    footerY - 4
+                );
+            }
         }
     }
 
@@ -2268,7 +2329,7 @@ class EnhancedPDFExportService {
                 yPosition += mapHeight + 8;
             }
 
-            // ANÁLISIS DE EVENTOS
+            // ANÁLISIS DE EVENTOS - ✅ MEJORADO: Agrupado por tipo y severidad
             if (routeData.events && routeData.events.length > 0) {
                 checkPageBreak(60);
 
@@ -2279,121 +2340,104 @@ class EnhancedPDFExportService {
                 pdf.text(`EVENTOS DEL RECORRIDO (${routeData.events.length})`, margin + 3, yPosition + 5);
                 yPosition += 12;
 
-                // Agrupar eventos por tipo y severidad
-                const eventsByType: Record<string, number> = {};
-                const eventsBySeverity: Record<string, number> = {};
-
-                routeData.events.forEach(event => {
-                    eventsByType[event.type] = (eventsByType[event.type] || 0) + 1;
-                    eventsBySeverity[event.severity] = (eventsBySeverity[event.severity] || 0) + 1;
+                // ✅ NUEVO: Agrupar eventos por categoría (Estabilidad, Velocidad, Geocercas, Operacionales)
+                const stabilityEvents = routeData.events.filter(e => {
+                    const type = (e.type || '').toLowerCase();
+                    return type.includes('estabilidad') || type.includes('stability') || 
+                           type.includes('si') || (!type.includes('velocidad') && 
+                           !type.includes('speed') && !type.includes('geofence') && 
+                           !type.includes('geocerca') && !type.includes('operacional') && 
+                           !type.includes('operational') && !type.includes('violation'));
+                });
+                const speedEvents = routeData.events.filter(e => {
+                    const type = (e.type || '').toLowerCase();
+                    return type.includes('velocidad') || type.includes('speed') || 
+                           type.includes('violation');
+                });
+                const geofenceEvents = routeData.events.filter(e => {
+                    const type = (e.type || '').toLowerCase();
+                    return type.includes('geofence') || type.includes('geocerca') || 
+                           type.includes('zona');
+                });
+                const operationalEvents = routeData.events.filter(e => {
+                    const type = (e.type || '').toLowerCase();
+                    return type.includes('operacional') || type.includes('operational') || 
+                           type.includes('clave') || type.includes('key');
                 });
 
                 // Resumen de eventos
                 pdf.setFillColor(...this.colors.light);
-                pdf.roundedRect(margin, yPosition, contentWidth, 25, 2, 2, 'F');
+                pdf.roundedRect(margin, yPosition, contentWidth, 30, 2, 2, 'F');
 
                 pdf.setFontSize(10);
                 pdf.setTextColor(...this.colors.text);
-                pdf.text('POR SEVERIDAD:', margin + 5, yPosition + 7);
+                pdf.text('RESUMEN DE EVENTOS POR TIPO:', margin + 5, yPosition + 7);
 
                 pdf.setFontSize(9);
-                let xOffset = margin + 5;
-                yPosition += 12;
-
-                Object.entries(eventsBySeverity).forEach(([severity, count]) => {
-                    const color = severity === 'grave' ? this.colors.danger :
-                        severity === 'moderada' ? this.colors.warning :
-                            this.colors.info;
-
-                    pdf.setTextColor(...color);
-                    pdf.text(`${severity.toUpperCase()}: ${count}`, xOffset, yPosition);
-                    xOffset += 35;
-                });
-
-                yPosition += 10;
-                pdf.setFontSize(10);
-                pdf.setTextColor(...this.colors.text);
-                pdf.text('POR TIPO:', margin + 5, yPosition);
-                yPosition += 7;
-
-                pdf.setFontSize(8);
                 pdf.setTextColor(...this.colors.secondary);
-                Object.entries(eventsByType).sort((a, b) => b[1] - a[1]).forEach(([type, count], index) => {
-                    checkPageBreak(6);
-                    pdf.text(`• ${type}: ${count} eventos`, margin + 7, yPosition);
-                    yPosition += 6;
-                });
+                pdf.text(`Total: ${routeData.events.length} eventos`, margin + 5, yPosition + 13);
+                pdf.text(`• Estabilidad: ${stabilityEvents.length}`, margin + 5, yPosition + 19);
+                pdf.text(`• Velocidad: ${speedEvents.length}`, margin + 5, yPosition + 25);
+                pdf.text(`• Geocercas: ${geofenceEvents.length}`, contentWidth / 2 + margin, yPosition + 19);
+                pdf.text(`• Operacionales: ${operationalEvents.length}`, contentWidth / 2 + margin, yPosition + 25);
 
-                yPosition += 5;
+                yPosition += 35;
 
-                // Tabla de eventos (TODOS los eventos)
-                checkPageBreak(40);
-                const topEvents = routeData.events; // Mostrar TODOS los eventos
+                // ✅ NUEVO: Renderizar tablas separadas por tipo
+                if (stabilityEvents.length > 0) {
+                    yPosition = this.renderEventsByTypeAndSeverity(
+                        pdf,
+                        stabilityEvents,
+                        'Eventos de Estabilidad',
+                        margin,
+                        contentWidth,
+                        yPosition,
+                        checkPageBreak,
+                        pageHeight
+                    );
+                    yPosition += 10;
+                }
 
-                pdf.setFillColor(...this.colors.primary);
-                pdf.rect(margin, yPosition, contentWidth, 7, 'F');
-                pdf.setFontSize(8);
-                pdf.setTextColor(255, 255, 255);
+                if (speedEvents.length > 0) {
+                    yPosition = this.renderEventsByTypeAndSeverity(
+                        pdf,
+                        speedEvents,
+                        'Eventos de Velocidad',
+                        margin,
+                        contentWidth,
+                        yPosition,
+                        checkPageBreak,
+                        pageHeight
+                    );
+                    yPosition += 10;
+                }
 
-                const colWidths = [22, 40, 72, 26]; // Aumentado ancho de Ubicación de 40 a 72
-                const headers = ['Hora', 'Tipo', 'Ubicacion', 'Severidad'];
+                if (geofenceEvents.length > 0) {
+                    yPosition = this.renderEventsByTypeAndSeverity(
+                        pdf,
+                        geofenceEvents,
+                        'Eventos de Geocercas',
+                        margin,
+                        contentWidth,
+                        yPosition,
+                        checkPageBreak,
+                        pageHeight
+                    );
+                    yPosition += 10;
+                }
 
-                let xPos = margin + 2;
-                headers.forEach((header, i) => {
-                    pdf.text(header, xPos, yPosition + 5);
-                    xPos += colWidths[i] || 30;
-                });
-
-                yPosition += 7;
-
-                pdf.setFontSize(7);
-                topEvents.forEach((event, idx) => {
-                    checkPageBreak(7);
-
-                    if (idx % 2 === 0) {
-                        pdf.setFillColor(...this.colors.light);
-                        pdf.rect(margin, yPosition, contentWidth, 7, 'F');
-                    }
-
-                    const textColor = event.severity === 'grave' ? this.colors.danger :
-                        event.severity === 'moderada' ? this.colors.warning :
-                            this.colors.text;
-                    pdf.setTextColor(...textColor);
-
-                    xPos = margin + 2;
-
-                    const time = new Date(event.timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-                    pdf.text(time, xPos, yPosition + 5);
-                    xPos += colWidths[0] || 22;
-
-                    pdf.setTextColor(...this.colors.text);
-                    // ✅ CORRECCIÓN: Quitar la severidad del tipo (Leve:, Moderada:, Grave:) porque ya hay columna de Severidad
-                    let typeWithoutSeverity = event.type;
-                    // Remover prefijos de severidad comunes
-                    typeWithoutSeverity = typeWithoutSeverity.replace(/^(Leve|Moderada|Grave):\s*/i, '');
-                    // ✅ CORRECCIÓN P1: Usar límite unificado
-                    const type = typeWithoutSeverity.length > PDF_GENERAL_LIMITS.MAX_EVENT_TYPE_LENGTH
-                        ? typeWithoutSeverity.substring(0, PDF_GENERAL_LIMITS.MAX_EVENT_TYPE_LENGTH - 2) + '...'
-                        : typeWithoutSeverity;
-                    pdf.text(type, xPos, yPosition + 5);
-                    xPos += colWidths[1] || 40;
-
-                    // Usar ubicación geocodificada si está disponible, sino coordenadas
-                    const location = event.location || `${event.lat.toFixed(4)}, ${event.lng.toFixed(4)}`;
-                    // ✅ CORRECCIÓN P1: Usar límite unificado
-                    const locationText = location.length > PDF_GENERAL_LIMITS.MAX_LOCATION_LENGTH
-                        ? location.substring(0, PDF_GENERAL_LIMITS.MAX_LOCATION_LENGTH - 2) + '...'
-                        : location;
-                    pdf.text(locationText, xPos, yPosition + 5);
-                    xPos += colWidths[2] || 72;
-
-                    pdf.setTextColor(...textColor);
-                    pdf.text(event.severity.toUpperCase(), xPos, yPosition + 5);
-
-                    yPosition += 7;
-                });
-
-                // Ya no necesitamos este mensaje porque mostramos todos los eventos
+                if (operationalEvents.length > 0) {
+                    yPosition = this.renderEventsByTypeAndSeverity(
+                        pdf,
+                        operationalEvents,
+                        'Eventos Operacionales',
+                        margin,
+                        contentWidth,
+                        yPosition,
+                        checkPageBreak,
+                        pageHeight
+                    );
+                }
             }
 
             // ANÁLISIS DE CADA SALIDA (si es modo día completo y se solicitó)
@@ -2644,6 +2688,323 @@ class EnhancedPDFExportService {
         }
 
         return lines;
+    }
+
+    /**
+     * ✅ NUEVO: Renderiza tablas de violaciones de velocidad separadas por tipo
+     */
+    private renderSpeedViolationsByType(
+        pdf: jsPDF,
+        violations: SpeedViolationDetail[],
+        margin: number,
+        contentWidth: number,
+        yPosition: number,
+        checkPageBreak: (height: number) => boolean,
+        pageHeight: number
+    ): number {
+        // Agrupar por tipo
+        const grave = violations.filter(v => v.violationType === 'grave');
+        const moderada = violations.filter(v => v.violationType === 'moderada');
+        const leve = violations.filter(v => v.violationType === 'leve');
+
+        // Renderizar tabla de GRAVES
+        if (grave.length > 0) {
+            checkPageBreak(80);
+            pdf.setFillColor(220, 38, 38); // Rojo
+            pdf.rect(margin, yPosition, contentWidth, 8, 'F');
+            pdf.setFontSize(12);
+            pdf.setTextColor(255, 255, 255);
+            pdf.setFont('helvetica', 'bold');
+            pdf.text(`VIOLACIONES DE VELOCIDAD - GRAVES (${grave.length})`, margin + 3, yPosition + 6);
+            yPosition += 12;
+
+            yPosition = this.renderViolationsTable(pdf, grave, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
+            yPosition += 10;
+        }
+
+        // Renderizar tabla de MODERADAS
+        if (moderada.length > 0) {
+            checkPageBreak(80);
+            pdf.setFillColor(251, 146, 60); // Naranja
+            pdf.rect(margin, yPosition, contentWidth, 8, 'F');
+            pdf.setFontSize(12);
+            pdf.setTextColor(255, 255, 255);
+            pdf.setFont('helvetica', 'bold');
+            pdf.text(`VIOLACIONES DE VELOCIDAD - MODERADAS (${moderada.length})`, margin + 3, yPosition + 6);
+            yPosition += 12;
+
+            yPosition = this.renderViolationsTable(pdf, moderada, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
+            yPosition += 10;
+        }
+
+        // Renderizar tabla de LEVES
+        if (leve.length > 0) {
+            checkPageBreak(80);
+            pdf.setFillColor(234, 179, 8); // Amarillo
+            pdf.rect(margin, yPosition, contentWidth, 8, 'F');
+            pdf.setFontSize(12);
+            pdf.setTextColor(255, 255, 255);
+            pdf.setFont('helvetica', 'bold');
+            pdf.text(`VIOLACIONES DE VELOCIDAD - LEVES (${leve.length})`, margin + 3, yPosition + 6);
+            yPosition += 12;
+
+            yPosition = this.renderViolationsTable(pdf, leve, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
+        }
+
+        return yPosition;
+    }
+
+    /**
+     * ✅ NUEVO: Renderiza tabla detallada de violaciones
+     */
+    private renderViolationsTable(
+        pdf: jsPDF,
+        violations: SpeedViolationDetail[],
+        margin: number,
+        contentWidth: number,
+        yPosition: number,
+        checkPageBreak: (height: number) => boolean,
+        pageHeight: number
+    ): number {
+        const footerHeight = 20;
+        const rowHeight = 6;
+        const headerHeight = 7;
+
+        // Encabezados
+        checkPageBreak(headerHeight + (violations.length * rowHeight) + 10);
+        
+        pdf.setFillColor(248, 250, 252);
+        pdf.rect(margin, yPosition, contentWidth, headerHeight, 'F');
+        
+        pdf.setFontSize(7);
+        pdf.setTextColor(...this.colors.text);
+        pdf.setFont('helvetica', 'bold');
+
+        const colWidths = [25, 20, 18, 18, 18, 15, 25];
+        const headers = ['Fecha/Hora', 'Vehículo', 'Velocidad', 'Límite', 'Exceso', 'Rotativo', 'Ubicación'];
+        let xPos = margin + 2;
+
+        headers.forEach((header, i) => {
+            pdf.text(header, xPos, yPosition + 5);
+            xPos += colWidths[i] || 20;
+        });
+
+        yPosition += headerHeight;
+
+        // Filas de datos
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(6);
+
+        violations.forEach((violation, index) => {
+            if (yPosition + rowHeight > pageHeight - margin - footerHeight) {
+                pdf.addPage();
+                yPosition = margin;
+            }
+
+            // Fondo alternado
+            if (index % 2 === 0) {
+                pdf.setFillColor(249, 250, 251);
+                pdf.rect(margin, yPosition, contentWidth, rowHeight, 'F');
+            }
+
+            xPos = margin + 2;
+
+            // Fecha/Hora
+            const timestamp = new Date(violation.timestamp);
+            const dateStr = timestamp.toLocaleString('es-ES', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            pdf.text(dateStr.substring(0, 16), xPos, yPosition + 4);
+            xPos += colWidths[0] || 25;
+
+            // Vehículo
+            pdf.text((violation.vehicleName || 'N/A').substring(0, 15), xPos, yPosition + 4);
+            xPos += colWidths[1] || 20;
+
+            // Velocidad
+            pdf.text(`${violation.speed.toFixed(0)} km/h`, xPos, yPosition + 4);
+            xPos += colWidths[2] || 18;
+
+            // Límite
+            pdf.text(`${violation.speedLimit} km/h`, xPos, yPosition + 4);
+            xPos += colWidths[3] || 18;
+
+            // Exceso
+            pdf.text(`+${violation.excess.toFixed(0)} km/h`, xPos, yPosition + 4);
+            xPos += colWidths[4] || 18;
+
+            // Rotativo
+            pdf.text(violation.rotativoOn ? 'SÍ' : 'NO', xPos, yPosition + 4);
+            xPos += colWidths[5] || 15;
+
+            // Ubicación
+            const location = violation.location || (violation.coordinates 
+                ? `${violation.coordinates.lat.toFixed(4)}, ${violation.coordinates.lng.toFixed(4)}`
+                : 'N/A');
+            pdf.text(location.substring(0, 20), xPos, yPosition + 4);
+            xPos += colWidths[6] || 25;
+
+            yPosition += rowHeight;
+        });
+
+        return yPosition;
+    }
+
+    /**
+     * ✅ NUEVO: Renderiza eventos agrupados por tipo y severidad
+     */
+    private renderEventsByTypeAndSeverity(
+        pdf: jsPDF,
+        events: any[],
+        sectionTitle: string,
+        margin: number,
+        contentWidth: number,
+        yPosition: number,
+        checkPageBreak: (height: number) => boolean,
+        pageHeight: number
+    ): number {
+        // Agrupar por severidad
+        const grave = events.filter(e => (e.severity || '').toLowerCase() === 'grave');
+        const moderada = events.filter(e => (e.severity || '').toLowerCase() === 'moderada');
+        const leve = events.filter(e => {
+            const sev = (e.severity || '').toLowerCase();
+            return sev !== 'grave' && sev !== 'moderada';
+        });
+
+        // Renderizar tabla de GRAVES
+        if (grave.length > 0) {
+            checkPageBreak(80);
+            pdf.setFillColor(220, 38, 38); // Rojo
+            pdf.rect(margin, yPosition, contentWidth, 8, 'F');
+            pdf.setFontSize(12);
+            pdf.setTextColor(255, 255, 255);
+            pdf.text(`${sectionTitle} - Graves (${grave.length})`, margin + 5, yPosition + 6);
+            yPosition += 12;
+            yPosition = this.renderEventsTable(pdf, grave, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
+            yPosition += 10;
+        }
+
+        // Renderizar tabla de MODERADAS
+        if (moderada.length > 0) {
+            checkPageBreak(80);
+            pdf.setFillColor(251, 146, 60); // Naranja
+            pdf.rect(margin, yPosition, contentWidth, 8, 'F');
+            pdf.setFontSize(12);
+            pdf.setTextColor(255, 255, 255);
+            pdf.text(`${sectionTitle} - Moderadas (${moderada.length})`, margin + 5, yPosition + 6);
+            yPosition += 12;
+            yPosition = this.renderEventsTable(pdf, moderada, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
+            yPosition += 10;
+        }
+
+        // Renderizar tabla de LEVES
+        if (leve.length > 0) {
+            checkPageBreak(80);
+            pdf.setFillColor(234, 179, 8); // Amarillo
+            pdf.rect(margin, yPosition, contentWidth, 8, 'F');
+            pdf.setFontSize(12);
+            pdf.setTextColor(255, 255, 255);
+            pdf.text(`${sectionTitle} - Leves (${leve.length})`, margin + 5, yPosition + 6);
+            yPosition += 12;
+            yPosition = this.renderEventsTable(pdf, leve, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
+        }
+
+        return yPosition;
+    }
+
+    /**
+     * ✅ NUEVO: Renderiza tabla de eventos
+     */
+    private renderEventsTable(
+        pdf: jsPDF,
+        events: any[],
+        margin: number,
+        contentWidth: number,
+        yPosition: number,
+        checkPageBreak: (height: number) => boolean,
+        pageHeight: number
+    ): number {
+        const footerHeight = 20;
+        const rowHeight = 6;
+        const headerHeight = 7;
+
+        // Header
+        pdf.setFillColor(248, 250, 252);
+        pdf.rect(margin, yPosition, contentWidth, headerHeight, 'F');
+
+        pdf.setFontSize(7);
+        pdf.setTextColor(...this.colors.text);
+        pdf.setFont('helvetica', 'bold');
+
+        const colWidths = [22, 40, 72, 26];
+        const headers = ['Hora', 'Tipo', 'Ubicación', 'Severidad'];
+        let xPos = margin + 2;
+
+        headers.forEach((header, i) => {
+            pdf.text(header, xPos, yPosition + 5);
+            xPos += colWidths[i] || 20;
+        });
+
+        yPosition += headerHeight;
+
+        // Filas de datos
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(6);
+
+        events.forEach((event, index) => {
+            if (yPosition + rowHeight > pageHeight - margin - footerHeight) {
+                pdf.addPage();
+                yPosition = margin;
+            }
+
+            // Fondo alternado
+            if (index % 2 === 0) {
+                pdf.setFillColor(249, 250, 251);
+                pdf.rect(margin, yPosition, contentWidth, rowHeight, 'F');
+            }
+
+            const textColor = event.severity === 'grave' ? this.colors.danger :
+                event.severity === 'moderada' ? this.colors.warning :
+                    this.colors.text;
+            pdf.setTextColor(...textColor);
+
+            xPos = margin + 2;
+
+            // Hora
+            const time = new Date(event.timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+            pdf.text(time, xPos, yPosition + 4);
+            xPos += colWidths[0] || 22;
+
+            // Tipo
+            pdf.setTextColor(...this.colors.text);
+            let typeWithoutSeverity = event.type || 'N/A';
+            typeWithoutSeverity = typeWithoutSeverity.replace(/^(Leve|Moderada|Grave):\s*/i, '');
+            const type = typeWithoutSeverity.length > 35
+                ? typeWithoutSeverity.substring(0, 33) + '...'
+                : typeWithoutSeverity;
+            pdf.text(type, xPos, yPosition + 4);
+            xPos += colWidths[1] || 40;
+
+            // Ubicación
+            const location = event.location || (event.lat && event.lng ? `${event.lat.toFixed(4)}, ${event.lng.toFixed(4)}` : 'N/A');
+            const locationText = location.length > 50
+                ? location.substring(0, 48) + '...'
+                : location;
+            pdf.text(locationText, xPos, yPosition + 4);
+            xPos += colWidths[2] || 72;
+
+            // Severidad
+            pdf.setTextColor(...textColor);
+            pdf.text((event.severity || 'N/A').toUpperCase(), xPos, yPosition + 4);
+
+            yPosition += rowHeight;
+        });
+
+        return yPosition;
     }
 }
 

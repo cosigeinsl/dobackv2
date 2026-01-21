@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
-import { eventDetector } from '../services/eventDetector';
+import { EventDetectorWithGPS } from '../services/EventDetectorWithGPS';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
@@ -19,7 +19,8 @@ router.post('/', authenticate, requireOrg, async (req, res) => {
 
         logger.info('🚀 Iniciando generación masiva de eventos', { organizationId: orgId, force });
 
-        const { generateStabilityEventsForSession } = await import('../services/eventDetector');
+        // ✅ ACTUALIZADO: Usar detector canónico EventDetectorWithGPS
+        const eventDetector = new EventDetectorWithGPS();
 
         // Obtener TODAS las sesiones de la organización
         const allSessions = await prisma.session.findMany({
@@ -69,17 +70,18 @@ router.post('/', authenticate, requireOrg, async (req, res) => {
                     `;
                 }
 
-                // Generar eventos usando el método correcto
-                const eventos = await generateStabilityEventsForSession(sesion.id);
+                // ✅ ACTUALIZADO: Generar eventos usando detector canónico
+                const resultado = await eventDetector.detectarYGuardarEventos(sesion.id);
 
-                logger.info(`✅ Sesión ${sesion.id}: ${eventos.length} eventos generados`);
-                totalEventosGenerados += eventos.length;
+                logger.info(`✅ Sesión ${sesion.id}: ${resultado.guardados} eventos guardados de ${resultado.total} detectados`);
+                totalEventosGenerados += resultado.guardados;
                 sesionesProcesadas++;
 
                 resultados.push({
                     sessionId: sesion.id,
                     vehicleIdentifier: sesion.Vehicle?.identifier || 'N/A',  // ✅ Mayúscula
-                    eventosNuevos: eventos.length,
+                    eventosNuevos: resultado.guardados,
+                    eventosDetectados: resultado.total,
                     status: 'processed'
                 });
 
@@ -188,7 +190,8 @@ router.post('/session/:id', authenticate, requireOrg, async (req, res) => {
             }
         }
 
-        // Generar y guardar eventos
+        // Generar y guardar eventos usando detector canónico
+        const eventDetector = new EventDetectorWithGPS();
         const resultado = await eventDetector.detectarYGuardarEventos(id);
 
         logger.info(`✅ Sesión ${id}: ${resultado.guardados} eventos guardados de ${resultado.total} detectados`);

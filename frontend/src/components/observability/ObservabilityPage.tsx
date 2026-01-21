@@ -1,6 +1,7 @@
 import {
     BugReport,
     CheckCircle,
+    DeleteForever,
     Download,
     Error,
     Memory,
@@ -23,6 +24,11 @@ import {
     CardContent,
     Chip,
     CircularProgress,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogContentText,
+    DialogTitle,
     Divider,
     Grid,
     IconButton,
@@ -44,6 +50,8 @@ import {
     Typography
 } from '@mui/material';
 import React, { useState } from 'react';
+import { ObservabilityAPI } from '../../api/observability';
+import { useObservabilityData } from '../../hooks/useObservabilityData';
 import {
     AlertDTO,
     LogEntryDTO,
@@ -52,6 +60,7 @@ import {
     TestSuiteDTO
 } from '../../types/observability';
 import { logger } from '../../utils/logger';
+import { useAuth } from '../../hooks/useAuth';
 
 interface ObservabilityPageProps {
     initialTab?: number;
@@ -63,14 +72,66 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
     const [activeTab, setActiveTab] = useState(initialTab);
     const [selectedLog, setSelectedLog] = useState<LogEntryDTO | null>(null);
     const [selectedAlert, setSelectedAlert] = useState<AlertDTO | null>(null);
-    const [isLoading] = useState(false);
-    const [error] = useState<string | null>(null);
+    const [deleteSessionsDialogOpen, setDeleteSessionsDialogOpen] = useState(false);
+    const [deletingSessions, setDeletingSessions] = useState(false);
+    const { user } = useAuth();
+
+    // Hook de observabilidad
+    const {
+        useLogs,
+        useAlerts,
+        useHealth,
+        useSystemMetrics,
+        useTestSuites,
+        useAcknowledgeAlert,
+        useResolveAlert,
+        useRunTestSuite,
+        useExportLogs
+    } = useObservabilityData();
+
+    // Queries según el tab activo - solo cargar cuando el tab está activo
+    const logsQuery = useLogs(activeTab === 1 ? { limit: 50 } : {});
+    const alertsQuery = useAlerts(activeTab === 3 ? { limit: 50 } : {});
+    const healthQuery = useHealth();
+    const metricsQuery = useSystemMetrics();
+    const testSuitesQuery = useTestSuites();
+
+    // Extraer datos con valores por defecto
+    const logs = logsQuery.data ?? [];
+    const alerts = alertsQuery.data ?? [];
+    const systemHealth = healthQuery.data ?? null;
+    const systemMetrics = metricsQuery.data ?? null;
+    const testSuites = testSuitesQuery.data ?? [];
+
+    // Estados de carga
+    const isLoadingLogs = logsQuery.isLoading;
+    const isLoadingAlerts = alertsQuery.isLoading;
+    const isLoadingHealth = healthQuery.isLoading;
+    const isLoadingMetrics = metricsQuery.isLoading;
+    const isLoadingTests = testSuitesQuery.isLoading;
+
+    // Errores
+    const logsError = logsQuery.error;
+    const alertsError = alertsQuery.error;
+    const healthError = healthQuery.error;
+    const metricsError = metricsQuery.error;
+    const testsError = testSuitesQuery.error;
+
+    // Mutations
+    const acknowledgeAlertMutation = useAcknowledgeAlert();
+    const resolveAlertMutation = useResolveAlert();
+    const runTestSuiteMutation = useRunTestSuite();
+    const exportLogsMutation = useExportLogs();
+
+    // Estados combinados
+    const isLoading = isLoadingLogs || isLoadingAlerts || isLoadingHealth || isLoadingMetrics || isLoadingTests;
+    const error = logsError || alertsError || healthError || metricsError || testsError;
 
     // Mock data para desarrollo
     const mockSystemHealth: SystemHealthDTO = {
         status: 'healthy',
         timestamp: '2024-01-15T10:30:00Z',
-        uptime: 86400, // 24 horas
+        uptime: 86400,
         version: '1.0.0',
         environment: 'production',
         checks: [
@@ -306,9 +367,54 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
         logger.info('Alerta seleccionada', { alertId: alert.id });
     };
 
-    const handleRunTests = (suiteType: string) => {
-        logger.info('Ejecutando tests', { suiteType });
-        // TODO: Implementar ejecución de tests
+    const handleAcknowledgeAlert = async (alertId: string) => {
+        try {
+            await acknowledgeAlertMutation.mutateAsync({ alertId });
+            logger.info('Alerta reconocida', { alertId });
+        } catch (error) {
+            logger.error('Error reconociendo alerta', { error, alertId });
+        }
+    };
+
+    const handleResolveAlert = async (alertId: string) => {
+        try {
+            await resolveAlertMutation.mutateAsync({ alertId });
+            logger.info('Alerta resuelta', { alertId });
+        } catch (error) {
+            logger.error('Error resolviendo alerta', { error, alertId });
+        }
+    };
+
+    const handleRunTests = async (suiteType: 'unit' | 'integration' | 'e2e' | 'performance') => {
+        try {
+            await runTestSuiteMutation.mutateAsync(suiteType);
+            logger.info('Tests ejecutados', { suiteType });
+        } catch (error) {
+            logger.error('Error ejecutando tests', { error, suiteType });
+        }
+    };
+
+    const handleExportLogs = () => {
+        exportLogsMutation.mutate({
+            filters: { limit: 50 },
+            format: 'json'
+        });
+    };
+
+    const handleDeleteAllSessions = async () => {
+        try {
+            setDeletingSessions(true);
+            const result = await ObservabilityAPI.deleteAllSessions();
+            logger.info('Todas las sesiones eliminadas', { deleted: result.deleted });
+            setDeleteSessionsDialogOpen(false);
+            // Mostrar mensaje de éxito
+            alert(`✅ ${result.message}\n\nEliminados:\n${Object.entries(result.deleted).map(([key, value]) => `- ${key}: ${value}`).join('\n')}`);
+        } catch (error: any) {
+            logger.error('Error borrando sesiones', { error });
+            alert(`❌ Error: ${error.message || 'Error al borrar sesiones'}`);
+        } finally {
+            setDeletingSessions(false);
+        }
     };
 
     const getLevelColor = (level: string) => {
@@ -374,6 +480,26 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
         return Math.round(bytes / Math.pow(1024, i) * 100) / 100 + ' ' + sizes[i];
     };
 
+    const formatTime = (dateString: string) => {
+        const date = new Date(dateString);
+        return date.toLocaleString('es-ES', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    };
+
+    const formatDuration = (ms: number) => {
+        if (ms < 1000) return `${ms}ms`;
+        if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`;
+        return `${(ms / 60000).toFixed(1)}min`;
+    };
+
+    // Verificar si el usuario puede borrar sesiones
+    const canDeleteSessions = user?.role === 'ADMIN' || user?.role === 'MANAGER';
+
     if (isLoading) {
         return (
             <Box className="h-full flex items-center justify-center">
@@ -384,57 +510,72 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
     }
 
     if (error) {
+        const errorMessage = error && typeof error === 'object' && 'message' in error 
+            ? String(error.message) 
+            : error 
+                ? String(error) 
+                : 'Error cargando observabilidad';
         return (
             <Box className="h-full p-4">
                 <Alert severity="error">
-                    Error cargando observabilidad: {error}
+                    Error cargando observabilidad: {errorMessage}
                 </Alert>
             </Box>
         );
     }
 
     return (
-        <Box className="h-full flex flex-col">
-            {/* Header */}
-            <Box className="mb-4">
-                <Box className="flex items-center justify-between mb-2">
+        <Box className="h-full flex flex-col overflow-hidden">
+            {/* Header compacto */}
+            <Box className="mb-3 px-1">
+                <Box className="flex items-center justify-between">
                     <Box className="flex items-center gap-2">
-                        <MonitorHeart />
-                        <Typography variant="h4" className="font-bold">
+                        <MonitorHeart className="text-blue-600" />
+                        <Typography variant="h5" className="font-bold">
                             Observabilidad & QA
                         </Typography>
                     </Box>
 
-                    <Box className="flex items-center gap-2">
-                        <Tooltip title="Configuración">
-                            <IconButton>
-                                <Settings />
+                    <Box className="flex items-center gap-1">
+                        {canDeleteSessions && (
+                            <Tooltip title="Borrar todas las sesiones">
+                                <Button
+                                    variant="outlined"
+                                    color="error"
+                                    size="small"
+                                    startIcon={<DeleteForever />}
+                                    onClick={() => setDeleteSessionsDialogOpen(true)}
+                                    className="text-xs"
+                                >
+                                    Limpiar BD
+                                </Button>
+                            </Tooltip>
+                        )}
+                        <Tooltip title="Refrescar">
+                            <IconButton size="small" onClick={() => window.location.reload()}>
+                                <Refresh fontSize="small" />
                             </IconButton>
                         </Tooltip>
-
-                        <Tooltip title="Refrescar">
-                            <IconButton>
-                                <Refresh />
+                        <Tooltip title="Configuración">
+                            <IconButton size="small">
+                                <Settings fontSize="small" />
                             </IconButton>
                         </Tooltip>
                     </Box>
                 </Box>
-
-                <Typography variant="body1" className="text-gray-600">
-                    Monitoreo del sistema, logs, métricas, alertas y tests automatizados
-                </Typography>
             </Box>
 
             {/* Tabs */}
-            <Card className="flex-1 flex flex-col">
+            <Card className="flex-1 flex flex-col overflow-hidden">
                 <Box className="border-b border-gray-200">
                     <Tabs
                         value={activeTab}
                         onChange={handleTabChange}
-                        variant="fullWidth"
+                        variant="scrollable"
+                        scrollButtons="auto"
                         className="min-h-0"
                     >
-                        <Tab label="Salud del Sistema" />
+                        <Tab label="Salud" />
                         <Tab label="Logs" />
                         <Tab label="Métricas" />
                         <Tab label="Alertas" />
@@ -443,120 +584,121 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
                 </Box>
 
                 {/* Tab Content */}
-                <CardContent className="flex-1 p-4">
+                <CardContent className="flex-1 p-3 overflow-auto">
                     {activeTab === 0 && (
                         <Box>
-                            <Typography variant="h6" className="mb-4">
-                                Estado de Salud del Sistema
-                            </Typography>
-
-                            {/* Status Overview */}
-                            <Grid container spacing={3} className="mb-4">
-                                <Grid item xs={12} md={3}>
-                                    <Card>
-                                        <CardContent>
+                            {/* Status Overview - Compacto */}
+                            <Grid container spacing={2} className="mb-3">
+                                <Grid item xs={6} sm={3}>
+                                    <Card className="h-full">
+                                        <CardContent className="p-3">
                                             <Box className="flex items-center justify-between">
                                                 <Box>
-                                                    <Typography variant="h6" className="font-bold">
-                                                        {mockSystemHealth.summary.healthy}
+                                                    <Typography variant="h5" className="font-bold">
+                                                        {systemHealth?.summary?.healthy ?? mockSystemHealth.summary.healthy}
                                                     </Typography>
-                                                    <Typography variant="body2" className="text-gray-600">
+                                                    <Typography variant="caption" className="text-gray-600">
                                                         Saludables
                                                     </Typography>
                                                 </Box>
-                                                <CheckCircle color="success" />
+                                                <CheckCircle color="success" fontSize="small" />
                                             </Box>
                                         </CardContent>
                                     </Card>
                                 </Grid>
-                                <Grid item xs={12} md={3}>
-                                    <Card>
-                                        <CardContent>
+                                <Grid item xs={6} sm={3}>
+                                    <Card className="h-full">
+                                        <CardContent className="p-3">
                                             <Box className="flex items-center justify-between">
                                                 <Box>
-                                                    <Typography variant="h6" className="font-bold">
-                                                        {mockSystemHealth.summary.degraded}
+                                                    <Typography variant="h5" className="font-bold">
+                                                        {systemHealth?.summary?.degraded ?? mockSystemHealth.summary.degraded}
                                                     </Typography>
-                                                    <Typography variant="body2" className="text-gray-600">
+                                                    <Typography variant="caption" className="text-gray-600">
                                                         Degradados
                                                     </Typography>
                                                 </Box>
-                                                <Warning color="warning" />
+                                                <Warning color="warning" fontSize="small" />
                                             </Box>
                                         </CardContent>
                                     </Card>
                                 </Grid>
-                                <Grid item xs={12} md={3}>
-                                    <Card>
-                                        <CardContent>
+                                <Grid item xs={6} sm={3}>
+                                    <Card className="h-full">
+                                        <CardContent className="p-3">
                                             <Box className="flex items-center justify-between">
                                                 <Box>
-                                                    <Typography variant="h6" className="font-bold">
-                                                        {mockSystemHealth.summary.unhealthy}
+                                                    <Typography variant="h5" className="font-bold">
+                                                        {systemHealth?.summary?.unhealthy ?? mockSystemHealth.summary.unhealthy}
                                                     </Typography>
-                                                    <Typography variant="body2" className="text-gray-600">
+                                                    <Typography variant="caption" className="text-gray-600">
                                                         No Saludables
                                                     </Typography>
                                                 </Box>
-                                                <Error color="error" />
+                                                <Error color="error" fontSize="small" />
                                             </Box>
                                         </CardContent>
                                     </Card>
                                 </Grid>
-                                <Grid item xs={12} md={3}>
-                                    <Card>
-                                        <CardContent>
+                                <Grid item xs={6} sm={3}>
+                                    <Card className="h-full">
+                                        <CardContent className="p-3">
                                             <Box className="flex items-center justify-between">
                                                 <Box>
-                                                    <Typography variant="h6" className="font-bold">
-                                                        {formatUptime(mockSystemHealth.uptime)}
+                                                    <Typography variant="h5" className="font-bold text-xs">
+                                                        {formatUptime(systemHealth?.uptime ?? mockSystemHealth.uptime)}
                                                     </Typography>
-                                                    <Typography variant="body2" className="text-gray-600">
+                                                    <Typography variant="caption" className="text-gray-600">
                                                         Tiempo activo
                                                     </Typography>
                                                 </Box>
-                                                <Timeline color="info" />
+                                                <Timeline color="info" fontSize="small" />
                                             </Box>
                                         </CardContent>
                                     </Card>
                                 </Grid>
                             </Grid>
 
-                            {/* Health Checks */}
+                            {/* Health Checks - Compacto */}
                             <Card>
-                                <CardContent>
-                                    <Typography variant="h6" className="mb-3">
+                                <CardContent className="p-3">
+                                    <Typography variant="subtitle2" className="font-bold mb-2">
                                         Health Checks
                                     </Typography>
-                                    <List>
-                                        {mockSystemHealth.checks.map((check, index) => (
+                                    <List dense>
+                                        {(systemHealth?.checks ?? mockSystemHealth.checks).map((check, index) => (
                                             <React.Fragment key={check.name}>
-                                                <ListItem>
-                                                    <ListItemIcon>
+                                                <ListItem className="px-0 py-1">
+                                                    <ListItemIcon className="min-w-0 mr-2">
                                                         {check.status === 'healthy' ?
-                                                            <CheckCircle color="success" /> :
+                                                            <CheckCircle color="success" fontSize="small" /> :
                                                             check.status === 'degraded' ?
-                                                                <Warning color="warning" /> :
-                                                                <Error color="error" />
+                                                                <Warning color="warning" fontSize="small" /> :
+                                                                <Error color="error" fontSize="small" />
                                                         }
                                                     </ListItemIcon>
                                                     <ListItemText
-                                                        primary={check.name}
-                                                        secondary={check.message}
+                                                        primary={
+                                                            <Box className="flex items-center justify-between">
+                                                                <Typography variant="body2" className="font-medium">
+                                                                    {check.name}
+                                                                </Typography>
+                                                                <Chip
+                                                                    label={check.status}
+                                                                    size="small"
+                                                                    color={getStatusColor(check.status) as any}
+                                                                    className="ml-2"
+                                                                />
+                                                            </Box>
+                                                        }
+                                                        secondary={
+                                                            <Typography variant="caption" className="text-gray-600">
+                                                                {check.message} • {check.duration}ms
+                                                            </Typography>
+                                                        }
                                                     />
-                                                    <Box className="text-right">
-                                                        <Typography variant="body2" className="text-gray-600">
-                                                            {check.duration}ms
-                                                        </Typography>
-                                                        <Chip
-                                                            label={check.status}
-                                                            size="small"
-                                                            color={getStatusColor(check.status) as any}
-                                                            variant="outlined"
-                                                        />
-                                                    </Box>
                                                 </ListItem>
-                                                {index < mockSystemHealth.checks.length - 1 && <Divider />}
+                                                {index < (systemHealth?.checks ?? mockSystemHealth.checks).length - 1 && <Divider />}
                                             </React.Fragment>
                                         ))}
                                     </List>
@@ -567,83 +709,86 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
 
                     {activeTab === 1 && (
                         <Box>
-                            <Box className="flex items-center justify-between mb-4">
-                                <Typography variant="h6">
+                            <Box className="flex items-center justify-between mb-3">
+                                <Typography variant="subtitle1" className="font-bold">
                                     Logs del Sistema
                                 </Typography>
-                                <Box className="flex gap-2">
-                                    <Button
-                                        variant="outlined"
-                                        startIcon={<Download />}
-                                        onClick={() => logger.info('Exportar logs')}
-                                    >
-                                        Exportar
-                                    </Button>
-                                    <Button
-                                        variant="contained"
-                                        startIcon={<Refresh />}
-                                        onClick={() => logger.info('Refrescar logs')}
-                                    >
-                                        Refrescar
-                                    </Button>
-                                </Box>
+                                <Button
+                                    variant="outlined"
+                                    size="small"
+                                    startIcon={<Download fontSize="small" />}
+                                    onClick={handleExportLogs}
+                                    disabled={exportLogsMutation.isPending}
+                                >
+                                    Exportar
+                                </Button>
                             </Box>
 
-                            <TableContainer component={Paper}>
-                                <Table>
+                            <TableContainer component={Paper} className="max-h-[calc(100vh-300px)]">
+                                <Table size="small" stickyHeader>
                                     <TableHead>
                                         <TableRow>
-                                            <TableCell>Timestamp</TableCell>
-                                            <TableCell>Nivel</TableCell>
-                                            <TableCell>Mensaje</TableCell>
-                                            <TableCell>Ruta</TableCell>
-                                            <TableCell>Duración</TableCell>
-                                            <TableCell>Acciones</TableCell>
+                                            <TableCell className="font-bold">Hora</TableCell>
+                                            <TableCell className="font-bold">Nivel</TableCell>
+                                            <TableCell className="font-bold">Mensaje</TableCell>
+                                            <TableCell className="font-bold">Ruta</TableCell>
+                                            <TableCell className="font-bold">Duración</TableCell>
+                                            <TableCell className="font-bold" align="center">Acciones</TableCell>
                                         </TableRow>
                                     </TableHead>
                                     <TableBody>
-                                        {mockLogs.map((log) => (
-                                            <TableRow key={log.id} hover>
-                                                <TableCell>
-                                                    <Typography variant="body2">
-                                                        {new Date(log.timestamp).toLocaleString()}
-                                                    </Typography>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Chip
-                                                        label={log.level}
-                                                        size="small"
-                                                        color={getLevelColor(log.level) as any}
-                                                        variant="outlined"
-                                                    />
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Typography variant="body2">
-                                                        {log.message}
-                                                    </Typography>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Typography variant="body2" className="font-mono">
-                                                        {log.method} {log.route}
-                                                    </Typography>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Typography variant="body2">
-                                                        {log.duration}ms
-                                                    </Typography>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Tooltip title="Ver detalles">
-                                                        <IconButton
+                                        {logs.length > 0 ? (
+                                            logs.map((log) => (
+                                                <TableRow key={log.id} hover>
+                                                    <TableCell>
+                                                        <Typography variant="caption" className="font-mono">
+                                                            {formatTime(log.timestamp)}
+                                                        </Typography>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Chip
+                                                            label={log.level}
                                                             size="small"
-                                                            onClick={() => handleLogSelect(log)}
-                                                        >
-                                                            <Visibility />
-                                                        </IconButton>
-                                                    </Tooltip>
+                                                            color={getLevelColor(log.level) as any}
+                                                            className="text-xs"
+                                                        />
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Typography variant="body2" className="truncate max-w-md">
+                                                            {log.message}
+                                                        </Typography>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Typography variant="caption" className="font-mono">
+                                                            {log.method} {log.route?.substring(0, 30)}
+                                                        </Typography>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Typography variant="caption">
+                                                            {formatDuration(log.duration || 0)}
+                                                        </Typography>
+                                                    </TableCell>
+                                                    <TableCell align="center">
+                                                        <Tooltip title="Ver detalles">
+                                                            <IconButton
+                                                                size="small"
+                                                                onClick={() => handleLogSelect(log)}
+                                                            >
+                                                                <Visibility fontSize="small" />
+                                                            </IconButton>
+                                                        </Tooltip>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))
+                                        ) : (
+                                            <TableRow>
+                                                <TableCell colSpan={6} align="center">
+                                                    <Typography variant="body2" color="text.secondary">
+                                                        No hay logs disponibles
+                                                    </Typography>
                                                 </TableCell>
                                             </TableRow>
-                                        ))}
+                                        )}
                                     </TableBody>
                                 </Table>
                             </TableContainer>
@@ -652,153 +797,153 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
 
                     {activeTab === 2 && (
                         <Box>
-                            <Typography variant="h6" className="mb-4">
+                            <Typography variant="subtitle1" className="font-bold mb-3">
                                 Métricas del Sistema
                             </Typography>
 
-                            <Grid container spacing={3}>
+                            <Grid container spacing={2}>
                                 {/* CPU */}
-                                <Grid item xs={12} md={6}>
-                                    <Card>
-                                        <CardContent>
+                                <Grid item xs={12} sm={6} md={4}>
+                                    <Card className="h-full">
+                                        <CardContent className="p-3">
                                             <Box className="flex items-center justify-between mb-2">
-                                                <Typography variant="h6" className="font-bold">
+                                                <Typography variant="body2" className="font-bold">
                                                     CPU
                                                 </Typography>
-                                                <Speed />
+                                                <Speed fontSize="small" />
                                             </Box>
-                                            <Typography variant="h4" className="font-bold mb-2">
-                                                {mockSystemMetrics.cpu.usage}%
+                                            <Typography variant="h6" className="font-bold mb-1">
+                                                {(systemMetrics ?? mockSystemMetrics).cpu.usage}%
                                             </Typography>
                                             <LinearProgress
                                                 variant="determinate"
-                                                value={mockSystemMetrics.cpu.usage}
-                                                className="mb-2"
+                                                value={(systemMetrics ?? mockSystemMetrics).cpu.usage}
+                                                className="mb-1"
+                                                size="small"
                                             />
-                                            <Typography variant="body2" className="text-gray-600">
-                                                Load: {mockSystemMetrics.cpu.load.join(', ')}
+                                            <Typography variant="caption" className="text-gray-600">
+                                                Load: {(systemMetrics ?? mockSystemMetrics).cpu.load.join(', ')}
                                             </Typography>
                                         </CardContent>
                                     </Card>
                                 </Grid>
 
                                 {/* Memory */}
-                                <Grid item xs={12} md={6}>
-                                    <Card>
-                                        <CardContent>
+                                <Grid item xs={12} sm={6} md={4}>
+                                    <Card className="h-full">
+                                        <CardContent className="p-3">
                                             <Box className="flex items-center justify-between mb-2">
-                                                <Typography variant="h6" className="font-bold">
+                                                <Typography variant="body2" className="font-bold">
                                                     Memoria
                                                 </Typography>
-                                                <Memory />
+                                                <Memory fontSize="small" />
                                             </Box>
-                                            <Typography variant="h4" className="font-bold mb-2">
-                                                {mockSystemMetrics.memory.percentage}%
+                                            <Typography variant="h6" className="font-bold mb-1">
+                                                {(systemMetrics ?? mockSystemMetrics).memory.percentage}%
                                             </Typography>
                                             <LinearProgress
                                                 variant="determinate"
-                                                value={mockSystemMetrics.memory.percentage}
-                                                className="mb-2"
+                                                value={(systemMetrics ?? mockSystemMetrics).memory.percentage}
+                                                className="mb-1"
+                                                size="small"
                                             />
-                                            <Typography variant="body2" className="text-gray-600">
-                                                {mockSystemMetrics.memory.used}MB / {mockSystemMetrics.memory.total}MB
+                                            <Typography variant="caption" className="text-gray-600">
+                                                {(systemMetrics ?? mockSystemMetrics).memory.used}MB / {(systemMetrics ?? mockSystemMetrics).memory.total}MB
                                             </Typography>
                                         </CardContent>
                                     </Card>
                                 </Grid>
 
                                 {/* Disk */}
-                                <Grid item xs={12} md={6}>
-                                    <Card>
-                                        <CardContent>
+                                <Grid item xs={12} sm={6} md={4}>
+                                    <Card className="h-full">
+                                        <CardContent className="p-3">
                                             <Box className="flex items-center justify-between mb-2">
-                                                <Typography variant="h6" className="font-bold">
+                                                <Typography variant="body2" className="font-bold">
                                                     Disco
                                                 </Typography>
-                                                <Storage />
+                                                <Storage fontSize="small" />
                                             </Box>
-                                            <Typography variant="h4" className="font-bold mb-2">
-                                                {mockSystemMetrics.disk.percentage}%
+                                            <Typography variant="h6" className="font-bold mb-1">
+                                                {(systemMetrics ?? mockSystemMetrics).disk.percentage}%
                                             </Typography>
                                             <LinearProgress
                                                 variant="determinate"
-                                                value={mockSystemMetrics.disk.percentage}
-                                                className="mb-2"
+                                                value={(systemMetrics ?? mockSystemMetrics).disk.percentage}
+                                                className="mb-1"
+                                                size="small"
                                             />
-                                            <Typography variant="body2" className="text-gray-600">
-                                                {mockSystemMetrics.disk.used}GB / {mockSystemMetrics.disk.total}GB
+                                            <Typography variant="caption" className="text-gray-600">
+                                                {(systemMetrics ?? mockSystemMetrics).disk.used}GB / {(systemMetrics ?? mockSystemMetrics).disk.total}GB
                                             </Typography>
                                         </CardContent>
                                     </Card>
                                 </Grid>
 
                                 {/* Network */}
-                                <Grid item xs={12} md={6}>
-                                    <Card>
-                                        <CardContent>
+                                <Grid item xs={12} sm={6} md={4}>
+                                    <Card className="h-full">
+                                        <CardContent className="p-3">
                                             <Box className="flex items-center justify-between mb-2">
-                                                <Typography variant="h6" className="font-bold">
+                                                <Typography variant="body2" className="font-bold">
                                                     Red
                                                 </Typography>
-                                                <NetworkCheck />
+                                                <NetworkCheck fontSize="small" />
                                             </Box>
-                                            <Typography variant="h4" className="font-bold mb-2">
-                                                {mockSystemMetrics.network.connections}
+                                            <Typography variant="h6" className="font-bold mb-1">
+                                                {(systemMetrics ?? mockSystemMetrics).network.connections}
                                             </Typography>
-                                            <Typography variant="body2" className="text-gray-600 mb-1">
+                                            <Typography variant="caption" className="text-gray-600">
                                                 Conexiones activas
                                             </Typography>
-                                            <Typography variant="body2" className="text-gray-600">
-                                                In: {formatBytes(mockSystemMetrics.network.bytesIn)} |
-                                                Out: {formatBytes(mockSystemMetrics.network.bytesOut)}
+                                            <Typography variant="caption" className="text-gray-600 block">
+                                                In: {formatBytes((systemMetrics ?? mockSystemMetrics).network.bytesIn)} | Out: {formatBytes((systemMetrics ?? mockSystemMetrics).network.bytesOut)}
                                             </Typography>
                                         </CardContent>
                                     </Card>
                                 </Grid>
 
                                 {/* Database */}
-                                <Grid item xs={12} md={6}>
-                                    <Card>
-                                        <CardContent>
+                                <Grid item xs={12} sm={6} md={4}>
+                                    <Card className="h-full">
+                                        <CardContent className="p-3">
                                             <Box className="flex items-center justify-between mb-2">
-                                                <Typography variant="h6" className="font-bold">
+                                                <Typography variant="body2" className="font-bold">
                                                     Base de Datos
                                                 </Typography>
-                                                <Storage />
+                                                <Storage fontSize="small" />
                                             </Box>
-                                            <Typography variant="h4" className="font-bold mb-2">
-                                                {mockSystemMetrics.database.connections}
+                                            <Typography variant="h6" className="font-bold mb-1">
+                                                {(systemMetrics ?? mockSystemMetrics).database.connections}
                                             </Typography>
-                                            <Typography variant="body2" className="text-gray-600 mb-1">
+                                            <Typography variant="caption" className="text-gray-600">
                                                 Conexiones activas
                                             </Typography>
-                                            <Typography variant="body2" className="text-gray-600">
-                                                Tiempo promedio: {mockSystemMetrics.database.queryTime}ms |
-                                                Lentas: {mockSystemMetrics.database.slowQueries}
+                                            <Typography variant="caption" className="text-gray-600 block">
+                                                Tiempo: {(systemMetrics ?? mockSystemMetrics).database.queryTime}ms | Lentas: {(systemMetrics ?? mockSystemMetrics).database.slowQueries}
                                             </Typography>
                                         </CardContent>
                                     </Card>
                                 </Grid>
 
                                 {/* Cache */}
-                                <Grid item xs={12} md={6}>
-                                    <Card>
-                                        <CardContent>
+                                <Grid item xs={12} sm={6} md={4}>
+                                    <Card className="h-full">
+                                        <CardContent className="p-3">
                                             <Box className="flex items-center justify-between mb-2">
-                                                <Typography variant="h6" className="font-bold">
+                                                <Typography variant="body2" className="font-bold">
                                                     Cache
                                                 </Typography>
-                                                <Memory />
+                                                <Memory fontSize="small" />
                                             </Box>
-                                            <Typography variant="h4" className="font-bold mb-2">
-                                                {mockSystemMetrics.cache.hitRate}%
+                                            <Typography variant="h6" className="font-bold mb-1">
+                                                {(systemMetrics ?? mockSystemMetrics).cache.hitRate}%
                                             </Typography>
-                                            <Typography variant="body2" className="text-gray-600 mb-1">
+                                            <Typography variant="caption" className="text-gray-600">
                                                 Hit Rate
                                             </Typography>
-                                            <Typography variant="body2" className="text-gray-600">
-                                                Hits: {mockSystemMetrics.cache.hits} |
-                                                Misses: {mockSystemMetrics.cache.misses}
+                                            <Typography variant="caption" className="text-gray-600 block">
+                                                Hits: {(systemMetrics ?? mockSystemMetrics).cache.hits} | Misses: {(systemMetrics ?? mockSystemMetrics).cache.misses}
                                             </Typography>
                                         </CardContent>
                                     </Card>
@@ -809,91 +954,113 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
 
                     {activeTab === 3 && (
                         <Box>
-                            <Typography variant="h6" className="mb-4">
+                            <Typography variant="subtitle1" className="font-bold mb-3">
                                 Alertas del Sistema
                             </Typography>
 
-                            <TableContainer component={Paper}>
-                                <Table>
+                            <TableContainer component={Paper} className="max-h-[calc(100vh-300px)]">
+                                <Table size="small" stickyHeader>
                                     <TableHead>
                                         <TableRow>
-                                            <TableCell>Nombre</TableCell>
-                                            <TableCell>Severidad</TableCell>
-                                            <TableCell>Estado</TableCell>
-                                            <TableCell>Métrica</TableCell>
-                                            <TableCell>Valor Actual</TableCell>
-                                            <TableCell>Disparada</TableCell>
-                                            <TableCell>Acciones</TableCell>
+                                            <TableCell className="font-bold">Alerta</TableCell>
+                                            <TableCell className="font-bold">Severidad</TableCell>
+                                            <TableCell className="font-bold">Estado</TableCell>
+                                            <TableCell className="font-bold">Métrica</TableCell>
+                                            <TableCell className="font-bold">Valor</TableCell>
+                                            <TableCell className="font-bold">Disparada</TableCell>
+                                            <TableCell className="font-bold" align="center">Acciones</TableCell>
                                         </TableRow>
                                     </TableHead>
                                     <TableBody>
-                                        {mockAlerts.map((alert) => (
-                                            <TableRow key={alert.id} hover>
-                                                <TableCell>
-                                                    <Box>
-                                                        <Typography variant="body2" className="font-bold">
-                                                            {alert.name}
+                                        {alerts.length > 0 ? (
+                                            alerts.map((alert) => (
+                                                <TableRow key={alert.id} hover>
+                                                    <TableCell>
+                                                        <Box>
+                                                            <Typography variant="body2" className="font-medium">
+                                                                {alert.name}
+                                                            </Typography>
+                                                            <Typography variant="caption" className="text-gray-600">
+                                                                {alert.message}
+                                                            </Typography>
+                                                        </Box>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Chip
+                                                            label={alert.severity}
+                                                            size="small"
+                                                            color={getSeverityColor(alert.severity) as any}
+                                                            className="text-xs"
+                                                        />
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Chip
+                                                            label={alert.status}
+                                                            size="small"
+                                                            color={getStatusColor(alert.status) as any}
+                                                            className="text-xs"
+                                                        />
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Typography variant="caption" className="font-mono">
+                                                            {alert.metric}
                                                         </Typography>
-                                                        <Typography variant="caption" className="text-gray-600">
-                                                            {alert.message}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Typography variant="caption">
+                                                            {alert.currentValue} / {alert.threshold}
                                                         </Typography>
-                                                    </Box>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Chip
-                                                        label={alert.severity}
-                                                        size="small"
-                                                        color={getSeverityColor(alert.severity) as any}
-                                                        variant="outlined"
-                                                    />
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Chip
-                                                        label={alert.status}
-                                                        size="small"
-                                                        color={getStatusColor(alert.status) as any}
-                                                        variant="outlined"
-                                                    />
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Typography variant="body2" className="font-mono">
-                                                        {alert.metric}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Typography variant="caption">
+                                                            {formatTime(alert.triggeredAt)}
+                                                        </Typography>
+                                                    </TableCell>
+                                                    <TableCell align="center">
+                                                        <Box className="flex items-center justify-center gap-1">
+                                                            {!alert.acknowledged && !alert.resolved && (
+                                                                <Tooltip title="Reconocer">
+                                                                    <IconButton
+                                                                        size="small"
+                                                                        color="info"
+                                                                        onClick={() => handleAcknowledgeAlert(alert.id)}
+                                                                    >
+                                                                        <CheckCircle fontSize="small" />
+                                                                    </IconButton>
+                                                                </Tooltip>
+                                                            )}
+                                                            {!alert.resolved && (
+                                                                <Tooltip title="Resolver">
+                                                                    <IconButton
+                                                                        size="small"
+                                                                        color="success"
+                                                                        onClick={() => handleResolveAlert(alert.id)}
+                                                                    >
+                                                                        <CheckCircle fontSize="small" />
+                                                                    </IconButton>
+                                                                </Tooltip>
+                                                            )}
+                                                            <Tooltip title="Ver detalles">
+                                                                <IconButton
+                                                                    size="small"
+                                                                    onClick={() => handleAlertSelect(alert)}
+                                                                >
+                                                                    <Visibility fontSize="small" />
+                                                                </IconButton>
+                                                            </Tooltip>
+                                                        </Box>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))
+                                        ) : (
+                                            <TableRow>
+                                                <TableCell colSpan={7} align="center">
+                                                    <Typography variant="body2" color="text.secondary">
+                                                        No hay alertas disponibles
                                                     </Typography>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Typography variant="body2">
-                                                        {alert.currentValue} / {alert.threshold}
-                                                    </Typography>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Typography variant="body2">
-                                                        {new Date(alert.triggeredAt).toLocaleString()}
-                                                    </Typography>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Box className="flex items-center gap-1">
-                                                        <Tooltip title="Reconocer">
-                                                            <IconButton size="small" color="info">
-                                                                <CheckCircle />
-                                                            </IconButton>
-                                                        </Tooltip>
-                                                        <Tooltip title="Resolver">
-                                                            <IconButton size="small" color="success">
-                                                                <CheckCircle />
-                                                            </IconButton>
-                                                        </Tooltip>
-                                                        <Tooltip title="Ver detalles">
-                                                            <IconButton
-                                                                size="small"
-                                                                onClick={() => handleAlertSelect(alert)}
-                                                            >
-                                                                <Visibility />
-                                                            </IconButton>
-                                                        </Tooltip>
-                                                    </Box>
                                                 </TableCell>
                                             </TableRow>
-                                        ))}
+                                        )}
                                     </TableBody>
                                 </Table>
                             </TableContainer>
@@ -902,37 +1069,41 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
 
                     {activeTab === 4 && (
                         <Box>
-                            <Box className="flex items-center justify-between mb-4">
-                                <Typography variant="h6">
+                            <Box className="flex items-center justify-between mb-3">
+                                <Typography variant="subtitle1" className="font-bold">
                                     Tests Automatizados
                                 </Typography>
                                 <Box className="flex gap-2">
                                     <Button
                                         variant="outlined"
-                                        startIcon={<PlayArrow />}
+                                        size="small"
+                                        startIcon={<PlayArrow fontSize="small" />}
                                         onClick={() => handleRunTests('unit')}
+                                        disabled={runTestSuiteMutation.isPending}
                                     >
-                                        Unit Tests
+                                        Unit
                                     </Button>
                                     <Button
                                         variant="outlined"
-                                        startIcon={<PlayArrow />}
+                                        size="small"
+                                        startIcon={<PlayArrow fontSize="small" />}
                                         onClick={() => handleRunTests('e2e')}
+                                        disabled={runTestSuiteMutation.isPending}
                                     >
-                                        E2E Tests
+                                        E2E
                                     </Button>
                                 </Box>
                             </Box>
 
-                            <Grid container spacing={3}>
-                                {mockTestSuites.map((suite) => (
-                                    <Grid item xs={12} md={6} key={suite.id}>
+                            <Grid container spacing={2}>
+                                {(testSuites.length > 0 ? testSuites : mockTestSuites).map((suite) => (
+                                    <Grid item xs={12} sm={6} md={4} key={suite.id}>
                                         <Card className="h-full">
-                                            <CardContent>
+                                            <CardContent className="p-3">
                                                 <Box className="flex items-center justify-between mb-2">
                                                     <Box className="flex items-center gap-2">
-                                                        <BugReport />
-                                                        <Typography variant="h6" className="font-bold">
+                                                        <BugReport fontSize="small" />
+                                                        <Typography variant="body2" className="font-bold">
                                                             {suite.name}
                                                         </Typography>
                                                     </Box>
@@ -940,46 +1111,48 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
                                                         label={suite.status}
                                                         size="small"
                                                         color={getStatusColor(suite.status) as any}
-                                                        variant="outlined"
+                                                        className="text-xs"
                                                     />
                                                 </Box>
 
-                                                <Typography variant="body2" className="text-gray-600 mb-3">
-                                                    {suite.type.toUpperCase()} • {suite.duration}ms
+                                                <Typography variant="caption" className="text-gray-600 mb-2 block">
+                                                    {suite.type.toUpperCase()} • {formatDuration(suite.duration)}
                                                 </Typography>
 
-                                                <Box className="space-y-2">
+                                                <Box className="space-y-1">
                                                     <Box className="flex justify-between items-center">
-                                                        <Typography variant="body2">Total:</Typography>
-                                                        <Typography variant="body2" className="font-bold">
+                                                        <Typography variant="caption">Total:</Typography>
+                                                        <Typography variant="caption" className="font-bold">
                                                             {suite.summary.total}
                                                         </Typography>
                                                     </Box>
                                                     <Box className="flex justify-between items-center">
-                                                        <Typography variant="body2">Pasaron:</Typography>
-                                                        <Typography variant="body2" className="font-bold text-green-600">
+                                                        <Typography variant="caption">Pasaron:</Typography>
+                                                        <Typography variant="caption" className="font-bold text-green-600">
                                                             {suite.summary.passed}
                                                         </Typography>
                                                     </Box>
                                                     <Box className="flex justify-between items-center">
-                                                        <Typography variant="body2">Fallaron:</Typography>
-                                                        <Typography variant="body2" className="font-bold text-red-600">
+                                                        <Typography variant="caption">Fallaron:</Typography>
+                                                        <Typography variant="caption" className="font-bold text-red-600">
                                                             {suite.summary.failed}
                                                         </Typography>
                                                     </Box>
                                                     {suite.summary.coverage && (
                                                         <Box className="flex justify-between items-center">
-                                                            <Typography variant="body2">Cobertura:</Typography>
-                                                            <Typography variant="body2" className="font-bold">
+                                                            <Typography variant="caption">Cobertura:</Typography>
+                                                            <Typography variant="caption" className="font-bold">
                                                                 {suite.summary.coverage.lines}%
                                                             </Typography>
                                                         </Box>
                                                     )}
                                                 </Box>
 
-                                                <Box className="mt-3 text-xs text-gray-500">
-                                                    Completado: {new Date(suite.completedAt!).toLocaleString()}
-                                                </Box>
+                                                {suite.completedAt && (
+                                                    <Box className="mt-2 text-xs text-gray-500">
+                                                        {formatTime(suite.completedAt)}
+                                                    </Box>
+                                                )}
                                             </CardContent>
                                         </Card>
                                     </Grid>
@@ -989,6 +1162,61 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
                     )}
                 </CardContent>
             </Card>
+
+            {/* Dialog de confirmación para borrar sesiones */}
+            <Dialog
+                open={deleteSessionsDialogOpen}
+                onClose={() => !deletingSessions && setDeleteSessionsDialogOpen(false)}
+                maxWidth="sm"
+                fullWidth
+            >
+                <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'error.main' }}>
+                    <DeleteForever />
+                    <Typography variant="h6" className="font-bold">
+                        ⚠️ Confirmar Borrado de Sesiones
+                    </Typography>
+                </DialogTitle>
+                <DialogContent>
+                    <DialogContentText>
+                        <Alert severity="error" className="mb-3">
+                            <Typography variant="body2" className="font-bold mb-2">
+                                Esta operación es IRREVERSIBLE y eliminará:
+                            </Typography>
+                            <Typography variant="body2" component="div" className="ml-4">
+                                <ul className="list-disc space-y-1">
+                                    <li>Todas las sesiones de la organización</li>
+                                    <li>Todos los eventos de estabilidad</li>
+                                    <li>Todas las mediciones GPS, CAN y Rotativo</li>
+                                    <li>Todos los segmentos operacionales</li>
+                                    <li>Todas las violaciones de velocidad</li>
+                                    <li>Todas las métricas de calidad</li>
+                                </ul>
+                            </Typography>
+                        </Alert>
+                        <Typography variant="body2" className="mt-3">
+                            ¿Estás seguro de que deseas continuar? Esta acción no se puede deshacer.
+                        </Typography>
+                    </DialogContentText>
+                </DialogContent>
+                <DialogActions sx={{ px: 3, pb: 2 }}>
+                    <Button
+                        onClick={() => setDeleteSessionsDialogOpen(false)}
+                        disabled={deletingSessions}
+                        variant="outlined"
+                    >
+                        Cancelar
+                    </Button>
+                    <Button
+                        onClick={handleDeleteAllSessions}
+                        disabled={deletingSessions}
+                        variant="contained"
+                        color="error"
+                        startIcon={deletingSessions ? <CircularProgress size={16} /> : <DeleteForever />}
+                    >
+                        {deletingSessions ? 'Borrando...' : 'Confirmar Borrado'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
         </Box>
     );
 };

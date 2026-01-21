@@ -7,224 +7,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Organization {
-  id                    String                  @id @default(dbgenerated("gen_random_uuid()"))
-  name                  String
-  apiKey                String                  @unique
-  createdAt             DateTime                @default(now())
-  updatedAt             DateTime
-  AdvancedVehicleKPI    AdvancedVehicleKPI[]
-  DailyProcessingReport DailyProcessingReport[]
-  Event                 Event[]
-  FileState             FileState[]
-  geofences             Geofence[]
-  GeofenceEvent         GeofenceEvent[]
-  GeofenceRule          GeofenceRule[]
-  GeofenceVehicleState  GeofenceVehicleState[]
-  GestorDeEvento        GestorDeEvento[]
-  IngestionHistory      IngestionHistory[]
-  OrganizationConfig    OrganizationConfig?
-  parks                 Park[]
-  ProcessingEvent       ProcessingEvent[]
-  ProcessingReport      ProcessingReport[]
-  Report                Report[]
-  Session               Session[]
-  User                  User[]
-  Vehicle               Vehicle[]
-  zones                 Zone[]
-  speedViolations       SpeedViolation[]
-}
-
-model User {
-  id                String              @id @default(dbgenerated("gen_random_uuid()"))
-  email             String              @unique
-  name              String
-  password          String
-  organizationId    String?
-  createdAt         DateTime            @default(now())
-  updatedAt         DateTime
-  role              UserRole            @default(USER)
-  status            String              @default("ACTIVE")
-  GestorDeEvento    GestorDeEvento[]
-  InformeGenerado   InformeGenerado[]
-  LogAuditoria      LogAuditoria[]
-  MaintenanceRecord MaintenanceRecord[]
-  Notification      Notification[]
-  ProcessingReport  ProcessingReport[]
-  Report            Report[]
-  Session           Session[]
-  SessionUploadLog  SessionUploadLog[]
-  Organization      Organization?       @relation(fields: [organizationId], references: [id])
-  UserConfig        UserConfig?
-  Vehicle           Vehicle[]
-  ZoneAudit         ZoneAudit[]
-}
-
-model Park {
-  id               String         @id @default(dbgenerated("gen_random_uuid()"))
-  name             String
-  identifier       String         @unique
-  geometry         Json
-  organizationId   String
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
-  geometry_postgis String?
-  Event            Event[]
-  GeofenceRule     GeofenceRule[]
-  organization     Organization   @relation(fields: [organizationId], references: [id])
-  ParkKPI          ParkKPI[]
-  Session          Session[]
-  Vehicle          Vehicle[]
-  zones            Zone[]
-}
-
-model Zone {
-  id               String         @id @default(dbgenerated("gen_random_uuid()"))
-  name             String
-  type             String
-  geometry         Json
-  organizationId   String
-  parkId           String?
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
-  geometry_postgis String?
-  Event            Event[]
-  GeofenceRule     GeofenceRule[]
-  Session          Session[]
-  organization     Organization   @relation(fields: [organizationId], references: [id])
-  park             Park?          @relation(fields: [parkId], references: [id])
-  ZoneAudit        ZoneAudit[]
-}
-
-model Vehicle {
-  id                    String                  @id @default(dbgenerated("gen_random_uuid()"))
-  name                  String
-  model                 String
-  licensePlate          String                  @unique
-  brand                 String?
-  organizationId        String
-  createdAt             DateTime                @default(now())
-  updatedAt             DateTime
-  userId                String?
-  identifier            String                  @unique
-  type                  VehicleType
-  status                VehicleStatus           @default(ACTIVE)
-  parkId                String?
-  active                Boolean                 @default(true)
-  AdvancedVehicleKPI    AdvancedVehicleKPI[]
-  ArchivoSubido         ArchivoSubido[]
-  EjecucionEvento       EjecucionEvento[]
-  EventVehicle          EventVehicle[]
-  FileState             FileState[]
-  GestorDeEventoVehicle GestorDeEventoVehicle[]
-  IngestionHistory      IngestionHistory[]
-  InformeGenerado       InformeGenerado[]
-  MaintenanceRecord     MaintenanceRecord[]
-  ProcessingEvent       ProcessingEvent[]
-  RealtimePosition      RealtimePosition[]
-  Session               Session[]
-  SugerenciaIA          SugerenciaIA[]
-  speedViolations       SpeedViolation[]
-  Organization          Organization            @relation(fields: [organizationId], references: [id])
-  Park                  Park?                   @relation(fields: [parkId], references: [id])
-  User                  User?                   @relation(fields: [userId], references: [id])
-  VehicleConfiguration  VehicleConfiguration?
-  VehicleKPI            VehicleKPI[]
-}
-
-model Session {
-  id                       String                    @id @default(dbgenerated("gen_random_uuid()"))
-  vehicleId                String
-  userId                   String
-  endTime                  DateTime?
-  startTime                DateTime
-  createdAt                DateTime                  @default(now())
-  sequence                 Int
-  sessionNumber            Int
-  status                   SessionStatus             @default(ACTIVE)
-  updatedAt                DateTime
-  type                     SessionType               @default(ROUTINE)
-  weatherConditions        Json?
-  organizationId           String
-  parkId                   String?
-  zoneId                   String?
-  source                   String
-  parser_version           Int                       @default(1)
-  processing_version       String?                   @default("1.0")
-  matched_distance         Float?
-  matched_duration         Float?
-  matched_geometry         String?
-  matched_confidence       Float?
-  ArchivoSubido            ArchivoSubido[]
-  EjecucionEvento          EjecucionEvento[]
-  GpsMeasurement           GpsMeasurement[]
-  InformeGenerado          InformeGenerado[]
-  RotativoMeasurement      RotativoMeasurement[]
-  Organization             Organization              @relation(fields: [organizationId], references: [id])
-  Park                     Park?                     @relation(fields: [parkId], references: [id])
-  User                     User                      @relation(fields: [userId], references: [id])
-  Vehicle                  Vehicle                   @relation(fields: [vehicleId], references: [id])
-  Zone                     Zone?                     @relation(fields: [zoneId], references: [id])
-  SessionUploadLog         SessionUploadLog[]
-  StabilityMeasurement     StabilityMeasurement[]
-  SugerenciaIA             SugerenciaIA[]
-  stability_events         stability_events[]
-  OperationalStateSegments OperationalStateSegment[]
-  ProcessingLogs           ProcessingLog[]
-  speedViolations          SpeedViolation[]
-
-  // ✅ CORRECCIÓN P1: Añadir índices faltantes para optimizar queries frecuentes
-  @@index([organizationId])
-  @@index([organizationId, startTime])
-  @@index([vehicleId, startTime])
-}
-
-model Geofence {
-  id                               String                 @id @default(dbgenerated("gen_random_uuid()"))
-  externalId                       String?                @unique
-  name                             String
-  description                      String?
-  tag                              String?
-  type                             GeofenceType           @default(POLYGON)
-  mode                             GeofenceMode           @default(CAR)
-  enabled                          Boolean                @default(true)
-  live                             Boolean                @default(true)
-  geometry                         Json
-  geometryCenter                   Json?
-  geometryRadius                   Float?
-  disallowedPrecedingTagSubstrings Json?
-  ip                               Json?
-  organizationId                   String
-  createdAt                        DateTime               @default(now())
-  updatedAt                        DateTime               @updatedAt
-  organization                     Organization           @relation(fields: [organizationId], references: [id])
-  GeofenceEvent                    GeofenceEvent[]
-  GeofenceVehicleState             GeofenceVehicleState[]
-
-  @@index([organizationId])
-  @@index([externalId])
-  @@index([enabled])
-}
-
-model Report {
-  id             String       @id @default(dbgenerated("gen_random_uuid()"))
-  organizationId String
-  requestedById  String
-  filePath       String?
-  sizeBytes      Int?
-  params         Json
-  status         ReportStatus @default(PENDING)
-  expiresAt      DateTime
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime
-  sha256         String?
-  Organization   Organization @relation(fields: [organizationId], references: [id])
-  User           User         @relation(fields: [requestedById], references: [id])
-
-  @@index([organizationId])
-  @@index([status])
-}
-
 model AccionDisparada {
   id              String          @id @default(dbgenerated("gen_random_uuid()"))
   ejecucionId     String
@@ -295,24 +77,51 @@ model AdvancedVehicleKPI {
   @@index([date])
   @@index([organizationId, date])
   @@index([vehicleId, date])
+  @@index([organizationId, vehicleId, date(sort: Desc)], map: "idx_adv_kpi_org_vehicle_date")
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model ArchivoSubido {
-  id            String   @id @default(dbgenerated("gen_random_uuid()"))
-  nombre        String
-  tipo          String
-  sessionId     String?
-  vehiculoId    String?
-  fechaSubida   DateTime @default(now())
-  errores       String?
-  extraMetadata Json?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime
-  Session       Session? @relation(fields: [sessionId], references: [id])
-  Vehicle       Vehicle? @relation(fields: [vehiculoId], references: [id])
+  id                  String   @id @default(dbgenerated("gen_random_uuid()"))
+  nombre              String
+  tipo                String
+  sessionId           String?
+  vehiculoId          String?
+  fechaSubida         DateTime @default(now())
+  errores             String?
+  extraMetadata       Json?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime
+  lineasTotales       Int?     @default(0)
+  lineasValidas       Int?     @default(0)
+  lineasInvalidas     Int?     @default(0)
+  porcentajeValido    Float?   @default(0.0)
+  problemasDetectados Json?    @default("[]")
+  Session             Session? @relation(fields: [sessionId], references: [id])
+  Vehicle             Vehicle? @relation(fields: [vehiculoId], references: [id])
 }
 
-// ❌ ELIMINADO: CanMeasurement (NO HAY DATOS CAN EN EL SISTEMA)
+model CanMeasurement {
+  id               String   @id @default(dbgenerated("gen_random_uuid()"))
+  timestamp        DateTime
+  engineRpm        Float
+  vehicleSpeed     Float
+  fuelSystemStatus Float
+  sessionId        String
+  createdAt        DateTime @default(now())
+  temperature      Float?
+  updatedAt        DateTime
+  absActive        Boolean?
+  brakePressure    Float?
+  espActive        Boolean?
+  gearPosition     Int?
+  steeringAngle    Float?
+  throttlePosition Float?
+  Session          Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([sessionId, timestamp], map: "canmeasurement_sessionid_timestamp_unique")
+}
 
 model DailyProcessingReport {
   id                 String       @id @default(dbgenerated("gen_random_uuid()"))
@@ -329,29 +138,25 @@ model DailyProcessingReport {
   Organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 }
 
-model ProcessingReport {
-  id             String       @id @default(dbgenerated("gen_random_uuid()"))
-  userId         String
-  organizationId String
-  reportType     String
-  status         String // PENDING, PROCESSING, COMPLETED, FAILED
-  totalFiles     Int          @default(0)
-  totalSessions  Int          @default(0)
-  totalOmitted   Int          @default(0)
-  startTime      DateTime
-  endTime        DateTime?
-  duration       Int? // en segundos
-  errorMessage   String?
-  reportData     Json? // datos detallados del reporte
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  User           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model DataQualityMetrics {
+  id                  String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  sessionId           String    @unique
+  gpsTotal            Int       @default(0)
+  gpsValidas          Int       @default(0)
+  gpsSinSenal         Int       @default(0)
+  gpsInterpoladas     Int       @default(0)
+  porcentajeGPSValido Float     @default(0.0)
+  estabilidadTotal    Int       @default(0)
+  estabilidadValidas  Int       @default(0)
+  rotativoTotal       Int       @default(0)
+  rotativoValidas     Int       @default(0)
+  problemas           Json?     @default("[]")
+  createdAt           DateTime? @default(now()) @db.Timestamptz(6)
+  Session             Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade, map: "fk_data_quality_session")
 
-  @@index([organizationId])
-  @@index([userId])
-  @@index([status])
-  @@index([createdAt])
+  @@index([porcentajeGPSValido(sort: Desc)], map: "idx_data_quality_percentage")
+  @@index([sessionId], map: "idx_data_quality_session")
 }
 
 model EjecucionEvento {
@@ -459,28 +264,50 @@ model FileState {
   @@unique([fileHash, organizationId])
 }
 
-model ProcessingEvent {
-  id                  String             @id @default(dbgenerated("gen_random_uuid()"))
-  fileName            String
-  filePath            String
-  fileType            ProcessingFileType
-  vehicleId           String
-  organizationId      String
-  status              ProcessingStatus
-  dataPointsProcessed Int?
-  processingTime      Int?
-  errorMessage        String?
-  errorCode           String?
-  metadata            Json?
-  timestamp           DateTime           @default(now())
-  createdAt           DateTime           @default(now())
-  updatedAt           DateTime           @updatedAt
-  Organization        Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  Vehicle             Vehicle            @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model GeocodeCache {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  latitude  Decimal  @db.Decimal(8, 4)
+  longitude Decimal  @db.Decimal(9, 4)
+  address   String
+  provider  String?  @default("nominatim") @db.VarChar(50)
+  quality   String?  @db.VarChar(20)
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @default(now()) @db.Timestamp(6)
 
-  @@index([organizationId, timestamp])
-  @@index([vehicleId, timestamp])
-  @@index([status, timestamp])
+  @@unique([latitude, longitude], map: "unique_coordinates")
+  @@index([latitude, longitude], map: "idx_geocode_cache_coords")
+  @@index([createdAt], map: "idx_geocode_cache_created")
+}
+
+model Geofence {
+  id                               String                   @id @default(dbgenerated("gen_random_uuid()"))
+  externalId                       String?                  @unique
+  name                             String
+  description                      String?
+  tag                              String?
+  type                             GeofenceType             @default(POLYGON)
+  mode                             GeofenceMode             @default(CAR)
+  enabled                          Boolean                  @default(true)
+  live                             Boolean                  @default(true)
+  geometry                         Json
+  geometryCenter                   Json?
+  geometryRadius                   Float?
+  disallowedPrecedingTagSubstrings Json?
+  ip                               Json?
+  organizationId                   String
+  createdAt                        DateTime                 @default(now())
+  updatedAt                        DateTime
+  geometry_postgis                 Unsupported("geometry")?
+  Organization                     Organization             @relation(fields: [organizationId], references: [id])
+  GeofenceEvent                    GeofenceEvent[]
+  GeofenceVehicleState             GeofenceVehicleState[]
+
+  @@index([enabled])
+  @@index([externalId])
+  @@index([organizationId])
+  @@index([geometry_postgis], map: "idx_geofence_geom_gist", type: Gist)
+  @@index([organizationId, enabled], map: "idx_geofence_org_enabled")
 }
 
 model GeofenceEvent {
@@ -499,8 +326,9 @@ model GeofenceEvent {
   processed      Boolean             @default(false)
   createdAt      DateTime            @default(now())
   updatedAt      DateTime
-  Geofence       Geofence            @relation(fields: [geofenceId], references: [id], onDelete: Cascade)
-  Organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Geofence       Geofence            @relation(fields: [geofenceId], references: [id])
+  Organization   Organization        @relation(fields: [organizationId], references: [id])
+  Vehicle        Vehicle             @relation(fields: [vehicleId], references: [id])
 
   @@index([geofenceId])
   @@index([organizationId])
@@ -583,8 +411,9 @@ model GestorDeEventoVehicle {
   @@index([vehicleId])
 }
 
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model GpsMeasurement {
-  id         String                                 @id @default(dbgenerated("gen_random_uuid()"))
+  id         String                    @id @default(dbgenerated("gen_random_uuid()"))
   latitude   Float
   longitude  Float
   altitude   Float
@@ -592,19 +421,21 @@ model GpsMeasurement {
   satellites Int
   quality    String?
   sessionId  String
-  createdAt  DateTime                               @default(now())
+  createdAt  DateTime                  @default(now())
   hdop       Float?
   timestamp  DateTime
   updatedAt  DateTime
   fix        String?
   heading    Float?
   accuracy   Float?
-  geog       Unsupported("geography(Point, 4326)")?
-  Session    Session                                @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  geog       Unsupported("geography")?
+  Session    Session                   @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([sessionId, timestamp], map: "gpsmeasurement_sessionid_timestamp_unique")
   @@index([geog], map: "idx_gps_geog", type: Gist)
-  @@index([sessionId, timestamp, geog], map: "idx_gps_session_time_geog")
+  @@index([sessionId, timestamp], map: "idx_gps_measurement_session_timestamp")
+  @@index([sessionId, timestamp], map: "idx_gps_timestamp")
+  @@index([geog], map: "idx_gpsmeasurement_geog_gist", type: Gist)
 }
 
 model InformeGenerado {
@@ -625,6 +456,35 @@ model InformeGenerado {
   SugerenciaIA      SugerenciaIA?    @relation(fields: [sugerenciaIAId], references: [id])
   User              User             @relation(fields: [userId], references: [id])
   Vehicle           Vehicle?         @relation(fields: [vehicleId], references: [id])
+}
+
+model IngestionJob {
+  id             String             @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId String
+  vehicleId      String?
+  filePath       String
+  fileName       String
+  fileType       ProcessingFileType
+  fileHash       String
+  status         IngestionJobStatus @default(PENDING)
+  priority       Int                @default(0)
+  sessionIds     String[]           @default([])
+  errorMessage   String?
+  errorDetails   Json?
+  detectedAt     DateTime           @default(now())
+  startedAt      DateTime?
+  completedAt    DateTime?
+  processedBy    String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime
+  Organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Vehicle        Vehicle?           @relation(fields: [vehicleId], references: [id])
+
+  @@unique([fileHash, organizationId])
+  @@index([organizationId, detectedAt])
+  @@index([status])
+  @@index([status, priority])
+  @@index([vehicleId])
 }
 
 model LogAuditoria {
@@ -657,6 +517,33 @@ model MaintenanceRecord {
   Vehicle     Vehicle             @relation(fields: [vehicleId], references: [id])
 }
 
+model MissingFileAlert {
+  id              String        @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId  String
+  vehicleId       String
+  date            DateTime
+  expectedFiles   String[]      @default(["CAN", "ESTABILIDAD", "GPS", "ROTATIVO"])
+  missingFiles    String[]
+  uploadedFiles   String[]      @default([])
+  status          AlertStatus   @default(PENDING)
+  severity        AlertSeverity
+  notifiedAt      DateTime?
+  notifiedUsers   String[]      @default([])
+  resolvedAt      DateTime?
+  resolvedBy      String?
+  resolutionNotes String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime
+  Organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  User            User?         @relation(fields: [resolvedBy], references: [id])
+  Vehicle         Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, vehicleId, date])
+  @@index([organizationId, date, status])
+  @@index([status])
+  @@index([vehicleId, date])
+}
+
 model Notification {
   id         String              @id @default(dbgenerated("gen_random_uuid()"))
   userId     String
@@ -671,6 +558,68 @@ model Notification {
   User       User                @relation(fields: [userId], references: [id])
 }
 
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model OperationalKey {
+  id            String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  sessionId     String
+  keyType       Int
+  startTime     DateTime  @db.Timestamptz(6)
+  endTime       DateTime? @db.Timestamptz(6)
+  duration      Int?
+  startLat      Float?
+  startLon      Float?
+  endLat        Float?
+  endLon        Float?
+  rotativoState Boolean?
+  geofenceId    String?
+  details       Json?
+  createdAt     DateTime? @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime? @default(now()) @db.Timestamptz(6)
+  geofenceName  String?
+  keyTypeName   String?   @db.VarChar(20)
+  Session       Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade, map: "fk_operational_key_session")
+
+  @@index([sessionId, keyType], map: "idx_operational_key_session")
+  @@index([sessionId, keyType], map: "idx_operational_key_session_type")
+  @@index([startTime(sort: Desc)], map: "idx_operational_key_time")
+  @@index([keyType, startTime(sort: Desc)], map: "idx_operational_key_type")
+  @@index([keyTypeName], map: "idx_operational_key_type_name")
+}
+
+model Organization {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()"))
+  name                  String
+  apiKey                String                  @unique
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime
+  AdvancedVehicleKPI    AdvancedVehicleKPI[]
+  DailyProcessingReport DailyProcessingReport[]
+  Event                 Event[]
+  FileState             FileState[]
+  Geofence              Geofence[]
+  GeofenceEvent         GeofenceEvent[]
+  GeofenceRule          GeofenceRule[]
+  GeofenceVehicleState  GeofenceVehicleState[]
+  GestorDeEvento        GestorDeEvento[]
+  IngestionJob          IngestionJob[]
+  MissingFileAlert      MissingFileAlert[]
+  OrganizationConfig    OrganizationConfig?
+  Park                  Park[]
+  ProcessingEvent       ProcessingEvent[]
+  Report                Report[]
+  ScheduledReport       ScheduledReport[]
+  Session               Session[]
+  User                  User[]
+  Vehicle               Vehicle[]
+  Zone                  Zone[]
+  case_studies          case_studies[]
+  daily_kpi             daily_kpi[]
+  evaluations           evaluations[]
+  speed_violations      speed_violations[]
+  student_exercises     student_exercises[]
+  students              students[]
+}
+
 model OrganizationConfig {
   id                         String         @id @default(dbgenerated("gen_random_uuid()"))
   organizationId             String         @unique
@@ -678,14 +627,31 @@ model OrganizationConfig {
   notificationSettings       Json
   stabilityThresholds        Json
   telemetryThresholds        Json
-  // Automated Reports Configuration
-  automatedReportsEnabled    Boolean        @default(false)
-  automatedReportsFrequency  String? // 'weekly' | 'monthly'
-  automatedReportsRecipients String[]       @default([])
-  automatedReportsLastSent   DateTime?
   createdAt                  DateTime       @default(now())
   updatedAt                  DateTime
+  automatedReportsEnabled    Boolean        @default(false)
+  automatedReportsFrequency  String?
+  automatedReportsLastSent   DateTime?
+  automatedReportsRecipients String[]       @default([])
   Organization               Organization   @relation(fields: [organizationId], references: [id])
+}
+
+model Park {
+  id               String         @id @default(dbgenerated("gen_random_uuid()"))
+  name             String
+  identifier       String         @unique
+  geometry         Json
+  organizationId   String
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime
+  geometry_postgis String?
+  Event            Event[]
+  GeofenceRule     GeofenceRule[]
+  Organization     Organization   @relation(fields: [organizationId], references: [id])
+  ParkKPI          ParkKPI[]
+  Session          Session[]
+  Vehicle          Vehicle[]
+  Zone             Zone[]
 }
 
 model ParkKPI {
@@ -701,56 +667,30 @@ model ParkKPI {
   Park                Park     @relation(fields: [parkId], references: [id])
 }
 
-model QualityReport {
-  id        String   @id @default(dbgenerated("gen_random_uuid()"))
-  date      DateTime
-  metrics   Json
-  createdAt DateTime @default(now())
+model ProcessingEvent {
+  id                  String             @id @default(dbgenerated("gen_random_uuid()"))
+  fileName            String
+  filePath            String
+  fileType            ProcessingFileType
+  vehicleId           String
+  organizationId      String
+  status              ProcessingStatus
+  dataPointsProcessed Int?
+  processingTime      Int?
+  errorMessage        String?
+  errorCode           String?
+  metadata            Json?
+  timestamp           DateTime           @default(now())
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime
+  Organization        Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Vehicle             Vehicle            @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, timestamp])
+  @@index([status, timestamp])
+  @@index([vehicleId, timestamp])
 }
 
-model RealtimePosition {
-  id        String   @id @default(dbgenerated("gen_random_uuid()"))
-  vehicleId String
-  timestamp DateTime
-  lat       Float
-  lon       Float
-  alt       Float?
-  speed     Float?
-  hdop      Float?
-  source    String
-  Vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-
-  @@index([vehicleId, timestamp(sort: Desc)])
-  @@index([timestamp])
-}
-
-model RotativoMeasurement {
-  id        String    @id @default(dbgenerated("gen_random_uuid()"))
-  sessionId String
-  timestamp DateTime  @db.Timestamp(6)
-  state     String
-  createdAt DateTime? @default(now()) @db.Timestamp(6)
-  updatedAt DateTime? @default(now()) @db.Timestamp(6)
-  Session   Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "rotativomeasurement_sessionid_fkey")
-
-  @@unique([sessionId, timestamp], map: "rotativomeasurement_sessionid_timestamp_unique")
-  @@index([sessionId])
-  @@index([timestamp])
-}
-
-model SessionUploadLog {
-  id        String   @id @default(dbgenerated("gen_random_uuid()"))
-  sessionId String
-  userId    String
-  timestamp DateTime @default(now())
-  status    String
-  error     String?
-  source    String
-  Session   Session  @relation(fields: [sessionId], references: [id])
-  User      User     @relation(fields: [userId], references: [id])
-}
-
-/// Logs de procesamiento para trazabilidad y monitoreo
 model ProcessingLog {
   id                      String    @id @default(dbgenerated("gen_random_uuid()"))
   sessionId               String
@@ -771,16 +711,222 @@ model ProcessingLog {
   warnings                Json?     @default("[]")
   metadata                Json?     @default("{}")
   createdAt               DateTime  @default(now())
-  updatedAt               DateTime  @updatedAt
+  updatedAt               DateTime
   Session                 Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
-  @@index([sessionId])
-  @@index([status])
   @@index([createdAt(sort: Desc)])
   @@index([parserVersion])
+  @@index([sessionId])
   @@index([status, createdAt(sort: Desc)])
+  @@index([status])
 }
 
+model ProcessingReport {
+  id             String    @id @default(dbgenerated("gen_random_uuid()"))
+  userId         String
+  organizationId String
+  reportType     String
+  totalFiles     Int
+  totalSessions  Int
+  totalOmitted   Int
+  startTime      DateTime  @default(now())
+  endTime        DateTime?
+  duration       Int?
+  status         String
+  reportData     Json
+  errorMessage   String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime
+
+  @@index([createdAt])
+  @@index([organizationId])
+  @@index([userId])
+}
+
+model QualityReport {
+  id        String   @id @default(dbgenerated("gen_random_uuid()"))
+  date      DateTime
+  metrics   Json
+  createdAt DateTime @default(now())
+}
+
+model RealtimePosition {
+  id        String   @id @default(dbgenerated("gen_random_uuid()"))
+  vehicleId String
+  timestamp DateTime
+  lat       Float
+  lon       Float
+  alt       Float?
+  speed     Float?
+  hdop      Float?
+  source    String
+  Vehicle   Vehicle  @relation(fields: [vehicleId], references: [id])
+}
+
+model Report {
+  id             String       @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId String
+  requestedById  String
+  filePath       String?
+  sizeBytes      Int?
+  params         Json
+  status         ReportStatus @default(PENDING)
+  expiresAt      DateTime
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime
+  sha256         String?
+  Organization   Organization @relation(fields: [organizationId], references: [id])
+  User           User         @relation(fields: [requestedById], references: [id])
+
+  @@index([organizationId])
+  @@index([status])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model RotativoMeasurement {
+  id        String    @id @default(dbgenerated("gen_random_uuid()"))
+  sessionId String
+  timestamp DateTime  @db.Timestamp(6)
+  state     String
+  createdAt DateTime? @default(now()) @db.Timestamp(6)
+  updatedAt DateTime? @default(now()) @db.Timestamp(6)
+  key       Int?
+  Session   Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "rotativomeasurement_sessionid_fkey")
+
+  @@unique([sessionId, timestamp], map: "rotativomeasurement_sessionid_timestamp_unique")
+  @@index([sessionId])
+  @@index([timestamp])
+  @@index([sessionId, key, timestamp], map: "idx_rotativo_key_time")
+  @@index([sessionId, timestamp], map: "idx_rotativo_measurement_session_timestamp")
+  @@index([sessionId, state, timestamp], map: "idx_rotativo_state_time")
+}
+
+model ScheduledReport {
+  id                                   String          @id @default(dbgenerated("gen_random_uuid()"))
+  userId                               String
+  organizationId                       String
+  name                                 String
+  description                          String?
+  frequency                            ReportFrequency
+  dayOfWeek                            Int?
+  dayOfMonth                           Int?
+  timeOfDay                            String
+  timezone                             String          @default("Europe/Madrid")
+  filters                              Json
+  reportType                           ReportType
+  format                               ReportFormat
+  recipients                           String[]
+  isActive                             Boolean         @default(true)
+  lastRunAt                            DateTime?
+  nextRunAt                            DateTime
+  lastStatus                           String?
+  lastError                            String?
+  createdAt                            DateTime        @default(now())
+  updatedAt                            DateTime
+  createdBy                            String
+  User_ScheduledReport_createdByToUser User            @relation("ScheduledReport_createdByToUser", fields: [createdBy], references: [id])
+  Organization                         Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  User_ScheduledReport_userIdToUser    User            @relation("ScheduledReport_userIdToUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([isActive, nextRunAt])
+  @@index([nextRunAt])
+  @@index([organizationId, isActive])
+}
+
+model Session {
+  id                         String                       @id @default(dbgenerated("gen_random_uuid()"))
+  vehicleId                  String
+  userId                     String
+  endTime                    DateTime?
+  startTime                  DateTime
+  createdAt                  DateTime                     @default(now())
+  sequence                   Int
+  sessionNumber              Int
+  status                     SessionStatus                @default(ACTIVE)
+  updatedAt                  DateTime
+  type                       SessionType                  @default(ROUTINE)
+  weatherConditions          Json?
+  organizationId             String
+  parkId                     String?
+  zoneId                     String?
+  source                     String
+  matcheddistance            Float?
+  matchedduration            Float?
+  matchedgeometry            String?
+  matchedconfidence          Float?
+  processingversion          String?                      @default("1.0") @db.VarChar(20)
+  trainingMetadata           Json?
+  ArchivoSubido              ArchivoSubido[]
+  CanMeasurement             CanMeasurement[]
+  DataQualityMetrics         DataQualityMetrics?
+  EjecucionEvento            EjecucionEvento[]
+  GpsMeasurement             GpsMeasurement[]
+  InformeGenerado            InformeGenerado[]
+  OperationalKey             OperationalKey[]
+  ProcessingLog              ProcessingLog[]
+  RotativoMeasurement        RotativoMeasurement[]
+  Organization               Organization                 @relation(fields: [organizationId], references: [id])
+  Park                       Park?                        @relation(fields: [parkId], references: [id])
+  User                       User                         @relation(fields: [userId], references: [id])
+  Vehicle                    Vehicle                      @relation(fields: [vehicleId], references: [id])
+  Zone                       Zone?                        @relation(fields: [zoneId], references: [id])
+  SessionProcessingReport    SessionProcessingReport?
+  SessionUploadLog           SessionUploadLog[]
+  StabilityMeasurement       StabilityMeasurement[]
+  SugerenciaIA               SugerenciaIA[]
+  case_studies               case_studies[]
+  evaluations                evaluations[]
+  operational_state_segments operational_state_segments[]
+  processing_log             processing_log[]
+  speed_violations           speed_violations[]
+  stability_events           stability_events[]
+
+  @@index([organizationId])
+  @@index([organizationId, startTime])
+  @@index([vehicleId, startTime])
+  @@index([organizationId, startTime(sort: Desc)], map: "idx_session_org_starttime")
+  @@index([organizationId, status], map: "idx_session_org_status")
+  @@index([organizationId, vehicleId, startTime(sort: Desc)], map: "idx_session_org_vehicle_starttime")
+  @@index([trainingMetadata], map: "idx_session_training_metadata", type: Gin)
+  @@index([vehicleId, startTime(sort: Desc)], map: "idx_session_vehicle_date")
+}
+
+model SessionProcessingReport {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()"))
+  sessionId          String   @unique
+  filesProcessed     Json
+  gpsMetrics         Json
+  stabilityMetrics   Json
+  rotativoMetrics    Json
+  eventsDetected     Json
+  status             String
+  warnings           String[]
+  errors             String[]
+  processingStarted  DateTime
+  processingEnded    DateTime
+  processingDuration Int
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime
+  Session            Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([sessionId])
+  @@index([status])
+}
+
+model SessionUploadLog {
+  id        String   @id @default(dbgenerated("gen_random_uuid()"))
+  sessionId String
+  userId    String
+  timestamp DateTime @default(now())
+  status    String
+  error     String?
+  source    String
+  Session   Session  @relation(fields: [sessionId], references: [id])
+  User      User     @relation(fields: [userId], references: [id])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model StabilityMeasurement {
   id                  String   @id @default(dbgenerated("gen_random_uuid()"))
   timestamp           DateTime
@@ -812,9 +958,13 @@ model StabilityMeasurement {
   usciclo6            Float    @default(0)
   usciclo7            Float    @default(0)
   usciclo8            Float    @default(0)
+  sif                 Float?
   Session             Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([sessionId, timestamp], map: "stabilitymeasurement_sessionid_timestamp_unique")
+  @@index([sessionId, timestamp], map: "idx_stability_measurement_session_timestamp")
+  @@index([timestamp], map: "idx_stability_measurement_timestamp")
+  @@index([sessionId, timestamp], map: "idx_stability_timestamp")
 }
 
 model SugerenciaIA {
@@ -832,6 +982,50 @@ model SugerenciaIA {
   Vehicle         Vehicle?          @relation(fields: [vehicleId], references: [id])
 }
 
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model User {
+  id                                                    String              @id @default(dbgenerated("gen_random_uuid()"))
+  email                                                 String              @unique
+  name                                                  String
+  password                                              String
+  organizationId                                        String?
+  createdAt                                             DateTime            @default(now())
+  updatedAt                                             DateTime
+  role                                                  UserRole            @default(VIEWER)
+  status                                                String              @default("ACTIVE")
+  permissions                                           String[]            @default([])
+  managedParks                                          String[]            @default([])
+  lastLoginAt                                           DateTime?
+  passwordChangedAt                                     DateTime?
+  failedLoginAttempts                                   Int                 @default(0)
+  lockedUntil                                           DateTime?
+  googleId                                              String?             @unique
+  GestorDeEvento                                        GestorDeEvento[]
+  InformeGenerado                                       InformeGenerado[]
+  LogAuditoria                                          LogAuditoria[]
+  MaintenanceRecord                                     MaintenanceRecord[]
+  MissingFileAlert                                      MissingFileAlert[]
+  Notification                                          Notification[]
+  Report                                                Report[]
+  ScheduledReport_ScheduledReport_createdByToUser       ScheduledReport[]   @relation("ScheduledReport_createdByToUser")
+  ScheduledReport_ScheduledReport_userIdToUser          ScheduledReport[]   @relation("ScheduledReport_userIdToUser")
+  Session                                               Session[]
+  SessionUploadLog                                      SessionUploadLog[]
+  Organization                                          Organization?       @relation(fields: [organizationId], references: [id])
+  UserConfig                                            UserConfig?
+  Vehicle                                               Vehicle[]
+  ZoneAudit                                             ZoneAudit[]
+  case_studies                                          case_studies[]
+  evaluations                                           evaluations[]
+  student_exercises_student_exercises_reviewed_byToUser student_exercises[] @relation("student_exercises_reviewed_byToUser")
+  student_exercises_student_exercises_student_idToUser  student_exercises[] @relation("student_exercises_student_idToUser")
+  students                                              students[]
+
+  @@index([email])
+  @@index([organizationId, role])
+  @@index([status])
+}
+
 model UserConfig {
   id                      String   @id @default(dbgenerated("gen_random_uuid()"))
   userId                  String   @unique
@@ -844,15 +1038,72 @@ model UserConfig {
   User                    User     @relation(fields: [userId], references: [id])
 }
 
+model Vehicle {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()"))
+  name                  String
+  model                 String
+  licensePlate          String                  @unique
+  brand                 String?
+  organizationId        String
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime
+  userId                String?
+  identifier            String                  @unique
+  type                  VehicleType
+  status                VehicleStatus           @default(ACTIVE)
+  parkId                String?
+  active                Boolean                 @default(true)
+  AdvancedVehicleKPI    AdvancedVehicleKPI[]
+  ArchivoSubido         ArchivoSubido[]
+  EjecucionEvento       EjecucionEvento[]
+  EventVehicle          EventVehicle[]
+  FileState             FileState[]
+  GeofenceEvent         GeofenceEvent[]
+  GestorDeEventoVehicle GestorDeEventoVehicle[]
+  InformeGenerado       InformeGenerado[]
+  IngestionJob          IngestionJob[]
+  MaintenanceRecord     MaintenanceRecord[]
+  MissingFileAlert      MissingFileAlert[]
+  ProcessingEvent       ProcessingEvent[]
+  RealtimePosition      RealtimePosition[]
+  Session               Session[]
+  SugerenciaIA          SugerenciaIA[]
+  Organization          Organization            @relation(fields: [organizationId], references: [id])
+  Park                  Park?                   @relation(fields: [parkId], references: [id])
+  User                  User?                   @relation(fields: [userId], references: [id])
+  VehicleConfiguration  VehicleConfiguration?
+  VehicleKPI            VehicleKPI[]
+  daily_kpi             daily_kpi[]
+  speed_violations      speed_violations[]
+
+  @@index([identifier, organizationId], map: "idx_vehicle_identifier")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model VehicleConfiguration {
-  id                  String   @id @default(dbgenerated("gen_random_uuid()"))
-  vehicleId           String   @unique
+  id                  String    @id @default(dbgenerated("gen_random_uuid()"))
+  vehicleId           String    @unique
   stabilityThresholds Json
   telemetryThresholds Json
   maintenanceSchedule Json
-  createdAt           DateTime @default(now())
+  createdAt           DateTime  @default(now())
   updatedAt           DateTime
-  Vehicle             Vehicle  @relation(fields: [vehicleId], references: [id])
+  cgHeight            Float?    @default(1.6)
+  mass                Float?    @default(12000)
+  maxSpeed            Float?    @default(120)
+  trackWidth          Float?    @default(2.1)
+  wheelbase           Float?    @default(4.5)
+  wheelbaseFrontal    Float?    @default(1.1)
+  coeff               Float?
+  alpha               Float?
+  alphav              Float?
+  k1                  Float?    @default(1.15)
+  k2                  Float?    @default(1.0)
+  k3                  Float?    @default(0.7)
+  k4                  Float?    @default(1.1)
+  firmwareVersion     String?
+  calibrationDate     DateTime?
+  Vehicle             Vehicle   @relation(fields: [vehicleId], references: [id])
 }
 
 model VehicleKPI {
@@ -870,6 +1121,24 @@ model VehicleKPI {
   Vehicle          Vehicle  @relation(fields: [vehicleId], references: [id])
 }
 
+model Zone {
+  id               String         @id @default(dbgenerated("gen_random_uuid()"))
+  name             String
+  type             String
+  geometry         Json
+  organizationId   String
+  parkId           String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime
+  geometry_postgis String?
+  Event            Event[]
+  GeofenceRule     GeofenceRule[]
+  Session          Session[]
+  Organization     Organization   @relation(fields: [organizationId], references: [id])
+  Park             Park?          @relation(fields: [parkId], references: [id])
+  ZoneAudit        ZoneAudit[]
+}
+
 model ZoneAudit {
   id         String   @id @default(dbgenerated("gen_random_uuid()"))
   zoneId     String
@@ -882,193 +1151,498 @@ model ZoneAudit {
   Zone       Zone     @relation(fields: [zoneId], references: [id])
 }
 
-// ❌ ELIMINADO: debug_overspeed (Tabla debug ignorada, sin utilidad)
-
-model stability_events {
-  id              String   @id @default(dbgenerated("(gen_random_uuid())::text"))
-  session_id      String
-  timestamp       DateTime @db.Timestamptz(6)
-  lat             Float?
-  lon             Float?
-  type            String
-  severity        String? // Severidad del evento: LEVE, MODERADA, GRAVE, CRÍTICA
-  speed           Float? // Velocidad en km/h del evento
-  rotativoState   Int? // Estado del rotativo (0=apagado, 1=encendido, 2=clave2, 5=clave5)
-  details         Json?
-  keyType         Int? // Tipo de clave operacional en el momento del evento (0, 2, 5)
-  interpolatedGPS Boolean  @default(false) // Si las coordenadas GPS fueron interpoladas
-
-  // ✅ NUEVOS CAMPOS - Dirección y detalles de maniobra
-  turnDirection     String? @map("turn_direction") // 'derecha' | 'izquierda' | 'frontal' | 'recto' - Dirección de la curva/maniobra (basado en ax)
-  lateralAccel      Float?  @map("lateral_accel") // Aceleración lateral (ax) en m/s²
-  longitudinalAccel Float?  @map("longitudinal_accel") // Aceleración longitudinal (ay) en m/s²
-  verticalAccel     Float?  @map("vertical_accel") // Aceleración vertical (az) en m/s²
-  angularVelocity   Float?  @map("angular_velocity") // Magnitud velocidad angular total (sqrt(gx²+gy²+gz²)) en °/s
-
-  geog    Unsupported("geography(Point, 4326)")?
-  Session Session                                @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_session")
-
-  @@index([session_id], map: "idx_stability_events_session")
-  @@index([session_id, timestamp(sort: Desc)], map: "idx_stability_events_session_time")
-  // ✅ CORRECCIÓN P1: Añadir índice adicional sin sort para queries que no requieren orden descendente
-  @@index([session_id, timestamp], map: "idx_stability_events_session_timestamp")
-  @@index([timestamp], map: "idx_stability_events_time")
-  @@index([type], map: "idx_stability_events_type")
-  @@index([speed], map: "idx_stability_events_speed")
-  @@index([rotativoState], map: "idx_stability_events_rotativo")
-  @@index([turnDirection], map: "idx_stability_events_turn_direction") // ✅ NUEVO índice para filtrar por dirección
-  @@index([geog], map: "idx_stability_events_geog", type: Gist)
-}
-
-/// Tabla para persistir segmentos de claves operacionales (Mandamiento M2)
-/// Cada segmento representa un intervalo de tiempo en una clave específica
-model OperationalStateSegment {
-  id              String   @id @default(dbgenerated("gen_random_uuid()"))
-  sessionId       String
-  clave           Int // 0, 1, 2, 3, 4, 5
-  startTime       DateTime @db.Timestamptz(6)
-  endTime         DateTime @db.Timestamptz(6)
-  durationSeconds Int
-  metadata        Json? // Info adicional (geocerca, rotativo, velocidad promedio)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-
-  Session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-
-  @@index([sessionId])
-  @@index([sessionId, clave])
-  @@index([sessionId, startTime])
-  @@map("operational_state_segments")
-}
-
-/// Tabla para logging de uso de geocercas (Mandamiento M7)
-/// Registra cada llamada a Radar.com o fallback a BD local
-model GeofenceUsageLog {
-  id             String   @id @default(dbgenerated("gen_random_uuid()"))
+model application_logs {
+  id             String   @id
+  level          String
+  message        String
+  context        Json?
+  requestId      String?
+  userId         String?
+  organizationId String?
+  route          String?
+  method         String?
+  statusCode     Int?
+  duration       Int?
   timestamp      DateTime @default(now())
-  source         String // 'radar.com' | 'local_db'
+
+  @@index([level, timestamp])
+  @@index([organizationId, timestamp])
+  @@index([requestId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model case_studies {
+  id                String              @id @default(dbgenerated("(gen_random_uuid())::text"))
+  title             String              @db.VarChar(200)
+  description       String?
+  type              String              @db.VarChar(50)
+  tags              String[]
+  score             Int?
+  session_id        String?
+  vehicle_id        String              @db.VarChar(50)
+  vehicle_name      String?             @db.VarChar(200)
+  event_count       Int?                @default(0)
+  duration          Int?
+  distance          Decimal?            @db.Decimal(10, 2)
+  avg_speed         Decimal?            @db.Decimal(6, 2)
+  max_speed         Decimal?            @db.Decimal(6, 2)
+  rotativo_time     Int?
+  session_date      DateTime?           @db.Timestamp(6)
+  thumbnail_url     String?
+  is_favorite       Boolean?            @default(false)
+  created_by        String?
+  organization_id   String?
+  created_at        DateTime?           @default(now()) @db.Timestamp(6)
+  updated_at        DateTime?           @default(now()) @db.Timestamp(6)
+  correct_answers   Json?
+  User              User?               @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+  Organization      Organization?       @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  Session           Session?            @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  student_exercises student_exercises[]
+
+  @@index([created_by], map: "idx_case_studies_created_by")
+  @@index([session_date(sort: Desc)], map: "idx_case_studies_date")
+  @@index([organization_id], map: "idx_case_studies_organization")
+  @@index([session_id], map: "idx_case_studies_session")
+  @@index([tags], map: "idx_case_studies_tags", type: Gin)
+  @@index([type], map: "idx_case_studies_type")
+  @@index([vehicle_id], map: "idx_case_studies_vehicle")
+}
+
+model daily_kpi {
+  id                   String       @id @default(dbgenerated("gen_random_uuid()"))
+  vehicleId            String
+  organizationId       String
+  date                 DateTime     @db.Date
+  totalTimeInPark      Int          @default(0)
+  totalTimeInWorkshop  Int          @default(0)
+  totalTimeOperational Int          @default(0)
+  totalDistanceKm      Float        @default(0)
+  totalEvents          Int          @default(0)
+  clave0Minutes        Int          @default(0)
+  clave1Minutes        Int          @default(0)
+  clave2Minutes        Int          @default(0)
+  clave3Minutes        Int          @default(0)
+  clave4Minutes        Int          @default(0)
+  clave5Minutes        Int          @default(0)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime
+  Organization         Organization @relation(fields: [organizationId], references: [id])
+  Vehicle              Vehicle      @relation(fields: [vehicleId], references: [id])
+
+  @@unique([vehicleId, date])
+  @@index([date])
+  @@index([organizationId])
+  @@index([vehicleId])
+}
+
+/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
+model debug_overspeed {
+  id           String?
+  timestamp    DateTime?
+  latitude     Float?
+  longitude    Float?
+  speed_kmh    Float?
+  limite_via   Decimal?  @db.Decimal
+  tiene_limite Boolean?
+  motivo       String?
+
+  @@ignore
+}
+
+model error_events {
+  id             String   @id
+  message        String
+  stack          String?
+  type           String
+  route          String?
+  method         String?
+  userId         String?
+  organizationId String?
+  userAgent      String?
+  ipAddress      String?
+  context        Json?
+  firstSeen      DateTime @default(now())
+  lastSeen       DateTime @default(now())
+  count          Int      @default(1)
+  resolved       Boolean  @default(false)
+
+  @@index([organizationId, lastSeen])
+  @@index([resolved, lastSeen])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model evaluations {
+  id                String             @id @default(dbgenerated("(gen_random_uuid())::text"))
+  session_id        String
+  instructor_id     String
+  student_id        String?
+  student_name      String?            @db.VarChar(200)
+  score             Int
+  status            String             @db.VarChar(50)
+  event_count       Int?               @default(0)
+  duration          Int?
+  notes             String
+  rating            Int?
+  strong_points     String[]
+  improvement_areas String[]
+  vehicle_id        String?            @db.VarChar(50)
+  vehicle_name      String?            @db.VarChar(200)
+  session_date      DateTime?          @db.Timestamp(6)
+  organization_id   String
+  created_at        DateTime?          @default(now()) @db.Timestamp(6)
+  updated_at        DateTime?          @default(now()) @db.Timestamp(6)
+  exercise_id       String?
+  student_exercises student_exercises? @relation(fields: [exercise_id], references: [id], onUpdate: NoAction)
+  User              User               @relation(fields: [instructor_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  Organization      Organization       @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  Session           Session            @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([session_date], map: "idx_evaluations_date")
+  @@index([instructor_id], map: "idx_evaluations_instructor")
+  @@index([organization_id], map: "idx_evaluations_org")
+  @@index([score], map: "idx_evaluations_score")
+  @@index([session_id], map: "idx_evaluations_session")
+  @@index([status], map: "idx_evaluations_status")
+}
+
+model geofence_usage_logs {
+  id             String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  timestamp      DateTime @default(now()) @db.Timestamptz(6)
+  source         String
   organizationId String
-  operation      String // 'getParks' | 'isInGeofence' | 'getZones'
+  operation      String
   success        Boolean
   apiCalls       Int      @default(1)
   errorMessage   String?
-  createdAt      DateTime @default(now())
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
 
-  @@index([timestamp])
-  @@index([source, timestamp])
-  @@index([organizationId])
-  @@map("geofence_usage_logs")
+  @@index([organizationId], map: "idx_geofence_usage_logs_organization")
+  @@index([source, timestamp], map: "idx_geofence_usage_logs_source_timestamp")
+  @@index([timestamp], map: "idx_geofence_usage_logs_timestamp")
 }
 
-/// Tabla para persistir violaciones de velocidad (Mandamiento M6)
-/// Cada registro es un punto GPS que excede el límite de velocidad
-model SpeedViolation {
-  id             String   @id @default(dbgenerated("gen_random_uuid()"))
+model metric_aggregations {
+  id             String   @id
+  name           String
+  period         String
+  p50            Float
+  p95            Float
+  p99            Float
+  avg            Float
+  min            Float
+  max            Float
+  count          Int
+  timestamp      DateTime
+  organizationId String?
+
+  @@index([name, period, timestamp])
+}
+
+model metrics {
+  id             String   @id
+  name           String
+  value          Float
+  type           String
+  labels         Json?
+  timestamp      DateTime @default(now())
+  organizationId String?
+
+  @@index([name, timestamp])
+  @@index([organizationId, timestamp])
+}
+
+model operational_state_segments {
+  id              String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  sessionId       String
+  clave           Int
+  startTime       DateTime @db.Timestamptz(6)
+  endTime         DateTime @db.Timestamptz(6)
+  durationSeconds Int
+  metadata        Json?
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @db.Timestamptz(6)
+  Session         Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_operational_state_segments_session")
+
+  @@index([sessionId], map: "idx_operational_state_segments_session")
+  @@index([sessionId, clave], map: "idx_operational_state_segments_session_clave")
+  @@index([sessionId, startTime], map: "idx_operational_state_segments_session_start")
+}
+
+model performance_alerts {
+  id             String    @id
+  type           String
+  severity       String
+  message        String
+  metric         String
+  threshold      Float
+  currentValue   Float
+  organizationId String?
+  acknowledged   Boolean   @default(false)
+  resolved       Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  resolvedAt     DateTime?
+
+  @@index([organizationId, resolved, createdAt])
+}
+
+model processing_log {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id      String
+  processing_type String    @db.VarChar(50)
+  version         String    @db.VarChar(20)
+  started_at      DateTime? @default(now()) @db.Timestamp(6)
+  finished_at     DateTime? @db.Timestamp(6)
+  status          String?   @db.VarChar(20)
+  details         Json?
+  error_message   String?
+  created_at      DateTime? @default(now()) @db.Timestamp(6)
+  Session         Session   @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([session_id, created_at(sort: Desc)], map: "idx_processing_log_session")
+  @@index([status, created_at(sort: Desc)], map: "idx_processing_log_status")
+  @@index([processing_type, created_at(sort: Desc)], map: "idx_processing_log_type")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model spatial_ref_sys {
+  srid      Int     @id
+  auth_name String? @db.VarChar(256)
+  auth_srid Int?
+  srtext    String? @db.VarChar(2048)
+  proj4text String? @db.VarChar(2048)
+}
+
+model speed_limits_cache {
+  id          String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lat         Decimal                   @db.Decimal(10, 8)
+  lon         Decimal                   @db.Decimal(11, 8)
+  geog        Unsupported("geography")?
+  speed_limit Int
+  road_type   String?                   @db.VarChar(50)
+  source      String?                   @default("tomtom") @db.VarChar(50)
+  cached_at   DateTime?                 @default(now()) @db.Timestamp(6)
+  expires_at  DateTime?                 @default(dbgenerated("(now() + '30 days'::interval)")) @db.Timestamp(6)
+
+  @@unique([lat, lon], map: "unique_coords")
+  @@index([geog], map: "idx_speed_cache_geog", type: Gist)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model speed_limits_config {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  road_type       String    @db.VarChar(50)
+  vehicle_type    String    @db.VarChar(50)
+  speed_limit     Int
+  emergency_bonus Int?      @default(0)
+  organization_id String?   @db.Uuid
+  created_at      DateTime? @default(now()) @db.Timestamp(6)
+  updated_at      DateTime? @default(now()) @db.Timestamp(6)
+
+  @@unique([road_type, vehicle_type, organization_id])
+}
+
+model speed_violations {
+  id             String       @id @default(dbgenerated("(gen_random_uuid())::text"))
   sessionId      String
-  vehicleId      String
-  organizationId String
-  timestamp      DateTime @db.Timestamptz(6)
+  timestamp      DateTime     @db.Timestamptz(6)
   lat            Float
   lon            Float
-  snappedLat     Float?
-  snappedLon     Float?
   speed          Float
   speedLimit     Float
   excess         Float
-  violationType  String // 'correcto' | 'leve' | 'moderada' | 'grave'
-  roadType       String // 'urban' | 'interurban' | 'highway'
-  source         String   @default("google") // 'google' | 'cache' | 'tomtom' | 'default'
-  confidence     String   @default("unknown") // 'high' | 'medium' | 'low' | 'unknown'
-  placeId        String?
-  metadata       Json?
+  violationType  String
+  roadType       String
   rotativoOn     Boolean
   inPark         Boolean
-  createdAt      DateTime @default(now())
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  vehicleId      String
+  organizationId String
+  confidence     String?
+  source         String?
+  Organization   Organization @relation(fields: [organizationId], references: [id])
+  Session        Session      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  Vehicle        Vehicle      @relation(fields: [vehicleId], references: [id])
 
-  Session      Session      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  Vehicle      Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  Organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  @@index([sessionId])
-  @@index([sessionId, violationType])
-  @@index([timestamp])
-  @@index([violationType])
+  @@index([organizationId, violationType, timestamp(sort: Desc)], map: "idx_speed_org_type_time")
+  @@index([sessionId], map: "idx_speed_violations_session")
+  @@index([sessionId, timestamp], map: "idx_speed_violations_session_timestamp")
+  @@index([sessionId, violationType], map: "idx_speed_violations_session_type")
+  @@index([timestamp], map: "idx_speed_violations_timestamp")
+  @@index([violationType], map: "idx_speed_violations_type")
   @@index([organizationId])
   @@index([vehicleId])
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model stability_events {
+  id                 String                    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  session_id         String
+  timestamp          DateTime                  @db.Timestamptz(6)
+  lat                Float?
+  lon                Float?
+  type               String
+  details            Json?
+  rotativoState      Int?
+  speed              Float?
+  severity           String?                   @default("LEVE") @db.VarChar(20)
+  keyType            Int?
+  interpolatedGPS    Boolean?                  @default(false)
+  turn_direction     String?                   @db.VarChar(10)
+  lateral_accel      Float?
+  longitudinal_accel Float?
+  vertical_accel     Float?
+  angular_velocity   Float?
+  geog               Unsupported("geography")?
+  Session            Session                   @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_session")
+
+  @@unique([session_id, timestamp, type], map: "unique_event_per_session")
+  @@index([geog], map: "idx_stability_events_geog", type: Gist)
+  @@index([keyType, timestamp(sort: Desc)], map: "idx_stability_events_key_type")
+  @@index([rotativoState], map: "idx_stability_events_rotativo")
+  @@index([session_id], map: "idx_stability_events_session")
+  @@index([session_id, timestamp(sort: Desc)], map: "idx_stability_events_session_time")
+  @@index([session_id, timestamp], map: "idx_stability_events_session_timestamp")
+  @@index([severity, timestamp(sort: Desc)], map: "idx_stability_events_severity")
+  @@index([severity, timestamp(sort: Desc)], map: "idx_stability_events_severity_time")
+  @@index([speed], map: "idx_stability_events_speed")
+  @@index([timestamp], map: "idx_stability_events_time")
+  @@index([type], map: "idx_stability_events_type")
+  @@index([session_id, severity, timestamp(sort: Desc)], map: "idx_stability_session_sev_time")
+  @@index([session_id], map: "stability_events_session_idx")
+  @@index([timestamp], map: "stability_events_time_idx")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model student_badges {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id        String    @db.Uuid
+  badge_code        String    @db.VarChar(50)
+  badge_name        String    @db.VarChar(100)
+  badge_description String?
+  badge_icon        String?   @db.VarChar(50)
+  badge_category    String?   @db.VarChar(50)
+  earned_at         DateTime? @default(now()) @db.Timestamp(6)
+  session_id        String?
+  students          students  @relation(fields: [student_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([student_id, badge_code], map: "student_badges_unique")
+  @@index([badge_code], map: "idx_student_badges_code")
+  @@index([student_id], map: "idx_student_badges_student")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model student_exercises {
+  id                                       String        @id @default(dbgenerated("(gen_random_uuid())::text"))
+  case_study_id                            String
+  student_id                               String?
+  student_name                             String?       @db.VarChar(200)
+  identified_events                        String[]
+  identified_issues                        String[]
+  status                                   String?       @default("pending") @db.VarChar(50)
+  organization_id                          String
+  submitted_at                             DateTime?     @default(now()) @db.Timestamp(6)
+  reviewed_at                              DateTime?     @db.Timestamp(6)
+  reviewed_by                              String?
+  created_at                               DateTime?     @default(now()) @db.Timestamp(6)
+  updated_at                               DateTime?     @default(now()) @db.Timestamp(6)
+  evaluations                              evaluations[]
+  case_studies                             case_studies  @relation(fields: [case_study_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  Organization                             Organization  @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  User_student_exercises_reviewed_byToUser User?         @relation("student_exercises_reviewed_byToUser", fields: [reviewed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  User_student_exercises_student_idToUser  User?         @relation("student_exercises_student_idToUser", fields: [student_id], references: [id], onUpdate: NoAction)
+
+  @@index([case_study_id], map: "idx_student_exercises_case")
+  @@index([organization_id], map: "idx_student_exercises_org")
+  @@index([status], map: "idx_student_exercises_status")
+  @@index([submitted_at(sort: Desc)], map: "idx_student_exercises_submitted")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model student_progress {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id         String    @unique(map: "student_progress_unique") @db.Uuid
+  total_hours        Decimal?  @default(0) @db.Decimal(8, 2)
+  total_km           Decimal?  @default(0) @db.Decimal(10, 2)
+  total_sessions     Int?      @default(0)
+  total_evaluations  Int?      @default(0)
+  average_score      Decimal?  @db.Decimal(5, 2)
+  best_score         Int?
+  worst_score        Int?
+  last_score         Int?
+  approved_sessions  Int?      @default(0)
+  failed_sessions    Int?      @default(0)
+  improvement_rate   Decimal?  @db.Decimal(5, 2)
+  xp_points          Int?      @default(0)
+  badges             String[]  @default([])
+  first_session_date DateTime? @db.Timestamp(6)
+  last_session_date  DateTime? @db.Timestamp(6)
+  updated_at         DateTime? @default(now()) @db.Timestamp(6)
+  students           students  @relation(fields: [student_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([average_score], map: "idx_student_progress_score")
+  @@index([student_id], map: "idx_student_progress_student")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model students {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name             String            @db.VarChar(200)
+  email            String?           @db.VarChar(200)
+  phone            String?           @db.VarChar(50)
+  dni              String?           @db.VarChar(20)
+  license_type     String?           @db.VarChar(50)
+  license_number   String?           @db.VarChar(50)
+  license_expiry   DateTime?         @db.Date
+  status           String?           @default("activo") @db.VarChar(50)
+  level            String?           @default("novato") @db.VarChar(50)
+  notes            String?
+  photo_url        String?
+  organization_id  String
+  instructor_id    String?
+  created_at       DateTime?         @default(now()) @db.Timestamp(6)
+  updated_at       DateTime?         @default(now()) @db.Timestamp(6)
+  student_badges   student_badges[]
+  student_progress student_progress?
+  User             User?             @relation(fields: [instructor_id], references: [id], onUpdate: NoAction)
+  Organization     Organization      @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([instructor_id], map: "idx_students_instructor")
+  @@index([level], map: "idx_students_level")
+  @@index([organization_id], map: "idx_students_org")
+  @@index([status], map: "idx_students_status")
+}
+
+model web_vitals {
+  id             String   @id
+  name           String
+  value          Float
+  route          String?
+  userId         String?
+  organizationId String?
+  timestamp      DateTime @default(now())
+
+  @@index([name, timestamp])
   @@index([organizationId, timestamp])
-  @@map("speed_violations")
 }
 
-enum UserRole {
-  ADMIN
-  USER
-  OPERATOR
-  VIEWER
-}
-
-enum VehicleStatus {
-  ACTIVE
-  MAINTENANCE
-  INACTIVE
-  REPAIR
-}
-
-enum VehicleType {
-  TRUCK
-  VAN
-  CAR
-  BUS
-  MOTORCYCLE
-  OTHER
-  ESCALA
-  BRP
-  FORESTAL
-}
-
-enum SessionStatus {
-  ACTIVE
-  COMPLETED
-  CANCELLED
+enum AlertSeverity {
+  INFO
+  WARNING
   ERROR
-  PAUSED
-  PARTIAL
+  CRITICAL
 }
 
-enum SessionType {
-  ROUTINE
-  MAINTENANCE
-  EMERGENCY
-  TEST
-  TRAINING
-}
-
-enum ReportType {
-  STABILITY
-  CAN_GPS
-  AI
-  EVENT
-  COMPARATIVE
-  TRENDS
-  MAINTENANCE
-}
-
-enum ReportStatus {
+enum AlertStatus {
   PENDING
-  READY
-  FAILED
-}
-
-enum GeofenceType {
-  POLYGON
-  CIRCLE
-  RECTANGLE
-}
-
-enum GeofenceMode {
-  CAR
-  FOOT
-  BIKE
-  ALL
+  NOTIFIED
+  ACKNOWLEDGED
+  RESOLVED
+  IGNORED
 }
 
 enum EventConditionOperator {
@@ -1092,6 +1666,12 @@ enum EventConditionType {
 enum EventLogicOperator {
   AND
   OR
+}
+
+enum EventSeverity {
+  GRAVE
+  MODERADA
+  LEVE
 }
 
 enum EventStatus {
@@ -1123,6 +1703,26 @@ enum GeofenceEventType {
   EXIT
   INSIDE
   OUTSIDE
+}
+
+enum GeofenceMode {
+  CAR
+  FOOT
+  BIKE
+  ALL
+}
+
+enum GeofenceType {
+  POLYGON
+  CIRCLE
+  RECTANGLE
+}
+
+enum IngestionJobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
 }
 
 enum MaintenancePriority {
@@ -1167,21 +1767,8 @@ enum NotificationType {
   ALERT
 }
 
-enum ReportFormat {
-  PDF
-  EXCEL
-  CSV
-  JSON
-}
-
-enum ReportSchedule {
-  DAILY
-  WEEKLY
-  MONTHLY
-  CUSTOM
-}
-
 enum ProcessingFileType {
+  CAN
   ESTABILIDAD
   GPS
   ROTATIVO
@@ -1195,26 +1782,82 @@ enum ProcessingStatus {
   SKIPPED
 }
 
-model IngestionHistory {
-  id              String           @id @default(dbgenerated("gen_random_uuid()"))
-  organizationId  String
-  vehicleId       String
-  date            DateTime // Fecha del día que se procesó
-  operationType   String // 'SCAN', 'PROCESS', 'VALIDATE', 'CREATE_SESSION', 'ERROR'
-  status          ProcessingStatus @default(STARTED)
-  filesProcessed  Json? // Lista de archivos procesados con metadata
-  sessionsCreated String[]         @default([]) // IDs de sesiones creadas
-  errors          Json? // Errores encontrados durante el proceso
-  metadata        Json? // Información adicional (duración, tamaño archivos, etc.)
-  processingTime  Int? // Tiempo de procesamiento en ms
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+enum ReportFormat {
+  PDF
+  EXCEL
+  CSV
+  JSON
+}
 
-  Organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  Vehicle      Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+enum ReportFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  CUSTOM
+}
 
-  @@index([organizationId, date, operationType])
-  @@index([vehicleId, date])
-  @@index([status])
-  @@index([createdAt])
+enum ReportSchedule {
+  DAILY
+  WEEKLY
+  MONTHLY
+  CUSTOM
+}
+
+enum ReportStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+enum ReportType {
+  STABILITY
+  CAN_GPS
+  AI
+  EVENT
+  COMPARATIVE
+  TRENDS
+  MAINTENANCE
+}
+
+enum SessionStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  ERROR
+  PAUSED
+}
+
+enum SessionType {
+  ROUTINE
+  MAINTENANCE
+  EMERGENCY
+  TEST
+  TRAINING
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  OPERATOR
+  VIEWER
+}
+
+enum VehicleStatus {
+  ACTIVE
+  MAINTENANCE
+  INACTIVE
+  REPAIR
+}
+
+enum VehicleType {
+  TRUCK
+  VAN
+  CAR
+  BUS
+  MOTORCYCLE
+  OTHER
+  ESCALA
+  BRP
+  FORESTAL
+  FIRE_TRUCK
 }

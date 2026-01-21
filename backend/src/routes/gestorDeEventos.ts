@@ -289,8 +289,8 @@ router.post('/:eventId/generate-report', authenticate, async (req: any, res) => 
                 },
                 executions: {
                     include: {
-                        vehicle: true,
-                        session: true
+                        Vehicle: true,
+                        Session: true
                     },
                     orderBy: { triggeredAt: 'desc' }
                 }

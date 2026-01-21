@@ -28,6 +28,24 @@ process.env.CORS_ORIGIN = 'http://localhost:3000';
 process.env.RATE_LIMIT_WINDOW_MS = '900000';
 process.env.RATE_LIMIT_MAX_REQUESTS = '100';
 
+// ✅ Mock del logger para evitar problemas en tests
+jest.mock('./src/utils/logger', () => {
+    const mockLogger = {
+        info: jest.fn(),
+        error: jest.fn(),
+        warn: jest.fn(),
+        debug: jest.fn(),
+        http: jest.fn()
+    };
+
+    return {
+        createLogger: jest.fn(() => mockLogger),
+        logger: mockLogger,
+        loggerMiddleware: jest.fn((req, res, next) => next()),
+        loggerApp: mockLogger
+    };
+});
+
 // Configurar cliente de Prisma mock global para tests
 const mockPrisma = createMockPrisma();
 

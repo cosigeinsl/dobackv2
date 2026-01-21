@@ -75,7 +75,7 @@ Abre: **`GUIA_PRUEBAS_ACEPTACION.md`**
 | Script | Función |
 |--------|---------|
 | `verificar-configuracion.ps1` | Verifica que todo esté configurado |
-| `iniciardev.ps1` | Inicia backend + frontend |
+| `scripts\utils\iniciardev.ps1` | Inicia backend + frontend |
 | `backend/scripts/audit_dashboard_data.sql` | Audita datos en PostgreSQL |
 
 ---

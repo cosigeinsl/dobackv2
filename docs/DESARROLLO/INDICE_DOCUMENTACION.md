@@ -89,7 +89,7 @@
 ### Si tienes 5 minutos:
 1. `SIGUIENTE_PASO.txt`
 2. Ejecutar `.\verificar-configuracion.ps1`
-3. Ejecutar `.\iniciardev.ps1`
+3. Ejecutar `.\scripts\utils\iniciardev.ps1`
 4. Abrir navegador y verificar visualmente
 
 ### Si tienes 20 minutos:

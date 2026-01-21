@@ -89,7 +89,7 @@ if ($backendEnUso) {
 }
 else {
     Write-Host "   ⚠️  Backend NO detectado en puerto $portBackend" -ForegroundColor Yellow
-    Write-Host "   📌 Ejecutar: .\iniciardev.ps1" -ForegroundColor Cyan
+    Write-Host "   📌 Ejecutar: .\scripts\utils\iniciardev.ps1" -ForegroundColor Cyan
     $advertencias++
 }
 
@@ -98,7 +98,7 @@ if ($frontendEnUso) {
 }
 else {
     Write-Host "   ⚠️  Frontend NO detectado en puerto $frontFrontend" -ForegroundColor Yellow
-    Write-Host "   📌 Ejecutar: .\iniciardev.ps1" -ForegroundColor Cyan
+    Write-Host "   📌 Ejecutar: .\scripts\utils\iniciardev.ps1" -ForegroundColor Cyan
     $advertencias++
 }
 
@@ -132,7 +132,7 @@ if ($errores -eq 0 -and $advertencias -eq 0) {
     Write-Host "✅ ¡TODO LISTO PARA PRUEBAS!" -ForegroundColor Green
     Write-Host ""
     Write-Host "Próximos pasos:" -ForegroundColor Cyan
-    Write-Host "1. Si servicios no están corriendo: .\iniciardev.ps1" -ForegroundColor White
+    Write-Host "1. Si servicios no están corriendo: .\scripts\utils\iniciardev.ps1" -ForegroundColor White
     Write-Host "2. Abrir navegador: http://localhost:5174" -ForegroundColor White
     Write-Host "3. Ejecutar pruebas según: GUIA_PRUEBAS_ACEPTACION.md" -ForegroundColor White
 }

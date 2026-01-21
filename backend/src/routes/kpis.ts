@@ -69,7 +69,7 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
         };
 
         if (!force) {
-            const cached = kpiCacheService.get(cacheFilters);
+            const cached = await kpiCacheService.get(cacheFilters);
             if (cached) {
                 logger.info('♻️ Respondiendo con KPIs desde cache');
                 return res.json({ success: true, data: cached });
@@ -77,7 +77,7 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
         }
 
         if (force) {
-            kpiCacheService.invalidate(orgId);
+            await kpiCacheService.invalidate(orgId);
             logger.info('Cache de KPIs invalidado por force=true');
         }
 
@@ -103,7 +103,7 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
         // Guardar en cache
         if (!force) {
             try {
-                kpiCacheService.set(cacheFilters, summary);
+                await kpiCacheService.set(cacheFilters, summary);
             } catch (cacheError: any) {
                 logger.warn('⚠️ No se pudo almacenar KPIs en cache', { error: cacheError?.message });
             }

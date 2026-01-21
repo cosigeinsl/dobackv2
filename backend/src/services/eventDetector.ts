@@ -1,25 +1,29 @@
 /**
- * @deprecated USAR EventDetectorFactory.createDetector() EN SU LUGAR
+ * @deprecated ⚠️ LEGACY - NO USAR EN NUEVO CÓDIGO
  * 
  * Este detector es LEGACY y solo debe usarse para:
  * - Análisis de informes offline
  * - Procesamiento histórico
  * 
- * Para generación de eventos en producción, usar:
+ * Para generación de eventos en producción, usar SIEMPRE:
  * ```typescript
- * import { EventDetectorFactory } from './EventDetectorFactory';
- * const detector = EventDetectorFactory.createDetector();
- * await detector.detectEvents(sessionId);
+ * import { EventDetectorWithGPS } from './EventDetectorWithGPS';
+ * const detector = new EventDetectorWithGPS();
+ * await detector.detectarYGuardarEventos(sessionId);
  * ```
  * 
  * DETECTOR CANÓNICO: EventDetectorWithGPS
  * - Correlaciona estabilidad + GPS + CAN
  * - Usa siValidator (sin si_normalized)
  * - Previene duplicados con constraint único
+ * - Usado en todas las rutas y servicios activos
  * 
  * 🚨 SERVICIO DE DETECCIÓN DE EVENTOS DE ESTABILIDAD (LEGACY)
  * Basado en tabla de eventos con índice SI
  * Última actualización: 06/Nov/2025 - Enum severidades centralizado (ChatGPT P3-11)
+ * 
+ * ⚠️ ACTUALIZACIÓN 2025-01-XX: Todos los servicios han sido migrados a EventDetectorWithGPS.
+ * Este archivo se mantiene solo para compatibilidad con código histórico.
  */
 
 import { prisma } from '../lib/prisma';
@@ -849,10 +853,11 @@ async function estaDentroDeGeocerca(
                      ("geometryRadius"::float)::int
                  ))
                 OR
-                (type = 'POLYGON' AND geometry IS NOT NULL
+                (type = 'POLYGON' AND geometry_postgis IS NOT NULL
+                 AND ST_IsValid(geometry_postgis)
                  AND ST_Within(
                      ST_SetSRID(ST_MakePoint(${lon}, ${lat}), 4326),
-                     ST_SetSRID(ST_GeomFromGeoJSON(geometry::text), 4326)
+                     geometry_postgis
                  ))
               )
         `;
@@ -1000,12 +1005,20 @@ async function detectarYGuardarEventos(sessionId: string): Promise<{ total: numb
  * 
  * @param sessionId - ID de la sesión
  * @returns Lista de eventos detectados y guardados
+ * 
+ * @deprecated Esta función es LEGACY. Usar EventDetectorWithGPS (canónico) en su lugar.
+ * - EventDetectorWithGPS es el detector canónico usado en producción
+ * - Esta función se mantiene solo para compatibilidad con scripts antiguos
+ * - Todos los servicios principales (UploadPostProcessor, AutoSessionProcessor, BulkProcessingService) ya usan EventDetectorWithGPS
+ * 
+ * @see EventDetectorWithGPS - Detector canónico recomendado
  */
 export async function generateStabilityEventsForSession(
     sessionId: string,
     options?: { force?: boolean }
 ): Promise<EventoDetectado[]> {
-    logger.info('🚨 Generando eventos de estabilidad (Sistema Híbrido)', { sessionId });
+    logger.warn('⚠️ [DEPRECATED] generateStabilityEventsForSession está deprecado. Usar EventDetectorWithGPS en su lugar.', { sessionId });
+    logger.info('🚨 Generando eventos de estabilidad (Sistema Híbrido - LEGACY)', { sessionId });
 
     try {
         // 1. Obtener mediciones de estabilidad
@@ -1744,7 +1757,7 @@ export async function generateStabilityEventsForSession(
         }
 
         // ✅ NUEVO: Obtener segmentos operacionales para calcular keyType
-        const operationalSegments = await prisma.operational_state_segments.findMany({
+        const operationalSegments = await prisma.operationalStateSegment.findMany({
             where: { sessionId },
             select: {
                 clave: true,

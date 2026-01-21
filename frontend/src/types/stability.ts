@@ -21,6 +21,7 @@ export type StabilityDataPoint = {
     yaw: number;
     // Métricas de estabilidad
     si: number;
+    sif?: number | null;  // ✅ NUEVO: Índice de Estabilidad Frontal (0-1)
     accmag: number;
     // Ubicación GPS (opcional)
     lat?: number;

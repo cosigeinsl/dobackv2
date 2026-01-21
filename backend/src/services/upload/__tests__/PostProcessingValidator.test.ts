@@ -4,7 +4,6 @@
  * Tests unitarios para el servicio de validación post-procesamiento
  */
 
-
 describe('PostProcessingValidator', () => {
     describe('validateSession', () => {
         test('debe validar física correctamente (az ≈ 9.81)', async () => {

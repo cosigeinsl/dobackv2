@@ -1,10 +1,9 @@
 import { Request, Response } from 'express';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VehicleService } from '../../services/VehicleService';
 import { VehicleController } from '../VehicleController';
 
 // Mock de VehicleService
-vi.mock('../../services/VehicleService');
+jest.mock('../../services/VehicleService');
 
 describe('VehicleController', () => {
     let vehicleController: VehicleController;
@@ -14,14 +13,14 @@ describe('VehicleController', () => {
 
     beforeEach(() => {
         mockVehicleService = {
-            getAllVehicles: vi.fn(),
-            getVehicleById: vi.fn(),
-            createVehicle: vi.fn(),
-            updateVehicle: vi.fn(),
-            deleteVehicle: vi.fn(),
-            getVehiclesByOrganization: vi.fn(),
-            searchVehicles: vi.fn(),
-            getVehicleStats: vi.fn()
+            getAllVehicles: jest.fn(),
+            getVehicleById: jest.fn(),
+            createVehicle: jest.fn(),
+            updateVehicle: jest.fn(),
+            deleteVehicle: jest.fn(),
+            getVehiclesByOrganization: jest.fn(),
+            searchVehicles: jest.fn(),
+            getVehicleStats: jest.fn()
         };
 
         (VehicleService as any).mockImplementation(() => mockVehicleService);
@@ -37,11 +36,11 @@ describe('VehicleController', () => {
         };
 
         mockResponse = {
-            status: vi.fn().mockReturnThis(),
-            json: vi.fn().mockReturnThis()
+            status: jest.fn().mockReturnThis(),
+            json: jest.fn().mockReturnThis()
         };
 
-        vi.clearAllMocks();
+        jest.clearAllMocks();
     });
 
     describe('getAllVehicles', () => {

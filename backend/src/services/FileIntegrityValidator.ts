@@ -184,13 +184,25 @@ export class FileIntegrityValidator {
         try {
             const fileName = path.basename(filePath);
 
+            // ✅ IGNORAR ARCHIVOS CAN COMPLETAMENTE (no se procesan)
+            if (fileName.toUpperCase().includes('CAN_')) {
+                result.fileInfo.format = 'CAN';
+                result.valid = false; // Marcar como inválido para que se ignore
+                return; // No validar ni generar warnings
+            }
+
+            // ✅ IGNORAR ARCHIVOS CON SECUENCIA (_YYYYMMDD_N.txt) - se descartan silenciosamente
+            const hasSequencePattern = fileName.match(/^([A-Z_]+)_DOBACK(\d+)_(\d{8})_\d+\.txt$/);
+            if (hasSequencePattern) {
+                result.fileInfo.format = 'UNKNOWN';
+                result.valid = false; // Marcar como inválido para que se ignore
+                return; // No generar warning - se descartan silenciosamente
+            }
+
             // Detectar formato por nombre de archivo
             if (fileName.includes('GPS')) {
                 result.fileInfo.format = 'GPS';
                 await this.validateGPSFormat(filePath, result);
-            } else if (fileName.includes('CAN')) {
-                result.fileInfo.format = 'CAN';
-                await this.validateCANFormat(filePath, result);
             } else if (fileName.includes('ESTABILIDAD')) {
                 result.fileInfo.format = 'ESTABILIDAD';
                 await this.validateStabilityFormat(filePath, result);
@@ -199,6 +211,8 @@ export class FileIntegrityValidator {
                 await this.validateRotativoFormat(filePath, result);
             } else {
                 result.fileInfo.format = 'UNKNOWN';
+                // ✅ Solo generar warning si realmente no coincide con ningún patrón conocido
+                // (no incluir CAN ni archivos con secuencia, que ya se manejan arriba)
                 result.warnings.push('Formato de archivo no reconocido');
             }
 

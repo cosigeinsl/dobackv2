@@ -24,7 +24,7 @@ describe('IMU Axes Mapping', () => {
             expect(ax.name).toBeDefined();
             expect(ax.unit).toBe('m/s²');
             expect(ax.range).toEqual([-39.2, 39.2]);
-            expect(ax.direction.positive).toBe('Derecha (giro a la derecha)');
+            expect(ax.direction.positive).toBe('Derecha (inclinación hacia derecha → riesgo vuelco derecha)');
         });
         
         it('debe tener 6 ejes definidos', () => {

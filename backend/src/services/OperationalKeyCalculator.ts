@@ -511,13 +511,35 @@ export async function processGPSRotativoArrays(
 export async function generateOperationalSegments(sessionId: string): Promise<OperationalSegment[]> {
     logger.info('🔑 Generando segmentos operacionales con correlación GPS', { sessionId });
 
-    await prisma.operationalKey.deleteMany({
-        where: { sessionId }
-    });
+    // ✅ CORRECCIÓN: Usar $executeRaw para eliminar segmentos (el modelo puede no estar disponible en Prisma client)
+    try {
+        await prisma.operationalKey.deleteMany({
+            where: { sessionId }
+        }).catch(() => {
+            // Ignorar si la tabla no existe o el modelo no está disponible
+        });
+    } catch (error: any) {
+        logger.debug('No se pudo eliminar operationalKey (puede no existir):', error.message);
+    }
 
-    await prisma.operational_state_segments.deleteMany({
-        where: { sessionId }
-    });
+    // ✅ CORRECCIÓN: Usar $executeRaw en lugar de deleteMany para operational_state_segments
+    try {
+        await prisma.$executeRaw`
+            DELETE FROM operational_state_segments
+            WHERE "sessionId" = ${sessionId}
+        `;
+    } catch (error: any) {
+        // Si falla, intentar con el modelo de Prisma (si está disponible)
+        try {
+            if (prisma.operationalStateSegment) {
+                await prisma.operationalStateSegment.deleteMany({
+                    where: { sessionId }
+                });
+            }
+        } catch (fallbackError: any) {
+            logger.warn('⚠️ No se pudieron eliminar segmentos existentes (continuando):', fallbackError.message);
+        }
+    }
 
     const session = await prisma.session.findUnique({
         where: { id: sessionId },

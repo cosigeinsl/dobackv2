@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { UserController } from '../controllers/UserController';
-import { authenticate, authorize } from '../middlewares/auth';
-import { validateUser } from '../middlewares/validation';
+import { authenticate, authorize } from '../middleware/auth';
+import { validate, userSchema } from '../middleware/validation';
 
 const router = Router();
 const controller = new UserController();
@@ -12,8 +12,8 @@ router.use(authenticate);
 // Rutas para administradores
 router.get('/', authorize(['admin']), controller.getUsers);
 router.get('/:id', authorize(['admin']), controller.getUserById);
-router.post('/', authorize(['admin']), validateUser, controller.createUser);
-router.put('/:id', authorize(['admin']), validateUser, controller.updateUser);
+router.post('/', authorize(['admin']), validate(userSchema), controller.createUser);
+router.put('/:id', authorize(['admin']), validate(userSchema), controller.updateUser);
 router.delete('/:id', authorize(['admin']), controller.deleteUser);
 router.post('/:id/activate', authorize(['admin']), controller.activateUser);
 router.post('/:id/deactivate', authorize(['admin']), controller.deactivateUser);
@@ -33,9 +33,9 @@ router.post('/permissions', authorize(['admin']), controller.createPermission);
 router.put('/permissions/:permissionId', authorize(['admin']), controller.updatePermission);
 router.delete('/permissions/:permissionId', authorize(['admin']), controller.deletePermission);
 
-// Rutas de actividad
-router.get('/:id/activity', authorize(['admin']), controller.getUserActivity);
-router.get('/:id/sessions', authorize(['admin']), controller.getUserSessions);
-router.get('/:id/permissions', authorize(['admin']), controller.getUserPermissions);
+// Rutas de actividad (admin y manager)
+router.get('/:id/activity', authorize(['admin', 'manager']), controller.getUserActivity);
+router.get('/:id/sessions', authorize(['admin', 'manager']), controller.getUserSessions);
+router.get('/:id/permissions', authorize(['admin', 'manager']), controller.getUserPermissions);
 
 export { router as userRoutes };

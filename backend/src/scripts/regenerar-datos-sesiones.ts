@@ -21,11 +21,11 @@ interface Options {
 }
 
 async function regenerarDatosSesiones(organizationId: string, options: Options): Promise<void> {
-    console.log('\n🔄 REGENERACIÓN DE DATOS DE SESIONES');
-    console.log('='.repeat(80));
-    console.log(`Organización: ${organizationId}`);
-    console.log(`Opciones:`, options);
-    console.log('-'.repeat(80));
+    logger.info('\n🔄 REGENERACIÓN DE DATOS DE SESIONES');
+    logger.info('='.repeat(80));
+    logger.info(`Organización: ${organizationId}`);
+    logger.info(`Opciones:`, options);
+    logger.info('-'.repeat(80));
 
     try {
         // 1. Obtener todas las sesiones
@@ -35,10 +35,10 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
             orderBy: { startTime: 'desc' }
         });
 
-        console.log(`\n📊 Sesiones encontradas: ${sessions.length}`);
+        logger.info(`\n📊 Sesiones encontradas: ${sessions.length}`);
 
         if (sessions.length === 0) {
-            console.log('❌ No hay sesiones para procesar');
+            logger.warn('❌ No hay sesiones para procesar');
             return;
         }
 
@@ -47,150 +47,206 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
         let violacionesRegeneradas = 0;
         let errores = 0;
 
-        // 2. Procesar cada sesión
-        for (let i = 0; i < sessions.length; i++) {
-            const session = sessions[i];
-            const progress = `[${i + 1}/${sessions.length}]`;
-
+        // 2. Procesar sesiones en lotes paralelos (más rápido)
+        const BATCH_SIZE = 3; // Procesar 3 sesiones en paralelo
+        const processSession = async (session: any, index: number) => {
+            const progress = `[${index + 1}/${sessions.length}]`;
             try {
-                // 2.1. Regenerar eventos
+                // 2.1. Regenerar eventos usando detector canónico
                 if (!options.onlySegments && !options.onlyViolations) {
                     try {
-                        const { generateStabilityEventsForSession } = await import('../services/eventDetector');
-                        const eventos = await generateStabilityEventsForSession(session.id, { force: options.force });
-                        eventosRegenerados += eventos.length;
-                        console.log(`${progress} ✅ Eventos: ${eventos.length} para sesión ${session.id}`);
-                    } catch (error: any) {
-                        console.error(`${progress} ❌ Error generando eventos: ${error.message}`);
-                        errores++;
-                    }
-                }
-
-                // 2.2. Regenerar segmentos
-                if (!options.onlyEvents && !options.onlyViolations) {
-                    try {
-                        // Eliminar segmentos existentes si se fuerza
+                        // ✅ ACTUALIZADO: Usar detector canónico EventDetectorWithGPS
                         if (options.force) {
-                            await prisma.operational_state_segments.deleteMany({
-                                where: { sessionId: session.id }
+                            await prisma.stability_events.deleteMany({
+                                where: { session_id: session.id }
                             });
                         }
-
-                        const { generateOperationalSegments } = await import('../services/OperationalKeyCalculator');
-                        const segmentos = await generateOperationalSegments(session.id);
-                        segmentosRegenerados += segmentos.length;
-                        console.log(`${progress} ✅ Segmentos: ${segmentos.length} para sesión ${session.id}`);
+                        
+                        const { EventDetectorWithGPS } = await import('../services/EventDetectorWithGPS');
+                        const detector = new EventDetectorWithGPS();
+                        const resultado = await detector.detectarYGuardarEventos(session.id);
+                        return { eventos: resultado.guardados, total: resultado.total, progress };
                     } catch (error: any) {
-                        console.error(`${progress} ❌ Error generando segmentos: ${error.message}`);
-                        errores++;
+                        logger.error(`${progress} ❌ Error generando eventos: ${error.message}`);
+                        throw error;
                     }
                 }
+                return { eventos: 0, total: 0, progress };
+            } catch (error: any) {
+                logger.error(`${progress} ❌ Error procesando sesión ${session.id}: ${error.message}`);
+                throw error;
+            }
+        };
 
-                // 2.3. Regenerar violaciones
-                if (!options.onlyEvents && !options.onlySegments) {
-                    try {
-                        // Eliminar violaciones existentes si se fuerza
-                        if (options.force) {
-                            await prisma.speed_violations.deleteMany({
-                                where: { sessionId: session.id }
-                            });
+        // Procesar en lotes con timeout y mejor manejo de errores
+        for (let i = 0; i < sessions.length; i += BATCH_SIZE) {
+            const batch = sessions.slice(i, i + BATCH_SIZE);
+            
+            // Añadir timeout de 5 minutos por lote
+            const batchWithTimeout = batch.map((session, batchIndex) => {
+                const index = i + batchIndex + 1;
+                return Promise.race([
+                    processSession(session, index),
+                    new Promise<{ eventos: number; total: number; progress: string; error?: boolean }>((_, reject) => 
+                        setTimeout(() => reject(new Error(`Timeout después de 5 minutos`)), 5 * 60 * 1000)
+                    )
+                ]).catch((error: any) => {
+                    logger.error(`[${index}/${sessions.length}] ❌ Error o timeout: ${error.message}`);
+                    return { eventos: 0, total: 0, progress: `[${index}/${sessions.length}]`, error: true };
+                });
+            });
+            
+            const batchResults = await Promise.allSettled(batchWithTimeout);
+            
+            batchResults.forEach((result, batchIndex) => {
+                if (result.status === 'fulfilled') {
+                    const value = result.value as { eventos: number; total: number; progress: string; error?: boolean };
+                    if (value.error) {
+                        errores++;
+                    } else {
+                        eventosRegenerados += value.eventos;
+                        logger.info(`${value.progress} ✅ Eventos: ${value.eventos} (de ${value.total} detectados) para sesión ${batch[batchIndex].id.substring(0, 8)}...`);
+                    }
+                } else {
+                    errores++;
+                    const reason = result.reason as any;
+                    logger.error(`[${i + batchIndex + 1}/${sessions.length}] ❌ Error crítico: ${reason?.message || 'Error desconocido'}`);
+                }
+            });
+            
+            // Mostrar progreso cada lote
+            const progreso = Math.min(i + BATCH_SIZE, sessions.length);
+            const porcentaje = ((progreso / sessions.length) * 100).toFixed(1);
+            logger.info(`\n📊 Progreso: ${progreso}/${sessions.length} sesiones (${porcentaje}%) - ${eventosRegenerados} eventos - ${errores} errores`);
+        }
+        
+        // Continuar con segmentos y violaciones (si se requieren) - procesamiento secuencial
+        if (!options.onlyEvents) {
+            for (let i = 0; i < sessions.length; i++) {
+                const session = sessions[i];
+                const progress = `[${i + 1}/${sessions.length}]`;
+
+                try {
+                    // 2.2. Regenerar segmentos
+                    if (!options.onlyViolations) {
+                        try {
+                            // Eliminar segmentos existentes si se fuerza
+                            if (options.force) {
+                                await prisma.operational_state_segments.deleteMany({
+                                    where: { sessionId: session.id }
+                                });
+                            }
+
+                            const { generateOperationalSegments } = await import('../services/OperationalKeyCalculator');
+                            const segmentos = await generateOperationalSegments(session.id);
+                            segmentosRegenerados += segmentos.length;
+                            logger.info(`${progress} ✅ Segmentos: ${segmentos.length} para sesión ${session.id}`);
+                        } catch (error: any) {
+                            logger.error(`${progress} ❌ Error generando segmentos: ${error.message}`);
+                            errores++;
                         }
+                    }
 
-                        const { detectarExcesosSesion } = await import('../services/speedAnalyzer');
-                        const excesos = await detectarExcesosSesion(session.id);
+                    // 2.3. Regenerar violaciones
+                    if (!options.onlySegments) {
+                        try {
+                            // Eliminar violaciones existentes si se fuerza
+                            if (options.force) {
+                                await prisma.speed_violations.deleteMany({
+                                    where: { sessionId: session.id }
+                                });
+                            }
 
-                        if (excesos.length > 0) {
-                            const sessionData = await prisma.session.findUnique({
-                                where: { id: session.id },
-                                select: { vehicleId: true, organizationId: true }
-                            });
+                            const { detectarExcesosSesion } = await import('../services/speedAnalyzer');
+                            const excesos = await detectarExcesosSesion(session.id);
 
-                            if (sessionData) {
-                                // Filtrar violaciones dentro de geocercas
-                                const speedViolationsData: any[] = [];
-                                for (const exceso of excesos) {
-                                    const geocercaResult = await prisma.$queryRaw<Array<{ count: bigint }>>`
-                                        SELECT COUNT(*)::bigint as count
-                                        FROM "Geofence"
-                                        WHERE "organizationId" = ${sessionData.organizationId}
-                                          AND enabled = true
-                                          AND (
-                                            (type = 'CIRCLE' AND "geometryCenter" IS NOT NULL AND "geometryRadius" IS NOT NULL
-                                             AND ST_DWithin(
-                                                 ST_SetSRID(ST_MakePoint(${exceso.lon}, ${exceso.lat}), 4326)::geography,
-                                                 ST_SetSRID(ST_MakePoint((("geometryCenter"->>'lng')::text)::float, (("geometryCenter"->>'lat')::text)::float), 4326)::geography,
-                                                 ("geometryRadius"::float)::int
-                                             ))
-                                            OR
-                                            (type = 'POLYGON' AND geometry IS NOT NULL
-                                             AND ST_Within(
-                                                 ST_SetSRID(ST_MakePoint(${exceso.lon}, ${exceso.lat}), 4326),
-                                                 ST_SetSRID(ST_GeomFromGeoJSON(geometry::text), 4326)
-                                             ))
-                                          )
-                                    `.catch(() => [{ count: BigInt(0) }]);
+                            if (excesos.length > 0) {
+                                const sessionData = await prisma.session.findUnique({
+                                    where: { id: session.id },
+                                    select: { vehicleId: true, organizationId: true }
+                                });
 
-                                    const count = geocercaResult[0]?.count ? Number(geocercaResult[0].count) : 0;
-                                    if (count > 0) continue; // Descartar si está en geocerca
+                                if (sessionData) {
+                                    // Filtrar violaciones dentro de geocercas
+                                    const speedViolationsData: any[] = [];
+                                    for (const exceso of excesos) {
+                                        const geocercaResult = await prisma.$queryRaw<Array<{ count: bigint }>>`
+                                            SELECT COUNT(*)::bigint as count
+                                            FROM "Geofence"
+                                            WHERE "organizationId" = ${sessionData.organizationId}
+                                              AND enabled = true
+                                              AND (
+                                                (type = 'CIRCLE' AND "geometryCenter" IS NOT NULL AND "geometryRadius" IS NOT NULL
+                                                 AND ST_DWithin(
+                                                     ST_SetSRID(ST_MakePoint(${exceso.lon}, ${exceso.lat}), 4326)::geography,
+                                                     ST_SetSRID(ST_MakePoint((("geometryCenter"->>'lng')::text)::float, (("geometryCenter"->>'lat')::text)::float), 4326)::geography,
+                                                     ("geometryRadius"::float)::int
+                                                 ))
+                                                OR
+                                                (type = 'POLYGON' AND geometry IS NOT NULL
+                                                 AND ST_Within(
+                                                     ST_SetSRID(ST_MakePoint(${exceso.lon}, ${exceso.lat}), 4326),
+                                                     ST_SetSRID(ST_GeomFromGeoJSON(geometry::text), 4326)
+                                                 ))
+                                              )
+                                        `.catch(() => [{ count: BigInt(0) }]);
 
-                                    speedViolationsData.push({
-                                        id: `${session.id}_${exceso.timestamp.getTime()}_${exceso.lat}_${exceso.lon}`.replace(/[^a-zA-Z0-9_-]/g, '_'),
-                                        sessionId: session.id,
-                                        timestamp: exceso.timestamp,
-                                        lat: exceso.lat,
-                                        lon: exceso.lon,
-                                        speed: exceso.velocidad,
-                                        speedLimit: exceso.limite,
-                                        excess: exceso.exceso,
-                                        violationType: exceso.severidad === 'GRAVE' ? 'grave' : exceso.severidad === 'MODERADA' ? 'moderada' : 'leve',
-                                        roadType: exceso.tipoVia || 'unknown',
-                                        rotativoOn: exceso.rotativoOn || false,
-                                        inPark: false,
-                                        vehicleId: sessionData.vehicleId,
-                                        organizationId: sessionData.organizationId,
-                                        confidence: 'calculated',
-                                        source: 'speedAnalyzer'
-                                    });
-                                }
+                                        const count = geocercaResult[0]?.count ? Number(geocercaResult[0].count) : 0;
+                                        if (count > 0) continue; // Descartar si está en geocerca
 
-                                if (speedViolationsData.length > 0) {
-                                    await prisma.speed_violations.createMany({
-                                        data: speedViolationsData,
-                                        skipDuplicates: true
-                                    });
-                                    violacionesRegeneradas += speedViolationsData.length;
-                                    console.log(`${progress} ✅ Violaciones: ${speedViolationsData.length} para sesión ${session.id}`);
+                                        speedViolationsData.push({
+                                            id: `${session.id}_${exceso.timestamp.getTime()}_${exceso.lat}_${exceso.lon}`.replace(/[^a-zA-Z0-9_-]/g, '_'),
+                                            sessionId: session.id,
+                                            timestamp: exceso.timestamp,
+                                            lat: exceso.lat,
+                                            lon: exceso.lon,
+                                            speed: exceso.velocidad,
+                                            speedLimit: exceso.limite,
+                                            excess: exceso.exceso,
+                                            violationType: exceso.severidad === 'GRAVE' ? 'grave' : exceso.severidad === 'MODERADA' ? 'moderada' : 'leve',
+                                            roadType: exceso.tipoVia || 'unknown',
+                                            rotativoOn: exceso.rotativoOn || false,
+                                            inPark: false,
+                                            vehicleId: sessionData.vehicleId,
+                                            organizationId: sessionData.organizationId,
+                                            confidence: 'calculated',
+                                            source: 'speedAnalyzer'
+                                        });
+                                    }
+
+                                    if (speedViolationsData.length > 0) {
+                                        await prisma.speed_violations.createMany({
+                                            data: speedViolationsData,
+                                            skipDuplicates: true
+                                        });
+                                        violacionesRegeneradas += speedViolationsData.length;
+                                        logger.info(`${progress} ✅ Violaciones: ${speedViolationsData.length} para sesión ${session.id}`);
+                                    }
                                 }
                             }
+                        } catch (error: any) {
+                            logger.error(`${progress} ❌ Error generando violaciones: ${error.message}`);
+                            errores++;
                         }
-                    } catch (error: any) {
-                        console.error(`${progress} ❌ Error generando violaciones: ${error.message}`);
-                        errores++;
                     }
+                } catch (error: any) {
+                    logger.error(`${progress} ❌ Error procesando sesión ${session.id}: ${error.message}`);
+                    errores++;
                 }
-
-            } catch (error: any) {
-                console.error(`${progress} ❌ Error procesando sesión ${session.id}: ${error.message}`);
-                errores++;
-            }
-
-            // Mostrar progreso cada 10 sesiones
-            if ((i + 1) % 10 === 0) {
-                console.log(`\n📊 Progreso: ${i + 1}/${sessions.length} sesiones procesadas`);
             }
         }
 
         // 3. Resumen
-        console.log('\n' + '='.repeat(80));
-        console.log('📊 RESUMEN:');
-        console.log(`   Eventos regenerados: ${eventosRegenerados.toLocaleString()}`);
-        console.log(`   Segmentos regenerados: ${segmentosRegenerados.toLocaleString()}`);
-        console.log(`   Violaciones regeneradas: ${violacionesRegeneradas.toLocaleString()}`);
-        console.log(`   Errores: ${errores}`);
-        console.log('='.repeat(80));
+        logger.info('\n' + '='.repeat(80));
+        logger.info('📊 RESUMEN:');
+        logger.info(`   Eventos regenerados: ${eventosRegenerados.toLocaleString()}`);
+        logger.info(`   Segmentos regenerados: ${segmentosRegenerados.toLocaleString()}`);
+        logger.info(`   Violaciones regeneradas: ${violacionesRegeneradas.toLocaleString()}`);
+        logger.info(`   Errores: ${errores}`);
+        logger.info('='.repeat(80));
 
     } catch (error: any) {
-        console.error('❌ Error en regeneración:', error);
+        logger.error('❌ Error en regeneración:', error);
         logger.error('Error regenerando datos', { error, organizationId });
         throw error;
     }
@@ -206,24 +262,24 @@ const options: Options = {
 };
 
 if (!organizationId) {
-    console.error('❌ Error: Se requiere organizationId');
-    console.log('\nUso:');
-    console.log('  npx tsx src/scripts/regenerar-datos-sesiones.ts <organizationId> [opciones]');
-    console.log('\nOpciones:');
-    console.log('  --force              Forzar regeneración (elimina datos existentes)');
-    console.log('  --only-events        Solo regenerar eventos');
-    console.log('  --only-segments      Solo regenerar segmentos');
-    console.log('  --only-violations    Solo regenerar violaciones');
+    logger.error('❌ Error: Se requiere organizationId');
+    logger.info('\nUso:');
+    logger.info('  npx tsx src/scripts/regenerar-datos-sesiones.ts <organizationId> [opciones]');
+    logger.info('\nOpciones:');
+    logger.info('  --force              Forzar regeneración (elimina datos existentes)');
+    logger.info('  --only-events        Solo regenerar eventos');
+    logger.info('  --only-segments      Solo regenerar segmentos');
+    logger.info('  --only-violations    Solo regenerar violaciones');
     process.exit(1);
 }
 
 regenerarDatosSesiones(organizationId, options)
     .then(() => {
-        console.log('\n✅ Regeneración completada');
+        logger.info('\n✅ Regeneración completada');
         process.exit(0);
     })
     .catch((error) => {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
         process.exit(1);
     });
 

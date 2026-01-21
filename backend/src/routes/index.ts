@@ -58,6 +58,8 @@ import diagnosticsRoutes from './diagnostics';
 import fireStationsRoutes from './fireStations';
 import generateEventsRoutes from './generateEvents';
 import pdfExportRoutes from './pdfExport';
+import wordExportRoutes from './wordExport';
+import formacionReportsRoutes from './formacionReports';
 import processingReportsRoutes from './processing-reports';
 import processingStatsRoutes from './processing-stats';
 import processingTrackingRoutes from './processingTracking';
@@ -68,15 +70,18 @@ import stabilityEventsRoutes from './stabilityEvents';
 // Rutas de módulos de emergencia - Bomberos Madrid
 import { TelemetryV2Controller } from '../controllers/TelemetryV2Controller';
 import { CacheService } from '../services/CacheService';
+import { kpiCacheService } from '../services/KPICacheService';
 import { DailyMissionAnalyzer } from '../services/DailyMissionAnalyzer';
 import { haversineDistance } from '../services/parsers/gpsUtils';
 import { generateTimelineFromSessions } from '../services/TimelineGeneratorService';
 import { logger } from '../utils/logger';
 import { normalizeSeverityLower } from '../utils/severity';
 import alertEscalationRoutes from './alertEscalation';
-import emergencyDashboardRoutes from './emergencyDashboard';
-import emergencyReportsRoutes from './emergencyReports';
-import intelligentAlertsRoutes from './intelligentAlerts';
+// ❌ DESACTIVADO: Rutas de emergencias no utilizadas según reglas del proyecto
+// (Emergencias NO es módulo, la info se refleja en KPIs)
+// import emergencyDashboardRoutes from './emergencyDashboard';
+// import emergencyReportsRoutes from './emergencyReports';
+// import intelligentAlertsRoutes from './intelligentAlerts';
 import mapRoutes from './mapRoutes';
 import operationalKeysRoutes from './operationalKeys';
 import pushNotificationsRoutes from './pushNotifications';
@@ -91,6 +96,7 @@ import caseStudiesRoutes from './caseStudies';
 import studentExercisesRoutes from './studentExercises';
 import evaluationsRoutes from './evaluations';
 import studentsRoutes from './students';
+import { userRoutes } from './users';
 
 // ✅ Cache instance para timeline (30 minutos TTL)
 const cacheService = new CacheService({ ttl: 30 * 60 * 1000 });
@@ -135,6 +141,9 @@ function formatDuration(totalSeconds: number): string {
 
 // Rutas de autenticación
 router.use('/auth', authRoutes);
+
+// Rutas de usuarios
+router.use('/users', userRoutes);
 
 // Rutas de eventos (REST principal)
 router.use('/events', eventRoutes);
@@ -2709,14 +2718,15 @@ router.use('/operational-keys', operationalKeysRoutes);
 // Rutas del Módulo de Operaciones (Eventos Críticos, Alertas, Mantenimiento)
 router.use('/operations', operationsRoutes);
 
-// Rutas del Módulo de Emergencias - Bomberos Madrid ✅ ACTIVADAS
-router.use('/emergencies', emergencyDashboardRoutes);
+// ❌ DESACTIVADO: Rutas del Módulo de Emergencias - Bomberos Madrid
+// Estas rutas no se utilizan según las reglas del proyecto (Emergencias NO es módulo)
+// router.use('/emergencies', emergencyDashboardRoutes);
 
-// Rutas de Alertas Inteligentes - Bomberos Madrid ✅ ACTIVADAS
-router.use('/intelligent-alerts', intelligentAlertsRoutes);
+// ❌ DESACTIVADO: Rutas de Alertas Inteligentes - Bomberos Madrid
+// router.use('/intelligent-alerts', intelligentAlertsRoutes);
 
-// Rutas de Reportes de Emergencias - Bomberos Madrid ✅ ACTIVADAS
-router.use('/emergency-reports', emergencyReportsRoutes);
+// ❌ DESACTIVADO: Rutas de Reportes de Emergencias - Bomberos Madrid
+// router.use('/emergency-reports', emergencyReportsRoutes);
 
 // Rutas de Análisis de Zonas de Riesgo - Bomberos Madrid
 // router.use('/api/risk-zones', riskZoneAnalysisRoutes);
@@ -2741,6 +2751,10 @@ router.use('/alert-escalation', alertEscalationRoutes);
 
 // Rutas de exportación PDF
 router.use('/pdf-export', pdfExportRoutes);
+
+// Rutas de exportación Word (.docx)
+router.use('/word-export', wordExportRoutes);
+router.use('/formacion/reports', formacionReportsRoutes);
 
 // Rutas de exportación CSV
 router.use('/export', csvExportRoutes);
@@ -2799,18 +2813,20 @@ router.use('/processing-stats', processingStatsRoutes);
     logger.warn('⚠️ Error inicializando rutas de geocercas:', error?.message || error);
 });
 
-// Confirmación de rutas activadas
-logger.info('🚒 Módulos de Emergencias activados:');
-logger.info('  ✅ Dashboard de Emergencias: /api/emergencies');
-logger.info('  ✅ Alertas Inteligentes: /api/intelligent-alerts');
-logger.info('  ✅ Reportes de Emergencias: /api/emergency-reports');
-logger.info('  ✅ Notificaciones Push: /api/push-notifications');
-logger.info('  ✅ Escalamiento de Alertas: /api/alert-escalation');
-logger.info('  ✅ Parques de Bomberos: /api/fire-stations');
-logger.info('  ✅ Eventos de Estabilidad: /api/stability-events');
-logger.info('  ✅ Sistema de Alertas: /api/alerts');
-logger.info('  ✅ KPIs Operativos: /api/v1/kpis');
-logger.info('  ✅ Ranking de Sesiones: /api/sessions/ranking');
+// ❌ DESACTIVADO: Logs de módulos de emergencias
+// Estos logs generan ruido y no se utilizan según las reglas del proyecto
+// (Emergencias NO es módulo, la info se refleja en KPIs)
+// logger.info('🚒 Módulos de Emergencias activados:');
+// logger.info('  ✅ Dashboard de Emergencias: /api/emergencies');
+// logger.info('  ✅ Alertas Inteligentes: /api/intelligent-alerts');
+// logger.info('  ✅ Reportes de Emergencias: /api/emergency-reports');
+// logger.info('  ✅ Notificaciones Push: /api/push-notifications');
+// logger.info('  ✅ Escalamiento de Alertas: /api/alert-escalation');
+// logger.info('  ✅ Parques de Bomberos: /api/fire-stations');
+// logger.info('  ✅ Eventos de Estabilidad: /api/stability-events');
+// logger.info('  ✅ Sistema de Alertas: /api/alerts');
+// logger.info('  ✅ KPIs Operativos: /api/v1/kpis');
+// logger.info('  ✅ Ranking de Sesiones: /api/sessions/ranking');
 
 
 /**
@@ -2849,76 +2865,95 @@ router.post('/clean-all-sessions', authenticate, async (req, res) => {
         };
 
         // ✅ Usar transacción para seguridad (todo o nada)
-        // Timeout aumentado a 60 segundos para operaciones de limpieza masiva
+        // Timeout aumentado a 120 segundos para operaciones de limpieza masiva
+        // (operaciones con muchos registros pueden tardar más de 60s)
         await prisma.$transaction(async (tx) => {
             // ORDEN CORRECTO: Eliminar tablas dependientes primero, padres al final
 
             // 1. Eliminar segmentos operacionales (dependen de Session)
+            logger.info(`🗑️ Eliminando segmentos operacionales para org ${orgId}...`);
             const seg = await tx.operational_state_segments.deleteMany({
                 where: { Session: { organizationId: orgId } }
             });
             deletedCounts.segments = seg.count;
+            logger.info(`✅ Eliminados ${seg.count} segmentos operacionales`);
 
             // 2. Eliminar OperationalKeys (tabla vieja, por si acaso)
             try {
+                logger.info(`🗑️ Eliminando OperationalKeys para org ${orgId}...`);
                 const opKeys = await tx.operationalKey.deleteMany({
                     where: { Session: { organizationId: orgId } }
                 });
                 deletedCounts.operationalKeys = opKeys.count;
+                logger.info(`✅ Eliminados ${opKeys.count} OperationalKeys`);
             } catch (e) {
                 logger.warn('No se pudieron eliminar OperationalKeys (tabla puede no existir)');
             }
 
             // 3. Eliminar eventos de estabilidad (dependen de Session)
+            logger.info(`🗑️ Eliminando eventos de estabilidad para org ${orgId}...`);
             const evt = await tx.stability_events.deleteMany({
                 where: { Session: { organizationId: orgId } }
             });
             deletedCounts.events = evt.count;
+            logger.info(`✅ Eliminados ${evt.count} eventos de estabilidad`);
 
             // 4. Eliminar mediciones GPS (dependen de Session)
+            logger.info(`🗑️ Eliminando mediciones GPS para org ${orgId}...`);
             const gps = await tx.gpsMeasurement.deleteMany({
                 where: { Session: { organizationId: orgId } }
             });
             deletedCounts.gps = gps.count;
+            logger.info(`✅ Eliminadas ${gps.count} mediciones GPS`);
 
             // 5. Eliminar mediciones CAN (dependen de Session)
+            logger.info(`🗑️ Eliminando mediciones CAN para org ${orgId}...`);
             const can = await tx.canMeasurement.deleteMany({
                 where: { Session: { organizationId: orgId } }
             });
             deletedCounts.can = can.count;
+            logger.info(`✅ Eliminadas ${can.count} mediciones CAN`);
 
             // 6. Eliminar mediciones Rotativo (dependen de Session)
+            logger.info(`🗑️ Eliminando mediciones Rotativo para org ${orgId}...`);
             const rot = await tx.rotativoMeasurement.deleteMany({
                 where: { Session: { organizationId: orgId } }
             });
             deletedCounts.rotativo = rot.count;
+            logger.info(`✅ Eliminadas ${rot.count} mediciones Rotativo`);
 
             // 7. Eliminar mediciones de Estabilidad (dependen de Session)
+            logger.info(`🗑️ Eliminando mediciones de Estabilidad para org ${orgId}...`);
             const stb = await tx.stabilityMeasurement.deleteMany({
                 where: { Session: { organizationId: orgId } }
             });
             deletedCounts.estabilidad = stb.count;
+            logger.info(`✅ Eliminadas ${stb.count} mediciones de Estabilidad`);
 
             // 8. Eliminar métricas de calidad (dependen de Session)
             try {
+                logger.info(`🗑️ Eliminando métricas de calidad para org ${orgId}...`);
                 const metrics = await tx.dataQualityMetrics.deleteMany({
                     where: { Session: { organizationId: orgId } }
                 });
                 deletedCounts.dataQualityMetrics = metrics.count;
+                logger.info(`✅ Eliminadas ${metrics.count} métricas de calidad`);
             } catch (e) {
                 logger.warn('No se pudieron eliminar DataQualityMetrics (tabla puede no existir)');
             }
 
             // 9. Eliminar sesiones (tabla padre, al final)
+            logger.info(`🗑️ Eliminando sesiones para org ${orgId}...`);
             const ses = await tx.session.deleteMany({
                 where: { organizationId: orgId }
             });
             deletedCounts.sessions = ses.count;
+            logger.info(`✅ Eliminadas ${ses.count} sesiones`);
 
             logger.warn(`✅ Limpieza completada exitosamente para org ${orgId}:`, deletedCounts);
         }, {
-            timeout: 60000, // 60 segundos - suficiente para operaciones de limpieza masiva
-            maxWait: 10000  // 10 segundos máximo de espera para iniciar la transacción
+            timeout: 120000, // 120 segundos (2 minutos) - suficiente para operaciones de limpieza masiva
+            maxWait: 15000  // 15 segundos máximo de espera para iniciar la transacción
         });
 
         // Invalidar TODA la caché de KPIs de la organización

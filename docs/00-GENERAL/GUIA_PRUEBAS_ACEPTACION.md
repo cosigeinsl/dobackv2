@@ -3,7 +3,7 @@
 ## 📋 Preparación
 
 ### Requisitos Previos
-- ✅ Servicios corriendo (`.\iniciardev.ps1`)
+- ✅ Servicios corriendo (`.\scripts\utils\iniciardev.ps1`)
 - ✅ Navegador abierto en `http://localhost:5174`
 - ✅ Usuario autenticado (login completado)
 - ✅ Datos procesados en la base de datos

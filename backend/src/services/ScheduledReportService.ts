@@ -18,24 +18,64 @@ export class ScheduledReportService {
 
     /**
      * Inicializar todos los cron jobs de reportes programados
+     * Con retry mechanism para manejar casos donde la BD aún no está disponible
      */
-    static async initializeScheduledReports(): Promise<void> {
-        try {
-            logger.info('🔄 Inicializando reportes programados');
+    static async initializeScheduledReports(retries: number = 3, delay: number = 2000): Promise<void> {
+        for (let attempt = 0; attempt <= retries; attempt++) {
+            try {
+                // Verificar conexión antes de consultar
+                await prisma.$connect();
+                
+                logger.info('🔄 Inicializando reportes programados', {
+                    attempt: attempt + 1,
+                    maxAttempts: retries + 1
+                });
 
-            const scheduledReports = await prisma.scheduledReport.findMany({
-                where: { isActive: true }
-            });
+                const scheduledReports = await prisma.scheduledReport.findMany({
+                    where: { isActive: true }
+                });
 
-            for (const report of scheduledReports) {
-                this.scheduleReport(report);
+                for (const report of scheduledReports) {
+                    this.scheduleReport(report);
+                }
+
+                logger.info('✅ Reportes programados inicializados', {
+                    total: scheduledReports.length
+                });
+                return; // Éxito, salir del loop
+            } catch (error: any) {
+                const isConnectionError = error.message && (
+                    error.message.includes('Can\'t reach database server') ||
+                    error.message.includes('not yet connected') ||
+                    error.message.includes('Engine is not yet connected') ||
+                    error.message.includes('P1001') // Prisma error code for connection issues
+                );
+
+                if (isConnectionError && attempt < retries) {
+                    const waitTime = delay * Math.pow(2, attempt); // Backoff exponencial
+                    logger.warn(`⚠️ Base de datos no disponible (intento ${attempt + 1}/${retries + 1}), reintentando en ${waitTime}ms...`);
+                    await new Promise(resolve => setTimeout(resolve, waitTime));
+                    continue;
+                } else {
+                    // No es un error de conexión o se agotaron los intentos
+                    logger.error('❌ Error inicializando reportes programados', {
+                        error: error.message || error,
+                        attempt: attempt + 1,
+                        maxAttempts: retries + 1
+                    });
+                    
+                    // Si es el último intento, programar reintento diferido
+                    if (attempt === retries && isConnectionError) {
+                        logger.info('⏰ Programando reintento diferido de reportes programados en 30 segundos...');
+                        setTimeout(() => {
+                            this.initializeScheduledReports(2, 5000).catch(err => {
+                                logger.error('❌ Error en reintento diferido de reportes programados', err);
+                            });
+                        }, 30000);
+                    }
+                    return; // Salir del loop aunque haya fallado
+                }
             }
-
-            logger.info('✅ Reportes programados inicializados', {
-                total: scheduledReports.length
-            });
-        } catch (error) {
-            logger.error('❌ Error inicializando reportes programados', error);
         }
     }
 

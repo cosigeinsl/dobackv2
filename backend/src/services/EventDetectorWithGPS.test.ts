@@ -58,7 +58,11 @@ describe('EventDetectorWithGPS - Integración Fases -1 y 0', () => {
             }];
             
             (dataCorrelationService.correlacionarSesion as jest.Mock).mockResolvedValue({
-                estabilidadConGPS: mockData
+                estabilidadConGPS: mockData,
+                gpsConRotativo: mockData.map(d => ({
+                    timestamp: d.timestamp,
+                    rotativoOn: false
+                }))
             });
             
             // Act
@@ -99,7 +103,11 @@ describe('EventDetectorWithGPS - Integración Fases -1 y 0', () => {
             }];
             
             (dataCorrelationService.correlacionarSesion as jest.Mock).mockResolvedValue({
-                estabilidadConGPS: mockData
+                estabilidadConGPS: mockData,
+                gpsConRotativo: mockData.map(d => ({
+                    timestamp: d.timestamp,
+                    rotativoOn: false
+                }))
             });
             
             // Act
@@ -140,7 +148,11 @@ describe('EventDetectorWithGPS - Integración Fases -1 y 0', () => {
             }];
             
             (dataCorrelationService.correlacionarSesion as jest.Mock).mockResolvedValue({
-                estabilidadConGPS: mockData
+                estabilidadConGPS: mockData,
+                gpsConRotativo: mockData.map(d => ({
+                    timestamp: d.timestamp,
+                    rotativoOn: false
+                }))
             });
             
             // Act
@@ -178,7 +190,11 @@ describe('EventDetectorWithGPS - Integración Fases -1 y 0', () => {
             }];
             
             (dataCorrelationService.correlacionarSesion as jest.Mock).mockResolvedValue({
-                estabilidadConGPS: mockData
+                estabilidadConGPS: mockData,
+                gpsConRotativo: mockData.map(d => ({
+                    timestamp: d.timestamp,
+                    rotativoOn: false
+                }))
             });
             
             // Act
@@ -220,7 +236,11 @@ describe('EventDetectorWithGPS - Integración Fases -1 y 0', () => {
             }];
             
             (dataCorrelationService.correlacionarSesion as jest.Mock).mockResolvedValue({
-                estabilidadConGPS: mockData
+                estabilidadConGPS: mockData,
+                gpsConRotativo: mockData.map(d => ({
+                    timestamp: d.timestamp,
+                    rotativoOn: false
+                }))
             });
             
             // Act: Ejecutar dos veces
@@ -237,18 +257,18 @@ describe('EventDetectorWithGPS - Integración Fases -1 y 0', () => {
     });
     
     describe('turnDirection', () => {
-        it('debe detectar giro a DERECHA (ax > 0.5)', async () => {
-            // Arrange
+        it('debe detectar giro a DERECHA usando roll (roll > 5°)', async () => {
+            // Arrange: roll disponible y significativo (>5°) tiene prioridad sobre ax
             const mockData = [{
                 timestamp: new Date('2025-01-15T10:05:00Z'),
                 si: 0.30,  // MODERADA
-                ax: 6.5,   // Derecha (>0.5)
+                ax: 0.3,   // Bajo (no debería usarse si roll está disponible)
                 ay: 1.0,
                 az: 9.81,
                 gx: 15,
                 gy: 25,
                 gz: 5,
-                roll: 8,
+                roll: 8,   // > 5° → debe usar roll, no ax
                 pitch: 2,
                 yaw: 0,
                 accmag: 11.5,
@@ -259,7 +279,11 @@ describe('EventDetectorWithGPS - Integración Fases -1 y 0', () => {
             }];
             
             (dataCorrelationService.correlacionarSesion as jest.Mock).mockResolvedValue({
-                estabilidadConGPS: mockData
+                estabilidadConGPS: mockData,
+                gpsConRotativo: mockData.map(d => ({
+                    timestamp: d.timestamp,
+                    rotativoOn: false
+                }))
             });
             
             // Act
@@ -271,22 +295,64 @@ describe('EventDetectorWithGPS - Integración Fases -1 y 0', () => {
             });
             
             expect(evento).not.toBeNull();
-            expect(evento!.turn_direction).toBe('derecha');
+            expect(evento!.turn_direction).toBe('derecha');  // Debe usar roll (8° > 5°)
+            expect(evento!.lateral_accel).toBe(0.3);  // ax se guarda pero no se usa para dirección
+        });
+        
+        it('debe usar ax como fallback si roll no está disponible', async () => {
+            // Arrange: roll null, debe usar ax
+            const mockData = [{
+                timestamp: new Date('2025-01-15T10:05:30Z'),
+                si: 0.30,  // MODERADA
+                ax: 6.5,   // Derecha (>0.5) - debe usarse como fallback
+                ay: 1.0,
+                az: 9.81,
+                gx: 15,
+                gy: 25,
+                gz: 5,
+                roll: null,  // No disponible → debe usar ax
+                pitch: 2,
+                yaw: 0,
+                accmag: 11.5,
+                lat: 40.416775,
+                lon: -3.703790,
+                speed: 55,
+                interpolatedGPS: false
+            }];
+            
+            (dataCorrelationService.correlacionarSesion as jest.Mock).mockResolvedValue({
+                estabilidadConGPS: mockData,
+                gpsConRotativo: mockData.map(d => ({
+                    timestamp: d.timestamp,
+                    rotativoOn: false
+                }))
+            });
+            
+            // Act
+            await detector.detectarYGuardarEventos(TEST_SESSION_ID);
+            
+            // Assert
+            const evento = await prisma.stability_events.findFirst({
+                where: { session_id: TEST_SESSION_ID }
+            });
+            
+            expect(evento).not.toBeNull();
+            expect(evento!.turn_direction).toBe('derecha');  // Debe usar ax como fallback
             expect(evento!.lateral_accel).toBe(6.5);
         });
         
-        it('debe detectar giro a IZQUIERDA (ax < -0.5)', async () => {
-            // Arrange
+        it('debe detectar giro a IZQUIERDA usando roll (roll < -5°)', async () => {
+            // Arrange: roll disponible y significativo (<-5°) tiene prioridad
             const mockData = [{
                 timestamp: new Date('2025-01-15T10:06:00Z'),
                 si: 0.32,  // MODERADA
-                ax: -7.2,  // Izquierda (<-0.5)
+                ax: 0.2,   // Bajo (no debería usarse si roll está disponible)
                 ay: 0.5,
                 az: 9.81,
                 gx: 12,
                 gy: 22,
                 gz: 4,
-                roll: -9,
+                roll: -9,  // < -5° → debe usar roll, no ax
                 pitch: 1,
                 yaw: 0,
                 accmag: 11.8,
@@ -297,7 +363,11 @@ describe('EventDetectorWithGPS - Integración Fases -1 y 0', () => {
             }];
             
             (dataCorrelationService.correlacionarSesion as jest.Mock).mockResolvedValue({
-                estabilidadConGPS: mockData
+                estabilidadConGPS: mockData,
+                gpsConRotativo: mockData.map(d => ({
+                    timestamp: d.timestamp,
+                    rotativoOn: false
+                }))
             });
             
             // Act
@@ -309,22 +379,22 @@ describe('EventDetectorWithGPS - Integración Fases -1 y 0', () => {
             });
             
             expect(evento).not.toBeNull();
-            expect(evento!.turn_direction).toBe('izquierda');
-            expect(evento!.lateral_accel).toBe(-7.2);
+            expect(evento!.turn_direction).toBe('izquierda');  // Debe usar roll (-9° < -5°)
+            expect(evento!.lateral_accel).toBe(0.2);  // ax se guarda pero no se usa para dirección
         });
         
-        it('debe detectar movimiento FRONTAL (|ay| > 2.0, |ax| < 0.5)', async () => {
-            // Arrange
+        it('debe detectar movimiento FRONTAL (|ay| > 2.0, |ax| < 0.5, |roll| < 5°)', async () => {
+            // Arrange: roll pequeño (<5°), ax pequeño (<0.5), ay grande (>2.0)
             const mockData = [{
                 timestamp: new Date('2025-01-15T10:07:00Z'),
                 si: 0.40,  // LEVE
-                ax: 0.3,   // No lateral
+                ax: 0.3,   // No lateral significativo
                 ay: -4.5,  // Frenada fuerte
                 az: 9.81,
                 gx: 8,
                 gy: 12,
                 gz: 3,
-                roll: 1,
+                roll: 1,   // < 5° → no se usa para dirección lateral
                 pitch: 3,
                 yaw: 0,
                 accmag: 10.8,
@@ -335,7 +405,11 @@ describe('EventDetectorWithGPS - Integración Fases -1 y 0', () => {
             }];
             
             (dataCorrelationService.correlacionarSesion as jest.Mock).mockResolvedValue({
-                estabilidadConGPS: mockData
+                estabilidadConGPS: mockData,
+                gpsConRotativo: mockData.map(d => ({
+                    timestamp: d.timestamp,
+                    rotativoOn: false
+                }))
             });
             
             // Act
@@ -347,7 +421,7 @@ describe('EventDetectorWithGPS - Integración Fases -1 y 0', () => {
             });
             
             expect(evento).not.toBeNull();
-            expect(evento!.turn_direction).toBe('frontal');
+            expect(evento!.turn_direction).toBe('frontal');  // Debe detectar movimiento frontal
             expect(evento!.type).toContain('FRENADA');
         });
     });

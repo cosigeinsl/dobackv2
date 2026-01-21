@@ -11,7 +11,7 @@ DobackSoft/
 │
 ├── README.md                    ⭐ ÚNICO .md PERMITIDO EN RAÍZ
 ├── iniciar.ps1                  ⭐ Script principal de inicio
-├── iniciardev.ps1               Script modo desarrollo
+├── scripts/utils/iniciardev.ps1  Script modo desarrollo
 ├── package.json                 Dependencias Node.js
 ├── package-lock.json            Lock de dependencias
 │
@@ -69,7 +69,7 @@ DobackSoft/
 
 1. ✅ **README.md** (único .md)
 2. ✅ **iniciar.ps1** (script principal)
-3. ✅ **iniciardev.ps1** (script desarrollo)
+3. ✅ **scripts/utils/iniciardev.ps1** (script desarrollo)
 4. ✅ **package.json** y **package-lock.json**
 5. ✅ **Archivos de configuración** (.env, .gitignore, config.env, Dockerfile, etc.)
 6. ✅ **Carpetas principales** (backend, frontend, docs, scripts, etc.)

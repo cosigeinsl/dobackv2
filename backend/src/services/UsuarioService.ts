@@ -1,3 +1,22 @@
+/**
+ * @deprecated ⚠️ LEGACY - NO USAR EN NUEVO CÓDIGO
+ * 
+ * Este servicio es LEGACY y está duplicado con UserService.
+ * 
+ * Para gestión de usuarios, usar SIEMPRE:
+ * ```typescript
+ * import { UserService } from './UserService';
+ * const userService = new UserService();
+ * ```
+ * 
+ * SERVICIO CANÓNICO: UserService
+ * - Usado en AuthService, UserController y tests
+ * - Funcionalidad completa y mantenida
+ * 
+ * ⚠️ Este archivo se mantiene solo para compatibilidad con código histórico.
+ * Se recomienda migrar cualquier uso a UserService.
+ */
+
 import { PrismaClient, UserRole } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import bcrypt from 'bcrypt';

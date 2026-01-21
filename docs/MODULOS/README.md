@@ -210,6 +210,24 @@ Base de conocimiento interna del sistema.
 
 ---
 
+### **🎓 [Formación](formacion/)** - Módulo de Formación
+Módulo especializado para formación de conductores de vehículos de emergencia.
+
+**Características:**
+- Reproducción de misiones paso a paso
+- Casos de estudio guardables
+- Evaluaciones con puntuación
+- Comparador dual de sesiones
+- Sistema de gamificación
+
+**Documentación:**
+- `README.md` - Índice del módulo
+- Ver también: `../FORMACION-RAIZ/` para documentación detallada
+
+**Estado:** ✅ 89% Completo y Funcional
+
+---
+
 ## 📝 ESTRUCTURA ESTÁNDAR POR MÓDULO
 
 Cada módulo contiene:
@@ -245,6 +263,7 @@ modulo/
 | Login y seguridad | `autenticacion/` |
 | Gestión de vehículos | `vehiculos/` |
 | Documentos internos | `base-conocimiento/` |
+| Formación de conductores | `formacion/` |
 
 ---
 

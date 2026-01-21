@@ -2,8 +2,8 @@ import React from 'react';
 import { useGeocoding } from '../hooks/useGeocoding';
 
 interface LocationDisplayProps {
-    lat: number;
-    lng: number;
+    lat: number | null | undefined;
+    lng: number | null | undefined;
     fallbackText?: string;
     showCoords?: boolean;
 }
@@ -18,6 +18,17 @@ const LocationDisplay: React.FC<LocationDisplayProps> = ({
         fallbackToCoords: showCoords
     });
 
+    // ✅ CORRECCIÓN: Validar coordenadas antes de usar toFixed
+    const formatCoordinate = (coord: number | null | undefined): string => {
+        if (coord == null || isNaN(coord)) return 'N/A';
+        return Number(coord).toFixed(4);
+    };
+
+    const formatCoordinatePrecise = (coord: number | null | undefined): string => {
+        if (coord == null || isNaN(coord)) return 'N/A';
+        return Number(coord).toFixed(6);
+    };
+
     if (loading) {
         return (
             <span className="text-slate-500 italic">
@@ -26,10 +37,10 @@ const LocationDisplay: React.FC<LocationDisplayProps> = ({
         );
     }
 
-    const displayText = address || fallbackText || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+    const displayText = address || fallbackText || `${formatCoordinate(lat)}, ${formatCoordinate(lng)}`;
 
     return (
-        <span title={`Coordenadas: ${lat.toFixed(6)}, ${lng.toFixed(6)}`}>
+        <span title={`Coordenadas: ${formatCoordinatePrecise(lat)}, ${formatCoordinatePrecise(lng)}`}>
             {displayText}
         </span>
     );

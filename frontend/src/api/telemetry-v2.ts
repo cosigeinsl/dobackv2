@@ -205,6 +205,90 @@ export class TelemetryAPI {
     }
 
     /**
+     * ✅ NUEVO: Obtiene ruta simplificada para visualización rápida (500-2000 puntos)
+     * Útil para cargar el mapa instantáneamente sin bloquear UI
+     */
+    static async getRouteOverview(sessionId: string): Promise<{
+        data: TelemetryPointDTO[];
+        mode: 'overview';
+        totalPoints: number;
+        simplifiedPoints: number;
+        compressionRatio: string;
+    }> {
+        try {
+            const response = await apiService.get<{
+                success: boolean;
+                data: TelemetryPointDTO[];
+                mode: 'overview';
+                totalPoints: number;
+                simplifiedPoints: number;
+                compressionRatio: string;
+            }>(`/api/telemetry-v2/sessions/${sessionId}/route/overview`);
+
+            if (!response.success) {
+                throw new Error(response.error || 'No se pudo obtener la ruta simplificada');
+            }
+
+            return {
+                data: response.data || [],
+                mode: response.mode || 'overview',
+                totalPoints: response.totalPoints || 0,
+                simplifiedPoints: response.simplifiedPoints || 0,
+                compressionRatio: response.compressionRatio || '1.00'
+            };
+        } catch (error) {
+            logger.error('Error obteniendo ruta simplificada', { error, sessionId });
+            throw error;
+        }
+    }
+
+    /**
+     * ✅ NUEVO: Obtiene ruta detallada para una ventana temporal específica
+     * Útil para reproducir timeline con detalle completo
+     */
+    static async getRouteRange(
+        sessionId: string,
+        params: { from: string; to: string }
+    ): Promise<{
+        data: TelemetryPointDTO[];
+        mode: 'range';
+        from: string;
+        to: string;
+        count: number;
+    }> {
+        try {
+            const response = await apiService.get<{
+                success: boolean;
+                data: TelemetryPointDTO[];
+                mode: 'range';
+                from: string;
+                to: string;
+                count: number;
+            }>(`/api/telemetry-v2/sessions/${sessionId}/route/range`, {
+                params: {
+                    from: params.from,
+                    to: params.to
+                }
+            });
+
+            if (!response.success) {
+                throw new Error(response.error || 'No se pudo obtener la ruta del rango');
+            }
+
+            return {
+                data: response.data || [],
+                mode: response.mode || 'range',
+                from: response.from || params.from,
+                to: response.to || params.to,
+                count: response.count || 0
+            };
+        } catch (error) {
+            logger.error('Error obteniendo ruta del rango', { error, sessionId, params });
+            throw error;
+        }
+    }
+
+    /**
      * Obtiene eventos con filtros
      */
     static async getEvents(filters: TelemetryFilters = {}): Promise<EventDTO[]> {

@@ -174,7 +174,7 @@ function formatLocation(lat?: number | null, lon?: number | null): string {
  */
 router.get('/', async (req, res) => {
     try {
-        const organizationId = (req as any).user?.organizationId;
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
         const {
             limit = 'all', // ✅ CORRECCIÓN: Cambiado de '100' a 'all' por defecto
             includeGPS = 'false',

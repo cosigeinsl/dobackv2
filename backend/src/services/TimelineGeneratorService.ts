@@ -459,7 +459,7 @@ export async function generateTimelineFromSessions(
     });
 
     // 4. Cargar excesos de velocidad usando findMany de Prisma
-    const speedViolationsRaw = await prisma.speed_violations.findMany({
+    const speedViolationsRaw = await prisma.speedViolation.findMany({
         where: {
             sessionId: { in: sessionIds }
         },
@@ -495,7 +495,7 @@ export async function generateTimelineFromSessions(
     if (speedViolationsRaw.length === 0) {
         logger.warn(`⚠️ No se encontraron excesos de velocidad para las sesiones: ${sessionIds.join(', ')}`);
         // ✅ DIAGNÓSTICO: Verificar si hay speed_violations en la BD para estas sesiones
-        const totalSpeedViolations = await prisma.speed_violations.count({
+        const totalSpeedViolations = await prisma.speedViolation.count({
             where: {
                 sessionId: { in: sessionIds }
             }
@@ -504,7 +504,7 @@ export async function generateTimelineFromSessions(
         
         // Verificar por sesión individual
         for (const sessionId of sessionIds.slice(0, 3)) { // Solo primeros 3 para no saturar logs
-            const count = await prisma.speed_violations.count({
+            const count = await prisma.speedViolation.count({
                 where: { sessionId }
             }).catch(() => 0);
             if (count > 0) {

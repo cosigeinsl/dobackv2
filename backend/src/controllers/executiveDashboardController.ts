@@ -191,7 +191,7 @@ export const getExecutiveDashboardHandler = async (req: Request, res: Response) 
         const vehiclesOutOfPark = new Set<string>();
 
         if (vehicleIds.length > 0) {
-            const operationalSegments = await prisma.operational_state_segments.findMany({
+            const operationalSegments = await prisma.operationalStateSegment.findMany({
                 where: {
                     Session: {
                         vehicleId: { in: vehicleIds },

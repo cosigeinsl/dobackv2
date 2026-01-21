@@ -35,23 +35,59 @@ CREATE INDEX IF NOT EXISTS idx_stability_events_type_direction
 -- BACKFILL: Calcular dirección para eventos existentes
 -- ========================================================================
 -- Solo para eventos que tengan datos de estabilidad correlacionados
+--
+-- NOTA: Umbrales en m/s² (unidad canónica del backend)
+-- - MIN_TURN: 0.5 m/s² (equivalente a 50 mg)
+-- - MIN_FRONTAL: 2.0 m/s² (equivalente a 200 mg)
+-- Ver: backend/src/utils/unitsConfig.ts LATERAL_ACCEL_THRESHOLDS_MS2
+--
+-- DETECCIÓN AUTOMÁTICA DE UNIDADES:
+-- - Si |ax| > 10: asume que está en mg (valores típicos: 50-2000 mg)
+-- - Si |ax| <= 10: asume que está en m/s² (valores típicos: 0.5-20 m/s²)
+-- - Conversión: mg / 100 = m/s² (1g = 9.81 m/s² ≈ 100 mg)
+--
+-- IMPORTANTE: Esta lógica es compatible con ambos formatos históricos.
+-- Los eventos nuevos siempre usan m/s² (unidad canónica).
 
 DO $$
 DECLARE
   eventos_actualizados INTEGER := 0;
 BEGIN
   -- Actualizar dirección basándose en el campo ax de los detalles JSON (si existe)
+  -- Convierte automáticamente de mg a m/s² si es necesario (valores > 10 indican mg)
   UPDATE stability_events e
   SET 
     turn_direction = CASE
-      WHEN (details->>'ax')::FLOAT > 50 THEN 'derecha'
-      WHEN (details->>'ax')::FLOAT < -50 THEN 'izquierda'
-      WHEN ABS((details->>'ax')::FLOAT) < 50 AND ABS((details->>'ay')::FLOAT) > 200 THEN 'frontal'
+      -- Convertir ax a m/s² si está en mg, luego usar umbrales en m/s²
+      WHEN (CASE 
+        WHEN ABS((details->>'ax')::FLOAT) > 10 THEN (details->>'ax')::FLOAT / 100.0
+        ELSE (details->>'ax')::FLOAT
+      END) > 0.5 THEN 'derecha'
+      WHEN (CASE 
+        WHEN ABS((details->>'ax')::FLOAT) > 10 THEN (details->>'ax')::FLOAT / 100.0
+        ELSE (details->>'ax')::FLOAT
+      END) < -0.5 THEN 'izquierda'
+      WHEN ABS(CASE 
+        WHEN ABS((details->>'ax')::FLOAT) > 10 THEN (details->>'ax')::FLOAT / 100.0
+        ELSE (details->>'ax')::FLOAT
+      END) <= 0.5 AND ABS(CASE 
+        WHEN ABS((details->>'ay')::FLOAT) > 10 THEN (details->>'ay')::FLOAT / 100.0
+        ELSE (details->>'ay')::FLOAT
+      END) > 2.0 THEN 'frontal'
       ELSE 'recto'
     END,
-    lateral_accel = (details->>'ax')::FLOAT,
-    longitudinal_accel = (details->>'ay')::FLOAT,
-    vertical_accel = (details->>'az')::FLOAT,
+    lateral_accel = CASE 
+      WHEN ABS((details->>'ax')::FLOAT) > 10 THEN (details->>'ax')::FLOAT / 100.0  -- Convertir mg a m/s²
+      ELSE (details->>'ax')::FLOAT  -- Ya está en m/s²
+    END,
+    longitudinal_accel = CASE 
+      WHEN ABS((details->>'ay')::FLOAT) > 10 THEN (details->>'ay')::FLOAT / 100.0  -- Convertir mg a m/s²
+      ELSE (details->>'ay')::FLOAT  -- Ya está en m/s²
+    END,
+    vertical_accel = CASE 
+      WHEN ABS((details->>'az')::FLOAT) > 10 THEN (details->>'az')::FLOAT / 100.0  -- Convertir mg a m/s²
+      ELSE (details->>'az')::FLOAT  -- Ya está en m/s²
+    END,
     angular_velocity = CASE
       WHEN details ? 'gx' AND details ? 'gy' AND details ? 'gz' THEN
         SQRT(

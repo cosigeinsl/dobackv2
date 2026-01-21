@@ -493,10 +493,33 @@ export function unifiedCacheMiddleware(req: Request, res: Response, next: NextFu
     const originalSend = res.send;
 
     res.send = function (data) {
+        // ✅ DEBUG: Log para endpoints de hotspots
+        if (req.path.includes('/hotspots/')) {
+            logger.info('🔍 unifiedCacheMiddleware - Interceptando respuesta', {
+                path: req.path,
+                dataType: typeof data,
+                dataIsString: typeof data === 'string',
+                dataLength: typeof data === 'string' ? data.length : 'N/A',
+                dataPreview: typeof data === 'string' ? data.substring(0, 200) : JSON.stringify(data).substring(0, 200),
+                dataIsEmpty: typeof data === 'object' && data && Object.keys(data).length === 0
+            });
+        }
+        
+        // ✅ CORRECCIÓN CRÍTICA: Si data es un objeto vacío {}, no procesarlo y pasar directamente
+        if (data && typeof data === 'object' && Object.keys(data).length === 0) {
+            if (req.path.includes('/hotspots/')) {
+                logger.error('❌ unifiedCacheMiddleware - Recibido objeto vacío {}, pasando sin modificar', {
+                    path: req.path,
+                    cacheKey
+                });
+            }
+            return originalSend.call(this, data);
+        }
+        
         try {
-            const responseData = JSON.parse(data);
+            const responseData = typeof data === 'string' ? JSON.parse(data) : data;
 
-            if (responseData.success && responseData.data) {
+            if (responseData && responseData.success && responseData.data) {
                 cacheInstance.set(cacheKey, responseData.data, config.ttl);
                 logger.debug('Cache set (unified)', { 
                     key: cacheKey, 
@@ -509,10 +532,27 @@ export function unifiedCacheMiddleware(req: Request, res: Response, next: NextFu
                 res.setHeader('X-Cache-Timestamp', new Date().toISOString());
                 res.setHeader('X-Cache-TTL', String(config.ttl));
                 res.setHeader('X-Cache-Config', config.description);
+            } else if (req.path.includes('/hotspots/')) {
+                logger.warn('⚠️ unifiedCacheMiddleware - Respuesta sin success/data', {
+                    path: req.path,
+                    hasSuccess: !!responseData?.success,
+                    hasData: !!responseData?.data,
+                    responseDataKeys: responseData ? Object.keys(responseData) : [],
+                    responseData: JSON.stringify(responseData).substring(0, 500)
+                });
             }
         } catch (error) {
-            // Ignorar errores de parsing
-            logger.debug('Error parsing response for cache (unified)', { error });
+            // ✅ DEBUG: Log detallado de errores para hotspots
+            if (req.path.includes('/hotspots/')) {
+                logger.error('❌ unifiedCacheMiddleware - Error parsing response', {
+                    path: req.path,
+                    error: error instanceof Error ? error.message : String(error),
+                    dataType: typeof data,
+                    dataPreview: typeof data === 'string' ? data.substring(0, 200) : JSON.stringify(data).substring(0, 200)
+                });
+            } else {
+                logger.debug('Error parsing response for cache (unified)', { error });
+            }
         }
 
         return originalSend.call(this, data);

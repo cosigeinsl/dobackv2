@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { OrganizationController } from '../controllers/OrganizationController';
-import { authenticate, authorize } from '../middlewares/auth';
+import { authenticate, authorize } from '../middleware/auth';
 import { OrganizationService } from '../services/OrganizationService';
 
 const router = Router();

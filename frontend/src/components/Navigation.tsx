@@ -18,7 +18,8 @@ import {
     Memory as TelemetryIcon,
     Assessment as AssessmentIcon,
     History as HistoryIcon,
-    Email as EmailIcon
+    Email as EmailIcon,
+    MonitorHeart as ObservabilityIcon
 } from '@mui/icons-material';
 import {
     AppBar,
@@ -168,6 +169,13 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             // ✅ SOLO ADMIN (MANAGERS no tienen acceso)
             allowedRoles: [UserRole.ADMIN],
             requiredPermission: Permission.ALERTS_VIEW,
+        },
+        {
+            text: 'Observabilidad',
+            path: '/observability',
+            icon: <ObservabilityIcon fontSize="small" />,
+            // ✅ SOLO ADMIN - Sistema de observabilidad interno
+            allowedRoles: [UserRole.ADMIN],
         },
         {
             text: 'Administración',

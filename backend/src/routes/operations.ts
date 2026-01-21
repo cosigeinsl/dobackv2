@@ -7,12 +7,14 @@ import { MaintenanceStatus, MaintenanceType, Prisma } from '@prisma/client';
 import { Request, Response, Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 
 const router = Router();
 
-// Aplicar middleware de autenticación a todas las rutas
+// Aplicar middleware de autenticación y validación de organización a todas las rutas
 router.use(authenticate);
+router.use(requireOrg);
 
 /**
  * GET /api/operations/critical-events
@@ -21,7 +23,7 @@ router.use(authenticate);
 router.get('/critical-events', async (req: Request, res: Response) => {
     try {
         const { sessionId, severity, limit = '50', offset = '0', vehicleId } = req.query;
-        const organizationId = (req as any).user?.organizationId;
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -160,7 +162,7 @@ router.get('/critical-events', async (req: Request, res: Response) => {
 router.get('/alerts', async (req: Request, res: Response) => {
     try {
         const { status, severity, limit = '50', offset = '0' } = req.query;
-        const organizationId = (req as any).user?.organizationId;
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -316,7 +318,7 @@ router.get('/alerts', async (req: Request, res: Response) => {
 router.get('/maintenance', async (req: Request, res: Response) => {
     try {
         const { vehicleId, type, status, limit = '50', offset = '0' } = req.query;
-        const organizationId = (req as any).user?.organizationId;
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -445,7 +447,7 @@ router.get('/maintenance', async (req: Request, res: Response) => {
  */
 router.get('/stats', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user?.organizationId;
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
 
         if (!organizationId) {
             return res.status(400).json({

@@ -18,6 +18,7 @@
  */
 
 import { BeepMode } from './domain';
+import { logger } from '@/utils/logger';
 
 export class BeepEngine {
     private audioContext: AudioContext | null = null;
@@ -41,7 +42,7 @@ export class BeepEngine {
             this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
             this.isArmed = true;
         } catch (error) {
-            console.error('Error arming BeepEngine:', error);
+            logger.error('Error arming BeepEngine:', error);
         }
     }
 
@@ -149,7 +150,7 @@ export class BeepEngine {
             oscillator.start(this.audioContext.currentTime);
             oscillator.stop(this.audioContext.currentTime + 0.1);
         } catch (error) {
-            console.error('Error generando beep:', error);
+            logger.error('Error generando beep:', error);
         }
     }
 
@@ -184,7 +185,7 @@ export class BeepEngine {
                 this.oscillator = oscillator;
                 this.gainNode = gainNode;
             } catch (error) {
-                console.error('Error iniciando beep continuo:', error);
+                logger.error('Error iniciando beep continuo:', error);
             }
         } else if (beepMode === '1Hz') {
             // 1 beep por segundo

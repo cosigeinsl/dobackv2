@@ -169,21 +169,12 @@ export class SmartDataProcessor {
 
     /**
      * Procesa archivos CAN de forma inteligente
+     * ✅ DESACTIVADO: Los archivos CAN no se procesan
      */
     private async processCANFilesSmart(result: SmartProcessingResult): Promise<void> {
-        const canPath = path.join(this.config.basePath, 'CAN');
-
-        try {
-            const files = await this.getFilesByPattern(canPath, 'CAN_*.txt', 'CAN_*_TRADUCIDO.csv');
-            logger.info(`🔧 Procesando ${files.length} archivos CAN de forma inteligente`);
-
-            for (const filePath of files) {
-                await this.processSingleCANFileSmart(filePath, result);
-            }
-        } catch (error) {
-            logger.error(`Error procesando archivos CAN: ${error}`);
-            result.errors.push(`Error procesando archivos CAN: ${error}`);
-        }
+        // ✅ IGNORAR ARCHIVOS CAN COMPLETAMENTE (no se procesan)
+        // No procesar archivos CAN - se ignoran silenciosamente
+        return;
     }
 
     /**

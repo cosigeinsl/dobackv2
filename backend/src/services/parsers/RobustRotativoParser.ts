@@ -104,7 +104,8 @@ function tryFixTimestamp(dateStr: string, timeStr: string, referenceDate?: Date)
     }
     // Intentar parsear
     const combinedStr = `${workingDate} ${workingTime}`;
-    const match = combinedStr.match(/(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2}):(\d{2})/);
+    // ✅ CORRECCIÓN: Aceptar días/meses con 1 o 2 dígitos (ej: "14/11/2025" o "1/11/2025")
+    const match = combinedStr.match(/(\d{1,2})\/(\d{1,2})\/(\d{4}) (\d{1,2}):(\d{2}):(\d{2})/);
     if (match) {
         const [, day, month, year, hour, minute, second] = match;
         const parsedDate = new Date(parseInt(year), parseInt(month) - 1, parseInt(day), parseInt(hour), parseInt(minute), parseInt(second));
@@ -160,18 +161,35 @@ export function parseRotativoRobust(buffer: Buffer, fechaSesion?: Date): Rotativ
         startIndex = 1;
         logger.info('📋 ROTATIVO formato nuevo detectado (línea vacía inicial, timestamp con espacio)');
     } else {
-        // Verificar formato de timestamp en primera línea de datos
+        // ✅ MEJORA: Verificar formato de timestamp en primera línea de datos
+        // Analizar el timestamp específico (primera columna) en lugar de la línea completa
         for (let i = 0; i < Math.min(10, lineas.length); i++) {
             const linea = lineas[i]?.trim();
             if (linea && !linea.startsWith('ROTATIVO;') && !linea.startsWith('Fecha-Hora') && !linea.startsWith('Timestamp')) {
-                if (linea.includes(' ') && !linea.includes('-')) {
-                    fileFormat = 'new';
-                    logger.info('📋 ROTATIVO formato nuevo detectado (timestamp con espacio)');
-                    break;
-                } else if (linea.includes('-') && !linea.match(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}/)) {
-                    fileFormat = 'old';
-                    logger.info('📋 ROTATIVO formato antiguo detectado (timestamp con guion)');
-                    break;
+                if (linea.includes(';')) {
+                    const partes = linea.split(';');
+                    const timestampStr = partes[0]?.trim() || '';
+                    
+                    // ✅ DETECCIÓN PRECISA: Analizar el timestamp específico
+                    // Formato nuevo: tiene espacio entre fecha y hora (DD/MM/YYYY HH:MM:SS)
+                    const formatoNuevoMatch = timestampStr.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})/);
+                    // Formato antiguo: tiene guion entre fecha y hora (DD/MM/YYYY-HH:MM:SS)
+                    const formatoAntiguoMatch = timestampStr.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})-(\d{1,2}):(\d{2}):(\d{2})/);
+                    
+                    if (formatoNuevoMatch && !formatoAntiguoMatch) {
+                        fileFormat = 'new';
+                        logger.info('📋 ROTATIVO formato nuevo detectado (timestamp con espacio)');
+                        break;
+                    } else if (formatoAntiguoMatch && !formatoNuevoMatch) {
+                        fileFormat = 'old';
+                        logger.info('📋 ROTATIVO formato antiguo detectado (timestamp con guion)');
+                        break;
+                    } else if (formatoNuevoMatch && formatoAntiguoMatch) {
+                        // Ambos coinciden (raro, pero posible): priorizar formato nuevo
+                        fileFormat = 'new';
+                        logger.info('📋 ROTATIVO formato nuevo detectado (ambos formatos posibles, priorizando nuevo)');
+                        break;
+                    }
                 }
             }
         }
@@ -222,40 +240,60 @@ export function parseRotativoRobust(buffer: Buffer, fechaSesion?: Date): Rotativ
                 const timestampStr = partes[0].trim();
                 let timestamp: Date | null = null;
                 
-                if (fileFormat === 'new') {
-                    // Formato nuevo: DD/MM/YYYY HH:MM:SS
-                    const match = timestampStr.match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})/);
-                    if (match) {
-                        const [, dia, mes, año, h, m, s] = match;
-                        timestamp = new Date(parseInt(año), parseInt(mes) - 1, parseInt(dia), parseInt(h), parseInt(m), parseInt(s));
-                    } else {
-                        // Intentar corregir
-                        const parts = timestampStr.split(' ');
-                        if (parts.length >= 2) {
-                            const fixResult = tryFixTimestamp(parts[0], parts[1], fechaSesionDetectada || undefined);
-                            if (fixResult.date) {
-                                timestamp = fixResult.date;
-                                if (fixResult.corrections.length > 0) {
-                                    logger.debug(`🔧 Timestamp corregido línea ${i + 1}: "${timestampStr}" → "${parts[0]} ${parts[1]}" [${fixResult.corrections.join(', ')}]`);
+                // ✅ CORRECCIÓN: Intentar ambos formatos automáticamente si la detección global falla
+                // Primero intentar el formato detectado, luego el alternativo si falla
+                const formatosAProbar: Array<'new' | 'old'> = fileFormat === 'new' ? ['new', 'old'] : ['old', 'new'];
+                
+                for (const formato of formatosAProbar) {
+                    if (timestamp) break; // Si ya se parseó, salir
+                    
+                    if (formato === 'new') {
+                        // Formato nuevo: DD/MM/YYYY HH:MM:SS
+                        // ✅ CORRECCIÓN: Aceptar días/meses/horas con 1 o 2 dígitos (ej: "14/11/2025 17:34:06" o "1/11/2025 7:34:06")
+                        const match = timestampStr.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})/);
+                        if (match) {
+                            const [, dia, mes, año, h, m, s] = match;
+                            timestamp = new Date(parseInt(año), parseInt(mes) - 1, parseInt(dia), parseInt(h), parseInt(m), parseInt(s));
+                            if (formato !== fileFormat) {
+                                logger.debug(`🔧 Timestamp parseado con formato alternativo (nuevo) en línea ${i + 1}: "${timestampStr}"`);
+                            }
+                            break;
+                        } else {
+                            // Intentar corregir
+                            const parts = timestampStr.split(' ');
+                            if (parts.length >= 2) {
+                                const fixResult = tryFixTimestamp(parts[0], parts[1], fechaSesionDetectada || undefined);
+                                if (fixResult.date) {
+                                    timestamp = fixResult.date;
+                                    if (fixResult.corrections.length > 0) {
+                                        logger.debug(`🔧 Timestamp corregido línea ${i + 1}: "${timestampStr}" → "${parts[0]} ${parts[1]}" [${fixResult.corrections.join(', ')}]`);
+                                    }
+                                    break;
                                 }
                             }
                         }
-                    }
-                } else {
-                    // Formato antiguo: DD/MM/YYYY-HH:MM:SS
-                    const match = timestampStr.match(/(\d{2})\/(\d{2})\/(\d{4})-(\d{2}):(\d{2}):(\d{2})/);
-                    if (match) {
-                        const [, dia, mes, año, h, m, s] = match;
-                        timestamp = new Date(parseInt(año), parseInt(mes) - 1, parseInt(dia), parseInt(h), parseInt(m), parseInt(s));
                     } else {
-                        // Intentar corregir (reemplazar guion por espacio y corregir)
-                        const parts = timestampStr.split('-');
-                        if (parts.length >= 2) {
-                            const fixResult = tryFixTimestamp(parts[0], parts[1], fechaSesionDetectada || undefined);
-                            if (fixResult.date) {
-                                timestamp = fixResult.date;
-                                if (fixResult.corrections.length > 0) {
-                                    logger.debug(`🔧 Timestamp corregido línea ${i + 1}: "${timestampStr}" → "${parts[0]} ${parts[1]}" [${fixResult.corrections.join(', ')}]`);
+                        // Formato antiguo: DD/MM/YYYY-HH:MM:SS
+                        // ✅ CORRECCIÓN: Aceptar días/meses/horas con 1 o 2 dígitos (ej: "14/11/2025-17:34:06" o "1/11/2025-7:34:06")
+                        const match = timestampStr.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})-(\d{1,2}):(\d{2}):(\d{2})/);
+                        if (match) {
+                            const [, dia, mes, año, h, m, s] = match;
+                            timestamp = new Date(parseInt(año), parseInt(mes) - 1, parseInt(dia), parseInt(h), parseInt(m), parseInt(s));
+                            if (formato !== fileFormat) {
+                                logger.debug(`🔧 Timestamp parseado con formato alternativo (antiguo) en línea ${i + 1}: "${timestampStr}"`);
+                            }
+                            break;
+                        } else {
+                            // Intentar corregir (reemplazar guion por espacio y corregir)
+                            const parts = timestampStr.split('-');
+                            if (parts.length >= 2) {
+                                const fixResult = tryFixTimestamp(parts[0], parts[1], fechaSesionDetectada || undefined);
+                                if (fixResult.date) {
+                                    timestamp = fixResult.date;
+                                    if (fixResult.corrections.length > 0) {
+                                        logger.debug(`🔧 Timestamp corregido línea ${i + 1}: "${timestampStr}" → "${parts[0]} ${parts[1]}" [${fixResult.corrections.join(', ')}]`);
+                                    }
+                                    break;
                                 }
                             }
                         }

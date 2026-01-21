@@ -49,17 +49,37 @@ export class FileWatcherService extends EventEmitter {
             return;
         }
 
-        logger.info(`🔍 Iniciando monitoreo de archivos en: ${basePath}`);
+        // ✅ Reducir log de inicio
+        logger.debug(`🔍 Iniciando monitoreo de archivos en: ${basePath}`);
 
         // Buscar todas las organizaciones
         const organizations = this.findOrganizations(basePath);
 
+        // ✅ Acumular estadísticas totales para resumen
+        let totalFilesScanned = 0;
+        const totalFilesByType: Record<string, number> = {};
+
         for (const orgPath of organizations) {
-            this.watchPath(orgPath);
+            const orgStats = this.watchPath(orgPath);
+            if (orgStats) {
+                totalFilesScanned += orgStats.total;
+                Object.keys(orgStats.byType).forEach(type => {
+                    totalFilesByType[type] = (totalFilesByType[type] || 0) + orgStats.byType[type];
+                });
+            }
         }
 
         this.isWatching = true;
-        logger.info(`✅ Monitoreo iniciado en ${organizations.length} organizaciones`);
+        
+        // ✅ Mostrar resumen conciso al final
+        if (totalFilesScanned > 0) {
+            logger.info(`📊 Ingesta iniciada: ${totalFilesScanned} archivos detectados en ${organizations.length} organizaciones`, {
+                porTipo: totalFilesByType,
+                organizaciones: organizations.length
+            });
+        } else {
+            logger.debug(`✅ Monitoreo iniciado en ${organizations.length} organizaciones`);
+        }
     }
 
     /**
@@ -96,7 +116,8 @@ export class FileWatcherService extends EventEmitter {
                 if (item.isDirectory()) {
                     const orgPath = path.join(basePath, item.name);
                     organizations.push(orgPath);
-                    logger.info(`📁 Organización encontrada: ${item.name}`);
+                    // ✅ Reducir log - solo en modo debug
+                    logger.debug(`📁 Organización encontrada: ${item.name}`);
                 }
             }
         } catch (error) {
@@ -108,8 +129,9 @@ export class FileWatcherService extends EventEmitter {
 
     /**
      * Configura el monitoreo de un directorio específico
+     * @returns Estadísticas de archivos procesados o null
      */
-    private watchPath(orgPath: string): void {
+    private watchPath(orgPath: string): { total: number; byType: Record<string, number> } | null {
         try {
             const watcher = fs.watch(orgPath, { recursive: true }, (eventType, filename) => {
                 if (filename && eventType === 'rename') {
@@ -119,22 +141,26 @@ export class FileWatcherService extends EventEmitter {
             });
 
             this.watchers.set(orgPath, watcher);
-            logger.info(`👀 Monitoreando: ${orgPath}`);
 
-            // Procesar archivos existentes
-            this.processExistingFiles(orgPath);
+            // Procesar archivos existentes y obtener estadísticas
+            return this.processExistingFiles(orgPath);
 
         } catch (error) {
             logger.error(`❌ Error configurando monitoreo en ${orgPath}:`, error);
+            return null;
         }
     }
 
     /**
      * Procesa archivos existentes en el directorio
+     * @returns Estadísticas de archivos procesados
      */
-    private processExistingFiles(orgPath: string): void {
+    private processExistingFiles(orgPath: string): { total: number; byType: Record<string, number> } {
         try {
             const vehicles = this.findVehicles(orgPath);
+            // ✅ Acumular estadísticas para mostrar resumen
+            let totalFiles = 0;
+            const filesByType: Record<string, number> = {};
 
             for (const vehiclePath of vehicles) {
                 const fileTypes = ['CAN', 'GPS', 'estabilidad', 'ROTATIVO'];
@@ -147,13 +173,24 @@ export class FileWatcherService extends EventEmitter {
 
                         for (const file of files) {
                             const filePath = path.join(typePath, file);
-                            this.processFile(filePath);
+                            const fileInfo = this.analyzeFile(filePath);
+                            
+                            if (fileInfo) {
+                                totalFiles++;
+                                filesByType[fileInfo.fileType] = (filesByType[fileInfo.fileType] || 0) + 1;
+                                // Emitir evento sin loggear individualmente
+                                this.emit('fileDetected', fileInfo);
+                            }
                         }
                     }
                 }
             }
+
+            // ✅ Retornar estadísticas (el resumen se mostrará en startWatching)
+            return { total: totalFiles, byType: filesByType };
         } catch (error) {
             logger.error(`❌ Error procesando archivos existentes en ${orgPath}:`, error);
+            return { total: 0, byType: {} };
         }
     }
 
@@ -203,8 +240,8 @@ export class FileWatcherService extends EventEmitter {
                 return;
             }
 
-            // No loggear archivos individuales - solo sesiones completas procesadas
-            // Emitir evento de archivo detectado
+            // ✅ No loggear archivos individuales - solo emitir evento silenciosamente
+            // El resumen se mostrará en processExistingFiles o en IngestionService
             this.emit('fileDetected', fileInfo);
 
         } catch (error) {
@@ -221,30 +258,54 @@ export class FileWatcherService extends EventEmitter {
             const fileName = path.basename(filePath);
             const stats = fs.statSync(filePath);
 
+            // ✅ FILTRAR COMPLETAMENTE ANTES DE CUALQUIER OPERACIÓN (no se procesan):
+            // 1. Archivos CAN
+            if (fileName.toUpperCase().includes('CAN_')) {
+                return null;
+            }
+            
+            // 2. Archivos realTime/REALTIME
+            if (fileName.toLowerCase().includes('realtime')) {
+                return null;
+            }
+            
+            // 3. Archivos con formato _AUTO.txt
+            if (fileName.toUpperCase().includes('_AUTO.TXT') || fileName.match(/_\d+_AUTO\.txt$/i)) {
+                return null;
+            }
+
             // Formato: TIPO_DOBACK###_YYYYMMDD.txt (sin secuencia)
-            const match = fileName.match(/^([A-Z_]+)_DOBACK(\d+)_(\d{8})\.txt$/);
+            // También acepta formato con secuencia _YYYYMMDD_N.txt pero lo ignora silenciosamente
+            const match = fileName.match(/^([A-Z_]+)_DOBACK(\d+)_(\d{8})(?:_(\d+))?\.txt$/);
 
             if (!match) {
-                // Ignorar archivos RealTime silenciosamente
-                if (fileName.includes('RealTime') || fileName.includes('realTime')) {
-                    return null;
-                }
                 // Ignorar archivos temporales y ocultos
                 if (fileName.endsWith('.tmp') || fileName.startsWith('.')) {
                     return null;
                 }
-                logger.warn(`⚠️ Formato de archivo no reconocido: ${fileName}`);
+                // ✅ SUPRIMIR WARNING: Archivos con formato _YYYYMMDD_N.txt se descartan silenciosamente
+                // Solo loggear si realmente no coincide con ningún patrón conocido
+                const hasSequencePattern = fileName.match(/^([A-Z_]+)_DOBACK(\d+)_(\d{8})_\d+\.txt$/);
+                if (!hasSequencePattern) {
+                    // Solo loggear si no es un archivo con secuencia (que se descarta)
+                    logger.warn(`⚠️ Formato de archivo no reconocido: ${fileName}`);
+                }
                 return null;
             }
 
-            const [, fileTypeStr, vehicleId, dateStr] = match;
+            const [, fileTypeStr, vehicleId, dateStr, sequenceStr] = match;
+
+            // ✅ Si tiene secuencia (_N.txt), ignorarlo silenciosamente (se descartan)
+            if (sequenceStr !== undefined) {
+                return null;
+            }
 
             // Mapear tipo de archivo
             let fileType: FileInfo['fileType'];
             switch (fileTypeStr) {
                 case 'CAN':
-                    fileType = 'CAN';
-                    break;
+                    // ✅ CAN ya se ignora arriba, pero por seguridad retornar null
+                    return null;
                 case 'GPS':
                     fileType = 'GPS';
                     break;

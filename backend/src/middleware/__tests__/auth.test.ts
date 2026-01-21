@@ -1,55 +1,53 @@
 import bcrypt from 'bcrypt';
 import { NextFunction, Request, Response } from 'express';
-import jwt from 'jsonwebtoken';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { auth, authenticateToken, hashPassword, requireRole, verifyPassword } from '../auth';
+import jwt from 'jsonwebtoken';import { auth, authenticateToken, hashPassword, requireRole, verifyPassword } from '../auth';
 
 // Mock de Prisma
 const mockPrisma = {
     user: {
-        findUnique: vi.fn(),
-        findMany: vi.fn(),
-        create: vi.fn(),
-        update: vi.fn(),
-        delete: vi.fn()
+        findUnique: jest.fn(),
+        findMany: jest.fn(),
+        create: jest.fn(),
+        update: jest.fn(),
+        delete: jest.fn()
     },
     organization: {
-        findUnique: vi.fn(),
-        findMany: vi.fn(),
-        create: vi.fn(),
-        update: vi.fn(),
-        delete: vi.fn()
+        findUnique: jest.fn(),
+        findMany: jest.fn(),
+        create: jest.fn(),
+        update: jest.fn(),
+        delete: jest.fn()
     }
 };
 
-vi.mock('@prisma/client', () => ({
+jest.mock('@prisma/client', () => ({
     PrismaClient: vi.fn(() => mockPrisma)
 }));
 
 // Mock de bcrypt
-vi.mock('bcrypt', () => ({
-    hash: vi.fn(),
-    compare: vi.fn()
+jest.mock('bcrypt', () => ({
+    hash: jest.fn(),
+    compare: jest.fn()
 }));
 
 // Mock de jsonwebtoken
-vi.mock('jsonwebtoken', () => ({
-    sign: vi.fn(),
-    verify: vi.fn()
+jest.mock('jsonwebtoken', () => ({
+    sign: jest.fn(),
+    verify: jest.fn()
 }));
 
 // Mock de logger
-vi.mock('../../utils/logger', () => ({
+jest.mock('../../utils/logger', () => ({
     logger: {
-        info: vi.fn(),
-        error: vi.fn(),
-        warn: vi.fn(),
-        debug: vi.fn()
+        info: jest.fn(),
+        error: jest.fn(),
+        warn: jest.fn(),
+        debug: jest.fn()
     }
 }));
 
 // Mock de config
-vi.mock('../../config/env', () => ({
+jest.mock('../../config/env', () => ({
     config: {
         jwt: {
             secret: 'test-secret',
@@ -71,9 +69,9 @@ const mockRequest = (data: any = {}): Partial<Request> => ({
 
 const mockResponse = (): Partial<Response> => {
     const res: Partial<Response> = {};
-    res.status = vi.fn().mockReturnValue(res);
-    res.json = vi.fn().mockReturnValue(res);
-    res.send = vi.fn().mockReturnValue(res);
+    res.status = jest.fn().mockReturnValue(res);
+    res.json = jest.fn().mockReturnValue(res);
+    res.send = jest.fn().mockReturnValue(res);
     return res;
 };
 
@@ -85,8 +83,8 @@ describe('Auth Middleware', () => {
     beforeEach(() => {
         req = mockRequest();
         res = mockResponse();
-        next = vi.fn();
-        vi.clearAllMocks();
+        next = jest.fn();
+        jest.clearAllMocks();
     });
 
     describe('authenticateToken', () => {

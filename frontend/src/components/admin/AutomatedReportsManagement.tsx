@@ -65,13 +65,13 @@ const AutomatedReportsManagement: React.FC = () => {
     const { user } = useAuth();
 
     if (process.env.NODE_ENV === 'development') {
-        console.log('🚀 AutomatedReportsManagement se está renderizando', { user });
+        logger.debug('🚀 AutomatedReportsManagement se está renderizando', { user });
     }
 
     // Verificación de permisos - Solo administradores
     if (!user) {
         if (process.env.NODE_ENV === 'development') {
-            console.log('⚠️ AutomatedReportsManagement: Usuario no cargado aún');
+            logger.debug('⚠️ AutomatedReportsManagement: Usuario no cargado aún');
         }
         return (
             <Box sx={{ textAlign: 'center', py: 4 }}>
@@ -92,7 +92,7 @@ const AutomatedReportsManagement: React.FC = () => {
     const canSendTest = isAdmin; // Solo administradores pueden enviar reportes de prueba
 
         if (process.env.NODE_ENV === 'development') {
-            console.log('✅ AutomatedReportsManagement: Usuario validado', {
+            logger.debug('✅ AutomatedReportsManagement: Usuario validado', {
                 role: user.role,
                 isAdmin,
                 isManager,
@@ -132,7 +132,7 @@ const AutomatedReportsManagement: React.FC = () => {
         try {
             const response = await apiService.get('/api/automated-reports/config');
             if (process.env.NODE_ENV === 'development') {
-                console.log('Config response:', response.data);
+                logger.debug('Config response:', response.data);
             }
 
             if (response.data) {
@@ -163,7 +163,7 @@ const AutomatedReportsManagement: React.FC = () => {
     const loadSchedulerStatus = async () => {
         try {
             const response = await apiService.get('/api/automated-reports/scheduler/status');
-            console.log('Scheduler response:', response.data);
+            logger.debug('Scheduler response:', response.data);
             setSchedulerStatus(response.data?.data?.tasks || []);
         } catch (error) {
             logger.error('Error cargando estado del scheduler', error);

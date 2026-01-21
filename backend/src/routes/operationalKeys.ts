@@ -35,8 +35,8 @@ router.get('/estados-summary', authenticate, requireOrg, async (req: Request, re
         const prismaModule = require('../lib/prisma');
         const prisma = prismaModule.prisma || prismaModule.default;
 
-        // ✅ CORRECCIÓN P0: Validación estricta de organizationId (sin fallback)
-        const organizationId = (req as any).user?.organizationId;
+        // ✅ CORRECCIÓN P0: Usar organizationId validado por middleware requireOrg
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
         if (!organizationId) {
             logger.error('Organization ID no encontrado en /estados-summary');
             return res.status(400).json({
@@ -106,7 +106,7 @@ router.get('/estados-summary', authenticate, requireOrg, async (req: Request, re
 
         // ✅ Obtener claves de esas sesiones (usando operational_state_segments, NO OperationalKey)
         // ✅ P0 CRÍTICO: Filtrar segmentos que se solapan con el rango de fechas
-        const clavesRaw = await prisma.operational_state_segments.findMany({
+        const clavesRaw = await prisma.operationalStateSegment.findMany({
             where: {
                 sessionId: { in: sessionIds },
                 ...(dateFrom && dateToExclusive ? {
@@ -271,7 +271,7 @@ router.get('/estados-summary', authenticate, requireOrg, async (req: Request, re
         );
 
         // ✅ Obtener eventos detallados con información de sesión (desde operational_state_segments)
-        const events = await prisma.operational_state_segments.findMany({
+        const events = await prisma.operationalStateSegment.findMany({
             where: { sessionId: { in: sessionIds } },
             include: {
                 Session: {
@@ -318,14 +318,14 @@ router.get('/estados-summary', authenticate, requireOrg, async (req: Request, re
 // Resumen de claves por filtros (formato original para OperationalKeysTab)
 // ⚠️ DEBE IR ANTES DE /:sessionId
 // ============================================================================
-router.get('/summary', authenticate, async (req: Request, res: Response) => {
+router.get('/summary', authenticate, requireOrg, async (req: Request, res: Response) => {
     try {
         // ✅ Obtener prisma dinámicamente en runtime
         const prismaModule = require('../lib/prisma');
         const prisma = prismaModule.prisma || prismaModule.default;
 
-        // ✅ CORRECCIÓN P0: Validación estricta de organizationId (sin fallback)
-        const organizationId = (req as any).user?.organizationId;
+        // ✅ CORRECCIÓN P0: Usar organizationId validado por middleware requireOrg
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
         if (!organizationId) {
             logger.error('Organization ID no encontrado en /summary');
             return res.status(400).json({
@@ -382,7 +382,7 @@ router.get('/summary', authenticate, async (req: Request, res: Response) => {
         }
 
         // ✅ Obtener claves de esas sesiones (usando operational_state_segments)
-        const claves = await prisma.operational_state_segments.findMany({
+        const claves = await prisma.operationalStateSegment.findMany({
             where: { sessionId: { in: sessionIds } }
         });
 
@@ -450,13 +450,13 @@ router.get('/summary', authenticate, async (req: Request, res: Response) => {
 // Timeline de claves para visualización (gráfica Gantt)
 // ⚠️ DEBE IR ANTES DE /:sessionId
 // ============================================================================
-router.get('/timeline', authenticate, async (req: Request, res: Response) => {
+router.get('/timeline', authenticate, requireOrg, async (req: Request, res: Response) => {
     try {
         // ✅ Obtener prisma dinámicamente en runtime (evita undefined en tiempo de carga)
         const { prisma } = require('../lib/prisma');
 
-        // ✅ CORRECCIÓN P0: Validación estricta de organizationId (sin fallback)
-        const organizationId = (req as any).user?.organizationId;
+        // ✅ CORRECCIÓN P0: Usar organizationId validado por middleware requireOrg
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
         if (!organizationId) {
             logger.error('Organization ID no encontrado en /timeline');
             return res.status(400).json({
@@ -495,7 +495,7 @@ router.get('/timeline', authenticate, async (req: Request, res: Response) => {
         }
 
         // ✅ Obtener claves (usando operational_state_segments)
-        const claves = await prisma.operational_state_segments.findMany({
+        const claves = await prisma.operationalStateSegment.findMany({
             where: { sessionId: { in: sessionIds } },
             include: {
                 Session: {
@@ -539,7 +539,7 @@ router.get('/timeline', authenticate, async (req: Request, res: Response) => {
 // Obtener claves de una sesión específica
 // ⚠️ DEBE IR AL FINAL (después de /summary y /timeline)
 // ============================================================================
-router.get('/:sessionId', authenticate, async (req: Request, res: Response) => {
+router.get('/:sessionId', authenticate, requireOrg, async (req: Request, res: Response) => {
     try {
         // ✅ Obtener prisma dinámicamente en runtime (evita undefined en tiempo de carga)
         const { prisma } = require('../lib/prisma');
@@ -557,12 +557,13 @@ router.get('/:sessionId', authenticate, async (req: Request, res: Response) => {
             return res.status(404).json({ error: 'Sesión no encontrada' });
         }
 
-        if (sesion.organizationId !== (req as any).user?.organizationId) {
+        const orgId = (req as any).orgId || (req as any).user?.organizationId;
+        if (sesion.organizationId !== orgId) {
             return res.status(403).json({ error: 'Acceso denegado' });
         }
 
         // ✅ Obtener claves (usando operational_state_segments)
-        const claves = await prisma.operational_state_segments.findMany({
+        const claves = await prisma.operationalStateSegment.findMany({
             where: { sessionId },
             orderBy: { startTime: 'asc' }
         });

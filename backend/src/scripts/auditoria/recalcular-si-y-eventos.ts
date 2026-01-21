@@ -18,7 +18,7 @@
 
 import { prisma } from '../../lib/prisma';
 import { createLogger } from '../../utils/logger';
-import { generateStabilityEventsForSession } from '../../services/eventDetector';
+import { EventDetectorWithGPS } from '../../services/EventDetectorWithGPS';
 
 const logger = createLogger('RecalcularSI');
 
@@ -160,7 +160,7 @@ async function eliminarEventosSesion(sessionId: string, dryRun: boolean = false)
 }
 
 /**
- * Regenera eventos para una sesión
+ * Regenera eventos para una sesión usando detector canónico
  */
 async function regenerarEventosSesion(sessionId: string, dryRun: boolean = false): Promise<number> {
     logger.info(`🔄 Regenerando eventos para sesión ${sessionId}...`);
@@ -171,9 +171,11 @@ async function regenerarEventosSesion(sessionId: string, dryRun: boolean = false
     }
 
     try {
-        const eventos = await generateStabilityEventsForSession(sessionId);
-        logger.info(`✅ ${eventos.length} eventos regenerados para sesión ${sessionId}`);
-        return eventos.length;
+        // ✅ ACTUALIZADO: Usar detector canónico EventDetectorWithGPS
+        const detector = new EventDetectorWithGPS();
+        const resultado = await detector.detectarYGuardarEventos(sessionId);
+        logger.info(`✅ ${resultado.guardados} eventos regenerados para sesión ${sessionId} (de ${resultado.total} detectados)`);
+        return resultado.guardados;
     } catch (error: any) {
         logger.error(`❌ Error regenerando eventos: ${error.message}`);
         throw error;

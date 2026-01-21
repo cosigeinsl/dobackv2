@@ -209,8 +209,11 @@ export async function obtenerLimiteVelocidadOptimizado(
 
         return entry;
     } catch (error: unknown) {
+        // ✅ CORRECCIÓN: TomTom está deshabilitado permanentemente, no generar warning
+        // El servicio TomTomSpeedLimitsService siempre usa límite estático
+        // Este catch solo debería ejecutarse en casos excepcionales
         const message = error instanceof Error ? error.message : String(error);
-        logger.warn('Fallo obteniendo límite TomTom, usando fallback', { error: message });
+        logger.debug('Error obteniendo límite de velocidad (usando fallback estático)', { error: message });
         return null;
     }
 }

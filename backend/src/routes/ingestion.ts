@@ -38,6 +38,28 @@ router.get('/summary', async (req: Request, res: Response) => {
         const tomorrow = new Date(today);
         tomorrow.setDate(tomorrow.getDate() + 1);
 
+        // ✅ Verificar que el modelo ingestionJob existe en Prisma Client
+        if (!prisma.ingestionJob) {
+            logger.warn('Modelo IngestionJob no disponible en Prisma Client');
+            return res.json({
+                success: true,
+                data: {
+                    totalDetected: 0,
+                    totalProcessed: 0,
+                    totalFailed: 0,
+                    totalPending: 0,
+                    lastProcessedAt: null,
+                    byType: {
+                        GPS: { detected: 0, processed: 0, failed: 0 },
+                        ESTABILIDAD: { detected: 0, processed: 0, failed: 0 },
+                        ROTATIVO: { detected: 0, processed: 0, failed: 0 },
+                        CAN: { detected: 0, processed: 0, failed: 0 }
+                    }
+                },
+                message: 'Modelo IngestionJob no disponible. Regenera Prisma Client.'
+            });
+        }
+
         // Verificar si la tabla existe (si no, devolver datos vacíos)
         try {
             // Intentar una consulta simple para verificar si la tabla existe
@@ -221,6 +243,21 @@ router.get('/jobs', async (req: Request, res: Response) => {
             limit = '50',
             offset = '0'
         } = req.query;
+
+        // ✅ Verificar que el modelo ingestionJob existe en Prisma Client
+        if (!prisma.ingestionJob) {
+            logger.warn('Modelo IngestionJob no disponible en Prisma Client');
+            return res.json({
+                success: true,
+                data: {
+                    jobs: [],
+                    total: 0,
+                    limit: parseInt((req.query.limit as string) || '50', 10),
+                    offset: parseInt((req.query.offset as string) || '0', 10)
+                },
+                message: 'Modelo IngestionJob no disponible. Regenera Prisma Client.'
+            });
+        }
 
         // Verificar si la tabla existe
         try {
@@ -576,12 +613,116 @@ router.get('/dashboard/summary', IngestionController.getSummary);
 router.get('/dashboard/status', IngestionController.getStatus);
 
 /**
+ * POST /api/ingestion/filewatcher/start
+ * Inicia el FileWatcher para detección automática de archivos
+ */
+router.post('/filewatcher/start', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        const { autoProcess } = req.body;
+
+        // Verificar que sea ADMIN o MANAGER con email permitido
+        const isAdmin = user.role === 'ADMIN';
+        const isManager = user.role === 'MANAGER';
+        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+
+        if (!isAdmin && !(isManager && isAllowedEmail)) {
+            return res.status(403).json({
+                success: false,
+                error: 'No tienes permisos para iniciar FileWatcher'
+            });
+        }
+
+        ingestionService.startFileWatcher(autoProcess === true);
+
+        res.json({
+            success: true,
+            message: 'FileWatcher iniciado exitosamente',
+            status: ingestionService.getFileWatcherStatus()
+        });
+    } catch (error: any) {
+        logger.error('Error iniciando FileWatcher', error);
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+});
+
+/**
+ * POST /api/ingestion/filewatcher/stop
+ * Detiene el FileWatcher
+ */
+router.post('/filewatcher/stop', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+
+        // Verificar que sea ADMIN o MANAGER con email permitido
+        const isAdmin = user.role === 'ADMIN';
+        const isManager = user.role === 'MANAGER';
+        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+
+        if (!isAdmin && !(isManager && isAllowedEmail)) {
+            return res.status(403).json({
+                success: false,
+                error: 'No tienes permisos para detener FileWatcher'
+            });
+        }
+
+        ingestionService.stopFileWatcher();
+
+        res.json({
+            success: true,
+            message: 'FileWatcher detenido exitosamente',
+            status: ingestionService.getFileWatcherStatus()
+        });
+    } catch (error: any) {
+        logger.error('Error deteniendo FileWatcher', error);
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+});
+
+/**
+ * GET /api/ingestion/filewatcher/status
+ * Obtiene el estado del FileWatcher
+ */
+router.get('/filewatcher/status', async (req: Request, res: Response) => {
+    try {
+        const status = ingestionService.getFileWatcherStatus();
+
+        res.json({
+            success: true,
+            status
+        });
+    } catch (error: any) {
+        logger.error('Error obteniendo estado de FileWatcher', error);
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+});
+
+/**
  * GET /api/ingestion/daily-summary
  * Resumen diario detallado de subidas exitosas y fallidas por vehículo
  */
 router.get('/daily-summary', async (req: Request, res: Response) => {
     try {
         const orgId = (req as any).orgId;
+        
+        // ✅ Validar que orgId existe
+        if (!orgId) {
+            logger.error('Organization ID no encontrado en request');
+            return res.status(400).json({
+                success: false,
+                error: 'Organization ID requerido'
+            });
+        }
+        
         const { date } = req.query;
 
         // Usar fecha proporcionada o fecha de hoy
@@ -618,14 +759,34 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
         }
 
         // 2. Obtener archivos subidos y sesiones del nuevo servicio
+        // ✅ Obtener IDs de vehículos primero para evitar consulta anidada problemática
+        const vehicleIds = await prisma.vehicle.findMany({
+            where: { organizationId: orgId, active: true },
+            select: { id: true }
+        }).then(vehicles => vehicles.map(v => v.id));
+
+        // ✅ Si no hay vehículos, devolver respuesta vacía
+        if (vehicleIds.length === 0) {
+            logger.info('No hay vehículos activos para la organización', { orgId });
+            return res.json({
+                success: true,
+                data: {
+                    date: dateStr,
+                    summary: {
+                        totalVehicles: 0,
+                        totalSuccessfulSessions: 0,
+                        totalFailedUploads: 0,
+                        vehiclesWithIssues: 0
+                    },
+                    vehicles: [],
+                    message: `No hay vehículos activos para la fecha ${dateStr}.`
+                }
+            });
+        }
+
         const uploadedFiles = await prisma.archivoSubido.findMany({
             where: {
-                vehiculoId: {
-                    in: await prisma.vehicle.findMany({
-                        where: { organizationId: orgId, active: true },
-                        select: { id: true }
-                    }).then(vehicles => vehicles.map(v => v.id))
-                },
+                vehiculoId: { in: vehicleIds },
                 fechaSubida: { gte: startOfDay, lt: endOfDay }
             },
             include: {
@@ -640,22 +801,34 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
             orderBy: { fechaSubida: 'desc' }
         });
 
-        const sessions = await prisma.session.findMany({
-            where: {
-                organizationId: orgId,
-                createdAt: { gte: startOfDay, lt: endOfDay }
-            },
-            include: {
-                Vehicle: {
-                    select: {
-                        id: true,
-                        name: true,
-                        identifier: true
+        // ✅ Obtener sesiones con manejo de errores (puede fallar si hay desincronización de schema)
+        let sessions = [];
+        try {
+            sessions = await prisma.session.findMany({
+                where: {
+                    organizationId: orgId,
+                    createdAt: { gte: startOfDay, lt: endOfDay }
+                },
+                include: {
+                    Vehicle: {
+                        select: {
+                            id: true,
+                            name: true,
+                            identifier: true
+                        }
                     }
-                }
-            },
-            orderBy: { createdAt: 'desc' }
-        });
+                },
+                orderBy: { createdAt: 'desc' }
+            });
+        } catch (sessionError: any) {
+            logger.error('Error obteniendo sesiones (posible desincronización de schema)', {
+                error: sessionError.message,
+                code: sessionError.code,
+                meta: sessionError.meta
+            });
+            // Continuar sin sesiones si hay error (puede ser problema de schema)
+            sessions = [];
+        }
 
         // 3. Agrupar información por vehículo
         const vehicleSummary = new Map<string, {
@@ -732,7 +905,13 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
 
         // Procesar jobs de ingestion
         ingestionJobs.forEach(job => {
+            // ✅ Validar que vehicleId existe antes de procesar
             const vehicleId = job.vehicleId;
+            if (!vehicleId) {
+                logger.warn('Job de ingestion sin vehicleId, saltando', { jobId: job.id, fileName: job.fileName });
+                return; // Saltar este job si no tiene vehicleId
+            }
+            
             const key = vehicleId;
 
             if (!vehicleSummary.has(key)) {
@@ -750,7 +929,12 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
                 });
             }
 
-            const vehicle = vehicleSummary.get(key)!;
+            const vehicle = vehicleSummary.get(key);
+            if (!vehicle) {
+                logger.warn('No se pudo obtener resumen de vehículo', { vehicleId, jobId: job.id });
+                return;
+            }
+            
             vehicle.ingestionJobs.push({
                 id: job.id,
                 fileName: job.fileName,
@@ -802,20 +986,24 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
         if (totalVehicles === 0) {
             try {
                 // Buscar la fecha más reciente con actividad
-                const recentSession = await prisma.session.findFirst({
-                    where: { organizationId: orgId },
-                    orderBy: { createdAt: 'desc' },
-                    select: { createdAt: true }
-                });
+                let recentSession = null;
+                try {
+                    recentSession = await prisma.session.findFirst({
+                        where: { organizationId: orgId },
+                        orderBy: { createdAt: 'desc' },
+                        select: { createdAt: true }
+                    });
+                } catch (sessionError: any) {
+                    logger.warn('Error buscando sesión reciente (posible desincronización de schema)', {
+                        error: sessionError.message
+                    });
+                    // Continuar sin sesión reciente
+                }
 
+                // ✅ Reutilizar vehicleIds obtenidos arriba (ya validado que no está vacío)
                 const recentFile = await prisma.archivoSubido.findFirst({
                     where: {
-                        vehiculoId: {
-                            in: await prisma.vehicle.findMany({
-                                where: { organizationId: orgId, active: true },
-                                select: { id: true }
-                            }).then(vehicles => vehicles.map(v => v.id))
-                        }
+                        vehiculoId: { in: vehicleIds }
                     },
                     orderBy: { fechaSubida: 'desc' },
                     select: { fechaSubida: true }

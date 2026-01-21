@@ -479,6 +479,208 @@ export class TelemetryV2Controller {
     };
 
     /**
+     * GET /api/telemetry-v2/sessions/:id/route/overview
+     * Obtiene ruta simplificada para visualización rápida (500-2000 puntos)
+     * Útil para cargar el mapa instantáneamente sin bloquear UI
+     */
+    getRouteOverview = async (req: Request, res: Response) => {
+        try {
+            const { id } = req.params;
+            const orgId = req.orgId || (req as any).user?.organizationId;
+
+            if (!orgId) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'Organization ID requerido'
+                });
+            }
+
+            const session = await prisma.session.findFirst({
+                where: {
+                    id,
+                    organizationId: orgId
+                },
+                select: {
+                    id: true,
+                    startTime: true,
+                    endTime: true
+                }
+            });
+
+            if (!session) {
+                return res.status(404).json({
+                    success: false,
+                    error: 'Sesión no encontrada'
+                });
+            }
+
+            // Obtener todos los puntos
+            const allPoints = await prisma.gpsMeasurement.findMany({
+                where: {
+                    sessionId: id
+                },
+                orderBy: {
+                    timestamp: 'asc'
+                },
+                select: {
+                    timestamp: true,
+                    latitude: true,
+                    longitude: true,
+                    speed: true,
+                    heading: true
+                }
+            });
+
+            if (allPoints.length === 0) {
+                return res.json({
+                    success: true,
+                    data: [],
+                    mode: 'overview',
+                    totalPoints: 0
+                });
+            }
+
+            // Simplificar ruta: mantener ~1000-2000 puntos máximo
+            const targetPoints = Math.min(2000, Math.max(500, Math.floor(allPoints.length / 10)));
+            const step = Math.max(1, Math.floor(allPoints.length / targetPoints));
+            
+            const simplifiedPoints = [];
+            for (let i = 0; i < allPoints.length; i += step) {
+                simplifiedPoints.push(allPoints[i]);
+            }
+            // Siempre incluir el último punto
+            if (simplifiedPoints[simplifiedPoints.length - 1] !== allPoints[allPoints.length - 1]) {
+                simplifiedPoints.push(allPoints[allPoints.length - 1]);
+            }
+
+            const pointsDTO: TelemetryPointDTO[] = simplifiedPoints.map(point => ({
+                ts: point.timestamp.toISOString(),
+                lat: point.latitude,
+                lng: point.longitude,
+                speed: point.speed ?? undefined,
+                heading: point.heading ?? undefined,
+                can: undefined
+            }));
+
+            return res.json({
+                success: true,
+                data: pointsDTO,
+                mode: 'overview',
+                totalPoints: allPoints.length,
+                simplifiedPoints: simplifiedPoints.length,
+                compressionRatio: (allPoints.length / simplifiedPoints.length).toFixed(2)
+            });
+        } catch (error: any) {
+            logger.error('Error en TelemetryV2Controller.getRouteOverview', {
+                error: error.message,
+                stack: error.stack,
+                sessionId: req.params.id
+            });
+            return res.status(500).json({
+                success: false,
+                error: 'Error interno del servidor',
+                message: error.message
+            });
+        }
+    };
+
+    /**
+     * GET /api/telemetry-v2/sessions/:id/route/range?from=timestamp1&to=timestamp2
+     * Obtiene ruta detallada para una ventana temporal específica
+     * Útil para reproducir timeline con detalle completo
+     */
+    getRouteRange = async (req: Request, res: Response) => {
+        try {
+            const { id } = req.params;
+            const { from, to } = req.query;
+            const orgId = req.orgId || (req as any).user?.organizationId;
+
+            if (!orgId) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'Organization ID requerido'
+                });
+            }
+
+            if (!from || !to) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'Parámetros from y to requeridos (ISO timestamps)'
+                });
+            }
+
+            const session = await prisma.session.findFirst({
+                where: {
+                    id,
+                    organizationId: orgId
+                }
+            });
+
+            if (!session) {
+                return res.status(404).json({
+                    success: false,
+                    error: 'Sesión no encontrada'
+                });
+            }
+
+            const fromDate = new Date(from as string);
+            const toDate = new Date(to as string);
+
+            // Obtener puntos en el rango temporal
+            const points = await prisma.gpsMeasurement.findMany({
+                where: {
+                    sessionId: id,
+                    timestamp: {
+                        gte: fromDate,
+                        lte: toDate
+                    }
+                },
+                orderBy: {
+                    timestamp: 'asc'
+                },
+                select: {
+                    timestamp: true,
+                    latitude: true,
+                    longitude: true,
+                    speed: true,
+                    heading: true
+                }
+            });
+
+            const pointsDTO: TelemetryPointDTO[] = points.map(point => ({
+                ts: point.timestamp.toISOString(),
+                lat: point.latitude,
+                lng: point.longitude,
+                speed: point.speed ?? undefined,
+                heading: point.heading ?? undefined,
+                can: undefined
+            }));
+
+            return res.json({
+                success: true,
+                data: pointsDTO,
+                mode: 'range',
+                from: fromDate.toISOString(),
+                to: toDate.toISOString(),
+                count: points.length
+            });
+        } catch (error: any) {
+            logger.error('Error en TelemetryV2Controller.getRouteRange', {
+                error: error.message,
+                stack: error.stack,
+                sessionId: req.params.id,
+                from: req.query.from,
+                to: req.query.to
+            });
+            return res.status(500).json({
+                success: false,
+                error: 'Error interno del servidor',
+                message: error.message
+            });
+        }
+    };
+
+    /**
      * GET /api/telemetry/sessions/:id/speed-violations
      * Lista las violaciones de velocidad detectadas para una sesión
      */

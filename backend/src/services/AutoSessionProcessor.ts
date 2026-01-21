@@ -12,7 +12,7 @@ import {
 } from '../utils/sessionParsers';
 import { AdvancedKPICalculationService } from './AdvancedKPICalculationService';
 import { FileInfo, FileWatcherService } from './FileWatcherService';
-// ✅ ACTUALIZADO: Usar generateStabilityEventsForSession (sistema híbrido) - import dinámico cuando se necesite
+import { EventDetectorWithGPS } from './EventDetectorWithGPS';
 import { UploadPostProcessor } from './upload/UploadPostProcessor';
 
 export interface SessionGroup {
@@ -107,6 +107,11 @@ export class AutoSessionProcessor extends EventEmitter {
      * Agrupa archivos por vehículo y fecha
      */
     private async groupFiles(fileInfo: FileInfo): Promise<void> {
+        // ✅ IGNORAR ARCHIVOS CAN COMPLETAMENTE (no se procesan)
+        if (fileInfo.fileType === 'CAN') {
+            return;
+        }
+
         const groupKey = `${fileInfo.vehicleId}_${fileInfo.date}`;
 
         // Buscar grupo existente
@@ -260,11 +265,12 @@ export class AutoSessionProcessor extends EventEmitter {
                 // Continuar aunque falle el post-procesamiento (compatibilidad hacia atrás)
             }
 
-            // ✅ ACTUALIZADO: Usar sistema híbrido nuevo (mantener por compatibilidad, aunque UploadPostProcessor ya lo hace)
+            // ✅ ACTUALIZADO: Usar detector canónico EventDetectorWithGPS (fallback si UploadPostProcessor no generó eventos)
             if (processedData.stabilityData.length > 0 && eventsGenerated === 0) {
                 try {
-                    const { generateStabilityEventsForSession } = await import('./eventDetector');
-                    await generateStabilityEventsForSession(session.id);
+                    const eventDetector = new EventDetectorWithGPS();
+                    const resultado = await eventDetector.detectarYGuardarEventos(session.id);
+                    logger.info(`Eventos generados (fallback): ${resultado.guardados} de ${resultado.total} detectados`);
                 } catch (eventError) {
                     logger.warn(`⚠️ Error generando eventos de estabilidad (fallback):`, eventError);
                 }
@@ -538,20 +544,37 @@ export class AutoSessionProcessor extends EventEmitter {
                             point[field] !== undefined && point[field] !== null
                         );
                     })
-                    .map((point: any) => ({
-                        sessionId,
-                        timestamp: new Date(point.timestamp),
-                        ax: Number(point.ax),
-                        ay: Number(point.ay),
-                        az: Number(point.az),
-                        gx: Number(point.gx),
-                        gy: Number(point.gy),
-                        gz: Number(point.gz),
-                        si: point.si ? Number(point.si) : 0,
-                        accmag: point.accmag ? Number(point.accmag) : 0,
-                        createdAt: new Date(),
-                        updatedAt: new Date()
-                    }));
+                    .map((point: any) => {
+                        // ✅ NUEVO: Calcular SIF si no está presente
+                        let sif = point.sif ?? null;
+                        if (sif === null && point.ay !== undefined && point.az !== undefined) {
+                            const { calculateSIF } = require('../utils/sifCalculator');
+                            const sifResult = calculateSIF({
+                                ay: Number(point.ay),
+                                az: Number(point.az),
+                                k1: 1.15,
+                                k4: 1.1,
+                                h: 1.3
+                            });
+                            sif = sifResult?.sif ?? null;
+                        }
+
+                        return {
+                            sessionId,
+                            timestamp: new Date(point.timestamp),
+                            ax: Number(point.ax),
+                            ay: Number(point.ay),
+                            az: Number(point.az),
+                            gx: Number(point.gx),
+                            gy: Number(point.gy),
+                            gz: Number(point.gz),
+                            si: point.si ? Number(point.si) : 0,
+                            sif,  // ✅ NUEVO: SIF calculado o del punto
+                            accmag: point.accmag ? Number(point.accmag) : 0,
+                            createdAt: new Date(),
+                            updatedAt: new Date()
+                        };
+                    });
 
                 if (batch.length > 0) {
                     await prisma.stabilityMeasurement.createMany({

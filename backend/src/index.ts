@@ -5,6 +5,21 @@ import { WebSocketService } from './services/WebSocketService';
 import { logger } from './utils/logger';
 import { AlertWebSocket } from './websocket/alertWebSocket';
 import { AutomaticDataUploadService } from './services/AutomaticDataUploadService';
+
+// ✅ Inicializar worker de reportes BullMQ
+try {
+    import('./workers/reportWorker').then(() => {
+        // ✅ Reducir log - solo en modo debug
+        logger.debug('✅ Report worker iniciado y listo para procesar trabajos');
+    }).catch((error) => {
+        // ✅ Solo loggear si realmente hay un error crítico
+        logger.debug('⚠️ No se pudo iniciar report worker (Redis puede no estar disponible)', {
+            error: error.message
+        });
+    });
+} catch (error: any) {
+    logger.debug('⚠️ Error importando report worker', { error: error.message });
+}
 // Reload trigger - corrección de cálculos de sesiones duplicadas
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore dependencias internas
@@ -76,18 +91,21 @@ AlertWebSocket.init(server);
 const PORT = parseInt(process.env.PORT || '9998');
 const HOST = process.env.HOST || '0.0.0.0';
 server.listen(PORT, HOST, async () => {
-    logger.info(`Servidor iniciado en ${HOST}:${PORT}`);
-    logger.info(`Ambiente: ${process.env.NODE_ENV || 'development'}`);
-    logger.info(`URL: http://${HOST}:${PORT}`);
-    logger.info(`Health: http://${HOST}:${PORT}/health`);
+    // ✅ Reducir logs de inicio - solo información esencial
+    logger.info(`🚀 Servidor iniciado en ${HOST}:${PORT}`);
     // Iniciar cron jobs (ingesta automática, verificaciones, etc.)
     initializeCronJobs();
 
-    // Iniciar servicio automático de subida de datos
-    const automaticUploadService = new AutomaticDataUploadService();
-    automaticUploadService.start().catch((error) => {
-        logger.error('Error iniciando servicio automático de subida:', error);
-    });
+    // ✅ INGESTA MANUAL: El usuario iniciará la ingesta manualmente cuando lo desee
+    // Para iniciar la ingesta, usar: POST /api/ingestion/start-watcher
+    // No se inicia automáticamente al arrancar el servidor
+
+    // ⚠️ DEPRECADO: AutomaticDataUploadService
+    // Mantener comentado por compatibilidad temporal
+    // const automaticUploadService = new AutomaticDataUploadService();
+    // automaticUploadService.start().catch((error) => {
+    //     logger.error('Error iniciando servicio automático de subida:', error);
+    // });
 
     // Ejecutar emparejador de sesiones al iniciar
     // await runSessionMatcher();

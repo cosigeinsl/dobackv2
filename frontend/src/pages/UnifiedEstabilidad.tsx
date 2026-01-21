@@ -53,6 +53,7 @@ import { logger } from '../utils/logger';
 // Importaciones lazy para componentes pesados
 const StabilityChart = lazy(() => import('../components/StabilityChart'));
 const GPSMap = lazy(() => import('../components/GPSMap'));
+const StabilityChartsPanel = lazy(() => import('../components/stability/StabilityChartsPanel'));
 
 // Componentes styled
 const MainContainer = styled(Box)(({ theme }) => ({
@@ -161,6 +162,7 @@ const variableGroups: VariableGroup[] = [
         title: 'Métricas de Estabilidad',
         variables: [
             { key: 'si', label: 'Índice de Estabilidad', unit: '', group: 'stability' },
+            { key: 'sif', label: 'Índice de Estabilidad Frontal (SIF)', unit: '', group: 'stability' },  // ✅ NUEVO
             { key: 'accmag', label: 'Magnitud Total de Aceleración', unit: 'g', group: 'stability' }
         ]
     }
@@ -745,6 +747,11 @@ const UnifiedEstabilidad: React.FC = () => {
                                 label="Métricas Detalladas"
                                 iconPosition="start"
                             />
+                            <Tab
+                                icon={<Analytics />}
+                                label="Gráficas Avanzadas"
+                                iconPosition="start"
+                            />
                         </Tabs>
                     </Box>
 
@@ -960,6 +967,36 @@ const UnifiedEstabilidad: React.FC = () => {
                                         </Card>
                                     </Grid>
                                 </Grid>
+                            )}
+                        </Box>
+                    )}
+
+                    {currentTab === 4 && (
+                        <Box sx={{ p: 3 }}>
+                            <Typography variant="h6" gutterBottom>
+                                Gráficas Avanzadas de Estabilidad
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+                                Visualización detallada de SI vs tiempo, inclinaciones (roll/pitch) y velocidades angulares
+                            </Typography>
+                            {loading ? (
+                                <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+                                    <CircularProgress />
+                                </Box>
+                            ) : Array.isArray(stabilityData) && stabilityData.length > 0 ? (
+                                <Suspense fallback={
+                                    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
+                                        <CircularProgress />
+                                    </Box>
+                                }>
+                                    <StabilityChartsPanel data={stabilityData} height={400} />
+                                </Suspense>
+                            ) : (
+                                <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 400 }}>
+                                    <Typography variant="h6" color="text.secondary">
+                                        No hay datos disponibles. Seleccione un vehículo y sesión.
+                                    </Typography>
+                                </Box>
                             )}
                         </Box>
                     )}

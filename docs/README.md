@@ -1,7 +1,8 @@
 # 📚 Documentación DobackSoft - Estructura Modular
 
-> **Última actualización:** Octubre 12, 2025  
-> **Estructura:** Modular por funcionalidad
+> **Última actualización:** Enero 15, 2026  
+> **Estructura:** Modular por funcionalidad  
+> **Estado:** ✅ Consolidada y organizada
 
 ---
 
@@ -141,6 +142,9 @@ Gestión completa de vehículos y flota.
 ### **📚 [Base de Conocimiento](MODULOS/base-conocimiento/)** - Docs Internas
 Base de conocimiento interna del sistema.
 
+### **🎓 [Formación](MODULOS/formacion/)** - Módulo de Formación
+Módulo especializado para formación de conductores de vehículos de emergencia.
+
 ---
 
 ## 🔍 BÚSQUEDA RÁPIDA
@@ -149,7 +153,7 @@ Base de conocimiento interna del sistema.
 → [00-INICIO/](00-INICIO/)
 
 ### **¿Cómo funciona la arquitectura?**
-→ [00-GENERAL/ARQUITECTURA-SISTEMA.md](00-GENERAL/ARQUITECTURA-SISTEMA.md)
+→ [00-GENERAL/ARQUITECTURA-COMPLETA-SISTEMA-V3.md](00-GENERAL/ARQUITECTURA-COMPLETA-SISTEMA-V3.md)
 
 ### **¿Necesito docs de un módulo específico?**
 → [MODULOS/](MODULOS/) → `[nombre-modulo]/`
@@ -165,6 +169,9 @@ Base de conocimiento interna del sistema.
 
 ### **¿Guías de desarrollo?**
 → [DESARROLLO/](DESARROLLO/)
+
+### **¿Índice completo de documentación?**
+→ [INDICE-MAESTRO-DOCUMENTACION.md](INDICE-MAESTRO-DOCUMENTACION.md) ⭐
 
 ---
 
@@ -250,6 +257,15 @@ Ver: [PLANTILLA-MODULO.md](PLANTILLA-MODULO.md)
 | Autenticación | Básico | 10% |
 | Vehículos | Básico | 10% |
 | Base Conocimiento | Básico | 10% |
+
+## 📁 ORGANIZACIÓN DE ARCHIVOS
+
+**Última limpieza:** 2026-01-15
+- ✅ Archivos legacy eliminados (`*_backup.ts`, `layout-analysis-backup/`)
+- ✅ Schema Prisma duplicado eliminado (`backend/prisma/schema.prisma`)
+- ✅ Documentación consolidada en `docs/HISTORICO/`
+- ✅ README.md en raíz es el único archivo .md permitido fuera de docs/
+| Formación ✅ | Completo | 89% |
 
 ---
 

@@ -1,5 +1,23 @@
 /**
- * 🚨 DETECTOR DE EVENTOS V2 - SISTEMA HÍBRIDO
+ * @deprecated ⚠️ LEGACY - NO USAR EN NUEVO CÓDIGO
+ * 
+ * Este detector es LEGACY y no está siendo utilizado.
+ * 
+ * Para detección de eventos en producción, usar SIEMPRE:
+ * ```typescript
+ * import { EventDetectorWithGPS } from './EventDetectorWithGPS';
+ * const detector = new EventDetectorWithGPS();
+ * await detector.detectarYGuardarEventos(sessionId);
+ * ```
+ * 
+ * DETECTOR CANÓNICO: EventDetectorWithGPS
+ * - Usado en todas las rutas activas y servicios
+ * - Correlaciona estabilidad + GPS + CAN
+ * - Previene duplicados con constraint único
+ * 
+ * ⚠️ Este archivo se mantiene solo para compatibilidad con código histórico.
+ * 
+ * 🚨 DETECTOR DE EVENTOS V2 - SISTEMA HÍBRIDO (LEGACY)
  * 
  * Sistema de detección que combina:
  * 1. Filtro por SI < 0.50 (Índice de Estabilidad - sistema probado)

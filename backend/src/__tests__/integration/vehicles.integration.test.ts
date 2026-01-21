@@ -1,8 +1,8 @@
+import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { app } from '../../app';
-import { prisma } from '../../vitest.setup';
+import { prisma } from '../../lib/prisma';
 
 describe('Vehicles Integration Tests', () => {
     let testOrganization: any;

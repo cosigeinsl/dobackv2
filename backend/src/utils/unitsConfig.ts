@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger';
 /**
  * FASE 0: Unidades Canónicas y Constantes
  * 
@@ -37,7 +38,7 @@ export const G_MS2 = 9.81; // m/s²
  * ```typescript
  * if (Math.abs(az) > IMPACT_THRESHOLDS_MS2.LEVE) {
  *     const azGs = Math.abs(az) / G_MS2;  // Conversión para logs
- *     console.log(`Impacto detectado: ${azGs.toFixed(2)}g`);
+ *     logger.info(`Impacto detectado: ${azGs.toFixed(2)}g`);
  * }
  * ```
  */

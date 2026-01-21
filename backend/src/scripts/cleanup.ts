@@ -31,10 +31,10 @@ async function cleanupTestUserAndVehicle() {
     const user = await prisma.user.findUnique({ where: { email: 'user005@example.com' } });
 
     if (vehicle) {
-        await prisma.canMeasurement.deleteMany({ where: { session: { vehicleId: vehicle.id } } });
-        await prisma.gpsMeasurement.deleteMany({ where: { session: { vehicleId: vehicle.id } } });
+        await prisma.canMeasurement.deleteMany({ where: { Session: { vehicleId: vehicle.id } } });
+        await prisma.gpsMeasurement.deleteMany({ where: { Session: { vehicleId: vehicle.id } } });
         await prisma.stabilityMeasurement.deleteMany({
-            where: { session: { vehicleId: vehicle.id } }
+            where: { Session: { vehicleId: vehicle.id } }
         });
         await prisma.session.deleteMany({ where: { vehicleId: vehicle.id } });
         await prisma.vehicle.delete({ where: { id: vehicle.id } });
@@ -43,7 +43,7 @@ async function cleanupTestUserAndVehicle() {
         await prisma.session.deleteMany({ where: { userId: user.id } });
         await prisma.user.delete({ where: { id: user.id } });
     }
-    console.log('Usuario y vehículo de prueba eliminados.');
+    logger.info('Usuario y vehículo de prueba eliminados.');
     await prisma.$disconnect();
 }
 

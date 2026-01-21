@@ -3,7 +3,7 @@
 ## 💬 **Opción 1: Con Mensaje Personalizado (RECOMENDADO)**
 
 ```powershell
-.\subir.ps1
+.\scripts\utils\subir.ps1
 ```
 
 **Características:**
