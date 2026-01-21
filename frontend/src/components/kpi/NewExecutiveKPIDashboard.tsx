@@ -7,19 +7,14 @@ import {
     ExclamationTriangleIcon,
     KeyIcon,
     MapIcon,
-    PowerIcon,
     TruckIcon
 } from '@heroicons/react/24/outline';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { getOrganizationId } from '../../config/organization';
 import { useAuth } from '../../hooks/useAuth';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
-import { useKPIsData } from '../../hooks/useUnifiedDataLoader';
-import { usePDFExport } from '../../hooks/usePDFExport';
-import { apiService } from '../../services/api';
-import { EnhancedKPIData, EnhancedTabExportData } from '../../services/enhancedPDFExportService';
-import { TabExportData } from '../../services/pdfExportService';
-import { logger } from '../../utils/logger';
+import { useExecutiveDashboardData } from '../../hooks/useExecutiveDashboardData';
+import { useDashboardExport } from '../../hooks/useDashboardExport';
 import { AlertSystemManager } from '../alerts/AlertSystemManager';
 import DiagnosticPanel from '../DiagnosticPanel';
 import GlobalFiltersBar from '../filters/GlobalFiltersBar';
@@ -27,204 +22,61 @@ import OperationalKeysTab from '../operations/OperationalKeysTab';
 import DeviceMonitoringPanel from '../panel/DeviceMonitoringPanel';
 import { ProcessingTrackingDashboard } from '../processing/ProcessingTrackingDashboard';
 import { DashboardReportsTab } from '../reports/DashboardReportsTab';
-import { SessionsAndRoutesView, useRouteExportFunction } from '../sessions/SessionsAndRoutesView';
+import { SessionsAndRoutesView } from '../sessions/SessionsAndRoutesView';
 import SpeedAnalysisTab from '../speed/SpeedAnalysisTab';
 import BlackSpotsTab from '../stability/BlackSpotsTab';
 import { Button } from '../ui/Button';
 import { KPIDocumentationTab } from './KPIDocumentationTab';
-
-// Componente de tarjeta KPI (estilo original con descripción mejorada)
-const KPICard: React.FC<{
-    title: string;
-    value: string | number;
-    unit?: string;
-    icon: React.ReactNode;
-    colorClass?: string;
-    description?: string;
-    subtitle?: string;
-    onClick?: () => void;
-}> = ({ title, value, unit, icon, colorClass = 'text-slate-800', description, subtitle, onClick }) => (
-    <div
-        className={`bg-white p-3 rounded-lg border border-slate-200 hover:shadow-lg transition-all duration-200 ${onClick ? 'cursor-pointer' : ''}`}
-        onClick={onClick}
-        title={description || subtitle} // Tooltip con descripción completa
-    >
-        <div className="flex items-center justify-between mb-2">
-            <div className={`p-2 rounded-lg ${colorClass.includes('red') ? 'bg-red-50 text-red-600' :
-                colorClass.includes('green') ? 'bg-green-50 text-green-600' :
-                    colorClass.includes('blue') ? 'bg-blue-50 text-blue-600' :
-                        colorClass.includes('orange') ? 'bg-orange-50 text-orange-600' :
-                            'bg-slate-50 text-slate-600'}`}>
-                {icon}
-            </div>
-            <div className="text-right">
-                <p className={`text-xl font-bold ${colorClass}`}>
-                    {value}
-                </p>
-                {unit && <span className="text-xs text-slate-500 ml-1">{unit}</span>}
-            </div>
-        </div>
-        <h3 className="text-xs font-semibold text-slate-700">{title}</h3>
-        {subtitle && <p className="text-xs text-slate-500 mt-1">{subtitle}</p>}
-        {description && <p className="text-xs text-slate-400 mt-1 italic">{description}</p>}
-    </div>
-);
-
-/**
- * Genera comentario automático para análisis de KPIs del Panel de Control
- */
-function generateKPIAnalysisComment(
-    drivingHours: number,
-    totalKm: number,
-    avgSpeed: number,
-    rotativoPercentage: number,
-    totalIncidents: number,
-    criticalIncidents: number
-): string {
-    const sections: string[] = [];
-
-    sections.push(
-        `**Análisis del Panel de Control**: La flota ha registrado **${(drivingHours / 3600).toFixed(1)} horas** de conducción ` +
-        `con **${totalKm.toFixed(1)} km** recorridos. ` +
-        `La velocidad promedio fue de **${avgSpeed.toFixed(1)} km/h**. ` +
-        `El **${rotativoPercentage.toFixed(1)}%** del tiempo operativo fue en emergencias con rotativo activo.\n\n`
-    );
-
-    sections.push(
-        `**Eventos de Estabilidad**: Se detectaron **${totalIncidents} evento(s)** de inestabilidad, ` +
-        `de los cuales **${criticalIncidents} fueron clasificados como graves** y requieren seguimiento inmediato.\n\n`
-    );
-
-    if (rotativoPercentage > 40) {
-        sections.push(
-            `**Interpretación**: El alto porcentaje de tiempo con rotativo activo (${rotativoPercentage.toFixed(1)}%) indica ` +
-            `una operación intensiva en emergencias. Esto es esperado en servicios de bomberos y requiere ` +
-            `monitoreo continuo de la seguridad operacional.\n\n`
-        );
-    } else if (rotativoPercentage > 20) {
-        sections.push(
-            `**Interpretación**: El porcentaje de tiempo con rotativo activo (${rotativoPercentage.toFixed(1)}%) indica ` +
-            `una operación balanceada entre emergencias y servicios regulares. La flota muestra un uso adecuado ` +
-            `de la señalización de emergencia.\n\n`
-        );
-    } else {
-        sections.push(
-            `**Interpretación**: El bajo porcentaje de tiempo con rotativo activo (${rotativoPercentage.toFixed(1)}%) indica ` +
-            `que la mayoría de la operación se realiza en servicios regulares. Esto puede indicar una flota ` +
-            `bien gestionada con buena planificación de recursos.\n\n`
-        );
-    }
-
-    if (criticalIncidents > 10) {
-        sections.push(
-            `**Atención**: El número de eventos críticos (${criticalIncidents}) es elevado. Se recomienda ` +
-            `revisar las condiciones de los vehículos, formación de conductores y rutas utilizadas.\n\n`
-        );
-    } else if (criticalIncidents > 0) {
-        sections.push(
-            `**Atención**: Se registraron ${criticalIncidents} evento(s) crítico(s). Se recomienda ` +
-            `revisar cada caso individualmente para identificar causas y medidas preventivas.\n\n`
-        );
-    }
-
-    if (avgSpeed > 80) {
-        sections.push(
-            `**Velocidad**: La velocidad promedio (${avgSpeed.toFixed(1)} km/h) es elevada. Esto puede ser ` +
-            `normal en emergencias, pero se recomienda verificar que se respeten los límites de velocidad ` +
-            `establecidos según normativa.\n\n`
-        );
-    }
-
-    sections.push(
-        `**Recomendaciones**:\n` +
-        `- Mantener monitoreo continuo de eventos de estabilidad críticos\n` +
-        `- Revisar patrones de conducción en zonas con alta concentración de incidentes\n` +
-        `- Optimizar rutas para mejorar eficiencia operacional\n` +
-        `- Formar a conductores sobre técnicas de conducción segura en emergencias\n` +
-        `- Revisar mantenimiento preventivo de vehículos para reducir eventos de inestabilidad\n`
-    );
-
-    return sections.join('');
-}
-
-const formatSelectedVehicleLabel = (selectedIds: string[] | undefined, vehiclesList: any[] | undefined) => {
-    if (!selectedIds || selectedIds.length === 0) {
-        return 'Todos los vehículos';
-    }
-
-    const labels = selectedIds
-        .map(id => {
-            const vehicle = vehiclesList?.find(v => v.id === id);
-            if (!vehicle) {
-                return id;
-            }
-            const name = vehicle.name || vehicle.vehicleName || vehicle.identifier;
-            const plate = vehicle.licensePlate || vehicle.plate;
-            if (name && plate) {
-                return `${name} (${plate})`;
-            }
-            return name || plate || id;
-        })
-        .filter(Boolean);
-
-    return labels.length > 0 ? labels.join(', ') : 'Vehículos seleccionados';
-};
+import { formatSelectedVehicleLabel } from './utils/kpiAnalysis';
+import { EstadosTiemposTab } from './tabs/EstadosTiemposTab';
 
 // Componente principal del dashboard TV Wall
 export const NewExecutiveKPIDashboard: React.FC = () => {
     const { user } = useAuth();
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    
-    // Combinar loading de KPIs con loading local
-    const isLoading = loading || kpisLoading;
-    const hasError = error || (kpisError ? (kpisError instanceof Error ? kpisError.message : 'Error cargando KPIs') : null);
     const [activeTab, setActiveTab] = useState(0);
-
-    // Estados para mapas (mantenidos para exportación PDF)
-    const [heatmapData, setHeatmapData] = useState<any>({ points: [], routes: [], geofences: [] });
-    const [speedViolations, setSpeedViolations] = useState<any[]>([]);
-    const [blackSpotsData, setBlackSpotsData] = useState<any>({ clusters: [], ranking: [] });
-
-    // Estado para datos de sesión seleccionada
     const [selectedSessionData, setSelectedSessionData] = useState<{
         session: any;
         routeData: any;
     } | null>(null);
 
-    // Estados para KPIs de Parques
-    const [parksKPIs, setParksKPIs] = useState<any>({
-        vehiclesInParks: 0,
-        vehiclesOutOfParks: 0,
-        averageTimeOutside: 0,
-        parkEntriesToday: 0,
-        parkExitsToday: 0,
-        parksData: []
-    });
-    // const [mapLoading, setMapLoading] = useState(false);
-    // const [mapError, setMapError] = useState<string | null>(null);
-
-    // Hook de exportación de PDF
-    const { exportTabToPDF, isExporting, captureElement, exportEnhancedTabToPDF, captureElementEnhanced } = usePDFExport();
-
-    // Hook de exportación de recorridos
-    const exportRouteFunction = useRouteExportFunction();
-
-    // Hook de filtros globales
-    const { filters, updateTrigger, updateFilters, vehicles } = useGlobalFilters();
+    const { filters, updateFilters, vehicles } = useGlobalFilters();
     const vehicleFilterLabel = useMemo(
         () => formatSelectedVehicleLabel(filters.vehicles, vehicles),
         [filters.vehicles, vehicles]
     );
 
-    // Hook de KPIs unificado
     const {
-        data: kpisData,
-        isLoading: kpisLoading,
-        error: kpisError
-    } = useKPIsData({
-        enabled: !!user?.organizationId
+        kpisData,
+        kpisLoading,
+        kpisError,
+        heatmapData,
+        speedViolations,
+        blackSpotsData,
+        parksKPIs,
+        setBlackSpotsData,
+        fetchHeatmapData,
+        fetchSpeedViolations
+    } = useExecutiveDashboardData();
+
+    const {
+        handleExportEnhancedPDF,
+        handleExportRoute,
+        isExporting
+    } = useDashboardExport({
+        activeTab,
+        kpisData,
+        heatmapData,
+        speedViolations,
+        blackSpotsData,
+        vehicleFilterLabel,
+        selectedSessionData
     });
+
+    // Combinar loading de KPIs con loading local
+    const isLoading = loading || kpisLoading;
+    const hasError = error || (kpisError ? (kpisError instanceof Error ? kpisError.message : 'Error cargando KPIs') : null);
 
     // Transformar datos del formato unificado
     const states = useMemo(() => {
@@ -247,205 +99,39 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
         return kpisData.quality;
     }, [kpisData]);
 
-    // Función para obtener duración de estado
-    const getStateDuration = useCallback((key: number): string => {
-        if (!states?.states) return '00:00:00';
-        const state = states.states.find(s => s.key === key);
-        return state?.duration_formatted || '00:00:00';
+    const getStateDuration = useMemo(() => {
+        if (!states) return () => ({ formatted: '00:00', seconds: 0 });
+        
+        return (key: string) => {
+            const state = states[key as keyof typeof states];
+            if (!state) return { formatted: '00:00', seconds: 0 };
+            
+            const totalSeconds = state.total_seconds || 0;
+            const hours = Math.floor(totalSeconds / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            
+            return {
+                formatted: `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`,
+                seconds: totalSeconds
+            };
+        };
     }, [states]);
 
-    const fetchDashboardData = useCallback(async () => {
+    const fetchDashboardData = async () => {
         try {
             setLoading(true);
-
-            // Cargar KPIs de Parques (DESACTIVADO - endpoints no existen en backend-final.js)
-            // await fetchParksKPIs();
-
-            // Simular carga de datos para TV Wall
             await new Promise(resolve => setTimeout(resolve, 1000));
             setError(null);
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Error desconocido');
-            logger.error('Error fetching dashboard data:', err);
         } finally {
             setLoading(false);
         }
-    }, []);
-
-    // Función para cargar KPIs de Parques
-    const fetchParksKPIs = useCallback(async () => {
-        try {
-            const [parksResponse, vehiclesResponse, geofenceEventsResponse] = await Promise.all([
-                apiService.get<{ success: boolean; data: any[] }>('/api/parks'),
-                apiService.get<{ success: boolean; data: any[] }>('/api/vehicles'),
-                apiService.get<{ success: boolean; data: any[] }>('/api/geofences/events?today=true')
-            ]);
-
-            if (parksResponse.data?.success && vehiclesResponse.data?.success && geofenceEventsResponse.data?.success) {
-                const parks = parksResponse.data.data;
-                const vehicles = vehiclesResponse.data.data;
-                const geofenceEvents = geofenceEventsResponse.data.data || [];
-
-                // Calcular KPIs
-                const vehiclesInParks = vehicles.filter(v => v.parkId).length;
-                const vehiclesOutOfParks = vehicles.filter(v => !v.parkId).length;
-
-                // Calcular eventos de entrada/salida de hoy
-                const today = new Date().toISOString().split('T')[0];
-                const todayEvents = geofenceEvents.filter(event =>
-                    event.timestamp.startsWith(today)
-                );
-
-                const parkEntriesToday = todayEvents.filter(event => event.event_type === 'ENTER').length;
-                const parkExitsToday = todayEvents.filter(event => event.event_type === 'EXIT').length;
-
-                // Calcular tiempo promedio fuera del parque (simulado)
-                const averageTimeOutside = 2.5; // horas
-
-                // Datos por parque
-                const parksData = parks.map(park => {
-                    const parkVehicles = vehicles.filter(v => v.parkId === park.id);
-                    const parkEvents = todayEvents.filter(event =>
-                        event.geofence?.name?.includes(park.name)
-                    );
-
-                    return {
-                        id: park.id,
-                        name: park.name,
-                        vehiclesCount: parkVehicles.length,
-                        entriesToday: parkEvents.filter(e => e.event_type === 'ENTER').length,
-                        exitsToday: parkEvents.filter(e => e.event_type === 'EXIT').length
-                    };
-                });
-
-                setParksKPIs({
-                    vehiclesInParks,
-                    vehiclesOutOfParks,
-                    averageTimeOutside,
-                    parkEntriesToday,
-                    parkExitsToday,
-                    parksData
-                });
-
-                logger.info('KPIs de Parques cargados:', {
-                    vehiclesInParks,
-                    vehiclesOutOfParks,
-                    parkEntriesToday,
-                    parkExitsToday
-                });
-            }
-        } catch (err) {
-            logger.error('Error cargando KPIs de Parques:', err);
-        }
-    }, []);
-
-    // Cargar datos del heatmap (Puntos Negros) desde API real
-    const fetchHeatmapData = useCallback(async () => {
-        try {
-            const orgId = getOrganizationId(user?.organizationId);
-            const params = new URLSearchParams();
-            if (orgId) params.append('organizationId', orgId);
-            if (filters.vehicles && filters.vehicles.length > 0) {
-                params.append('vehicleIds', filters.vehicles.join(','));
-            }
-            if (filters.dateRange?.start) params.append('startDate', filters.dateRange.start);
-            if (filters.dateRange?.end) params.append('endDate', filters.dateRange.end);
-            params.append('severity', 'all');
-            params.append('rotativoOn', 'all');
-            params.append('clusterRadius', '20');
-            params.append('minFrequency', '1');
-
-            const response = await apiService.get<{ success: boolean; data: { clusters: any[] } }>(
-                `/api/hotspots/critical-points?${params.toString()}`
-            );
-
-            if (response.data && response.data.success && response.data.data?.clusters) {
-                const clusters = response.data.data.clusters;
-
-                // Aplanar eventos de clusters a puntos del heatmap
-                const points: any[] = [];
-                clusters.forEach((cluster: any) => {
-                    (cluster.events || []).forEach((event: any, idx: number) => {
-                        const sev = event.severity || 'leve';
-                        const intensity = sev === 'grave' ? 0.9 : sev === 'moderada' ? 0.6 : 0.3;
-                        points.push({
-                            id: `${cluster.id}-${idx}`,
-                            lat: event.lat,
-                            lng: event.lng,
-                            intensity,
-                            timestamp: event.timestamp,
-                            vehicleId: event.vehicleId,
-                            vehicleName: event.vehicleName || event.vehicleId,
-                            eventType: event.eventType,
-                            severity: sev,
-                            speed: event.speed || 0,
-                            speedLimit: event.speedLimit || 0,
-                            rotativo: event.rotativo || false,
-                            roadType: event.roadType || 'urban',
-                            location: event.location || `${event.lat?.toFixed(4)}, ${event.lng?.toFixed(4)}`
-                        });
-                    });
-                });
-
-                setHeatmapData({ points, routes: [], geofences: [] });
-            } else {
-                setHeatmapData({ points: [], routes: [], geofences: [] });
-            }
-        } catch (err) {
-            logger.error('Error fetching heatmap data:', err);
-            setHeatmapData({ points: [], routes: [], geofences: [] });
-        }
-    }, [user?.organizationId, filters.vehicles, filters.dateRange?.start, filters.dateRange?.end]);
-
-    // Cargar datos de violaciones de velocidad desde API real
-    const fetchSpeedViolations = useCallback(async () => {
-        try {
-            const orgId = getOrganizationId(user?.organizationId);
-            const params = new URLSearchParams();
-            if (orgId) params.append('organizationId', orgId);
-            if (filters.vehicles && filters.vehicles.length > 0) {
-                params.append('vehicleIds', filters.vehicles.join(','));
-            }
-            if (filters.dateRange?.start) params.append('startDate', filters.dateRange.start);
-            if (filters.dateRange?.end) params.append('endDate', filters.dateRange.end);
-            params.append('rotativoOn', 'all');
-            params.append('violationType', 'all');
-            params.append('inPark', 'all');
-            params.append('minSpeed', '0');
-
-            const response = await apiService.get<{ success: boolean; data: { violations: any[] } }>(
-                `/api/speed/violations?${params.toString()}`
-            );
-
-            if (response.data && response.data.success && response.data.data?.violations) {
-                const violations = response.data.data.violations.map((v: any) => ({
-                    id: v.id,
-                    lat: v.lat,
-                    lng: v.lng,
-                    speed: v.speed,
-                    speedLimit: v.speedLimit,
-                    timestamp: v.timestamp,
-                    vehicleId: v.vehicleId,
-                    vehicleName: v.vehicleName || v.vehicleId,
-                    violationType: v.violationType,
-                    roadType: v.roadType,
-                    rotativoOn: v.rotativoOn,
-                    location: `${(v.lat ?? 0).toFixed(4)}, ${(v.lng ?? 0).toFixed(4)}`
-                }));
-
-                setSpeedViolations(violations);
-            } else {
-                setSpeedViolations([]);
-            }
-        } catch (err) {
-            logger.error('Error fetching speed violations:', err);
-            setSpeedViolations([]);
-        }
-    }, [user?.organizationId, filters.vehicles, filters.dateRange?.start, filters.dateRange?.end]);
+    };
 
     useEffect(() => {
         fetchDashboardData();
-    }, [fetchDashboardData]);
+    }, []);
 
     // Cargar datos específicos según la pestaña activa
     useEffect(() => {
@@ -456,815 +142,26 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
         }
     }, [activeTab, fetchHeatmapData, fetchSpeedViolations]);
 
-    // Función para exportar la pestaña actual a PDF
-    const handleExportPDF = useCallback(async () => {
-        try {
-            logger.info('Iniciando exportación de PDF', { activeTab, filters });
-
-            // Preparar filtros aplicados para incluir en el PDF
-            const appliedFilters = {
-                vehicles: filters.vehicles && filters.vehicles.length > 0
-                    ? `${filters.vehicles.length} vehículo(s) seleccionado(s)`
-                    : 'Todos los vehículos',
-                dateRange: filters.dateRange && filters.dateRange.start
-                    ? `${filters.dateRange.start} a ${filters.dateRange.end || 'Hoy'}`
-                    : 'Todo el período',
-                rotativo: filters.rotativo !== 'all'
-                    ? `Rotativo: ${filters.rotativo.toUpperCase()}`
-                    : 'Rotativo: Todos',
-                severity: filters.severity && filters.severity.length < 3
-                    ? `Severidad: ${filters.severity.join(', ')}`
-                    : 'Severidad: Todas'
-            };
-
-            // Preparar datos según la pestaña activa
-            let exportData: TabExportData;
-
-            switch (activeTab) {
-                case 0: // Estados & Tiempos
-                    exportData = {
-                        tabName: 'Estados & Tiempos',
-                        tabIndex: 0,
-                        appliedFilters,
-                        kpis: [
-                            { title: 'Horas de Conducción', value: '00:00', subtitle: 'Tiempo total de conducción en el período' },
-                            { title: 'Kilómetros Recorridos', value: '0 km', subtitle: 'Distancia total recorrida' },
-                            { title: 'Tiempo en Parque', value: '00:00', subtitle: 'Tiempo total en parque' },
-                            { title: '% Rotativo', value: '0%', subtitle: 'Porcentaje de tiempo con rotativo' },
-                            { title: 'Tiempo Fuera Parque', value: '00:00', subtitle: 'Tiempo en servicio externo' },
-                            { title: 'Tiempo en Taller', value: '00:00', subtitle: 'Tiempo en mantenimiento' },
-                            { title: 'Tiempo Clave 2', value: '00:00', subtitle: 'Emergencias con rotativo' },
-                            { title: 'Tiempo Clave 5 (Fuera Parque sin Rotativo)', value: '00:00', subtitle: 'Fuera de parque con rotativo apagado' },
-                            { title: 'Total Incidencias', value: '0', subtitle: 'Total de incidencias registradas' },
-                            { title: 'Incidencias Graves', value: '0', subtitle: 'Incidencias de alta severidad' },
-                            { title: 'Incidencias Moderadas', value: '0', subtitle: 'Incidencias de severidad media' },
-                            { title: 'Incidencias Leves', value: '0', subtitle: 'Incidencias de baja severidad' },
-                            { title: 'Excesos con Rotativo', value: '0', subtitle: 'Excesos de velocidad con rotativo' },
-                            { title: 'Excesos sin Rotativo', value: '0', subtitle: 'Excesos de velocidad sin rotativo' },
-                            { title: 'Velocidad Promedio', value: '0 km/h', subtitle: 'Velocidad promedio del período' },
-                            { title: 'Velocidad Máxima', value: '0 km/h', subtitle: 'Velocidad máxima registrada' }
-                        ]
-                    };
-                    break;
-
-                case 1: // Puntos Negros
-                    const heatmapImage = await captureElement('heatmap-container');
-                    exportData = {
-                        tabName: 'Puntos Negros - Mapa de Calor',
-                        tabIndex: 1,
-                        appliedFilters,
-                        kpis: [
-                            { title: 'Eventos Graves', value: heatmapData.points.filter((p: any) => p.severity === 'grave').length, subtitle: '0-20% estabilidad' },
-                            { title: 'Eventos Moderados', value: heatmapData.points.filter((p: any) => p.severity === 'moderada').length, subtitle: '20-35% estabilidad' },
-                            { title: 'Eventos Leves', value: heatmapData.points.filter((p: any) => p.severity === 'leve').length, subtitle: '35-50% estabilidad' },
-                            { title: 'Total de Puntos', value: heatmapData.points.length, subtitle: 'Total de eventos registrados' }
-                        ],
-                        mapData: {
-                            type: 'heatmap',
-                            center: [40.5149, -3.7578],
-                            zoom: 12,
-                            points: heatmapData.points,
-                            image: heatmapImage || undefined
-                        }
-                    };
-                    break;
-
-                case 2: // Velocidad
-                    const speedMapImage = await captureElement('speed-map-container');
-                    exportData = {
-                        tabName: 'Análisis de Velocidad',
-                        tabIndex: 2,
-                        appliedFilters,
-                        kpis: [
-                            {
-                                title: 'Excesos Vel. (Rotativo ON)',
-                                value: speedViolations.filter((v: any) => v.rotativo).length,
-                                unit: 'eventos',
-                                subtitle: 'Emergencias con exceso de velocidad'
-                            },
-                            {
-                                title: 'Excesos Vel. (Rotativo OFF)',
-                                value: speedViolations.filter((v: any) => !v.rotativo).length,
-                                unit: 'eventos',
-                                subtitle: 'Servicios con exceso de velocidad'
-                            },
-                            { title: 'Total Excesos', value: speedViolations.length, unit: 'eventos', subtitle: 'Total de excesos registrados' }
-                        ],
-                        mapData: {
-                            type: 'speed',
-                            center: [40.5149, -3.7578],
-                            zoom: 12,
-                            points: speedViolations,
-                            image: speedMapImage || undefined
-                        }
-                    };
-                    break;
-
-                case 3: // Visor Operativo
-                    exportData = {
-                        tabName: 'Visor Operativo',
-                        tabIndex: 3,
-                        kpis: [
-                            { title: 'Total Sesiones', value: '0', subtitle: 'Sesiones registradas en el período' },
-                            { title: 'Sesiones Completas', value: '0', subtitle: 'Sesiones con datos completos' },
-                            { title: 'Km Totales', value: '0 km', subtitle: 'Distancia total recorrida' }
-                        ]
-                    };
-                    break;
-
-                case 4: // Sistema de Alertas
-                    exportData = {
-                        tabName: 'Sistema de Alertas',
-                        tabIndex: 4,
-                        kpis: [
-                            { title: 'Alertas Activas', value: '0', subtitle: 'Alertas sin resolver' },
-                            { title: 'Alertas Resueltas', value: '0', subtitle: 'Alertas cerradas' },
-                            { title: 'Alertas Críticas', value: '0', subtitle: 'Alertas de alta prioridad' }
-                        ]
-                    };
-                    break;
-
-                case 5: // Tracking de Procesamiento
-                    exportData = {
-                        tabName: 'Tracking de Procesamiento',
-                        tabIndex: 5,
-                        kpis: [
-                            { title: 'Archivos Procesados', value: '0', subtitle: 'Total de archivos procesados' },
-                            { title: 'Archivos Pendientes', value: '0', subtitle: 'Archivos en cola' },
-                            { title: 'Archivos con Error', value: '0', subtitle: 'Archivos fallidos' }
-                        ]
-                    };
-                    break;
-
-                case 6: // Reportes
-                    exportData = {
-                        tabName: 'Reportes Generados',
-                        tabIndex: 6,
-                        kpis: [
-                            { title: 'Reportes Totales', value: '0', subtitle: 'Total de reportes generados' },
-                            { title: 'Reportes Disponibles', value: '0', subtitle: 'Reportes listos para descargar' },
-                            { title: 'Reportes Generando', value: '0', subtitle: 'Reportes en proceso' }
-                        ]
-                    };
-                    break;
-
-                case 7: // Alertas de Geocercas
-                    exportData = {
-                        tabName: 'Alertas de Geocercas',
-                        tabIndex: 7,
-                        kpis: [
-                            { title: 'Vehículos en Parques', value: parksKPIs.vehiclesInParks, subtitle: 'Vehículos actualmente en parques' },
-                            { title: 'Vehículos Fuera', value: parksKPIs.vehiclesOutOfParks, subtitle: 'Vehículos fuera de parques' },
-                            { title: 'Entradas Hoy', value: parksKPIs.parkEntriesToday, subtitle: 'Entradas a parques hoy' },
-                            { title: 'Salidas Hoy', value: parksKPIs.parkExitsToday, subtitle: 'Salidas de parques hoy' }
-                        ]
-                    };
-                    break;
-
-                default:
-                    return;
-            }
-
-            // Exportar a PDF
-            await exportTabToPDF(exportData);
-
-            logger.info('PDF exportado exitosamente', { tabName: exportData.tabName });
-        } catch (error) {
-            logger.error('Error exportando PDF', { error });
-            alert('Error al exportar PDF. Por favor, inténtelo de nuevo.');
-        }
-    }, [activeTab, heatmapData, speedViolations, exportTabToPDF, captureElement, filters]);
-
-    // Función MEJORADA para exportar la pestaña actual a PDF con diseño profesional
-    const handleExportEnhancedPDF = useCallback(async () => {
-        try {
-            logger.info('Iniciando exportación de PDF mejorado', { activeTab, filters });
-
-            let exportData: EnhancedTabExportData | null = null;
-
-            switch (activeTab) {
-                case 0: // Estados & Tiempos - CON EXPLICACIONES DETALLADAS
-                    const avgSpeed = activity?.km_total && activity?.driving_hours && activity.driving_hours > 0.1
-                        ? Math.round(activity.km_total / activity.driving_hours)
-                        : 0;
-
-                    const kpisEstados: EnhancedKPIData[] = [
-                        {
-                            title: 'Horas de Conduccion',
-                            value: activity?.driving_hours_formatted || '00:00:00',
-                            category: 'info',
-                            description: 'Tiempo total que los vehiculos han estado en movimiento durante el periodo seleccionado. Incluye tiempo en emergencias y servicios regulares.'
-                        },
-                        {
-                            title: 'Kilometros Recorridos',
-                            value: activity?.km_total || 0,
-                            unit: 'km',
-                            category: 'success',
-                            description: 'Distancia total recorrida por la flota. Calculada a partir de coordenadas GPS con filtrado de anomalias. Incluye todos los trayectos registrados.'
-                        },
-                        {
-                            title: 'Tiempo en Parque (Clave 1)',
-                            value: getStateDuration(1),
-                            category: 'info',
-                            description: 'Tiempo que los vehiculos permanecieron dentro del parque de bomberos. Indica disponibilidad para respuesta inmediata.'
-                        },
-                        {
-                            title: 'Porcentaje Rotativo Activo',
-                            value: activity?.rotativo_on_percentage || 0,
-                            unit: '%',
-                            category: activity && activity.rotativo_on_percentage > 30 ? 'warning' : 'success',
-                            description: 'Porcentaje de tiempo que el rotativo estuvo encendido. Indica la proporcion de tiempo en emergencias reales vs servicios regulares.'
-                        },
-                        {
-                            title: 'Tiempo Fuera Parque (Clave 3)',
-                            value: getStateDuration(3),
-                            category: 'info',
-                            description: 'Tiempo en servicio externo fuera del parque. Incluye emergencias, servicios y otros desplazamientos oficiales.'
-                        },
-                        {
-                            title: 'Tiempo en Taller (Clave 0)',
-                            value: getStateDuration(0),
-                            category: 'warning',
-                            description: 'Tiempo total en mantenimiento preventivo o correctivo. Vehiculos no disponibles para servicio.'
-                        },
-                        {
-                            title: 'Emergencias Rotativo (Clave 2)',
-                            value: getStateDuration(2),
-                            category: 'danger',
-                            description: 'Emergencias con rotativo encendido. Situaciones prioritarias que requieren respuesta inmediata con senalizacion activa.'
-                        },
-                        {
-                            title: 'Fuera de Parque sin Rotativo (Clave 5)',
-                            value: getStateDuration(5),
-                            category: 'info',
-                            description: 'Vehículo fuera del parque con rotativo apagado. Incluye servicios, traslados y patrullas sin señalización de emergencia.'
-                        },
-                        {
-                            title: 'Total Incidencias de Estabilidad',
-                            value: stability?.total_incidents || 0,
-                            category: (stability?.total_incidents || 0) > 50 ? 'danger' : 'success',
-                            description: 'Total de eventos de inestabilidad detectados. Incluye aceleraciones bruscas, frenazos y giros cerrados que afectan la estabilidad.'
-                        },
-                        {
-                            title: 'Incidencias Graves (0-20%)',
-                            value: stability?.critical || 0,
-                            category: 'danger',
-                            description: 'Eventos con indice de estabilidad 0-20%. Requieren atencion inmediata: revisar condiciones del vehiculo y formacion del conductor.'
-                        },
-                        {
-                            title: 'Incidencias Moderadas (20-35%)',
-                            value: stability?.moderate || 0,
-                            category: 'warning',
-                            description: 'Eventos con indice 20-35%. Situaciones de riesgo medio que deben monitorearse para evitar escalada a gravedad.'
-                        },
-                        {
-                            title: 'Incidencias Leves (35-50%)',
-                            value: stability?.light || 0,
-                            category: 'success',
-                            description: 'Eventos con indice 35-50%. Situaciones menores que forman parte de la conduccion normal en emergencias.'
-                        },
-                        {
-                            title: 'Velocidad Promedio de Flota',
-                            value: avgSpeed,
-                            unit: 'km/h',
-                            category: avgSpeed > 80 ? 'warning' : 'success',
-                            description: 'Velocidad media de la flota calculada sobre el tiempo en movimiento. Valor esperado: 40-70 km/h segun tipo de servicio.'
-                        }
-                    ];
-
-                    exportData = {
-                        tabName: 'Estados & Tiempos',
-                        tabIndex: 0,
-                        subtitle: 'Análisis Operativo de la Flota',
-                        description: 'Este reporte presenta un análisis detallado de los estados operacionales y métricas de tiempo de la flota de vehículos de emergencia, incluyendo tiempos de conducción, kilómetros recorridos y distribución por claves operacionales.',
-                        kpis: kpisEstados,
-                        sections: [
-                            {
-                                title: 'Interpretacion de Claves Operacionales',
-                                type: 'list',
-                                content: [
-                                    'Clave 1 - En Parque: Vehiculo en base, disponible para respuesta inmediata',
-                                    'Clave 2 - Emergencia con Rotativo: Respuesta prioritaria con senalizacion activa',
-                                    'Clave 3 - En Siniestro: Intervencion con vehículo parado y rotativo activo',
-                                    'Clave 0 - Taller: Mantenimiento preventivo o correctivo, no disponible',
-                                    'Clave 5 - Fuera de Parque sin Rotativo: Servicios o traslados sin señalización activa fuera de base'
-                                ]
-                            },
-                            {
-                                title: 'Analisis de Disponibilidad',
-                                type: 'text',
-                                content: `La flota ha registrado ${activity?.driving_hours_formatted || '00:00'} horas de conduccion con ${activity?.km_total || 0} km recorridos. El ${activity?.rotativo_on_percentage || 0}% del tiempo operativo fue en emergencias con rotativo activo. Se detectaron ${stability?.total_incidents || 0} eventos de inestabilidad, de los cuales ${stability?.critical || 0} fueron clasificados como graves y requieren seguimiento.`
-                            },
-                            {
-                                title: 'Comentarios y Recomendaciones',
-                                type: 'text',
-                                content: generateKPIAnalysisComment(
-                                    activity?.driving_hours || 0,
-                                    activity?.km_total || 0,
-                                    avgSpeed,
-                                    activity?.rotativo_on_percentage || 0,
-                                    stability?.total_incidents || 0,
-                                    stability?.critical || 0
-                                )
-                            }
-                        ],
-                        filters: {
-                            vehicle: vehicleFilterLabel,
-                            dateRange: filters.dateRange?.start && filters.dateRange?.end ? {
-                                start: new Date(filters.dateRange.start).toLocaleDateString('es-ES'),
-                                end: new Date(filters.dateRange.end).toLocaleDateString('es-ES')
-                            } : undefined
-                        }
-                    };
-                    break;
-
-                case 2: // Velocidad - MEJORADO CON TABLA DE EVENTOS
-                    const graveViolations = speedViolations.filter((v: any) => v.violationType === 'grave');
-                    // ✅ CORRECCIÓN P0: Usar 'moderada' en lugar de 'moderado'
-                    const moderadaViolations = speedViolations.filter((v: any) => v.violationType === 'moderada');
-                    const leveViolations = speedViolations.filter((v: any) => v.violationType === 'leve');
-                    const avgExcess = speedViolations.length > 0
-                        ? speedViolations.reduce((sum: number, v: any) => sum + (v.speed - v.speedLimit), 0) / speedViolations.length
-                        : 0;
-
-                    const kpisVelocidad: EnhancedKPIData[] = [
-                        {
-                            title: 'Total Excesos Detectados',
-                            value: speedViolations.length,
-                            category: speedViolations.length > 20 ? 'danger' : 'success',
-                            description: 'Total de excesos de velocidad detectados durante el periodo. Incluye todas las clasificaciones segun normativa DGT para vehiculos de emergencia.'
-                        },
-                        {
-                            title: 'Excesos Graves (>20 km/h)',
-                            value: graveViolations.length,
-                            category: 'danger',
-                            description: 'Excesos superiores a 20 km/h sobre el limite permitido. Requieren revision inmediata y pueden indicar necesidad de formacion adicional.'
-                        },
-                        {
-                            title: 'Excesos Moderados (10-20 km/h)',
-                            value: moderadaViolations.length,
-                            category: 'warning',
-                            description: 'Excesos entre 10-20 km/h. Situaciones de riesgo medio que deben monitorearse para evitar recurrencia.'
-                        },
-                        {
-                            title: 'Excesos Leves (1-10 km/h)',
-                            value: leveViolations.length,
-                            category: 'success',
-                            description: 'Excesos de 1-10 km/h. Variaciones menores que pueden considerarse normales en contexto de emergencias.'
-                        },
-                        {
-                            title: 'Exceso Promedio',
-                            value: avgExcess.toFixed(2),
-                            unit: 'km/h',
-                            category: avgExcess > 15 ? 'warning' : 'success',
-                            description: 'Promedio de exceso de velocidad en todas las violaciones. Indica el nivel general de cumplimiento de limites.'
-                        },
-                        {
-                            title: 'Excesos con Rotativo Encendido',
-                            value: speedViolations.filter((v: any) => v.rotativoOn).length,
-                            category: 'info',
-                            description: 'Excesos ocurridos durante emergencias con rotativo encendido. Limites mas permisivos segun normativa de vehiculos prioritarios.'
-                        }
-                    ];
-
-                    // Preparar datos de violaciones para la tabla (ampliado a 30 para más detalle)
-                    const violationsData = speedViolations.slice(0, 30).map((v: any) => ({
-                        timestamp: new Date(v.timestamp).toLocaleString('es-ES', {
-                            day: '2-digit',
-                            month: '2-digit',
-                            hour: '2-digit',
-                            minute: '2-digit'
-                        }),
-                        vehicleName: v.vehicleName || 'N/A',
-                        location: v.location || `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
-                        speed: v.speed,
-                        speedLimit: v.speedLimit,
-                        excess: parseFloat((v.speed - v.speedLimit).toFixed(2)),
-                        violationType: v.violationType,
-                        rotativoOn: v.rotativoOn,
-                        roadType: v.roadType,
-                        coordinates: { lat: v.lat, lng: v.lng }
-                    }));
-
-                    exportData = {
-                        tabName: 'Análisis de Velocidad',
-                        tabIndex: 2,
-                        subtitle: 'Control de Excesos de Velocidad según Normativa DGT',
-                        description: 'Análisis detallado de excesos de velocidad detectados en la flota, clasificados según normativa DGT para vehículos de emergencia. Incluye límites diferenciados por tipo de vía y estado del rotativo.',
-                        kpis: kpisVelocidad,
-                        speedViolations: violationsData,
-                        sections: [
-                            {
-                                title: 'Limites de Velocidad Aplicados',
-                                type: 'list',
-                                content: [
-                                    'VIA URBANA: 50 km/h (normal) | 80 km/h (emergencia con rotativo)',
-                                    'VIA INTERURBANA: 90 km/h (normal) | 120 km/h (emergencia con rotativo)',
-                                    'AUTOPISTA: 120 km/h (normal) | 140 km/h (emergencia con rotativo)',
-                                    'DENTRO DEL PARQUE: 20 km/h (limite fijo para todos los vehiculos)'
-                                ]
-                            },
-                            {
-                                title: 'Clasificacion de Severidad',
-                                type: 'list',
-                                content: [
-                                    'GRAVE: Exceso superior a 20 km/h - Requiere accion inmediata',
-                                    'MODERADO: Exceso entre 10-20 km/h - Requiere monitoreo',
-                                    'LEVE: Exceso entre 1-10 km/h - Variacion aceptable'
-                                ]
-                            },
-                            {
-                                title: 'Analisis de Resultados',
-                                type: 'text',
-                                content: `Se detectaron ${speedViolations.length} excesos de velocidad en el periodo analizado. ${graveViolations.length} fueron clasificados como graves (>20 km/h), ${moderadaViolations.length} como moderados y ${leveViolations.length} como leves. El exceso promedio fue de ${avgExcess.toFixed(2)} km/h. ${speedViolations.filter((v: any) => v.rotativoOn).length} excesos ocurrieron con rotativo encendido durante emergencias.`
-                            }
-                        ],
-                        filters: {
-                            vehicle: vehicleFilterLabel,
-                            dateRange: filters.dateRange?.start && filters.dateRange?.end ? {
-                                start: new Date(filters.dateRange.start).toLocaleDateString('es-ES'),
-                                end: new Date(filters.dateRange.end).toLocaleDateString('es-ES')
-                            } : undefined
-                        }
-                    };
-                    break;
-
-                case 1: // Puntos Negros - MEJORADO CON RANKING DETALLADO
-                    const ranking = blackSpotsData.ranking || [];
-                    const totalBlackSpotsEvents = ranking.reduce((sum: number, spot: any) => sum + (spot.totalEvents || 0), 0);
-                    const graveSpots = ranking.filter((spot: any) => spot.grave > 0).length;
-
-                    const kpisPuntosNegros: EnhancedKPIData[] = [
-                        {
-                            title: 'Zonas Criticas Identificadas',
-                            value: ranking.length,
-                            category: ranking.length > 10 ? 'warning' : 'success',
-                            description: 'Numero total de zonas identificadas como puntos negros. Areas con alta concentracion de eventos de inestabilidad que requieren atencion especial.'
-                        },
-                        {
-                            title: 'Total de Eventos Registrados',
-                            value: totalBlackSpotsEvents,
-                            category: totalBlackSpotsEvents > 100 ? 'danger' : 'success',
-                            description: 'Suma total de eventos de inestabilidad registrados en todas las zonas criticas. Indica el nivel general de riesgo en la red viaria.'
-                        },
-                        {
-                            title: 'Zonas con Eventos Graves',
-                            value: graveSpots,
-                            category: 'danger',
-                            description: 'Zonas que registraron al menos un evento de alta severidad. Requieren medidas correctivas urgentes o restricciones operativas.'
-                        },
-                        {
-                            title: 'Promedio Eventos por Zona',
-                            value: ranking.length > 0 ? (totalBlackSpotsEvents / ranking.length).toFixed(1) : 0,
-                            category: 'info',
-                            description: 'Promedio de eventos por zona critica. Indica la concentracion de incidencias en cada punto identificado.'
-                        }
-                    ];
-
-                    // Preparar datos del ranking para el PDF
-                    const blackSpotsDetails = ranking.slice(0, 10).map((spot: any) => ({
-                        rank: spot.rank,
-                        location: spot.location || `${spot.lat?.toFixed(4)}, ${spot.lng?.toFixed(4)}`,
-                        totalEvents: spot.totalEvents,
-                        grave: spot.grave || 0,
-                        moderada: spot.moderada || 0,
-                        leve: spot.leve || 0,
-                        frequency: spot.totalEvents,
-                        dominantSeverity: spot.dominantSeverity || 'leve',
-                        coordinates: { lat: spot.lat, lng: spot.lng }
-                    }));
-
-                    exportData = {
-                        tabName: 'Puntos Negros - Zonas Críticas',
-                        tabIndex: 1,
-                        subtitle: 'Análisis de Concentración de Incidencias',
-                        description: 'Identificación y análisis de zonas con alta concentración de eventos de inestabilidad. Estos puntos negros representan áreas de riesgo que requieren atención especial para prevención de accidentes.',
-                        kpis: kpisPuntosNegros,
-                        blackSpots: blackSpotsDetails,
-                        sections: [
-                            {
-                                title: 'Metodologia de Deteccion',
-                                type: 'text',
-                                content: 'Los puntos negros se identifican agrupando eventos de inestabilidad por proximidad geografica (clustering). Se consideran zonas criticas aquellas con frecuencia minima de 2 eventos y se clasifican segun la severidad dominante de los incidentes registrados.'
-                            },
-                            {
-                                title: 'Criterios de Clasificacion',
-                                type: 'list',
-                                content: [
-                                    'SEVERIDAD GRAVE: Indice de estabilidad 0-20% - Riesgo alto',
-                                    'SEVERIDAD MODERADA: Indice 20-35% - Riesgo medio',
-                                    'SEVERIDAD LEVE: Indice 35-50% - Riesgo bajo'
-                                ]
-                            },
-                            {
-                                title: 'Analisis de Patrones Detectados',
-                                type: 'text',
-                                content: `Se identificaron ${ranking.length} zonas criticas con ${totalBlackSpotsEvents} eventos totales. ${graveSpots} zonas presentan eventos de alta severidad. La zona con mayor frecuencia registro ${ranking[0]?.totalEvents || 0} eventos, indicando un patron recurrente que requiere investigacion y posibles medidas correctivas.`
-                            }
-                        ],
-                        filters: {
-                            vehicle: vehicleFilterLabel,
-                            dateRange: filters.dateRange?.start && filters.dateRange?.end ? {
-                                start: new Date(filters.dateRange.start).toLocaleDateString('es-ES'),
-                                end: new Date(filters.dateRange.end).toLocaleDateString('es-ES')
-                            } : undefined
-                        }
-                    };
-                    break;
-
-                default:
-                    return; // Usar método antiguo para otras pestañas
-            }
-
-            if (exportData) {
-                await exportEnhancedTabToPDF(exportData);
-                logger.info('PDF mejorado exportado exitosamente', { tabName: exportData.tabName });
-            }
-
-        } catch (error) {
-            logger.error('Error exportando PDF mejorado', { error });
-            alert('Error al exportar PDF mejorado. Por favor, inténtelo de nuevo.');
-        }
-    }, [activeTab, activity, stability, getStateDuration, exportEnhancedTabToPDF, captureElementEnhanced, filters, speedViolations, blackSpotsData]);
-
     // Renderizar contenido de Estados & Tiempos
     const renderEstadosTiempos = () => {
-        // Calcular velocidad promedio
-        // CORREGIDO: Validar que driving_hours sea razonable para evitar velocidades imposibles
-        const avgSpeed = activity?.km_total && activity?.driving_hours && activity.driving_hours > 0.1
-            ? Math.round(activity.km_total / activity.driving_hours)
-            : 0;
-
         return (
-            <div className="h-full w-full bg-white p-2 overflow-auto" id="estados-tiempos-content">
-                <div className="grid grid-cols-3 gap-3 min-h-full" id="estados-tiempos-kpis">
-                    {/* COLUMNA 1: MÉTRICAS GENERALES */}
-                    <div className="bg-slate-50/50 rounded-lg p-3 border-l-4 border-blue-500 shadow-sm">
-                        <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2 flex items-center gap-1">
-                            <ChartBarIcon className="h-4 w-4" />
-                            Métricas Generales
-                        </h3>
-                        <div className="grid grid-cols-1 gap-2">
-                            {(() => {
-                                const stateIntervals = states?.states ?? [];
-                                const clave2Interval = stateIntervals.find((s: any) => s.key === 2);
-                                const clave5Interval = stateIntervals.find((s: any) => s.key === 5);
-                                const segundosPorClaves = (clave2Interval?.duration_seconds || 0) + (clave5Interval?.duration_seconds || 0);
-                                const horasPorClaves = segundosPorClaves / 3600;
-                                // TODO: Cuando el backend proporcione un campo específico para "horas por velocidad > 5", usar ese valor
-                                // Por ahora, usamos el mismo valor que "Por claves" ya que velocidad > 5 debería coincidir con Clave 2 + Clave 5
-                                const horasPorVelocidad = horasPorClaves;
-                                const diferencia = Math.abs(horasPorClaves - horasPorVelocidad);
-                                const diferenciaPorcentual = horasPorClaves > 0 ? (diferencia / horasPorClaves) * 100 : 0;
-
-                                let statusColor = 'bg-emerald-100 text-emerald-800';
-                                let statusText = 'Coherente';
-                                if (diferenciaPorcentual > 10) {
-                                    statusColor = 'bg-rose-100 text-rose-800';
-                                    statusText = 'Inconsistente';
-                                } else if (diferenciaPorcentual > 5) {
-                                    statusColor = 'bg-amber-100 text-amber-800';
-                                    statusText = 'Revisar';
-                                }
-
-                                const formatHours = (hours: number) => {
-                                    const h = Math.floor(hours);
-                                    const m = Math.floor((hours - h) * 60);
-                                    return `${h}h ${m}m`;
-                                };
-
-                                // Formatear duración en formato 0d:02h:39m (igual que backend)
-                                const formatDuration = (seconds: number): string => {
-                                    if (seconds < 0) seconds = 0;
-                                    const totalMinutes = Math.floor(seconds / 60);
-                                    const days = Math.floor(totalMinutes / (24 * 60));
-                                    const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
-                                    const minutes = totalMinutes % 60;
-                                    return `${days}d:${hours.toString().padStart(2, '0')}h:${minutes.toString().padStart(2, '0')}m`;
-                                };
-
-                                const shouldExplain = statusText !== 'Coherente';
-
-                                return (
-                                    <KPICard
-                                        title="Horas de Conducción"
-                                        value={formatDuration(segundosPorClaves)}
-                                        icon={<ClockIcon className="h-5 w-5" />}
-                                        colorClass="text-blue-600"
-                                        subtitle="Tiempo total de conducción"
-                                        subtitleInline={false}
-                                        description="Suma del tiempo en movimiento (claves 2 y 5). Calculado desde segmentos GPS con velocidad > 1 km/h y distancia Haversine."
-                                    />
-                                );
-                            })()}
-                            <KPICard
-                                title="Kilómetros Recorridos"
-                                value={`${activity?.km_total || 0} km`}
-                                icon={<TruckIcon className="h-5 w-5" />}
-                                colorClass="text-green-600"
-                                subtitle="Distancia total recorrida"
-                                subtitleInline={false}
-                                description="Distancia total calculada sumando distancias Haversine entre puntos GPS consecutivos. Filtra velocidades > 200 km/h y coordenadas fuera de España."
-                            />
-                            <KPICard
-                                title="Velocidad Promedio"
-                                value={`${avgSpeed} km/h`}
-                                icon={<ChartBarIcon className="h-5 w-5" />}
-                                colorClass="text-blue-600"
-                                subtitle="Velocidad media de la flota"
-                                subtitleInline={false}
-                                description="Velocidad promedio calculada como distancia total / tiempo en movimiento (solo muestras con velocidad_kmh > 0 y telemetría válida)."
-                            />
-                            <KPICard
-                                title="% Tiempo rotativo encendido"
-                                value={`${(activity?.rotativo_on_percentage || 0).toFixed(1)}%`}
-                                icon={<PowerIcon className="h-5 w-5" />}
-                                colorClass="text-orange-600"
-                                subtitle="Porcentaje del tiempo total"
-                                subtitleInline={false}
-                                description="Porcentaje de tiempo con rotativo encendido sobre tiempo fuera de parque. Fórmula: (Clave 2 + Clave 3) / (Clave 2 + Clave 3 + Clave 5) × 100. Clave 2 = Emergencia en movimiento, Clave 3 = Emergencia parado, Clave 5 = Fuera de parque sin rotativo."
-                            />
-                            <KPICard
-                                title="Índice de Estabilidad"
-                                value={`${(((quality?.indice_promedio || 0)) * 100).toFixed(1)}%`}
-                                icon={<ChartBarIcon className="h-5 w-5" />}
-                                colorClass={
-                                    (quality?.indice_promedio || 0) >= 0.90 ? "text-green-600" :
-                                        (quality?.indice_promedio || 0) >= 0.88 ? "text-yellow-600" :
-                                            "text-red-600"
-                                }
-                                subtitle={`${quality?.calificacion || 'N/A'} ${quality?.estrellas || ''}`}
-                                description="Índice de estabilidad promedio de la flota. Calculado desde eventos de estabilidad (SI). 90%+ = Excelente, 88-90% = Buena, <88% = Regular."
-                            />
-                        </div>
-                    </div>
-
-                    {/* COLUMNA 2: CLAVES OPERACIONALES */}
-                    <div className="bg-slate-50/50 rounded-lg p-3 border-l-4 border-orange-500 shadow-sm">
-                        <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2 flex items-center gap-1">
-                            <KeyIcon className="h-4 w-4" />
-                            Claves Operacionales
-                        </h3>
-                        <div className="grid grid-cols-1 gap-2">
-                            <KPICard
-                                title="Clave 0"
-                                value={getStateDuration(0)}
-                                icon={<ExclamationTriangleIcon className="h-5 w-5" />}
-                                colorClass="text-red-600"
-                                subtitle="Taller"
-                                subtitleInline={false}
-                                description="Tiempo detectado dentro de la geocerca Taller. Vehículo fuera de servicio por mantenimiento."
-                            />
-                            <KPICard
-                                title="Clave 1"
-                                value={getStateDuration(1)}
-                                icon={<MapIcon className="h-5 w-5" />}
-                                colorClass="text-slate-600"
-                                subtitle="Parque"
-                                subtitleInline={false}
-                                description="Tiempo detectado dentro de la geocerca del parque (velocidad irrelevante)."
-                            />
-                            <KPICard
-                                title="Clave 2"
-                                value={getStateDuration(2)}
-                                icon={<ExclamationTriangleIcon className="h-5 w-5" />}
-                                colorClass="text-red-600"
-                                subtitle="Emergencia en movimiento"
-                                subtitleInline={false}
-                                description="Tiempo en emergencia con rotativo encendido y vehículo en movimiento. Salida prioritaria con señalización activa."
-                            />
-                            <KPICard
-                                title="Clave 3"
-                                value={getStateDuration(3)}
-                                icon={<ExclamationTriangleIcon className="h-5 w-5" />}
-                                colorClass="text-orange-600"
-                                subtitle="Emergencia parado"
-                                subtitleInline={false}
-                                description="Intervención fija. Consideramos detenido si la telemetría se mantiene <5 km/h durante ≥60s aunque existan micro-variaciones."
-                            />
-                            <KPICard
-                                title="Clave 5"
-                                value={getStateDuration(5)}
-                                icon={<ClockIcon className="h-5 w-5" />}
-                                colorClass="text-orange-600"
-                                subtitle="Fuera de parque sin rotativo"
-                                subtitleInline={false}
-                                description="Servicios o traslados fuera de parque sin prioridad."
-                            />
-                            <KPICard
-                                title="Tiempo Fuera Parque"
-                                value={states?.time_outside_formatted || '0m'}
-                                icon={<TruckIcon className="h-5 w-5" />}
-                                colorClass="text-orange-600"
-                                subtitle="Total en servicio externo"
-                                description="Suma de tiempo fuera del parque: Clave 2 + Clave 3 + Clave 5. Tiempo total en servicio externo (emergencias y servicios regulares)."
-                            />
-                        </div>
-                    </div>
-
-                    {/* COLUMNA 3: INCIDENCIAS */}
-                    <div className="bg-slate-50/50 rounded-lg p-3 border-l-4 border-red-500 shadow-sm">
-                        <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2 flex items-center gap-1">
-                            <ExclamationTriangleIcon className="h-4 w-4" />
-                            Incidencias de Estabilidad
-                        </h3>
-                        <div className="grid grid-cols-1 gap-2">
-                            <KPICard
-                                title="Total Incidencias"
-                                value={stability?.total_incidents || 0}
-                                icon={<ExclamationTriangleIcon className="h-5 w-5" />}
-                                colorClass="text-slate-600"
-                                subtitle="Total eventos registrados"
-                                subtitleInline={false}
-                                description="Total de eventos de inestabilidad detectados. Incluye aceleraciones bruscas, frenazos, giros cerrados y pérdidas de estabilidad."
-                            />
-                            <KPICard
-                                title="Graves (SI < 0.20)"
-                                value={stability?.critical || 0}
-                                icon={<ExclamationTriangleIcon className="h-5 w-5" />}
-                                colorClass="text-red-600"
-                                subtitle="Alta severidad (clic para ver)"
-                                subtitleInline={false}
-                                description="Eventos con índice de estabilidad (SI) entre 0% y 20%. Requieren atención inmediata: revisar condiciones del vehículo, formación del conductor y rutas utilizadas."
-                            />
-                            <KPICard
-                                title="Moderadas (0.20-0.35)"
-                                value={stability?.moderate || 0}
-                                icon={<ExclamationTriangleIcon className="h-5 w-5" />}
-                                colorClass="text-orange-600"
-                                subtitle="Severidad media (clic para ver)"
-                                subtitleInline={false}
-                                description="Eventos con índice de estabilidad (SI) entre 20% y 35%. Situaciones de riesgo medio que deben monitorearse para evitar escalada a gravedad."
-                            />
-                            <KPICard
-                                title="Leves (0.35-0.50)"
-                                value={stability?.light || 0}
-                                icon={<ExclamationTriangleIcon className="h-5 w-5" />}
-                                colorClass="text-green-600"
-                                subtitle="Baja severidad (clic para ver)"
-                                subtitleInline={false}
-                                description="Eventos con índice de estabilidad (SI) entre 35% y 50%. Situaciones menores que forman parte de la conducción normal en emergencias."
-                            />
-                        </div>
-                    </div>
-                </div>
-
-                {/* AÑADIDO: Tabla de eventos por tipo - Ordenada por tipo alfabéticamente */}
-                {stability?.por_tipo && Object.keys(stability.por_tipo).length > 0 && (
-                    <div className="mt-6">
-                        <h3 className="text-lg font-semibold text-slate-800 mb-4">Detalle de Eventos por Tipo</h3>
-                        <div className="overflow-x-auto">
-                            <table className="min-w-full divide-y divide-slate-200">
-                                <thead className="bg-slate-50">
-                                    <tr>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
-                                            Tipo de Evento
-                                        </th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
-                                            Cantidad
-                                        </th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">
-                                            Frecuencia
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody className="bg-white divide-y divide-slate-200">
-                                    {Object.entries(stability.por_tipo)
-                                        .sort(([tipoA], [tipoB]) => tipoA.localeCompare(tipoB))
-                                        .map(([tipo, cantidad]) => (
-                                            <tr key={tipo}>
-                                                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900">
-                                                    {tipo.replace(/_/g, ' ')}
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">
-                                                    {cantidad as number}
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${(cantidad as number) > 10 ? 'bg-red-100 text-red-800' :
-                                                        (cantidad as number) > 5 ? 'bg-yellow-100 text-yellow-800' :
-                                                            'bg-green-100 text-green-800'
-                                                        }`}>
-                                                        {(cantidad as number) > 10 ? 'Alta' : (cantidad as number) > 5 ? 'Media' : 'Baja'}
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                )}
-
-                {/* Panel de Monitoreo de Dispositivos */}
+            <>
+                <EstadosTiemposTab
+                    states={states}
+                    activity={activity}
+                    stability={stability}
+                    quality={quality}
+                    getStateDuration={getStateDuration}
+                />
                 <div className="mt-6">
                     <DeviceMonitoringPanel
                         organizationId={getOrganizationId(user?.organizationId)}
                         onDeviceClick={(device) => {
-                            logger.info(`Dispositivo seleccionado: ${device.vehicleId}`);
+                            // Handler opcional
                         }}
                     />
                 </div>
-            </div>
+            </>
         );
     };
 
@@ -1273,7 +170,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
         { label: 'Estados & Tiempos', icon: <ClockIcon className="h-5 w-5" /> },
         { label: 'Puntos Negros', icon: <MapIcon className="h-5 w-5" /> },
         { label: 'Velocidad', icon: <ChartBarIcon className="h-5 w-5" /> },
-        { label: 'Claves Operacionales', icon: <KeyIcon className="h-5 w-5" /> }, // ✅ NUEVO
+        { label: 'Claves Operacionales', icon: <KeyIcon className="h-5 w-5" /> },
         { label: 'Visor Operativo', icon: <TruckIcon className="h-5 w-5" /> },
         { label: 'Sistema de Alertas', icon: <ExclamationTriangleIcon className="h-5 w-5" /> },
         { label: 'Tracking de Procesamiento', icon: <CpuChipIcon className="h-5 w-5" /> },
@@ -1412,51 +309,30 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                             TODO
                         </button>
 
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="flex items-center gap-1 text-xs px-2 py-1 ml-2"
-                            onClick={activeTab === 0 || activeTab === 2 || activeTab === 1 ? handleExportEnhancedPDF :
-                                activeTab === 4 ? async () => {
-                                    try {
-                                        if (selectedSessionData?.session && selectedSessionData?.routeData) {
-                                            logger.info('Exportando sesión desde dashboard', {
-                                                sessionId: selectedSessionData.session.id,
-                                                hasRouteData: !!selectedSessionData.routeData,
-                                                routePoints: selectedSessionData.routeData?.route?.length || 0
-                                            });
-                                            await exportRouteFunction(
-                                                selectedSessionData.session,
-                                                selectedSessionData.routeData,
-                                                'session'
-                                            );
-                                            logger.info('Sesión exportada exitosamente');
-                                        } else {
-                                            logger.warn('No hay sesión seleccionada para exportar', {
-                                                hasSession: !!selectedSessionData?.session,
-                                                hasRouteData: !!selectedSessionData?.routeData
-                                            });
-                                            alert('Por favor, selecciona una sesión o recorrido para exportar. Haz clic en una sesión del día para cargar sus datos.');
-                                        }
-                                    } catch (error) {
-                                        logger.error('Error exportando sesión desde dashboard', { error });
-                                        alert(`Error al exportar: ${error instanceof Error ? error.message : 'Error desconocido'}`);
-                                    }
-                                } : handleExportPDF}
-                            disabled={isExporting}
-                        >
-                            <ChartBarIcon className="h-3 w-3" />
-                            {isExporting ? 'GENERANDO...' :
-                                (activeTab === 0 || activeTab === 2 || activeTab === 1) ? 'EXPORTAR REPORTE DETALLADO' :
-                                    activeTab === 4 ? 'EXPORTAR RECORRIDO' : 'EXPORTAR PDF'}
-                        </Button>
+                        {/* ✅ ELIMINADO: Botón de exportación duplicado - usar el botón PDF de GlobalFiltersBar */}
+                        {activeTab === 4 ? (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="flex items-center gap-1 text-xs px-2 py-1 ml-2"
+                                onClick={handleExportRoute}
+                                disabled={isExporting}
+                            >
+                                <ChartBarIcon className="h-3 w-3" />
+                                {isExporting ? 'GENERANDO...' : 'EXPORTAR RECORRIDO'}
+                            </Button>
+                        ) : null}
                     </div>
                 </div>
             </div>
 
             {/* Contenido del dashboard */}
             <div className="dashboard-content h-[calc(100vh-140px)]">
-                {activeTab === 0 && renderEstadosTiempos()}
+                {activeTab === 0 && (
+                    <div className="h-full w-full bg-white p-2 overflow-auto">
+                        {renderEstadosTiempos()}
+                    </div>
+                )}
                 {activeTab === 1 && (
                     <div className="h-full w-full bg-white overflow-auto">
                         <BlackSpotsTab

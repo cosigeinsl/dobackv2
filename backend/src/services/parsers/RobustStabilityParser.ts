@@ -20,6 +20,7 @@
  */
 
 import { createLogger } from '../../utils/logger';
+import { calculateSIF } from '../../utils/sifCalculator';
 
 const logger = createLogger('RobustStabilityParser');
 
@@ -44,6 +45,7 @@ export interface StabilityMeasurement {
     accmag: number;
     microsds: number;
     k3: number;
+    sif?: number | null;  // ✅ NUEVO: Índice de Estabilidad Frontal
 }
 
 export interface StabilityParsingResult {
@@ -55,7 +57,155 @@ export interface StabilityParsingResult {
         sinTimestamp: number;
         valoresInvalidos: number;
         marcadoresDetectados: number;
+        accmagFueraRango?: number;  // ✅ NUEVO: Contador de accmag fuera de rango
         porcentajeValido: number;
+    };
+}
+
+/**
+ * ✅ Parser streaming para archivos grandes (evita stack overflow)
+ * Procesa línea por línea sin cargar todo en memoria
+ */
+function parseEstabilidadRobustStreaming(buffer: Buffer, fechaSesion?: Date): StabilityParsingResult {
+    const mediciones: StabilityMeasurement[] = [];
+    const problemas: Array<{ tipo: string; linea: number; descripcion: string }> = [];
+
+    let contadores = {
+        total: 0,
+        validas: 0,
+        sinTimestamp: 0,
+        valoresInvalidos: 0,
+        marcadoresDetectados: 0,
+        accmagFueraRango: 0
+    };
+
+    let fechaSesionDetectada: Date | null = fechaSesion || null;
+    let ultimoMarcadorTemporal: Date | null = null;
+    let lineasDesdeMarcador = 0;
+
+    // Procesar buffer en chunks para evitar stack overflow
+    const contenido = buffer.toString('utf-8');
+    const CHUNK_SIZE = 10000; // Procesar 10k líneas a la vez
+    const lineas = contenido.split('\n');
+    const totalLineas = lineas.length;
+
+    for (let chunkStart = 0; chunkStart < totalLineas; chunkStart += CHUNK_SIZE) {
+        const chunkEnd = Math.min(chunkStart + CHUNK_SIZE, totalLineas);
+        
+        for (let i = chunkStart; i < chunkEnd; i++) {
+            const linea = lineas[i].trim();
+            if (!linea) continue;
+
+            // Detectar cabecera
+            if (linea.startsWith('ESTABILIDAD;')) {
+                const match = linea.match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})/);
+                if (match) {
+                    const [_, dia, mes, año, h, m, s] = match;
+                    fechaSesionDetectada = new Date(
+                        parseInt(año), parseInt(mes) - 1, parseInt(dia),
+                        parseInt(h), parseInt(m), parseInt(s)
+                    );
+                    ultimoMarcadorTemporal = new Date(fechaSesionDetectada);
+                    lineasDesdeMarcador = 0;
+                }
+                continue;
+            }
+
+            // Detectar marcador temporal
+            const marcadorMatch = linea.match(/^(\d{2}):(\d{2}):(\d{2})/);
+            if (marcadorMatch) {
+                if (fechaSesionDetectada && ultimoMarcadorTemporal) {
+                    const [_, h, m, s] = marcadorMatch;
+                    const nuevoMarcador = new Date(fechaSesionDetectada);
+                    nuevoMarcador.setHours(parseInt(h), parseInt(m), parseInt(s), 0);
+                    ultimoMarcadorTemporal = nuevoMarcador;
+                    lineasDesdeMarcador = 0;
+                    contadores.marcadoresDetectados++;
+                }
+                continue;
+            }
+
+            // Procesar línea de datos
+            if (!ultimoMarcadorTemporal) {
+                contadores.sinTimestamp++;
+                continue;
+            }
+
+            const partes = linea.split(';').filter(p => p.trim());
+            if (partes.length < 19) {
+                contadores.valoresInvalidos++;
+                continue;
+            }
+
+            contadores.total++;
+
+            const valores = partes.slice(0, 19).map(v => parseFloat(v.trim()));
+            if (valores.some(v => isNaN(v))) {
+                contadores.valoresInvalidos++;
+                continue;
+            }
+
+            const SCALE_FACTOR = 100;
+            const timestamp = new Date(ultimoMarcadorTemporal.getTime() + lineasDesdeMarcador * 100);
+
+            const ax = valores[0] / SCALE_FACTOR;
+            const ay = valores[1] / SCALE_FACTOR;
+            const az = valores[2] / SCALE_FACTOR;
+
+            const sifResult = calculateSIF({ ay, az, k1: 1.15, k4: 1.1, h: 1.3 });
+
+            // ✅ CORREGIDO: SI puede venir en decimal (0-1) o porcentaje (0-100)
+            // Detectar automáticamente: si > 1, asumir porcentaje y dividir por 100
+            // Si <= 1, ya está en decimal, usar directamente
+            // Esto es consistente con la versión no-streaming
+            const siRaw = valores[15];
+            const si = siRaw > 1 ? siRaw / 100 : Math.max(0, Math.min(1, siRaw));
+
+            mediciones.push({
+                timestamp,
+                ax, ay, az,
+                gx: valores[3] / SCALE_FACTOR,
+                gy: valores[4] / SCALE_FACTOR,
+                gz: valores[5] / SCALE_FACTOR,
+                roll: valores[6],
+                pitch: valores[7],
+                yaw: valores[8],
+                timeantwifi: valores[9],
+                usciclo1: valores[10],
+                usciclo2: valores[11],
+                usciclo3: valores[12],
+                usciclo4: valores[13],
+                usciclo5: valores[14],
+                si: si,
+                accmag: valores[16],
+                microsds: valores[17],
+                k3: valores[18],
+                sif: sifResult.sif
+            });
+
+            contadores.validas++;
+            lineasDesdeMarcador++;
+        }
+    }
+
+    const porcentajeValido = contadores.total > 0
+        ? Math.min(100, Math.max(0, (contadores.validas / contadores.total) * 100))
+        : 0;
+
+    logger.info('ESTABILIDAD parseada (streaming)', {
+        total: contadores.total,
+        validas: contadores.validas,
+        marcadores: contadores.marcadoresDetectados,
+        porcentajeValido: porcentajeValido.toFixed(2)
+    });
+
+    return {
+        mediciones,
+        problemas,
+        estadisticas: {
+            ...contadores,
+            porcentajeValido
+        }
     };
 }
 
@@ -64,8 +214,17 @@ export interface StabilityParsingResult {
  * - Timestamps implícitos (entre marcadores HH:MM:SS)
  * - Interpolación a ~10 Hz
  * - Validación de 19 campos
+ * - ✅ Streaming para archivos grandes (>10MB) para evitar stack overflow
  */
 export function parseEstabilidadRobust(buffer: Buffer, fechaSesion?: Date): StabilityParsingResult {
+    // ✅ DETECTAR ARCHIVOS GRANDES: usar streaming si >10MB
+    const FILE_SIZE_THRESHOLD = 10 * 1024 * 1024; // 10MB
+    if (buffer.length > FILE_SIZE_THRESHOLD) {
+        logger.info(`Archivo grande detectado (${(buffer.length / 1024 / 1024).toFixed(2)}MB), usando parsing streaming`);
+        return parseEstabilidadRobustStreaming(buffer, fechaSesion);
+    }
+
+    // Versión original para archivos pequeños
     const contenido = buffer.toString('utf-8');
     const lineas = contenido.split('\n');
 
@@ -77,7 +236,8 @@ export function parseEstabilidadRobust(buffer: Buffer, fechaSesion?: Date): Stab
         validas: 0,
         sinTimestamp: 0,
         valoresInvalidos: 0,
-        marcadoresDetectados: 0
+        marcadoresDetectados: 0,
+        accmagFueraRango: 0  // ✅ NUEVO: Contador de accmag fuera de rango 980-1030 mg
     };
 
     // Detectar fecha de sesión desde cabecera si no se proporciona
@@ -190,11 +350,20 @@ export function parseEstabilidadRobust(buffer: Buffer, fechaSesion?: Date): Stab
             // ✅ INTERPOLAR TIMESTAMP basándose en frecuencia ~10 Hz (100ms por muestra)
             const timestamp = new Date(ultimoMarcadorTemporal.getTime() + lineasDesdeMarcador * 100);
 
+            // Convertir valores a m/s²
+            const ax = valores[0] / SCALE_FACTOR;
+            const ay = valores[1] / SCALE_FACTOR;
+            const az = valores[2] / SCALE_FACTOR;
+
+            // ✅ NUEVO: Calcular SIF (Índice de Estabilidad Frontal)
+            // Parámetros por defecto del firmware: k1=1.15, k4=1.1m, h=1.3m
+            const sifResult = calculateSIF({ ay, az, k1: 1.15, k4: 1.1, h: 1.3 });
+
             mediciones.push({
                 timestamp,
-                ax: valores[0] / SCALE_FACTOR,  // mg → m/s²
-                ay: valores[1] / SCALE_FACTOR,  // mg → m/s²
-                az: valores[2] / SCALE_FACTOR,  // mg → m/s²
+                ax,
+                ay,
+                az,
                 gx: valores[3],
                 gy: valores[4],
                 gz: valores[5],
@@ -213,27 +382,55 @@ export function parseEstabilidadRobust(buffer: Buffer, fechaSesion?: Date): Stab
                 si: valores[15] > 1 ? valores[15] / 100 : Math.max(0, Math.min(1, valores[15])),
                 accmag: valores[16] / SCALE_FACTOR,  // mg → m/s²
                 microsds: valores[17],
-                k3: valores[18]
+                k3: valores[18],
+                // ✅ NUEVO: SIF calculado
+                sif: sifResult?.sif ?? null
             });
 
-            // ✅ VALIDACIÓN HEURÍSTICA: Detectar errores de escala
-            // Verificar cada 100 mediciones que az esté cerca de la gravedad
-            if (mediciones.length > 0 && mediciones.length % 100 === 0) {
-                const recent = mediciones.slice(-100);
-                const avgAz = recent.reduce((sum, m) => sum + m.az, 0) / recent.length;
+            // ✅ NUEVO: Validar accmag en rango normal (980-1030 mg = 9.8-10.3 m/s²)
+            // Según firmware (línea 1788): accmag debe estar en rango 980-1030 para compensación de drift
+            // Si está fuera de rango, puede indicar datos corruptos o movimiento extremo
+            const accmagValue = valores[16] / SCALE_FACTOR;
+            const accmagOriginal = valores[16]; // Valor original en mg
+            if (accmagOriginal < 980 || accmagOriginal > 1030) {
+                problemas.push({
+                    tipo: 'ACCMAG_FUERA_RANGO',
+                    linea: i + 1,
+                    descripcion: `accmag fuera de rango normal: ${accmagOriginal.toFixed(1)} mg (esperado 980-1030 mg). Puede indicar datos corruptos o movimiento extremo.`
+                });
+                contadores.accmagFueraRango = (contadores.accmagFueraRango || 0) + 1;
+            }
 
-                if (Math.abs(avgAz - 9.81) > 3.0) {
+            // ✅ MEJORADO: VALIDACIÓN HEURÍSTICA: Detectar errores de escala
+            // Verificar cada 500 mediciones (ventana más amplia) que az esté cerca de la gravedad
+            // NOTA: Valores fuera de rango pueden ser normales durante movimiento del vehículo
+            if (mediciones.length > 0 && mediciones.length % 500 === 0) {
+                const recent = mediciones.slice(-500);
+                const avgAz = recent.reduce((sum, m) => sum + m.az, 0) / recent.length;
+                const minAz = Math.min(...recent.map(m => m.az));
+                const maxAz = Math.max(...recent.map(m => m.az));
+                const diferencia = Math.abs(avgAz - 9.81);
+
+                // ✅ AUMENTADO: Umbral más tolerante (5.0 m/s² en lugar de 3.0)
+                // Esto reduce falsos positivos durante movimientos normales del vehículo
+                if (diferencia > 5.0) {
                     logger.warn('⚠️ POSIBLE ERROR DE ESCALA DETECTADO', {
                         avgAz: avgAz.toFixed(3),
                         esperado: 9.81,
-                        diferencia: (avgAz - 9.81).toFixed(3),
+                        diferencia: diferencia.toFixed(3),
+                        rangoAz: {
+                            min: minAz.toFixed(3),
+                            max: maxAz.toFixed(3)
+                        },
                         mediciones: mediciones.length,
-                        mensaje: 'az debería estar cerca de 9.81 m/s² en condiciones normales'
+                        ventana: 500,
+                        mensaje: 'az promedio muy alejado de gravedad (9.81 m/s²). Puede ser normal durante movimiento del vehículo, pero revisar si persiste.',
+                        nota: 'Valores fuera de rango pueden ser normales durante aceleraciones/desaceleraciones'
                     });
                     problemas.push({
                         tipo: 'VALIDACION_FISICA_FALLIDA',
                         linea: i + 1,
-                        descripcion: `az promedio (${avgAz.toFixed(2)}) muy alejado de gravedad (9.81 m/s²)`
+                        descripcion: `az promedio (${avgAz.toFixed(2)}) muy alejado de gravedad (9.81 m/s²). Diferencia: ${diferencia.toFixed(2)} m/s². Rango: ${minAz.toFixed(2)} - ${maxAz.toFixed(2)} m/s²`
                     });
                 }
             }

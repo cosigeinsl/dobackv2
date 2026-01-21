@@ -1,6 +1,6 @@
 import compression from 'compression';
 import cors from 'cors';
-import express from 'express';
+import express, { Request, Response } from 'express';
 import { createServer } from 'http';
 import { config } from './config/env';
 import { prisma } from './lib/prisma';
@@ -24,7 +24,7 @@ app.use(attackDetector);
 app.use(compression({
     level: 6,
     threshold: 1024,
-    filter: (req, res) => {
+    filter: (req: Request, res: Response) => {
         if (req.headers['x-no-compression']) {
             return false;
         }
@@ -82,15 +82,16 @@ app.use('*', (req, res) => {
     res.status(404).json({ error: 'Endpoint no encontrado' });
 });
 
-// Inicializar servicio GPS en tiempo real para Bomberos Madrid
-app.use((req, res, next) => {
-    // Inicializar el servicio GPS si no está activo
-    if (!realTimeGPSService.isMonitoring()) {
-        logger.info('🚒 Iniciando servicio GPS en tiempo real para Bomberos Madrid');
-        realTimeGPSService.startMonitoring();
-    }
-    next();
-});
+// ❌ DESACTIVADO: Servicio GPS en tiempo real para Bomberos Madrid
+// Este servicio no se utiliza según las reglas del proyecto (Emergencias NO es módulo)
+// app.use((req, res, next) => {
+//     // Inicializar el servicio GPS si no está activo
+//     if (!realTimeGPSService.isMonitoring()) {
+//         logger.info('🚒 Iniciando servicio GPS en tiempo real para Bomberos Madrid');
+//         realTimeGPSService.startMonitoring();
+//     }
+//     next();
+// });
 
 // Nota: Servicios de geocercas inicializados en config/server.ts antes de cargar rutas
 

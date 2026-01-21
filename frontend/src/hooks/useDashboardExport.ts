@@ -1,0 +1,274 @@
+import { useCallback } from 'react';
+import { usePDFExport } from './usePDFExport';
+import { usePDFExportOptions } from '../contexts/PDFExportOptionsContext';
+import { useRouteExportFunction } from '../components/sessions/SessionsAndRoutesView';
+import { useGlobalFilters } from './useGlobalFilters';
+import { useAuth } from './useAuth';
+import { formatSelectedVehicleLabel } from '../components/kpi/utils/kpiAnalysis';
+import { generateKPIAnalysisComment } from '../components/kpi/utils/kpiAnalysis';
+import { logger } from '../utils/logger';
+import { EnhancedTabExportData } from '../services/enhancedPDFExportService';
+import { generateReportId } from '../utils/report/getSystemVersion';
+
+interface UseDashboardExportProps {
+    activeTab: number;
+    kpisData: any;
+    heatmapData: any;
+    speedViolations: any[];
+    blackSpotsData: any;
+    vehicleFilterLabel: string;
+    selectedSessionData: {
+        session: any;
+        routeData: any;
+    } | null;
+}
+
+export const useDashboardExport = ({
+    activeTab,
+    kpisData,
+    heatmapData,
+    speedViolations,
+    blackSpotsData,
+    vehicleFilterLabel,
+    selectedSessionData
+}: UseDashboardExportProps) => {
+    const { exportEnhancedTabToPDF, captureElementEnhanced, isExporting } = usePDFExport();
+    const { options: exportOptions } = usePDFExportOptions();
+    const exportRouteFunction = useRouteExportFunction();
+    const { filters } = useGlobalFilters();
+    const { user } = useAuth();
+
+    const handleExportEnhancedPDF = useCallback(async () => {
+        try {
+            logger.info('Iniciando exportación de PDF mejorado', { activeTab, filters });
+
+            const appliedFilters = {
+                vehicles: filters.vehicles && filters.vehicles.length > 0
+                    ? `${filters.vehicles.length} vehículo(s) seleccionado(s)`
+                    : 'Todos los vehículos',
+                dateRange: filters.dateRange && filters.dateRange.start
+                    ? `${filters.dateRange.start} a ${filters.dateRange.end || 'Hoy'}`
+                    : 'Todo el período',
+                rotativo: filters.rotativo !== 'all'
+                    ? `Rotativo: ${filters.rotativo.toUpperCase()}`
+                    : 'Rotativo: Todos',
+                severity: filters.severity && filters.severity.length < 3
+                    ? `Severidad: ${filters.severity.join(', ')}`
+                    : 'Severidad: Todas'
+            };
+
+            let exportData: EnhancedTabExportData;
+
+            switch (activeTab) {
+                case 0: // Estados & Tiempos
+                    const activity = kpisData?.activity;
+                    const stability = kpisData?.stability;
+                    const avgSpeed = activity?.km_total && activity?.driving_hours
+                        ? (activity.km_total / activity.driving_hours).toFixed(2)
+                        : '0';
+
+                    const kpisEstados = [
+                        { title: 'Horas de Conducción', value: activity?.driving_hours_formatted || '00:00', category: 'info' },
+                        { title: 'Kilómetros Recorridos', value: `${activity?.km_total || 0} km`, category: 'success' },
+                        { title: 'Tiempo en Parque', value: activity?.time_in_park_formatted || '00:00', category: 'info' },
+                        { title: '% Rotativo', value: `${activity?.rotativo_on_percentage || 0}%`, category: 'warning' },
+                        { title: 'Total Incidencias', value: stability?.total_incidents || 0, category: 'danger' },
+                        { title: 'Incidencias Graves', value: stability?.critical || 0, category: 'danger' }
+                    ];
+
+                    exportData = {
+                        tabName: 'Estados & Tiempos',
+                        tabIndex: 0,
+                        subtitle: 'Análisis Operativo de la Flota',
+                        description: 'Este reporte presenta un análisis detallado de los estados operacionales y métricas de tiempo de la flota de vehículos de emergencia.',
+                        kpis: kpisEstados,
+                        sections: [
+                            {
+                                title: 'Análisis de Disponibilidad',
+                                type: 'text',
+                                content: `La flota ha registrado ${activity?.driving_hours_formatted || '00:00'} horas de conducción con ${activity?.km_total || 0} km recorridos. El ${activity?.rotativo_on_percentage || 0}% del tiempo operativo fue en emergencias con rotativo activo. Se detectaron ${stability?.total_incidents || 0} eventos de inestabilidad, de los cuales ${stability?.critical || 0} fueron clasificados como graves.`
+                            },
+                            {
+                                title: 'Comentarios y Recomendaciones',
+                                type: 'text',
+                                content: generateKPIAnalysisComment(
+                                    activity?.driving_hours || 0,
+                                    activity?.km_total || 0,
+                                    parseFloat(avgSpeed),
+                                    activity?.rotativo_on_percentage || 0,
+                                    stability?.total_incidents || 0,
+                                    stability?.critical || 0
+                                )
+                            }
+                        ],
+                        filters: {
+                            vehicle: vehicleFilterLabel,
+                            dateRange: filters.dateRange?.start && filters.dateRange?.end ? {
+                                start: new Date(filters.dateRange.start).toLocaleDateString('es-ES'),
+                                end: new Date(filters.dateRange.end).toLocaleDateString('es-ES')
+                            } : undefined
+                        },
+                        // ✅ NUEVO: Metadatos del reporte
+                        reportId: generateReportId(),
+                        generatedAt: new Date(),
+                        generatedBy: user?.email || 'Sistema',
+                        organizationName: user?.organizationName || undefined
+                    };
+                    break;
+
+                case 1: // Puntos Negros
+                    const ranking = blackSpotsData.ranking || [];
+                    const totalBlackSpotsEvents = ranking.reduce((sum: number, spot: any) => sum + (spot.totalEvents || 0), 0);
+                    const graveSpots = ranking.filter((spot: any) => spot.grave > 0).length;
+
+                    const kpisPuntosNegros = [
+                        {
+                            title: 'Zonas Críticas Identificadas',
+                            value: ranking.length,
+                            category: ranking.length > 10 ? 'warning' : 'success',
+                            description: 'Número total de zonas identificadas como puntos negros.'
+                        },
+                        {
+                            title: 'Total de Eventos Registrados',
+                            value: totalBlackSpotsEvents,
+                            category: totalBlackSpotsEvents > 100 ? 'danger' : 'success',
+                            description: 'Suma total de eventos de inestabilidad registrados en todas las zonas críticas.'
+                        },
+                        {
+                            title: 'Zonas con Eventos Graves',
+                            value: graveSpots,
+                            category: 'danger',
+                            description: 'Zonas que registraron al menos un evento de alta severidad.'
+                        }
+                    ];
+
+                    exportData = {
+                        tabName: 'Puntos Negros',
+                        tabIndex: 1,
+                        subtitle: 'Análisis de Zonas Críticas',
+                        description: 'Análisis detallado de puntos negros identificados en la red viaria.',
+                        kpis: kpisPuntosNegros,
+                        sections: [],
+                        filters: {
+                            vehicle: vehicleFilterLabel,
+                            dateRange: filters.dateRange?.start && filters.dateRange?.end ? {
+                                start: new Date(filters.dateRange.start).toLocaleDateString('es-ES'),
+                                end: new Date(filters.dateRange.end).toLocaleDateString('es-ES')
+                            } : undefined
+                        },
+                        // ✅ NUEVO: Metadatos del reporte
+                        reportId: generateReportId(),
+                        generatedAt: new Date(),
+                        generatedBy: user?.email || 'Sistema',
+                        organizationName: user?.organizationName || undefined
+                    };
+                    break;
+
+                case 2: // Velocidad
+                    const graveViolations = speedViolations.filter((v: any) => v.violationType === 'grave');
+                    const moderadaViolations = speedViolations.filter((v: any) => v.violationType === 'moderada');
+                    const leveViolations = speedViolations.filter((v: any) => v.violationType === 'leve');
+                    const avgExcess = speedViolations.length > 0
+                        ? speedViolations.reduce((sum: number, v: any) => sum + (v.speed - v.speedLimit), 0) / speedViolations.length
+                        : 0;
+
+                    const kpisVelocidad = [
+                        {
+                            title: 'Total Excesos Detectados',
+                            value: speedViolations.length,
+                            category: speedViolations.length > 20 ? 'danger' : 'success',
+                            description: 'Total de excesos de velocidad detectados durante el periodo.'
+                        },
+                        {
+                            title: 'Excesos Graves (>20 km/h)',
+                            value: graveViolations.length,
+                            category: 'danger',
+                            description: 'Excesos superiores a 20 km/h sobre el límite permitido.'
+                        },
+                        {
+                            title: 'Excesos Moderados (10-20 km/h)',
+                            value: moderadaViolations.length,
+                            category: 'warning',
+                            description: 'Excesos entre 10-20 km/h.'
+                        },
+                        {
+                            title: 'Excesos Leves (1-10 km/h)',
+                            value: leveViolations.length,
+                            category: 'success',
+                            description: 'Excesos de 1-10 km/h.'
+                        }
+                    ];
+
+                    exportData = {
+                        tabName: 'Análisis de Velocidad',
+                        tabIndex: 2,
+                        subtitle: 'Control de Excesos de Velocidad según Normativa DGT',
+                        description: 'Análisis detallado de excesos de velocidad detectados en la flota.',
+                        kpis: kpisVelocidad,
+                        sections: [],
+                        filters: {
+                            vehicle: vehicleFilterLabel,
+                            dateRange: filters.dateRange?.start && filters.dateRange?.end ? {
+                                start: new Date(filters.dateRange.start).toLocaleDateString('es-ES'),
+                                end: new Date(filters.dateRange.end).toLocaleDateString('es-ES')
+                            } : undefined
+                        },
+                        // ✅ NUEVO: Metadatos del reporte
+                        reportId: generateReportId(),
+                        generatedAt: new Date(),
+                        generatedBy: user?.email || 'Sistema',
+                        organizationName: user?.organizationName || undefined
+                    };
+                    break;
+
+                default:
+                    throw new Error(`Tab ${activeTab} no soporta exportación mejorada`);
+            }
+
+            // ✅ CRÍTICO: Pasar opciones de exportación para que el servicio las respete
+            exportData.exportOptions = exportOptions || {
+                includeKPIs: true,
+                includeCharts: true,
+                includeMaps: true,
+                includeEvents: true,
+                includeTables: true,
+                includeAllEvents: true
+            };
+
+            await exportEnhancedTabToPDF(exportData);
+            logger.info('PDF exportado exitosamente');
+        } catch (error) {
+            logger.error('Error exportando PDF:', error);
+            throw error;
+        }
+    }, [activeTab, kpisData, heatmapData, speedViolations, blackSpotsData, vehicleFilterLabel, filters, exportEnhancedTabToPDF, exportOptions]);
+
+    const handleExportRoute = useCallback(async () => {
+        try {
+            if (selectedSessionData?.session && selectedSessionData?.routeData) {
+            logger.info('Exportando sesión desde dashboard', {
+                sessionId: selectedSessionData.session.id,
+                hasRouteData: !!selectedSessionData.routeData
+            });
+            await exportRouteFunction(
+                selectedSessionData.session,
+                selectedSessionData.routeData,
+                'session'
+            );
+            logger.info('Sesión exportada exitosamente');
+        } else {
+            logger.warn('No hay sesión seleccionada para exportar');
+            alert('Por favor, selecciona una sesión o recorrido para exportar.');
+        }
+        } catch (error) {
+            logger.error('Error exportando sesión desde dashboard', { error });
+            alert(`Error al exportar: ${error instanceof Error ? error.message : 'Error desconocido'}`);
+        }
+    }, [selectedSessionData, exportRouteFunction]);
+
+    return {
+        handleExportEnhancedPDF,
+        handleExportRoute,
+        isExporting
+    };
+};

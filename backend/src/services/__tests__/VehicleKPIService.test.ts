@@ -1,17 +1,15 @@
-
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { calculateVehicleKPI } from '../calculateVehicleKPI';
 
-vi.mock('@prisma/client');
+jest.mock('@prisma/client');
 const prisma = new PrismaClient() as any;
 
 // Mock turf
-vi.mock('@turf/boolean-point-in-polygon', () => () => true);
-vi.mock('@turf/helpers', () => ({ point: vi.fn(), polygon: vi.fn() }));
+jest.mock('@turf/boolean-point-in-polygon', () => () => true);
+jest.mock('@turf/helpers', () => ({ point: jest.fn(), polygon: jest.fn() }));
 
 describe('calculateVehicleKPI', () => {
     beforeEach(() => {
-        vi.clearAllMocks();
+        jest.clearAllMocks();
     });
 
     it('calcula correctamente clave2Minutes y clave5Minutes fuera del parque', async () => {

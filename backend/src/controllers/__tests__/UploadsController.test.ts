@@ -1,12 +1,11 @@
 import { Request, Response } from 'express';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DataValidationService } from '../../services/DataValidationService';
 import { FileWatcherService } from '../../services/FileWatcherService';
 import { UploadsController } from '../UploadsController';
 
 // Mock de servicios
-vi.mock('../../services/FileWatcherService');
-vi.mock('../../services/DataValidationService');
+jest.mock('../../services/FileWatcherService');
+jest.mock('../../services/DataValidationService');
 
 describe('UploadsController', () => {
     let uploadsController: UploadsController;
@@ -17,16 +16,16 @@ describe('UploadsController', () => {
 
     beforeEach(() => {
         mockFileWatcherService = {
-            processFile: vi.fn(),
-            validateFile: vi.fn(),
-            getFileStatus: vi.fn(),
-            getProcessingQueue: vi.fn()
+            processFile: jest.fn(),
+            validateFile: jest.fn(),
+            getFileStatus: jest.fn(),
+            getProcessingQueue: jest.fn()
         };
 
         mockDataValidationService = {
-            validateStabilityData: vi.fn(),
-            validateTelemetryData: vi.fn(),
-            validateFileFormat: vi.fn()
+            validateStabilityData: jest.fn(),
+            validateTelemetryData: jest.fn(),
+            validateFileFormat: jest.fn()
         };
 
         (FileWatcherService as any).mockImplementation(() => mockFileWatcherService);
@@ -45,11 +44,11 @@ describe('UploadsController', () => {
         };
 
         mockResponse = {
-            status: vi.fn().mockReturnThis(),
-            json: vi.fn().mockReturnThis()
+            status: jest.fn().mockReturnThis(),
+            json: jest.fn().mockReturnThis()
         };
 
-        vi.clearAllMocks();
+        jest.clearAllMocks();
     });
 
     describe('uploadFile', () => {
@@ -416,7 +415,7 @@ describe('UploadsController', () => {
             // Arrange
             const fileId = '1';
             mockRequest.params = { id: fileId };
-            mockFileWatcherService.cancelProcessing = vi.fn().mockResolvedValue(true);
+            mockFileWatcherService.cancelProcessing = jest.fn().mockResolvedValue(true);
 
             // Act
             await uploadsController.cancelProcessing(mockRequest as Request, mockResponse as Response);

@@ -129,37 +129,74 @@ class RealTimeGPSService extends EventEmitter {
             }
 
             const content = fs.readFileSync(gpsFilePath, 'utf-8').trim();
-            const lines = content.split('\n');
+            const lines = content.split('\n').map(l => l.trim()).filter(l => l.length > 0);
 
-            if (lines.length < 2) {
+            if (lines.length < 1) {
                 logger.warn(`📡 Datos GPS insuficientes para ${vehicleId}`);
                 return null;
             }
 
-            // Parsear timestamp del archivo
-            const fileTimestamp = lines[0].trim();
+            // ✅ CORRECCIÓN: Detectar y omitir líneas de encabezado
+            // Buscar la primera línea que NO sea un encabezado
+            // Encabezados típicos: "Timestamp", "FechaGPS", "HoraGPS", "Latitud", etc.
+            const headerKeywords = ['timestamp', 'fechagps', 'horagps', 'latitud', 'longitud', 'altitud', 'hdop', 'fix', 'numsats', 'velocidad'];
+            let gpsLine: string | null = null;
+            
+            for (const line of lines) {
+                const lineLower = line.toLowerCase();
+                // Si la línea contiene palabras clave de encabezado, es un encabezado
+                const isHeader = headerKeywords.some(keyword => lineLower.includes(keyword));
+                if (!isHeader) {
+                    gpsLine = line;
+                    break;
+                }
+            }
 
-            // Parsear línea de datos GPS
-            const gpsLine = lines[1].trim();
-            const gpsParts = gpsLine.split(',');
+            if (!gpsLine) {
+                logger.warn(`📡 No se encontró línea de datos GPS válida para ${vehicleId} (solo encabezados encontrados)`);
+                return null;
+            }
+            
+            // ✅ CORRECCIÓN: Soportar formato con punto y coma (nuevo formato)
+            // Formato nuevo: Timestamp;FechaGPS;HoraGPS;Latitud;Longitud;Altitud;HDOP;Fix;NumSats;Velocidad(km/h)
+            // Detectar formato (antiguo con comas, nuevo con punto y coma)
+            const isNewFormat = gpsLine.includes(';');
+            const delimiter = isNewFormat ? ';' : ',';
+            const gpsParts = gpsLine.split(delimiter).map(p => p.trim()).filter(p => p.length > 0);
 
-            if (gpsParts.length < 9) {
-                logger.warn(`📡 Formato GPS inválido para ${vehicleId}: ${gpsLine}`);
+            // ✅ AJUSTE: El nuevo formato puede tener 10 partes (con trailing semicolon) o 9
+            // El formato antiguo tiene 10 partes
+            const minParts = isNewFormat ? 9 : 9; // Ambos formatos requieren al menos 9 partes
+            if (gpsParts.length < minParts) {
+                logger.warn(`📡 Formato GPS inválido para ${vehicleId}: se esperaban al menos ${minParts} campos, se encontraron ${gpsParts.length}. Línea: ${gpsLine.substring(0, 100)}`);
                 return null;
             }
 
-            const [date, time, lat, lng, alt, speed, heading, satellites, accuracy] = gpsParts;
+            let date, time, lat, lng, alt, speed, heading, satellites, accuracy;
+
+            if (isNewFormat) {
+                // Formato nuevo: Timestamp;FechaGPS;HoraGPS;Latitud;Longitud;Altitud;HDOP;Fix;NumSats;Velocidad(km/h)
+                // Ejemplo: "20/11/2025 09:20:39;20/11/2025;08:20:39;40.5343755;-3.6175323;666.7;1.11;1;05;0.03;"
+                [date, time, , lat, lng, alt, , satellites, , speed] = gpsParts.map(p => p.trim());
+                heading = '0'; // No disponible en este formato
+                accuracy = '0'; // No disponible en este formato
+            } else {
+                // Formato antiguo: 09:40:10,01/10/2025,07:40:10,lat,lng,alt,hdop,fix,sats,speed
+                [time, date, , lat, lng, alt, , , satellites, speed] = gpsParts.map(p => p.trim());
+                heading = '0'; // No disponible en este formato
+                accuracy = '0'; // No disponible en este formato
+            }
 
             return {
                 vehicleId,
                 timestamp: `${date} ${time}`,
-                latitude: parseFloat(lat),
-                longitude: parseFloat(lng),
-                altitude: parseFloat(alt),
-                speed: parseFloat(speed),
-                heading: parseFloat(heading),
-                satellites: parseInt(satellites),
-                accuracy: parseFloat(accuracy),
+                latitude: parseFloat(lat) || 0,
+                longitude: parseFloat(lng) || 0,
+                altitude: parseFloat(alt) || 0,
+                speed: parseFloat(speed) || 0,
+                heading: parseFloat(heading) || 0,
+                satellites: parseInt(satellites) || 0,
+                accuracy: parseFloat(accuracy) || 0,
                 lastUpdate: new Date(),
                 status: 'ONLINE'
             };
@@ -360,9 +397,10 @@ class RealTimeGPSService extends EventEmitter {
 // Instancia singleton
 export const realTimeGPSService = new RealTimeGPSService();
 
-// Auto-iniciar en producción
-if (process.env.NODE_ENV === 'production') {
-    realTimeGPSService.startMonitoring();
-}
+// ❌ DESACTIVADO: Auto-inicio en producción
+// Este servicio no se utiliza según las reglas del proyecto (Emergencias NO es módulo)
+// if (process.env.NODE_ENV === 'production') {
+//     realTimeGPSService.startMonitoring();
+// }
 
 export default realTimeGPSService;

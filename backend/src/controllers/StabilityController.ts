@@ -408,6 +408,7 @@ export class StabilityController {
                 pitch: m.pitch || 0,
                 yaw: m.yaw || 0,
                 si: m.si,
+                sif: m.sif || null, // ✅ NUEVO: Índice de Estabilidad Frontal
                 accmag: m.accmag
             }));
 

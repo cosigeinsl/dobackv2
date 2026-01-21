@@ -4,7 +4,7 @@
 Verificar visualmente que las 3 pestañas críticas funcionan con datos reales.
 
 **Tiempo total**: 10-15 minutos  
-**Pre-requisito**: Servicios corriendo (`.\iniciardev.ps1`)
+**Pre-requisito**: Servicios corriendo (`.\scripts\utils\iniciardev.ps1`)
 
 ---
 
@@ -16,7 +16,7 @@ Verificar visualmente que las 3 pestañas críticas funcionan con datos reales.
 .\verificar-configuracion.ps1
 
 # 2. Si necesario, iniciar servicios
-.\iniciardev.ps1
+.\scripts\utils\iniciardev.ps1
 
 # 3. Abrir navegador
 start http://localhost:5174
@@ -202,7 +202,7 @@ npx prisma generate
 cd ..\..
 
 # Reiniciar servicios
-.\iniciardev.ps1
+.\scripts\utils\iniciardev.ps1
 ```
 
 ---

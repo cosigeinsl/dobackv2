@@ -26,7 +26,7 @@ Copy-Item frontend\.env.example frontend\.env
 ### Paso 3: Iniciar Servicios
 
 ```powershell
-.\iniciardev.ps1
+.\scripts\utils\iniciardev.ps1
 ```
 
 **Esperar a ver**:

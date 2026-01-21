@@ -4,24 +4,20 @@
  * Optimiza performance de cálculos KPI evitando recalcular datos que no cambian frecuentemente.
  * 
  * Estrategia:
- * - Cache en memoria con TTL de 5 minutos
+ * - Cache en Redis con TTL de 5 minutos (persistente y compartido)
  * - Key basada en filtros (organizationId, vehicleIds, from, to)
  * - Invalidación automática en uploads
+ * 
+ * ✅ MIGRADO A REDIS - Persistente y compartido entre instancias
  */
 
 import { createLogger } from '../utils/logger';
+import { redisService } from './redisService';
 
 const logger = createLogger('KPICache');
 
-interface CacheEntry {
-    data: any;
-    timestamp: number;
-    filters: string; // Hash de los filtros
-}
-
 export class KPICacheService {
-    private cache: Map<string, CacheEntry> = new Map();
-    private readonly TTL = 5 * 60 * 1000; // 5 minutos
+    private readonly TTL = 5 * 60; // 5 minutos (en segundos para Redis)
 
     /**
      * Genera key de cache basada en filtros
@@ -43,38 +39,34 @@ export class KPICacheService {
     }
 
     /**
-     * Obtener del caché si existe y es válido
+     * Obtener del caché si existe y es válido (desde Redis)
      */
-    get(filters: {
+    async get(filters: {
         organizationId: string;
         from?: Date;
         to?: Date;
         vehicleIds?: string[];
-    }): any | null {
-        const key = this.generateCacheKey(filters);
-        const entry = this.cache.get(key);
-
-        if (!entry) {
+    }): Promise<any | null> {
+        const key = `kpi:${this.generateCacheKey(filters)}`;
+        
+        try {
+            const data = await redisService.get(key);
+            if (data) {
+                logger.info('Cache hit', { key });
+                return data;
+            }
             logger.debug('Cache miss', { key });
             return null;
-        }
-
-        const age = Date.now() - entry.timestamp;
-
-        if (age > this.TTL) {
-            logger.debug('Cache expired', { key, age });
-            this.cache.delete(key);
+        } catch (error: any) {
+            logger.error('Error obteniendo de KPICache', { key, error: error.message });
             return null;
         }
-
-        logger.info('Cache hit', { key, age: `${age}ms` });
-        return entry.data;
     }
 
     /**
-     * Guardar en caché
+     * Guardar en caché (en Redis)
      */
-    set(
+    async set(
         filters: {
             organizationId: string;
             from?: Date;
@@ -82,79 +74,83 @@ export class KPICacheService {
             vehicleIds?: string[];
         },
         data: any
-    ): void {
-        const key = this.generateCacheKey(filters);
-
-        this.cache.set(key, {
-            data,
-            timestamp: Date.now(),
-            filters: key
-        });
-
-        logger.info('Datos guardados en cache', { key, size: this.cache.size });
-
-        // Limpiar cache viejo
-        this.cleanup();
+    ): Promise<void> {
+        const key = `kpi:${this.generateCacheKey(filters)}`;
+        
+        try {
+            await redisService.set(key, data, { ttl: this.TTL });
+            logger.info('Datos guardados en cache', { key });
+        } catch (error: any) {
+            logger.error('Error guardando en KPICache', { key, error: error.message });
+        }
     }
 
     /**
      * Invalidar cache de una organización
      */
-    invalidate(organizationId: string): void {
-        let deleted = 0;
-
-        for (const [key, entry] of this.cache.entries()) {
-            if (key.startsWith(organizationId)) {
-                this.cache.delete(key);
-                deleted++;
+    async invalidate(organizationId: string): Promise<void> {
+        try {
+            const pattern = `kpi:${organizationId}*`;
+            const keys = await redisService.keys(pattern);
+            
+            for (const key of keys) {
+                await redisService.del(key);
             }
+            
+            logger.info('Cache invalidado', { organizationId, deleted: keys.length });
+        } catch (error: any) {
+            logger.error('Error invalidando cache', { organizationId, error: error.message });
         }
-
-        logger.info('Cache invalidado', { organizationId, deleted });
     }
 
     async invalidateAllByOrg(organizationId: string): Promise<void> {
-        this.invalidate(organizationId);
+        await this.invalidate(organizationId);
     }
 
     /**
-     * Limpiar entradas expiradas
+     * Limpiar entradas expiradas (Redis maneja expiración automáticamente)
      */
-    private cleanup(): void {
-        const now = Date.now();
-        let deleted = 0;
-
-        for (const [key, entry] of this.cache.entries()) {
-            if (now - entry.timestamp > this.TTL) {
-                this.cache.delete(key);
-                deleted++;
-            }
-        }
-
-        if (deleted > 0) {
-            logger.debug('Cleanup ejecutado', { deleted, remaining: this.cache.size });
-        }
+    private async cleanup(): Promise<void> {
+        // Redis maneja la expiración automáticamente, no es necesario limpiar manualmente
+        logger.debug('Redis maneja expiración automáticamente');
     }
 
     /**
      * Limpiar todo el cache
      */
-    clear(): void {
-        const size = this.cache.size;
-        this.cache.clear();
-        logger.info('Cache limpiado completamente', { entriesDeleted: size });
+    async clear(): Promise<void> {
+        try {
+            const keys = await redisService.keys('kpi:*');
+            for (const key of keys) {
+                await redisService.del(key);
+            }
+            logger.info('Cache limpiado completamente', { entriesDeleted: keys.length });
+        } catch (error: any) {
+            logger.error('Error limpiando cache', { error: error.message });
+        }
     }
 
     /**
      * Estadísticas del cache
      */
-    getStats(): {
+    async getStats(): Promise<{
         entries: number;
         oldestEntry: number | null;
         newestEntry: number | null;
         totalSize: number;
-    } {
-        if (this.cache.size === 0) {
+    }> {
+        try {
+            const keys = await redisService.keys('kpi:*');
+            const stats = await redisService.getStats();
+            
+            return {
+                entries: keys.length,
+                oldestEntry: null, // Redis no almacena timestamp de creación
+                newestEntry: null,
+                totalSize: stats.dbSize || keys.length
+            };
+        } catch (error: any) {
+            logger.error('Error obteniendo estadísticas de cache', { error: error.message });
             return {
                 entries: 0,
                 oldestEntry: null,
@@ -162,22 +158,6 @@ export class KPICacheService {
                 totalSize: 0
             };
         }
-
-        const now = Date.now();
-        let oldest = now;
-        let newest = 0;
-
-        for (const entry of this.cache.values()) {
-            if (entry.timestamp < oldest) oldest = entry.timestamp;
-            if (entry.timestamp > newest) newest = entry.timestamp;
-        }
-
-        return {
-            entries: this.cache.size,
-            oldestEntry: now - oldest,
-            newestEntry: now - newest,
-            totalSize: this.cache.size
-        };
     }
 }
 

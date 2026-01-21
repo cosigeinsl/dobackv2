@@ -14,11 +14,13 @@ import { PrismaClient, Prisma } from '@prisma/client';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import * as fs from 'fs';
+import { createLogger } from '../../utils/logger.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const prisma = new PrismaClient();
+const logger = createLogger('AuditoriaExhaustivaKPIs');
 
 interface KPIAuditResult {
     kpiName: string;
@@ -78,7 +80,7 @@ class ExhaustiveKPIAuditor {
      * AUDITORÍA 1: Distancia Total (km)
      */
     async auditDistanceKPI(vehicleId: string, from: Date, to: Date): Promise<KPIAuditResult> {
-        console.log('\n📏 AUDITANDO: Distancia Total (km)');
+        logger.info('\n📏 AUDITANDO: Distancia Total (km)');
         
         const result: KPIAuditResult = {
             kpiName: 'Distancia Total (km)',
@@ -102,7 +104,7 @@ class ExhaustiveKPIAuditor {
             });
 
             result.rawData.sessions = sessions.length;
-            console.log(`  ✓ Sesiones encontradas: ${sessions.length}`);
+            logger.info(`  ✓ Sesiones encontradas: ${sessions.length}`);
 
             if (sessions.length === 0) {
                 result.status = 'WARNING';
@@ -125,7 +127,7 @@ class ExhaustiveKPIAuditor {
             });
 
             result.rawData.gpsPoints = gpsPoints.length;
-            console.log(`  ✓ Puntos GPS encontrados: ${gpsPoints.length}`);
+            logger.info(`  ✓ Puntos GPS encontrados: ${gpsPoints.length}`);
 
             if (gpsPoints.length < 2) {
                 result.status = 'WARNING';
@@ -169,8 +171,8 @@ class ExhaustiveKPIAuditor {
             result.calculatedValue = Math.round(totalDistance * 100) / 100;
             result.rawData.validSegments = validSegments;
             result.rawData.invalidSegments = invalidSegments;
-            console.log(`  ✓ Distancia calculada: ${result.calculatedValue} km`);
-            console.log(`  ✓ Segmentos válidos: ${validSegments}, inválidos: ${invalidSegments}`);
+            logger.info(`  ✓ Distancia calculada: ${result.calculatedValue} km`);
+            logger.info(`  ✓ Segmentos válidos: ${validSegments}, inválidos: ${invalidSegments}`);
 
             // 4. Validación adicional: verificar que la distancia es razonable
             const avgDistancePerPoint = result.calculatedValue / validSegments;
@@ -182,7 +184,7 @@ class ExhaustiveKPIAuditor {
         } catch (error: any) {
             result.status = 'ERROR';
             result.discrepancies.push(`Error: ${error.message}`);
-            console.log(`  ✗ ERROR: ${error.message}`);
+            logger.info(`  ✗ ERROR: ${error.message}`);
         }
 
         return result;
@@ -192,7 +194,7 @@ class ExhaustiveKPIAuditor {
      * AUDITORÍA 2: Tiempo en Parque (Clave 1)
      */
     async auditTimeInParkKPI(vehicleId: string, from: Date, to: Date): Promise<KPIAuditResult> {
-        console.log('\n⏱️ AUDITANDO: Tiempo en Parque (Clave 1)');
+        logger.info('\n⏱️ AUDITANDO: Tiempo en Parque (Clave 1)');
         
         const result: KPIAuditResult = {
             kpiName: 'Tiempo en Parque (Clave 1)',
@@ -216,7 +218,7 @@ class ExhaustiveKPIAuditor {
             });
 
             result.rawData.sessions = sessions.length;
-            console.log(`  ✓ Sesiones encontradas: ${sessions.length}`);
+            logger.info(`  ✓ Sesiones encontradas: ${sessions.length}`);
 
             if (sessions.length === 0) {
                 result.status = 'WARNING';
@@ -239,7 +241,7 @@ class ExhaustiveKPIAuditor {
             `;
 
             result.rawData.segments = segments.length;
-            console.log(`  ✓ Segmentos Clave 1 encontrados: ${segments.length}`);
+            logger.info(`  ✓ Segmentos Clave 1 encontrados: ${segments.length}`);
 
             // 3. Calcular tiempo total
             const totalSeconds = segments.reduce((sum, seg) => sum + Number(seg.durationSeconds), 0);
@@ -255,7 +257,7 @@ class ExhaustiveKPIAuditor {
                 seconds
             };
 
-            console.log(`  ✓ Tiempo total: ${result.calculatedValue.formatted} (${totalSeconds} segundos)`);
+            logger.info(`  ✓ Tiempo total: ${result.calculatedValue.formatted} (${totalSeconds} segundos)`);
 
             // 4. Validar que los segmentos no se solapan
             let overlaps = 0;
@@ -294,7 +296,7 @@ class ExhaustiveKPIAuditor {
         } catch (error: any) {
             result.status = 'ERROR';
             result.discrepancies.push(`Error: ${error.message}`);
-            console.log(`  ✗ ERROR: ${error.message}`);
+            logger.info(`  ✗ ERROR: ${error.message}`);
         }
 
         return result;
@@ -304,7 +306,7 @@ class ExhaustiveKPIAuditor {
      * AUDITORÍA 3: Tiempo en Taller (Clave 0)
      */
     async auditTimeInWorkshopKPI(vehicleId: string, from: Date, to: Date): Promise<KPIAuditResult> {
-        console.log('\n🔧 AUDITANDO: Tiempo en Taller (Clave 0)');
+        logger.info('\n🔧 AUDITANDO: Tiempo en Taller (Clave 0)');
         
         const result: KPIAuditResult = {
             kpiName: 'Tiempo en Taller (Clave 0)',
@@ -348,8 +350,8 @@ class ExhaustiveKPIAuditor {
                 minutes
             };
 
-            console.log(`  ✓ Segmentos Clave 0: ${segments.length}`);
-            console.log(`  ✓ Tiempo total: ${result.calculatedValue.formatted}`);
+            logger.info(`  ✓ Segmentos Clave 0: ${segments.length}`);
+            logger.info(`  ✓ Tiempo total: ${result.calculatedValue.formatted}`);
 
         } catch (error: any) {
             result.status = 'ERROR';
@@ -363,7 +365,7 @@ class ExhaustiveKPIAuditor {
      * AUDITORÍA 4: Eventos de Estabilidad por Severidad
      */
     async auditStabilityEventsKPI(vehicleId: string, from: Date, to: Date): Promise<KPIAuditResult> {
-        console.log('\n🚨 AUDITANDO: Eventos de Estabilidad por Severidad');
+        logger.info('\n🚨 AUDITANDO: Eventos de Estabilidad por Severidad');
         
         const result: KPIAuditResult = {
             kpiName: 'Eventos de Estabilidad',
@@ -401,7 +403,7 @@ class ExhaustiveKPIAuditor {
             });
 
             result.rawData.totalEvents = events.length;
-            console.log(`  ✓ Eventos totales: ${events.length}`);
+            logger.info(`  ✓ Eventos totales: ${events.length}`);
 
             // 3. Clasificar por severity
             let graves = 0;
@@ -418,7 +420,7 @@ class ExhaustiveKPIAuditor {
                 invalidos: []
             };
 
-            console.log(`  📊 Análisis completo de ${events.length} eventos:`);
+            logger.info(`  📊 Análisis completo de ${events.length} eventos:`);
             for (const event of events) {
                 const details = event.details as any;
                 const si = details?.valores?.si ?? details?.si ?? details?.SI ?? null;
@@ -438,8 +440,8 @@ class ExhaustiveKPIAuditor {
                 }
             }
 
-            console.log(`    - Por SI: Graves: ${siDistribution.graves.length}, Moderadas: ${siDistribution.moderadas.length}, Leves: ${siDistribution.leves.length}, Inválidos (SI≥0.50): ${siDistribution.invalidos.length}`);
-            console.log(`    - Por Severity campo: ${events.filter(e => (e.severity || '').toString().toUpperCase() === 'GRAVE' || (e.severity || '').toString().toUpperCase() === 'G').length} graves, ${events.filter(e => (e.severity || '').toString().toUpperCase() === 'MODERADA' || (e.severity || '').toString().toUpperCase() === 'M').length} moderadas, ${events.filter(e => (e.severity || '').toString().toUpperCase() === 'LEVE' || (e.severity || '').toString().toUpperCase() === 'L').length} leves`);
+            logger.info(`    - Por SI: Graves: ${siDistribution.graves.length}, Moderadas: ${siDistribution.moderadas.length}, Leves: ${siDistribution.leves.length}, Inválidos (SI≥0.50): ${siDistribution.invalidos.length}`);
+            logger.info(`    - Por Severity campo: ${events.filter(e => (e.severity || '').toString().toUpperCase() === 'GRAVE' || (e.severity || '').toString().toUpperCase() === 'G').length} graves, ${events.filter(e => (e.severity || '').toString().toUpperCase() === 'MODERADA' || (e.severity || '').toString().toUpperCase() === 'M').length} moderadas, ${events.filter(e => (e.severity || '').toString().toUpperCase() === 'LEVE' || (e.severity || '').toString().toUpperCase() === 'L').length} leves`);
 
             // Verificar si hay discrepancias entre SI y severity
             let discrepanciasSeverity = 0;
@@ -509,9 +511,9 @@ class ExhaustiveKPIAuditor {
                 sinSI
             };
 
-            console.log(`  ✓ Graves: ${graves}`);
-            console.log(`  ✓ Moderadas: ${moderadas}`);
-            console.log(`  ✓ Leves: ${leves}`);
+            logger.info(`  ✓ Graves: ${graves}`);
+            logger.info(`  ✓ Moderadas: ${moderadas}`);
+            logger.info(`  ✓ Leves: ${leves}`);
 
             if (sinSeverity > 0) {
                 result.status = 'WARNING';
@@ -553,7 +555,7 @@ class ExhaustiveKPIAuditor {
      * AUDITORÍA 5: Porcentaje Rotativo
      */
     async auditRotativoPercentageKPI(vehicleId: string, from: Date, to: Date): Promise<KPIAuditResult> {
-        console.log('\n🔄 AUDITANDO: Porcentaje Rotativo');
+        logger.info('\n🔄 AUDITANDO: Porcentaje Rotativo');
         
         const result: KPIAuditResult = {
             kpiName: 'Porcentaje Rotativo',
@@ -610,9 +612,9 @@ class ExhaustiveKPIAuditor {
                 total: totalMeasurements
             };
 
-            console.log(`  ✓ Mediciones totales: ${totalMeasurements}`);
-            console.log(`  ✓ Rotativo ON: ${rotativoOnMeasurements}`);
-            console.log(`  ✓ Porcentaje: ${percentage}%`);
+            logger.info(`  ✓ Mediciones totales: ${totalMeasurements}`);
+            logger.info(`  ✓ Rotativo ON: ${rotativoOnMeasurements}`);
+            logger.info(`  ✓ Porcentaje: ${percentage}%`);
 
             if (totalMeasurements === 0) {
                 result.status = 'WARNING';
@@ -631,7 +633,7 @@ class ExhaustiveKPIAuditor {
      * AUDITORÍA 6: Flujo Completo - Subida → Persistencia → Cálculo
      */
     async auditUploadFlow(sessionId: string): Promise<FlowAuditResult> {
-        console.log('\n📤 AUDITANDO: Flujo de Subida');
+        logger.info('\n📤 AUDITANDO: Flujo de Subida');
         
         const result: FlowAuditResult = {
             flowName: 'Flujo de Subida de Datos',
@@ -755,10 +757,10 @@ class ExhaustiveKPIAuditor {
      * Ejecuta todas las auditorías
      */
     async runFullAudit(vehicleId: string, from: Date, to: Date) {
-        console.log('🔍 INICIANDO AUDITORÍA EXHAUSTIVA DE KPIs');
-        console.log(`Vehículo: ${vehicleId}`);
-        console.log(`Período: ${from.toISOString()} - ${to.toISOString()}`);
-        console.log('='.repeat(80));
+        logger.info('🔍 INICIANDO AUDITORÍA EXHAUSTIVA DE KPIs');
+        logger.info(`Vehículo: ${vehicleId}`);
+        logger.info(`Período: ${from.toISOString()} - ${to.toISOString()}`);
+        logger.info('='.repeat(80));
 
         // Auditorías de KPIs
         this.results.push(await this.auditDistanceKPI(vehicleId, from, to));
@@ -788,9 +790,9 @@ class ExhaustiveKPIAuditor {
      * Genera reporte completo
      */
     private generateReport() {
-        console.log('\n' + '='.repeat(80));
-        console.log('📊 REPORTE DE AUDITORÍA');
-        console.log('='.repeat(80));
+        logger.info('\n' + '='.repeat(80));
+        logger.info('📊 REPORTE DE AUDITORÍA');
+        logger.info('='.repeat(80));
 
         const report = {
             timestamp: new Date().toISOString(),
@@ -817,15 +819,15 @@ class ExhaustiveKPIAuditor {
         fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
 
         // Mostrar resumen
-        console.log('\n📋 RESUMEN:');
-        console.log(`  KPIs auditados: ${report.summary.totalKPIs}`);
-        console.log(`  ✅ OK: ${report.summary.okKPIs}`);
-        console.log(`  ⚠️  WARNING: ${report.summary.warningKPIs}`);
-        console.log(`  ❌ ERROR: ${report.summary.errorKPIs}`);
-        console.log(`\n  Flujos auditados: ${report.summary.totalFlows}`);
-        console.log(`  ✅ OK: ${report.summary.okFlows}`);
-        console.log(`  ⚠️  WARNING: ${report.summary.warningFlows}`);
-        console.log(`  ❌ ERROR: ${report.summary.errorFlows}`);
+        logger.info('\n📋 RESUMEN:');
+        logger.info(`  KPIs auditados: ${report.summary.totalKPIs}`);
+        logger.info(`  ✅ OK: ${report.summary.okKPIs}`);
+        logger.info(`  ⚠️  WARNING: ${report.summary.warningKPIs}`);
+        logger.info(`  ❌ ERROR: ${report.summary.errorKPIs}`);
+        logger.info(`\n  Flujos auditados: ${report.summary.totalFlows}`);
+        logger.info(`  ✅ OK: ${report.summary.okFlows}`);
+        logger.info(`  ⚠️  WARNING: ${report.summary.warningFlows}`);
+        logger.info(`  ❌ ERROR: ${report.summary.errorFlows}`);
 
         // Mostrar discrepancias
         const allDiscrepancies = [
@@ -834,13 +836,13 @@ class ExhaustiveKPIAuditor {
         ];
 
         if (allDiscrepancies.length > 0) {
-            console.log('\n⚠️  DISCREPANCIAS ENCONTRADAS:');
+            logger.info('\n⚠️  DISCREPANCIAS ENCONTRADAS:');
             allDiscrepancies.forEach((d, i) => {
-                console.log(`  ${i + 1}. ${d}`);
+                logger.info(`  ${i + 1}. ${d}`);
             });
         }
 
-        console.log(`\n📄 Reporte completo guardado en: ${reportPath}`);
+        logger.info(`\n📄 Reporte completo guardado en: ${reportPath}`);
     }
 }
 
@@ -863,7 +865,7 @@ const isMainModule = import.meta.url === `file://${process.argv[1]}` ||
                      process.argv[1]?.endsWith('auditoria-exhaustiva-kpis.ts');
 
 if (isMainModule) {
-    main().catch(console.error);
+    main().catch(logger.error);
 }
 
 export { ExhaustiveKPIAuditor };

@@ -23,7 +23,7 @@ export async function buildReportPdf(report: Report): Promise<BuildResult> {
 
     const session = await prisma.session.findUnique({
         where: { id: sessionId },
-        include: { vehicle: true }
+        include: { Vehicle: true }
     });
     if (!session) throw new Error('Sesión no encontrada');
 

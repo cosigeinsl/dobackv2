@@ -73,16 +73,44 @@ class VehicleStateTrackerService {
             return;
         }
 
+        // ✅ CORRECCIÓN: Verificar que los modelos estén disponibles antes de usarlos
         const [lastSegment, lastGps, lastGeofence] = await Promise.all([
-            prisma.operational_state_segments.findFirst({
+            // Usar $queryRaw si operationalStateSegment no está disponible
+            (async () => {
+                try {
+                    if (prisma.operationalStateSegment) {
+                        return await prisma.operationalStateSegment.findFirst({
                 where: { sessionId },
                 orderBy: { endTime: 'desc' },
                 select: {
                     clave: true,
                     endTime: true
                 }
-            }),
-            prisma.gpsMeasurement.findFirst({
+                        });
+                    } else {
+                        // Fallback a $queryRaw
+                        const result = await prisma.$queryRaw<Array<{
+                            clave: number;
+                            endTime: Date;
+                        }>>`
+                            SELECT clave, "endTime"
+                            FROM operational_state_segments
+                            WHERE "sessionId" = ${sessionId}
+                            ORDER BY "endTime" DESC
+                            LIMIT 1
+                        `;
+                        return result[0] || null;
+                    }
+                } catch (error: any) {
+                    logger.debug('ℹ️ Error obteniendo último segmento operacional:', error?.message);
+                    return null;
+                }
+            })(),
+            // GPS Measurement
+            (async () => {
+                try {
+                    if (prisma.gpsMeasurement) {
+                        return await prisma.gpsMeasurement.findFirst({
                 where: { sessionId },
                 orderBy: { timestamp: 'desc' },
                 select: {
@@ -91,18 +119,59 @@ class VehicleStateTrackerService {
                     altitude: true,
                     timestamp: true
                 }
-            }),
-            prisma.geofenceEvent.findFirst({
+                        });
+                    } else {
+                        // Fallback a $queryRaw
+                        const result = await prisma.$queryRaw<Array<{
+                            latitude: number;
+                            longitude: number;
+                            altitude: number | null;
+                            timestamp: Date;
+                        }>>`
+                            SELECT latitude, longitude, altitude, timestamp
+                            FROM "GpsMeasurement"
+                            WHERE "sessionId" = ${sessionId}
+                            ORDER BY timestamp DESC
+                            LIMIT 1
+                        `;
+                        return result[0] || null;
+                    }
+                } catch (error: any) {
+                    logger.debug('ℹ️ Error obteniendo último GPS:', error?.message);
+                    return null;
+                }
+            })(),
+            // Geofence Event
+            (async () => {
+                try {
+                    if (prisma.geofenceEvent) {
+                        return await prisma.geofenceEvent.findFirst({
                 where: { vehicleId: session.vehicleId },
                 orderBy: { timestamp: 'desc' },
                 select: {
                     geofenceId: true,
                     timestamp: true
                 }
-            }).catch((error) => {
+                        });
+                    } else {
+                        // Fallback a $queryRaw
+                        const result = await prisma.$queryRaw<Array<{
+                            geofenceId: string;
+                            timestamp: Date;
+                        }>>`
+                            SELECT "geofenceId", timestamp
+                            FROM "GeofenceEvent"
+                            WHERE "vehicleId" = ${session.vehicleId}
+                            ORDER BY timestamp DESC
+                            LIMIT 1
+                        `;
+                        return result[0] || null;
+                    }
+                } catch (error: any) {
                 logger.debug('ℹ️ geofenceEvent no disponible, continuando sin geocerca', { error: error?.message });
                 return null;
-            })
+                }
+            })()
         ]);
 
         const lastState = lastSegment?.clave ?? null;
@@ -176,16 +245,44 @@ class VehicleStateTrackerService {
                 };
             }
 
+            // ✅ CORRECCIÓN: Verificar que los modelos estén disponibles antes de usarlos
             const [lastSegment, lastGps, lastGeofence] = await Promise.all([
-                prisma.operational_state_segments.findFirst({
+                // Usar $queryRaw si operationalStateSegment no está disponible
+                (async () => {
+                    try {
+                        if (prisma.operationalStateSegment) {
+                            return await prisma.operationalStateSegment.findFirst({
                     where: { sessionId: latestSession.id },
                     orderBy: { endTime: 'desc' },
                     select: {
                         clave: true,
                         endTime: true
                     }
-                }),
-                prisma.gpsMeasurement.findFirst({
+                            });
+                        } else {
+                            // Fallback a $queryRaw
+                            const result = await prisma.$queryRaw<Array<{
+                                clave: number;
+                                endTime: Date;
+                            }>>`
+                                SELECT clave, "endTime"
+                                FROM operational_state_segments
+                                WHERE "sessionId" = ${latestSession.id}
+                                ORDER BY "endTime" DESC
+                                LIMIT 1
+                            `;
+                            return result[0] || null;
+                        }
+                    } catch (error: any) {
+                        logger.debug('ℹ️ Error obteniendo último segmento operacional:', error?.message);
+                        return null;
+                    }
+                })(),
+                // GPS Measurement
+                (async () => {
+                    try {
+                        if (prisma.gpsMeasurement) {
+                            return await prisma.gpsMeasurement.findFirst({
                     where: { sessionId: latestSession.id },
                     orderBy: { timestamp: 'desc' },
                     select: {
@@ -194,18 +291,59 @@ class VehicleStateTrackerService {
                         altitude: true,
                         timestamp: true
                     }
-                }),
-                prisma.geofenceEvent.findFirst({
+                            });
+                        } else {
+                            // Fallback a $queryRaw
+                            const result = await prisma.$queryRaw<Array<{
+                                latitude: number;
+                                longitude: number;
+                                altitude: number | null;
+                                timestamp: Date;
+                            }>>`
+                                SELECT latitude, longitude, altitude, timestamp
+                                FROM "GpsMeasurement"
+                                WHERE "sessionId" = ${latestSession.id}
+                                ORDER BY timestamp DESC
+                                LIMIT 1
+                            `;
+                            return result[0] || null;
+                        }
+                    } catch (error: any) {
+                        logger.debug('ℹ️ Error obteniendo último GPS:', error?.message);
+                        return null;
+                    }
+                })(),
+                // Geofence Event
+                (async () => {
+                    try {
+                        if (prisma.geofenceEvent) {
+                            return await prisma.geofenceEvent.findFirst({
                     where: { vehicleId },
                     orderBy: { timestamp: 'desc' },
                     select: {
                         geofenceId: true,
                         timestamp: true
                     }
-                }).catch((error) => {
+                            });
+                        } else {
+                            // Fallback a $queryRaw
+                            const result = await prisma.$queryRaw<Array<{
+                                geofenceId: string;
+                                timestamp: Date;
+                            }>>`
+                                SELECT "geofenceId", timestamp
+                                FROM "GeofenceEvent"
+                                WHERE "vehicleId" = ${vehicleId}
+                                ORDER BY timestamp DESC
+                                LIMIT 1
+                            `;
+                            return result[0] || null;
+                        }
+                    } catch (error: any) {
                     logger.debug('ℹ️ geofenceEvent no disponible al cargar estado', { error: error?.message });
                     return null;
-                })
+                    }
+                })()
             ]);
 
             return {

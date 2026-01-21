@@ -366,36 +366,25 @@ export class AdvancedKPICalculationService {
 
     /**
      * Determina la zona basándose en las coordenadas GPS usando PostGIS
+     * ✅ OPTIMIZACIÓN N+1: Verifica todas las zonas en una sola query batch
      */
     private async determineZone(lat: number, lon: number, zones: any[]): Promise<'parque' | 'taller' | 'fuera' | 'zona_sensible'> {
-        // Verificar cada zona usando PostGIS
-        for (const zone of zones) {
-            const isInside = await this.isPointInZone(lat, lon, zone.id);
-            if (isInside) {
-                if (zone.type === 'PARK') {
-                    return 'parque';
-                }
-                if (zone.type === 'WORKSHOP') {
-                    return 'taller';
-                }
-                if (zone.type === 'SENSITIVE') {
-                    return 'zona_sensible';
-                }
+        // ✅ OPTIMIZACIÓN: Verificar todas las zonas en una sola query PostGIS
+        const zone = await this.postGISService.findZoneForPoint(lon, lat, this.organizationId);
+        
+        if (zone) {
+            if (zone.type === 'PARK') {
+                return 'parque';
+            }
+            if (zone.type === 'WORKSHOP') {
+                return 'taller';
+            }
+            if (zone.type === 'SENSITIVE') {
+                return 'zona_sensible';
             }
         }
+        
         return 'fuera';
-    }
-
-    /**
-     * Verifica si un punto está dentro de una zona usando PostGIS
-     */
-    private async isPointInZone(lat: number, lon: number, zoneId: string): Promise<boolean> {
-        try {
-            return await this.postGISService.isPointInZone(lon, lat, zoneId, this.organizationId);
-        } catch (error) {
-            logger.warn(`[AdvancedKPI] Error verificando punto en zona:`, error);
-            return false;
-        }
     }
 
     /**
@@ -614,7 +603,7 @@ export class AdvancedKPICalculationService {
     private async applyOperationalSegments(sessionIds: string[], kpiData: AdvancedKPIData): Promise<void> {
         try {
             // Obtener segmentos operacionales de las sesiones
-            const segments = await this.prisma.operational_state_segments.findMany({
+            const segments = await this.prisma.operationalStateSegment.findMany({
                 where: { sessionId: { in: sessionIds } },
                 select: { clave: true, durationSeconds: true }
             });

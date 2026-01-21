@@ -1,0 +1,107 @@
+/**
+ * Rutas para generación de informes de formación
+ */
+
+import { Router, Request, Response } from 'express';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
+import { FormacionReportService, FormacionReportConfig } from '../services/FormacionReportService';
+import { logger } from '../utils/logger';
+
+const router = Router();
+
+// Aplicar middleware de autenticación y organización
+router.use(authenticate);
+router.use(requireOrg);
+
+/**
+ * POST /api/formacion/reports/generate
+ * Genera un informe avanzado para formación (PDF o Word)
+ */
+router.post('/generate', async (req: Request, res: Response) => {
+    try {
+        const orgId = (req as any).orgId;
+        const { type, sessionIds, format, options } = req.body;
+
+        // Validar parámetros
+        if (!type || !['visor', 'comparison'].includes(type)) {
+            return res.status(400).json({
+                success: false,
+                error: 'Tipo de informe inválido. Debe ser "visor" o "comparison"'
+            });
+        }
+
+        if (!sessionIds || !Array.isArray(sessionIds) || sessionIds.length === 0) {
+            return res.status(400).json({
+                success: false,
+                error: 'Se requiere al menos un sessionId'
+            });
+        }
+
+        if (type === 'comparison' && sessionIds.length !== 2) {
+            return res.status(400).json({
+                success: false,
+                error: 'El tipo "comparison" requiere exactamente 2 sessionIds'
+            });
+        }
+
+        if (!format || !['pdf', 'word'].includes(format)) {
+            return res.status(400).json({
+                success: false,
+                error: 'Formato inválido. Debe ser "pdf" o "word"'
+            });
+        }
+
+        logger.info('Generando informe de formación', {
+            type,
+            sessionIds,
+            format,
+            organizationId: orgId
+        });
+
+        const config: FormacionReportConfig = {
+            type,
+            sessionIds,
+            format,
+            organizationId: orgId,
+            options: {
+                includeMetrics: true,
+                includeEvents: true,
+                includeCharts: true,
+                includeMaps: true,
+                includeNarratives: true,
+                includeAnalysis: true,
+                includeComparison: type === 'comparison',
+                ...options
+            }
+        };
+
+        const result = await FormacionReportService.generateReport(config);
+
+        logger.info('Informe de formación generado exitosamente', {
+            filePath: result.filePath,
+            size: result.size,
+            type,
+            format
+        });
+
+        res.json({
+            success: true,
+            data: result
+        });
+    } catch (error: any) {
+        logger.error('Error generando informe de formación', {
+            error: error.message,
+            stack: error.stack,
+            body: req.body
+        });
+
+        res.status(500).json({
+            success: false,
+            error: 'Error interno del servidor',
+            message: error.message
+        });
+    }
+});
+
+export default router;

@@ -2,7 +2,7 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import fs from 'fs';
-// ✅ ACTUALIZADO: Usar generateStabilityEventsForSession (sistema híbrido) - import dinámico cuando se necesite
+import { EventDetectorWithGPS } from '../services/EventDetectorWithGPS';
 import { TokenPayload } from '../types/auth';
 import { logger } from '../utils/logger';
 import {
@@ -388,6 +388,7 @@ export class SessionsUploadController {
                             gz: Number(data.gz),
                             si: data.si ? Number(data.si) : 0,
                             accmag: data.accmag ? Number(data.accmag) : 0,
+                            sif: data.sif ?? null,  // ✅ NUEVO: SIF calculado en parser
                             createdAt: new Date(),
                             updatedAt: new Date()
                         }));
@@ -447,13 +448,13 @@ export class SessionsUploadController {
                 }
             }
 
-            // ✅ ACTUALIZADO: Usar sistema híbrido nuevo
+            // ✅ ACTUALIZADO: Usar detector canónico EventDetectorWithGPS
             if (syncedStabilityData.length > 0) {
                 try {
-                    logger.info('⚙️ Generando eventos de estabilidad automáticamente (Sistema Híbrido)...');
-                    const { generateStabilityEventsForSession } = await import('../services/eventDetector');
-                    const eventos = await generateStabilityEventsForSession(session.id);
-                    logger.info(`✅ ${eventos.length} eventos de estabilidad generados (Sistema Híbrido)`);
+                    logger.info('⚙️ Generando eventos de estabilidad automáticamente (Detector Canónico)...');
+                    const eventDetector = new EventDetectorWithGPS();
+                    const resultado = await eventDetector.detectarYGuardarEventos(session.id);
+                    logger.info(`✅ ${resultado.guardados} eventos de estabilidad guardados de ${resultado.total} detectados`);
                 } catch (eventError) {
                     logger.error(
                         '⚠️ Error generando eventos de estabilidad (continuando):',

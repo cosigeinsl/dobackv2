@@ -62,8 +62,12 @@ export class SessionValidator {
         // 4. Validar estadísticas de correlación
         const stats = session.correlationStats;
 
+        // ✅ MEJORA D: Warning mejorado - distinguir "gap de arranque" vs "offset constante"
         if (stats.estabilidadGpsDiff !== undefined && stats.estabilidadGpsDiff > 120) {
-            warnings.push(`Diferencia ESTABILIDAD-GPS excede 120s: ${stats.estabilidadGpsDiff}s`);
+            // El warning ahora es más descriptivo: indica que es un "leading gap" (GPS empieza tarde/temprano)
+            // No sugiere aplicar offset, solo informa que los streams no empiezan a la vez
+            const gapSign = stats.estabilidadGpsDiff > 0 ? 'tarde' : 'temprano';
+            warnings.push(`GPS starts ${gapSign} vs Stability: gap ${Math.abs(stats.estabilidadGpsDiff)}s (leading gap, no offset constante)`);
         }
 
         if (stats.estabilidadRotativoDiff !== undefined && stats.estabilidadRotativoDiff > 120) {

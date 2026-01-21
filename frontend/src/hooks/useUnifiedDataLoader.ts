@@ -117,106 +117,240 @@ export function useBlackSpotsData(options?: {
             rankingParams.append('limit', '15');
             // forceRefresh se añade en la llamada API para consistencia
 
-            // ✅ DEBUG: Log de llamadas a hotspots
+            // ✅ DEBUG: Log de llamadas a hotspots con parámetros detallados
             logger.info('🔍 Calling hotspots APIs:', {
                 criticalPoints: {
                     url: `/api/hotspots/critical-points?${criticalPointsParams.toString()}`,
-                    params: Object.fromEntries(criticalPointsParams)
+                    params: Object.fromEntries(criticalPointsParams),
+                    paramsArray: Array.from(criticalPointsParams.entries()),
+                    hasOrganizationId: criticalPointsParams.has('organizationId'),
+                    organizationId: criticalPointsParams.get('organizationId'),
+                    hasStartDate: criticalPointsParams.has('startDate'),
+                    startDate: criticalPointsParams.get('startDate'),
+                    hasEndDate: criticalPointsParams.has('endDate'),
+                    endDate: criticalPointsParams.get('endDate'),
+                    hasVehicleIds: criticalPointsParams.has('vehicleIds'),
+                    vehicleIds: criticalPointsParams.getAll('vehicleIds'),
+                    allParams: Array.from(criticalPointsParams.entries()).reduce((acc, [key, value]) => {
+                        if (acc[key]) {
+                            acc[key] = Array.isArray(acc[key]) ? [...acc[key], value] : [acc[key], value];
+                        } else {
+                            acc[key] = value;
+                        }
+                        return acc;
+                    }, {} as Record<string, any>)
                 },
                 ranking: {
                     url: `/api/hotspots/ranking?${rankingParams.toString()}`,
-                    params: Object.fromEntries(rankingParams)
+                    params: Object.fromEntries(rankingParams),
+                    paramsArray: Array.from(rankingParams.entries())
                 }
             });
 
             // Cargar ambos endpoints en paralelo (forceRefresh=true para debugging)
-            const [clustersResponse, rankingResponse] = await Promise.all([
-                apiService.get(`/api/hotspots/critical-points?${criticalPointsParams.toString()}&forceRefresh=true`),
-                apiService.get(`/api/hotspots/ranking?${rankingParams.toString()}&forceRefresh=true`)
-            ]);
+            let clustersResponse: any;
+            let rankingResponse: any;
+            
+            try {
+                const criticalPointsUrl = `/api/hotspots/critical-points?${criticalPointsParams.toString()}&forceRefresh=true`;
+                logger.info('🚀 Iniciando petición critical-points', {
+                    url: criticalPointsUrl,
+                    params: Object.fromEntries(criticalPointsParams)
+                });
+                
+                const clustersPromise = apiService.get(criticalPointsUrl)
+                    .then(response => {
+                        logger.info('✅ Critical-points response recibida en then', {
+                            type: typeof response,
+                            hasSuccess: 'success' in (response || {}),
+                            success: (response as any)?.success,
+                            keys: response ? Object.keys(response) : [],
+                            isEmpty: response && typeof response === 'object' && Object.keys(response).length === 0,
+                            responseValue: response
+                        });
+                        return response;
+                    })
+                    .catch(err => {
+                        logger.error('❌ Error en critical-points API (catch)', {
+                            error: err,
+                            message: err?.message,
+                            response: err?.response?.data,
+                            status: err?.response?.status,
+                            statusText: err?.response?.statusText,
+                            url: criticalPointsUrl,
+                            errorType: err?.constructor?.name,
+                            errorStack: err?.stack?.substring(0, 500)
+                        });
+                        // Retornar objeto con estructura esperada pero vacío
+                        return { success: false, error: err?.message || 'Error desconocido', data: null };
+                    });
+                
+                const rankingPromise = apiService.get(`/api/hotspots/ranking?${rankingParams.toString()}&forceRefresh=true`)
+                    .then(response => {
+                        logger.info('✅ Ranking response recibida', {
+                            type: typeof response,
+                            hasSuccess: 'success' in (response || {}),
+                            success: (response as any)?.success,
+                            keys: response ? Object.keys(response) : []
+                        });
+                        return response;
+                    })
+                    .catch(err => {
+                        logger.error('❌ Error en ranking API', {
+                            error: err,
+                            message: err?.message,
+                            response: err?.response?.data,
+                            status: err?.response?.status,
+                            statusText: err?.response?.statusText,
+                            url: `/api/hotspots/ranking?${rankingParams.toString()}`
+                        });
+                        // Retornar objeto con estructura esperada pero vacío
+                        return { success: false, error: err?.message || 'Error desconocido', data: null };
+                    });
+                
+                [clustersResponse, rankingResponse] = await Promise.all([clustersPromise, rankingPromise]);
+            } catch (error) {
+                logger.error('❌ Error crítico cargando hotspots APIs', {
+                    error,
+                    message: error instanceof Error ? error.message : String(error),
+                    stack: error instanceof Error ? error.stack : undefined
+                });
+                // Retornar estructura vacía pero válida
+                clustersResponse = { success: false, error: 'Error crítico', data: null };
+                rankingResponse = { success: false, error: 'Error crítico', data: null };
+            }
 
-            logger.info('🔍 Hotspots API responses:', {
-                clusters: {
-                    success: (clustersResponse as any).success,
-                    dataLength: (clustersResponse as any).data?.clusters ? (clustersResponse as any).data.clusters.length : 'no clusters',
-                    error: (clustersResponse as any).error || (clustersResponse as any).message
-                },
-                ranking: {
-                    success: (rankingResponse as any).success,
-                    dataLength: (rankingResponse as any).data?.ranking ? (rankingResponse as any).data.ranking.length : 'no ranking',
-                    error: (rankingResponse as any).error || (rankingResponse as any).message,
-                    rankingDataKeys: (rankingResponse as any).data ? Object.keys((rankingResponse as any).data) : 'no data keys'
-                }
+            // 🔍 DEBUG CRÍTICO: Log completo de respuestas sin procesar
+            logger.info('🔍 Hotspots API responses RAW:', {
+                clustersResponseType: typeof clustersResponse,
+                clustersResponseKeys: clustersResponse ? Object.keys(clustersResponse as any) : 'null/undefined',
+                clustersResponseSuccess: (clustersResponse as any)?.success,
+                clustersResponseHasData: !!(clustersResponse as any)?.data,
+                clustersResponseDataKeys: (clustersResponse as any)?.data ? Object.keys((clustersResponse as any).data) : 'no data',
+                clustersResponseDataClusters: (clustersResponse as any)?.data?.clusters,
+                clustersResponseDataClustersLength: Array.isArray((clustersResponse as any)?.data?.clusters) ? (clustersResponse as any).data.clusters.length : 'not array',
+                rankingResponseType: typeof rankingResponse,
+                rankingResponseKeys: rankingResponse ? Object.keys(rankingResponse as any) : 'null/undefined',
+                rankingResponseSuccess: (rankingResponse as any)?.success,
+                rankingResponseHasData: !!(rankingResponse as any)?.data,
+                rankingResponseDataKeys: (rankingResponse as any)?.data ? Object.keys((rankingResponse as any).data) : 'no data',
+                rankingResponseDataRanking: (rankingResponse as any)?.data?.ranking,
+                rankingResponseDataRankingLength: Array.isArray((rankingResponse as any)?.data?.ranking) ? (rankingResponse as any).data.ranking.length : 'not array'
             });
 
             // Extraer datos de clusters
             let clustersData: any;
-            if ((clustersResponse as any).success !== undefined) {
-                const resp = clustersResponse as unknown as { success: boolean; data: any };
-                if (resp.success && resp.data) {
-                    // ✅ CORRECCIÓN: El backend retorna { success: true, data: { clusters: [...] } }
-                    // resp.data es el objeto que contiene clusters, statistics, etc.
-                    clustersData = resp.data;
+            const clustersResp = clustersResponse as any;
+            
+            // ✅ CORRECCIÓN: Verificar si la respuesta está vacía o es null/undefined
+            if (!clustersResp || (typeof clustersResp === 'object' && Object.keys(clustersResp).length === 0)) {
+                logger.warn('⚠️ Clusters response está vacío o es null', {
+                    isNull: clustersResp === null,
+                    isUndefined: clustersResp === undefined,
+                    isEmpty: typeof clustersResp === 'object' && Object.keys(clustersResp).length === 0,
+                    type: typeof clustersResp
+                });
+                clustersData = { clusters: [], statistics: null };
+            } else if (clustersResp?.success !== undefined) {
+                // Formato: { success: true, data: { clusters: [...], statistics: {...} } }
+                if (clustersResp.success && clustersResp.data) {
+                    clustersData = clustersResp.data;
+                    logger.info('✅ Clusters data extraído (formato success/data)', {
+                        hasClusters: !!clustersData.clusters,
+                        clustersLength: Array.isArray(clustersData.clusters) ? clustersData.clusters.length : 'not array',
+                        hasStatistics: !!clustersData.statistics
+                    });
+                } else if (!clustersResp.success) {
+                    logger.warn('⚠️ Clusters response con success=false', {
+                        error: clustersResp.error,
+                        message: clustersResp.message,
+                        details: clustersResp.details
+                    });
+                    clustersData = { clusters: [], statistics: null };
                 } else {
-                    throw new Error('Invalid clusters response format');
+                    logger.warn('⚠️ Clusters response sin data', {
+                        success: clustersResp.success,
+                        keys: Object.keys(clustersResp),
+                        hasData: !!clustersResp.data
+                    });
+                    clustersData = { clusters: [], statistics: null };
                 }
+            } else if (clustersResp?.clusters !== undefined) {
+                // Formato: { clusters: [...], statistics: {...} } (sin wrapper success/data)
+                clustersData = clustersResp;
+                logger.info('✅ Clusters data extraído (formato directo)', {
+                    hasClusters: !!clustersData.clusters,
+                    clustersLength: Array.isArray(clustersData.clusters) ? clustersData.clusters.length : 'not array'
+                });
             } else {
-                clustersData = clustersResponse as unknown as any;
+                // Formato desconocido, intentar usar directamente
+                logger.warn('⚠️ Formato de clusters response desconocido, usando directamente', {
+                    keys: Object.keys(clustersResp || {}),
+                    type: typeof clustersResp,
+                    value: JSON.stringify(clustersResp).substring(0, 200)
+                });
+                clustersData = clustersResp || { clusters: [], statistics: null };
             }
 
             // Extraer datos de ranking
             let rankingData: any;
-            const rankingResponseData = rankingResponse as any;
+            const rankingResp = rankingResponse as any;
             
-            // 🔍 DEBUG: Ver estructura exacta de la respuesta
-            logger.info('🔍 DEBUG - rankingResponse structure:', {
-                hasSuccess: rankingResponseData?.success !== undefined,
-                success: rankingResponseData?.success,
-                hasData: !!rankingResponseData?.data,
-                dataKeys: rankingResponseData?.data ? Object.keys(rankingResponseData.data) : 'no data',
-                dataRanking: rankingResponseData?.data?.ranking,
-                dataRankingLength: rankingResponseData?.data?.ranking?.length
-            });
-            
-            if ((rankingResponse as any).success !== undefined) {
-                const resp = rankingResponse as unknown as { success: boolean; data: any };
-                if (resp.success && resp.data) {
-                    // ✅ CORRECCIÓN: El backend retorna { success: true, data: { ranking: [...] } }
-                    rankingData = resp.data;
+            // ✅ CORRECCIÓN: Verificar múltiples formatos de respuesta
+            if (rankingResp?.success !== undefined) {
+                // Formato: { success: true, data: { ranking: [...], statistics: {...} } }
+                if (rankingResp.success && rankingResp.data) {
+                    rankingData = rankingResp.data;
+                    logger.info('✅ Ranking data extraído (formato success/data)', {
+                        hasRanking: !!rankingData.ranking,
+                        rankingLength: Array.isArray(rankingData.ranking) ? rankingData.ranking.length : 'not array',
+                        hasStatistics: !!rankingData.statistics
+                    });
+                } else if (!rankingResp.success) {
+                    logger.warn('⚠️ Ranking response con success=false', {
+                        error: rankingResp.error,
+                        message: rankingResp.message
+                    });
+                    rankingData = { ranking: [], statistics: null };
                 } else {
-                    throw new Error('Invalid ranking response format');
+                    logger.warn('⚠️ Ranking response sin data', rankingResp);
+                    rankingData = { ranking: [], statistics: null };
                 }
+            } else if (rankingResp?.ranking !== undefined) {
+                // Formato: { ranking: [...], statistics: {...} } (sin wrapper success/data)
+                rankingData = rankingResp;
+                logger.info('✅ Ranking data extraído (formato directo)', {
+                    hasRanking: !!rankingData.ranking,
+                    rankingLength: Array.isArray(rankingData.ranking) ? rankingData.ranking.length : 'not array'
+                });
             } else {
-                rankingData = rankingResponse as unknown as any;
+                // Formato desconocido, intentar usar directamente
+                logger.warn('⚠️ Formato de ranking response desconocido, usando directamente', {
+                    keys: Object.keys(rankingResp || {}),
+                    type: typeof rankingResp
+                });
+                rankingData = rankingResp || { ranking: [], statistics: null };
             }
 
-            // Extraer ranking de la respuesta
-            const ranking = rankingData?.ranking || rankingResponseData?.data?.ranking || [];
+            // Extraer ranking de la respuesta (usar rankingData que ya está procesado)
+            const ranking = Array.isArray(rankingData?.ranking) ? rankingData.ranking : [];
 
-            logger.info('🔍 HOTSPOTS DEBUG - Ranking extraction:', {
-                rankingDataType: typeof rankingData,
-                rankingDataKeys: rankingData ? Object.keys(rankingData) : 'null/undefined',
-                rankingDataRanking: rankingData?.ranking,
-                rankingDataRankingLength: rankingData?.ranking?.length,
-                rankingResponseDataRanking: rankingResponseData?.data?.ranking,
-                rankingResponseDataRankingLength: rankingResponseData?.data?.ranking?.length,
-                finalRankingLength: ranking?.length,
-                // 🔍 CRÍTICO: Ver estructura del primer elemento
-                firstRankingItem: ranking?.[0],
-                firstItemKeys: ranking?.[0] ? Object.keys(ranking[0]) : 'no item',
-                firstItemLat: ranking?.[0]?.lat,
-                firstItemLng: ranking?.[0]?.lng
-            });
-
-            // Debug logging
-            logger.info('🔍 HOTSPOTS DEBUG - Processing response data:', {
-                clustersDataType: typeof clustersData,
+            logger.info('🔍 HOTSPOTS DEBUG - Final extraction summary:', {
                 clustersDataKeys: clustersData ? Object.keys(clustersData) : 'null/undefined',
-                clustersDataClusters: clustersData?.clusters,
-                clustersDataClustersLength: clustersData?.clusters?.length,
-                rankingDataType: typeof rankingData,
+                clustersArray: Array.isArray(clustersData?.clusters),
+                clustersLength: Array.isArray(clustersData?.clusters) ? clustersData.clusters.length : 0,
                 rankingDataKeys: rankingData ? Object.keys(rankingData) : 'null/undefined',
-                rankingLength: ranking?.length
+                rankingArray: Array.isArray(rankingData?.ranking),
+                rankingLength: ranking.length,
+                hasStatistics: !!(clustersData?.statistics || rankingData?.statistics),
+                // 🔍 CRÍTICO: Ver estructura del primer elemento si existe
+                firstRankingItem: ranking?.[0] ? {
+                    keys: Object.keys(ranking[0]),
+                    lat: ranking[0]?.lat,
+                    lng: ranking[0]?.lng,
+                    totalEvents: ranking[0]?.totalEvents,
+                    frequency: ranking[0]?.frequency
+                } : 'no items'
             });
 
             // ✅ CORRECCIÓN: Ahora clustersData es resp.data, así que clustersData.clusters es correcto
@@ -936,18 +1070,21 @@ export function useSessionsTimeline(options?: {
 
 /**
  * Hook opcional para ruta de una sesión individual
+ * ✅ ACTUALIZADO: Usa endpoint optimizado /route/overview para carga rápida
  * Usa cache local para evitar recargas innecesarias
  */
 export function useSessionRoute(options?: {
     sessionId?: string;
     enabled?: boolean;
     staleTime?: number;
+    useOverview?: boolean; // ✅ NUEVO: Si true, usa /route/overview (rápido), si false usa endpoint legacy
 }) {
     const { user } = useAuth();
     const { filterVersion, updateTrigger } = useGlobalFilters();
     const sessionId = options?.sessionId;
+    const useOverview = options?.useOverview !== false; // Por defecto usar overview
 
-    const queryKey = ['sessionRoute', 'unified', sessionId, filterVersion, updateTrigger];
+    const queryKey = ['sessionRoute', 'unified', sessionId, filterVersion, updateTrigger, useOverview ? 'overview' : 'legacy'];
 
     const query = useQuery({
         queryKey,
@@ -956,8 +1093,37 @@ export function useSessionRoute(options?: {
                 return null;
             }
 
-            logger.info('Cargando ruta de sesión desde hook unificado', { sessionId });
+            logger.info('Cargando ruta de sesión desde hook unificado', { 
+                sessionId, 
+                mode: useOverview ? 'overview (optimizado)' : 'legacy' 
+            });
 
+            // ✅ NUEVO: Usar endpoint optimizado si está habilitado
+            if (useOverview) {
+                try {
+                    const { TelemetryAPI } = await import('../api/telemetry-v2');
+                    const overview = await TelemetryAPI.getRouteOverview(sessionId);
+                    
+                    // Adaptar formato para compatibilidad con código existente
+                    return {
+                        route: overview.data.map(p => ({
+                            lat: p.lat,
+                            lng: p.lng,
+                            speed: p.speed || 0,
+                            timestamp: new Date(p.ts)
+                        })),
+                        mode: 'overview',
+                        totalPoints: overview.totalPoints,
+                        simplifiedPoints: overview.simplifiedPoints,
+                        compressionRatio: overview.compressionRatio
+                    };
+                } catch (error) {
+                    logger.warn('Error cargando ruta overview, fallback a legacy', { error, sessionId });
+                    // Fallback a endpoint legacy si falla
+                }
+            }
+
+            // Endpoint legacy (compatibilidad)
             const response = await apiService.get<any>(`/api/session-route/${sessionId}`);
 
             if (response.success && response.data) {
@@ -976,6 +1142,151 @@ export function useSessionRoute(options?: {
     return {
         ...query,
         routeData: query.data || null
+    };
+}
+
+/**
+ * ✅ NUEVO: Hook para cargar ruta detallada por rango temporal
+ * Útil para reproducir timeline con detalle completo
+ */
+export function useSessionRouteRange(options?: {
+    sessionId?: string;
+    from?: string; // ISO timestamp
+    to?: string; // ISO timestamp
+    enabled?: boolean;
+    staleTime?: number;
+}) {
+    const { user } = useAuth();
+    const sessionId = options?.sessionId;
+    const from = options?.from;
+    const to = options?.to;
+
+    const queryKey = ['sessionRouteRange', sessionId, from, to];
+
+    const query = useQuery({
+        queryKey,
+        queryFn: async () => {
+            if (!sessionId || !from || !to) {
+                return null;
+            }
+
+            logger.info('Cargando ruta detallada por rango', { sessionId, from, to });
+
+            const { TelemetryAPI } = await import('../api/telemetry-v2');
+            const range = await TelemetryAPI.getRouteRange(sessionId, { from, to });
+
+            // Adaptar formato para compatibilidad
+            return {
+                route: range.data.map(p => ({
+                    lat: p.lat,
+                    lng: p.lng,
+                    speed: p.speed || 0,
+                    timestamp: new Date(p.ts)
+                })),
+                mode: 'range',
+                from: range.from,
+                to: range.to,
+                count: range.count
+            };
+        },
+        enabled: options?.enabled !== false && !!user?.organizationId && !!sessionId && !!from && !!to,
+        staleTime: options?.staleTime ?? 1 * 60 * 1000, // 1 minuto (rangos pueden cambiar)
+        gcTime: 5 * 60 * 1000, // 5 minutos
+        retry: 1,
+        retryDelay: 500
+    });
+
+    return {
+        ...query,
+        routeData: query.data || null
+    };
+}
+
+/**
+ * ✅ NUEVO: Hook para obtener datos completos de estabilidad de una sesión
+ * Usado en SessionsAndRoutesView para gráficas avanzadas
+ */
+export function useStabilityDataForSession(options?: {
+    sessionId?: string;
+    enabled?: boolean;
+    staleTime?: number;
+    limit?: number;
+}) {
+    const { user } = useAuth();
+    const sessionId = options?.sessionId;
+    const limit = options?.limit ?? 5000;
+
+    const queryKey = ['stabilityData', 'session', sessionId, limit];
+
+    const query = useQuery({
+        queryKey,
+        queryFn: async () => {
+            if (!sessionId) {
+                return null;
+            }
+
+            logger.info('Cargando datos completos de estabilidad para sesión', { sessionId, limit });
+
+            const { STABILITY_ENDPOINTS } = await import('../config/api');
+            const url = `${STABILITY_ENDPOINTS.SESSION_DATA(sessionId)}?limit=${limit}`;
+            
+            const response = await apiService.get<{
+                sessionId: string;
+                vehicleId: string;
+                vehicleName: string;
+                startTime: string;
+                endTime: string | null;
+                measurements: Array<{
+                    timestamp: string;
+                    ax: number;
+                    ay: number;
+                    az: number;
+                    gx: number;
+                    gy: number;
+                    gz: number;
+                    roll: number;
+                    pitch: number;
+                    yaw: number;
+                    si: number;
+                    sif: number | null;
+                    accmag: number;
+                }>;
+                gpsData: Array<{
+                    timestamp: string;
+                    latitude: number;
+                    longitude: number;
+                    altitude: number;
+                    speed: number;
+                    satellites: number;
+                    heading: number;
+                    accuracy: number;
+                }>;
+                events: Array<{
+                    id: string;
+                    timestamp: string;
+                    lat: number;
+                    lon: number;
+                    type: string;
+                    details: any;
+                }>;
+            }>(url);
+
+            if (response.success && response.data) {
+                return response.data;
+            }
+
+            return null;
+        },
+        enabled: options?.enabled !== false && !!user?.organizationId && !!sessionId,
+        staleTime: options?.staleTime ?? 5 * 60 * 1000, // 5 minutos por defecto
+        gcTime: 10 * 60 * 1000, // 10 minutos por defecto
+        retry: 2,
+        retryDelay: 1000
+    });
+
+    return {
+        ...query,
+        stabilityData: query.data || null
     };
 }
 

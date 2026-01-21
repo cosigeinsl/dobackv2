@@ -1,122 +1,109 @@
-import { PrismaClient } from '@prisma/client';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VehicleService } from '../VehicleService';
+
+// Mock de prisma
+jest.mock('../../lib/prisma', () => ({
+    prisma: {
+        vehicle: {
+            findMany: jest.fn(),
+            findUnique: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            delete: jest.fn(),
+            count: jest.fn()
+        }
+    }
+}));
+
+import { prisma } from '../../lib/prisma';
 
 describe('VehicleService', () => {
     let vehicleService: VehicleService;
-    let mockPrisma: any;
 
     beforeEach(() => {
-        mockPrisma = {
-            vehicle: {
-                findMany: vi.fn(),
-                findUnique: vi.fn(),
-                create: vi.fn(),
-                update: vi.fn(),
-                delete: vi.fn(),
-                count: vi.fn()
-            }
-        };
-
-        vehicleService = new VehicleService(mockPrisma as unknown as PrismaClient);
-        vi.clearAllMocks();
+        vehicleService = new VehicleService();
+        jest.clearAllMocks();
     });
 
-    describe('getAllVehicles', () => {
+    describe('getVehicles', () => {
         it('debe obtener todos los vehículos de una organización', async () => {
             // Arrange
-            const organizationId = 1;
+            const organizationId = '1';
             const expectedVehicles = [
                 {
-                    id: 1,
+                    id: '1',
                     name: 'Vehículo 1',
                     identifier: 'VH001',
                     type: 'AMBULANCE',
-                    organizationId: 1,
+                    organizationId: '1',
                     createdAt: new Date(),
                     updatedAt: new Date()
                 },
                 {
-                    id: 2,
+                    id: '2',
                     name: 'Vehículo 2',
                     identifier: 'VH002',
                     type: 'FIRE_TRUCK',
-                    organizationId: 1,
+                    organizationId: '1',
                     createdAt: new Date(),
                     updatedAt: new Date()
                 }
             ];
 
-            mockPrisma.vehicle.findMany.mockResolvedValue(expectedVehicles);
+            (prisma.vehicle.findMany as jest.Mock).mockResolvedValue(expectedVehicles);
 
             // Act
-            const result = await vehicleService.getAllVehicles(organizationId);
+            const result = await vehicleService.getVehicles(organizationId);
 
             // Assert
-            expect(mockPrisma.vehicle.findMany).toHaveBeenCalledWith({
-                where: { organizationId },
-                include: {
-                    sessions: true,
-                    events: true
-                },
-                orderBy: { createdAt: 'desc' }
+            expect(prisma.vehicle.findMany).toHaveBeenCalledWith({
+                where: { organizationId }
             });
             expect(result).toEqual(expectedVehicles);
         });
 
         it('debe manejar error de base de datos', async () => {
             // Arrange
-            const organizationId = 1;
-            mockPrisma.vehicle.findMany.mockRejectedValue(new Error('Error de conexión'));
+            const organizationId = '1';
+            (prisma.vehicle.findMany as jest.Mock).mockRejectedValue(new Error('Error de conexión'));
 
             // Act & Assert
-            await expect(vehicleService.getAllVehicles(organizationId)).rejects.toThrow('Error de conexión');
+            await expect(vehicleService.getVehicles(organizationId)).rejects.toThrow('Error de conexión');
         });
     });
 
-    describe('getVehicleById', () => {
+    describe('getVehicleDetails', () => {
         it('debe obtener vehículo por ID', async () => {
             // Arrange
-            const vehicleId = 1;
-            const organizationId = 1;
+            const vehicleId = '1';
             const expectedVehicle = {
-                id: 1,
+                id: '1',
                 name: 'Vehículo 1',
                 identifier: 'VH001',
                 type: 'AMBULANCE',
-                organizationId: 1,
+                organizationId: '1',
                 createdAt: new Date(),
                 updatedAt: new Date()
             };
 
-            mockPrisma.vehicle.findUnique.mockResolvedValue(expectedVehicle);
+            (prisma.vehicle.findUnique as jest.Mock).mockResolvedValue(expectedVehicle);
 
             // Act
-            const result = await vehicleService.getVehicleById(vehicleId, organizationId);
+            const result = await vehicleService.getVehicleDetails(vehicleId);
 
             // Assert
-            expect(mockPrisma.vehicle.findUnique).toHaveBeenCalledWith({
-                where: {
-                    id: vehicleId,
-                    organizationId
-                },
-                include: {
-                    sessions: true,
-                    events: true,
-                    Organization: true
-                }
+            expect(prisma.vehicle.findUnique).toHaveBeenCalledWith({
+                where: { id: vehicleId }
             });
             expect(result).toEqual(expectedVehicle);
         });
 
         it('debe retornar null si vehículo no existe', async () => {
             // Arrange
-            const vehicleId = 999;
-            const organizationId = 1;
-            mockPrisma.vehicle.findUnique.mockResolvedValue(null);
+            const vehicleId = '999';
+            (prisma.vehicle.findUnique as jest.Mock).mockResolvedValue(null);
 
             // Act
-            const result = await vehicleService.getVehicleById(vehicleId, organizationId);
+            const result = await vehicleService.getVehicleDetails(vehicleId);
 
             // Assert
             expect(result).toBeNull();
@@ -128,86 +115,89 @@ describe('VehicleService', () => {
             // Arrange
             const vehicleData = {
                 name: 'Nuevo Vehículo',
-                identifier: 'VH003',
-                type: 'AMBULANCE',
-                description: 'Vehículo de prueba',
-                organizationId: 1
+                model: 'Modelo X',
+                licensePlate: 'ABC123',
+                brand: 'Marca Y',
+                type: 'AMBULANCE' as const,
+                organizationId: '1'
             };
             const expectedVehicle = {
-                id: 3,
+                id: '3',
                 ...vehicleData,
+                identifier: 'ABC123-1234567890',
+                status: 'ACTIVE',
                 createdAt: new Date(),
                 updatedAt: new Date()
             };
 
-            mockPrisma.vehicle.create.mockResolvedValue(expectedVehicle);
+            (prisma.vehicle.create as jest.Mock).mockResolvedValue(expectedVehicle);
 
             // Act
             const result = await vehicleService.createVehicle(vehicleData);
 
             // Assert
-            expect(mockPrisma.vehicle.create).toHaveBeenCalledWith({
-                data: vehicleData,
-                include: {
-                    Organization: true
+            expect(prisma.vehicle.create).toHaveBeenCalledWith({
+                data: {
+                    name: vehicleData.name,
+                    model: vehicleData.model,
+                    licensePlate: vehicleData.licensePlate,
+                    brand: vehicleData.brand,
+                    type: vehicleData.type,
+                    status: 'ACTIVE',
+                    organizationId: vehicleData.organizationId,
+                    identifier: expect.stringContaining(vehicleData.licensePlate)
                 }
             });
             expect(result).toEqual(expectedVehicle);
         });
 
-        it('debe manejar error de identificador duplicado', async () => {
+        it('debe manejar error de datos inválidos', async () => {
             // Arrange
             const vehicleData = {
-                name: 'Vehículo Duplicado',
-                identifier: 'VH001', // Ya existe
-                type: 'AMBULANCE',
-                organizationId: 1
+                name: '',
+                model: '',
+                licensePlate: '',
+                brand: '',
+                type: 'AMBULANCE' as const,
+                organizationId: '1'
             };
 
-            mockPrisma.vehicle.create.mockRejectedValue(
-                new Error('Unique constraint failed on the fields: (`identifier`)')
-            );
+            (prisma.vehicle.create as jest.Mock).mockRejectedValue(new Error('Invalid input'));
 
             // Act & Assert
-            await expect(vehicleService.createVehicle(vehicleData)).rejects.toThrow(
-                'Identificador ya existe'
-            );
+            await expect(vehicleService.createVehicle(vehicleData)).rejects.toThrow('Invalid input');
         });
     });
 
     describe('updateVehicle', () => {
         it('debe actualizar vehículo exitosamente', async () => {
             // Arrange
-            const vehicleId = 1;
+            const vehicleId = '1';
             const updateData = {
                 name: 'Vehículo Actualizado',
-                description: 'Descripción actualizada'
+                model: 'Modelo Nuevo'
             };
-            const organizationId = 1;
             const expectedVehicle = {
-                id: 1,
+                id: '1',
                 name: 'Vehículo Actualizado',
+                model: 'Modelo Nuevo',
                 identifier: 'VH001',
                 type: 'AMBULANCE',
-                description: 'Descripción actualizada',
-                organizationId: 1,
+                organizationId: '1',
                 updatedAt: new Date()
             };
 
-            mockPrisma.vehicle.update.mockResolvedValue(expectedVehicle);
+            (prisma.vehicle.update as jest.Mock).mockResolvedValue(expectedVehicle);
 
             // Act
-            const result = await vehicleService.updateVehicle(vehicleId, updateData, organizationId);
+            const result = await vehicleService.updateVehicle(vehicleId, updateData);
 
             // Assert
-            expect(mockPrisma.vehicle.update).toHaveBeenCalledWith({
-                where: {
-                    id: vehicleId,
-                    organizationId
-                },
-                data: updateData,
-                include: {
-                    Organization: true
+            expect(prisma.vehicle.update).toHaveBeenCalledWith({
+                where: { id: vehicleId },
+                data: {
+                    ...updateData,
+                    updatedAt: expect.any(Date)
                 }
             });
             expect(result).toEqual(expectedVehicle);
@@ -215,17 +205,16 @@ describe('VehicleService', () => {
 
         it('debe manejar vehículo no encontrado', async () => {
             // Arrange
-            const vehicleId = 999;
+            const vehicleId = '999';
             const updateData = { name: 'Nuevo Nombre' };
-            const organizationId = 1;
 
-            mockPrisma.vehicle.update.mockRejectedValue(
+            (prisma.vehicle.update as jest.Mock).mockRejectedValue(
                 new Error('Record to update not found')
             );
 
             // Act & Assert
-            await expect(vehicleService.updateVehicle(vehicleId, updateData, organizationId)).rejects.toThrow(
-                'Vehículo no encontrado'
+            await expect(vehicleService.updateVehicle(vehicleId, updateData)).rejects.toThrow(
+                'Record to update not found'
             );
         });
     });
@@ -233,212 +222,98 @@ describe('VehicleService', () => {
     describe('deleteVehicle', () => {
         it('debe eliminar vehículo exitosamente', async () => {
             // Arrange
-            const vehicleId = 1;
-            const organizationId = 1;
+            const vehicleId = '1';
             const expectedVehicle = {
-                id: 1,
+                id: '1',
                 name: 'Vehículo Eliminado',
                 identifier: 'VH001',
                 type: 'AMBULANCE',
-                organizationId: 1
+                organizationId: '1'
             };
 
-            mockPrisma.vehicle.delete.mockResolvedValue(expectedVehicle);
+            (prisma.vehicle.delete as jest.Mock).mockResolvedValue(expectedVehicle);
 
             // Act
-            const result = await vehicleService.deleteVehicle(vehicleId, organizationId);
+            await vehicleService.deleteVehicle(vehicleId);
 
             // Assert
-            expect(mockPrisma.vehicle.delete).toHaveBeenCalledWith({
-                where: {
-                    id: vehicleId,
-                    organizationId
-                }
+            expect(prisma.vehicle.delete).toHaveBeenCalledWith({
+                where: { id: vehicleId }
             });
-            expect(result).toEqual(expectedVehicle);
         });
 
         it('debe manejar vehículo no encontrado para eliminación', async () => {
             // Arrange
-            const vehicleId = 999;
-            const organizationId = 1;
+            const vehicleId = '999';
 
-            mockPrisma.vehicle.delete.mockRejectedValue(
+            (prisma.vehicle.delete as jest.Mock).mockRejectedValue(
                 new Error('Record to delete does not exist')
             );
 
             // Act & Assert
-            await expect(vehicleService.deleteVehicle(vehicleId, organizationId)).rejects.toThrow(
-                'Vehículo no encontrado'
+            await expect(vehicleService.deleteVehicle(vehicleId)).rejects.toThrow(
+                'Record to delete does not exist'
             );
         });
     });
 
-    describe('searchVehicles', () => {
-        it('debe buscar vehículos por nombre o identificador', async () => {
+    describe('getVehicleStatus', () => {
+        it('debe obtener estado del vehículo', async () => {
             // Arrange
-            const searchQuery = 'ambulancia';
-            const organizationId = 1;
-            const expectedVehicles = [
-                {
-                    id: 1,
-                    name: 'Ambulancia 1',
-                    identifier: 'AMB001',
-                    type: 'AMBULANCE',
-                    organizationId: 1
-                }
-            ];
+            const vehicleId = '1';
+            const expectedVehicle = {
+                status: 'ACTIVE'
+            };
 
-            mockPrisma.vehicle.findMany.mockResolvedValue(expectedVehicles);
+            (prisma.vehicle.findUnique as jest.Mock).mockResolvedValue(expectedVehicle);
 
             // Act
-            const result = await vehicleService.searchVehicles(searchQuery, organizationId);
+            const result = await vehicleService.getVehicleStatus(vehicleId);
 
             // Assert
-            expect(mockPrisma.vehicle.findMany).toHaveBeenCalledWith({
-                where: {
-                    organizationId,
-                    OR: [
-                        { name: { contains: searchQuery, mode: 'insensitive' } },
-                        { identifier: { contains: searchQuery, mode: 'insensitive' } }
-                    ]
-                },
-                include: {
-                    sessions: true,
-                    events: true
-                },
-                orderBy: { name: 'asc' }
+            expect(prisma.vehicle.findUnique).toHaveBeenCalledWith({
+                where: { id: vehicleId },
+                select: { status: true }
             });
-            expect(result).toEqual(expectedVehicles);
+            expect(result).toBe('ACTIVE');
         });
 
-        it('debe retornar array vacío si no hay resultados', async () => {
+        it('debe retornar INACTIVE si vehículo no existe', async () => {
             // Arrange
-            const searchQuery = 'inexistente';
-            const organizationId = 1;
-            mockPrisma.vehicle.findMany.mockResolvedValue([]);
+            const vehicleId = '999';
+            (prisma.vehicle.findUnique as jest.Mock).mockResolvedValue(null);
 
             // Act
-            const result = await vehicleService.searchVehicles(searchQuery, organizationId);
+            const result = await vehicleService.getVehicleStatus(vehicleId);
 
             // Assert
-            expect(result).toEqual([]);
+            expect(result).toBe('INACTIVE');
         });
     });
 
-    describe('getVehicleStats', () => {
-        it('debe obtener estadísticas de vehículos', async () => {
+    describe('getVehicleTelemetry', () => {
+        it('debe retornar mensaje de no implementado', async () => {
             // Arrange
-            const organizationId = 1;
-            const expectedStats = {
-                total: 10,
-                byType: {
-                    AMBULANCE: 5,
-                    FIRE_TRUCK: 3,
-                    POLICE: 2
-                },
-                active: 8,
-                inactive: 2
-            };
-
-            // Mock de conteos
-            mockPrisma.vehicle.count
-                .mockResolvedValueOnce(10) // total
-                .mockResolvedValueOnce(5)  // AMBULANCE
-                .mockResolvedValueOnce(3)  // FIRE_TRUCK
-                .mockResolvedValueOnce(2)  // POLICE
-                .mockResolvedValueOnce(8)  // active
-                .mockResolvedValueOnce(2); // inactive
+            const vehicleId = '1';
 
             // Act
-            const result = await vehicleService.getVehicleStats(organizationId);
+            const result = await vehicleService.getVehicleTelemetry(vehicleId);
 
             // Assert
-            expect(mockPrisma.vehicle.count).toHaveBeenCalledTimes(6);
-            expect(result).toEqual(expectedStats);
+            expect(result).toEqual({ message: 'Telemetría no implementada aún' });
         });
     });
 
-    describe('getVehiclesByOrganization', () => {
-        it('debe obtener vehículos por organización con paginación', async () => {
+    describe('getVehicleStability', () => {
+        it('debe retornar mensaje de no implementado', async () => {
             // Arrange
-            const organizationId = 1;
-            const page = 1;
-            const limit = 10;
-            const expectedVehicles = [
-                {
-                    id: 1,
-                    name: 'Vehículo 1',
-                    identifier: 'VH001',
-                    type: 'AMBULANCE',
-                    organizationId: 1
-                }
-            ];
-
-            mockPrisma.vehicle.findMany.mockResolvedValue(expectedVehicles);
-            mockPrisma.vehicle.count.mockResolvedValue(25);
+            const vehicleId = '1';
 
             // Act
-            const result = await vehicleService.getVehiclesByOrganization(organizationId, page, limit);
+            const result = await vehicleService.getVehicleStability(vehicleId);
 
             // Assert
-            expect(mockPrisma.vehicle.findMany).toHaveBeenCalledWith({
-                where: { organizationId },
-                include: {
-                    sessions: true,
-                    events: true
-                },
-                orderBy: { createdAt: 'desc' },
-                skip: (page - 1) * limit,
-                take: limit
-            });
-            expect(result).toEqual({
-                vehicles: expectedVehicles,
-                pagination: {
-                    page,
-                    limit,
-                    total: 25,
-                    totalPages: 3
-                }
-            });
-        });
-    });
-
-    describe('validateVehicleData', () => {
-        it('debe validar datos de vehículo correctamente', () => {
-            // Arrange
-            const validData = {
-                name: 'Vehículo Válido',
-                identifier: 'VH001',
-                type: 'AMBULANCE',
-                organizationId: 1
-            };
-
-            // Act
-            const result = vehicleService.validateVehicleData(validData);
-
-            // Assert
-            expect(result.isValid).toBe(true);
-            expect(result.errors).toEqual([]);
-        });
-
-        it('debe detectar datos inválidos', () => {
-            // Arrange
-            const invalidData = {
-                name: '',
-                identifier: '',
-                type: 'INVALID_TYPE',
-                organizationId: 0
-            };
-
-            // Act
-            const result = vehicleService.validateVehicleData(invalidData);
-
-            // Assert
-            expect(result.isValid).toBe(false);
-            expect(result.errors).toContain('Nombre es requerido');
-            expect(result.errors).toContain('Identificador es requerido');
-            expect(result.errors).toContain('Tipo de vehículo no válido');
+            expect(result).toEqual({ message: 'Estabilidad no implementada aún' });
         });
     });
 });

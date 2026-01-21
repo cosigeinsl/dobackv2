@@ -19,10 +19,10 @@
 
 ## 🚀 **Scripts Disponibles**
 
-### **1. `.\subir.ps1` - PRINCIPAL (USO DIARIO)**
+### **1. `.\scripts\utils\subir.ps1` - PRINCIPAL (USO DIARIO)**
 
 ```powershell
-.\subir.ps1
+.\scripts\utils\subir.ps1
 ```
 
 **Qué hace:**
@@ -176,7 +176,7 @@ git push origin --delete nombre-rama
 ### **Método 1: Con Script (Recomendado)**
 
 ```powershell
-.\subir.ps1
+.\scripts\utils\subir.ps1
 ```
 
 ---
@@ -238,7 +238,7 @@ Es una petición para fusionar cambios de una rama (ej: `testeo-kpis`) a otra (e
 
 **Paso 1: Subir tu rama**
 ```powershell
-.\subir.ps1
+.\scripts\utils\subir.ps1
 # Mensaje: "feat: Implementadas nuevas reglas de KPIs"
 ```
 
@@ -393,11 +393,11 @@ git push -u origin feat-reportes-pdf
 # 3. Hacer cambios en archivos...
 
 # 4. Guardar cambios frecuentemente
-.\subir.ps1
+.\scripts\utils\subir.ps1
 # Mensaje: "feat: Añadido generador de PDF"
 
 # 5. Más cambios...
-.\subir.ps1
+.\scripts\utils\subir.ps1
 # Mensaje: "feat: Añadidos gráficos al PDF"
 
 # 6. Cuando termines, crear Pull Request en GitHub
@@ -430,7 +430,7 @@ git push -u origin fix-bug-dashboard
 # 3. Corregir el bug...
 
 # 4. Guardar y subir
-.\subir.ps1
+.\scripts\utils\subir.ps1
 # Mensaje: "fix: Corregido error en KPIs"
 
 # 5. Fusionar inmediatamente a main
@@ -450,13 +450,13 @@ git branch -d fix-bug-dashboard
 # Opción 1: Directamente en main (cambios pequeños)
 git checkout main
 # ... hacer cambios ...
-.\subir.ps1
+.\scripts\utils\subir.ps1
 
 # Opción 2: En rama (cambios grandes/experimentales)
 git checkout -b mejoras-dashboard
 git push -u origin mejoras-dashboard
 # ... hacer cambios ...
-.\subir.ps1
+.\scripts\utils\subir.ps1
 # ... cuando termines, Pull Request
 ```
 
@@ -550,7 +550,7 @@ git diff main..testeo-kpis
 | **Crear rama** | `git checkout -b nombre-rama` |
 | **Cambiar rama** | `git checkout nombre-rama` |
 | **Ver ramas** | `git branch` |
-| **Subir cambios (script)** | `.\subir.ps1` |
+| **Subir cambios (script)** | `.\scripts\utils\subir.ps1` |
 | **Añadir archivos** | `git add .` |
 | **Commit** | `git commit -m "mensaje"` |
 | **Subir a GitHub** | `git push origin rama` |
@@ -576,11 +576,11 @@ git push -u origin feat-exportar-excel
 # Trabajar... modificar archivos...
 
 # Guardar progreso
-.\subir.ps1
+.\scripts\utils\subir.ps1
 # Mensaje: "feat: Añadida función de exportar a Excel"
 
 # Más trabajo...
-.\subir.ps1
+.\scripts\utils\subir.ps1
 # Mensaje: "feat: Añadidos estilos al Excel"
 
 # Terminar
@@ -593,7 +593,7 @@ git push -u origin feat-exportar-excel
 
 ```powershell
 # Ya estás en main
-.\subir.ps1
+.\scripts\utils\subir.ps1
 # Mensaje: "fix: Corregido typo en README"
 ```
 
@@ -606,7 +606,7 @@ git push -u origin feat-exportar-excel
 git checkout -b experimental-nueva-ui
 
 # Probar cosas...
-.\subir.ps1
+.\scripts\utils\subir.ps1
 
 # Si funciona: fusionar a main
 # Si NO funciona: simplemente eliminar la rama
@@ -629,7 +629,7 @@ git branch -d experimental-nueva-ui
 ✅ **Haz commits frecuentes** - Mejor muchos commits pequeños que uno gigante  
 ✅ **Mensajes descriptivos** - Usa "feat:", "fix:", "docs:", etc.  
 ✅ **Crea ramas para experimentar** - No tengas miedo de probar cosas  
-✅ **Sincroniza con GitHub diariamente** - Usa `.\subir.ps1` al final del día  
+✅ **Sincroniza con GitHub diariamente** - Usa `.\scripts\utils\subir.ps1` al final del día  
 ✅ **Revisa cambios antes de subir** - Usa `git status` y `git diff`  
 ✅ **No subas archivos sensibles** - `.env`, contraseñas, API keys (ya protegidos)  
 

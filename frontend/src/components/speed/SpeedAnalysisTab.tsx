@@ -28,7 +28,6 @@ import { SpeedViolation, SpeedViolationRoadType } from '../../types/deviceContro
 import { formatTimestamp } from '../../utils/formatters';
 import { normalizeBackendViolations } from '../../utils/kpiTransformers';
 import { logger } from '../../utils/logger';
-import TabExportButton from '../export/TabExportButton';
 import { getVehicleParkCenter } from '../../utils/mapHelpers';
 import LocationDisplay from '../LocationDisplay';
 import SpeedViolationPopup from '../SpeedViolationPopup';
@@ -487,9 +486,9 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                 }
             ];
 
-            // Incluir todos los excesos si se solicita, sino top 100
-            const violationsToInclude = exportOptions?.includeAllEvents
-                ? (violations.length > 100 ? violations.slice(0, 100) : violations)
+            // Incluir todos los excesos si se solicita explícitamente, sino top 100
+            const violationsToInclude = exportOptions?.includeAllEvents === true
+                ? violations
                 : violations.slice(0, 100);
 
             const violationsData = violationsToInclude.map(v => ({
@@ -789,14 +788,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                 <SelectedFiltersBar />
             </div>
 
-            {/* Botón Exportar PDF */}
-            <div style={{ margin: '0 24px 16px 24px' }}>
-                <TabExportButton
-                    onExport={handleExportPDF}
-                    isExporting={isExporting}
-                    label="Exportar Reporte de Velocidad"
-                />
-            </div>
+            {/* ✅ ELIMINADO: Botón de exportación duplicado - usar el botón PDF de GlobalFiltersBar */}
             {/* Filtros */}
             <div className="rounded-xl shadow-sm border border-blue-300 p-2" style={{ margin: '4px 24px 0 24px', backgroundColor: '#ffffff' }}>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">

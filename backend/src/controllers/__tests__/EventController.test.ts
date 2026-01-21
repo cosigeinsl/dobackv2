@@ -1,10 +1,9 @@
 import { Request, Response } from 'express';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventService } from '../../services/EventService';
 import { EventController } from '../EventController';
 
 // Mock de EventService
-vi.mock('../../services/EventService');
+jest.mock('../../services/EventService');
 
 describe('EventController', () => {
     let eventController: EventController;
@@ -14,16 +13,16 @@ describe('EventController', () => {
 
     beforeEach(() => {
         mockEventService = {
-            getAllEvents: vi.fn(),
-            getEventById: vi.fn(),
-            createEvent: vi.fn(),
-            updateEvent: vi.fn(),
-            deleteEvent: vi.fn(),
-            getEventsByVehicle: vi.fn(),
-            getEventsBySession: vi.fn(),
-            getEventsByDateRange: vi.fn(),
-            getCriticalEvents: vi.fn(),
-            getEventStats: vi.fn()
+            getAllEvents: jest.fn(),
+            getEventById: jest.fn(),
+            createEvent: jest.fn(),
+            updateEvent: jest.fn(),
+            deleteEvent: jest.fn(),
+            getEventsByVehicle: jest.fn(),
+            getEventsBySession: jest.fn(),
+            getEventsByDateRange: jest.fn(),
+            getCriticalEvents: jest.fn(),
+            getEventStats: jest.fn()
         };
 
         (EventService as any).mockImplementation(() => mockEventService);
@@ -39,11 +38,11 @@ describe('EventController', () => {
         };
 
         mockResponse = {
-            status: vi.fn().mockReturnThis(),
-            json: vi.fn().mockReturnThis()
+            status: jest.fn().mockReturnThis(),
+            json: jest.fn().mockReturnThis()
         };
 
-        vi.clearAllMocks();
+        jest.clearAllMocks();
     });
 
     describe('getAllEvents', () => {

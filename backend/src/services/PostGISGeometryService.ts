@@ -80,6 +80,44 @@ export class PostGISGeometryService {
     }
 
     /**
+     * ✅ OPTIMIZACIÓN N+1: Verifica un punto contra todas las zonas en una sola query
+     * Retorna la primera zona que contiene el punto, ordenada por prioridad (PARK > WORKSHOP > SENSITIVE)
+     */
+    async findZoneForPoint(
+        pointLon: number,
+        pointLat: number,
+        organizationId: string
+    ): Promise<{ id: string; type: string } | null> {
+        try {
+            const result = await this.prisma.$queryRaw<Array<{ id: string; type: string }>>`
+                SELECT 
+                    z.id,
+                    z.type
+                FROM "Zone" z
+                WHERE z."organizationId" = ${organizationId}
+                  AND z.geometry_postgis IS NOT NULL
+                  AND ST_Contains(
+                      z.geometry_postgis,
+                      ST_SetSRID(ST_Point(${pointLon}, ${pointLat}), 4326)
+                  )
+                ORDER BY 
+                    CASE z.type
+                        WHEN 'PARK' THEN 1
+                        WHEN 'WORKSHOP' THEN 2
+                        WHEN 'SENSITIVE' THEN 3
+                        ELSE 4
+                    END
+                LIMIT 1
+            `;
+
+            return result[0] || null;
+        } catch (error) {
+            logger.error('Error encontrando zona para punto:', error);
+            return null;
+        }
+    }
+
+    /**
      * Verifica si un punto está dentro de un parque usando PostGIS
      */
     async isPointInPark(

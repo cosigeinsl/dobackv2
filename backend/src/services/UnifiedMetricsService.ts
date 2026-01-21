@@ -391,7 +391,7 @@ class UnifiedMetricsService {
             };
         }
 
-        const segments = await withPrismaReconnect(() => this.prisma.operational_state_segments.findMany({
+        const segments = await withPrismaReconnect(() => this.prisma.operationalStateSegment.findMany({
             where: {
                 sessionId: { in: sessionIds }
             },
@@ -529,7 +529,7 @@ class UnifiedMetricsService {
             : 0;
 
         // Calcular salidas de emergencia
-        const segments = await withPrismaReconnect(() => this.prisma.operational_state_segments.findMany({
+        const segments = await withPrismaReconnect(() => this.prisma.operationalStateSegment.findMany({
             where: { sessionId: { in: sessionIds } },
             select: { clave: true, startTime: true },
             orderBy: { startTime: 'asc' }

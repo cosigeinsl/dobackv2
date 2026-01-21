@@ -250,7 +250,7 @@
    npx prisma generate
    ```
 
-4. **Reiniciar Servicios con `iniciardev.ps1`**:
+4. **Reiniciar Servicios con `scripts\utils\iniciardev.ps1`**:
    - Backend: Puerto 9998
    - Frontend: Puerto 5174
 

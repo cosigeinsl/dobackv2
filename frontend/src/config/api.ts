@@ -35,6 +35,7 @@ export const STABILITY_ENDPOINTS = {
     REGENERATE_ALL: `${API_BASE_URL}/api/stability/regenerate-all-events`,
     SESSIONS: `${API_BASE_URL}/api/stability/sessions`,
     EVENTS: `${API_BASE_URL}/api/stability/events`,
+    SESSION_DATA: (sessionId: string) => `${API_BASE_URL}/api/stability/session/${sessionId}/data`,
 } as const;
 
 // Endpoints de reportes

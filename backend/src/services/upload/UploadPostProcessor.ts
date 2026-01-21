@@ -2,21 +2,64 @@
  * 🔄 POST-PROCESSOR DE UPLOAD
  * 
  * Ejecuta tareas automáticas tras crear sesiones:
- * - Generar eventos de estabilidad
+ * - Generar eventos de estabilidad (usando detector canónico EventDetectorWithGPS)
  * - Generar segmentos operacionales
  * - Invalidar cache de KPIs
  * 
- * @version 1.0
+ * @version 1.1
  * @date 2025-10-15
+ * @updated 2026-01-13 - Migrado de detector legacy a EventDetectorWithGPS (canónico)
  */
 
 import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
-import { generateStabilityEventsForSession } from '../eventDetector';
+import { createHash, randomUUID } from 'crypto';
+// ✅ FIX: Migrado de detector legacy a detector canónico
+// import { generateStabilityEventsForSession } from '../eventDetector'; // ❌ DEPRECATED
+import { EventDetectorWithGPS } from '../EventDetectorWithGPS';
 import { geofenceDetectorService } from '../geoprocessing/GeofenceDetectorService';
 import { kpiCacheService } from '../KPICacheService';
 import { invalidateCachesByOrganization } from '../CacheService';
 import { convertSegmentsToOperationalKeys, generateOperationalSegments } from '../OperationalKeyCalculator';
+
+/**
+ * Genera un UUID determinístico a partir de un string
+ * Usa SHA-256 hash y convierte a formato UUID v4
+ * ✅ CORRECCIÓN: Asegurar que el UUID generado sea válido para PostgreSQL
+ */
+function generateDeterministicUUID(content: string): string {
+    const hash = createHash('sha256').update(content).digest('hex');
+    // Tomar los primeros 32 caracteres y formatear como UUID v4
+    // Formato UUID v4: xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx
+    // donde y es 8, 9, A, o B (variante)
+    // ✅ CORRECCIÓN: Asegurar que el variant field (4to grupo) tenga primer dígito 8, 9, A, o B
+    const variantByte = parseInt(hash.substring(16, 18), 16);
+    // Variant bits: bit 7 = 1, bit 6 = 0
+    // Esto da valores 0x80-0xBF, pero necesitamos asegurar que el primer hex digit sea 8, 9, A, o B
+    // Máscara: & 0x3f (mantiene bits 0-5) | 0x80 (fija bit 7 = 1, bit 6 = 0)
+    const variantValue = (variantByte & 0x3f) | 0x80; // 0x80-0xBF
+    // ✅ VERIFICACIÓN: Asegurar que el primer hex digit sea 8, 9, A, o B
+    // Si el valor es 0xC0-0xBF, ajustar a 0x80-0xBF
+    const adjustedVariant = variantValue > 0xBF ? (variantValue & 0x3f) | 0x80 : variantValue;
+    
+    const uuid = [
+        hash.substring(0, 8),
+        hash.substring(8, 12),
+        '4' + hash.substring(13, 16), // Versión 4
+        adjustedVariant.toString(16).padStart(2, '0') + hash.substring(18, 20), // Variante (8, 9, A, o B)
+        hash.substring(20, 32)
+    ].join('-');
+    
+    // ✅ VALIDACIÓN: Verificar que el UUID generado sea válido
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(uuid)) {
+        logger.error(`❌ UUID generado inválido: ${uuid} (contenido: ${content})`);
+        // Fallback: generar UUID aleatorio si el determinístico falla
+        return randomUUID();
+    }
+    
+    return uuid;
+}
 
 export interface SessionEventsSummary {
     sessionId: string;
@@ -95,10 +138,40 @@ export class UploadPostProcessor {
 
         results.duration = Date.now() - startTime;
 
+        // ✅ MEJORADO: Resumen final detallado del post-procesamiento
+        const totalSessions = results.sessionIds.length;
+        const sessionsWithEvents = results.sessionDetails?.filter(s => s.eventsGenerated > 0).length || 0;
+        const sessionsWithGeofenceEvents = results.sessionDetails?.filter(s => (s.geofenceEvents || 0) > 0).length || 0;
+        const totalViolations = results.sessionDetails?.reduce((sum, s) => sum + (s.speedViolations || 0), 0) || 0;
+        const totalGeofenceEvents = results.sessionDetails?.reduce((sum, s) => sum + (s.geofenceEvents || 0), 0) || 0;
+
         logger.info(`✅ Post-procesamiento completado en ${results.duration}ms`, {
-            eventsGenerated: results.eventsGenerated,
-            segmentsGenerated: results.segmentsGenerated,
-            errorsCount: results.errors.length
+            sesiones_procesadas: totalSessions,
+            eventos_estabilidad: {
+                total: results.eventsGenerated,
+                sesiones_con_eventos: sessionsWithEvents,
+                promedio_por_sesion: totalSessions > 0 ? (results.eventsGenerated / totalSessions).toFixed(1) : '0'
+            },
+            eventos_geocerca: {
+                total: totalGeofenceEvents,
+                sesiones_con_eventos: sessionsWithGeofenceEvents
+            },
+            violaciones_velocidad: {
+                total: totalViolations,
+                sesiones_con_violaciones: results.sessionDetails?.filter(s => (s.speedViolations || 0) > 0).length || 0
+            },
+            segmentos_operacionales: {
+                total: results.segmentsGenerated,
+                promedio_por_sesion: totalSessions > 0 ? (results.segmentsGenerated / totalSessions).toFixed(1) : '0'
+            },
+            errores: results.errors.length,
+            detalles_por_sesion: results.sessionDetails?.map(s => ({
+                sessionId: s.sessionId.substring(0, 8) + '...',
+                eventos_estabilidad: s.eventsGenerated,
+                eventos_geocerca: s.geofenceEvents || 0,
+                violaciones_velocidad: s.speedViolations || 0,
+                segmentos: s.segmentsGenerated
+            }))
         });
 
         return results;
@@ -129,14 +202,32 @@ export class UploadPostProcessor {
 
         // 1. Obtener conteo de mediciones
         try {
+            // ✅ CORRECCIÓN: Verificar que los modelos estén disponibles antes de usarlos
+            if (!prisma.gpsMeasurement || !prisma.stabilityMeasurement) {
+                logger.warn(`⚠️ Modelos de Prisma no disponibles, usando consultas raw`);
+                const [gpsResult, stabilityResult] = await Promise.all([
+                    prisma.$queryRaw<Array<{ count: bigint }>>`
+                        SELECT COUNT(*)::bigint as count FROM "GpsMeasurement" WHERE "sessionId" = ${sessionId}
+                    `,
+                    prisma.$queryRaw<Array<{ count: bigint }>>`
+                        SELECT COUNT(*)::bigint as count FROM "StabilityMeasurement" WHERE "sessionId" = ${sessionId}
+                    `
+                ]);
+                summary.gpsPoints = Number(gpsResult[0]?.count || 0);
+                summary.stabilityMeasurements = Number(stabilityResult[0]?.count || 0);
+            } else {
             const [gpsCount, stabilityCount] = await Promise.all([
                 prisma.gpsMeasurement.count({ where: { sessionId } }),
                 prisma.stabilityMeasurement.count({ where: { sessionId } })
             ]);
             summary.gpsPoints = gpsCount;
             summary.stabilityMeasurements = stabilityCount;
+            }
         } catch (error: any) {
             logger.warn(`⚠️ Error obteniendo conteo de mediciones: ${error.message}`);
+            // Continuar con valores por defecto (0)
+            summary.gpsPoints = 0;
+            summary.stabilityMeasurements = 0;
         }
 
         // 2. ✅ CORRECCIÓN: Generar segmentos operacionales PRIMERO (antes de eventos)
@@ -171,16 +262,38 @@ export class UploadPostProcessor {
         }
 
         // 3. Generar eventos de estabilidad (DESPUÉS de segmentos operacionales)
+        // ✅ FIX: Usar detector canónico EventDetectorWithGPS en lugar de legacy
         // ✅ Ahora los eventos pueden usar los segmentos para calcular keyType correctamente
         try {
-            const events = await generateStabilityEventsForSession(sessionId);
-            results.eventsGenerated += events.length;
-            summary.eventsGenerated = events.length;
+            logger.info(`🔍 [DETECCIÓN EVENTOS] Iniciando para sesión ${sessionId.substring(0, 8)}...:`, {
+                mediciones_estabilidad: summary.stabilityMeasurements,
+                puntos_gps: summary.gpsPoints,
+                tiene_datos_suficientes: summary.stabilityMeasurements > 0 && summary.gpsPoints > 0
+            });
+            
+            const detector = new EventDetectorWithGPS();
+            const detectionResult = await detector.detectarYGuardarEventos(sessionId);
+            const eventsCount = detectionResult.guardados;
+            results.eventsGenerated += eventsCount;
+            summary.eventsGenerated = eventsCount;
+
+            // ✅ MEJORADO: Calcular porcentaje basado en mediciones de estabilidad disponibles
+            const porcentajeDetectado = summary.stabilityMeasurements > 0 
+                ? ((detectionResult.total / summary.stabilityMeasurements) * 100).toFixed(2) + '%' 
+                : '0%';
 
             // ✅ Logging adicional para diagnosticar eventos
-            logger.info(`📊 Generación de eventos para ${sessionId}:`, {
-                eventos_detectados: events.length,
-                tiene_eventos: events.length > 0
+            // ✅ MEJORADO: Logging más visible y detallado de eventos de estabilidad
+            logger.info(`📊 [EVENTOS ESTABILIDAD] Sesión ${sessionId.substring(0, 8)}...:`, {
+                eventos_detectados: detectionResult.total,
+                eventos_guardados: eventsCount,
+                eventos_descartados: detectionResult.total - eventsCount,
+                tiene_eventos: eventsCount > 0,
+                porcentaje_guardado: detectionResult.total > 0 
+                    ? ((eventsCount / detectionResult.total) * 100).toFixed(1) + '%' 
+                    : '0%',
+                porcentaje_detectado: porcentajeDetectado,
+                mediciones_analizadas: summary.stabilityMeasurements
             });
 
             // ✅ NUEVO: Obtener los eventos guardados de la BD para incluir en el resumen
@@ -200,7 +313,8 @@ export class UploadPostProcessor {
 
             logger.info(`📋 Eventos recuperados de BD para sesión ${sessionId}:`, {
                 count: savedEvents.length,
-                totalDetected: events.length
+                totalDetected: detectionResult.total,
+                totalSaved: eventsCount
             });
 
             summary.events = savedEvents.map(e => ({
@@ -211,20 +325,39 @@ export class UploadPostProcessor {
                 lon: e.lon || undefined
             }));
 
-            logger.info(`✅ Eventos generados para sesión ${sessionId}:`, {
-                count: events.length
+            logger.info(`✅ Eventos generados para sesión ${sessionId} (detector canónico):`, {
+                total: detectionResult.total,
+                guardados: eventsCount
             });
 
             // ... existing code ...
             // 🚦 Validación: detectar eventos guardados sin GPS válido
-            const eventsWithoutGps = savedEvents.filter(e => !e.lat || !e.lon || e.lat === 0 || e.lon === 0);
+            // ✅ CORRECCIÓN: El filtro en DataCorrelationService debería prevenir esto,
+            // pero verificamos por si acaso hay eventos que se guardaron sin GPS válido
+            const eventsWithoutGps = savedEvents.filter(e => {
+                const hasValidCoords = e.lat && e.lon && e.lat !== 0 && e.lon !== 0;
+                const inValidRange = hasValidCoords && 
+                    e.lat >= 35 && e.lat <= 45 && 
+                    e.lon >= -10 && e.lon <= 5;
+                return !inValidRange;
+            });
             if (eventsWithoutGps.length > 0) {
+                // ✅ MEJORA: Cambiar a debug ya que el filtro debería prevenir esto
+                // Solo loguear como warning si hay muchos eventos sin GPS
+                if (eventsWithoutGps.length > savedEvents.length * 0.1) {
                 logger.warn('⚠️ Eventos de estabilidad sin coordenadas GPS válidas', {
                     sessionId,
                     totalSaved: savedEvents.length,
                     withoutGps: eventsWithoutGps.length,
+                        percentage: ((eventsWithoutGps.length / savedEvents.length) * 100).toFixed(2) + '%',
                     sample: eventsWithoutGps.slice(0, 3)
                 });
+                } else {
+                    logger.debug(`ℹ️ ${eventsWithoutGps.length} eventos sin GPS válido de ${savedEvents.length} totales (filtro debería prevenir esto)`, {
+                        sessionId,
+                        sample: eventsWithoutGps.slice(0, 2)
+                    });
+                }
                 summary.eventsGenerated = summary.eventsGenerated - eventsWithoutGps.length;
             }
             // ... existing code ...
@@ -372,46 +505,103 @@ export class UploadPostProcessor {
                 });
 
                 if (session) {
+                    // ✅ OPTIMIZACIÓN N+1: Cargar todas las geocercas una vez y verificar en batch
+                    const geofences = await prisma.geofence.findMany({
+                        where: {
+                            organizationId: session.organizationId,
+                            enabled: true
+                        },
+                        select: {
+                            type: true,
+                            geometryCenter: true,
+                            geometryRadius: true,
+                            geometry: true
+                        }
+                    });
+
                     // Filtrar violaciones dentro de geocercas (parques o talleres)
                     const speedViolationsData: any[] = [];
                     let descartadasPorGeocerca = 0;
 
-                    for (const exceso of excesos) {
-                        // Verificar si está dentro de una geocerca
-                        const geocercaResult = await prisma.$queryRaw<Array<{ count: bigint }>>`
-                            SELECT COUNT(*)::bigint as count
-                            FROM "Geofence"
-                            WHERE "organizationId" = ${session.organizationId}
-                              AND enabled = true
-                              AND (
-                                (type = 'CIRCLE' AND "geometryCenter" IS NOT NULL AND "geometryRadius" IS NOT NULL
-                                 AND ST_DWithin(
-                                     ST_SetSRID(ST_MakePoint(${exceso.lon}, ${exceso.lat}), 4326)::geography,
-                                     ST_SetSRID(ST_MakePoint((("geometryCenter"->>'lng')::text)::float, (("geometryCenter"->>'lat')::text)::float), 4326)::geography,
-                                     ("geometryRadius"::float)::int
-                                 ))
+                    // ✅ OPTIMIZACIÓN: Verificar todos los excesos usando PostGIS
+                    // Usar verificación individual (más robusto que batch, evita errores de parsing)
+                    let pointsInsideGeofences: Set<number> = new Set();
+                    
+                    if (excesos.length > 0 && geofences.length > 0) {
+                        // Verificar cada punto individualmente (más robusto que batch)
+                        for (let idx = 0; idx < excesos.length; idx++) {
+                            const exceso = excesos[idx];
+                            const lon = Number(exceso.lon);
+                            const lat = Number(exceso.lat);
+
+                            // Validar coordenadas
+                            if (isNaN(lon) || isNaN(lat) || !isFinite(lon) || !isFinite(lat) ||
+                                lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+                                continue;
+                            }
+                            
+                            try {
+                                // Verificar si está dentro de alguna geocerca
+                                const result = await prisma.$queryRaw<Array<{ count: bigint }>>`
+                                    SELECT COUNT(*)::bigint as count
+                                FROM "Geofence"
+                                WHERE "organizationId" = ${session.organizationId}
+                                  AND enabled = true
+                                      AND (
+                                        (type = 'CIRCLE' 
+                                         AND "geometryCenter" IS NOT NULL 
+                                         AND "geometryRadius" IS NOT NULL
+                                         AND ("geometryCenter"->>'lng') IS NOT NULL
+                                         AND ("geometryCenter"->>'lat') IS NOT NULL
+                                         AND (("geometryCenter"->>'lng')::text)::float IS NOT NULL
+                                         AND (("geometryCenter"->>'lat')::text)::float IS NOT NULL
+                                         AND ("geometryRadius"::float)::int > 0
+                                         AND ST_DWithin(
+                                             ST_SetSRID(ST_MakePoint(${lon}::float, ${lat}::float), 4326)::geography,
+                                             ST_SetSRID(ST_MakePoint(
+                                                 (("geometryCenter"->>'lng')::text)::float,
+                                                 (("geometryCenter"->>'lat')::text)::float
+                                             ), 4326)::geography,
+                                             ("geometryRadius"::float)::int
+                                         ))
                                 OR
-                                (type = 'POLYGON' AND geometry IS NOT NULL
-                                 AND ST_Within(
-                                     ST_SetSRID(ST_MakePoint(${exceso.lon}, ${exceso.lat}), 4326),
-                                     ST_SetSRID(ST_GeomFromGeoJSON(geometry::text), 4326)
-                                 ))
-                              )
-                        `.catch(() => {
-                            return [{ count: BigInt(0) }];
-                        });
+                                        (type = 'POLYGON' 
+                                         AND geometry_postgis IS NOT NULL 
+                                         AND ST_IsValid(geometry_postgis)
+                                         AND ST_Within(
+                                             ST_SetSRID(ST_MakePoint(${lon}::float, ${lat}::float), 4326),
+                                             geometry_postgis
+                                         ))
+                            )
+                                `;
+                                
+                                const count = result[0]?.count ? Number(result[0].count) : 0;
+                                if (count > 0) {
+                                    pointsInsideGeofences.add(idx);
+                                }
+                            } catch (pointError: any) {
+                                // Si falla la verificación de un punto, continuar con el siguiente
+                                logger.debug(`⚠️ Error verificando punto (${lat}, ${lon}) en geocercas: ${pointError.message}`);
+                                // No agregar a pointsInsideGeofences, continuar procesando
+                                continue;
+                            }
+                        }
+                    }
 
-                        const count = geocercaResult[0]?.count ? Number(geocercaResult[0].count) : 0;
-                        const dentro = count > 0;
-
-                        if (dentro) {
+                    // Procesar excesos, descartando los que están dentro de geocercas
+                    for (let idx = 0; idx < excesos.length; idx++) {
+                        if (pointsInsideGeofences.has(idx)) {
                             descartadasPorGeocerca++;
                             continue;
                         }
 
+                        const exceso = excesos[idx];
+
                         // Convertir ExcesoVelocidad a formato de speed_violations
+                        // ✅ CORRECCIÓN: Generar UUID válido determinístico basado en el contenido
+                        const violationContent = `${sessionId}_${exceso.timestamp.getTime()}_${exceso.lat}_${exceso.lon}`;
                         speedViolationsData.push({
-                            id: `${sessionId}_${exceso.timestamp.getTime()}_${exceso.lat}_${exceso.lon}`.replace(/[^a-zA-Z0-9_-]/g, '_'),
+                            id: generateDeterministicUUID(violationContent),
                             sessionId: sessionId,
                             timestamp: exceso.timestamp,
                             lat: exceso.lat,
@@ -432,15 +622,58 @@ export class UploadPostProcessor {
 
                     if (speedViolationsData.length > 0) {
                         // Limpiar registros previos para esta sesión
-                        await prisma.speed_violations.deleteMany({
+                        // ✅ CORRECCIÓN: Verificar que el modelo esté disponible antes de usarlo
+                        try {
+                            if (prisma.speedViolation) {
+                                await prisma.speedViolation.deleteMany({
                             where: { sessionId: sessionId }
-                        }).catch(() => {});
+                                });
+                            } else {
+                                // Fallback a $executeRaw
+                                await prisma.$executeRaw`
+                                    DELETE FROM speed_violations
+                                    WHERE "sessionId" = ${sessionId}
+                                `;
+                            }
+                        } catch (deleteError: any) {
+                            logger.debug(`⚠️ Error eliminando violaciones previas para sesión ${sessionId}:`, deleteError?.message);
+                            // Continuar aunque falle la eliminación
+                        }
 
                         // Guardar nuevas violaciones
-                        await prisma.speed_violations.createMany({
+                        try {
+                            if (prisma.speedViolation) {
+                                await prisma.speedViolation.createMany({
                             data: speedViolationsData,
                             skipDuplicates: true
                         });
+                            } else {
+                                // Fallback a $executeRaw (insert individual)
+                                for (const violation of speedViolationsData) {
+                                    await prisma.$executeRaw`
+                                        INSERT INTO speed_violations (
+                                            id, "sessionId", timestamp, lat, lon, speed, "speedLimit", excess,
+                                            "violationType", "roadType", "rotativoOn", "inPark", "vehicleId",
+                                            "organizationId", confidence, source
+                                        ) VALUES (
+                                            ${violation.id}::uuid, ${violation.sessionId}::uuid, ${violation.timestamp},
+                                            ${violation.lat}, ${violation.lon}, ${violation.speed}, ${violation.speedLimit},
+                                            ${violation.excess}, ${violation.violationType}, ${violation.roadType},
+                                            ${violation.rotativoOn}, ${violation.inPark}, ${violation.vehicleId}::uuid,
+                                            ${violation.organizationId}::uuid, ${violation.confidence}, ${violation.source}
+                                        )
+                                        ON CONFLICT (id) DO NOTHING
+                                    `;
+                                }
+                            }
+                        } catch (createError: any) {
+                            // Si es error de duplicado (P2002), ignorar (idempotencia)
+                            if (createError?.code === 'P2002') {
+                                logger.debug(`ℹ️ Violaciones duplicadas para sesión ${sessionId}, omitiendo.`);
+                            } else {
+                                throw createError;
+                            }
+                        }
 
                         summary.speedViolations = speedViolationsData.length;
                         logger.info(`✅ ${speedViolationsData.length} violaciones de velocidad guardadas para sesión ${sessionId} (${descartadasPorGeocerca} descartadas por estar en geocercas)`);
@@ -452,7 +685,13 @@ export class UploadPostProcessor {
                 logger.debug(`   ℹ️ No se detectaron excesos de velocidad para sesión ${sessionId}`);
             }
         } catch (speedError: any) {
-            logger.warn(`⚠️ Error analizando violaciones de velocidad para sesión ${sessionId}:`, speedError?.message);
+            // ✅ MEJORA: Logging más detallado del error
+            logger.warn(`⚠️ Error analizando violaciones de velocidad para sesión ${sessionId}:`, {
+                error: speedError?.message,
+                stack: speedError?.stack?.split('\n').slice(0, 3).join('\n'), // Primeras 3 líneas del stack
+                name: speedError?.name,
+                code: speedError?.code
+            });
             // No fallar el procesamiento completo si falla velocidad
         }
 

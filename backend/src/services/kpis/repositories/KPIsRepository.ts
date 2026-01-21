@@ -132,7 +132,7 @@ class KPIsRepository {
         }
 
         const segments = await withPrismaReconnect(() =>
-            prisma.operational_state_segments.findMany({
+            prisma.operationalStateSegment.findMany({
                 where,
                 select: {
                     sessionId: true,
@@ -166,7 +166,7 @@ class KPIsRepository {
         if (sessionIds.length === 0) return [];
 
         return withPrismaReconnect(() =>
-            prisma.operational_state_segments.findMany({
+            prisma.operationalStateSegment.findMany({
                 where: {
                     sessionId: { in: sessionIds },
                     clave: { in: [2, 3, 5] }
@@ -477,7 +477,7 @@ class KPIsRepository {
         }
 
         const groups = await withPrismaReconnect(() =>
-            prisma.operational_state_segments.groupBy({
+            prisma.operationalStateSegment.groupBy({
                 by: ['clave'],
                 where: { sessionId: { in: sessionIds } },
                 _count: { _all: true }

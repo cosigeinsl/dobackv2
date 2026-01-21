@@ -1,12 +1,11 @@
 import { Request, Response } from 'express';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../services/AuthService';
 import { NotificationService } from '../../services/NotificationService';
 import { AuthController } from '../AuthController';
 
 // Mock de AuthService
-vi.mock('../../services/AuthService');
-vi.mock('../../services/NotificationService');
+jest.mock('../../services/AuthService');
+jest.mock('../../services/NotificationService');
 
 describe('AuthController', () => {
     let authController: AuthController;
@@ -17,17 +16,17 @@ describe('AuthController', () => {
 
     beforeEach(() => {
         mockNotificationService = {
-            sendEmail: vi.fn(),
-            sendSMS: vi.fn()
+            sendEmail: jest.fn(),
+            sendSMS: jest.fn()
         };
 
         mockAuthService = {
-            login: vi.fn(),
-            register: vi.fn(),
-            validateToken: vi.fn(),
-            changePassword: vi.fn(),
-            resetPassword: vi.fn(),
-            refreshToken: vi.fn()
+            login: jest.fn(),
+            register: jest.fn(),
+            validateToken: jest.fn(),
+            changePassword: jest.fn(),
+            resetPassword: jest.fn(),
+            refreshToken: jest.fn()
         };
 
         (AuthService as any).mockImplementation(() => mockAuthService);
@@ -42,12 +41,12 @@ describe('AuthController', () => {
         };
 
         mockResponse = {
-            status: vi.fn().mockReturnThis(),
-            json: vi.fn().mockReturnThis(),
-            cookie: vi.fn().mockReturnThis()
+            status: jest.fn().mockReturnThis(),
+            json: jest.fn().mockReturnThis(),
+            cookie: jest.fn().mockReturnThis()
         };
 
-        vi.clearAllMocks();
+        jest.clearAllMocks();
     });
 
     describe('login', () => {

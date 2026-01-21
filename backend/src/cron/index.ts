@@ -11,6 +11,8 @@ import { AlertService } from '../services/AlertService';
 import { ScheduledReportService } from '../services/ScheduledReportService';
 import { ingestionService } from '../services/IngestionService';
 import { initializeReportScheduler } from '../services/ReportScheduler';
+import { MetricAggregationService } from '../services/MetricAggregationService';
+import { PerformanceAlertService } from '../services/PerformanceAlertService';
 import { logger } from '../utils/logger';
 
 /**
@@ -51,6 +53,46 @@ export function initializeCronJobs(): void {
     }
 
     logger.info('✅ Cron jobs de verificación de archivos configurados (cada 2 horas: 07:00, 09:00, 11:00, 13:00, 15:00, 17:00)');
+
+    // ==================== INGESTA AUTOMÁTICA - ESCANEO Y PROCESAMIENTO PERIÓDICO ====================
+    // Ejecutar escaneo cada 30 minutos para detectar archivos nuevos
+    // Después del escaneo, procesa automáticamente los grupos completos (con los 3 archivos obligatorios)
+    cron.schedule(
+        '*/30 * * * *',  // Cada 30 minutos
+        async () => {
+            logger.info('⏰ Ejecutando escaneo periódico de ingesta automática');
+            try {
+                // 1. Escanear y crear jobs PENDING para archivos nuevos
+                const scanResult = await ingestionService.scanAndEnqueue();
+                logger.info('✅ Escaneo periódico completado', {
+                    filesDetected: scanResult.filesDetected,
+                    jobsCreated: scanResult.jobsCreated,
+                    errors: scanResult.errors.length
+                });
+
+                // 2. Procesar automáticamente los grupos completos (con ROTATIVO, GPS y ESTABILIDAD)
+                // Solo procesa si tiene los 3 archivos obligatorios, los demás quedan como PENDING
+                if (scanResult.jobsCreated > 0 || scanResult.filesDetected > 0) {
+                    logger.info('🔄 Procesando grupos completos de archivos...');
+                    const processResult = await ingestionService.processPendingJobs(); // Sin límite = procesar todos los grupos completos
+                    logger.info('✅ Procesamiento automático completado', {
+                        jobsProcessed: processResult.jobsProcessed,
+                        jobsCompleted: processResult.jobsCompleted,
+                        jobsFailed: processResult.jobsFailed,
+                        sessionsCreated: processResult.sessionIds.length,
+                        gruposRechazados: processResult.errors.filter(e => e.includes('Sesión rechazada')).length
+                    });
+                }
+            } catch (error) {
+                logger.error('❌ Error en escaneo periódico de ingesta', error);
+            }
+        },
+        {
+            timezone: 'Europe/Madrid'
+        }
+    );
+
+    logger.info('✅ Cron job de escaneo y procesamiento periódico de ingesta configurado (cada 30 minutos)');
 
     // ==================== INICIALIZACIÓN DE REPORTES PROGRAMADOS ====================
     // Inicializar reportes programados al arrancar el servidor
@@ -104,6 +146,70 @@ export function initializeCronJobs(): void {
     );
 
     logger.info('✅ Cron job de limpieza configurado (Domingos 03:00 AM)');
+
+    // ==================== AGREGACIÓN DE MÉTRICAS ====================
+    const metricAggregationService = new MetricAggregationService();
+    const performanceAlertService = new PerformanceAlertService();
+
+    // Agregar métricas por hora (cada hora en el minuto 0)
+    cron.schedule(
+        '0 * * * *',  // Minuto 0, cada hora
+        async () => {
+            logger.info('📊 Ejecutando agregación horaria de métricas');
+            try {
+                await metricAggregationService.aggregateHourly();
+                logger.info('✅ Agregación horaria completada');
+            } catch (error) {
+                logger.error('❌ Error en agregación horaria', error);
+            }
+        }
+    );
+
+    // Agregar métricas por día (cada día a las 01:00)
+    cron.schedule(
+        '0 1 * * *',  // Minuto 0, Hora 1, Todos los días
+        async () => {
+            logger.info('📊 Ejecutando agregación diaria de métricas');
+            try {
+                await metricAggregationService.aggregateDaily();
+                logger.info('✅ Agregación diaria completada');
+            } catch (error) {
+                logger.error('❌ Error en agregación diaria', error);
+            }
+        }
+    );
+
+    // Limpiar métricas antiguas (cada domingo a las 02:00)
+    cron.schedule(
+        '0 2 * * 0',  // Minuto 0, Hora 2, Domingo
+        async () => {
+            logger.info('🧹 Ejecutando limpieza de métricas antiguas');
+            try {
+                const deleted = await metricAggregationService.cleanupOldMetrics();
+                logger.info(`✅ Limpieza completada: ${deleted} métricas eliminadas`);
+            } catch (error) {
+                logger.error('❌ Error en limpieza de métricas', error);
+            }
+        }
+    );
+
+    logger.info('✅ Cron jobs de agregación de métricas configurados');
+
+    // ==================== EVALUACIÓN DE ALERTAS DE PERFORMANCE ====================
+    // Evaluar alertas cada 5 minutos
+    cron.schedule(
+        '*/5 * * * *',  // Cada 5 minutos
+        async () => {
+            logger.debug('🔔 Evaluando reglas de alerta de performance');
+            try {
+                await performanceAlertService.evaluateRules();
+            } catch (error) {
+                logger.error('❌ Error evaluando alertas de performance', error);
+            }
+        }
+    );
+
+    logger.info('✅ Cron job de evaluación de alertas configurado (cada 5 minutos)');
 
     // ❌ DESACTIVADO: Sistema nuevo de ingesta automática (se usa el antiguo AutomaticDataUploadService)
     // // ==================== INGESTA AUTOMÁTICA - HORARIOS DIURNOS ====================

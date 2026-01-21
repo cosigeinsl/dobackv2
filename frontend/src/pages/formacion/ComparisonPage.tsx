@@ -32,6 +32,7 @@ import { OperationalTimelinePlayer, OperationalTimelinePlayerRef } from '../../c
 import { StabilometreHUD } from '../../components/debug/StabilometreHUD';
 import { SharedRouteMap } from '../../components/formacion/SharedRouteMap';
 import { VehicleSessionSelector } from '../../components/selectors/VehicleSessionSelector';
+import { FormacionReportButton } from '../../components/formacion/FormacionReportButton';
 import { useStabilometreSettings } from '../../hooks/useStabilometreSettings';
 import { useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
 import { apiService } from '../../services/api';
@@ -447,22 +448,32 @@ export const ComparisonPage: React.FC = () => {
                         Comparador Dual
                     </Typography>
                     {bothSessionsReady && (
-                        <Button
-                            variant="outlined"
-                            onClick={handleReset}
-                            sx={{
-                                color: 'white',
-                                borderColor: 'white',
-                                fontSize: '0.75rem',
-                                py: 0.25,
-                                flexShrink: 0,
-                                minWidth: 'auto',
-                                px: 1
-                            }}
-                            size="small"
-                        >
-                            Reset
-                        </Button>
+                        <>
+                            {/* ✅ NUEVO: Botón de exportación de informe comparativo */}
+                            <FormacionReportButton
+                                type="comparison"
+                                sessionIds={[sessionA?.sessionId || '', sessionB?.sessionId || ''].filter(Boolean)}
+                                variant="outlined"
+                                size="small"
+                            />
+                            <Button
+                                variant="outlined"
+                                onClick={handleReset}
+                                sx={{
+                                    color: 'white',
+                                    borderColor: 'white',
+                                    fontSize: '0.75rem',
+                                    py: 0.25,
+                                    flexShrink: 0,
+                                    minWidth: 'auto',
+                                    px: 1,
+                                    ml: 1
+                                }}
+                                size="small"
+                            >
+                                Reset
+                            </Button>
+                        </>
                     )}
                 </Toolbar>
             </AppBar>

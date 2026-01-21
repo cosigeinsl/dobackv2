@@ -3,7 +3,7 @@ import multer from 'multer';
 import { prisma } from '../lib/prisma';
 import { extractOrganizationId, requireAuth } from '../middleware/auth';
 import { kpiCacheService } from '../services/KPICacheService';
-import { unifiedFileProcessor } from '../services/UnifiedFileProcessor';
+import { unifiedFileProcessorV2 } from '../services/upload/UnifiedFileProcessorV2';
 import { createLogger } from '../utils/logger';
 
 const logger = createLogger('UploadUnified');
@@ -13,7 +13,7 @@ const router = Router();
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: {
-        fileSize: 100 * 1024 * 1024 // 100 MB por archivo
+        fileSize: 200 * 1024 * 1024 // ✅ MEJORA: 200 MB por archivo (aumentado desde 100MB)
     },
     fileFilter: (req, file, cb) => {
         // Validar extensión
@@ -61,6 +61,16 @@ router.post('/unified', upload.array('files', 20), async (req: Request, res: Res
             });
         }
 
+        // ✅ MEJORA: Validar tamaño total de archivos (límite: 500MB)
+        const MAX_TOTAL_SIZE = 500 * 1024 * 1024; // 500 MB total
+        const totalSize = files.reduce((sum, file) => sum + file.size, 0);
+        if (totalSize > MAX_TOTAL_SIZE) {
+            return res.status(400).json({
+                success: false,
+                error: `Tamaño total de archivos excede el límite: ${(totalSize / 1024 / 1024).toFixed(2)}MB > ${(MAX_TOTAL_SIZE / 1024 / 1024).toFixed(0)}MB`
+            });
+        }
+
         const organizationId = (req as any).organizationId;
         const userId = (req as any).user?.id;
 
@@ -74,7 +84,9 @@ router.post('/unified', upload.array('files', 20), async (req: Request, res: Res
         logger.info(`Recibidos ${files.length} archivos para procesar`, {
             organizationId,
             userId,
-            archivos: files.map(f => f.originalname)
+            archivos: files.map(f => f.originalname),
+            tamañoTotal: `${(totalSize / 1024 / 1024).toFixed(2)}MB`,
+            tamañoPromedio: `${(totalSize / files.length / 1024 / 1024).toFixed(2)}MB`
         });
 
         // Convertir archivos a formato esperado por el procesador
@@ -83,8 +95,8 @@ router.post('/unified', upload.array('files', 20), async (req: Request, res: Res
             buffer: f.buffer
         }));
 
-        // Procesar con el procesador unificado
-        const resultado = await unifiedFileProcessor.procesarArchivos(
+        // ✅ MIGRADO A V2: Procesar con el procesador unificado V2 (más robusto)
+        const resultado = await unifiedFileProcessorV2.procesarArchivos(
             archivos,
             organizationId,
             userId
@@ -184,29 +196,34 @@ router.post('/unified', upload.array('files', 20), async (req: Request, res: Res
             logger.info('Cache de KPIs invalidado después de upload', { organizationId });
         }
 
-        // Responder con resultado detallado
-        const statusCode = resultado.success ? 200 : 207; // 207 = Multi-Status (algunos éxitos, algunos errores)
+        // ✅ ADAPTADO A V2: Responder con resultado detallado compatible
+        const hasErrors = resultado.problemas && resultado.problemas.length > 0;
+        const statusCode = resultado.sesionesCreadas > 0 ? (hasErrors ? 207 : 200) : 400; // 207 = Multi-Status (algunos éxitos, algunos errores)
 
         res.status(statusCode).json({
-            success: resultado.success,
+            success: resultado.sesionesCreadas > 0,
             message: `Procesamiento completado: ${resultado.sesionesCreadas} sesiones creadas`,
             totalSaved: resultado.sesionesCreadas,
-            totalSkipped: 0,
-            results: (resultado as any).sessionDetails ? [{
+            totalSkipped: resultado.sesionesOmitidas || 0,
+            results: resultado.sessionDetails && resultado.sessionDetails.length > 0 ? [{
                 vehicle: 'Varios',
                 savedSessions: resultado.sesionesCreadas,
-                skippedSessions: 0,
-                sessionDetails: (resultado as any).sessionDetails
+                skippedSessions: resultado.sesionesOmitidas || 0,
+                sessionDetails: resultado.sessionDetails
             }] : [],
             data: {
                 sesionesCreadas: resultado.sesionesCreadas,
+                sesionesOmitidas: resultado.sesionesOmitidas || 0,
+                sesionesRechazadasPorFiltro: (resultado as any).sesionesRechazadasPorFiltro || 0,
                 sessionIds: resultado.sessionIds,
-                archivosValidos: resultado.archivosValidos,
-                archivosConProblemas: resultado.archivosConProblemas,
+                filesProcessed: resultado.filesProcessed,
                 estadisticas: resultado.estadisticas,
                 problemas: resultado.problemas,
+                warnings: resultado.warnings || [],
+                processingTimeMs: resultado.processingTimeMs,
+                metrics: (resultado as any).metrics,
                 postProcessing: (resultado as any).postProcessing,
-                sessionDetails: (resultado as any).sessionDetails
+                sessionDetails: resultado.sessionDetails
             }
         });
 

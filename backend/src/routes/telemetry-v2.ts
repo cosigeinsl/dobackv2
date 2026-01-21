@@ -30,6 +30,9 @@ router.get('/sessions/all', telemetryController.getAllSessions);
 router.get('/sessions/daily-summary', unifiedCacheMiddleware, telemetryController.getDailySummary);
 router.get('/sessions/:id', telemetryController.getSession);
 router.get('/sessions/:id/points', telemetryController.getSessionPoints);
+// ✅ NUEVO: Endpoints de ruta paginada para mejor UX
+router.get('/sessions/:id/route/overview', telemetryController.getRouteOverview);
+router.get('/sessions/:id/route/range', telemetryController.getRouteRange);
 router.get('/sessions/:id/speed-violations', telemetryController.getSessionSpeedViolations);
 
 // Rutas de eventos

@@ -13,6 +13,7 @@
 import express, { Request, Response } from 'express';
 import { Pool } from 'pg';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { StudentService } from '../services/StudentService';
 import { logger } from '../utils/logger';
 
@@ -24,8 +25,9 @@ const getService = (req: Request): StudentService => {
     return new StudentService(pool);
 };
 
-// Middleware de autenticación para todas las rutas
+// Middleware de autenticación y validación de organización para todas las rutas
 router.use(authenticate);
+router.use(requireOrg);
 
 // ====================================
 // CRUD ESTUDIANTES
@@ -36,7 +38,7 @@ router.use(authenticate);
  */
 router.get('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user?.organizationId;
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
         if (!organizationId) {
             return res.status(401).json({ success: false, message: 'organizationId requerido' });
         }
@@ -71,7 +73,7 @@ router.get('/', async (req: Request, res: Response) => {
  */
 router.get('/stats', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user?.organizationId;
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
         if (!organizationId) {
             return res.status(401).json({ success: false, message: 'organizationId requerido' });
         }
@@ -96,7 +98,7 @@ router.get('/stats', async (req: Request, res: Response) => {
 router.get('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).user?.organizationId;
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
 
         if (!organizationId) {
             return res.status(401).json({ success: false, message: 'organizationId requerido' });
@@ -125,7 +127,7 @@ router.get('/:id', async (req: Request, res: Response) => {
  */
 router.post('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user?.organizationId;
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
         if (!organizationId) {
             return res.status(401).json({ success: false, message: 'organizationId requerido' });
         }
@@ -169,7 +171,7 @@ router.post('/', async (req: Request, res: Response) => {
 router.put('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).user?.organizationId;
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
 
         if (!organizationId) {
             return res.status(401).json({ success: false, message: 'organizationId requerido' });
@@ -197,7 +199,7 @@ router.put('/:id', async (req: Request, res: Response) => {
 router.delete('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).user?.organizationId;
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
         const userRole = (req as any).user?.role;
 
         if (!organizationId) {

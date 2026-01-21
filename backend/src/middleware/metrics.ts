@@ -1,5 +1,7 @@
 import { EventEmitter } from 'events';
 import { NextFunction, Request, Response } from 'express';
+import { prisma } from '../lib/prisma';
+import { logger } from '../utils/logger';
 
 interface MetricsConfig {
     interval?: number; // Intervalo de reporte en milisegundos
@@ -145,11 +147,69 @@ export const metricsMiddleware = (config: MetricsConfig = {}) => {
                 request: requestMetrics,
                 current: metrics
             });
+
+            // Persistir métrica en BD (no bloquear request si falla)
+            persistMetric(requestMetrics, req).catch((error) => {
+                logger.error('Error persistiendo métrica', { error, metric: requestMetrics });
+            });
         });
 
         next();
     };
 };
+
+// Función para persistir métricas en BD
+async function persistMetric(metric: RequestMetrics, req: Request) {
+    try {
+        // Verificar que el modelo esté disponible
+        if (!prisma.metrics) {
+            // Silenciosamente fallar si el modelo no está disponible
+            return;
+        }
+
+        const orgId = (req as any).orgId || null;
+        
+        // Generar ID único para metrics (requerido, no tiene default)
+        const crypto = await import('crypto');
+        
+        await prisma.metrics.create({
+            data: {
+                id: crypto.randomUUID(),
+                name: 'http_request_duration',
+                value: metric.responseTime,
+                type: 'HISTOGRAM',
+                labels: {
+                    method: metric.method,
+                    route: metric.path,
+                    status: metric.statusCode
+                },
+                timestamp: metric.timestamp,
+                organizationId: orgId
+            }
+        });
+
+        // También persistir contador de requests
+        await prisma.metrics.create({
+            data: {
+                id: crypto.randomUUID(),
+                name: 'http_requests_total',
+                value: 1,
+                type: 'COUNTER',
+                labels: {
+                    method: metric.method,
+                    route: metric.path,
+                    status: metric.statusCode
+                },
+                timestamp: metric.timestamp,
+                organizationId: orgId
+            }
+        });
+    } catch (error) {
+        // No bloquear request si falla persistencia
+        // El error ya se loguea en el catch del caller
+        throw error;
+    }
+}
 
 // Middleware para exponer métricas
 export const metricsEndpointMiddleware = (req: Request, res: Response) => {

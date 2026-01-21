@@ -1,54 +1,55 @@
-# 📖 General - Documentación del Sistema
+# 📖 Documentación General - DobackSoft
 
-Documentación general de arquitectura y diseño del sistema DobackSoft.
+Documentación general del sistema DobackSoft StabilSafe V3.
 
----
+## 📚 Documentos Principales
 
-## 📄 DOCUMENTOS
+### 🏗️ [ARQUITECTURA-COMPLETA-SISTEMA-V3.md](ARQUITECTURA-COMPLETA-SISTEMA-V3.md)
+Documento maestro de arquitectura del sistema. Incluye:
+- Arquitectura de alto nivel
+- Sistema de roles y permisos
+- Módulos del sistema
+- Arquitectura de base de datos
+- Flujos de proceso críticos
+- Sistema de testing
+- Estado actual del sistema
 
-- `ARQUITECTURA-SISTEMA.md` - Arquitectura completa del sistema
-- `ESTRUCTURA-PROYECTO.md` - Estructura de carpetas y archivos
-- `CONVENCIONES-CODIGO.md` - Convenciones de código
-- `FLUJO-DATOS.md` - Cómo fluyen los datos en el sistema
-- `STACK-TECNOLOGICO.md` - Tecnologías utilizadas
+**Versión:** 3.0.0  
+**Última actualización:** 22 de Octubre de 2025
 
----
+### 🔄 [FLUJO-COMPLETO-SISTEMA.md](FLUJO-COMPLETO-SISTEMA.md)
+Flujo end-to-end completo del sistema desde la subida de archivos hasta la visualización.
 
-## 🏗️ ARQUITECTURA
+**Versión:** 2.0  
+**Última actualización:** 13 de enero de 2026
 
-DobackSoft sigue una arquitectura modular con:
+### 📊 [ESTADO-APLICACION-COMPLETO.md](ESTADO-APLICACION-COMPLETO.md)
+Análisis completo del estado actual de la aplicación, módulos implementados y funcionalidades.
 
-- **Frontend:** React + TypeScript + Tailwind CSS
-- **Backend:** Node.js + Express + PostgreSQL
-- **Mapas:** Leaflet + TomTom
-- **Auth:** JWT + httpOnly cookies
+**Fecha:** 2026-01-13  
+**Versión:** StabilSafe V3
 
----
+### 📋 [DOCUMENTACION_SISTEMA_COMPLETO.md](DOCUMENTACION_SISTEMA_COMPLETO.md)
+Documentación completa del sistema con todos los detalles técnicos.
 
-## 📊 MÓDULOS DEL SISTEMA
+### 🛠️ [STACK-TECNOLOGICO.md](STACK-TECNOLOGICO.md)
+Stack tecnológico completo del proyecto.
 
-1. 🏠 **Dashboard** - Panel de control
-2. 📊 **Estabilidad** - Análisis de estabilidad
-3. 📡 **Telemetría** - Datos CAN + GPS
-4. 🤖 **IA** - Inteligencia artificial
-5. 🗺️ **Geofences** - Geocercas
-6. 🔧 **Operaciones** - Eventos y alertas
-7. 📈 **Reportes** - Generación de reportes
-8. ⚙️ **Administración** - Gestión del sistema
-9. 📤 **Upload** - Subida de archivos
-10. 🔐 **Autenticación** - Seguridad
-11. 🚗 **Vehículos** - Gestión de flota
-12. 📚 **Base de Conocimiento** - Documentación
+### 📐 [ESTRUCTURA-PROYECTO.md](ESTRUCTURA-PROYECTO.md)
+Estructura de directorios y organización del proyecto.
 
----
-
-## 🔍 NAVEGACIÓN
-
-- [Módulos](../MODULOS/) - Documentación por módulo
-- [Backend](../BACKEND/) - Documentación del backend
-- [Frontend](../FRONTEND/) - Documentación del frontend
-- [API](../API/) - Documentación de APIs
+### 📝 [CONVENCIONES.md](CONVENCIONES.md)
+Convenciones de código y estándares del proyecto.
 
 ---
 
-**DobackSoft © 2025**
+## 🔍 Búsqueda Rápida
+
+- **Arquitectura del sistema** → [ARQUITECTURA-COMPLETA-SISTEMA-V3.md](ARQUITECTURA-COMPLETA-SISTEMA-V3.md)
+- **Flujo de datos** → [FLUJO-COMPLETO-SISTEMA.md](FLUJO-COMPLETO-SISTEMA.md)
+- **Estado actual** → [ESTADO-APLICACION-COMPLETO.md](ESTADO-APLICACION-COMPLETO.md)
+- **Stack tecnológico** → [STACK-TECNOLOGICO.md](STACK-TECNOLOGICO.md)
+
+---
+
+**Última actualización:** 2026-01-15

@@ -4,15 +4,16 @@
  */
 import { Request, Response, Router } from 'express';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { createLogger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
 
 const router = Router();
 const logger = createLogger('KPIRoutesTemp');
 
-router.get('/summary', authenticate, async (req: Request, res: Response) => {
+router.get('/summary', authenticate, requireOrg, async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user?.organizationId;
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
 
         if (!organizationId) {
             return res.status(400).json({

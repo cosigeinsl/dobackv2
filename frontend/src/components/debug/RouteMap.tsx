@@ -13,6 +13,7 @@ import L from 'leaflet';
 import React, { memo, useCallback, useMemo } from 'react';
 import { CircleMarker, MapContainer, Marker, Polygon, Polyline, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import type { RouteMetrics } from '../../../backend/src/services/debug/types';
+import { logger } from '@/utils/logger';
 
 // Fix para iconos de Leaflet
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -257,7 +258,7 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
 
     // Debug: Log datos recibidos
     React.useEffect(() => {
-        console.log('🔍 RouteMap - Datos recibidos:', {
+        logger.info('🔍 RouteMap - Datos recibidos:', {
             puntosCount: ruta.puntos?.length || 0,
             eventosEstabilidad: ruta.eventosEstabilidad?.length || 0,
             eventosVelocidad: ruta.eventosVelocidad?.length || 0,
@@ -273,7 +274,7 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
     }, [ruta, geofences, geofenceEvents, timeline, polylinePositions, center]);
 
     if (!ruta.puntos || ruta.puntos.length === 0) {
-        console.warn('⚠️ RouteMap - No hay puntos GPS, retornando null');
+        logger.warn('⚠️ RouteMap - No hay puntos GPS, retornando null');
         return null;
     }
 

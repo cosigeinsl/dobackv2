@@ -11,11 +11,13 @@ import { PrismaClient } from '@prisma/client';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import * as fs from 'fs';
+import { createLogger } from '../../utils/logger.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const prisma = new PrismaClient();
+const logger = createLogger('AnalisisCriticoDatos');
 
 interface CriticalIssue {
     severity: 'CRITICAL' | 'WARNING' | 'INFO';
@@ -33,8 +35,8 @@ class CriticalDataAnalyzer {
      * Analiza distancia de forma crítica
      */
     async analyzeDistance(organizationId: string, vehicleId?: string) {
-        console.log('\n🔍 ANÁLISIS CRÍTICO: DISTANCIA');
-        console.log('='.repeat(80));
+        logger.info('\n🔍 ANÁLISIS CRÍTICO: DISTANCIA');
+        logger.info('='.repeat(80));
 
         try {
             const whereClause: any = { organizationId };
@@ -55,7 +57,7 @@ class CriticalDataAnalyzer {
                 take: 20
             });
 
-            console.log(`\n📊 Analizando ${sessions.length} sesiones...`);
+            logger.info(`\n📊 Analizando ${sessions.length} sesiones...`);
 
             for (const session of sessions) {
                 // Obtener GPS con TODOS los campos necesarios
@@ -227,20 +229,20 @@ class CriticalDataAnalyzer {
                 }
 
                 // Mostrar resumen de sesión
-                console.log(`\n📋 Sesión ${session.id.substring(0, 8)}:`);
-                console.log(`   GPS totales: ${gpsPoints.length}`);
-                console.log(`   GPS válidos (Madrid): ${validPoints}`);
-                console.log(`   GPS inválidos: ${invalidPoints} (${pointsOutsideMadrid} fuera Madrid)`);
-                console.log(`   Distancia (sin saltos): ${totalDistance.toFixed(2)} km`);
-                console.log(`   Distancia (con saltos): ${distanceWithJumps.toFixed(2)} km`);
-                console.log(`   Saltos detectados: ${jumpsDetected}`);
-                console.log(`   Duración: ${sessionDuration.toFixed(2)} horas`);
-                console.log(`   Velocidad promedio: ${avgSpeed.toFixed(2)} km/h`);
-                console.log(`   matchedDistance: ${session.matcheddistance ? (session.matcheddistance / 1000).toFixed(2) + ' km' : 'N/A'}`);
+                logger.info(`\n📋 Sesión ${session.id.substring(0, 8)}:`);
+                logger.info(`   GPS totales: ${gpsPoints.length}`);
+                logger.info(`   GPS válidos (Madrid): ${validPoints}`);
+                logger.info(`   GPS inválidos: ${invalidPoints} (${pointsOutsideMadrid} fuera Madrid)`);
+                logger.info(`   Distancia (sin saltos): ${totalDistance.toFixed(2)} km`);
+                logger.info(`   Distancia (con saltos): ${distanceWithJumps.toFixed(2)} km`);
+                logger.info(`   Saltos detectados: ${jumpsDetected}`);
+                logger.info(`   Duración: ${sessionDuration.toFixed(2)} horas`);
+                logger.info(`   Velocidad promedio: ${avgSpeed.toFixed(2)} km/h`);
+                logger.info(`   matchedDistance: ${session.matcheddistance ? (session.matcheddistance / 1000).toFixed(2) + ' km' : 'N/A'}`);
             }
 
         } catch (error: any) {
-            console.error('❌ Error analizando distancia:', error);
+            logger.error('❌ Error analizando distancia:', error);
             this.issues.push({
                 severity: 'CRITICAL',
                 category: 'Error',
@@ -254,8 +256,8 @@ class CriticalDataAnalyzer {
      * Analiza eventos de forma crítica
      */
     async analyzeEvents(organizationId: string, vehicleId?: string) {
-        console.log('\n🔍 ANÁLISIS CRÍTICO: EVENTOS');
-        console.log('='.repeat(80));
+        logger.info('\n🔍 ANÁLISIS CRÍTICO: EVENTOS');
+        logger.info('='.repeat(80));
 
         try {
             const whereClause: any = {
@@ -279,7 +281,7 @@ class CriticalDataAnalyzer {
                 take: 100
             });
 
-            console.log(`\n📊 Analizando ${events.length} eventos...`);
+            logger.info(`\n📊 Analizando ${events.length} eventos...`);
 
             let eventsWithoutSeverity = 0;
             let eventsWithInvalidSI = 0;
@@ -329,12 +331,12 @@ class CriticalDataAnalyzer {
                 });
             }
 
-            console.log(`   Eventos sin severity: ${eventsWithoutSeverity}`);
-            console.log(`   Eventos con SI inválido: ${eventsWithInvalidSI}`);
-            console.log(`   Eventos con mismatch: ${eventsWithMismatch}`);
+            logger.info(`   Eventos sin severity: ${eventsWithoutSeverity}`);
+            logger.info(`   Eventos con SI inválido: ${eventsWithInvalidSI}`);
+            logger.info(`   Eventos con mismatch: ${eventsWithMismatch}`);
 
         } catch (error: any) {
-            console.error('❌ Error analizando eventos:', error);
+            logger.error('❌ Error analizando eventos:', error);
         }
     }
 
@@ -342,8 +344,8 @@ class CriticalDataAnalyzer {
      * Analiza segmentos de forma crítica
      */
     async analyzeSegments(organizationId: string, vehicleId?: string) {
-        console.log('\n🔍 ANÁLISIS CRÍTICO: SEGMENTOS');
-        console.log('='.repeat(80));
+        logger.info('\n🔍 ANÁLISIS CRÍTICO: SEGMENTOS');
+        logger.info('='.repeat(80));
 
         try {
             const sessions = await prisma.session.findMany({
@@ -366,7 +368,7 @@ class CriticalDataAnalyzer {
                 ORDER BY "sessionId", "startTime"
             `;
 
-            console.log(`\n📊 Analizando ${segments.length} segmentos...`);
+            logger.info(`\n📊 Analizando ${segments.length} segmentos...`);
 
             let invalidDurations = 0;
             let overlappingSegments = 0;
@@ -414,12 +416,12 @@ class CriticalDataAnalyzer {
                 });
             }
 
-            console.log(`   Segmentos por clave:`, segmentsByClave);
-            console.log(`   Duraciones inválidas: ${invalidDurations}`);
-            console.log(`   Segmentos solapados: ${overlappingSegments}`);
+            logger.info(`   Segmentos por clave:`, segmentsByClave);
+            logger.info(`   Duraciones inválidas: ${invalidDurations}`);
+            logger.info(`   Segmentos solapados: ${overlappingSegments}`);
 
         } catch (error: any) {
-            console.error('❌ Error analizando segmentos:', error);
+            logger.error('❌ Error analizando segmentos:', error);
         }
     }
 
@@ -427,28 +429,28 @@ class CriticalDataAnalyzer {
      * Genera reporte final
      */
     generateReport() {
-        console.log('\n' + '='.repeat(80));
-        console.log('📊 REPORTE CRÍTICO');
-        console.log('='.repeat(80));
+        logger.info('\n' + '='.repeat(80));
+        logger.info('📊 REPORTE CRÍTICO');
+        logger.info('='.repeat(80));
 
         const critical = this.issues.filter(i => i.severity === 'CRITICAL');
         const warnings = this.issues.filter(i => i.severity === 'WARNING');
         const info = this.issues.filter(i => i.severity === 'INFO');
 
-        console.log(`\n❌ CRÍTICOS: ${critical.length}`);
+        logger.info(`\n❌ CRÍTICOS: ${critical.length}`);
         critical.forEach((issue, i) => {
-            console.log(`\n  ${i + 1}. ${issue.category}: ${issue.description}`);
+            logger.info(`\n  ${i + 1}. ${issue.category}: ${issue.description}`);
             if (issue.expected) {
-                console.log(`     Esperado: ${issue.expected}`);
-                console.log(`     Actual: ${issue.actual}`);
+                logger.info(`     Esperado: ${issue.expected}`);
+                logger.info(`     Actual: ${issue.actual}`);
             }
-            console.log(`     Datos:`, JSON.stringify(issue.data, null, 2));
+            logger.info(`     Datos:`, JSON.stringify(issue.data, null, 2));
         });
 
-        console.log(`\n⚠️  ADVERTENCIAS: ${warnings.length}`);
+        logger.info(`\n⚠️  ADVERTENCIAS: ${warnings.length}`);
         warnings.forEach((issue, i) => {
-            console.log(`\n  ${i + 1}. ${issue.category}: ${issue.description}`);
-            console.log(`     Datos:`, JSON.stringify(issue.data, null, 2));
+            logger.info(`\n  ${i + 1}. ${issue.category}: ${issue.description}`);
+            logger.info(`     Datos:`, JSON.stringify(issue.data, null, 2));
         });
 
         // Guardar reporte
@@ -467,7 +469,7 @@ class CriticalDataAnalyzer {
             }
         }, null, 2));
 
-        console.log(`\n📄 Reporte guardado en: ${reportPath}`);
+        logger.info(`\n📄 Reporte guardado en: ${reportPath}`);
     }
 
     /**
@@ -502,12 +504,12 @@ class CriticalDataAnalyzer {
      * Ejecuta análisis completo
      */
     async runFullAnalysis(organizationId: string, vehicleId?: string) {
-        console.log('🔍 ANÁLISIS CRÍTICO DE DATOS');
-        console.log(`Organización: ${organizationId}`);
+        logger.info('🔍 ANÁLISIS CRÍTICO DE DATOS');
+        logger.info(`Organización: ${organizationId}`);
         if (vehicleId) {
-            console.log(`Vehículo: ${vehicleId}`);
+            logger.info(`Vehículo: ${vehicleId}`);
         }
-        console.log('='.repeat(80));
+        logger.info('='.repeat(80));
 
         await this.analyzeDistance(organizationId, vehicleId);
         await this.analyzeEvents(organizationId, vehicleId);
@@ -537,7 +539,7 @@ const isMainModule = import.meta.url === `file://${process.argv[1]}` ||
                      process.argv[1]?.endsWith('analisis-critico-datos.ts');
 
 if (isMainModule) {
-    main().catch(console.error);
+    main().catch(logger.error);
 }
 
 export { CriticalDataAnalyzer };

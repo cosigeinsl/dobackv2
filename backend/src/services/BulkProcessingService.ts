@@ -7,7 +7,7 @@ import { getDatosDobackPath } from '../config/paths';
 import { TokenPayload } from '../types/auth';
 import { logger } from '../utils/logger';
 import { parseCANFile, parseGPSFile, parseRotativoFile, parseStabilityFile, synchronizeTimestamps } from '../utils/sessionParsers';
-// ✅ ACTUALIZADO: Usar generateStabilityEventsForSession (sistema híbrido) - import dinámico cuando se necesite
+import { EventDetectorWithGPS } from './EventDetectorWithGPS';
 
 
 
@@ -420,9 +420,9 @@ export class BulkProcessingService {
                         };
                     }).filter((item): item is NonNullable<typeof item> => item !== null);
 
-                    // ✅ ACTUALIZADO: Usar sistema híbrido nuevo
-                    const { generateStabilityEventsForSession } = await import('./eventDetector');
-                    await generateStabilityEventsForSession(session.id);
+                    // ✅ ACTUALIZADO: Usar detector canónico EventDetectorWithGPS
+                    const eventDetector = new EventDetectorWithGPS();
+                    await eventDetector.detectarYGuardarEventos(session.id);
 
                     // Contar eventos generados
                     eventsCount = await prisma.stability_events.count({

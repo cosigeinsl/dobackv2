@@ -2,6 +2,7 @@ import React from 'react';
 import { Container, Typography, Box } from '@mui/material';
 import { Email as EmailIcon } from '@mui/icons-material';
 import AutomatedReportsManagement from '../components/admin/AutomatedReportsManagement';
+import { logger } from '@/utils/logger';
 
 /**
  * Página de Reportes Ejecutivos Automatizados
@@ -14,9 +15,9 @@ import AutomatedReportsManagement from '../components/admin/AutomatedReportsMana
 const AutomatedReportsPage: React.FC = () => {
     // Logs de debug solo en desarrollo
     if (process.env.NODE_ENV === 'development') {
-        console.log('🚀 AutomatedReportsPage se está renderizando');
-        console.log('📍 Ubicación actual:', window.location.href);
-        console.log('🔗 Ruta actual:', window.location.pathname);
+        logger.info('🚀 AutomatedReportsPage se está renderizando');
+        logger.info('📍 Ubicación actual:', window.location.href);
+        logger.info('🔗 Ruta actual:', window.location.pathname);
     }
 
     return (

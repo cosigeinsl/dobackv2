@@ -289,6 +289,7 @@ const getColorForVariable = (variable: string, alpha = 1): string => {
         pitch: `rgba(83, 102, 255, ${alpha})`,
         yaw: `rgba(255, 99, 132, ${alpha})`,
         si: `rgba(255, 0, 0, ${alpha})`,
+        sif: `rgba(255, 140, 0, ${alpha})`,  // ✅ NUEVO: SIF en naranja
         accmag: `rgba(0, 255, 0, ${alpha})`
     };
 

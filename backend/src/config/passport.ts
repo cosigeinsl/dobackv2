@@ -1,5 +1,6 @@
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import passport from 'passport';
+import { UserRole } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
@@ -51,13 +52,16 @@ export const configurePassport = () => {
 
                         if (!organization) {
                             organization = await prisma.organization.create({
-                                data: { name: 'Organización Principal' },
+                                data: { 
+                                    name: 'Organización Principal',
+                                    apiKey: `org-${Date.now()}-${Math.random().toString(36).substring(7)}`
+                                },
                             });
                         }
 
-                        // Determinar rol: primer usuario = ADMIN, resto = USER
+                        // Determinar rol: primer usuario = ADMIN, resto = MANAGER
                         const userCount = await prisma.user.count();
-                        const role = userCount === 0 ? 'ADMIN' : 'USER';
+                        const role: UserRole = userCount === 0 ? UserRole.ADMIN : UserRole.MANAGER;
 
                         // Crear usuario
                         user = await prisma.user.create({

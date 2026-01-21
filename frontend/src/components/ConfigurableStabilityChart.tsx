@@ -107,8 +107,19 @@ const cleanupCache = () => {
     }
 };
 
-// Limpiar la caché cada minuto
-setInterval(cleanupCache, 60 * 1000);
+// ✅ CORRECCIÓN: Mover setInterval dentro de useEffect para cleanup adecuado
+// Nota: Este código se ejecuta a nivel de módulo, pero debería estar en un componente
+// Por ahora, se mantiene aquí pero se recomienda moverlo a un hook o componente
+// que pueda hacer cleanup cuando sea necesario
+if (typeof window !== 'undefined') {
+    const cacheCleanupInterval = setInterval(cleanupCache, 60 * 1000);
+    // Cleanup cuando se descarga el módulo (en desarrollo con HMR)
+    if (module.hot) {
+        module.hot.dispose(() => {
+            clearInterval(cacheCleanupInterval);
+        });
+    }
+}
 
 // Definiciones de series con información mejorada
 const SERIES_DEFINITIONS = [

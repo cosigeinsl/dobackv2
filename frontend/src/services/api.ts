@@ -130,7 +130,20 @@ class ApiService {
 
         this.api.interceptors.response.use(
             (response: AxiosResponse) => {
-                if (this.shouldLog()) {
+                // ✅ DEBUG: Log detallado para endpoints de hotspots
+                if (response.config.url?.includes('/hotspots/')) {
+                    logger.info('🔍 Interceptor - Hotspots response', {
+                        url: response.config.url,
+                        status: response.status,
+                        statusText: response.statusText,
+                        hasData: !!response.data,
+                        dataType: typeof response.data,
+                        dataKeys: response.data ? Object.keys(response.data) : [],
+                        dataIsEmpty: response.data && typeof response.data === 'object' && Object.keys(response.data).length === 0,
+                        dataSuccess: (response.data as any)?.success,
+                        fullData: JSON.stringify(response.data).substring(0, 500)
+                    });
+                } else if (this.shouldLog()) {
                     logger.info('Respuesta del servidor', {
                         url: response.config.url,
                         status: response.status,
@@ -311,8 +324,55 @@ class ApiService {
 
 
     async get<T>(url: string, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
-        const response = await this.api.get<ApiResponse<T>>(url, config);
-        return response.data;
+        try {
+            const response = await this.api.get<ApiResponse<T>>(url, config);
+            
+            // ✅ DEBUG: Log detallado para endpoints de hotspots
+            if (url.includes('/hotspots/')) {
+                logger.info('🔍 apiService.get - Procesando respuesta', {
+                    url,
+                    status: response.status,
+                    statusText: response.statusText,
+                    headers: response.headers ? Object.keys(response.headers) : [],
+                    contentType: response.headers?.['content-type'],
+                    hasData: !!response.data,
+                    dataType: typeof response.data,
+                    dataKeys: response.data ? Object.keys(response.data) : [],
+                    dataIsEmpty: response.data && typeof response.data === 'object' && Object.keys(response.data).length === 0,
+                    dataSuccess: (response.data as any)?.success,
+                    dataStringified: JSON.stringify(response.data).substring(0, 500),
+                    willReturn: response.data
+                });
+            }
+            
+            // ✅ CORRECCIÓN: Verificar si response.data está vacío o es undefined
+            if (!response.data || (typeof response.data === 'object' && Object.keys(response.data).length === 0)) {
+                if (url.includes('/hotspots/')) {
+                    logger.warn('⚠️ apiService.get - response.data está vacío o es undefined', {
+                        url,
+                        status: response.status,
+                        data: response.data,
+                        fullResponse: response
+                    });
+                }
+            }
+            
+            return response.data;
+        } catch (error: any) {
+            // ✅ DEBUG: Log detallado de errores para hotspots
+            if (url.includes('/hotspots/')) {
+                logger.error('❌ apiService.get - Error en petición', {
+                    url,
+                    error: error,
+                    message: error?.message,
+                    response: error?.response,
+                    responseData: error?.response?.data,
+                    responseStatus: error?.response?.status,
+                    responseStatusText: error?.response?.statusText
+                });
+            }
+            throw error;
+        }
     }
 
     async post<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {

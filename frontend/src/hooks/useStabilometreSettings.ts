@@ -10,6 +10,7 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
+import { logger } from '@/utils/logger';
 
 interface StabilometreSettings {
     enabled: boolean;
@@ -37,7 +38,7 @@ export function useStabilometreSettings() {
                 });
             }
         } catch (error) {
-            console.error('Error cargando preferencias Stabilometre:', error);
+            logger.error('Error cargando preferencias Stabilometre:', error);
         }
     }, []);
 
@@ -46,7 +47,7 @@ export function useStabilometreSettings() {
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
         } catch (error) {
-            console.error('Error guardando preferencias Stabilometre:', error);
+            logger.error('Error guardando preferencias Stabilometre:', error);
         }
     }, [settings]);
 

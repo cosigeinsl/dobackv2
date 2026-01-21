@@ -5,6 +5,7 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { calcularYGuardarSegmentos } from '../services/keyCalculatorBackup';
 import { createLogger } from '../utils/logger';
 
@@ -15,8 +16,8 @@ const logger = createLogger('ReprocessEndpoint');
  * POST /api/reprocess/segments
  * Reprocesa segmentos operacionales de todas las sesiones
  */
-router.post('/segments', authenticate, async (req, res) => {
-    const organizationId = (req as any).user?.organizationId;
+router.post('/segments', authenticate, requireOrg, async (req, res) => {
+    const organizationId = (req as any).orgId || (req as any).user?.organizationId;
 
     if (!organizationId) {
         return res.status(400).json({ error: 'OrganizationId requerido' });

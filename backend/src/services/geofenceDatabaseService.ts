@@ -73,6 +73,7 @@ class GeofenceDatabaseService extends EventEmitter {
                 logger.info(`[GeofenceDB] Geometría PostGIS generada: ${geometryPostgis ? 'SÍ' : 'NO'}`);
             }
 
+            // ✅ Crear geocerca primero sin geometry_postgis
             const geofence = await prisma.geofence.create({
                 data: {
                     externalId: data.externalId,
@@ -88,11 +89,38 @@ class GeofenceDatabaseService extends EventEmitter {
                     geometryRadius: data.geometryRadius,
                     disallowedPrecedingTagSubstrings: data.disallowedPrecedingTagSubstrings,
                     ip: data.ip,
-                    organizationId: data.organizationId,
-                    // ✅ NUEVO: Guardar geometría PostGIS
-                    geometry_postgis: geometryPostgis ? prisma.$queryRawUnsafe(`ST_GeomFromText('${geometryPostgis}', 4326)`) : null
+                    organizationId: data.organizationId
                 }
             });
+
+            // ✅ Actualizar geometry_postgis usando consulta raw segura si existe
+            if (geometryPostgis) {
+                try {
+                    // Validar formato de geometría PostGIS (debe ser WKT válido)
+                    if (!geometryPostgis || typeof geometryPostgis !== 'string') {
+                        logger.warn(`[GeofenceDB] Geometría PostGIS inválida (no es string), omitiendo: ${geofence.id}`);
+                    } else if (geometryPostgis.trim().length === 0) {
+                        logger.warn(`[GeofenceDB] Geometría PostGIS vacía, omitiendo: ${geofence.id}`);
+                    } else if (geometryPostgis.includes("'") || geometryPostgis.includes(";") || geometryPostgis.includes("--")) {
+                        logger.warn(`[GeofenceDB] Geometría PostGIS contiene caracteres peligrosos, omitiendo: ${geofence.id}`);
+                    } else {
+                        // Usar parámetros seguros con $executeRaw
+                        await prisma.$executeRaw`
+                            UPDATE "Geofence" 
+                            SET geometry_postgis = ST_GeomFromText(${geometryPostgis}::text, 4326) 
+                            WHERE id = ${geofence.id}
+                        `;
+                        logger.info(`[GeofenceDB] Geometría PostGIS actualizada para geocerca: ${geofence.id}`);
+                    }
+                } catch (error: any) {
+                    logger.error(`[GeofenceDB] Error actualizando geometry_postgis para geocerca ${geofence.id}:`, {
+                        error: error.message,
+                        geometryLength: geometryPostgis?.length,
+                        geometryPreview: geometryPostgis?.substring(0, 50)
+                    });
+                    // No lanzar error, la geocerca ya está creada
+                }
+            }
 
             logger.info(`[GeofenceDB] Geocerca creada: ${geofence.id} (PostGIS: ${geometryPostgis ? 'SÍ' : 'NO'})`);
             this.emit('geofenceCreated', geofence);
@@ -205,6 +233,13 @@ class GeofenceDatabaseService extends EventEmitter {
         try {
             logger.info(`[GeofenceDB] Actualizando geocerca: ${id}`);
 
+            // ✅ Convertir geometría JSON a PostGIS si se actualiza
+            let geometryPostgis = null;
+            if (data.geometry) {
+                geometryPostgis = await this.postgisService.convertJsonToPostGIS(data.geometry);
+                logger.info(`[GeofenceDB] Geometría PostGIS generada para actualización: ${geometryPostgis ? 'SÍ' : 'NO'}`);
+            }
+
             const geofence = await prisma.geofence.updateMany({
                 where: {
                     id,
@@ -228,6 +263,30 @@ class GeofenceDatabaseService extends EventEmitter {
 
             if (geofence.count === 0) {
                 throw new Error('Geocerca no encontrada');
+            }
+
+            // ✅ Actualizar geometry_postgis si se generó nueva geometría
+            if (geometryPostgis) {
+                try {
+                    if (!geometryPostgis || typeof geometryPostgis !== 'string' || geometryPostgis.trim().length === 0) {
+                        logger.warn(`[GeofenceDB] Geometría PostGIS inválida para actualización, omitiendo: ${id}`);
+                    } else if (geometryPostgis.includes("'") || geometryPostgis.includes(";") || geometryPostgis.includes("--")) {
+                        logger.warn(`[GeofenceDB] Geometría PostGIS contiene caracteres peligrosos, omitiendo: ${id}`);
+                    } else {
+                        await prisma.$executeRaw`
+                            UPDATE "Geofence" 
+                            SET geometry_postgis = ST_GeomFromText(${geometryPostgis}::text, 4326) 
+                            WHERE id = ${id} AND "organizationId" = ${organizationId}
+                        `;
+                        logger.info(`[GeofenceDB] Geometría PostGIS actualizada para geocerca: ${id}`);
+                    }
+                } catch (error: any) {
+                    logger.error(`[GeofenceDB] Error actualizando geometry_postgis para geocerca ${id}:`, {
+                        error: error.message,
+                        geometryLength: geometryPostgis?.length
+                    });
+                    // No lanzar error, la geocerca ya está actualizada
+                }
             }
 
             const updatedGeofence = await this.getGeofenceById(id, organizationId);
@@ -494,6 +553,8 @@ class GeofenceDatabaseService extends EventEmitter {
             const insideGeofences = [];
             const events = [];
 
+            // ✅ OPTIMIZACIÓN N+1: Identificar geocercas donde está el punto primero
+            const geofencesInside: typeof geofences = [];
             for (const geofence of geofences) {
                 let isInside = false;
 
@@ -519,16 +580,40 @@ class GeofenceDatabaseService extends EventEmitter {
                         geofenceName: geofence.name,
                         type: geofence.type
                     });
+                    geofencesInside.push(geofence);
+                }
+            }
 
-                    // Crear evento de entrada si es necesario
-                    const lastEvent = await prisma.geofenceEvent.findFirst({
-                        where: {
-                            geofenceId: geofence.id,
-                            vehicleId,
-                            organizationId
-                        },
-                        orderBy: { timestamp: 'desc' }
-                    });
+            // ✅ OPTIMIZACIÓN N+1: Cargar todos los últimos eventos de una vez
+            if (geofencesInside.length > 0) {
+                const geofenceIds = geofencesInside.map(g => g.id);
+                
+                // Obtener el último evento para cada geocerca en una sola query
+                const lastEvents = await prisma.$queryRaw<Array<{
+                    geofenceId: string;
+                    type: string;
+                    timestamp: Date;
+                }>>`
+                    SELECT DISTINCT ON ("geofenceId")
+                        "geofenceId",
+                        type,
+                        timestamp
+                    FROM "GeofenceEvent"
+                    WHERE "geofenceId" = ANY(${geofenceIds})
+                      AND "vehicleId" = ${vehicleId}
+                      AND "organizationId" = ${organizationId}
+                    ORDER BY "geofenceId", timestamp DESC
+                `.catch(() => []);
+
+                // Crear un mapa para acceso rápido
+                const lastEventMap = new Map<string, { type: string; timestamp: Date }>();
+                for (const event of lastEvents) {
+                    lastEventMap.set(event.geofenceId, { type: event.type, timestamp: event.timestamp });
+                }
+
+                // Procesar eventos de entrada
+                for (const geofence of geofencesInside) {
+                    const lastEvent = lastEventMap.get(geofence.id);
 
                     if (!lastEvent || lastEvent.type === 'EXIT') {
                         const event = await this.createGeofenceEvent({

@@ -1,3 +1,16 @@
+/**
+ * @deprecated Estas rutas están deprecadas. Usar /api/ingestion en su lugar.
+ * 
+ * Las rutas de automatic-upload serán eliminadas en una versión futura.
+ * Todas las funcionalidades han sido migradas a IngestionService.
+ * 
+ * Para migrar:
+ * - POST /api/automatic-upload/start → Usar ingestionService.startFileWatcher()
+ * - POST /api/automatic-upload/stop → Usar ingestionService.stopFileWatcher()
+ * - GET /api/automatic-upload/status → Usar GET /api/ingestion/summary
+ * - GET /api/automatic-upload/stats → Usar GET /api/ingestion/dashboard/summary
+ */
+
 import { Router } from 'express';
 import { AutomaticUploadController } from '../controllers/AutomaticUploadController';
 import { authenticate } from '../middleware/auth';

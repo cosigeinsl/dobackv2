@@ -1,6 +1,7 @@
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { Component, ErrorInfo, ReactNode } from 'react';
 import { logger } from '../utils/logger';
+import { apiService } from '../services/api';
 
 interface Props {
   children: ReactNode;
@@ -45,11 +46,31 @@ class ErrorBoundary extends Component<Props, State> {
       componentStack: errorInfo.componentStack
     });
 
+    // Enviar error a backend para tracking
+    this.sendErrorToBackend(error, errorInfo);
+
     this.setState({
       error,
       errorInfo
     });
   }
+
+  sendErrorToBackend = async (error: Error, errorInfo: ErrorInfo) => {
+    try {
+      await apiService.post('/api/observability/errors', {
+        message: error.message,
+        stack: error.stack,
+        componentStack: errorInfo.componentStack,
+        route: window.location.pathname,
+        method: 'GET', // ErrorBoundary no tiene método HTTP
+        userAgent: navigator.userAgent,
+        timestamp: new Date().toISOString()
+      });
+    } catch (apiError) {
+      // No bloquear si falla el envío
+      logger.debug('Error enviando error a backend', { apiError });
+    }
+  };
 
   handleReset = () => {
     this.setState({ hasError: false, error: undefined, errorInfo: undefined });

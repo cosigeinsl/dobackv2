@@ -13,6 +13,25 @@ import { createLogger } from '../utils/logger';
 
 const logger = createLogger('KPIsRepository');
 
+// ✅ CRÍTICO: Función helper para asegurar que prisma está disponible
+async function safePrismaOperation<T>(
+    operation: (prismaClient: typeof prisma) => Promise<T>
+): Promise<T> {
+    // Verificar que prisma está disponible
+    if (!prisma) {
+        logger.error('❌ Prisma client is undefined!');
+        throw new Error('Prisma client is not initialized');
+    }
+
+    // Verificar que el modelo existe
+    if (!prisma.operationalStateSegment) {
+        logger.error('❌ Prisma model operationalStateSegment is undefined!');
+        throw new Error('Prisma model operationalStateSegment is not available');
+    }
+
+    return withPrismaReconnect(() => operation(prisma));
+}
+
 export interface SessionsFilter {
     organizationId: string;
     vehicleIds?: string[];
@@ -84,18 +103,24 @@ export class KPIsRepository {
             ];
         }
 
-        return withPrismaReconnect(() => prisma.operational_state_segments.findMany({
-            where,
-            select: {
-                sessionId: true,
-                clave: true,
-                startTime: true,
-                endTime: true,
-                Session: {
-                    select: { vehicleId: true }
-                }
+        // ✅ CRÍTICO: Usar safePrismaOperation para asegurar que prisma está disponible
+        return safePrismaOperation(async (prismaClient) => {
+            if (!prismaClient.operationalStateSegment) {
+                throw new Error('operationalStateSegment model is not available in Prisma client');
             }
-        }));
+            return prismaClient.operationalStateSegment.findMany({
+                where,
+                select: {
+                    sessionId: true,
+                    clave: true,
+                    startTime: true,
+                    endTime: true,
+                    Session: {
+                        select: { vehicleId: true }
+                    }
+                }
+            });
+        });
     }
 
     /**
@@ -116,17 +141,19 @@ export class KPIsRepository {
             ];
         }
 
-        return withPrismaReconnect(() => prisma.operational_state_segments.findMany({
-            where,
-            select: {
-                clave: true,
-                startTime: true
-            },
-            orderBy: [
-                { sessionId: 'asc' },
-                { startTime: 'asc' }
-            ]
-        }));
+        return safePrismaOperation(async (prismaClient) => {
+            return prismaClient.operationalStateSegment.findMany({
+                where,
+                select: {
+                    clave: true,
+                    startTime: true
+                },
+                orderBy: [
+                    { sessionId: 'asc' },
+                    { startTime: 'asc' }
+                ]
+            });
+        });
     }
 
     /**
@@ -137,17 +164,19 @@ export class KPIsRepository {
         startTime: Date;
         endTime: Date | null;
     }>> {
-        return withPrismaReconnect(() => prisma.operational_state_segments.findMany({
-            where: {
-                sessionId: { in: sessionIds },
-                clave: { in: [2, 3, 5] }
-            },
-            select: {
-                sessionId: true,
-                startTime: true,
-                endTime: true
-            }
-        }));
+        return safePrismaOperation(async (prismaClient) => {
+            return prismaClient.operationalStateSegment.findMany({
+                where: {
+                    sessionId: { in: sessionIds },
+                    clave: { in: [2, 3, 5] }
+                },
+                select: {
+                    sessionId: true,
+                    startTime: true,
+                    endTime: true
+                }
+            });
+        });
     }
 
     /**
@@ -427,11 +456,13 @@ export class KPIsRepository {
      * Obtener conteos de segmentos por clave (para /states)
      */
     async fetchSegmentCountsByClave(sessionIds: string[]): Promise<Map<number, number>> {
-        const segmentCounts = await withPrismaReconnect(() => prisma.operational_state_segments.groupBy({
-            by: ['clave'],
-            where: { sessionId: { in: sessionIds } },
-            _count: { _all: true }
-        }));
+        const segmentCounts = await safePrismaOperation(async (prismaClient) => {
+            return prismaClient.operationalStateSegment.groupBy({
+                by: ['clave'],
+                where: { sessionId: { in: sessionIds } },
+                _count: { _all: true }
+            });
+        });
 
         const result = new Map<number, number>();
         for (const row of segmentCounts) {

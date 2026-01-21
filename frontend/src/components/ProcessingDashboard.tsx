@@ -45,7 +45,7 @@ import {
     Tooltip,
     Typography
 } from '@mui/material';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/api';
 
 interface ProcessingStats {
@@ -95,13 +95,7 @@ const ProcessingDashboard: React.FC = () => {
     const [logDialogOpen, setLogDialogOpen] = useState(false);
     const [selectedLogType, setSelectedLogType] = useState<'main' | 'errors' | 'progress'>('main');
 
-    useEffect(() => {
-        loadDashboardData();
-        const interval = setInterval(loadDashboardData, 5000); // Actualizar cada 5 segundos
-        return () => clearInterval(interval);
-    }, []);
-
-    const loadDashboardData = async () => {
+    const loadDashboardData = useCallback(async () => {
         try {
             setIsLoading(true);
             setError(null);
@@ -124,7 +118,13 @@ const ProcessingDashboard: React.FC = () => {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        loadDashboardData();
+        const interval = setInterval(loadDashboardData, 5000); // Actualizar cada 5 segundos
+        return () => clearInterval(interval);
+    }, [loadDashboardData]);
 
     const startProcessing = async () => {
         try {

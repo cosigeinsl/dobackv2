@@ -17,6 +17,7 @@ interface DatabaseStabilityData {
     usciclo4: number;
     usciclo5: number;
     si: number;
+    sif?: number | null;  // ✅ NUEVO: Índice de Estabilidad Frontal
     accmag: number;
     microsds: number;
 }
@@ -41,6 +42,7 @@ export const mapDatabaseToStabilityDataPoint = (data: DatabaseStabilityData): St
         usciclo4: data.usciclo4,
         usciclo5: data.usciclo5,
         si: data.si,
+        sif: data.sif ?? null,  // ✅ NUEVO: SIF
         accmag: data.accmag,
         microsds: data.microsds
     };

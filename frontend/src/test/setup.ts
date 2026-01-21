@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom';
 import { cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
+import { logger } from '@/utils/logger';
 
 // Cleanup after each test
 afterEach(() => {
@@ -107,8 +108,8 @@ vi.mock('react-i18next', () => ({
 // Setup before all tests
 beforeAll(() => {
     // Suppress console warnings in tests
-    const originalWarn = console.warn;
-    console.warn = (...args) => {
+    const originalWarn = logger.warn;
+    logger.warn = (...args) => {
         if (
             typeof args[0] === 'string' &&
             args[0].includes('Warning: ReactDOM.render is deprecated')

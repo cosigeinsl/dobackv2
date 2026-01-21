@@ -223,7 +223,8 @@ export function parseGPSRobust(buffer: Buffer, fechaSesion?: Date): GPSParsingRe
         sinSenal: 0,
         coordenadasInvalidas: 0,
         timestampsCorruptos: 0,
-        saltosGPS: 0
+        saltosGPS: 0,
+        saltosGPSFiltrados: 0  // ✅ NUEVO: Contador separado para saltos filtrados
     };
 
     // ✅ DETECTAR FORMATO: nuevo (;) vs antiguo (,)
@@ -544,8 +545,10 @@ export function parseGPSRobust(buffer: Buffer, fechaSesion?: Date): GPSParsingRe
 
                 if (esSaltoImposible || esSaltoMuyGrande || esSaltoFisicamenteImposible) {
                     contadores.saltosGPS++;
+                    contadores.saltosGPSFiltrados++;
                     contadores.coordenadasInvalidas++;
-                    logger.warn(`⚠️ Salto GPS detectado y FILTRADO: ${distancia.toFixed(0)}m en ${tiempoTranscurridoSegundos.toFixed(1)}s (línea ${i + 1})`);
+                    // ✅ OPTIMIZADO: Solo loguear en debug para reducir ruido (resumen al final)
+                    logger.debug(`⚠️ Salto GPS detectado y FILTRADO: ${distancia.toFixed(0)}m en ${tiempoTranscurridoSegundos.toFixed(1)}s (línea ${i + 1})`);
                     problemas.push({
                         tipo: 'SALTO_GPS_FILTRADO',
                         linea: i + 1,
@@ -606,12 +609,18 @@ export function parseGPSRobust(buffer: Buffer, fechaSesion?: Date): GPSParsingRe
         ? Math.min(100, Math.max(0, (contadores.validas / contadores.total) * 100))
         : 0;
 
+    // ✅ OPTIMIZADO: Resumen de saltos GPS al final (en lugar de loguear cada uno)
+    if (contadores.saltosGPSFiltrados > 0) {
+        logger.info(`⚠️ ${contadores.saltosGPSFiltrados} saltos GPS detectados y filtrados (resumen)`);
+    }
+
     logger.info('GPS parseado', {
         total: contadores.total,
         validas: contadores.validas,
         sinSenal: contadores.sinSenal,
         coordenadasInvalidas: contadores.coordenadasInvalidas,
         saltosGPS: contadores.saltosGPS,
+        saltosGPSFiltrados: contadores.saltosGPSFiltrados,
         porcentajeValido: porcentajeValido.toFixed(2)
     });
 

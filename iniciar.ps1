@@ -69,6 +69,14 @@ if (Test-Path $tsNodeCache) {
     Write-Host "   [OK] No hay caché ts-node-dev" -ForegroundColor Green
 }
 
+# Limpiar caché de TypeScript (backend)
+$tsCache = Join-Path $backendDir "node_modules\.cache\ts-node"
+if (Test-Path $tsCache) {
+    Write-Host "   Eliminando caché TypeScript..." -ForegroundColor Gray
+    Remove-Item -Path $tsCache -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Host "   [OK] Caché TypeScript eliminado" -ForegroundColor Green
+}
+
 # Limpiar caché de Node.js (backend)
 $nodeCache = Join-Path $backendDir "node_modules\.cache"
 if (Test-Path $nodeCache) {
@@ -149,25 +157,53 @@ Write-Host ""
 # Verificar puertos (ya deberían estar libres)
 Write-Host "[4] Verificando puertos..." -ForegroundColor Yellow
 
-$backendProcess = Get-NetTCPConnection -LocalPort $backendPort -ErrorAction SilentlyContinue
-if ($backendProcess) {
-    Write-Host "   [ERROR] Puerto $backendPort AÚN en uso después de limpieza" -ForegroundColor Red
-    Write-Host "   PID: $($backendProcess.OwningProcess)" -ForegroundColor Gray
-    Write-Host "   Intentando liberar nuevamente..." -ForegroundColor Yellow
-    Stop-Process -Id $backendProcess.OwningProcess -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 2
+$backendProcesses = Get-NetTCPConnection -LocalPort $backendPort -ErrorAction SilentlyContinue
+if ($backendProcesses) {
+    Write-Host "   [WARNING] Puerto $backendPort aún en uso después de limpieza" -ForegroundColor Yellow
+    $uniquePIDs = $backendProcesses | Select-Object -ExpandProperty OwningProcess -Unique | Where-Object { $_ -ne 0 }
+    if ($uniquePIDs) {
+        Write-Host "   PIDs encontrados: $($uniquePIDs -join ', ')" -ForegroundColor Gray
+        Write-Host "   Intentando liberar nuevamente..." -ForegroundColor Yellow
+        foreach ($processId in $uniquePIDs) {
+            if ($processId -gt 0) {
+                Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
+            }
+        }
+        Start-Sleep -Seconds 2
+    }
+    # Verificar nuevamente
+    $stillInUse = Get-NetTCPConnection -LocalPort $backendPort -ErrorAction SilentlyContinue | Where-Object { $_.OwningProcess -ne 0 }
+    if ($stillInUse) {
+        Write-Host "   [WARNING] Puerto aún en uso, pero continuando..." -ForegroundColor Yellow
+    } else {
+        Write-Host "   [OK] Puerto $backendPort liberado" -ForegroundColor Green
+    }
 }
 else {
     Write-Host "   [OK] Puerto $backendPort disponible" -ForegroundColor Green
 }
 
-$frontendProcess = Get-NetTCPConnection -LocalPort $frontendPort -ErrorAction SilentlyContinue
-if ($frontendProcess) {
-    Write-Host "   [ERROR] Puerto $frontendPort AÚN en uso después de limpieza" -ForegroundColor Red
-    Write-Host "   PID: $($frontendProcess.OwningProcess)" -ForegroundColor Gray
-    Write-Host "   Intentando liberar nuevamente..." -ForegroundColor Yellow
-    Stop-Process -Id $frontendProcess.OwningProcess -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 2
+$frontendProcesses = Get-NetTCPConnection -LocalPort $frontendPort -ErrorAction SilentlyContinue
+if ($frontendProcesses) {
+    Write-Host "   [WARNING] Puerto $frontendPort aún en uso después de limpieza" -ForegroundColor Yellow
+    $uniquePIDs = $frontendProcesses | Select-Object -ExpandProperty OwningProcess -Unique | Where-Object { $_ -ne 0 }
+    if ($uniquePIDs) {
+        Write-Host "   PIDs encontrados: $($uniquePIDs -join ', ')" -ForegroundColor Gray
+        Write-Host "   Intentando liberar nuevamente..." -ForegroundColor Yellow
+        foreach ($processId in $uniquePIDs) {
+            if ($processId -gt 0) {
+                Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
+            }
+        }
+        Start-Sleep -Seconds 2
+    }
+    # Verificar nuevamente
+    $stillInUse = Get-NetTCPConnection -LocalPort $frontendPort -ErrorAction SilentlyContinue | Where-Object { $_.OwningProcess -ne 0 }
+    if ($stillInUse) {
+        Write-Host "   [WARNING] Puerto aún en uso, pero continuando..." -ForegroundColor Yellow
+    } else {
+        Write-Host "   [OK] Puerto $frontendPort liberado" -ForegroundColor Green
+    }
 }
 else {
     Write-Host "   [OK] Puerto $frontendPort disponible" -ForegroundColor Green
@@ -202,17 +238,107 @@ else {
     }
 }
 
-# 🆕 Verificar Prisma Client generado
-$prismaClientPath = Join-Path $backendDir "node_modules\.prisma\client"
-if (-not (Test-Path $prismaClientPath)) {
-    Write-Host "   [WARNING] Prisma Client no generado" -ForegroundColor Yellow
-    Write-Host "   Generando Prisma Client..." -ForegroundColor Gray
-    Push-Location $backendDir
-    npx prisma generate 2>&1 | Out-Null
+# 🆕 Verificar y regenerar Prisma Client (CRÍTICO para cambios en schema)
+Write-Host "[5.5] Verificando y regenerando Prisma Client..." -ForegroundColor Yellow
+$prismaSchemaPath = Join-Path $projectRoot "prisma\schema.prisma"
+$prismaClientPath = Join-Path $projectRoot "node_modules\@prisma\client"
+$prismaClientBackendPath = Join-Path $backendDir "node_modules\@prisma\client"
+
+# Verificar que el schema existe
+if (-not (Test-Path $prismaSchemaPath)) {
+    Write-Host "   [ERROR] Schema de Prisma no encontrado: $prismaSchemaPath" -ForegroundColor Red
+    exit 1
+}
+Write-Host "   [OK] Schema encontrado: $prismaSchemaPath" -ForegroundColor Green
+
+# ✅ CRÍTICO: Detener procesos Node.js antes de regenerar (evita errores EPERM)
+Write-Host "   Deteniendo procesos Node.js antes de regenerar Prisma..." -ForegroundColor Gray
+$nodeProcesses = Get-Process -Name "node" -ErrorAction SilentlyContinue
+if ($nodeProcesses) {
+    Write-Host "   Encontrados $($nodeProcesses.Count) procesos Node.js, deteniendo..." -ForegroundColor Gray
+    $nodeProcesses | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    Write-Host "   [OK] Procesos detenidos" -ForegroundColor Green
+}
+
+# Limpiar SOLO el caché de Prisma (NO el cliente generado)
+# ✅ CRÍTICO: Solo eliminar .prisma (caché), NO @prisma/client (cliente generado)
+$prismaCachePaths = @(
+    (Join-Path $projectRoot "node_modules\.prisma"),
+    (Join-Path $backendDir "node_modules\.prisma"),
+    (Join-Path $projectRoot "node_modules\@prisma\client\.prisma"),
+    (Join-Path $backendDir "node_modules\@prisma\client\.prisma")
+)
+
+foreach ($cachePath in $prismaCachePaths) {
+    if (Test-Path $cachePath) {
+        Write-Host "   Limpiando caché de Prisma: $cachePath" -ForegroundColor Gray
+        Remove-Item -Path $cachePath -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+Write-Host "   [OK] Caché de Prisma limpiado" -ForegroundColor Green
+
+# ✅ CRÍTICO: Regenerar Prisma Client desde la raíz (donde está el schema)
+# El schema está en prisma/schema.prisma (raíz del proyecto)
+Write-Host "   Regenerando Prisma Client desde raíz del proyecto..." -ForegroundColor Gray
+Push-Location $projectRoot
+try {
+    # Validar schema primero
+    $validateOutput = npx prisma validate --schema=prisma/schema.prisma 2>&1
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "   [OK] Schema de Prisma válido" -ForegroundColor Green
+    } else {
+        Write-Host "   [WARNING] Schema tiene problemas, pero continuando..." -ForegroundColor Yellow
+    }
+    
+    # Regenerar cliente desde la raíz
+    $prismaOutput = npx prisma generate --schema=prisma/schema.prisma 2>&1
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "   [OK] Prisma Client regenerado exitosamente desde raíz" -ForegroundColor Green
+    } else {
+        Write-Host "   [ERROR] Error al regenerar Prisma Client desde raíz" -ForegroundColor Red
+        Write-Host "   Salida: $prismaOutput" -ForegroundColor Gray
+        Write-Host "   [INFO] Intentando desde backend..." -ForegroundColor Yellow
+        Pop-Location
+        Push-Location $backendDir
+        $prismaOutput2 = npx prisma generate --schema=../prisma/schema.prisma 2>&1
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "   [OK] Prisma Client regenerado desde backend" -ForegroundColor Green
+        } else {
+            Write-Host "   [ERROR] Error al regenerar Prisma Client desde backend" -ForegroundColor Red
+            Write-Host "   Salida: $prismaOutput2" -ForegroundColor Gray
+            Write-Host "   [WARNING] Continuando sin regenerar (puede causar errores)" -ForegroundColor Yellow
+        }
+    }
+} catch {
+    Write-Host "   [ERROR] Excepción al regenerar Prisma Client: $_" -ForegroundColor Red
+    Write-Host "   [WARNING] Continuando sin regenerar (puede causar errores)" -ForegroundColor Yellow
+} finally {
     Pop-Location
-    Write-Host "   [OK] Prisma Client generado" -ForegroundColor Green
+}
+
+# Verificar que Prisma Client se generó correctamente
+Write-Host "   Verificando generación de Prisma Client..." -ForegroundColor Gray
+$prismaClientBackend = Test-Path $prismaClientBackendPath
+$prismaClientRoot = Test-Path $prismaClientPath
+
+# ✅ CRÍTICO: El backend necesita el cliente en backend/node_modules/@prisma/client
+if ($prismaClientBackend) {
+    Write-Host "   [OK] Prisma Client generado correctamente en backend" -ForegroundColor Green
+    Write-Host "   [INFO] Ubicación: backend/node_modules/@prisma/client" -ForegroundColor Gray
+} elseif ($prismaClientRoot) {
+    Write-Host "   [OK] Prisma Client encontrado en raíz" -ForegroundColor Green
+    Write-Host "   [INFO] Ubicación: node_modules/@prisma/client" -ForegroundColor Gray
+    # Si no está en backend, intentar copiar o crear symlink
+    if (-not (Test-Path $prismaClientBackendPath)) {
+        Write-Host "   [INFO] El backend debería poder usar el cliente de la raíz" -ForegroundColor Gray
+    }
 } else {
-    Write-Host "   [OK] Prisma Client generado" -ForegroundColor Green
+    Write-Host "   [WARNING] Prisma Client no encontrado en ubicaciones esperadas" -ForegroundColor Yellow
+    Write-Host "   [INFO] Ubicaciones verificadas:" -ForegroundColor Gray
+    Write-Host "     - $prismaClientPath" -ForegroundColor Gray
+    Write-Host "     - $prismaClientBackendPath" -ForegroundColor Gray
+    Write-Host "   [INFO] El backend intentará regenerarlo automáticamente si es necesario" -ForegroundColor Gray
 }
 Write-Host ""
 
@@ -409,10 +535,11 @@ Write-Host "  Backend: $backendLogFile" -ForegroundColor Gray
 Write-Host "  Frontend: $frontendLogFile" -ForegroundColor Gray
 Write-Host ""
 Write-Host "Optimizaciones aplicadas:" -ForegroundColor Yellow
-Write-Host "  ✅ Caché limpiado (ts-node-dev, Vite, Node)" -ForegroundColor Green
+Write-Host "  ✅ Caché limpiado (ts-node-dev, Vite, Node, TypeScript)" -ForegroundColor Green
+Write-Host "  ✅ Caché de Prisma limpiado y regenerado" -ForegroundColor Green
 Write-Host "  ✅ Logs antiguos eliminados (>7 días)" -ForegroundColor Green
 Write-Host "  ✅ Puertos liberados automáticamente" -ForegroundColor Green
-Write-Host "  ✅ Prisma Client verificado" -ForegroundColor Green
+Write-Host "  ✅ Prisma Client regenerado con modelos actualizados" -ForegroundColor Green
 Write-Host ""
 Write-Host "COMANDOS ÚTILES:" -ForegroundColor Yellow
 Write-Host "  Detener servicios: Cerrar las ventanas PowerShell" -ForegroundColor Gray

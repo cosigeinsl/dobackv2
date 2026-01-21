@@ -17,6 +17,7 @@ import { logger } from '../utils/logger';
 import { emailService } from './EmailService';
 import { IngestionHistoryService } from './IngestionHistoryService';
 import { UnifiedFileProcessorV2 } from './upload/UnifiedFileProcessorV2';
+import { FileWatcherService, FileInfo } from './FileWatcherService';
 
 interface ParsedFileName {
     type: ProcessingFileType;
@@ -52,6 +53,7 @@ interface VehicleProcessingSummary {
     filesProcessed: number;
     sessionsCreated: number;
     sessionsRejected: number;
+    sessionsOmitted: number;  // ✅ NUEVO: Sesiones omitidas (duplicados)
     sessionsFailed: number;
     sessionIds: string[];
     errors: string[];
@@ -62,6 +64,9 @@ export class IngestionService {
     private readonly processor: UnifiedFileProcessorV2;
     private readonly minProcessingDateNumeric = 20251127; // 27/11/2025
     private readonly minProcessingDateLabel = '2025-11-27';
+    private fileWatcher: FileWatcherService | null = null;
+    private isWatching: boolean = false;
+    private autoProcessEnabled: boolean = false;
 
     constructor() {
         this.dataFolder = getIngestionDataFolder();
@@ -87,6 +92,23 @@ export class IngestionService {
         };
 
         try {
+            // ✅ Verificar que Prisma esté disponible y conectado antes de continuar
+            if (!prisma) {
+                logger.error('❌ Prisma no está disponible. Asegúrate de que Prisma esté inicializado.');
+                result.errors.push('Prisma no está disponible');
+                return result;
+            }
+
+            // Intentar conectar si no está conectado
+            try {
+                await prisma.$connect();
+            } catch (connectError: any) {
+                // Si ya está conectado, ignorar el error
+                if (!connectError.message?.includes('already connected')) {
+                    logger.warn('⚠️ Prisma no estaba conectado, intentando reconectar...');
+                }
+            }
+
             if (!fs.existsSync(targetFolder)) {
                 logger.warn(`Carpeta de datos no encontrada: ${targetFolder}`);
                 result.errors.push(`Carpeta no encontrada: ${targetFolder}`);
@@ -130,11 +152,7 @@ export class IngestionService {
                         continue;
                     }
 
-                    logger.info(`Escaneando carpeta de organización: ${orgData.name} -> ${folderName}`, {
-                        organizationId: org.id,
-                        folderPath: orgFolder,
-                        startDate
-                    });
+                    // ✅ Eliminar log individual - se mostrará resumen al final
 
                     await this.scanOrganizationFolder(orgFolder, org.id, result, startDate);
                 } catch (error: any) {
@@ -143,7 +161,14 @@ export class IngestionService {
                 }
             }
 
-            logger.info('Escaneo completado', result);
+            // ✅ Mostrar resumen conciso del escaneo
+            if (result.filesDetected > 0 || result.jobsCreated > 0) {
+                logger.info(`📊 Escaneo completado: ${result.filesDetected} archivos, ${result.jobsCreated} jobs creados`, {
+                    filesDetected: result.filesDetected,
+                    jobsCreated: result.jobsCreated,
+                    errors: result.errors.length
+                });
+            }
             return result;
         } catch (error: any) {
             logger.error('Error en scanAndEnqueue', error);
@@ -259,10 +284,53 @@ export class IngestionService {
 
             for (const filePath of files) {
                 try {
+                    const fileName = path.basename(filePath);
+                    
+                    // ✅ FILTRAR COMPLETAMENTE ANTES DE CUALQUIER OPERACIÓN (no se procesan):
+                    // 1. Archivos CAN
+                    if (fileName.toUpperCase().includes('CAN_')) {
+                        continue; // Ignorar completamente, sin ningún proceso
+                    }
+                    
+                    // 2. Archivos con secuencia _YYYYMMDD_N.txt
+                    const hasSequencePattern = /^(GPS|ESTABILIDAD|ROTATIVO)_(DOBACK\d+)_(\d{8})_\d+\.txt$/i.test(fileName);
+                    if (hasSequencePattern) {
+                        continue; // Ignorar completamente, sin ningún proceso
+                    }
+                    
+                    // 3. Archivos con formato _AUTO.txt (ej: ESTABILIDAD_DOBACK023_20250722_1_AUTO.txt)
+                    if (fileName.toUpperCase().includes('_AUTO.TXT') || fileName.match(/_\d+_AUTO\.txt$/i)) {
+                        continue; // Ignorar completamente, sin ningún proceso
+                    }
+                    
+                    // 4. Archivos realTime/REALTIME (ej: ESTABILIDAD_DOBACK022_realTime.txt)
+                    if (fileName.toLowerCase().includes('realtime')) {
+                        continue; // Ignorar completamente, sin ningún proceso
+                    }
+
+                    // Solo después de filtrar todos los tipos no procesables, procesar el archivo
                     result.filesDetected++;
+
+                    // Parsear nombre del archivo
+                    const parsed = this.parseFileName(fileName);
+
+                    if (!parsed) {
+                        // ✅ Solo mostrar warning si NO es un archivo que ya debería estar filtrado arriba
+                        // (CAN, secuencia, AUTO, realTime ya se filtran antes de llegar aquí)
+                        logger.warn(`No se pudo parsear nombre de archivo: ${fileName}`);
+                        continue;
+                    }
 
                     // Calcular hash del archivo
                     const fileHash = await this.calculateFileHash(filePath);
+
+                    // ✅ Verificar que prisma esté disponible antes de usarlo
+                    // Si Prisma no está disponible, saltar el archivo silenciosamente (se procesará en el siguiente ciclo)
+                    if (!prisma || !prisma.ingestionJob) {
+                        // No loggear error repetitivo - Prisma puede no estar inicializado aún
+                        // El archivo se procesará en el siguiente ciclo cuando Prisma esté disponible
+                        continue;
+                    }
 
                     // Verificar si ya existe un job para este archivo
                     const existing = await prisma.ingestionJob.findUnique({
@@ -282,20 +350,6 @@ export class IngestionService {
                         }
                         // Si está PENDING o PROCESSING, también ignorar (ya está en cola)
                         logger.debug(`Archivo ya en cola: ${path.basename(filePath)} (status: ${existing.status})`);
-                        continue;
-                    }
-
-                    // Parsear nombre del archivo
-                    const fileName = path.basename(filePath);
-                    const parsed = this.parseFileName(fileName);
-
-                    if (!parsed) {
-                        // Si es un archivo CAN, ignorarlo silenciosamente (ya no se procesan)
-                        if (fileName.toUpperCase().includes('CAN_')) {
-                            logger.debug(`Archivo CAN ignorado: ${fileName}`);
-                            continue;
-                        }
-                        logger.warn(`No se pudo parsear nombre de archivo: ${fileName}`);
                         continue;
                     }
 
@@ -346,7 +400,8 @@ export class IngestionService {
                             fileHash,
                             status: 'PENDING',
                             priority: this.calculatePriority(parsed.type),
-                            detectedAt: new Date()
+                            detectedAt: new Date(),
+                            updatedAt: new Date()
                         }
                     });
 
@@ -357,8 +412,21 @@ export class IngestionService {
                         fileType: parsed.type
                     });
                 } catch (error: any) {
-                    logger.error(`Error procesando archivo ${filePath}`, error);
-                    result.errors.push(`Error en ${path.basename(filePath)}: ${error.message}`);
+                    // ✅ Mejorar el manejo de errores para identificar problemas con prisma
+                    const errorMessage = error?.message || 'Error desconocido';
+                    const isPrismaError = errorMessage.includes('findUnique') || errorMessage.includes('prisma') || errorMessage.includes('undefined');
+                    
+                    if (isPrismaError) {
+                        logger.error(`Error de Prisma al procesar archivo ${filePath}`, {
+                            error: errorMessage,
+                            stack: error?.stack,
+                            prismaAvailable: !!prisma,
+                            prismaIngestionJobAvailable: !!(prisma && prisma.ingestionJob)
+                        });
+                    } else {
+                        logger.error(`Error procesando archivo ${filePath}`, error);
+                    }
+                    result.errors.push(`Error en ${path.basename(filePath)}: ${errorMessage}`);
                 }
             }
         }
@@ -445,7 +513,11 @@ export class IngestionService {
                 return { job, parsed };
             }).filter(item => {
                 if (!item.parsed) {
-                    logger.warn(`No se pudo parsear nombre de archivo: ${item.job.fileName}`);
+                    // ✅ Solo mostrar warning si NO es un archivo con secuencia (que se descarta silenciosamente)
+                    const hasSequencePattern = /^(GPS|ESTABILIDAD|ROTATIVO)_(DOBACK\d+)_(\d{8})_\d+\.txt$/i.test(item.job.fileName);
+                    if (!hasSequencePattern) {
+                        logger.warn(`No se pudo parsear nombre de archivo: ${item.job.fileName}`);
+                    }
                     return false;
                 }
                 return true;
@@ -501,42 +573,64 @@ export class IngestionService {
 
             // Procesar cada grupo
             for (const [groupKey, jobsWithParsed] of gruposAProcesar) {
+                // ✅ Declarar variables fuera del try para que estén disponibles en el catch
+                let jobsToProcess: typeof jobsWithParsed[0]['job'][] = [];
+                let jobsWithoutCAN: typeof jobsWithParsed = [];
+                let firstJob: typeof jobsWithParsed[0]['job'] | null = null;
+                let parsed: ReturnType<typeof this.parseFileName> | null = null;
+                let vehicleId = '';
+                let dateFormatted = '';
+                let fileTypes = new Set<string>();
+
                 try {
                     if (jobsWithParsed.length === 0) continue;
 
                     const jobs = jobsWithParsed.map(item => item.job);
-                    const firstJob = jobs[0];
-                    const parsed = jobsWithParsed[0].parsed;
+                    firstJob = jobs[0];
+                    parsed = jobsWithParsed[0].parsed;
+
+                    if (!parsed) {
+                        logger.warn(`No se pudo parsear archivo en grupo ${groupKey}`);
+                        continue;
+                    }
 
                     // ✅ NUEVO: Extraer información del vehículo y fecha para logs detallados
-                    const vehicleId = parsed.vehicleId;
-                    const dateFormatted = this.formatParsedDate(parsed.date); // YYYY-MM-DD
-                    const summaryKey = `${vehicleId}_${parsed.date}`;
+                    vehicleId = parsed.vehicleId;
+                    dateFormatted = this.formatParsedDate(parsed.date); // YYYY-MM-DD
 
-                    // ✅ DESACTIVADO: Filtro de fecha mínima eliminado para permitir procesar todas las fechas
-                    // if (!this.isOnOrAfterMinProcessingDate(parsed.date)) {
-                    //     logger.info('Grupo de ingesta eliminado por estar antes del inicio automático configurado', {
-                    //         groupKey,
-                    //         parsedDate: this.formatParsedDate(parsed.date),
-                    //         minProcessingDate: this.minProcessingDateLabel,
-                    //         files: jobs.map(j => j.fileName)
-                    //     });
-                    //
-                    //     await prisma.ingestionJob.deleteMany({
-                    //         where: {
-                    //             id: { in: jobs.map(j => j.id) }
-                    //         }
-                    //     });
-                    //
-                    //     result.errors.push(`Jobs eliminados por estar antes del corte ${this.minProcessingDateLabel}: ${groupKey}`);
-                    //     continue;
-                    // }
+                    // ✅ FILTRAR ARCHIVOS CAN ANTES DE PROCESAR (no se procesan)
+                    // Primero identificar y marcar jobs CAN como COMPLETED
+                    const canJobs = jobsWithParsed.filter(item => item.parsed.type === 'CAN');
+                    if (canJobs.length > 0) {
+                        const canJobIds = canJobs.map(item => item.job.id);
+                        try {
+                            await prisma.ingestionJob.updateMany({
+                                where: { id: { in: canJobIds } },
+                                data: { status: 'COMPLETED', completedAt: new Date() }
+                            });
+                            logger.debug(`Marcados ${canJobs.length} jobs CAN como COMPLETED (ignorados)`);
+                        } catch (err: any) {
+                            logger.debug(`Error actualizando jobs CAN: ${err?.message || 'Error desconocido'}`);
+                        }
+                    }
+                    
+                    // Filtrar jobs CAN del array
+                    jobsWithoutCAN = jobsWithParsed.filter(item => item.parsed.type !== 'CAN');
+
+                    // Si después de filtrar CAN no quedan archivos, saltar este grupo
+                    if (jobsWithoutCAN.length === 0) {
+                        logger.debug(`Grupo ${groupKey} ignorado: solo contenía archivos CAN`);
+                        continue;
+                    }
+
+                    // ✅ Definir jobsToProcess después del filtro
+                    jobsToProcess = jobsWithoutCAN.map(item => item.job);
 
                     // ✅ CRÍTICO: Verificar que TODOS los archivos obligatorios estén presentes
                     // Los 3 tipos obligatorios son: ROTATIVO, GPS, ESTABILIDAD (CAN no se utiliza)
-                    const fileTypes = new Set(jobsWithParsed.map(item => item.parsed.type).filter(Boolean));
+                    const fileTypes = new Set(jobsWithoutCAN.map(item => item.parsed.type).filter(Boolean));
 
-                    const hasCAN = fileTypes.has('CAN'); // No se utiliza
+                    const hasCAN = false; // ✅ CAN siempre filtrado arriba
                     const hasEstabilidad = fileTypes.has('ESTABILIDAD');
                     const hasGPS = fileTypes.has('GPS');
                     const hasRotativo = fileTypes.has('ROTATIVO');
@@ -554,15 +648,15 @@ export class IngestionService {
                             vehicleId,
                             date: dateFormatted,
                             groupKey,
-                            filesInGroup: jobs.map(j => j.fileName),
+                            filesInGroup: jobsWithoutCAN.map(item => item.job.fileName),
                             missingTypes: missing,
                             hasRotativo,
                             hasGPS,
                             hasEstabilidad,
-                            hasCAN // No utilizado
+                            hasCAN: false // ✅ CAN siempre filtrado
                         });
                         addLog(`❌ [${vehicleId}] [${dateFormatted}] SESIÓN RECHAZADA - Faltan archivos obligatorios: ${missing.join(', ')}`, {
-                            filesInGroup: jobs.map(j => j.fileName),
+                            filesInGroup: jobsWithoutCAN.map(item => item.job.fileName),
                             missingTypes: missing,
                             reason: 'Archivos obligatorios faltantes'
                         });
@@ -575,18 +669,17 @@ export class IngestionService {
                     }
 
                     // ✅ Solo procesar si tiene todos los archivos obligatorios
-                    const canNote = hasCAN ? ' (con CAN adicional)' : '';
-                    logger.info(`✅ [${vehicleId}] [${dateFormatted}] Grupo completo y válido. Procesando ${jobs.length} archivos${canNote}...`, {
+                    logger.info(`✅ [${vehicleId}] [${dateFormatted}] Grupo completo y válido. Procesando ${jobsToProcess.length} archivos...`, {
                         vehicleId,
                         date: dateFormatted,
-                        files: jobs.map(j => j.fileName),
+                        files: jobsToProcess.map(j => j.fileName),
                         hasRotativo,
                         hasGPS,
                         hasEstabilidad,
-                        hasCAN
+                        hasCAN: false // ✅ CAN siempre filtrado
                     });
-                    addLog(`✅ [${vehicleId}] [${dateFormatted}] Grupo completo y válido. Procesando ${jobs.length} archivos${canNote}`, {
-                        files: jobs.map(j => j.fileName),
+                    addLog(`✅ [${vehicleId}] [${dateFormatted}] Grupo completo y válido. Procesando ${jobsToProcess.length} archivos`, {
+                        files: jobsToProcess.map(j => j.fileName),
                         fileTypes: Array.from(fileTypes)
                     });
 
@@ -595,10 +688,10 @@ export class IngestionService {
                         firstJob.organizationId,
                         vehicleId,
                         new Date(`${dateFormatted}T00:00:00.000Z`),
-                        jobs.map(job => ({
+                        jobsToProcess.map(job => ({
                             fileName: job.fileName,
                             filePath: job.filePath,
-                            type: parsed.type,
+                            type: jobsWithoutCAN.find(item => item.job.id === job.id)?.parsed.type || 'UNKNOWN',
                             size: job.fileSize
                         })),
                         [], // sessionsCreated se actualizará después
@@ -607,10 +700,10 @@ export class IngestionService {
                         'PROCESSING'
                     );
 
-                    // Marcar todos los jobs del grupo como PROCESSING
+                    // Marcar todos los jobs del grupo (sin CAN) como PROCESSING
                     await prisma.ingestionJob.updateMany({
                         where: {
-                            id: { in: jobs.map(j => j.id) }
+                            id: { in: jobsToProcess.map(j => j.id) }
                         },
                         data: {
                             status: 'PROCESSING',
@@ -619,10 +712,10 @@ export class IngestionService {
                         }
                     });
 
-                    result.jobsProcessed += jobs.length;
+                    result.jobsProcessed += jobsToProcess.length;
 
-                    // Validar todos los archivos del grupo
-                    for (const job of jobs) {
+                    // Validar todos los archivos del grupo (sin CAN)
+                    for (const job of jobsToProcess) {
                         const validation = await this.validateFile(job.filePath);
                         if (!validation.valid) {
                             throw new Error(`Archivo inválido ${job.fileName}: ${validation.error}`);
@@ -657,17 +750,17 @@ export class IngestionService {
                             date: dateFormatted,
                             existingSessionId: existingSession.id,
                             existingSessionCreated: existingSession.createdAt,
-                            filesAttempted: jobs.map(j => j.fileName)
+                            filesAttempted: jobsToProcess.map(j => j.fileName)
                         });
                         addLog(`🚫 [${vehicleId}] [${dateFormatted}] SESIÓN YA EXISTE - Rechazando archivos tardíos`, {
                             existingSessionId: existingSession.id,
-                            filesAttempted: jobs.map(j => j.fileName)
+                            filesAttempted: jobsToProcess.map(j => j.fileName)
                         });
 
-                        // Marcar jobs como COMPLETED (ya que no se pueden procesar)
+                        // Marcar jobs (sin CAN) como COMPLETED (ya que no se pueden procesar)
                         await prisma.ingestionJob.updateMany({
                             where: {
-                                id: { in: jobs.map(j => j.id) }
+                                id: { in: jobsToProcess.map(j => j.id) }
                             },
                             data: {
                                 status: 'COMPLETED',
@@ -687,7 +780,7 @@ export class IngestionService {
                             {
                                 reason: 'existing_session',
                                 existingSessionId: existingSession.id,
-                                filesRejected: jobs.map(j => j.fileName)
+                                filesRejected: jobsToProcess.map(j => j.fileName)
                             }
                         );
 
@@ -695,17 +788,17 @@ export class IngestionService {
                         continue; // Saltar al siguiente grupo
                     }
 
-                    // Actualizar todos los jobs con vehicleId si no tenían
+                    // Actualizar todos los jobs (sin CAN) con vehicleId si no tenían
                     await prisma.ingestionJob.updateMany({
                         where: {
-                            id: { in: jobs.map(j => j.id) },
+                            id: { in: jobsToProcess.map(j => j.id) },
                             vehicleId: null
                         },
                         data: { vehicleId: vehicle.id }
                     });
 
-                    // Leer todos los archivos del grupo
-                    const archivosSubida = jobs.map(job => {
+                    // Leer todos los archivos del grupo (sin CAN)
+                    const archivosSubida = jobsToProcess.map(job => {
                         const fileBuffer = fs.readFileSync(job.filePath);
                         return {
                             nombre: job.fileName,
@@ -972,10 +1065,10 @@ export class IngestionService {
                         }
                     }
 
-                    // Actualizar todos los jobs del grupo como COMPLETED
+                    // Actualizar todos los jobs del grupo (sin CAN) como COMPLETED
                     await prisma.ingestionJob.updateMany({
                         where: {
-                            id: { in: jobs.map(j => j.id) }
+                            id: { in: jobsToProcess.map(j => j.id) }
                         },
                         data: {
                             status: 'COMPLETED',
@@ -984,7 +1077,7 @@ export class IngestionService {
                         }
                     });
 
-                    result.jobsCompleted += jobs.length;
+                    result.jobsCompleted += jobsToProcess.length;
                     result.sessionIds.push(...processingResult.sessionIds);
                     gruposCompletadosReal++;
 
@@ -994,10 +1087,10 @@ export class IngestionService {
                         firstJob.organizationId,
                         vehicleId,
                         new Date(`${dateFormatted}T00:00:00.000Z`),
-                        jobs.map(job => ({
+                        jobsToProcess.map(job => ({
                             fileName: job.fileName,
                             filePath: job.filePath,
-                            type: parsed.type,
+                            type: jobsWithoutCAN.find(item => item.job.id === job.id)?.parsed.type || 'UNKNOWN',
                             size: job.fileSize
                         })),
                         processingResult.sessionIds,
@@ -1061,9 +1154,26 @@ export class IngestionService {
                                     }
 
                                     // Segmentos operacionales
-                                    const segmentsCount = await prisma.operational_state_segments.count({
+                                    // ✅ CORRECCIÓN: Verificar que el modelo esté disponible antes de usarlo
+                                    let segmentsCount = 0;
+                                    try {
+                                        if (prisma.operationalStateSegment) {
+                                            segmentsCount = await prisma.operationalStateSegment.count({
                                         where: { sessionId }
                                     });
+                                        } else {
+                                            // Fallback a $queryRaw
+                                            const result = await prisma.$queryRaw<Array<{ count: bigint }>>`
+                                                SELECT COUNT(*)::bigint as count
+                                                FROM operational_state_segments
+                                                WHERE "sessionId" = ${sessionId}
+                                            `;
+                                            segmentsCount = Number(result[0]?.count || 0);
+                                        }
+                                    } catch (segError: any) {
+                                        logger.debug(`Error obteniendo conteo de segmentos para sesión ${sessionId}:`, segError?.message);
+                                        segmentsCount = 0;
+                                    }
 
                                     sessionDetails.push({
                                         sessionId,
@@ -1117,10 +1227,16 @@ export class IngestionService {
                     // ✅ NUEVO: Actualizar resumen por vehículo
                     const sessionsCreated = processingResult.sesionesCreadas || processingResult.sessionIds.length;
                     const sessionsRejected = processingResult.sesionesRechazadasPorFiltro || 0;
+                    const sessionsOmitted = processingResult.sesionesOmitidas || 0;  // ✅ NUEVO: Sesiones omitidas (duplicados)
 
                     // ✅ NUEVO: Capturar razones de descarte de sesiones
                     const rejectedSessionsDetails = processingResult.problemas?.filter(p => p.tipo === 'RECHAZADA_FILTRO_AUTOMATICO') || [];
                     const invalidSessionsDetails = processingResult.problemas?.filter(p => p.tipo === 'INVALIDA_ESTRUCTURA') || [];
+                    
+                    // ✅ NUEVO: Capturar sesiones omitidas desde sessionDetails
+                    const omittedSessionsFromDetails = processingResult.sessionDetails?.filter((s: any) => 
+                        s.status === 'OMITIDA' || (!s.sessionId && s.reason?.includes('ya existe'))
+                    ) || [];
                     
                     if (rejectedSessionsDetails.length > 0 || invalidSessionsDetails.length > 0) {
                         addLog(`  ⚠️ Sesiones descartadas:`, {
@@ -1135,6 +1251,23 @@ export class IngestionService {
                         });
                     }
                     
+                    // ✅ NUEVO: Log de sesiones omitidas
+                    if (sessionsOmitted > 0 || omittedSessionsFromDetails.length > 0) {
+                        const totalOmitted = sessionsOmitted || omittedSessionsFromDetails.length;
+                        addLog(`  ⏭️ Sesiones omitidas (duplicados): ${totalOmitted}`, {
+                            total_omitidas: totalOmitted,
+                            contador_sistema: sessionsOmitted,
+                            detalles: omittedSessionsFromDetails.map((s: any) => ({
+                                sesion: `Sesión ${s.sessionNumber || 'desconocida'}`,
+                                razon: s.reason || 'Sesión ya existe',
+                                sessionId_existente: s.existingSessionId || 'N/A'
+                            }))
+                        });
+                    }
+                    
+                    // ✅ Definir summaryKey antes de usarlo
+                    const summaryKey = `${vehicleId}_${parsed.date}`;
+                    
                     if (!vehicleSummaryMap.has(summaryKey)) {
                         vehicleSummaryMap.set(summaryKey, {
                             vehicleId,
@@ -1143,21 +1276,23 @@ export class IngestionService {
                             filesProcessed: 0,
                             sessionsCreated: 0,
                             sessionsRejected: 0,
+                            sessionsOmitted: 0,  // ✅ NUEVO
                             sessionsFailed: 0,
                             sessionIds: [],
                             errors: []
                         });
                     }
                     const summary = vehicleSummaryMap.get(summaryKey)!;
-                    summary.filesProcessed += jobs.length;
+                    summary.filesProcessed += jobsToProcess.length;
                     summary.sessionsCreated += sessionsCreated;
                     summary.sessionsRejected += sessionsRejected;
+                    summary.sessionsOmitted += sessionsOmitted;  // ✅ NUEVO
                     summary.sessionIds.push(...processingResult.sessionIds);
 
                     // ✅ MEJORA: Deshabilitar emails en ingesta automática (solo log)
                     // Los emails se enviarán en un resumen al final si es necesario
                     // await emailService.sendIngestionSuccess({
-                    //     fileName: `${jobs.length} archivos del vehículo ${parsed.vehicleId}`,
+                    //     fileName: `${jobsToProcess.length} archivos del vehículo ${parsed.vehicleId}`,
                     //     vehicleName: vehicle?.name,
                     //     vehicleId: vehicle?.id,
                     //     sessionCount: processingResult.sesionesCreadas || processingResult.sessionIds.length,
@@ -1165,79 +1300,91 @@ export class IngestionService {
                     //     processedAt: new Date()
                     // });
 
-                    logger.info(`✅ [${vehicleId}] [${dateFormatted}] Grupo completado: ${sessionsCreated} sesiones creadas, ${sessionsRejected} sesiones rechazadas`, {
+                    logger.info(`✅ [${vehicleId}] [${dateFormatted}] Grupo completado: ${sessionsCreated} sesiones creadas, ${sessionsRejected} sesiones rechazadas, ${sessionsOmitted} sesiones omitidas`, {
                         vehicleId,
                         date: dateFormatted,
-                        filesProcessed: jobs.length,
+                        filesProcessed: jobsToProcess.length,
                         sessionsCreated,
                         sessionsRejected,
+                        sessionsOmitted,  // ✅ NUEVO
                         sessionIds: processingResult.sessionIds
                     });
                     addLog(`✅ [${vehicleId}] [${dateFormatted}] Grupo completado`, {
-                        filesProcessed: jobs.length,
+                        filesProcessed: jobsToProcess.length,
                         sessionsCreated,
                         sessionsRejected,
+                        sessionsOmitted,  // ✅ NUEVO
                         sessionIds: processingResult.sessionIds
                     });
                 } catch (error: any) {
-                    // Marcar todos los jobs del grupo como FAILED
-                    result.jobsFailed += jobs.length;
+                    // ✅ Usar jobsToProcess si está definido, sino usar jobsWithParsed original
+                    const jobsForError = jobsToProcess.length > 0 ? jobsToProcess : jobsWithParsed.map(item => item.job);
+                    
+                    // Marcar todos los jobs del grupo (sin CAN) como FAILED
+                    result.jobsFailed += jobsForError.length;
                     gruposFallidosReal++;
                     result.errors.push(`Grupo ${groupKey}: ${error.message}`);
 
                     // 📝 REGISTRAR EN HISTORIAL: Error en procesamiento
-                    await IngestionHistoryService.logError(
-                        firstJob.organizationId,
-                        vehicleId,
-                        new Date(`${dateFormatted}T00:00:00.000Z`),
-                        'PROCESS',
-                        error,
-                        {
-                            groupKey,
-                            filesInGroup: jobs.map(j => j.fileName),
-                            fileTypes: Array.from(fileTypes)
-                        }
-                    );
+                    if (firstJob && vehicleId && dateFormatted) {
+                        await IngestionHistoryService.logError(
+                            firstJob.organizationId,
+                            vehicleId,
+                            new Date(`${dateFormatted}T00:00:00.000Z`),
+                            'PROCESS',
+                            error,
+                            {
+                                groupKey,
+                                filesInGroup: jobsForError.map(j => j.fileName),
+                                fileTypes: jobsToProcess.length > 0 ? Array.from(fileTypes) : []
+                            }
+                        );
+                    }
 
                     // ✅ NUEVO: Actualizar resumen por vehículo (error)
-                    const summaryKey = `${vehicleId}_${parsed.date}`;
-                    
-                    if (!vehicleSummaryMap.has(summaryKey)) {
-                        vehicleSummaryMap.set(summaryKey, {
-                            vehicleId,
-                            vehicleName: firstJob.Vehicle?.name,
-                            date: parsed.date,
-                            filesProcessed: 0,
-                            sessionsCreated: 0,
-                            sessionsRejected: 0,
-                            sessionsFailed: 0,
-                            sessionIds: [],
-                            errors: []
+                    if (parsed && vehicleId) {
+                        const summaryKey = `${vehicleId}_${parsed.date}`;
+                        
+                        if (!vehicleSummaryMap.has(summaryKey)) {
+                            vehicleSummaryMap.set(summaryKey, {
+                                vehicleId,
+                                vehicleName: firstJob?.Vehicle?.name,
+                                date: parsed.date,
+                                filesProcessed: 0,
+                                sessionsCreated: 0,
+                                sessionsRejected: 0,
+                                sessionsFailed: 0,
+                                sessionIds: [],
+                                errors: []
+                            });
+                        }
+                        const summary = vehicleSummaryMap.get(summaryKey)!;
+                        summary.filesProcessed += jobsForError.length;
+                        summary.sessionsFailed += 1;
+                        summary.errors.push(error.message);
+                    }
+
+                    // Actualizar jobs como FAILED (solo si hay jobs para actualizar)
+                    if (jobsForError.length > 0) {
+                        await prisma.ingestionJob.updateMany({
+                            where: {
+                                id: { in: jobsForError.map(j => j.id) }
+                            },
+                            data: {
+                                status: 'FAILED',
+                                errorMessage: error.message,
+                                errorDetails: {
+                                    stack: error.stack,
+                                    name: error.name
+                                }
+                            }
                         });
                     }
-                    const summary = vehicleSummaryMap.get(summaryKey)!;
-                    summary.filesProcessed += jobs.length;
-                    summary.sessionsFailed += 1;
-                    summary.errors.push(error.message);
-
-                    await prisma.ingestionJob.updateMany({
-                        where: {
-                            id: { in: jobs.map(j => j.id) }
-                        },
-                        data: {
-                            status: 'FAILED',
-                            errorMessage: error.message,
-                            errorDetails: {
-                                stack: error.stack,
-                                name: error.name
-                            }
-                        }
-                    });
 
                     // ✅ MEJORA: Deshabilitar emails de error en ingesta automática (solo log)
                     // Los errores se reportan en el resumen final
                     // await emailService.sendIngestionError({
-                    //     fileName: `${jobs.length} archivos del grupo ${groupKey}`,
+                    //     fileName: `${jobsForError.length} archivos del grupo ${groupKey}`,
                     //     vehicleName: firstJob.Vehicle?.name,
                     //     vehicleId: firstJob.vehicleId || undefined,
                     //     errorMessage: error.message,
@@ -1245,21 +1392,31 @@ export class IngestionService {
                     //     detectedAt: firstJob.detectedAt
                     // });
 
-                    logger.error(`❌ [${vehicleId}] [${dateFormatted}] Grupo falló: ${error.message}`, {
-                        vehicleId,
-                        date: dateFormatted,
-                        error: error.message,
-                        stack: error.stack,
-                        name: error.name,
-                        files: jobs.map(j => j.fileName)
-                    });
-                    addLog(`❌ [${vehicleId}] [${dateFormatted}] ERROR CRÍTICO: Grupo falló`, {
-                        error_message: error.message,
-                        error_name: error.name,
-                        error_stack: error.stack || 'No stack trace disponible',
-                        files: jobs.map(j => j.fileName),
-                        timestamp: new Date().toISOString()
-                    });
+                    // ✅ Verificar que las variables estén definidas antes de usarlas
+                    if (vehicleId && dateFormatted) {
+                        logger.error(`❌ [${vehicleId}] [${dateFormatted}] Grupo falló: ${error.message}`, {
+                            vehicleId,
+                            date: dateFormatted,
+                            error: error.message,
+                            stack: error.stack,
+                            name: error.name,
+                            files: jobsForError.map(j => j.fileName)
+                        });
+                        addLog(`❌ [${vehicleId}] [${dateFormatted}] ERROR CRÍTICO: Grupo falló`, {
+                            error_message: error.message,
+                            error_name: error.name,
+                            error_stack: error.stack || 'No stack trace disponible',
+                            files: jobsForError.map(j => j.fileName),
+                            timestamp: new Date().toISOString()
+                        });
+                    } else {
+                        logger.error(`❌ Grupo ${groupKey} falló: ${error.message}`, {
+                            error: error.message,
+                            stack: error.stack,
+                            name: error.name,
+                            files: jobsForError.map(j => j.fileName)
+                        });
+                    }
                 }
             }
 
@@ -1276,6 +1433,7 @@ export class IngestionService {
             // ✅ NUEVO: Calcular totales de sesiones rechazadas
             const totalSesionesRechazadas = vehicleSummary.reduce((sum, v) => sum + v.sessionsRejected, 0);
             const totalSesionesFallidas = vehicleSummary.reduce((sum, v) => sum + v.sessionsFailed, 0);
+            const totalSesionesOmitidas = vehicleSummary.reduce((sum, v) => sum + (v.sessionsOmitted || 0), 0); // ✅ CORRECCIÓN: Calcular total de omitidas
 
             // ✅ NUEVO: Generar archivo de log detallado
             const logFileName = `ingestion_${new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5)}.log`;
@@ -1312,6 +1470,7 @@ export class IngestionService {
             logLines.push(`Archivos fallidos: ${result.jobsFailed}`);
             logLines.push(`Sesiones creadas: ${totalSesiones}`);
             logLines.push(`Sesiones rechazadas: ${totalSesionesRechazadas}`);
+            logLines.push(`Sesiones omitidas (duplicados): ${totalSesionesOmitidas}`);  // ✅ NUEVO
             logLines.push(`Sesiones fallidas: ${totalSesionesFallidas}`);
             logLines.push(`Grupos encontrados: ${gruposProcesados}`);
             logLines.push(`Grupos completados: ${gruposCompletados}`);
@@ -1386,6 +1545,7 @@ export class IngestionService {
                 let vehicleTotalFiles = 0;
                 let vehicleTotalSessions = 0;
                 let vehicleTotalRejected = 0;
+                let vehicleTotalOmitted = 0;  // ✅ NUEVO
                 let vehicleTotalFailed = 0;
 
                 for (const summary of summaries.sort((a, b) => a.date.localeCompare(b.date))) {
@@ -1393,6 +1553,7 @@ export class IngestionService {
                     vehicleTotalFiles += summary.filesProcessed;
                     vehicleTotalSessions += summary.sessionsCreated;
                     vehicleTotalRejected += summary.sessionsRejected;
+                    vehicleTotalOmitted += summary.sessionsOmitted || 0;  // ✅ NUEVO
                     vehicleTotalFailed += summary.sessionsFailed;
 
                     logLines.push(`  📅 Fecha: ${dateFormatted}`);
@@ -1400,6 +1561,9 @@ export class IngestionService {
                     logLines.push(`     Sesiones creadas: ${summary.sessionsCreated}`);
                     if (summary.sessionsRejected > 0) {
                         logLines.push(`     Sesiones rechazadas: ${summary.sessionsRejected}`);
+                    }
+                    if (summary.sessionsOmitted && summary.sessionsOmitted > 0) {  // ✅ NUEVO
+                        logLines.push(`     Sesiones omitidas (duplicados): ${summary.sessionsOmitted}`);
                     }
                     if (summary.sessionsFailed > 0) {
                         logLines.push(`     Sesiones fallidas: ${summary.sessionsFailed}`);
@@ -1438,9 +1602,26 @@ export class IngestionService {
                                 }
 
                                 // Segmentos operacionales
-                                const segmentsCount = await prisma.operational_state_segments.count({
+                                // ✅ CORRECCIÓN: Verificar que el modelo esté disponible antes de usarlo
+                                let segmentsCount = 0;
+                                try {
+                                    if (prisma.operationalStateSegment) {
+                                        segmentsCount = await prisma.operationalStateSegment.count({
                                     where: { sessionId }
                                 });
+                                    } else {
+                                        // Fallback a $queryRaw
+                                        const result = await prisma.$queryRaw<Array<{ count: bigint }>>`
+                                            SELECT COUNT(*)::bigint as count
+                                            FROM operational_state_segments
+                                            WHERE "sessionId" = ${sessionId}
+                                        `;
+                                        segmentsCount = Number(result[0]?.count || 0);
+                                    }
+                                } catch (segError: any) {
+                                    logger.debug(`Error obteniendo conteo de segmentos para sesión ${sessionId}:`, segError?.message);
+                                    segmentsCount = 0;
+                                }
 
                                 logLines.push(`       📊 Sesión ${sessionId.substring(0, 8)}...:`);
                                 logLines.push(`          - Eventos de estabilidad: ${eventCounts.total} (GRAVE: ${eventCounts.grave}, MODERADA: ${eventCounts.moderada}, LEVE: ${eventCounts.leve})`);
@@ -1462,6 +1643,9 @@ export class IngestionService {
                 logLines.push(`     Sesiones creadas: ${vehicleTotalSessions}`);
                 if (vehicleTotalRejected > 0) {
                     logLines.push(`     Sesiones rechazadas: ${vehicleTotalRejected}`);
+                }
+                if (vehicleTotalOmitted > 0) {  // ✅ NUEVO
+                    logLines.push(`     Sesiones omitidas (duplicados): ${vehicleTotalOmitted}`);
                 }
                 if (vehicleTotalFailed > 0) {
                     logLines.push(`     Sesiones fallidas: ${vehicleTotalFailed}`);
@@ -1573,7 +1757,7 @@ export class IngestionService {
             logger.info(`📄 Log detallado guardado en: ${logFilePath}`);
             logger.info(`📁 Ubicación del log completo del backend (Windows): ${path.join(this.dataFolder, 'logs')}`);
 
-            // ✅ NUEVO: Mostrar resumen en consola también
+            // ✅ MEJORADO: Mostrar resumen detallado en consola con eventos de estabilidad
             logger.info('='.repeat(80));
             logger.info('📊 REPORTE DE INGESTA AUTOMÁTICA');
             logger.info('='.repeat(80));
@@ -1582,18 +1766,84 @@ export class IngestionService {
             logger.info(`Archivos fallidos: ${result.jobsFailed}`);
             logger.info(`Sesiones creadas: ${totalSesiones}`);
             logger.info(`Sesiones rechazadas: ${totalSesionesRechazadas}`);
+            logger.info(`Sesiones omitidas (duplicados): ${totalSesionesOmitidas}`);  // ✅ NUEVO
             logger.info(`Sesiones fallidas: ${totalSesionesFallidas}`);
             logger.info(`Grupos encontrados: ${gruposProcesados}`);
             logger.info(`Grupos completados: ${gruposCompletados}`);
             logger.info(`Grupos fallidos: ${gruposFallidos}`);
             logger.info('');
+            
+            // ✅ NUEVO: Resumen de eventos de estabilidad
+            if (totalSesiones > 0) {
+                try {
+                    const allSessionIds = Array.from(byVehicle.values())
+                        .flat()
+                        .flatMap(s => s.sessionIds || []);
+                    
+                    if (allSessionIds.length > 0) {
+                        const totalEvents = await prisma.stability_events.count({
+                            where: { session_id: { in: allSessionIds } }
+                        });
+                        
+                        const eventsBySeverity = await prisma.$queryRaw<Array<{
+                            severity: string;
+                            count: bigint;
+                        }>>`
+                            SELECT severity, COUNT(*)::bigint as count
+                            FROM stability_events
+                            WHERE session_id = ANY(${allSessionIds})
+                            GROUP BY severity
+                        `;
+                        
+                        const eventsSummary: Record<string, number> = {
+                            GRAVE: 0,
+                            MODERADA: 0,
+                            LEVE: 0,
+                            total: totalEvents
+                        };
+                        
+                        for (const evt of eventsBySeverity) {
+                            if (evt.severity) {
+                                eventsSummary[evt.severity] = Number(evt.count);
+                            }
+                        }
+                        
+                        logger.info('📊 EVENTOS DE ESTABILIDAD:');
+                        logger.info(`  Total detectados: ${eventsSummary.total}`);
+                        logger.info(`  GRAVE: ${eventsSummary.GRAVE}`);
+                        logger.info(`  MODERADA: ${eventsSummary.MODERADA}`);
+                        logger.info(`  LEVE: ${eventsSummary.LEVE}`);
+                        logger.info(`  Promedio por sesión: ${(eventsSummary.total / totalSesiones).toFixed(1)}`);
+                        logger.info('');
+                    }
+                } catch (eventsError: any) {
+                    logger.warn(`⚠️ Error obteniendo resumen de eventos: ${eventsError.message}`);
+                }
+            }
+            
             logger.info('📋 RESUMEN POR VEHÍCULO:');
             for (const [vehicleId, summaries] of byVehicle.entries()) {
                 const vehicleName = summaries[0].vehicleName || vehicleId;
                 const vehicleTotalSessions = summaries.reduce((sum, s) => sum + s.sessionsCreated, 0);
                 const vehicleTotalRejected = summaries.reduce((sum, s) => sum + s.sessionsRejected, 0);
                 const vehicleTotalFailed = summaries.reduce((sum, s) => sum + s.sessionsFailed, 0);
-                logger.info(`  🚚 ${vehicleName} (${vehicleId}): ${vehicleTotalSessions} creadas, ${vehicleTotalRejected} rechazadas, ${vehicleTotalFailed} fallidas`);
+                
+                // ✅ NUEVO: Incluir detalles de sesiones rechazadas
+                const rejectedDetails = summaries
+                    .filter(s => s.sessionsRejected > 0)
+                    .map(s => `    - ${s.date}: ${s.sessionsRejected} rechazada(s)`)
+                    .join('\n');
+                
+                const vehicleTotalOmitted = summaries.reduce((sum, s) => sum + (s.sessionsOmitted || 0), 0);  // ✅ NUEVO
+                
+                logger.info(`  🚚 ${vehicleName} (${vehicleId}):`);
+                logger.info(`     ✅ Creadas: ${vehicleTotalSessions}`);
+                logger.info(`     ❌ Rechazadas: ${vehicleTotalRejected}`);
+                logger.info(`     ⏭️  Omitidas (duplicados): ${vehicleTotalOmitted}`);  // ✅ NUEVO
+                if (rejectedDetails) {
+                    logger.info(`     📋 Detalles rechazadas:\n${rejectedDetails}`);
+                }
+                logger.info(`     ⚠️ Fallidas: ${vehicleTotalFailed}`);
             }
             if (result.errors.length > 0) {
                 logger.warn(`Errores encontrados: ${result.errors.length}`);
@@ -1660,15 +1910,36 @@ export class IngestionService {
      * - ESTABILIDAD_DOBACK001_20250115.txt
      * - ROTATIVO_DOBACK001_20250115.txt
      * 
-     * NOTA: Los archivos CAN se ignoran en la ingesta automática
+     * NOTA: Los siguientes tipos de archivos se ignoran completamente (no se procesan):
+     * - Archivos CAN
+     * - Archivos con formato _YYYYMMDD_N.txt (secuencia)
+     * - Archivos con formato _AUTO.txt
+     * - Archivos realTime/REALTIME
      */
     parseFileName(fileName: string): ParsedFileName | null {
-        // Ignorar archivos CAN en la ingesta
+        // ✅ FILTRAR COMPLETAMENTE (no se procesan):
+        // 1. Archivos CAN
         if (fileName.toUpperCase().includes('CAN_')) {
             return null;
         }
+        
+        // 2. Archivos realTime/REALTIME
+        if (fileName.toLowerCase().includes('realtime')) {
+            return null;
+        }
+        
+        // 3. Archivos con formato _AUTO.txt
+        if (fileName.toUpperCase().includes('_AUTO.TXT') || fileName.match(/_\d+_AUTO\.txt$/i)) {
+            return null;
+        }
 
-        // Patrón: TIPO_DOBACKXXX_YYYYMMDD.txt
+        // 4. Archivos con formato _YYYYMMDD_N.txt (secuencia)
+        const sequencePattern = /^(GPS|ESTABILIDAD|ROTATIVO)_(DOBACK\d+)_(\d{8})_\d+\.txt$/i;
+        if (sequencePattern.test(fileName)) {
+            return null; // Ignorar silenciosamente sin warning
+        }
+
+        // Patrón: TIPO_DOBACKXXX_YYYYMMDD.txt (sin secuencia)
         const pattern = /^(GPS|ESTABILIDAD|ROTATIVO)_(DOBACK\d+)_(\d{8})\.txt$/i;
         const match = fileName.match(pattern);
 
@@ -1890,7 +2161,11 @@ export class IngestionService {
             for (const job of pendingJobs) {
                 const parsed = this.parseFileName(job.fileName);
                 if (!parsed) {
-                    logger.warn(`No se pudo parsear nombre de archivo: ${job.fileName}`);
+                    // ✅ Solo mostrar warning si NO es un archivo con secuencia (que se descarta silenciosamente)
+                    const hasSequencePattern = /^(GPS|ESTABILIDAD|ROTATIVO)_(DOBACK\d+)_(\d{8})_\d+\.txt$/i.test(job.fileName);
+                    if (!hasSequencePattern) {
+                        logger.warn(`No se pudo parsear nombre de archivo: ${job.fileName}`);
+                    }
                     continue;
                 }
 
@@ -1997,6 +2272,89 @@ export class IngestionService {
             result.errors.push(`Error general: ${error.message}`);
             return result;
         }
+    }
+
+    /**
+     * Inicia el monitoreo automático de archivos con FileWatcher
+     * @param autoProcess - Si es true, procesa automáticamente los archivos detectados
+     */
+    public startFileWatcher(autoProcess: boolean = false): void {
+        if (this.isWatching) {
+            logger.warn('⚠️ FileWatcher ya está activo');
+            return;
+        }
+
+        try {
+            this.fileWatcher = new FileWatcherService();
+            this.autoProcessEnabled = autoProcess;
+
+            // Configurar handlers de eventos
+            this.fileWatcher.on('fileDetected', async (fileInfo: FileInfo) => {
+                // ✅ No loggear cada archivo individual - solo procesar silenciosamente
+
+                // Si autoProcess está habilitado, escanear y procesar automáticamente
+                if (this.autoProcessEnabled) {
+                    try {
+                        // Escanear y crear jobs
+                        await this.scanAndEnqueue();
+                        
+                        // Procesar jobs pendientes (sin límite)
+                        await this.processPendingJobs();
+                    } catch (error: any) {
+                        logger.error('Error procesando archivo detectado automáticamente', error);
+                    }
+                }
+            });
+
+            this.fileWatcher.on('fileError', (error: any) => {
+                logger.error('Error en FileWatcher', error);
+            });
+
+            // Iniciar monitoreo
+            this.fileWatcher.startWatching(this.dataFolder);
+            this.isWatching = true;
+
+            // ✅ Reducir log - solo en modo debug
+            logger.debug('✅ FileWatcher iniciado', {
+                dataFolder: this.dataFolder,
+                autoProcess: this.autoProcessEnabled
+            });
+        } catch (error: any) {
+            logger.error('Error iniciando FileWatcher', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Detiene el monitoreo automático de archivos
+     */
+    public stopFileWatcher(): void {
+        if (!this.isWatching || !this.fileWatcher) {
+            logger.warn('⚠️ FileWatcher no está activo');
+            return;
+        }
+
+        try {
+            this.fileWatcher.stopWatching();
+            this.fileWatcher = null;
+            this.isWatching = false;
+            this.autoProcessEnabled = false;
+
+            logger.info('✅ FileWatcher detenido');
+        } catch (error: any) {
+            logger.error('Error deteniendo FileWatcher', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Obtiene el estado del FileWatcher
+     */
+    public getFileWatcherStatus(): { isWatching: boolean; autoProcess: boolean } {
+        return {
+            isWatching: this.isWatching,
+            autoProcess: this.autoProcessEnabled
+        };
     }
 }
 

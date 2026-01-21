@@ -1147,7 +1147,7 @@ router.post('/daily-analysis', upload.fields([
                 // ✅ NUEVO: Obtener geofences de la organización (si están disponibles)
                 let geofences: { parques: GeofenceNormalizada[]; talleres: GeofenceNormalizada[] } | undefined;
                 try {
-                    const organizationId = (req as any).user?.organizationId;
+                    const organizationId = (req as any).orgId || (req as any).user?.organizationId;
                     if (organizationId) {
                         // ✅ Cargar geocercas con geometry_postgis convertido a GeoJSON
                         const geofencesRawWithGeo = await prisma.$queryRaw<Array<{

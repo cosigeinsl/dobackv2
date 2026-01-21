@@ -1,482 +1,642 @@
-# 🔄 FLUJO COMPLETO DEL SISTEMA DOBACKSOFT - REVISADO Y CORREGIDO
+# 🔄 Flujo Completo del Sistema DobackSoft
 
-## 📋 Índice
-1. [Arquitectura del Sistema](#arquitectura)
-2. [Flujo de Subida de Archivos](#flujo-subida)
-3. [Detección y Almacenamiento de Eventos](#eventos)
-4. [Consulta y Visualización](#consulta)
-5. [Cómo Probar el Sistema](#pruebas)
-6. [Logs Esperados](#logs)
+**Versión:** 2.0  
+**Última actualización:** 13 de enero de 2026
 
 ---
 
-## 🏗️ Arquitectura del Sistema <a name="arquitectura"></a>
+## 📋 Resumen Ejecutivo
 
-### Base de Datos (PostgreSQL + Prisma)
-
-#### Tabla Principal: `Session`
-- Almacena información de cada sesión de conducción
-- Relaciona vehículo, usuario, organización
-- Contiene timestamps de inicio/fin
-
-#### Tablas de Mediciones:
-1. **`StabilityMeasurement`**
-   - Datos de acelerómetro y giroscopio
-   - Campos calculados: `si` (índice de estabilidad)
-   - **Flags de eventos**: `isLTRCritical`, `isDRSHigh`, `isLateralGForceHigh`
-
-2. **`GpsMeasurement`**
-   - Coordenadas GPS (lat, lng)
-   - Velocidad, altitud, satélites
-
-3. **`RotativoMeasurement`**
-   - Estado del rotativo (0 = apagado, 1 = encendido)
-
-#### Tabla de Eventos: `stability_events`
-- **Almacena eventos detectados con coordenadas GPS ya correlacionadas**
-- Campos:
-  - `session_id`: Referencia a la sesión
-  - `timestamp`: Momento del evento
-  - `lat`, `lon`: Coordenadas GPS correlacionadas
-  - `type`: Tipo de evento (rollover_risk, dangerous_drift, etc.)
-  - `details`: JSON con toda la información del evento
+Este documento describe el flujo end-to-end completo del sistema DobackSoft (StabilSafe V3), desde la subida de archivos hasta la visualización de eventos de estabilidad en el frontend, con todos los nuevos campos implementados.
 
 ---
 
-## 📤 Flujo de Subida de Archivos <a name="flujo-subida"></a>
+## 🏗️ Arquitectura General
 
-### PASO 1: Usuario Sube Archivos
-**Endpoint**: `POST /api/upload/multiple`
-
-**Archivos esperados**:
-- `ESTABILIDAD_DOBACK028_20251001.txt`
-- `GPS_DOBACK028_20251001.txt`
-- `ROTATIVO_DOBACK028_20251001.txt`
-
-### PASO 2: Backend Procesa Archivos
-**Función**: `processFiles()` → `saveUnifiedSessionToDatabase()`
-
-**Ubicación en código**: `backend-final.js` líneas 5101-5400
-
-#### 2.1 Lectura de Archivos
-```javascript
-// Lee y parsea cada tipo de archivo
-- Estabilidad: parseEstabilidadFile()
-- GPS: parseGpsFile()
-- Rotativo: parseRotativoFile()
+```mermaid
+flowchart TD
+    subgraph sources [FUENTES DE DATOS]
+        Firmware[Firmware Doback<br/>ISM330DHCX]
+        Files[Archivos TXT<br/>ESTABILIDAD + GPS + ROTATIVO]
+    end
+    
+    subgraph upload [SUBIDA]
+        FTP[FTP Automático]
+        Manual[Subida Manual Web]
+        Ingestion[Ingesta Automática<br/>Escaneo Carpetas]
+    end
+    
+    subgraph processing [PROCESAMIENTO]
+        UFP[UnifiedFileProcessorV2]
+        Parsers[RobustParsers<br/>Stability + GPS + Rotativo]
+        Detection[SessionDetector<br/>Detección Multi-Sesión]
+        Correlation[DataCorrelation<br/>Temporal ±5s]
+    end
+    
+    subgraph storage [ALMACENAMIENTO]
+        DB[(PostgreSQL + PostGIS)]
+        Sessions[Sessions]
+        Measurements[Measurements<br/>GPS + Stability + Rotativo]
+        Events[stability_events<br/>Con turn_direction]
+    end
+    
+    subgraph backend [BACKEND API]
+        StabilityAPI[/api/stability-events<br/>Incluye nuevos campos]
+        IngestionAPI[/api/ingestion<br/>Control automático]
+        GenerateAPI[/api/generate-events<br/>Regeneración]
+    end
+    
+    subgraph eventgen [GENERACIÓN EVENTOS]
+        EventDetector[EventDetectorWithGPS<br/>Detector Canónico]
+        Validators[Validadores<br/>siValidator + imuAxes]
+        Classifiers[Clasificadores<br/>Severity + Type]
+    end
+    
+    subgraph frontend [FRONTEND]
+        Upload[UploadPage<br/>Drag & Drop]
+        Stability[UnifiedEstabilidad<br/>Visualización Principal]
+        EventModal[EventDetailsModal<br/>Detalles Evento]
+        BlackSpots[BlackSpotsTab<br/>Puntos Negros]
+        Timeline[OperationalTimeline<br/>Timeline HUD]
+    end
+    
+    Firmware --> Files
+    Files --> FTP
+    Files --> Manual
+    Files --> Ingestion
+    
+    FTP --> UFP
+    Manual --> UFP
+    Ingestion --> UFP
+    
+    UFP --> Parsers
+    Parsers --> Detection
+    Detection --> Correlation
+    Correlation --> Measurements
+    
+    Measurements --> DB
+    Sessions --> DB
+    
+    DB --> EventDetector
+    EventDetector --> Validators
+    Validators --> Classifiers
+    Classifiers --> Events
+    
+    Events --> DB
+    
+    DB --> StabilityAPI
+    DB --> IngestionAPI
+    Sessions --> GenerateAPI
+    
+    StabilityAPI --> Stability
+    StabilityAPI --> EventModal
+    StabilityAPI --> BlackSpots
+    StabilityAPI --> Timeline
+    
+    Upload -.HTTP POST.-> Manual
 ```
 
-#### 2.2 Unificación de Sesiones
-```javascript
-// Correlaciona datos de ESTABILIDAD + GPS + ROTATIVO por timestamp
-unifiedSession = {
-    sessionNumber: 1,
-    startTime: Date,
-    measurements: {
-        estabilidad: [...],
-        gps: [...],
-        rotativo: [...]
-    }
+---
+
+## 📊 Flujo Detallado
+
+### FASE 1: Captura de Datos (Firmware)
+
+**Componente:** Firmware Doback (ISM330DHCX)
+
+**Proceso:**
+1. Sensor IMU lee aceleraciones (ax, ay, az) y giroscopios (gx, gy, gz)
+2. Firmware calcula:
+   - Roll, pitch, yaw (integración giroscopios)
+   - SI (Stability Index) usando fórmula propietaria
+   - accmag (magnitud aceleración total)
+3. GPS captura coordenadas (lat, lon, alt, speed)
+4. Rotativo detecta estado sirena (claves 0-5)
+5. Datos se escriben a archivos TXT en Raspberry Pi
+
+**Salida:**
+- `ESTABILIDAD_DOBACK###_YYYYMMDD.txt` (19 campos, 10 Hz)
+- `GPS_DOBACK###_YYYYMMDD.txt` (9 campos, ~1 Hz)
+- `ROTATIVO_DOBACK###_YYYYMMDD.txt` (2 campos, eventos)
+
+---
+
+### FASE 2: Subida de Archivos
+
+#### Opción A: Subida Manual (Web)
+
+**Ruta:** `POST /api/upload/unified`
+
+**Componente Frontend:** [`frontend/src/pages/UploadPage.tsx`](../frontend/src/pages/UploadPage.tsx)
+
+**Flujo:**
+1. Usuario arrastra archivos a dropzone
+2. Frontend valida nombres de archivo
+3. FormData con hasta 20 archivos
+4. POST a `/api/upload/unified` con JWT token
+5. Backend responde con `sessionIds` creadas
+
+**Código ejemplo:**
+```typescript
+const formData = new FormData();
+files.forEach(file => formData.append('files', file));
+
+const response = await fetch('/api/upload/unified', {
+  method: 'POST',
+  headers: { 'Authorization': `Bearer ${token}` },
+  body: formData
+});
+
+const result = await response.json();
+// result.data.sessionIds contiene IDs de sesiones creadas
+```
+
+#### Opción B: Ingesta Automática (FTP/Carpetas)
+
+**Ruta:** `POST /api/ingestion/scan` + `POST /api/ingestion/process`
+
+**Componente Backend:** [`backend/src/services/IngestionService.ts`](../backend/src/services/IngestionService.ts)
+
+**Flujo:**
+1. Cron job o trigger manual escanea carpetas
+2. Detecta archivos nuevos (hash SHA256)
+3. Crea `IngestionJob` con status PENDING
+4. Procesamiento en lotes (agrupa por vehículo + fecha)
+5. Llama a `UnifiedFileProcessorV2`
+
+**Configuración carpetas:**
+```
+datosDoback/
+  ├── CMadrid/            (Bomberos Madrid)
+  │   ├── DOBACK028/
+  │   │   ├── ESTABILIDAD_DOBACK028_20251201.txt
+  │   │   ├── GPS_DOBACK028_20251201.txt
+  │   │   └── ROTATIVO_DOBACK028_20251201.txt
+  │   └── DOBACK029/
+  └── OtraOrganizacion/
+```
+
+---
+
+### FASE 3: Procesamiento de Archivos
+
+**Componente:** [`backend/src/services/upload/UnifiedFileProcessorV2.ts`](../backend/src/services/upload/UnifiedFileProcessorV2.ts)
+
+#### Paso 3.1: Validación Foreign Keys
+
+```typescript
+// Verificar que usuario y organización existen
+const validation = await ForeignKeyValidator.validateAll(userId, organizationId);
+if (!validation.valid) throw new Error('Foreign keys inválidas');
+```
+
+#### Paso 3.2: Agrupación de Archivos
+
+```typescript
+// Agrupar por vehículo y fecha
+const grupos = agruparArchivos(archivos);
+// Resultado: Map<'DOBACK028_20251201', {estabilidad, gps, rotativo}>
+```
+
+#### Paso 3.3: Parsing Robusto
+
+**RobustStabilityParser:**
+```typescript
+// Valida 19 campos, convierte mg → m/s²
+const { mediciones, problemas } = parseEstabilidadRobust(buffer);
+// mediciones contiene ax, ay, az, gx, gy, gz, roll, pitch, yaw, si, etc.
+```
+
+**RobustGPSParser:**
+```typescript
+// Valida coordenadas, interpola gaps
+const { puntos, problemas } = parseGPSRobust(buffer);
+// puntos contiene lat, lon, alt, speed, fix, satellites
+```
+
+**RobustRotativoParser:**
+```typescript
+// Detecta cambios de estado
+const { mediciones } = parseRotativoRobust(buffer);
+// mediciones contiene timestamp, state (0-5)
+```
+
+#### Paso 3.4: Detección de Sesiones Múltiples
+
+```typescript
+// Detecta 1-62 sesiones por archivo
+const sesiones = SessionDetectorV2.detectarSesiones(mediciones);
+// Criterio: gaps > 30 min = sesión nueva
+```
+
+#### Paso 3.5: Correlación Temporal
+
+```typescript
+// Correlaciona estabilidad + GPS + rotativo (±5s)
+const correladas = TemporalCorrelator.correlacionar(sesiones);
+// Cada medición de estabilidad obtiene GPS y rotativo más cercano
+```
+
+#### Paso 3.6: Validación de Sesiones
+
+```typescript
+// Valida calidad de datos
+const validas = SessionValidator.validar(correladas);
+// Rechazo si: duración < 60s, datos GPS < 50%, etc.
+```
+
+#### Paso 3.7: Almacenamiento en BD
+
+```typescript
+// Guarda en BD con transacciones
+for (const sesion of validas) {
+  const session = await prisma.session.create({...});
+  await prisma.stabilityMeasurement.createMany({...});
+  await prisma.gpsMeasurement.createMany({...});
+  await prisma.rotativoMeasurement.createMany({...});
 }
 ```
 
-#### 2.3 Creación de Sesión en BD
-```javascript
-const dbSession = await prisma.session.create({...});
+---
+
+### FASE 4: Generación de Eventos
+
+**Componente:** [`backend/src/services/EventDetectorWithGPS.ts`](../backend/src/services/EventDetectorWithGPS.ts)
+
+#### Paso 4.1: Correlación de Datos
+
+```typescript
+const { estabilidadConGPS } = await dataCorrelationService.correlacionarSesion(sessionId);
+// Resultado: Mediciones de estabilidad con coordenadas GPS correlacionadas
 ```
 
-### PASO 3: Guardado de Mediciones + Detección de Eventos
+#### Paso 4.2: Validación SI
 
-#### 3.1 Guardar Mediciones de Estabilidad
-**Líneas 5201-5321**
-
-Para cada medición de estabilidad:
-
-1. **Calcular flags de eventos**:
-   ```javascript
-   isLTRCritical = measurement.si < 30
-   isDRSHigh = Math.abs(measurement.gx) > 45 && measurement.si > 70
-   isLateralGForceHigh = Math.abs(measurement.ay) > 3000
-   ```
-
-2. **Buscar GPS más cercano** (< 30 segundos):
-   ```javascript
-   for (const gps of unifiedSession.measurements.gps) {
-       const timeDiff = Math.abs(gps.timestamp - measurement.timestamp)
-       if (timeDiff < minTimeDiff) {
-           minTimeDiff = timeDiff
-           nearestGps = gps
-       }
-   }
-   ```
-
-3. **Crear evento en `stability_events`** (si hay GPS válido):
-   ```javascript
-   if ((isLTRCritical || isDRSHigh || isLateralGForceHigh) && 
-       nearestGps && minTimeDiff < 30000) {
-       eventsToCreate.push({
-           session_id: dbSession.id,
-           timestamp: measurementTimestamp,
-           lat: nearestGps.latitude,
-           lon: nearestGps.longitude,
-           type: eventType,  // 'rollover_risk', 'dangerous_drift', etc.
-           details: { si, roll, gx, ay, ... }
-       })
-   }
-   ```
-
-4. **Guardar mediciones**:
-   ```javascript
-   await prisma.stabilityMeasurement.createMany({ data: stabilityData })
-   ```
-
-5. **Guardar eventos**:
-   ```javascript
-   await prisma.stability_events.createMany({ data: eventsToCreate })
-   ```
-
-#### 3.2 Guardar Mediciones GPS
-**Líneas 5323-5340**
-```javascript
-await prisma.gpsMeasurement.createMany({ data: gpsData })
+```typescript
+const siValidation = validateAndNormalizeSI(muestra.si);
+// Maneja SI negativo, 0, porcentajes (>1.5 → /100)
+// Resultado: { si_raw, si_clamped, is_valid, warnings }
 ```
 
-#### 3.3 Guardar Mediciones Rotativo
-**Líneas 5342-5359**
-```javascript
-await prisma.rotativoMeasurement.createMany({ data: rotativoData })
+#### Paso 4.3: Clasificación Severidad
+
+```typescript
+const severidad = classifySeverityFromSI(siValidation.si_clamped);
+// SI ≤ 0.20 → GRAVE
+// 0.20 < SI ≤ 0.35 → MODERADA
+// 0.35 < SI ≤ 0.50 → LEVE
+// SI > 0.50 → null (no guardar evento)
+```
+
+#### Paso 4.4: Cálculo Dirección Maniobra
+
+```typescript
+const turnDirection = calcularDireccionManiobra(muestra.ax, muestra.ay);
+// |ax| > 0.5 m/s² → derecha/izquierda
+// |ay| > 2.0 m/s² (sin ax) → frontal
+// Ambos bajos → recto
+```
+
+#### Paso 4.5: Detección Tipos de Eventos
+
+```typescript
+const tipos: string[] = [];
+
+// Vuelco inminente
+if (muestra.si < 0.10 && (Math.abs(muestra.roll) > 10 || Math.abs(muestra.gx) > 30)) {
+  tipos.push('VUELCO_INMINENTE');
+}
+
+// Deriva peligrosa
+if (Math.abs(muestra.gx) > 45) {
+  tipos.push('DERIVA_PELIGROSA');
+}
+
+// Frenadas/aceleraciones
+if (muestra.ay < -3.0) {
+  tipos.push(muestra.ay < -5.0 ? 'FRENADA_SEVERA' : 'FRENADA_BRUSCA');
+} else if (muestra.ay > 3.0) {
+  tipos.push(muestra.ay > 5.0 ? 'ACELERACION_SEVERA' : 'ACELERACION_FUERTE');
+}
+
+// Riesgo vuelco
+if (muestra.si < 0.30) {
+  tipos.push('RIESGO_VUELCO');
+}
+
+const tipoFinal = tipos.length > 0 ? tipos.join(',') : 'ESTABILIDAD_BAJA';
+```
+
+#### Paso 4.6: Cálculo Métricas Adicionales
+
+```typescript
+const angularVelocity = Math.sqrt(
+  Math.pow(muestra.gx, 2) + 
+  Math.pow(muestra.gy, 2) + 
+  Math.pow(muestra.gz, 2)
+);
+```
+
+#### Paso 4.7: Almacenamiento Eventos
+
+```typescript
+await prisma.stability_events.upsert({
+  where: {
+    unique_event_per_session: {
+      session_id: sessionId,
+      timestamp: evento.timestamp,
+      type: evento.tipo
+    }
+  },
+  create: {
+    session_id: sessionId,
+    timestamp: evento.timestamp,
+    // ✅ NUEVOS CAMPOS
+    turn_direction: evento.turnDirection,        // 'derecha' | 'izquierda' | 'frontal' | 'recto'
+    lateral_accel: evento.lateralAccel,         // m/s²
+    longitudinal_accel: evento.longitudinalAccel, // m/s²
+    vertical_accel: evento.verticalAccel,       // m/s²
+    angular_velocity: evento.angularVelocity,   // °/s
+    type: evento.tipo,
+    severity: evento.severidad,
+    lat: evento.lat,
+    lon: evento.lon,
+    speed: evento.speed,
+    interpolatedGPS: evento.interpolatedGPS,
+    rotativoState: evento.rotativoState,
+    details: evento.valores
+  },
+  update: {}  // Inmutable: primera versión prevalece
+});
 ```
 
 ---
 
-## 🚨 Detección y Almacenamiento de Eventos <a name="eventos"></a>
+### FASE 5: API Backend
 
-### Catálogo de Eventos Implementado
+**Endpoint principal:** `GET /api/stability-events`
 
-| Evento | Condición | Tipo en BD | Severidad |
-|--------|-----------|------------|-----------|
-| **Riesgo de Vuelco** | `si < 30%` | `rollover_risk` | CRITICAL |
-| **Vuelco Inminente** | `si < 10% Y (roll > 10 O gx > 30)` | `rollover_imminent` | CRITICAL |
-| **Deriva Peligrosa** | `abs(gx) > 45 Y si > 70` | `dangerous_drift` | CRITICAL |
-| **Maniobra Brusca** | `abs(ay) > 3000 mg` | `abrupt_maneuver` | HIGH |
+**Componente:** [`backend/src/routes/stabilityEvents.ts`](../backend/src/routes/stabilityEvents.ts)
 
-### Estructura del Evento en BD
+#### Consulta a BD
 
-```javascript
-{
-    id: UUID,
-    session_id: UUID,
-    timestamp: DateTime,
-    lat: 40.5213512,
-    lon: -3.8838247,
-    type: 'rollover_risk',
-    details: {
-        si: 24.5,
-        roll: 12.3,
-        gx: 45.6,
-        ay: 3500,
-        isLTRCritical: true,
-        isDRSHigh: false,
-        isLateralGForceHigh: false,
-        gpsTimeDiff: 2  // segundos
+```typescript
+const events = await prisma.stability_events.findMany({
+  where: {
+    Session: { organizationId },
+    timestamp: { gte: startDate, lte: endDate }
+  },
+  include: {
+    Session: {
+      include: {
+        Vehicle: { select: { name: true, identifier: true } }
+      }
     }
+  },
+  orderBy: { timestamp: 'desc' }
+});
+```
+
+#### Transformación Respuesta
+
+```typescript
+const processed = events.map(event => ({
+  id: event.id,
+  vehicle_id: event.Session?.vehicleId,
+  vehicle_name: event.Session?.Vehicle?.name,
+  timestamp: event.timestamp.toISOString(),
+  event_type: event.type,
+  severity: event.severity,
+  // ✅ NUEVOS CAMPOS EXPUESTOS
+  turn_direction: event.turn_direction || 'recto',
+  lateral_accel: event.lateral_accel || 0,
+  longitudinal_accel: event.longitudinal_accel || 0,
+  vertical_accel: event.vertical_accel || 0,
+  angular_velocity: event.angular_velocity || 0,
+  speed: event.speed || 0,
+  rotativo: !!event.rotativoState,
+  location: formatLocation(event.lat, event.lon),
+  gps_lat: includeGPS ? event.lat : null,
+  gps_lng: includeGPS ? event.lon : null,
+  si: event.details?.si || 0,
+  session_id: event.session_id
+}));
+```
+
+---
+
+### FASE 6: Frontend Visualización
+
+#### Página Principal: UnifiedEstabilidad
+
+**Componente:** [`frontend/src/pages/UnifiedEstabilidad.tsx`](../frontend/src/pages/UnifiedEstabilidad.tsx)
+
+**Flujo:**
+1. Usuario selecciona vehículo y rango de fechas
+2. `useStabilityData` hook fetch datos de API
+3. Renderiza mapa con eventos (Leaflet + TomTom)
+4. Muestra métricas agregadas (KPIs)
+5. Timeline con gráficas interactivas
+
+#### Modal de Detalles: EventDetailsModal
+
+**Componente:** [`frontend/src/components/EventDetailsModal.tsx`](../frontend/src/components/EventDetailsModal.tsx)
+
+**Visualización:**
+```tsx
+{/* ✅ Dirección de giro */}
+{event.turn_direction && event.turn_direction !== 'recto' && (
+  <Typography variant="body2" color="text.secondary">
+    🔄 Giro: {
+      event.turn_direction === 'izquierda' ? '⬅️ Izquierda' :
+      event.turn_direction === 'derecha' ? '➡️ Derecha' :
+      event.turn_direction === 'frontal' ? '⬆️ Frontal' :
+      '↕️ Recto'
+    }
+  </Typography>
+)}
+
+{/* ✅ Aceleración lateral */}
+{event.lateral_accel !== undefined && Math.abs(event.lateral_accel) > 0.1 && (
+  <Typography variant="body2" color="text.secondary">
+    ↔️ Acel. Lateral: {event.lateral_accel.toFixed(2)} m/s²
+  </Typography>
+)}
+
+{/* ✅ Aceleración longitudinal */}
+{event.longitudinal_accel !== undefined && Math.abs(event.longitudinal_accel) > 0.1 && (
+  <Typography variant="body2" color="text.secondary">
+    ⬆️ Acel. Longitud.: {event.longitudinal_accel.toFixed(2)} m/s²
+  </Typography>
+)}
+
+{/* ✅ Aceleración vertical */}
+{event.vertical_accel !== undefined && Math.abs(event.vertical_accel - 9.81) > 1 && (
+  <Typography variant="body2" color="text.secondary">
+    ⬇️ Acel. Vertical: {event.vertical_accel.toFixed(2)} m/s²
+  </Typography>
+)}
+
+{/* ✅ Velocidad angular */}
+{event.angular_velocity !== undefined && event.angular_velocity > 5 && (
+  <Typography variant="body2" color="text.secondary">
+    🔄 Vel. Angular: {event.angular_velocity.toFixed(1)} °/s
+  </Typography>
+)}
+```
+
+#### Componentes Adicionales
+
+**EventNarrative:**
+- Genera narrativas contextuales usando `turn_direction`
+- "Curva peligrosa a la derecha con alta velocidad lateral"
+
+**BlackSpotsTab:**
+- Filtro por `turn_direction`
+- Clustering de eventos por ubicación + dirección
+- Heatmap de puntos negros
+
+**OperationalTimeline:**
+- Muestra `turn_direction` en HUD en tiempo real
+- Visualiza aceleraciones con gráficos
+
+---
+
+## 🔍 Puntos de Integración Críticos
+
+### 1. Correlación Temporal (±5s)
+
+**Problema:** GPS a ~1 Hz, Estabilidad a 10 Hz
+
+**Solución:**
+```typescript
+function encontrarPuntoGPSMasCercano(timestamp: Date, puntosGPS: any[], maxDiffMs: number = 5000) {
+  const targetTime = timestamp.getTime();
+  let puntoMasCercano = null;
+  let menorDiferencia = Infinity;
+
+  for (const punto of puntosGPS) {
+    const diff = Math.abs(targetTime - punto.timestamp.getTime());
+    if (diff < menorDiferencia && diff <= maxDiffMs) {
+      menorDiferencia = diff;
+      puntoMasCercano = punto;
+    }
+  }
+
+  return puntoMasCercano;
+}
+```
+
+### 2. Idempotencia (Constraint Único)
+
+**Problema:** Regenerar eventos no debe duplicar
+
+**Solución:**
+```sql
+CREATE UNIQUE INDEX unique_event_per_session 
+ON stability_events (session_id, timestamp, type);
+```
+
+```typescript
+await prisma.stability_events.upsert({
+  where: { unique_event_per_session: { session_id, timestamp, type } },
+  create: { ... },
+  update: {}  // Inmutable
+});
+```
+
+### 3. Consistencia de Tipos (turn_direction)
+
+**Problema:** Backend string, algunos componentes esperaban number
+
+**Solución:**
+- BD: `VARCHAR(10)` → 'derecha', 'izquierda', 'frontal', 'recto'
+- Backend: String en todas partes
+- Frontend: Type guard `'derecha' | 'izquierda' | 'frontal' | 'recto'`
+
+---
+
+## 📊 Métricas de Performance
+
+### Tiempo de Procesamiento Típico
+
+| Fase | Tiempo | Optimización |
+|------|--------|--------------|
+| Upload | 500ms | Paralelo con streams |
+| Parsing | 1-2s | Parsers robustos optimizados |
+| BD Insert | 200-500ms | Batch inserts |
+| Event Generation | 500ms-1s | Correlación eficiente |
+| **Total** | **2-4s** | Para sesión típica (3 archivos, 10 min datos) |
+
+### Capacidad
+
+- **Archivos simultáneos:** 20 por request
+- **Sesiones por día:** Sin límite (probado con 62)
+- **Eventos por sesión:** 100-500 típico
+- **Tamaño archivo max:** 100 MB
+
+---
+
+## 🚨 Manejo de Errores
+
+### Nivel 1: Validación Entrada
+
+```typescript
+if (!files || files.length === 0) {
+  return res.status(400).json({
+    success: false,
+    error: 'No se proporcionaron archivos'
+  });
+}
+```
+
+### Nivel 2: Validación Parsing
+
+```typescript
+const { mediciones, problemas } = parseEstabilidadRobust(buffer);
+
+if (problemas.length > 0) {
+  logger.warn('Problemas en parsing', { problemas });
+  // Continúa con mediciones válidas
+}
+```
+
+### Nivel 3: Sesiones Rechazadas
+
+```typescript
+if (sesion.duracion < 60) {
+  warnings.push('Sesión rechazada: duración < 60s');
+  continue;
+}
+```
+
+### Nivel 4: Rollback Transacciones
+
+```typescript
+try {
+  await prisma.$transaction(async (tx) => {
+    const session = await tx.session.create({...});
+    await tx.stabilityMeasurement.createMany({...});
+    // ...
+  });
+} catch (error) {
+  logger.error('Error en transacción, rollback automático', { error });
+  throw error;
 }
 ```
 
 ---
 
-## 🔍 Consulta y Visualización <a name="consulta"></a>
+## 📚 Referencias
 
-### Endpoint de Consulta de Ruta
-**Endpoint**: `GET /api/session-route/:sessionId`
-
-**Ubicación**: `backend-final.js` líneas 825-1055
-
-#### Proceso:
-
-1. **Obtener sesión con mediciones**:
-   ```javascript
-   const session = await prisma.session.findUnique({
-       include: {
-           GpsMeasurement: true,
-           StabilityMeasurement: true
-       }
-   })
-   ```
-
-2. **Filtrar GPS con validación de callejeado** (300m):
-   ```javascript
-   // Solo aceptar puntos GPS con distancia < 300m del anterior
-   if (distance <= 300) {
-       filteredRoutePoints.push(currentPoint)
-   }
-   ```
-
-3. **Obtener eventos de `stability_events`**:
-   ```javascript
-   const stabilityEvents = await prisma.stability_events.findMany({
-       where: { session_id: sessionId }
-   })
-   ```
-
-4. **Devolver respuesta**:
-   ```javascript
-   {
-       success: true,
-       data: {
-           session: {...},
-           route: [ { lat, lng, speed, timestamp } ],
-           events: [ { id, lat, lng, type, severity, details } ],
-           stats: {
-               validRoutePoints: 6503,
-               validEvents: 156,
-               skippedJumps: 1357,
-               maxDistanceBetweenPoints: 300
-           }
-       }
-   }
-   ```
-
-### Frontend: Visualización en Mapa
-**Componente**: `RouteMapComponent.tsx`
-
-#### Renderizado:
-1. **Ruta azul** siguiendo calles (validada con 300m)
-2. **Marcadores de inicio/fin** (🟢/🔴)
-3. **Marcadores de eventos**:
-   - 🚨 Riesgo de Vuelco (rojo)
-   - ⚡ Deriva Peligrosa (naranja oscuro)
-   - 💨 Maniobra Brusca (naranja)
-4. **Popup con detalles** al hacer click
+- [API de Upload](API_UPLOAD.md)
+- [Guía de Campos Nuevos](CAMPOS_NUEVOS_GUIA.md)
+- [Testing Manual](TESTING_MANUAL.md)
+- [Análisis Firmware](../FIRMWARE_DOBACK_ANALISIS_COMPLETO.md)
+- [Investigación Eventos](../INFORME_INVESTIGACION_EVENTOS_ESTABILIDAD.md)
 
 ---
 
-## ✅ Cómo Probar el Sistema <a name="pruebas"></a>
-
-### PRUEBA COMPLETA END-TO-END
-
-#### 1. Limpiar Base de Datos
-```http
-POST http://localhost:9998/api/clean-all-sessions
-```
-
-**Resultado esperado**:
-```json
-{
-    "success": true,
-    "data": {
-        "deletedGps": 7860,
-        "deletedStability": 98196,
-        "deletedRotativo": 670,
-        "deletedSessions": 14
-    }
-}
-```
-
-#### 2. Subir Archivos
-**Ubicación**: `backend\data\CMadrid\doback028\Nueva carpeta`
-
-**Archivos**:
-- `ESTABILIDAD_DOBACK028_20251001.txt` (16.9 MB, 10 sesiones)
-- `GPS_DOBACK028_20251001.txt` (618 KB, 14 sesiones)
-- `ROTATIVO_DOBACK028_20251001.txt` (16 KB, 14 sesiones)
-
-**Método**: Usar componente `FileUploadManager` en el frontend
-
-#### 3. Verificar Logs del Backend
-
-**Durante procesamiento**:
-```
-💾 Guardando 98196 mediciones de estabilidad...
-✅ 98196 mediciones de estabilidad guardadas
-🚨 Guardando 156 eventos de estabilidad...
-✅ 156 eventos guardados en BD
-
-💾 Guardando 7860 mediciones GPS...
-✅ 7860 mediciones GPS guardadas
-
-💾 Guardando 670 mediciones rotativo...
-✅ 670 mediciones rotativo guardadas
-```
-
-#### 4. Consultar Sesión
-
-**En el frontend**:
-1. Ir a "Sesiones & Recorridos"
-2. Seleccionar vehículo: DOBACK028
-3. Seleccionar sesión (cualquiera de las 10-14 disponibles)
-
-**Logs esperados**:
-```
-🗺️ Obteniendo datos de ruta para sesión: abc-123-xyz
-🔍 Total mediciones GPS: 7860
-🔍 Coordenadas válidas por rango: 7860 de 7860
-⚠️ Salto GPS detectado: 654026m entre puntos
-🔍 Puntos después de validación de callejeado: 6503 de 7860
-⚠️ Saltos GPS filtrados: 1357
-🚨 Eventos de estabilidad encontrados: 156
-✅ Ruta obtenida: 6503 puntos GPS, 156 eventos
-```
-
-#### 5. Verificar Visualización
-
-**En el mapa deberías ver**:
-- ✅ Ruta azul siguiendo calles de Madrid
-- ✅ Marcador verde (🟢) en inicio
-- ✅ Marcador rojo (🔴) en fin
-- ✅ ~156 marcadores de eventos (🚨⚡💨)
-- ✅ Panel de estadísticas mostrando:
-  - Puntos GPS válidos: 6503
-  - Eventos: 156
-  - Saltos GPS filtrados: 1357
-  - Dist. máx: 300m
-
-#### 6. Verificar Detalles de Eventos
-
-**Click en un marcador de evento**:
-```
-🚨 Riesgo de Vuelco
-Severidad: CRITICAL
-Hora: 01/10/2025 14:13:55
-Índice Estabilidad: 24.5%
-Roll: 12.3°
-Aceleración Lateral: 3.5 m/s²
-Giro (gx): 45.6°/s
-GPS correlacionado: ±2s
-```
-
----
-
-## 📊 Logs Esperados <a name="logs"></a>
-
-### Durante Subida de Archivos
-
-```
-📁 Procesando archivos...
-📖 Leyendo archivo estabilidad: ESTABILIDAD_DOBACK028_20251001.txt
-✅ ESTABILIDAD: 10 sesiones procesadas
-📖 Leyendo archivo GPS: GPS_DOBACK028_20251001.txt
-✅ GPS real procesado: 40.5014025, -3.896453
-✅ GPS: 14 sesiones procesadas
-📖 Leyendo archivo rotativo: ROTATIVO_DOBACK028_20251001.txt
-✅ ROTATIVO: 14 sesiones procesadas
-
-🔄 Creando sesión unificada 1...
-✅ Sesión 1 unificada: 4348 mediciones totales
-... (repetir para sesiones 2-10)
-
-💾 Guardando 10 sesiones unificadas...
-
-🔍 Guardando sesión unificada: DOBACK028 - Sesión 1 - 4348 mediciones totales
-✅ Sesión unificada creada en BD con ID: abc-123-xyz
-
-💾 Guardando 4348 mediciones de estabilidad...
-✅ 4348 mediciones de estabilidad guardadas
-🚨 Guardando 12 eventos de estabilidad...
-✅ 12 eventos guardados en BD
-
-💾 Guardando 313 mediciones GPS...
-✅ 313 mediciones GPS guardadas
-
-💾 Guardando 30 mediciones rotativo...
-✅ 30 mediciones rotativo guardadas
-
-✅ Sesión unificada 1 guardada completamente
-... (repetir para sesiones 2-10)
-```
-
-### Durante Consulta de Ruta
-
-```
-🗺️ Obteniendo datos de ruta para sesión: abc-123-xyz
-🔍 Total mediciones GPS: 313
-🔍 Total mediciones estabilidad: 4348
-🔍 Coordenadas válidas por rango: 313 de 313
-🔍 Puntos después de validación de callejeado: 295 de 313
-⚠️ Saltos GPS filtrados: 18
-🚨 Eventos de estabilidad encontrados: 12
-✅ Ruta obtenida: 295 puntos GPS, 12 eventos
-```
-
----
-
-## 🎯 Verificación de Éxito
-
-### ✅ Sistema Funcionando Correctamente Si:
-
-1. **Backend**:
-   - Archivos procesados sin errores
-   - Mediciones guardadas en BD
-   - Eventos creados en `stability_events`
-   - Logs muestran cantidad de eventos >0
-
-2. **Frontend**:
-   - Sesiones aparecen en selector
-   - Mapa muestra ruta azul
-   - Marcadores de eventos visibles
-   - Popups muestran detalles completos
-
-3. **Base de Datos**:
-   ```sql
-   SELECT COUNT(*) FROM stability_events WHERE session_id = 'abc-123-xyz';
-   -- Debería devolver >0 (ej: 12, 156, etc.)
-   ```
-
-### ❌ Problemas Comunes
-
-| Síntoma | Causa | Solución |
-|---------|-------|----------|
-| No se ven eventos en mapa | GPS no correlacionado | Verificar que archivos GPS y ESTABILIDAD tengan timestamps similares |
-| 0 eventos guardados | Valores de `si`, `gx`, `ay` fuera de umbrales | Normal si la sesión fue estable |
-| Ruta no realista | Coordenadas GPS erróneas | Validación de 300m las filtra automáticamente |
-| Sesiones vacías | Archivos no procesados correctamente | Verificar formato de archivos |
-
----
-
-## 🚀 Resumen del Flujo Completo
-
-```
-1. Usuario sube archivos
-   ↓
-2. Backend procesa y parsea archivos
-   ↓
-3. Backend unifica sesiones (ESTABILIDAD + GPS + ROTATIVO)
-   ↓
-4. Backend crea sesión en BD
-   ↓
-5. Para cada medición de estabilidad:
-   - Calcula flags (isLTRCritical, isDRSHigh, isLateralGForceHigh)
-   - Busca GPS más cercano (<30s)
-   - Si hay evento + GPS válido → Crear en stability_events
-   ↓
-6. Guarda mediciones en BD
-   ↓
-7. Frontend consulta sesión
-   ↓
-8. Backend obtiene:
-   - Mediciones GPS (filtradas por callejeado 300m)
-   - Eventos de stability_events (ya con coordenadas)
-   ↓
-9. Frontend renderiza mapa con ruta + eventos
-   ↓
-10. Usuario ve:
-    - Ruta realista en mapa
-    - Marcadores de eventos
-    - Estadísticas completas
-```
-
----
-
-**Fecha de Implementación**: 7 de Octubre de 2025  
-**Versión**: 3.0 - Sistema Completo Revisado  
-**Estado**: ✅ Implementado y Documentado
-
----
-
-## 📝 Notas Adicionales
-
-- **Umbrales configurables**: Los valores (si < 30, gx > 45, etc.) están en líneas 5211-5220 de `backend-final.js`
-- **Distancia de callejeado**: 300m configurable en línea 930 de `backend-final.js`
-- **Correlación GPS-Eventos**: Máximo 30 segundos de diferencia (línea 5236)
-- **Tipos de eventos**: Extensibles en el código (añadir nuevos tipos en líneas 5237-5247)
-
+**Versión:** 2.0  
+**Última actualización:** 13 de enero de 2026  
+**Mantenido por:** Equipo DobackSoft

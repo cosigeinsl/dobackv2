@@ -1,6 +1,12 @@
 import { Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { logger } from '../utils/logger';
+import { prisma } from '../lib/prisma';
+import { ErrorTrackingService } from '../services/ErrorTrackingService';
+import { redisService } from '../services/redisService';
+import { kpiCacheService } from '../services/KPICacheService';
+
+const errorTrackingService = new ErrorTrackingService();
 
 export class ObservabilityController {
     // Gestión de logs
@@ -9,101 +15,45 @@ export class ObservabilityController {
             const { level, orgId, userId, route, from, to, search, limit = 20, offset = 0 } = req.query;
             const currentOrgId = req.orgId!;
 
-            // Mock logs para desarrollo
-            const mockLogs = [
-                {
-                    id: 'log-1',
-                    timestamp: '2024-01-15T10:30:00Z',
-                    level: 'info',
-                    message: 'User login successful',
-                    requestId: 'req-123',
-                    orgId: currentOrgId,
-                    userId: 'user-1',
-                    route: '/api/auth/login',
-                    method: 'POST',
-                    statusCode: 200,
-                    duration: 150,
-                    ipAddress: '192.168.1.100',
-                    userAgent: 'Mozilla/5.0...',
-                    tags: ['authentication', 'success']
-                },
-                {
-                    id: 'log-2',
-                    timestamp: '2024-01-15T10:29:45Z',
-                    level: 'warn',
-                    message: 'Slow query detected',
-                    requestId: 'req-122',
-                    orgId: currentOrgId,
-                    route: '/api/telemetry/sessions',
-                    method: 'GET',
-                    statusCode: 200,
-                    duration: 2500,
-                    ipAddress: '192.168.1.101',
-                    userAgent: 'Mozilla/5.0...',
-                    tags: ['database', 'performance']
-                },
-                {
-                    id: 'log-3',
-                    timestamp: '2024-01-15T10:29:30Z',
-                    level: 'error',
-                    message: 'Database connection failed',
-                    requestId: 'req-121',
-                    orgId: currentOrgId,
-                    route: '/api/vehicles',
-                    method: 'GET',
-                    statusCode: 500,
-                    duration: 5000,
-                    ipAddress: '192.168.1.102',
-                    userAgent: 'Mozilla/5.0...',
-                    error: {
-                        name: 'DatabaseError',
-                        message: 'Connection timeout',
-                        stack: 'Error: Connection timeout\n    at Database.connect...',
-                        code: 'DB_TIMEOUT'
-                    },
-                    tags: ['database', 'error']
-                }
-            ];
-
-            // Aplicar filtros
-            let filteredLogs = mockLogs;
+            const where: any = {
+                organizationId: currentOrgId
+            };
 
             if (level) {
-                filteredLogs = filteredLogs.filter(l => l.level === level);
+                where.level = level;
             }
 
             if (userId) {
-                filteredLogs = filteredLogs.filter(l => l.userId === userId);
+                where.userId = userId as string;
             }
 
             if (route) {
-                filteredLogs = filteredLogs.filter(l => l.route?.includes(route as string));
-            }
-
-            if (search) {
-                const searchTerm = (search as string).toLowerCase();
-                filteredLogs = filteredLogs.filter(l =>
-                    l.message.toLowerCase().includes(searchTerm) ||
-                    l.route?.toLowerCase().includes(searchTerm)
-                );
+                where.route = { contains: route as string };
             }
 
             if (from || to) {
-                filteredLogs = filteredLogs.filter(l => {
-                    const timestamp = new Date(l.timestamp);
-                    if (from && timestamp < new Date(from as string)) return false;
-                    if (to && timestamp > new Date(to as string)) return false;
-                    return true;
-                });
+                where.timestamp = {};
+                if (from) where.timestamp.gte = new Date(from as string);
+                if (to) where.timestamp.lte = new Date(to as string);
             }
 
-            // Aplicar paginación
-            const total = filteredLogs.length;
-            const paginatedLogs = filteredLogs.slice(Number(offset), Number(offset) + Number(limit));
+            // Búsqueda en mensaje (si se proporciona)
+            if (search) {
+                where.message = { contains: search as string };
+            }
+
+            const logs = await prisma.application_logs.findMany({
+                where,
+                orderBy: { timestamp: 'desc' },
+                take: Number(limit),
+                skip: Number(offset)
+            });
+
+            const total = await prisma.application_logs.count({ where });
 
             res.json({
                 success: true,
-                data: paginatedLogs,
+                data: logs,
                 meta: {
                     total,
                     limit: Number(limit),
@@ -168,31 +118,72 @@ export class ObservabilityController {
 
     exportLogs = async (req: Request, res: Response) => {
         try {
-            const { format = 'json' } = req.query;
+            const { format = 'json', from, to, level, limit = '1000' } = req.query;
             const orgId = req.orgId!;
 
-            // TODO: Implementar exportación real de logs
-            const mockExportData = {
-                logs: [
-                    {
-                        timestamp: '2024-01-15T10:30:00Z',
-                        level: 'info',
-                        message: 'User login successful',
-                        route: '/api/auth/login'
-                    }
-                ],
-                exportedAt: new Date().toISOString(),
-                total: 1
+            // ✅ IMPLEMENTADO: Exportación real de logs desde ApplicationLog
+            const where: any = {
+                organizationId: orgId
             };
 
+            if (level) {
+                where.level = level;
+            }
+
+            if (from || to) {
+                where.timestamp = {};
+                if (from) where.timestamp.gte = new Date(from as string);
+                if (to) where.timestamp.lte = new Date(to as string);
+            }
+
+            const logs = await prisma.application_logs.findMany({
+                where,
+                orderBy: { timestamp: 'desc' },
+                take: Math.min(Number(limit), 10000) // Máximo 10,000 logs por exportación
+            });
+
+            const total = logs.length;
+
             if (format === 'csv') {
-                res.setHeader('Content-Type', 'text/csv');
-                res.setHeader('Content-Disposition', 'attachment; filename=logs.csv');
-                res.send('timestamp,level,message,route\n2024-01-15T10:30:00Z,info,User login successful,/api/auth/login\n');
+                // Generar CSV
+                const csvHeader = 'timestamp,level,message,route,method,statusCode,userId,requestId\n';
+                const csvRows = logs.map(log => {
+                    const timestamp = log.timestamp.toISOString();
+                    const level = (log.level || '').replace(/,/g, ';');
+                    const message = (log.message || '').replace(/,/g, ';').replace(/\n/g, ' ');
+                    const route = (log.route || '').replace(/,/g, ';');
+                    const method = (log.method || '').replace(/,/g, ';');
+                    const statusCode = log.statusCode || '';
+                    const userId = (log.userId || '').replace(/,/g, ';');
+                    const requestId = (log.requestId || '').replace(/,/g, ';');
+                    return `${timestamp},${level},${message},${route},${method},${statusCode},${userId},${requestId}`;
+                }).join('\n');
+
+                res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+                res.setHeader('Content-Disposition', `attachment; filename=logs-${orgId}-${new Date().toISOString().split('T')[0]}.csv`);
+                res.send('\ufeff' + csvHeader + csvRows); // BOM para Excel
             } else {
                 res.setHeader('Content-Type', 'application/json');
-                res.setHeader('Content-Disposition', 'attachment; filename=logs.json');
-                res.json(mockExportData);
+                res.setHeader('Content-Disposition', `attachment; filename=logs-${orgId}-${new Date().toISOString().split('T')[0]}.json`);
+                res.json({
+                    logs: logs.map(log => ({
+                        id: log.id,
+                        timestamp: log.timestamp.toISOString(),
+                        level: log.level,
+                        message: log.message,
+                        route: log.route,
+                        method: log.method,
+                        statusCode: log.statusCode,
+                        userId: log.userId,
+                        requestId: log.requestId,
+                        organizationId: log.organizationId,
+                        duration: log.duration,
+                        context: log.context
+                    })),
+                    exportedAt: new Date().toISOString(),
+                    total,
+                    filters: { from, to, level, limit }
+                });
             }
 
         } catch (error) {
@@ -421,31 +412,65 @@ export class ObservabilityController {
 
     exportMetrics = async (req: Request, res: Response) => {
         try {
-            const { format = 'json' } = req.query;
+            const { format = 'json', from, to, name, limit = '1000' } = req.query;
             const orgId = req.orgId!;
 
-            // TODO: Implementar exportación real de métricas
-            const mockExportData = {
-                metrics: [
-                    {
-                        name: 'cpu.usage',
-                        value: 45,
-                        unit: 'percentage',
-                        timestamp: '2024-01-15T10:30:00Z'
-                    }
-                ],
-                exportedAt: new Date().toISOString(),
-                total: 1
+            // ✅ IMPLEMENTADO: Exportación real de métricas desde Metric
+            const where: any = {
+                organizationId: orgId
             };
 
+            if (name) {
+                where.name = name;
+            }
+
+            if (from || to) {
+                where.timestamp = {};
+                if (from) where.timestamp.gte = new Date(from as string);
+                if (to) where.timestamp.lte = new Date(to as string);
+            }
+
+            const metrics = await prisma.metrics.findMany({
+                where,
+                orderBy: { timestamp: 'desc' },
+                take: Math.min(Number(limit), 10000) // Máximo 10,000 métricas por exportación
+            });
+
+            const total = metrics.length;
+
             if (format === 'csv') {
-                res.setHeader('Content-Type', 'text/csv');
-                res.setHeader('Content-Disposition', 'attachment; filename=metrics.csv');
-                res.send('name,value,unit,timestamp\ncpu.usage,45,percentage,2024-01-15T10:30:00Z\n');
+                // Generar CSV
+                const csvHeader = 'timestamp,name,value,type,organizationId,labels\n';
+                const csvRows = metrics.map(metric => {
+                    const timestamp = metric.timestamp.toISOString();
+                    const name = (metric.name || '').replace(/,/g, ';');
+                    const value = metric.value || 0;
+                    const type = (metric.type || '').replace(/,/g, ';');
+                    const organizationId = (metric.organizationId || '').replace(/,/g, ';');
+                    const labels = JSON.stringify(metric.labels || {}).replace(/,/g, ';');
+                    return `${timestamp},${name},${value},${type},${organizationId},"${labels}"`;
+                }).join('\n');
+
+                res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+                res.setHeader('Content-Disposition', `attachment; filename=metrics-${orgId}-${new Date().toISOString().split('T')[0]}.csv`);
+                res.send('\ufeff' + csvHeader + csvRows); // BOM para Excel
             } else {
                 res.setHeader('Content-Type', 'application/json');
-                res.setHeader('Content-Disposition', 'attachment; filename=metrics.json');
-                res.json(mockExportData);
+                res.setHeader('Content-Disposition', `attachment; filename=metrics-${orgId}-${new Date().toISOString().split('T')[0]}.json`);
+                res.json({
+                    metrics: metrics.map(metric => ({
+                        id: metric.id,
+                        name: metric.name,
+                        value: metric.value,
+                        type: metric.type,
+                        labels: metric.labels,
+                        timestamp: metric.timestamp.toISOString(),
+                        organizationId: metric.organizationId
+                    })),
+                    exportedAt: new Date().toISOString(),
+                    total,
+                    filters: { from, to, name, limit }
+                });
             }
 
         } catch (error) {
@@ -556,73 +581,89 @@ export class ObservabilityController {
             const { type, severity, status, from, to, limit = 20, offset = 0 } = req.query;
             const orgId = req.orgId!;
 
-            // Mock alerts para desarrollo
-            const mockAlerts = [
-                {
-                    id: 'alert-1',
-                    name: 'High CPU Usage',
-                    type: 'metric',
-                    severity: 'high',
-                    status: 'active',
-                    message: 'CPU usage is above 80%',
-                    description: 'System CPU usage has been above 80% for the last 5 minutes',
-                    source: 'system-monitor',
-                    metric: 'cpu.usage',
-                    threshold: 80,
-                    currentValue: 85,
-                    triggeredAt: '2024-01-15T10:25:00Z',
-                    labels: { instance: 'server-1', environment: 'production' },
-                    annotations: { summary: 'High CPU usage detected' }
-                },
-                {
-                    id: 'alert-2',
-                    name: 'Database Slow Queries',
-                    type: 'metric',
-                    severity: 'medium',
-                    status: 'active',
-                    message: 'Multiple slow queries detected',
-                    description: '5 slow queries detected in the last 10 minutes',
-                    source: 'database-monitor',
-                    metric: 'database.slow_queries',
-                    threshold: 3,
-                    currentValue: 5,
-                    triggeredAt: '2024-01-15T10:20:00Z',
-                    labels: { database: 'main', environment: 'production' },
-                    annotations: { summary: 'Database performance issue' }
-                }
-            ];
-
-            // Aplicar filtros
-            let filteredAlerts = mockAlerts;
+            // Construir filtros para Prisma
+            const where: any = {
+                organizationId: orgId
+            };
 
             if (type) {
-                filteredAlerts = filteredAlerts.filter(a => a.type === type);
+                where.type = type as string;
             }
 
             if (severity) {
-                filteredAlerts = filteredAlerts.filter(a => a.severity === severity);
+                where.severity = severity as string;
             }
 
-            if (status) {
-                filteredAlerts = filteredAlerts.filter(a => a.status === status);
+            if (status === 'resolved') {
+                where.resolved = true;
+            } else if (status === 'acknowledged') {
+                where.acknowledged = true;
+                where.resolved = false;
+            } else if (status === 'active') {
+                where.resolved = false;
             }
 
             if (from || to) {
-                filteredAlerts = filteredAlerts.filter(a => {
-                    const triggeredAt = new Date(a.triggeredAt);
-                    if (from && triggeredAt < new Date(from as string)) return false;
-                    if (to && triggeredAt > new Date(to as string)) return false;
-                    return true;
+                where.createdAt = {};
+                if (from) {
+                    where.createdAt.gte = new Date(from as string);
+                }
+                if (to) {
+                    where.createdAt.lte = new Date(to as string);
+                }
+            }
+
+            // ✅ Verificar si el modelo performance_alerts existe en Prisma
+            if (!prisma.performance_alerts) {
+                logger.warn('Modelo performance_alerts no disponible en Prisma Client');
+                return res.json({
+                    success: true,
+                    data: [],
+                    meta: {
+                        total: 0,
+                        limit: Number(limit),
+                        offset: Number(offset)
+                    }
                 });
             }
 
-            // Aplicar paginación
-            const total = filteredAlerts.length;
-            const paginatedAlerts = filteredAlerts.slice(Number(offset), Number(offset) + Number(limit));
+            // Obtener alertas de la base de datos
+            const alerts = await prisma.performance_alerts.findMany({
+                where,
+                orderBy: { createdAt: 'desc' },
+                take: Number(limit),
+                skip: Number(offset)
+            });
+
+            const total = await prisma.performance_alerts.count({ where });
+
+            // Formatear alertas para el frontend
+            const formattedAlerts = alerts.map(alert => ({
+                id: alert.id,
+                name: alert.message,
+                type: alert.type,
+                severity: alert.severity,
+                status: alert.resolved ? 'resolved' : alert.acknowledged ? 'acknowledged' : 'active',
+                message: alert.message,
+                description: `${alert.metric} está en ${alert.currentValue}, umbral: ${alert.threshold}`,
+                source: 'performance-alert-service',
+                metric: alert.metric,
+                threshold: alert.threshold,
+                currentValue: alert.currentValue,
+                triggeredAt: alert.createdAt.toISOString(),
+                resolvedAt: alert.resolvedAt?.toISOString(),
+                acknowledged: alert.acknowledged,
+                resolved: alert.resolved,
+                labels: { organizationId: alert.organizationId },
+                annotations: {
+                    severity: alert.severity,
+                    type: alert.type
+                }
+            }));
 
             res.json({
                 success: true,
-                data: paginatedAlerts,
+                data: formattedAlerts,
                 meta: {
                     total,
                     limit: Number(limit),
@@ -644,32 +685,56 @@ export class ObservabilityController {
             const { id } = req.params;
             const orgId = req.orgId!;
 
-            // Mock alert para desarrollo
-            const mockAlert = {
-                id,
-                name: 'High CPU Usage',
-                type: 'metric',
-                severity: 'high',
-                status: 'active',
-                message: 'CPU usage is above 80%',
-                description: 'System CPU usage has been above 80% for the last 5 minutes',
-                source: 'system-monitor',
-                metric: 'cpu.usage',
-                threshold: 80,
-                currentValue: 85,
-                triggeredAt: '2024-01-15T10:25:00Z',
-                labels: { instance: 'server-1', environment: 'production' },
-                annotations: { summary: 'High CPU usage detected' },
-                metadata: {
-                    ruleId: 'rule-1',
-                    evaluationInterval: 60,
-                    repeatInterval: 300
+            // ✅ Verificar si el modelo performance_alerts existe
+            if (!prisma.performance_alerts) {
+                return res.status(404).json({
+                    success: false,
+                    error: 'Modelo performance_alerts no disponible'
+                });
+            }
+
+            // Obtener alerta real de la base de datos
+            const alert = await prisma.performance_alerts.findFirst({
+                where: {
+                    id,
+                    organizationId: orgId
+                }
+            });
+
+            if (!alert) {
+                return res.status(404).json({
+                    success: false,
+                    error: 'Alerta no encontrada'
+                });
+            }
+
+            // Formatear respuesta
+            const alertData = {
+                id: alert.id,
+                name: alert.message,
+                type: alert.type,
+                severity: alert.severity,
+                status: alert.resolved ? 'resolved' : alert.acknowledged ? 'acknowledged' : 'active',
+                message: alert.message,
+                description: `${alert.metric} está en ${alert.currentValue}, umbral: ${alert.threshold}`,
+                source: 'performance-alert-service',
+                metric: alert.metric,
+                threshold: alert.threshold,
+                currentValue: alert.currentValue,
+                triggeredAt: alert.createdAt.toISOString(),
+                resolvedAt: alert.resolvedAt?.toISOString(),
+                acknowledged: alert.acknowledged,
+                resolved: alert.resolved,
+                labels: { organizationId: alert.organizationId },
+                annotations: { 
+                    severity: alert.severity,
+                    type: alert.type
                 }
             };
 
             res.json({
                 success: true,
-                data: mockAlert
+                data: alertData
             });
 
         } catch (error) {
@@ -688,19 +753,47 @@ export class ObservabilityController {
             const orgId = req.orgId!;
             const userId = req.user?.id!;
 
-            // TODO: Implementar reconocimiento de alerta
-            const acknowledgedAlert = {
-                id,
-                status: 'acknowledged',
-                acknowledgedBy: userId,
-                acknowledgedAt: new Date().toISOString(),
-                message,
-                updatedAt: new Date().toISOString()
-            };
+            // ✅ Verificar si el modelo performance_alerts existe
+            if (!prisma.performance_alerts) {
+                return res.status(500).json({
+                    success: false,
+                    error: 'Modelo performance_alerts no disponible'
+                });
+            }
+
+            // ✅ IMPLEMENTADO: Reconocimiento de alerta
+            const alert = await prisma.performance_alerts.findFirst({
+                where: {
+                    id,
+                    organizationId: orgId
+                }
+            });
+
+            if (!alert) {
+                return res.status(404).json({
+                    success: false,
+                    error: 'Alerta no encontrada'
+                });
+            }
+
+            const acknowledgedAlert = await prisma.performance_alerts.update({
+                where: { id },
+                data: {
+                    acknowledged: true
+                }
+            });
+
+            logger.info('Alerta reconocida', { alertId: id, userId, organizationId: orgId });
 
             res.json({
                 success: true,
-                data: acknowledgedAlert
+                data: {
+                    id: acknowledgedAlert.id,
+                    status: 'acknowledged',
+                    acknowledged: acknowledgedAlert.acknowledged,
+                    acknowledgedAt: new Date().toISOString(),
+                    message
+                }
             });
 
         } catch (error) {
@@ -719,19 +812,48 @@ export class ObservabilityController {
             const orgId = req.orgId!;
             const userId = req.user?.id!;
 
-            // TODO: Implementar resolución de alerta
-            const resolvedAlert = {
-                id,
-                status: 'resolved',
-                resolvedBy: userId,
-                resolvedAt: new Date().toISOString(),
-                message,
-                updatedAt: new Date().toISOString()
-            };
+            // ✅ Verificar si el modelo performance_alerts existe
+            if (!prisma.performance_alerts) {
+                return res.status(500).json({
+                    success: false,
+                    error: 'Modelo performance_alerts no disponible'
+                });
+            }
+
+            // ✅ IMPLEMENTADO: Resolución de alerta
+            const alert = await prisma.performance_alerts.findFirst({
+                where: {
+                    id,
+                    organizationId: orgId
+                }
+            });
+
+            if (!alert) {
+                return res.status(404).json({
+                    success: false,
+                    error: 'Alerta no encontrada'
+                });
+            }
+
+            const resolvedAlert = await prisma.performance_alerts.update({
+                where: { id },
+                data: {
+                    resolved: true,
+                    resolvedAt: new Date()
+                }
+            });
+
+            logger.info('Alerta resuelta', { alertId: id, userId, organizationId: orgId });
 
             res.json({
                 success: true,
-                data: resolvedAlert
+                data: {
+                    id: resolvedAlert.id,
+                    status: 'resolved',
+                    resolved: resolvedAlert.resolved,
+                    resolvedAt: resolvedAlert.resolvedAt?.toISOString(),
+                    message
+                }
             });
 
         } catch (error) {
@@ -1056,6 +1178,58 @@ export class ObservabilityController {
         }
     };
 
+    // Métricas de caché y BullMQ
+    getCacheAndQueueMetrics = async (req: Request, res: Response) => {
+        try {
+            const orgId = req.orgId!;
+
+            // Obtener estadísticas de Redis
+            const redisStats = await redisService.getStats();
+
+            // Obtener estadísticas de BullMQ
+            let queueStats = null;
+            try {
+                const { getQueueStats } = await import('../services/ReportQueueService');
+                queueStats = await getQueueStats();
+            } catch (error: any) {
+                logger.warn('BullMQ no disponible para métricas', { error: error.message });
+            }
+
+            // Obtener estadísticas de KPICache
+            const kpiCacheStats = await kpiCacheService.getStats();
+
+            res.json({
+                success: true,
+                data: {
+                    redis: {
+                        connected: redisStats.connected,
+                        dbSize: redisStats.dbSize,
+                        usedMemory: redisStats.usedMemory,
+                        hitRate: redisStats.hitRate ? `${redisStats.hitRate.toFixed(2)}%` : 'N/A'
+                    },
+                    queue: queueStats || {
+                        waiting: 0,
+                        active: 0,
+                        completed: 0,
+                        failed: 0,
+                        delayed: 0,
+                        available: false
+                    },
+                    kpiCache: {
+                        entries: kpiCacheStats.entries,
+                        totalSize: kpiCacheStats.totalSize
+                    }
+                }
+            });
+        } catch (error) {
+            logger.error('Error obteniendo métricas de caché y cola', { error, orgId: req.orgId });
+            res.status(500).json({
+                success: false,
+                error: 'Error interno del servidor'
+            });
+        }
+    };
+
     // Configuración de observabilidad
     getObservabilitySettings = async (req: Request, res: Response) => {
         try {
@@ -1162,6 +1336,294 @@ export class ObservabilityController {
 
         } catch (error) {
             logger.error('Error actualizando configuración de observabilidad', { error, orgId: req.orgId });
+            res.status(500).json({
+                success: false,
+                error: 'Error interno del servidor'
+            });
+        }
+    };
+
+    // Captura errores de frontend
+    captureError = async (req: Request, res: Response) => {
+        try {
+            const errorData = req.body;
+            const userId = (req as any).userId;
+            const orgId = req.orgId!;
+
+            await errorTrackingService.captureError(
+                new Error(errorData.message),
+                {
+                    route: errorData.route,
+                    method: errorData.method,
+                    userId,
+                    organizationId: orgId,
+                    userAgent: errorData.userAgent,
+                    ipAddress: req.ip,
+                    stack: errorData.stack
+                }
+            );
+
+            res.json({ success: true });
+        } catch (error) {
+            logger.error('Error capturando error de frontend', { error });
+            res.status(500).json({
+                success: false,
+                error: 'Error interno del servidor'
+            });
+        }
+    };
+
+    // Obtiene errores agrupados
+    getErrors = async (req: Request, res: Response) => {
+        try {
+            const { resolved, limit = 50, offset = 0 } = req.query;
+            const orgId = req.orgId!;
+
+            const result = await errorTrackingService.getErrors({
+                organizationId: orgId,
+                resolved: resolved === 'true' ? true : resolved === 'false' ? false : undefined,
+                limit: Number(limit),
+                offset: Number(offset)
+            });
+
+            res.json({
+                success: true,
+                data: result.errors,
+                meta: {
+                    total: result.total,
+                    limit: result.limit,
+                    offset: result.offset
+                }
+            });
+        } catch (error) {
+            logger.error('Error obteniendo errores', { error, orgId: req.orgId });
+            res.status(500).json({
+                success: false,
+                error: 'Error interno del servidor'
+            });
+        }
+    };
+
+    // Resuelve un error
+    resolveError = async (req: Request, res: Response) => {
+        try {
+            const { id } = req.params;
+            await errorTrackingService.resolveError(id);
+            res.json({ success: true });
+        } catch (error) {
+            logger.error('Error resolviendo error', { error, errorId: req.params.id });
+            res.status(500).json({
+                success: false,
+                error: 'Error interno del servidor'
+            });
+        }
+    };
+
+    // Borrar todas las sesiones y datos relacionados
+    deleteAllSessions = async (req: Request, res: Response) => {
+        try {
+            const orgId = req.orgId!;
+            const userId = req.user?.id!;
+
+            // Verificar que el usuario es ADMIN o MANAGER
+            if (req.user?.role !== 'ADMIN' && req.user?.role !== 'MANAGER') {
+                logger.warn(`⚠️ Intento de borrado de sesiones por usuario no autorizado: ${userId} (rol: ${req.user?.role})`);
+                return res.status(403).json({
+                    success: false,
+                    error: 'Solo usuarios ADMIN o MANAGER pueden ejecutar esta acción'
+                });
+            }
+
+            logger.warn(`⚠️ Iniciando borrado de todas las sesiones - OPERACIÓN DESTRUCTIVA`);
+            logger.warn(`⚠️ Esta acción eliminará TODAS las sesiones de la organización ${orgId}`);
+
+            // Objeto para contar registros eliminados
+            const deletedCounts = {
+                sessions: 0,
+                events: 0,
+                segments: 0,
+                gps: 0,
+                can: 0,
+                rotativo: 0,
+                estabilidad: 0,
+                operationalKeys: 0,
+                dataQualityMetrics: 0,
+                speedViolations: 0,
+                stabilityEvents: 0
+            };
+
+            // ✅ Usar transacción para seguridad (todo o nada)
+            await prisma.$transaction(async (tx) => {
+                // ORDEN CORRECTO: Eliminar tablas dependientes primero, padres al final
+
+                // 1. Eliminar eventos de estabilidad (dependen de Session)
+                const stbEvents = await tx.stability_events.deleteMany({
+                    where: { Session: { organizationId: orgId } }
+                });
+                deletedCounts.stabilityEvents = stbEvents.count;
+
+                // 2. Eliminar violaciones de velocidad (dependen de Session)
+                const speed = await tx.speed_violations.deleteMany({
+                    where: { Session: { organizationId: orgId } }
+                });
+                deletedCounts.speedViolations = speed.count;
+
+                // 3. Eliminar segmentos operacionales (dependen de Session)
+                // Primero obtener IDs de sesiones de la organización
+                const sessionIds = await tx.session.findMany({
+                    where: { organizationId: orgId },
+                    select: { id: true }
+                }).then(sessions => sessions.map(s => s.id));
+                
+                const seg = await tx.operational_state_segments.deleteMany({
+                    where: { sessionId: { in: sessionIds } }
+                });
+                deletedCounts.segments = seg.count;
+
+                // 4. Eliminar OperationalKeys (dependen de Session)
+                try {
+                    const opk = await tx.operationalKey.deleteMany({
+                        where: { Session: { organizationId: orgId } }
+                    });
+                    deletedCounts.operationalKeys = opk.count;
+                } catch (e) {
+                    logger.warn('No se pudieron eliminar OperationalKeys (tabla puede no existir)');
+                }
+
+                // 5. Eliminar mediciones GPS (dependen de Session)
+                const gps = await tx.gpsMeasurement.deleteMany({
+                    where: { Session: { organizationId: orgId } }
+                });
+                deletedCounts.gps = gps.count;
+
+                // 6. Eliminar mediciones CAN (dependen de Session)
+                const can = await tx.canMeasurement.deleteMany({
+                    where: { Session: { organizationId: orgId } }
+                });
+                deletedCounts.can = can.count;
+
+                // 7. Eliminar mediciones Rotativo (dependen de Session)
+                const rot = await tx.rotativoMeasurement.deleteMany({
+                    where: { Session: { organizationId: orgId } }
+                });
+                deletedCounts.rotativo = rot.count;
+
+                // 8. Eliminar mediciones de Estabilidad (dependen de Session)
+                const stb = await tx.stabilityMeasurement.deleteMany({
+                    where: { Session: { organizationId: orgId } }
+                });
+                deletedCounts.estabilidad = stb.count;
+
+                // 9. Eliminar métricas de calidad (dependen de Session)
+                try {
+                    const metrics = await tx.dataQualityMetrics.deleteMany({
+                        where: { Session: { organizationId: orgId } }
+                    });
+                    deletedCounts.dataQualityMetrics = metrics.count;
+                } catch (e) {
+                    logger.warn('No se pudieron eliminar DataQualityMetrics (tabla puede no existir)');
+                }
+
+                // 10. Eliminar EjecucionEvento (dependen de Session)
+                const events = await tx.ejecucionEvento.deleteMany({
+                    where: { Session: { organizationId: orgId } }
+                });
+                deletedCounts.events = events.count;
+
+                // 11. Eliminar sesiones (tabla padre, al final)
+                const ses = await tx.session.deleteMany({
+                    where: { organizationId: orgId }
+                });
+                deletedCounts.sessions = ses.count;
+
+                logger.warn(`✅ Borrado completado exitosamente para org ${orgId}:`, deletedCounts);
+            }, {
+                timeout: 60000, // 60 segundos
+                maxWait: 10000
+            });
+
+            // Invalidar caché de KPIs
+            try {
+                await kpiCacheService.invalidateAllByOrg(orgId);
+                logger.info('✅ Caché de KPIs invalidada');
+            } catch (cacheError) {
+                logger.error('Error invalidando caché (no crítico):', cacheError);
+            }
+
+            logger.info('✅ Todas las sesiones eliminadas exitosamente', { orgId, userId });
+
+            res.json({
+                success: true,
+                data: {
+                    message: 'Todas las sesiones y datos relacionados han sido eliminados exitosamente',
+                    organizationId: orgId,
+                    deleted: deletedCounts
+                }
+            });
+
+        } catch (error: any) {
+            logger.error('❌ Error borrando todas las sesiones:', error);
+            res.status(500).json({
+                success: false,
+                error: 'Error interno del servidor',
+                details: error.message
+            });
+        }
+    };
+
+    // Captura Web Vitals
+    captureWebVital = async (req: Request, res: Response) => {
+        // ✅ Declarar variables fuera del try para que estén disponibles en el catch
+        let name: string | undefined;
+        let value: number | undefined;
+        let route: string | undefined;
+        
+        try {
+            ({ name, value, route } = req.body);
+            const userId = (req as any).userId;
+            const orgId = req.orgId!;
+
+            // Validar datos requeridos
+            if (!name || value === undefined) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'Nombre y valor son requeridos'
+                });
+            }
+
+            // ✅ CRÍTICO: El modelo en el schema es `web_vitals` (con guión bajo)
+            // Prisma lo mapea a camelCase como `web_vitals` (no `webVital`)
+            // También necesita un `id` (requerido, no tiene default)
+            const crypto = await import('crypto');
+            await prisma.web_vitals.create({
+                data: {
+                    id: crypto.randomUUID(),
+                    name,
+                    value,
+                    route: route || req.path,
+                    userId: userId || undefined,
+                    organizationId: orgId || undefined,
+                    timestamp: new Date()
+                }
+            });
+
+            res.json({ success: true });
+        } catch (error: any) {
+            logger.error('Error capturando Web Vital', { 
+                error: error?.message || error, 
+                name: name || 'N/A', 
+                value: value ?? 'N/A', 
+                route: route || req.path || 'N/A' 
+            });
+            
+            // Si el error es porque el modelo no existe, dar mensaje más claro
+            if (error.message && error.message.includes('webVital')) {
+                return res.status(500).json({
+                    success: false,
+                    error: 'Modelo webVital no disponible. Ejecutar: npx prisma generate y reiniciar backend'
+                });
+            }
+            
             res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor'

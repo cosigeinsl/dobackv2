@@ -45,9 +45,10 @@ export const IMU_AXES_MAPPING: Record<string, IMUAxis> = {
             'calcular phi1 (inclinación lateral)'
         ],
         direction: {
-            positive: 'Derecha (giro a la derecha)',
-            negative: 'Izquierda (giro a la izquierda)'
+            positive: 'Derecha (inclinación hacia derecha → riesgo vuelco derecha)',
+            negative: 'Izquierda (inclinación hacia izquierda → riesgo vuelco izquierda)'
         },
+        note: 'IMPORTANTE: El firmware usa ax como inclinación del vehículo, no como dirección de giro. ax > 0 significa que el vehículo está inclinado hacia la DERECHA, lo que indica riesgo de vuelco a la DERECHA. ACTUALIZACIÓN 2026-01-XX: Se usa roll como prioridad para calcular dirección, ax solo como fallback si roll no está disponible.',
         unit: 'm/s²',
         range: [-39.2, 39.2],  // ±4g con g=9.81
         conversionFromFirmware: 'mg / 100 = m/s²'

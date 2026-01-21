@@ -469,7 +469,7 @@ export async function calcularClavesOperacionalesReales(sessionIds: string[]): P
 
         // ✅ Obtener claves operacionales de las sesiones (usando operational_state_segments)
 
-        const claves = await prisma.operational_state_segments.findMany({
+        const claves = await prisma.operationalStateSegment.findMany({
             where: {
                 sessionId: { in: sessionIds }
             },
@@ -549,7 +549,7 @@ export async function calcularKPIsCompletos(filters: {
 }): Promise<any> {
     try {
         // ✅ OPTIMIZACIÓN: Verificar cache primero
-        const cached = kpiCacheService.get(filters);
+        const cached = await kpiCacheService.get(filters);
         if (cached) {
             logger.info('KPIs obtenidos desde cache', filters);
             return cached;
@@ -812,7 +812,7 @@ export async function calcularKPIsCompletos(filters: {
         };
 
         // ✅ OPTIMIZACIÓN: Guardar en cache
-        kpiCacheService.set(filters, resultado);
+        await kpiCacheService.set(filters, resultado);
 
         return resultado;
     } catch (error) {

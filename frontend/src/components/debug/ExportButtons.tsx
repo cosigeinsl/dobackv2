@@ -11,6 +11,7 @@ import { Download as DownloadIcon, PictureAsPdf as PdfIcon, TableChart as ExcelI
 import { Box, Button, Menu, MenuItem } from '@mui/material';
 import React, { useState } from 'react';
 import type { DebugMetrics } from '../../../backend/src/services/debug/types';
+import { logger } from '@/utils/logger';
 
 interface ExportButtonsProps {
     results: DebugMetrics;
@@ -29,13 +30,13 @@ export const ExportButtons: React.FC<ExportButtonsProps> = ({ results }) => {
 
     const exportToPDF = () => {
         // TODO: Implementar exportación a PDF
-        console.log('Exportando a PDF...', results);
+        logger.info('Exportando a PDF...', results);
         handleClose();
     };
 
     const exportToExcel = () => {
         // TODO: Implementar exportación a Excel
-        console.log('Exportando a Excel...', results);
+        logger.info('Exportando a Excel...', results);
         handleClose();
     };
 

@@ -111,8 +111,10 @@ async function clusterEventsPostGIS(
     const toDate = toDateOrUndefined(to);
     const severityValue = mapSeverityFilter(severity);
 
+    // ✅ CORRECCIÓN CRÍTICA: Aceptar eventos con coordenadas válidas (lat/lon) aunque no tengan geog
+    // Muchos eventos tienen lat/lon pero no tienen geog poblado
     const conditions: Prisma.Sql[] = [
-        Prisma.sql`se.geog IS NOT NULL`,
+        Prisma.sql`(se.geog IS NOT NULL OR (se.lat != 0 AND se.lon != 0 AND se.lat IS NOT NULL AND se.lon IS NOT NULL))`,
         Prisma.sql`s."organizationId" = ${organizationId}`
     ];
     if (fromDate) {
@@ -165,8 +167,9 @@ async function clusterEventsPostGIS(
     
     let clusteredEvents;
     try {
-        // ✅ Construir WHERE dinámicamente sin Prisma.join() por compatibilidad
-        let whereClause = `se.geog IS NOT NULL AND s."organizationId" = '${organizationId}'`;
+        // ✅ CORRECCIÓN CRÍTICA: Aceptar eventos con coordenadas válidas (lat/lon) aunque no tengan geog
+        // Muchos eventos tienen lat/lon pero no tienen geog poblado
+        let whereClause = `(se.geog IS NOT NULL OR (se.lat != 0 AND se.lon != 0 AND se.lat IS NOT NULL AND se.lon IS NOT NULL)) AND s."organizationId" = '${organizationId}'`;
         const params: any[] = [];
         let paramIndex = 1;
         
@@ -219,6 +222,134 @@ async function clusterEventsPostGIS(
         params.push(clusterReturnLimit);
         params.push(eventSampleLimit);
         
+        // ✅ DEBUG: Contar eventos que cumplen los filtros antes de clustering
+        // ✅ CORRECCIÓN: Usar Prisma.sql para construir la query de conteo correctamente
+        try {
+            // ✅ CORRECCIÓN CRÍTICA: Aceptar eventos con coordenadas válidas (lat/lon) aunque no tengan geog
+            const countConditions: Prisma.Sql[] = [
+                Prisma.sql`(se.geog IS NOT NULL OR (se.lat != 0 AND se.lon != 0 AND se.lat IS NOT NULL AND se.lon IS NOT NULL))`,
+                Prisma.sql`s."organizationId" = ${organizationId}`
+            ];
+            
+            if (fromDate) {
+                countConditions.push(Prisma.sql`se.timestamp >= ${fromDate}`);
+            }
+            if (toDate) {
+                const inclusiveTo = new Date(toDate.getTime());
+                countConditions.push(Prisma.sql`se.timestamp <= ${inclusiveTo}`);
+            }
+            if (vehicleIds && vehicleIds.length > 0) {
+                const uniqueVehicleIds = Array.from(new Set(vehicleIds.filter(Boolean)));
+                if (uniqueVehicleIds.length > 0) {
+                    const placeholders = uniqueVehicleIds.map(id => Prisma.sql`${id}`);
+                    countConditions.push(Prisma.sql`s."vehicleId" IN (${Prisma.join(placeholders, Prisma.sql`, `)})`);
+                }
+            }
+            if (severityValue) {
+                countConditions.push(Prisma.sql`UPPER(se.severity) = ${severityValue}`);
+            }
+            if (rotativo && rotativo !== 'all') {
+                const rotativoValue = rotativo === 'on' ? 1 : 0;
+                countConditions.push(Prisma.sql`COALESCE(se."rotativoState", 0) = ${rotativoValue}`);
+            }
+            if (turnDirection && turnDirection !== 'all') {
+                countConditions.push(Prisma.sql`se.turn_direction = ${turnDirection}`);
+            }
+            if (eventType && eventType !== 'all') {
+                countConditions.push(Prisma.sql`se.type LIKE ${'%' + eventType + '%'}`);
+            }
+            
+            const countWhereClause = Prisma.join(countConditions, Prisma.sql` AND `);
+            
+            const eventCount = await prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+                SELECT COUNT(*)::bigint as count
+                FROM stability_events se
+                JOIN "Session" s ON se."session_id" = s.id
+                WHERE ${countWhereClause}
+            `);
+            
+            const totalEventsInQuery = eventCount && eventCount.length > 0 ? Number(eventCount[0].count) : 0;
+            
+            logger.info('🔍 Eventos encontrados en clusterEventsPostGIS antes de clustering', {
+                totalEventsInQuery,
+                filters: {
+                    organizationId,
+                    fromDate: fromDate?.toISOString(),
+                    toDate: toDate?.toISOString(),
+                    vehicleIds,
+                    severity,
+                    rotativo,
+                    turnDirection,
+                    eventType
+                },
+                clusteringParams: {
+                    radiusMeters: safeRadiusMeters,
+                    minPoints: safeMinPoints,
+                    clusterReturnLimit,
+                    eventSampleLimit
+                }
+            });
+            
+            if (totalEventsInQuery === 0) {
+                // ✅ DIAGNÓSTICO: Verificar si hay eventos sin filtros de coordenadas
+                try {
+                    const totalEventsNoCoordsFilter = await prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+                        SELECT COUNT(*)::bigint as count
+                        FROM stability_events se
+                        JOIN "Session" s ON se."session_id" = s.id
+                        WHERE s."organizationId" = ${organizationId}
+                        ${fromDate ? Prisma.sql`AND se.timestamp >= ${fromDate}` : Prisma.empty}
+                        ${toDate ? Prisma.sql`AND se.timestamp <= ${new Date(toDate.getTime())}` : Prisma.empty}
+                        ${vehicleIds && vehicleIds.length > 0 ? Prisma.sql`AND s."vehicleId" IN (${Prisma.join(vehicleIds.filter(Boolean).map(id => Prisma.sql`${id}`), Prisma.sql`, `)})` : Prisma.empty}
+                    `);
+                    
+                    const totalEventsAny = totalEventsNoCoordsFilter && totalEventsNoCoordsFilter.length > 0 
+                        ? Number(totalEventsNoCoordsFilter[0].count) 
+                        : 0;
+                    
+                    // ✅ CORRECCIÓN: Verificar eventos con coordenadas válidas (lat/lon) aunque no tengan geog
+                    const eventsWithCoords = await prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
+                        SELECT COUNT(*)::bigint as count
+                        FROM stability_events se
+                        JOIN "Session" s ON se."session_id" = s.id
+                        WHERE s."organizationId" = ${organizationId}
+                        AND (se.geog IS NOT NULL OR (se.lat != 0 AND se.lon != 0 AND se.lat IS NOT NULL AND se.lon IS NOT NULL))
+                        ${fromDate ? Prisma.sql`AND se.timestamp >= ${fromDate}` : Prisma.empty}
+                        ${toDate ? Prisma.sql`AND se.timestamp <= ${new Date(toDate.getTime())}` : Prisma.empty}
+                        ${vehicleIds && vehicleIds.length > 0 ? Prisma.sql`AND s."vehicleId" IN (${Prisma.join(vehicleIds.filter(Boolean).map(id => Prisma.sql`${id}`), Prisma.sql`, `)})` : Prisma.empty}
+                    `);
+                    
+                    const totalWithCoords = eventsWithCoords && eventsWithCoords.length > 0 
+                        ? Number(eventsWithCoords[0].count) 
+                        : 0;
+                    
+                    logger.warn('⚠️ No se encontraron eventos en clusterEventsPostGIS con los filtros aplicados', {
+                        organizationId,
+                        fromDate: fromDate?.toISOString(),
+                        toDate: toDate?.toISOString(),
+                        vehicleIds,
+                        severity,
+                        rotativo,
+                        totalEventsAny,
+                        totalEventsWithCoords: totalWithCoords,
+                        eventsWithoutCoords: totalEventsAny - totalWithCoords,
+                        diagnostic: totalEventsAny === 0 
+                            ? 'No hay eventos en la base de datos para este rango de fechas'
+                            : totalWithCoords === 0
+                            ? 'Hay eventos pero ninguno tiene coordenadas válidas (lat/lon != 0)'
+                            : 'Los eventos tienen coordenadas pero no cumplen otros filtros (severity, rotativo, etc.)'
+                    });
+                } catch (diagError) {
+                    logger.error('Error en diagnóstico de eventos', { error: diagError });
+                }
+            }
+        } catch (countError) {
+            logger.error('❌ Error contando eventos en clusterEventsPostGIS', { 
+                error: countError instanceof Error ? countError.message : String(countError),
+                stack: countError instanceof Error ? countError.stack?.split('\n').slice(0, 5) : undefined
+            });
+        }
+        
         clusteredEvents = await prisma.$queryRawUnsafe<any>(`
         WITH event_data AS (
             SELECT 
@@ -226,7 +357,13 @@ async function clusterEventsPostGIS(
                 se.lat,
                 se.lon,
                 se.geog,
-                ST_Transform(se.geog::geometry, 3857) as geom_3857,
+                -- ✅ CORRECCIÓN CRÍTICA: Crear geog desde lat/lon si no existe
+                CASE 
+                    WHEN se.geog IS NOT NULL THEN ST_Transform(se.geog::geometry, 3857)
+                    WHEN se.lat != 0 AND se.lon != 0 AND se.lat IS NOT NULL AND se.lon IS NOT NULL 
+                    THEN ST_Transform(ST_SetSRID(ST_MakePoint(se.lon, se.lat), 4326)::geometry, 3857)
+                    ELSE NULL
+                END as geom_3857,
                 se.timestamp,
                 se.type,
                 se.details,
@@ -251,6 +388,7 @@ async function clusterEventsPostGIS(
                 *,
                 ST_ClusterDBSCAN(geom_3857, $${radiusParamIndex}::float8, $${minPointsParamIndex}::int) OVER () as cluster_id
             FROM event_data
+            WHERE geom_3857 IS NOT NULL
         )
         SELECT 
             base.cluster_id,
@@ -272,8 +410,19 @@ async function clusterEventsPostGIS(
         FROM (
             SELECT 
                 cluster_id,
-                ST_Y(ST_Centroid(ST_Collect(geog::geometry))::geography::geometry) as lat,
-                ST_X(ST_Centroid(ST_Collect(geog::geometry))::geography::geometry) as lng,
+                -- ✅ CORRECCIÓN CRÍTICA: Usar geom_3857 que ya está creado (incluye fallback a lat/lon)
+                -- Transformar de vuelta a 4326 para obtener lat/lng en grados decimales
+                -- ✅ FIX: Filtrar NULLs antes de ST_Collect y usar promedio de lat/lon como fallback
+                COALESCE(
+                    ST_Y(ST_Transform(ST_Centroid(ST_Collect(geom_3857) FILTER (WHERE geom_3857 IS NOT NULL)), 4326))::numeric(10, 7),
+                    -- Fallback: calcular promedio de lat directamente si ST_Collect falla
+                    AVG(lat) FILTER (WHERE lat IS NOT NULL AND lat != 0)::numeric(10, 7)
+                ) as lat,
+                COALESCE(
+                    ST_X(ST_Transform(ST_Centroid(ST_Collect(geom_3857) FILTER (WHERE geom_3857 IS NOT NULL)), 4326))::numeric(10, 7),
+                    -- Fallback: calcular promedio de lon directamente si ST_Collect falla
+                    AVG(lon) FILTER (WHERE lon IS NOT NULL AND lon != 0)::numeric(10, 7)
+                ) as lng,
                 string_agg(DISTINCT id::text, ',') as event_ids,
                 -- ✅ NOTA: La frecuencia temporal se calcula en post-procesamiento JavaScript
                 -- Aquí solo contamos todos los eventos del cluster espacial
@@ -346,11 +495,26 @@ async function clusterEventsPostGIS(
             WHERE cluster_id = base.cluster_id
         ) as event_details ON TRUE
     `, ...params);
+        
+        // ✅ DEBUG: Log después de ejecutar la query
+        logger.info('📊 Resultados de clusterEventsPostGIS query', {
+            clustersReturned: Array.isArray(clusteredEvents) ? clusteredEvents.length : 0,
+            clustersSample: Array.isArray(clusteredEvents) && clusteredEvents.length > 0 ? clusteredEvents.slice(0, 3).map(c => ({
+                cluster_id: c.cluster_id,
+                frequency: c.frequency,
+                eventCount: Array.isArray(c.event_ids) ? c.event_ids.length : 0,
+                lat: c.lat,
+                lng: c.lng
+            })) : []
+        });
+        
     } catch (sqlError: any) {
         logger.error('❌ ERROR SQL en clusterEventsPostGIS:', {
             message: sqlError.message,
             code: sqlError.code,
-            stack: sqlError.stack?.split('\n').slice(0, 5)
+            stack: sqlError.stack?.split('\n').slice(0, 5),
+            whereClause,
+            paramsCount: params.length
         });
         throw sqlError;
     }
@@ -543,11 +707,50 @@ async function clusterEventsPostGIS(
         // La frecuencia original es la cantidad de eventos espaciales del cluster
         const originalFrequency = parseInt(cluster.frequency) || processedEventsList.length || 1;
 
+        // ✅ CORRECCIÓN CRÍTICA: Validar y procesar coordenadas correctamente
+        const latRaw = cluster.lat;
+        const lngRaw = cluster.lng;
+        const latNum = latRaw != null ? parseFloat(String(latRaw)) : NaN;
+        const lngNum = lngRaw != null ? parseFloat(String(lngRaw)) : NaN;
+        
+        // ✅ Si las coordenadas del cluster son inválidas, usar el primer evento válido como fallback
+        let finalLat = latNum;
+        let finalLng = lngNum;
+        
+        if (!Number.isFinite(finalLat) || !Number.isFinite(finalLng)) {
+            // Buscar el primer evento con coordenadas válidas
+            const firstValidEvent = groupedEvents.find((e: any) => 
+                e.lat != null && e.lng != null && 
+                Number.isFinite(Number(e.lat)) && Number.isFinite(Number(e.lng))
+            );
+            
+            if (firstValidEvent) {
+                finalLat = Number(firstValidEvent.lat);
+                finalLng = Number(firstValidEvent.lng);
+                logger.warn(`⚠️ Cluster ${cluster.cluster_id} sin coordenadas válidas, usando primer evento como fallback`, {
+                    clusterId: cluster.cluster_id,
+                    originalLat: latRaw,
+                    originalLng: lngRaw,
+                    fallbackLat: finalLat,
+                    fallbackLng: finalLng
+                });
+            } else {
+                logger.error(`❌ Cluster ${cluster.cluster_id} sin coordenadas válidas y sin eventos con coordenadas`, {
+                    clusterId: cluster.cluster_id,
+                    eventsCount: groupedEvents.length,
+                    firstEvent: groupedEvents[0]
+                });
+                // Usar coordenadas por defecto (centro de España) como último recurso
+                finalLat = 40.4168;
+                finalLng = -3.7038;
+            }
+        }
+
         return {
             id: `postgis_cluster_${cluster.cluster_id || idx}`,
-            lat: parseFloat(cluster.lat),
-            lng: parseFloat(cluster.lng),
-            location: `${parseFloat(cluster.lat).toFixed(4)}, ${parseFloat(cluster.lng).toFixed(4)}`,
+            lat: finalLat,
+            lng: finalLng,
+            location: `${finalLat.toFixed(4)}, ${finalLng.toFixed(4)}`,
             events: groupedEvents, // ✅ Devolver solo eventos agrupados temporalmente
             severity_counts: {
                 grave: cluster.grave_count || 0,
@@ -858,9 +1061,10 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
         }
         const vehicleIds = normalizeVehicleIdsParam(req.query.vehicleIds);
         const severityFilter = (req.query.severity as string) || 'all';
+        // ✅ CORRECCIÓN: Cambiar minFrequency por defecto a 1 para mostrar eventos individuales también
         const minFrequency = Number.isFinite(parseInt(req.query.minFrequency as string))
             ? parseInt(req.query.minFrequency as string)
-            : 2;
+            : 1;
         const rotativoFilter = (req.query.rotativoOn as string) || 'all';
         const clusterRadius = Number.isFinite(parseFloat(req.query.clusterRadius as string))
             ? parseFloat(req.query.clusterRadius as string)
@@ -871,10 +1075,27 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
         const from = (req.query.from as string) || (req.query.startDate as string);
         const to = (req.query.to as string) || (req.query.endDate as string);
         const mode = (req.query.mode as string) || 'cluster';
-        const forceRefresh = (req.query.force as string) === 'true';
+        // ✅ CORRECCIÓN: Leer forceRefresh correctamente (puede venir como force o forceRefresh)
+        const forceRefresh = (req.query.forceRefresh as string) === 'true' || (req.query.force as string) === 'true';
         // ✅ NUEVO: Filtros de dirección y tipo de evento
         const turnDirectionFilter = (req.query.turnDirection as string) || 'all';
         const eventTypeFilter = (req.query.eventType as string) || 'all';
+        
+        // ✅ DEBUG: Log al inicio del endpoint
+        logger.info('🔵 [critical-points] Endpoint iniciado', {
+            organizationId,
+            from,
+            to,
+            vehicleIds,
+            severityFilter,
+            minFrequency,
+            clusterRadius,
+            mode,
+            forceRefresh,
+            hasForceRefresh: !!req.query.forceRefresh,
+            hasForce: !!req.query.force,
+            queryKeys: Object.keys(req.query)
+        });
 
         const dateFrom = from ? new Date(from) : undefined;
         const dateToExclusive = to ? (() => {
@@ -901,19 +1122,36 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
         if (!forceRefresh) {
             const cached = mapDataCache.get<{ success: boolean; data: any }>(cacheKey);
             if (cached) {
-                logger.debug('[Hotspots] Cache hit para critical-points', { cacheKey });
+                logger.info('✅ [critical-points] Cache hit', { 
+                    cacheKey,
+                    cachedType: typeof cached,
+                    cachedKeys: cached ? Object.keys(cached) : [],
+                    cachedIsEmpty: cached && typeof cached === 'object' && Object.keys(cached).length === 0,
+                    cachedSuccess: (cached as any)?.success,
+                    cachedHasData: !!(cached as any)?.data
+                });
                 return res.json(cached);
+            } else {
+                logger.debug('[Hotspots] Cache miss para critical-points', { cacheKey, forceRefresh });
             }
+        } else {
+            logger.debug('[Hotspots] Force refresh activado, ignorando cache', { cacheKey });
         }
 
-        logger.info('Obteniendo puntos críticos con PostGIS clustering', {
+        logger.info('🔵 Obteniendo puntos críticos con PostGIS clustering', {
             organizationId,
             severityFilter,
             minFrequency,
             clusterRadius,
             from,
             to,
-            vehicleIds
+            dateFrom: dateFrom?.toISOString(),
+            dateToExclusive: dateToExclusive?.toISOString(),
+            vehicleIds,
+            vehicleIdsCount: vehicleIds?.length || 0,
+            rotativoFilter,
+            turnDirectionFilter,
+            eventTypeFilter
         });
 
         let filteredClusters: any[] = [];
@@ -1083,6 +1321,24 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                 ? Number(noCoordCount[0].count)
                 : 0;
 
+            // ✅ DEBUG: Log detallado de eventos encontrados
+            logger.info('📊 Eventos encontrados antes del clustering', {
+                totalEventsWithCoords: totalEventsBeforeClustering,
+                eventsWithoutCoords,
+                totalEventsIncludingNoCoords: totalEventsBeforeClustering + eventsWithoutCoords,
+                eventsBySeverity: totalEventsBySeverity,
+                filters: {
+                    organizationId,
+                    dateFrom: dateFrom?.toISOString(),
+                    dateToExclusive: dateToExclusive?.toISOString(),
+                    vehicleIds: uniqueVehicleIds,
+                    severityFilter,
+                    rotativoFilter,
+                    minFrequency,
+                    clusterRadius
+                }
+            });
+
             if (eventsWithoutCoords > 0) {
                 logger.warn(`⚠️ ${eventsWithoutCoords} eventos sin coordenadas válidas (no aparecen en el mapa)`, {
                     eventsWithoutCoords,
@@ -1092,8 +1348,24 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                         : '0%'
                 });
             }
+
+            // ✅ DEBUG: Si no hay eventos, log detallado
+            if (totalEventsBeforeClustering === 0) {
+                logger.warn('⚠️ No se encontraron eventos con coordenadas válidas', {
+                    organizationId,
+                    dateFrom: dateFrom?.toISOString(),
+                    dateToExclusive: dateToExclusive?.toISOString(),
+                    vehicleIds: uniqueVehicleIds,
+                    severityFilter,
+                    rotativoFilter,
+                    eventsWithoutCoords
+                });
+            }
         } catch (countError) {
-            logger.warn('Error contando eventos antes del clustering', { error: countError });
+            logger.error('❌ Error contando eventos antes del clustering', { 
+                error: countError instanceof Error ? countError.message : String(countError),
+                stack: countError instanceof Error ? countError.stack : undefined
+            });
         }
 
         if (mode !== 'single') {
@@ -1114,9 +1386,32 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                         eventType: eventTypeFilter !== 'all' ? eventTypeFilter : undefined
                     }
                 );
+                const clustersBeforeFilter = filteredClusters.length;
                 filteredClusters = filteredClusters.filter(cluster => cluster.frequency >= minFrequency);
                 eventosProcesados = filteredClusters.flatMap(cluster => Array.isArray(cluster.event_list) ? cluster.event_list : []);
-                logger.info(`Clusters PostGIS generados: ${filteredClusters.length}`);
+                
+                // ✅ DEBUG: Log detallado de clustering
+                logger.info('📊 Resultados del clustering PostGIS', {
+                    clustersBeforeFilter,
+                    clustersAfterMinFrequencyFilter: filteredClusters.length,
+                    clustersFilteredOut: clustersBeforeFilter - filteredClusters.length,
+                    minFrequency,
+                    totalEventsInClusters: eventosProcesados.length,
+                    clustersDetails: filteredClusters.slice(0, 5).map(c => ({
+                        frequency: c.frequency,
+                        eventCount: Array.isArray(c.event_list) ? c.event_list.length : 0,
+                        lat: c.lat,
+                        lng: c.lng
+                    }))
+                });
+
+                if (filteredClusters.length === 0 && clustersBeforeFilter > 0) {
+                    logger.warn('⚠️ Todos los clusters fueron filtrados por minFrequency', {
+                        clustersBeforeFilter,
+                        minFrequency,
+                        clustersFrequencies: filteredClusters.map(c => c.frequency).slice(0, 10)
+                    });
+                }
             } catch (error) {
                 logger.warn('Error en clustering PostGIS, usando fallback JavaScript', { error });
 
@@ -1536,7 +1831,46 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
         };
 
         mapDataCache.set(cacheKey, responsePayload, 5 * 60 * 1000);
-        res.json(responsePayload);
+        
+        // ✅ DEBUG: Log antes de enviar respuesta
+        logger.info('📤 Enviando respuesta critical-points', {
+            success: responsePayload.success,
+            hasData: !!responsePayload.data,
+            clustersCount: responsePayload.data?.clusters?.length || 0,
+            totalEvents: responsePayload.data?.total_events || 0,
+            totalClusters: responsePayload.data?.totalClusters || 0,
+            hasStatistics: !!responsePayload.data?.statistics,
+            responsePayloadKeys: Object.keys(responsePayload),
+            responsePayloadDataKeys: responsePayload.data ? Object.keys(responsePayload.data) : [],
+            responsePayloadStringified: JSON.stringify(responsePayload).substring(0, 500),
+            responsePayloadType: typeof responsePayload,
+            responsePayloadIsEmpty: typeof responsePayload === 'object' && Object.keys(responsePayload).length === 0
+        });
+        
+        // ✅ CORRECCIÓN: Verificar que responsePayload no esté vacío antes de enviar
+        if (!responsePayload || (typeof responsePayload === 'object' && Object.keys(responsePayload).length === 0)) {
+            logger.error('❌ [critical-points] responsePayload está vacío antes de enviar', {
+                responsePayload,
+                cacheKey
+            });
+            return res.status(500).json({
+                success: false,
+                error: 'Error interno: respuesta vacía'
+            });
+        }
+        
+        try {
+            res.json(responsePayload);
+        } catch (jsonError) {
+            logger.error('❌ [critical-points] Error al serializar JSON', {
+                error: jsonError instanceof Error ? jsonError.message : String(jsonError),
+                responsePayload: JSON.stringify(responsePayload).substring(0, 500)
+            });
+            return res.status(500).json({
+                success: false,
+                error: 'Error serializando respuesta'
+            });
+        }
 
     } catch (error) {
         logger.error('Error obteniendo puntos críticos:', error);
@@ -1927,11 +2261,45 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
         });
 
         // ✅ CORRECCIÓN P1: Calcular estadísticas agregadas en el backend (evitar cálculos redundantes en frontend)
-        const totalEvents = ranking.reduce((sum, item) => sum + (item.totalEvents || 0), 0);
-        const totalGrave = ranking.reduce((sum, item) => sum + (item.grave || 0), 0);
-        const totalModerada = ranking.reduce((sum, item) => sum + (item.moderada || 0), 0);
-        const totalLeve = ranking.reduce((sum, item) => sum + (item.leve || 0), 0);
-        const totalClusters = ranking.length;
+        // ✅ CORRECCIÓN CRÍTICA: Usar totalEvents del cache de critical-points si está disponible
+        // Esto muestra el total real de eventos que cumplen con los filtros, no solo los del ranking
+        let totalEvents = 0;
+        let totalGrave = 0;
+        let totalModerada = 0;
+        let totalLeve = 0;
+        
+        if (cachedCritical && cachedCritical.data && cachedCritical.data.statistics) {
+            // Usar estadísticas del cache de critical-points (total real de eventos)
+            totalEvents = cachedCritical.data.statistics.totalEvents || 0;
+            totalGrave = cachedCritical.data.statistics.grave || 0;
+            totalModerada = cachedCritical.data.statistics.moderada || 0;
+            totalLeve = cachedCritical.data.statistics.leve || 0;
+            logger.info('✅ Usando estadísticas desde cache de critical-points', {
+                totalEvents,
+                totalGrave,
+                totalModerada,
+                totalLeve,
+                cacheStatistics: cachedCritical.data.statistics,
+                hasCache: !!cachedCritical,
+                hasData: !!cachedCritical.data,
+                hasStatistics: !!cachedCritical.data.statistics
+            });
+        } else {
+            // Fallback: sumar eventos de todos los clusters (no solo del ranking)
+            totalEvents = clusters.reduce((sum, cluster) => sum + (cluster.totalEvents || cluster.frequency || 0), 0);
+            totalGrave = clusters.reduce((sum, cluster) => sum + (cluster.severity_counts?.grave || 0), 0);
+            totalModerada = clusters.reduce((sum, cluster) => sum + (cluster.severity_counts?.moderada || 0), 0);
+            totalLeve = clusters.reduce((sum, cluster) => sum + (cluster.severity_counts?.leve || 0), 0);
+            logger.info('⚠️ Calculando estadísticas desde clusters (fallback)', {
+                totalEvents,
+                totalGrave,
+                totalModerada,
+                totalLeve,
+                clustersCount: clusters.length
+            });
+        }
+        
+        const totalClusters = clusters.length; // Total de clusters, no solo los del ranking
 
         const responsePayload = {
             success: true,

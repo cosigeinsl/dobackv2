@@ -68,20 +68,12 @@ export class IndependentDataProcessor {
 
     /**
      * Procesa todos los archivos CAN del día
+     * ✅ DESACTIVADO: Los archivos CAN no se procesan
      */
     private async processCANFiles(): Promise<void> {
-        const canPath = path.join(this.config.basePath, 'CAN');
-
-        try {
-            const files = await this.getFilesByPattern(canPath, 'CAN_*.txt', 'CAN_*_TRADUCIDO.csv');
-            logger.info(`📁 Encontrados ${files.length} archivos CAN para procesar`);
-
-            for (const file of files) {
-                await this.processCANFile(file);
-            }
-        } catch (error) {
-            logger.error(`Error procesando archivos CAN: ${error}`);
-        }
+        // ✅ IGNORAR ARCHIVOS CAN COMPLETAMENTE (no se procesan)
+        // No procesar archivos CAN - se ignoran silenciosamente
+        return;
     }
 
     /**
@@ -177,56 +169,12 @@ export class IndependentDataProcessor {
 
     /**
      * Procesa un archivo CAN individual
+     * ✅ DESACTIVADO: Los archivos CAN no se procesan
      */
     private async processCANFile(filePath: string): Promise<void> {
-        const fileName = path.basename(filePath);
-        logger.info(`🚗 Procesando archivo CAN: ${fileName}`);
-
-        try {
-            const buffer = await fs.readFile(filePath);
-            const descartes: any = { CAN: [] };
-
-            const canResult = parseCANFile(buffer, descartes);
-            const canData = canResult.sessions.flatMap(s => s.data);
-
-            if (canData.length === 0) {
-                this.processingLog.push({
-                    success: false,
-                    dataCount: 0,
-                    timeRange: null,
-                    errors: ['No se encontraron datos válidos'],
-                    fileName
-                });
-                return;
-            }
-
-            // Guardar datos CAN en la base de datos
-            await this.saveCANData(canData, fileName);
-
-            // Calcular rango temporal
-            const timestamps = canData.map(d => this.parseTimestamp(d.timestamp));
-            const timeRange = this.calculateTimeRange(timestamps);
-
-            this.processingLog.push({
-                success: true,
-                dataCount: canData.length,
-                timeRange,
-                errors: [],
-                fileName
-            });
-
-            logger.info(`✅ CAN procesado: ${canData.length} registros, ${descartes.CAN.length} descartados`);
-
-        } catch (error) {
-            logger.error(`Error procesando archivo CAN ${fileName}: ${error}`);
-            this.processingLog.push({
-                success: false,
-                dataCount: 0,
-                timeRange: null,
-                errors: [error instanceof Error ? error.message : 'Error desconocido'],
-                fileName
-            });
-        }
+        // ✅ IGNORAR ARCHIVOS CAN COMPLETAMENTE (no se procesan)
+        // No procesar archivos CAN - se ignoran silenciosamente
+        return;
     }
 
     /**

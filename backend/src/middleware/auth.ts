@@ -72,23 +72,21 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
             return next();
         }
 
-        console.log(`🔐 AUTH: Procesando ${req.method} ${req.path}`, {
+        logger.debug(`🔐 AUTH: Procesando ${req.method} ${req.path}`, {
             headers: req.headers.authorization ? 'HAS_AUTH_HEADER' : 'NO_AUTH_HEADER',
             userAgent: req.headers['user-agent']?.substring(0, 50) || 'UNKNOWN'
         });
         const authHeader = req.headers.authorization;
 
         if (!authHeader || !authHeader.startsWith('Bearer ')) {
-            console.log(`❌ AUTH: Token de autorización no proporcionado o formato incorrecto para ${req.method} ${req.path}`);
-            logger.warn('Token de autorización no proporcionado o formato incorrecto');
+            logger.warn(`❌ AUTH: Token de autorización no proporcionado o formato incorrecto para ${req.method} ${req.path}`);
             return res.status(401).json({ error: 'Token de autorización requerido' });
         }
 
         const token = authHeader.split(' ')[1];
 
         if (!token) {
-            console.log(`❌ AUTH: Token vacío en header de autorización para ${req.method} ${req.path}`);
-            logger.warn('Token vacío en header de autorización');
+            logger.warn(`❌ AUTH: Token vacío en header de autorización para ${req.method} ${req.path}`);
             return res.status(401).json({ error: 'Token vacío' });
         }
 
@@ -122,14 +120,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
             organizationId: user.organizationId || decoded.organizationId
         };
 
-        console.log(`✅ AUTH: Usuario autenticado correctamente para ${req.method} ${req.path}`, {
-            userId: user.id,
-            email: user.email,
-            role: user.role,
-            organizationId: req.user.organizationId
-        });
-
-        logger.info('Usuario autenticado correctamente', {
+        logger.info(`✅ AUTH: Usuario autenticado correctamente para ${req.method} ${req.path}`, {
             userId: user.id,
             email: user.email,
             role: user.role,

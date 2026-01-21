@@ -1280,7 +1280,7 @@ export class PDFExportService {
             });
 
             // Calcular tiempo en parque (Clave 1)
-            const parkSegments = await prisma.operational_state_segments.findMany({
+            const parkSegments = await prisma.operationalStateSegment.findMany({
                 where: {
                     sessionId: { in: sessionIds },
                     clave: 1

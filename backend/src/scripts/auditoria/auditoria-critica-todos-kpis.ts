@@ -528,38 +528,38 @@ async function auditKPIs(
         const from = process.argv[3] || '2025-10-01';
         const to = process.argv[4] || '2025-10-31';
 
-        console.log(`\n🔴 INICIANDO AUDITORÍA CRÍTICA`);
-        console.log(`Vehículo: ${vehicleId}`);
-        console.log(`Rango: ${from} a ${to}\n`);
+        logger.info(`\n🔴 INICIANDO AUDITORÍA CRÍTICA`);
+        logger.info(`Vehículo: ${vehicleId}`);
+        logger.info(`Rango: ${from} a ${to}\n`);
 
         const result = await auditKPIs(vehicleId, from, to);
 
-        console.log('\n🔴 RESULTADO AUDITORÍA CRÍTICA');
-        console.log('================================');
-        console.log(`Vehículo: ${result.vehicleIdentifier}`);
-        console.log(`Rango: ${result.from} a ${result.to}`);
-        console.log(`\n✅ CALCULADO DESDE GPS CRUDO:`);
-        console.log(`   Distancia: ${result.rawDistanceKm.toFixed(2)} km`);
-        console.log(`   Tiempo conducción: ${(result.rawDrivingSeconds / 3600).toFixed(2)} horas`);
-        console.log(`   Velocidad promedio: ${result.rawAvgSpeedKmH.toFixed(2)} km/h`);
-        console.log(`   Velocidad máxima: ${result.rawMaxSpeedKmH.toFixed(2)} km/h`);
-        console.log(`\n✅ CALCULADO DESDE ROTATIVO CRUDO:`);
-        console.log(`   Rotativo ON: ${(result.rawRotativoOnSeconds / 3600).toFixed(2)} horas`);
-        console.log(`   % Rotativo: ${result.rawRotativoOnPercentage.toFixed(2)}%`);
-        console.log(`\n✅ CALCULADO DESDE EVENTOS CRUDOS:`);
-        console.log(`   Total eventos: ${result.rawEventsTotal}`);
-        console.log(`   Graves: ${result.rawEventsGrave}`);
-        console.log(`   Moderadas: ${result.rawEventsModerada}`);
-        console.log(`   Leves: ${result.rawEventsLeve}`);
-        console.log(`\n📊 DATOS:`);
-        console.log(`   Sesiones: ${result.sessionsCount}`);
-        console.log(`   Puntos GPS totales: ${result.gpsPointsCount}`);
-        console.log(`   Puntos GPS válidos: ${result.gpsPointsFiltered}`);
-        console.log(`   Muestras rotativo: ${result.rotativoSamplesCount}`);
+        logger.info('\n🔴 RESULTADO AUDITORÍA CRÍTICA');
+        logger.info('================================');
+        logger.info(`Vehículo: ${result.vehicleIdentifier}`);
+        logger.info(`Rango: ${result.from} a ${result.to}`);
+        logger.info(`\n✅ CALCULADO DESDE GPS CRUDO:`);
+        logger.info(`   Distancia: ${result.rawDistanceKm.toFixed(2)} km`);
+        logger.info(`   Tiempo conducción: ${(result.rawDrivingSeconds / 3600).toFixed(2)} horas`);
+        logger.info(`   Velocidad promedio: ${result.rawAvgSpeedKmH.toFixed(2)} km/h`);
+        logger.info(`   Velocidad máxima: ${result.rawMaxSpeedKmH.toFixed(2)} km/h`);
+        logger.info(`\n✅ CALCULADO DESDE ROTATIVO CRUDO:`);
+        logger.info(`   Rotativo ON: ${(result.rawRotativoOnSeconds / 3600).toFixed(2)} horas`);
+        logger.info(`   % Rotativo: ${result.rawRotativoOnPercentage.toFixed(2)}%`);
+        logger.info(`\n✅ CALCULADO DESDE EVENTOS CRUDOS:`);
+        logger.info(`   Total eventos: ${result.rawEventsTotal}`);
+        logger.info(`   Graves: ${result.rawEventsGrave}`);
+        logger.info(`   Moderadas: ${result.rawEventsModerada}`);
+        logger.info(`   Leves: ${result.rawEventsLeve}`);
+        logger.info(`\n📊 DATOS:`);
+        logger.info(`   Sesiones: ${result.sessionsCount}`);
+        logger.info(`   Puntos GPS totales: ${result.gpsPointsCount}`);
+        logger.info(`   Puntos GPS válidos: ${result.gpsPointsFiltered}`);
+        logger.info(`   Muestras rotativo: ${result.rotativoSamplesCount}`);
         
         if (result.issues.length > 0) {
-            console.log(`\n⚠️ PROBLEMAS DETECTADOS:`);
-            result.issues.forEach(issue => console.log(`   ${issue}`));
+            logger.warn(`\n⚠️ PROBLEMAS DETECTADOS:`);
+            result.issues.forEach(issue => logger.warn(`   ${issue}`));
         }
 
         // Guardar resultado en JSON
@@ -567,12 +567,12 @@ async function auditKPIs(
         const path = require('path');
         const outputPath = path.join(__dirname, '../../../../docs/AUDITORIA/reportes/auditoria-critica-kpis.json');
         fs.writeFileSync(outputPath, JSON.stringify(result, null, 2));
-        console.log(`\n💾 Resultado guardado en: ${outputPath}`);
+        logger.info(`\n💾 Resultado guardado en: ${outputPath}`);
 
         process.exit(0);
     } catch (error: any) {
-        console.error('❌ Error en auditoría crítica:', error);
-        console.error(error.stack);
+        logger.error('❌ Error en auditoría crítica:', error);
+        logger.error(error.stack || error.message);
         process.exit(1);
     }
 })();

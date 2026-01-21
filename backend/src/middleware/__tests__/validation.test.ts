@@ -1,15 +1,14 @@
 import { NextFunction, Request, Response } from 'express';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockRequest, mockResponse } from '../../test/utils';
 import { eventSchema, organizationSchema, sessionSchema, userSchema, validate, vehicleSchema } from '../validation';
 
 // Mock de logger
-vi.mock('../../utils/logger', () => ({
+jest.mock('../../utils/logger', () => ({
     logger: {
-        info: vi.fn(),
-        error: vi.fn(),
-        warn: vi.fn(),
-        debug: vi.fn()
+        info: jest.fn(),
+        error: jest.fn(),
+        warn: jest.fn(),
+        debug: jest.fn()
     }
 }));
 
@@ -21,8 +20,8 @@ describe('Validation Middleware', () => {
     beforeEach(() => {
         req = mockRequest();
         res = mockResponse();
-        next = vi.fn();
-        vi.clearAllMocks();
+        next = jest.fn();
+        jest.clearAllMocks();
     });
 
     describe('validate middleware', () => {

@@ -49,12 +49,12 @@ export class IngestionController {
      */
     static async getSummary(req: Request, res: Response): Promise<void> {
         try {
-            console.log('IngestionController.getSummary - req.orgId:', req.orgId);
-            console.log('IngestionController.getSummary - req.user:', req.user);
+            logger.debug('IngestionController.getSummary - req.orgId:', req.orgId);
+            logger.debug('IngestionController.getSummary - req.user:', req.user);
 
             const organizationId = req.orgId!;
             if (!organizationId) {
-                console.error('IngestionController.getSummary - No organizationId found');
+                logger.error('IngestionController.getSummary - No organizationId found');
                 res.status(401).json({ error: 'Organización no encontrada' });
                 return;
             }
@@ -218,12 +218,12 @@ export class IngestionController {
      */
     static async getStatus(req: Request, res: Response): Promise<void> {
         try {
-            console.log('IngestionController.getStatus - req.orgId:', req.orgId);
-            console.log('IngestionController.getStatus - req.user:', req.user);
+            logger.debug('IngestionController.getStatus - req.orgId:', req.orgId);
+            logger.debug('IngestionController.getStatus - req.user:', req.user);
 
             const organizationId = req.orgId!;
             if (!organizationId) {
-                console.error('IngestionController.getStatus - No organizationId found');
+                logger.error('IngestionController.getStatus - No organizationId found');
                 res.status(401).json({ error: 'Organización no encontrada' });
                 return;
             }

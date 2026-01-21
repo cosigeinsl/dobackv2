@@ -63,7 +63,7 @@ Scripts antiguos/temporales ya no en uso activo:
 .\iniciar.ps1
 
 # Iniciar en modo desarrollo
-.\iniciardev.ps1
+.\scripts\utils\iniciardev.ps1
 ```
 
 ### **Setup (scripts/setup/)**

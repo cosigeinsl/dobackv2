@@ -23,6 +23,7 @@ import { DualTimelineViewer } from '../../components/formacion/DualTimelineViewe
 import { SaveCaseStudyModal } from '../../components/formacion/SaveCaseStudyModal';
 import { EvaluateSessionModal } from '../../components/formacion/EvaluateSessionModal';
 import { StabilityHUD3D } from '../../components/formacion/StabilityHUD3D';
+import { FormacionReportButton } from '../../components/formacion/FormacionReportButton';
 import { useSessionsTimeline, useSessionsData } from '../../hooks/useUnifiedDataLoader';
 import { logger } from '../../utils/logger';
 
@@ -279,6 +280,18 @@ export const VisorOperativoPage: React.FC = () => {
                     }}
                     onSaveCaseClick={() => setSaveCaseModalOpen(true)}
                 />
+                
+                {/* ✅ NUEVO: Botón de exportación de informe avanzado */}
+                {primarySessionIds.length > 0 && (
+                    <Box sx={{ mt: 1, display: 'flex', justifyContent: 'flex-end', px: 2 }}>
+                        <FormacionReportButton
+                            type="visor"
+                            sessionIds={primarySessionIds}
+                            variant="outlined"
+                            size="small"
+                        />
+                    </Box>
+                )}
             </Box>
 
             {/* Visor operativo con timeline */}

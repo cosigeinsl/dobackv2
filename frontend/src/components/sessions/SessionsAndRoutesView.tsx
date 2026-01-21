@@ -25,7 +25,7 @@ import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { useRouteExportFunction } from '../../hooks/useRouteExportFunction';
-import { useDailyReport, useSessionsData, useSessionsRanking, useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
+import { useDailyReport, useSessionsData, useSessionsRanking, useSessionsTimeline, useStabilityDataForSession } from '../../hooks/useUnifiedDataLoader';
 import { useVehicles } from '../../hooks/useVehicles';
 import { apiService } from '../../services/api';
 import { formatDuration } from '../../utils/formatters';
@@ -34,10 +34,12 @@ import { logger } from '../../utils/logger';
 import { NarrativeViewer } from '../debug/NarrativeViewer';
 import GlobalFiltersBar from '../filters/GlobalFiltersBar';
 import { useNarratives } from '../../hooks/useNarratives';
-import TabExportButton from '../export/TabExportButton';
 import { DailyTimelineContainer } from './DailyTimelineContainer';
 import { SaveCaseStudyModal } from '../formacion/SaveCaseStudyModal';
 import { EvaluateSessionModal } from '../formacion/EvaluateSessionModal';
+import { FormacionReportButton } from '../formacion/FormacionReportButton';
+import { StabilityChartsPanel } from '../stability/StabilityChartsPanel';
+import { StabilityDataPoint } from '../../types/stability';
 
 interface Session {
     id: string;
@@ -262,6 +264,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     // Estado para modales de formación
     const [saveCaseModalOpen, setSaveCaseModalOpen] = useState(false);
     const [evaluateModalOpen, setEvaluateModalOpen] = useState(false);
+    
+    // Estado para gráficas avanzadas
+    const [chartsExpanded, setChartsExpanded] = useState(false);
 
     // ✅ MEJORA: Atajos de teclado para navegación y acciones
     useEffect(() => {
@@ -427,6 +432,84 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         sessionIds: timelineSessionIds,
         enabled: timelineSessionIds.length > 0
     });
+    
+    // ✅ NUEVO: Obtener datos completos de estabilidad para gráficas avanzadas
+    // Usar la primera sesión del día para obtener datos completos
+    const firstSessionId = timelineSessionIds.length > 0 ? timelineSessionIds[0] : undefined;
+    const { stabilityData: fullStabilityData, isLoading: loadingStabilityData } = useStabilityDataForSession({
+        sessionId: firstSessionId,
+        enabled: !!firstSessionId && chartsExpanded, // Solo cargar cuando se expande el accordion
+        limit: 5000 // Limitar a 5000 puntos para performance
+    });
+    
+    // ✅ NUEVO: Convertir datos completos de estabilidad a StabilityDataPoint[]
+    const stabilityDataForCharts = useMemo<StabilityDataPoint[]>(() => {
+        // Prioridad 1: Usar datos completos de estabilidad si están disponibles
+        if (fullStabilityData?.measurements && fullStabilityData.measurements.length > 0) {
+            return fullStabilityData.measurements.map(m => {
+                // Correlacionar con GPS si está disponible
+                const gpsPoint = fullStabilityData.gpsData?.find(g => 
+                    Math.abs(new Date(g.timestamp).getTime() - new Date(m.timestamp).getTime()) < 1000
+                );
+                
+                return {
+                    timestamp: m.timestamp,
+                    time: new Date(m.timestamp).getTime(),
+                    ax: m.ax,
+                    ay: m.ay,
+                    az: m.az,
+                    gx: m.gx,
+                    gy: m.gy,
+                    gz: m.gz,
+                    roll: m.roll,
+                    pitch: m.pitch,
+                    yaw: m.yaw,
+                    si: m.si,
+                    sif: m.sif,
+                    accmag: m.accmag,
+                    lat: gpsPoint?.latitude,
+                    lon: gpsPoint?.longitude,
+                    speed: gpsPoint?.speed
+                } as StabilityDataPoint;
+            });
+        }
+        
+        // Fallback: Usar datos del timeline si no hay datos completos disponibles
+        if (!timelineData?.siSeries || !timelineData?.timeline) {
+            return [];
+        }
+        
+        return timelineData.siSeries
+            .map((siPoint: { tMs: number; si: number | null }, idx: number) => {
+                if (siPoint.si === null || siPoint.si === undefined) {
+                    return null;
+                }
+                
+                const timelinePoint = timelineData.timeline.find((p: any) => Math.abs(p.tMs - siPoint.tMs) < 100);
+                
+                return {
+                    timestamp: timelinePoint?.timestamp || new Date(siPoint.tMs).toISOString(),
+                    time: siPoint.tMs,
+                    si: siPoint.si,
+                    // Valores por defecto (datos limitados del timeline)
+                    ax: timelinePoint?.stability?.longitudinalAccel || 0,
+                    ay: timelinePoint?.stability?.lateralAccel || 0,
+                    az: timelinePoint?.stability?.verticalAccel || 0,
+                    gx: 0,
+                    gy: 0,
+                    gz: 0,
+                    roll: 0,
+                    pitch: 0,
+                    yaw: 0,
+                    accmag: 0,
+                    sif: null,
+                    lat: timelinePoint?.lat,
+                    lon: timelinePoint?.lon,
+                    speed: timelinePoint?.speedKmh || null
+                } as StabilityDataPoint;
+            })
+            .filter((point: StabilityDataPoint | null): point is StabilityDataPoint => point !== null);
+    }, [fullStabilityData, timelineData]);
 
     // ✅ Hook de narrativas (lazy loading - solo carga cuando se expande el acordeón)
     const {
@@ -515,6 +598,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     // Usar useRef para rastrear la última llamada y evitar llamadas duplicadas
     const lastLoadRef = useRef<string>('');
     const isLoadingRef = useRef<boolean>(false);
+    const timeoutRef = useRef<NodeJS.Timeout | null>(null);
     useEffect(() => {
         const loadDailySummaries = async () => {
             if (!selectedVehicleId) {
@@ -641,12 +725,17 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 });
                 setDailySummaries(summaries);
                 // ✅ DEBUG: Verificar que se estableció correctamente
-                setTimeout(() => {
+                // ✅ FIX: Limpiar timeout anterior si existe
+                if (timeoutRef.current) {
+                    clearTimeout(timeoutRef.current);
+                }
+                timeoutRef.current = setTimeout(() => {
                     logger.info('🔍 Verificación post-setDailySummaries', {
                         dailySummariesCount: summaries.length,
                         selectedVehicleId,
                         selectedDay
                     });
+                    timeoutRef.current = null;
                 }, 100);
                 isLoadingRef.current = false;
             } catch (error) {
@@ -661,6 +750,14 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         // ✅ CORRECCIÓN: Solo depender de las fechas y vehicleId, NO de selectedDay
         // selectedDay se deriva de dateRange.start, así que no necesitamos incluirlo
         // eslint-disable-next-line react-hooks/exhaustive-deps
+        
+        // ✅ FIX: Cleanup function para limpiar timeout
+        return () => {
+            if (timeoutRef.current) {
+                clearTimeout(timeoutRef.current);
+                timeoutRef.current = null;
+            }
+        };
     }, [selectedVehicleId, filters.dateRange?.start]);
 
     const sessionDayIdentifier = useMemo(() => {
@@ -1232,8 +1329,46 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     let sessionData = sessionRouteCache.current.get(session.id);
                     if (!sessionData) {
                         logger.info(`Cargando ruta para sesión ${session.id}`, { session });
-                        const response = await apiService.get<any>(`/api/session-route/${session.id}`);
-                        if (!response.success || !response.data) {
+                        
+                        // ✅ OPTIMIZADO: Intentar primero endpoint optimizado /route/overview
+                        let response: any = null;
+                        try {
+                            const { TelemetryAPI } = await import('../../api/telemetry-v2');
+                            const overview = await TelemetryAPI.getRouteOverview(session.id);
+                            
+                            // Adaptar formato para compatibilidad
+                            response = {
+                                success: true,
+                                data: {
+                                    route: overview.data.map((p: any) => ({
+                                        lat: p.lat,
+                                        lng: p.lng,
+                                        speed: p.speed || 0,
+                                        timestamp: new Date(p.ts).toISOString()
+                                    })),
+                                    events: [], // Los eventos se cargan por separado si se necesitan
+                                    mode: 'overview',
+                                    totalPoints: overview.totalPoints,
+                                    simplifiedPoints: overview.simplifiedPoints
+                                }
+                            };
+                            
+                            logger.info(`✅ Ruta overview cargada para sesión ${session.id}`, {
+                                simplifiedPoints: overview.simplifiedPoints,
+                                totalPoints: overview.totalPoints,
+                                compressionRatio: overview.compressionRatio
+                            });
+                        } catch (overviewError) {
+                            logger.warn(`Error cargando ruta overview, fallback a legacy`, { 
+                                error: overviewError, 
+                                sessionId: session.id 
+                            });
+                            
+                            // Fallback a endpoint legacy
+                            response = await apiService.get<any>(`/api/session-route/${session.id}`);
+                        }
+                        
+                        if (!response || !response.success || !response.data) {
                             logger.warn(`No se pudo cargar ruta para sesión ${session.id}`, { response });
                             continue;
                         }
@@ -1243,7 +1378,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         logger.info(`Ruta cargada para sesión ${session.id}`, {
                             routePoints: routePoints.length,
                             events: (response.data.events || []).length,
-                            stats: response.data.stats
+                            stats: response.data.stats,
+                            mode: response.data.mode || 'legacy'
                         });
 
                         const data = response.data as {
@@ -2070,8 +2206,32 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     let sessionData = sessionRouteCache.current.get(session.id);
                     if (!sessionData) {
                         try {
-                            const response = await apiService.get<any>(`/api/session-route/${session.id}`);
-                            if (!response.success || !response.data) {
+                            // ✅ OPTIMIZADO: Intentar primero endpoint optimizado /route/overview
+                            let response: any = null;
+                            try {
+                                const { TelemetryAPI } = await import('../../api/telemetry-v2');
+                                const overview = await TelemetryAPI.getRouteOverview(session.id);
+                                
+                                // Adaptar formato para compatibilidad
+                                response = {
+                                    success: true,
+                                    data: {
+                                        route: overview.data.map((p: any) => ({
+                                            lat: p.lat,
+                                            lng: p.lng,
+                                            speed: p.speed || 0,
+                                            timestamp: new Date(p.ts).toISOString()
+                                        })),
+                                        events: [],
+                                        mode: 'overview'
+                                    }
+                                };
+                            } catch (overviewError) {
+                                // Fallback a endpoint legacy
+                                response = await apiService.get<any>(`/api/session-route/${session.id}`);
+                            }
+                            
+                            if (!response || !response.success || !response.data) {
                                 logger.warn(`No se pudo cargar ruta para sesión ${session.id}`);
                                 continue;
                             }
@@ -2370,6 +2530,59 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 />
             </div>
 
+            {/* ✅ NUEVO: Gráficas Avanzadas de Estabilidad */}
+            {timelineData && (stabilityDataForCharts.length > 0 || loadingStabilityData) && (
+                <Box sx={{ mx: 1, my: 1 }}>
+                    <Accordion
+                        expanded={chartsExpanded}
+                        onChange={(_, isExpanded) => setChartsExpanded(isExpanded)}
+                        sx={{ border: '1px solid', borderColor: 'divider', boxShadow: 1 }}
+                    >
+                        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <Typography variant="subtitle1" fontWeight={600}>
+                                    📊 Gráficas Avanzadas de Estabilidad
+                                </Typography>
+                                {loadingStabilityData ? (
+                                    <CircularProgress size={16} thickness={5} />
+                                ) : (
+                                    <Chip
+                                        label={`${stabilityDataForCharts.length} puntos${fullStabilityData ? ' (completos)' : ' (limitados)'}`}
+                                        size="small"
+                                        color={fullStabilityData ? 'success' : 'default'}
+                                        variant="outlined"
+                                    />
+                                )}
+                            </Box>
+                        </AccordionSummary>
+                        <AccordionDetails>
+                            {loadingStabilityData ? (
+                                <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+                                    <CircularProgress />
+                                    <Typography variant="body2" sx={{ ml: 2 }}>
+                                        Cargando datos completos de estabilidad...
+                                    </Typography>
+                                </Box>
+                            ) : stabilityDataForCharts.length > 0 ? (
+                                <React.Suspense fallback={
+                                    <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+                                        <CircularProgress />
+                                    </Box>
+                                }>
+                                    <StabilityChartsPanel data={stabilityDataForCharts} height={400} />
+                                </React.Suspense>
+                            ) : (
+                                <Box sx={{ p: 3, textAlign: 'center' }}>
+                                    <Typography variant="body1" color="text.secondary">
+                                        No hay datos de estabilidad disponibles para esta sesión
+                                    </Typography>
+                                </Box>
+                            )}
+                        </AccordionDetails>
+                    </Accordion>
+                </Box>
+            )}
+
             {/* ✅ NUEVO: Reporte narrativo cronológico del día (lazy loading) */}
             {timelineData && timelineSessionIds.length > 0 && (
                 <Box sx={{ mx: 1, my: 1 }}>
@@ -2434,241 +2647,43 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 </Box>
             )}
 
-            {/* Reporte diario para exportar PDF - Solo visible para ADMIN (no MANAGER) */}
-            {user?.role === 'ADMIN' && (
-                <div className="rounded-xl shadow-sm border border-slate-200 p-2" style={{ margin: '0 12px', backgroundColor: '#ffffff' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                        <h3 className="text-sm font-semibold text-white" style={{ backgroundColor: '#1e3a8a', padding: '8px 12px', borderRadius: '6px', margin: 0 }}>
-                            Exportar PDF
-                        </h3>
-                        {(() => {
-                            const hasData = currentDailySummary && routeData;
-                            const hasExportFunc = typeof exportFunction === 'function';
+            {/* ✅ ELIMINADO: Botón PDF duplicado - usar el botón PDF de GlobalFiltersBar */}
+            {/* ✅ MANTENIDO: Botón Word específico para sesiones (no duplicado, es funcionalidad diferente) */}
+            {user?.role === 'ADMIN' && (() => {
+                // Determinar sessionIds para Word export
+                const wordSessionIds = (() => {
+                    if (selectedSessionId) {
+                        return [selectedSessionId];
+                    }
+                    if (currentDailySummary?.sessionIds && currentDailySummary.sessionIds.length > 0) {
+                        return currentDailySummary.sessionIds;
+                    }
+                    if (timelineSessionIds && timelineSessionIds.length > 0) {
+                        return timelineSessionIds;
+                    }
+                    return [];
+                })();
 
-                            // ✅ Logs detallados para debugging
-                            logger.debug('🔍 Verificando condiciones para botón PDF:', {
-                                hasCurrentDailySummary: !!currentDailySummary,
-                                hasRouteData: !!routeData,
-                                hasData: hasData,
-                                hasExportFunction: hasExportFunc,
-                                exportFunctionType: typeof exportFunction,
-                                currentDailySummary: currentDailySummary ? {
-                                    vehicleId: currentDailySummary.vehicleId,
-                                    date: currentDailySummary.date,
-                                    vehicleName: currentDailySummary.vehicleName
-                                } : null,
-                                routeDataPoints: routeData?.route?.length || 0,
-                                routeDataEvents: routeData?.events?.length || 0
-                            });
+                const hasWordSessions = wordSessionIds.length > 0;
+                const hasWordData = hasWordSessions && (currentDailySummary || selectedSession);
 
-                            if (!hasData) {
-                                logger.debug('🔴 Botón PDF NO visible - faltan datos:', {
-                                    hasCurrentDailySummary: !!currentDailySummary,
-                                    hasRouteData: !!routeData
-                                });
-                                return false;
-                            }
-
-                            if (!hasExportFunc) {
-                                logger.error('🔴 Botón PDF NO visible - exportFunction no disponible:', {
-                                    exportFunctionType: typeof exportFunction,
-                                    exportFunctionValue: exportFunction
-                                });
-                                return false;
-                            }
-
-                            logger.debug('✅ Botón PDF visible - todas las condiciones cumplidas');
-                            return true;
-                        })() && (
-                                <TabExportButton
-                                    onExport={async () => {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-
-                                        setExportingPDF(true);
-
-                                        if (process.env.NODE_ENV === 'development') {
-                                            logger.debug('PDF export initiated', {
-                                                timestamp: new Date().toISOString(),
-                                                hasData: !!currentDailySummary && !!routeData,
-                                                routePoints: routeData?.route?.length || 0
-                                            });
-                                        }
-
-                                        try {
-                                            // ✅ Validar que exportFunction existe
-                                            if (typeof exportFunction !== 'function') {
-                                                const errorMsg = 'exportFunction no está definido o no es una función';
-                                                logger.error('❌ ERROR CRÍTICO:', errorMsg);
-                                                logger.error('❌ exportFunction no disponible', {
-                                                    exportFunctionType: typeof exportFunction,
-                                                    exportFunctionValue: exportFunction
-                                                });
-                                                setSnackbar({
-                                                    open: true,
-                                                    message: `Error: ${errorMsg}. Por favor, recarga la página.`,
-                                                    severity: 'error'
-                                                });
-                                                return;
-                                            }
-
-                                            if (process.env.NODE_ENV === 'development') {
-                                                logger.debug('Exporting daily report', {
-                                                    vehicleId: selectedVehicleId,
-                                                    date: selectedDay,
-                                                    routePoints: routeData?.route?.length || 0
-                                                });
-                                            }
-
-                                            // ✅ CORRECCIÓN: Validación más robusta - verificar que routeData tenga puntos válidos
-                                            const hasSession = currentDailySummary || selectedSession;
-                                            const hasRouteData = routeData &&
-                                                Array.isArray(routeData.route) &&
-                                                routeData.route.length > 0;
-                                            const hasData = hasSession && hasRouteData;
-
-                                            if (!hasData) {
-                                                const errorDetails = {
-                                                    hasCurrentDailySummary: !!currentDailySummary,
-                                                    hasSelectedSession: !!selectedSession,
-                                                    hasSession,
-                                                    hasRouteData: !!routeData,
-                                                    routeDataIsArray: Array.isArray(routeData?.route),
-                                                    routeDataRouteLength: routeData?.route?.length || 0,
-                                                    routeDataEventsLength: routeData?.events?.length || 0,
-                                                    selectedVehicleId,
-                                                    selectedDay,
-                                                    routeDataKeys: routeData ? Object.keys(routeData) : []
-                                                };
-
-                                                if (process.env.NODE_ENV === 'development') {
-                                                    logger.warn('No data available for export', errorDetails);
-                                                }
-
-                                                // ✅ Mensaje más específico según qué falta
-                                                let errorMessage = 'No hay datos disponibles para exportar.';
-                                                if (!hasSession) {
-                                                    errorMessage += ' Por favor, seleccione un vehículo y un día.';
-                                                } else if (!hasRouteData) {
-                                                    errorMessage += ' La ruta no tiene puntos GPS válidos.';
-                                                }
-
-                                                setSnackbar({
-                                                    open: true,
-                                                    message: errorMessage,
-                                                    severity: 'warning'
-                                                });
-                                                return;
-                                            }
-
-                                            // ✅ Formatear fechas correctamente (usar hora local, no UTC)
-                                            const formatDateForPDF = (dateStr: string): string => {
-                                                try {
-                                                    // Si es formato YYYY-MM-DD, agregar hora local
-                                                    if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
-                                                        const date = new Date(`${dateStr}T00:00:00`);
-                                                        // Ajustar a zona horaria local
-                                                        const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-                                                        return localDate.toISOString();
-                                                    }
-                                                    return dateStr;
-                                                } catch {
-                                                    return dateStr;
-                                                }
-                                            };
-
-                                            const exportContext = {
-                                                id: `day-${currentDailySummary.vehicleId}-${currentDailySummary.date}`,
-                                                vehicleId: currentDailySummary.vehicleId,
-                                                vehicleName: `${currentDailySummary.vehicleName} - ${currentDailySummary.displayDate}`,
-                                                startTime: formatDateForPDF(`${currentDailySummary.date}T00:00:00`),
-                                                endTime: formatDateForPDF(`${currentDailySummary.date}T23:59:59`),
-                                                duration: formatDuration(currentDailySummary.totalDurationSeconds),
-                                                distance: Number(currentDailySummary.totalDistanceKm.toFixed(2)),
-                                                status: 'completed',
-                                                events: [],
-                                                avgSpeed: Number(currentDailySummary.avgSpeed.toFixed(1)),
-                                                maxSpeed: realMaxSpeed > 0 ? realMaxSpeed : (currentDailySummary.maxSpeed < 200 ? currentDailySummary.maxSpeed : 0)
-                                            };
-
-                                            await exportFunction(exportContext, routeData, 'day', sessions.filter(s => s.vehicleId === selectedVehicleId && s.dateKey === selectedDay), eventDisplayMode);
-
-                                            setSnackbar({
-                                                open: true,
-                                                message: 'PDF generado correctamente',
-                                                severity: 'success'
-                                            });
-
-                                            if (process.env.NODE_ENV === 'development') {
-                                                logger.info('PDF export completed successfully');
-                                            }
-                                        } catch (error: any) {
-                                            const errorMsg = error?.message || String(error);
-                                            const errorStack = error?.stack;
-                                            const errorName = error?.name;
-
-                                            logger.error('❌ [BOTÓN] Error completo al exportar PDF', {
-                                                error: errorMsg,
-                                                stack: errorStack,
-                                                errorName: errorName,
-                                                exportContextId: exportContext?.id,
-                                                hasRouteData: !!routeData,
-                                                routeDataRouteLength: routeData?.route?.length || 0,
-                                                hasCurrentDailySummary: !!currentDailySummary,
-                                                selectedVehicleId,
-                                                selectedDay
-                                            });
-
-                                            logger.error('❌ [BOTÓN] Error al exportar PDF - Detalles completos:', {
-                                                message: errorMsg,
-                                                stack: errorStack,
-                                                name: errorName,
-                                                error,
-                                                exportContext: exportContext ? {
-                                                    id: exportContext.id,
-                                                    vehicleId: exportContext.vehicleId,
-                                                    vehicleName: exportContext.vehicleName
-                                                } : null,
-                                                routeData: routeData ? {
-                                                    hasRoute: !!routeData.route,
-                                                    routeLength: routeData.route?.length || 0,
-                                                    hasEvents: !!routeData.events,
-                                                    eventsLength: routeData.events?.length || 0,
-                                                    keys: Object.keys(routeData)
-                                                } : null,
-                                                currentDailySummary: currentDailySummary ? {
-                                                    vehicleId: currentDailySummary.vehicleId,
-                                                    date: currentDailySummary.date,
-                                                    vehicleName: currentDailySummary.vehicleName
-                                                } : null
-                                            });
-
-                                            // ✅ Mensaje de error más informativo
-                                            let userMessage = `Error al exportar PDF: ${errorMsg}`;
-                                            if (errorMsg.includes('ruta no tiene puntos GPS')) {
-                                                userMessage = 'La ruta no tiene puntos GPS válidos.';
-                                            } else if (errorMsg.includes('sesión') || errorMsg.includes('ruta seleccionada')) {
-                                                userMessage = 'Por favor, selecciona un vehículo y un día con datos disponibles.';
-                                            }
-
-                                            setSnackbar({
-                                                open: true,
-                                                message: userMessage,
-                                                severity: 'error'
-                                            });
-                                        } finally {
-                                            setExportingPDF(false);
-                                        }
-                                    }}
-                                    isExporting={exportingPDF}
-                                    label="Exportar Reporte de Sesión"
-                                />
-                            )}
-                            
-                            {/* Botones de formación movidos arriba - este bloque ya no se usa */}
+                return hasWordData ? (
+                    <div className="rounded-xl shadow-sm border border-slate-200 p-2" style={{ margin: '0 12px', backgroundColor: '#ffffff' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                            <h3 className="text-sm font-semibold text-white" style={{ backgroundColor: '#1e3a8a', padding: '8px 12px', borderRadius: '6px', margin: 0 }}>
+                                Exportar Word
+                            </h3>
+                            <FormacionReportButton
+                                type="visor"
+                                sessionIds={wordSessionIds}
+                                disabled={!hasWordData}
+                                variant="outlined"
+                                size="small"
+                            />
+                        </div>
                     </div>
-                </div>
-            )}
+                ) : null;
+            })()}
             </div>
 
 

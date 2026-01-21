@@ -19,7 +19,11 @@ import {
     RestartAlt as RestartIcon,
     Schedule as ScheduleIcon,
     Timeline as TimelineIcon,
-    Warning as WarningIcon
+    Warning as WarningIcon,
+    Visibility as VisibilityIcon,
+    VisibilityOff as VisibilityOffIcon,
+    Settings as SettingsIcon,
+    DeleteForever as DeleteIcon
 } from '@mui/icons-material';
 import {
     Accordion,
@@ -149,6 +153,10 @@ const IngestionDashboard: React.FC = () => {
         message: '',
         severity: 'success'
     });
+    const [fileWatcherStatus, setFileWatcherStatus] = useState<{ isWatching: boolean; autoProcess: boolean } | null>(null);
+    const [fileWatcherLoading, setFileWatcherLoading] = useState(false);
+    const [deletingSessions, setDeletingSessions] = useState(false);
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
     // Verificar que sea ADMIN o MANAGER (solo ahermoso@rugexport.de)
     useEffect(() => {
@@ -172,6 +180,7 @@ const IngestionDashboard: React.FC = () => {
         if ((isAdmin || (isManager && isAllowedEmail)) && !dailySummary) {
             setAutoFindData(true);
             loadData();
+            loadFileWatcherStatus();
             // ✅ CORRECCIÓN: NO usar setInterval automático - solo recargar manualmente
             // El auto-refresh cada 30s causaba problemas cuando el backend se reiniciaba
         }
@@ -188,6 +197,77 @@ const IngestionDashboard: React.FC = () => {
             loadData();
         }
     }, [selectedDate]);
+
+    const loadFileWatcherStatus = async () => {
+        try {
+            const response = await apiService.get<{ success: boolean; status: { isWatching: boolean; autoProcess: boolean } }>('/api/ingestion/filewatcher/status');
+            if (response.success && response.status) {
+                setFileWatcherStatus(response.status);
+            }
+        } catch (err: any) {
+            logger.warn('Error cargando estado de FileWatcher', err);
+            // No es crítico, continuar sin estado
+        }
+    };
+
+    const handleFileWatcherStart = async (autoProcess: boolean = false) => {
+        try {
+            setFileWatcherLoading(true);
+            const response = await apiService.post<{ success: boolean; message: string; status: { isWatching: boolean; autoProcess: boolean } }>(
+                '/api/ingestion/filewatcher/start',
+                { autoProcess }
+            );
+
+            if (response.success) {
+                setFileWatcherStatus(response.status);
+                setSnackbar({
+                    open: true,
+                    message: response.message || 'FileWatcher iniciado exitosamente',
+                    severity: 'success'
+                });
+            } else {
+                throw new Error(response.error || 'Error iniciando FileWatcher');
+            }
+        } catch (err: any) {
+            logger.error('Error iniciando FileWatcher', err);
+            setSnackbar({
+                open: true,
+                message: `Error: ${err.message}`,
+                severity: 'error'
+            });
+        } finally {
+            setFileWatcherLoading(false);
+        }
+    };
+
+    const handleFileWatcherStop = async () => {
+        try {
+            setFileWatcherLoading(true);
+            const response = await apiService.post<{ success: boolean; message: string; status: { isWatching: boolean; autoProcess: boolean } }>(
+                '/api/ingestion/filewatcher/stop'
+            );
+
+            if (response.success) {
+                setFileWatcherStatus(response.status);
+                setSnackbar({
+                    open: true,
+                    message: response.message || 'FileWatcher detenido exitosamente',
+                    severity: 'success'
+                });
+            } else {
+                throw new Error(response.error || 'Error deteniendo FileWatcher');
+            }
+        } catch (err: any) {
+            logger.error('Error deteniendo FileWatcher', err);
+            setSnackbar({
+                open: true,
+                message: `Error: ${err.message}`,
+                severity: 'error'
+            });
+        } finally {
+            setFileWatcherLoading(false);
+        }
+    };
 
     const loadData = async () => {
         try {
@@ -250,10 +330,14 @@ const IngestionDashboard: React.FC = () => {
                 setSummary(summaryResponse.data);
             }
 
-            // Cargar últimos jobs
+            // Cargar últimos jobs (filtrar CAN - no se procesa)
             const jobsResponse = await apiService.get<{ success: boolean; data: { jobs: IngestionJob[] } }>('/api/ingestion/jobs?limit=50');
             if (jobsResponse.success && jobsResponse.data) {
-                setJobs(jobsResponse.data.jobs);
+                // Filtrar CAN ya que no se procesa en el sistema de ingesta
+                const filteredJobs = jobsResponse.data.jobs.filter(job => 
+                    job.fileType && !job.fileType.toUpperCase().includes('CAN')
+                );
+                setJobs(filteredJobs);
             }
         } catch (err: any) {
             logger.error('Error cargando datos de ingesta', err);
@@ -441,6 +525,45 @@ const IngestionDashboard: React.FC = () => {
         }
     };
 
+    const handleDeleteAllSessions = async () => {
+        try {
+            setDeletingSessions(true);
+            setDeleteDialogOpen(false);
+
+            // ✅ Aumentar timeout a 150 segundos (backend tiene 120s, dar margen)
+            const response = await apiService.post<{ success: boolean; data: any; error?: string }>(
+                '/api/clean-all-sessions', 
+                {},
+                { timeout: 150000 } // 150 segundos (2.5 minutos) - suficiente para operaciones de limpieza masiva
+            );
+
+            if (response.success) {
+                const deleted = response.data?.deleted || {};
+                setSnackbar({
+                    open: true,
+                    message: `✅ Todas las sesiones eliminadas: ${deleted.sessions || 0} sesiones, ${deleted.events || 0} eventos, ${deleted.gps || 0} GPS, ${deleted.can || 0} CAN`,
+                    severity: 'success'
+                });
+                await loadData();
+            } else {
+                throw new Error(response.error || 'Error borrando sesiones');
+            }
+        } catch (err: any) {
+            logger.error('Error borrando todas las sesiones', err);
+            // ✅ Mejorar mensaje de error para timeouts
+            const errorMessage = err.code === 'ECONNABORTED' || err.message?.includes('timeout')
+                ? 'La operación está tardando más de lo esperado. Por favor, espera unos minutos y verifica el estado.'
+                : err.message || 'Error desconocido';
+            setSnackbar({
+                open: true,
+                message: `Error: ${errorMessage}`,
+                severity: 'error'
+            });
+        } finally {
+            setDeletingSessions(false);
+        }
+    };
+
     const getStatusColor = (status: string) => {
         switch (status) {
             case 'COMPLETED': return 'success';
@@ -480,23 +603,23 @@ const IngestionDashboard: React.FC = () => {
     }
 
     return (
-        <Container maxWidth="xl" sx={{ mt: 4, mb: 4 }}>
+        <Container maxWidth="xl" sx={{ mt: 2, mb: 2 }}>
             {/* Header */}
-            <Box sx={{ mb: 4 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                    <TimelineIcon sx={{ fontSize: 40, color: 'primary.main', mr: 2 }} />
+            <Box sx={{ mb: 2 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                    <TimelineIcon sx={{ fontSize: 32, color: 'primary.main', mr: 1.5 }} />
                     <Box>
-                        <Typography variant="h4" fontWeight="bold" sx={{ color: 'primary.main', mb: 1 }}>
+                        <Typography variant="h5" fontWeight="bold" sx={{ color: 'primary.main', mb: 0.5 }}>
                             Panel Completo de Ingesta
                         </Typography>
-                        <Typography variant="body1" color="text.secondary">
+                        <Typography variant="body2" color="text.secondary">
                             Resumen diario de subidas y gestión completa de ingesta automática
                         </Typography>
                     </Box>
                 </Box>
 
                 {/* Selector de fecha para resumen diario */}
-                <Card sx={{ mb: 3, p: 2 }}>
+                <Card sx={{ mb: 2, p: 1.5 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                         <CalendarIcon />
                         <TextField
@@ -529,307 +652,134 @@ const IngestionDashboard: React.FC = () => {
                     </Box>
                 </Card>
 
-                {/* KPIs del resumen diario */}
-                {dailySummary && (
-                    <Grid container spacing={3} sx={{ mb: 4 }}>
-                        <Grid item xs={12} sm={6} md={3}>
-                            <Card sx={{
-                                height: '100%',
-                                background: 'linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%)',
-                                border: '1px solid #2196F3'
-                            }}>
-                                <CardContent sx={{ textAlign: 'center', p: 3 }}>
-                                    <FolderIcon sx={{ fontSize: 48, color: '#2196F3', mb: 2 }} />
-                                    <Typography color="text.secondary" gutterBottom fontWeight="500">
-                                        Vehículos Activos
-                                    </Typography>
-                                    <Typography variant="h3" fontWeight="bold" color="#1976D2">
-                                        {dailySummary.summary.totalVehicles}
-                                    </Typography>
-                                </CardContent>
-                            </Card>
-                        </Grid>
-                        <Grid item xs={12} sm={6} md={3}>
-                            <Card sx={{
-                                height: '100%',
-                                background: 'linear-gradient(135deg, #e8f5e8 0%, #c8e6c9 100%)',
-                                border: '1px solid #4CAF50'
-                            }}>
-                                <CardContent sx={{ textAlign: 'center', p: 3 }}>
-                                    <CheckIcon sx={{ fontSize: 48, color: '#4CAF50', mb: 2 }} />
-                                    <Typography color="text.secondary" gutterBottom fontWeight="500">
-                                        Sesiones Exitosas
-                                    </Typography>
-                                    <Typography variant="h3" fontWeight="bold" color="#2E7D32">
-                                        {dailySummary.summary.totalSuccessfulSessions}
-                                    </Typography>
-                                </CardContent>
-                            </Card>
-                        </Grid>
-                        <Grid item xs={12} sm={6} md={3}>
-                            <Card sx={{
-                                height: '100%',
-                                background: 'linear-gradient(135deg, #ffebee 0%, #ffcdd2 100%)',
-                                border: '1px solid #f44336'
-                            }}>
-                                <CardContent sx={{ textAlign: 'center', p: 3 }}>
-                                    <ErrorIcon sx={{ fontSize: 48, color: '#f44336', mb: 2 }} />
-                                    <Typography color="text.secondary" gutterBottom fontWeight="500">
-                                        Subidas Fallidas
-                                    </Typography>
-                                    <Typography variant="h3" fontWeight="bold" color="#C62828">
-                                        {dailySummary.summary.totalFailedUploads}
-                                    </Typography>
-                                </CardContent>
-                            </Card>
-                        </Grid>
-                        <Grid item xs={12} sm={6} md={3}>
-                            <Card sx={{
-                                height: '100%',
-                                background: 'linear-gradient(135deg, #fff3e0 0%, #ffcc02 100%)',
-                                border: '1px solid #FF9800'
-                            }}>
-                                <CardContent sx={{ textAlign: 'center', p: 3 }}>
-                                    <WarningIcon sx={{ fontSize: 48, color: '#FF9800', mb: 2 }} />
-                                    <Typography color="text.secondary" gutterBottom fontWeight="500">
-                                        Vehículos con Problemas
-                                    </Typography>
-                                    <Typography variant="h3" fontWeight="bold" color="#E65100">
-                                        {dailySummary.summary.vehiclesWithIssues}
-                                    </Typography>
-                                </CardContent>
-                            </Card>
-                        </Grid>
-                    </Grid>
-                )}
-
-                {/* Detalle por vehículo del resumen diario */}
-                {dailySummary && (
-                    <Card sx={{ mb: 4 }}>
-                        <CardContent>
-                            <Typography variant="h6" gutterBottom>
-                                📊 Resumen Diario - {new Date(dailySummary.date).toLocaleDateString('es-ES', {
-                                    weekday: 'long',
-                                    year: 'numeric',
-                                    month: 'long',
-                                    day: 'numeric'
-                                })}
-                            </Typography>
-
-                            {dailySummary.vehicles.length === 0 ? (
-                                <Alert severity="info">
-                                    {dailySummary.message || 'No hay actividad registrada para esta fecha'}
-                                </Alert>
-                            ) : (
-                                dailySummary.vehicles.map((vehicle) => (
-                                    <Accordion
-                                        key={vehicle.vehicleId}
-                                        expanded={expandedVehicles.has(vehicle.vehicleId)}
-                                        onChange={() => toggleVehicleExpansion(vehicle.vehicleId)}
-                                        sx={{ mb: 1 }}
-                                    >
-                                        <AccordionSummary
-                                            expandIcon={<ExpandMoreIcon />}
-                                            sx={{
-                                                '& .MuiAccordionSummary-content': {
-                                                    alignItems: 'center',
-                                                    gap: 2
-                                                }
-                                            }}
-                                        >
-                                            {getVehicleStatusIcon(vehicle)}
-                                            <Box sx={{ flex: 1 }}>
-                                                <Typography variant="subtitle1" fontWeight="600">
-                                                    {vehicle.vehicleName}
-                                                    {vehicle.vehicleIdentifier && (
-                                                        <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 1 }}>
-                                                            ({vehicle.vehicleIdentifier})
-                                                        </Typography>
-                                                    )}
-                                                </Typography>
-                                            </Box>
-                                            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                                                {vehicle.successfulSessions > 0 && (
-                                                    <Chip
-                                                        icon={<CheckIcon />}
-                                                        label={`${vehicle.successfulSessions} sesión(es)`}
-                                                        size="small"
-                                                        color="success"
-                                                    />
-                                                )}
-                                                {vehicle.failedUploads > 0 && (
-                                                    <Chip
-                                                        icon={<ErrorIcon />}
-                                                        label={`${vehicle.failedUploads} fallo(s)`}
-                                                        size="small"
-                                                        color="error"
-                                                    />
-                                                )}
-                                                {vehicle.missingFiles.length > 0 && (
-                                                    <Chip
-                                                        icon={<WarningIcon />}
-                                                        label={`Faltan: ${vehicle.missingFiles.join(', ')}`}
-                                                        size="small"
-                                                        color="warning"
-                                                    />
-                                                )}
-                                                <Typography variant="body2" color="text.secondary">
-                                                    Última: {new Date(vehicle.lastActivity).toLocaleString('es-ES')}
-                                                </Typography>
-                                            </Box>
-                                        </AccordionSummary>
-                                        <AccordionDetails>
-                                            <Grid container spacing={3}>
-                                                {/* Archivos subidos */}
-                                                <Grid item xs={12} md={6}>
-                                                    <Typography variant="subtitle2" gutterBottom fontWeight="600">
-                                                        📁 Archivos Subidos
-                                                    </Typography>
-                                                    {vehicle.uploadedFiles.length === 0 ? (
-                                                        <Typography variant="body2" color="text.secondary">
-                                                            Ningún archivo subido
-                                                        </Typography>
-                                                    ) : (
-                                                        <TableContainer component={Paper} variant="outlined">
-                                                            <Table size="small">
-                                                                <TableHead>
-                                                                    <TableRow>
-                                                                        <TableCell>Tipo</TableCell>
-                                                                        <TableCell>Archivo</TableCell>
-                                                                        <TableCell>Subido</TableCell>
-                                                                    </TableRow>
-                                                                </TableHead>
-                                                                <TableBody>
-                                                                    {vehicle.uploadedFiles.map((file, index) => (
-                                                                        <TableRow key={index}>
-                                                                            <TableCell>
-                                                                                <Chip label={file.type} size="small" />
-                                                                            </TableCell>
-                                                                            <TableCell>{file.filename}</TableCell>
-                                                                            <TableCell>
-                                                                                {new Date(file.uploadedAt).toLocaleString('es-ES')}
-                                                                            </TableCell>
-                                                                        </TableRow>
-                                                                    ))}
-                                                                </TableBody>
-                                                            </Table>
-                                                        </TableContainer>
-                                                    )}
-                                                </Grid>
-
-                                                {/* Jobs de procesamiento */}
-                                                <Grid item xs={12} md={6}>
-                                                    <Typography variant="subtitle2" gutterBottom fontWeight="600">
-                                                        ⚙️ Procesamiento Automático
-                                                    </Typography>
-                                                    {vehicle.ingestionJobs.length === 0 ? (
-                                                        <Typography variant="body2" color="text.secondary">
-                                                            Sin procesamiento automático
-                                                        </Typography>
-                                                    ) : (
-                                                        <TableContainer component={Paper} variant="outlined">
-                                                            <Table size="small">
-                                                                <TableHead>
-                                                                    <TableRow>
-                                                                        <TableCell>Archivo</TableCell>
-                                                                        <TableCell>Estado</TableCell>
-                                                                        <TableCell>Detectado</TableCell>
-                                                                    </TableRow>
-                                                                </TableHead>
-                                                                <TableBody>
-                                                                    {vehicle.ingestionJobs.map((job) => (
-                                                                        <TableRow key={job.id}>
-                                                                            <TableCell>
-                                                                                <Box>
-                                                                                    <Typography variant="body2">
-                                                                                        {job.fileName}
-                                                                                    </Typography>
-                                                                                    <Typography variant="caption" color="text.secondary">
-                                                                                        {job.fileType}
-                                                                                    </Typography>
-                                                                                </Box>
-                                                                            </TableCell>
-                                                                            <TableCell>
-                                                                                <Chip
-                                                                                    label={job.status}
-                                                                                    size="small"
-                                                                                    color={getStatusColor(job.status) as any}
-                                                                                />
-                                                                                {job.errorMessage && (
-                                                                                    <Typography variant="caption" color="error" sx={{ display: 'block', mt: 0.5 }}>
-                                                                                        {job.errorMessage}
-                                                                                    </Typography>
-                                                                                )}
-                                                                            </TableCell>
-                                                                            <TableCell>
-                                                                                {new Date(job.detectedAt).toLocaleString('es-ES')}
-                                                                            </TableCell>
-                                                                        </TableRow>
-                                                                    ))}
-                                                                </TableBody>
-                                                            </Table>
-                                                        </TableContainer>
-                                                    )}
-                                                </Grid>
-
-                                                {/* Sesiones creadas */}
-                                                {vehicle.sessionIds.length > 0 && (
-                                                    <Grid item xs={12}>
-                                                        <Typography variant="subtitle2" gutterBottom fontWeight="600">
-                                                            ✅ Sesiones Creadas
-                                                        </Typography>
-                                                        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                                                            {vehicle.sessionIds.map((sessionId) => (
-                                                                <Chip
-                                                                    key={sessionId}
-                                                                    icon={<CheckIcon />}
-                                                                    label={`Sesión ${sessionId.slice(-8)}`}
-                                                                    size="small"
-                                                                    color="success"
-                                                                />
-                                                            ))}
-                                                        </Box>
-                                                    </Grid>
-                                                )}
-                                            </Grid>
-                                        </AccordionDetails>
-                                    </Accordion>
-                                ))
-                            )}
-                        </CardContent>
-                    </Card>
-                )}
-
-                {/* Información del Sistema */}
-                <Alert severity="info" sx={{ mb: 3 }}>
-                    <Typography variant="subtitle2" fontWeight="600" gutterBottom>
-                        💡 Funcionalidades disponibles
-                    </Typography>
-                    <Typography variant="body2">
-                        • <strong>Escaneo manual:</strong> Detecta archivos nuevos en el sistema de archivos
-                        • <strong>Procesar pendientes:</strong> Procesa archivos detectados para crear sesiones
-                        • <strong>Forzar reprocesamiento:</strong> Vuelve a procesar archivos desde una fecha específica
-                        • <strong>Corregir PENDING:</strong> Arregla archivos que quedaron en estado pendiente
-                        • <strong>Resumen diario:</strong> Muestra subidas exitosas y fallidas por vehículo y fecha
-                    </Typography>
-                </Alert>
             </Box>
 
-            {/* Botones de acción */}
-            <Card sx={{ mb: 4, background: 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)' }}>
-                <CardContent sx={{ p: 3 }}>
-                    <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center' }}>
-                        <PlayIcon sx={{ mr: 1, color: 'primary.main' }} />
+            {/* SECCIÓN 1: Acciones de Gestión (lo más importante para el usuario) */}
+            <Box sx={{ mb: 2 }}>
+                {/* Control de FileWatcher */}
+                <Card sx={{ mb: 2, background: 'linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%)', border: '1px solid #4CAF50' }}>
+                    <CardContent sx={{ p: 2 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                                <SettingsIcon sx={{ fontSize: 28, color: '#4CAF50' }} />
+                                <Box>
+                                    <Typography variant="subtitle1" fontWeight="600" sx={{ color: '#2E7D32' }}>
+                                        FileWatcher - Detección Automática
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary">
+                                        Monitoreo en tiempo real de archivos nuevos
+                                    </Typography>
+                                </Box>
+                            </Box>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                                {fileWatcherStatus && (
+                                    <>
+                                        <Chip
+                                            icon={fileWatcherStatus.isWatching ? <VisibilityIcon /> : <VisibilityOffIcon />}
+                                            label={fileWatcherStatus.isWatching ? 'Activo' : 'Inactivo'}
+                                            color={fileWatcherStatus.isWatching ? 'success' : 'default'}
+                                            sx={{ fontWeight: 'bold' }}
+                                        />
+                                        {fileWatcherStatus.isWatching && fileWatcherStatus.autoProcess && (
+                                            <Chip
+                                                label="Procesamiento Automático"
+                                                color="info"
+                                                size="small"
+                                            />
+                                        )}
+                                    </>
+                                )}
+                            </Box>
+                        </Box>
+                        <Grid container spacing={2}>
+                            <Grid item xs={12} sm={6} md={3}>
+                                <Button
+                                    variant="contained"
+                                    fullWidth
+                                    color="success"
+                                    startIcon={fileWatcherLoading ? <CircularProgress size={20} /> : <VisibilityIcon />}
+                                    onClick={() => handleFileWatcherStart(false)}
+                                    disabled={fileWatcherLoading || (fileWatcherStatus?.isWatching === true)}
+                                    sx={{
+                                        background: fileWatcherStatus?.isWatching ? 'grey.400' : 'linear-gradient(135deg, #4CAF50 0%, #45a049 100%)',
+                                        '&:hover': {
+                                            background: fileWatcherStatus?.isWatching ? 'grey.400' : 'linear-gradient(135deg, #388E3C 0%, #2E7D32 100%)'
+                                        }
+                                    }}
+                                >
+                                    {fileWatcherStatus?.isWatching ? 'Ya está activo' : 'Iniciar FileWatcher'}
+                                </Button>
+                            </Grid>
+                            <Grid item xs={12} sm={6} md={3}>
+                                <Button
+                                    variant="contained"
+                                    fullWidth
+                                    color="success"
+                                    startIcon={fileWatcherLoading ? <CircularProgress size={20} /> : <PlayIcon />}
+                                    onClick={() => handleFileWatcherStart(true)}
+                                    disabled={fileWatcherLoading || (fileWatcherStatus?.isWatching === true && fileWatcherStatus?.autoProcess === true)}
+                                    sx={{
+                                        background: (fileWatcherStatus?.isWatching === true && fileWatcherStatus?.autoProcess === true) ? 'grey.400' : 'linear-gradient(135deg, #66BB6A 0%, #4CAF50 100%)',
+                                        '&:hover': {
+                                            background: (fileWatcherStatus?.isWatching === true && fileWatcherStatus?.autoProcess === true) ? 'grey.400' : 'linear-gradient(135deg, #4CAF50 0%, #388E3C 100%)'
+                                        }
+                                    }}
+                                >
+                                    {fileWatcherStatus?.isWatching && fileWatcherStatus?.autoProcess ? 'Auto-proceso activo' : 'Iniciar con Auto-proceso'}
+                                </Button>
+                            </Grid>
+                            <Grid item xs={12} sm={6} md={3}>
+                                <Button
+                                    variant="outlined"
+                                    fullWidth
+                                    color="error"
+                                    startIcon={fileWatcherLoading ? <CircularProgress size={20} /> : <VisibilityOffIcon />}
+                                    onClick={handleFileWatcherStop}
+                                    disabled={fileWatcherLoading || (fileWatcherStatus?.isWatching === false)}
+                                    sx={{ borderWidth: 2 }}
+                                >
+                                    Detener FileWatcher
+                                </Button>
+                            </Grid>
+                            <Grid item xs={12} sm={6} md={3}>
+                                <Button
+                                    variant="outlined"
+                                    fullWidth
+                                    startIcon={<RefreshIcon />}
+                                    onClick={loadFileWatcherStatus}
+                                    disabled={fileWatcherLoading}
+                                    sx={{ borderWidth: 2 }}
+                                >
+                                    Actualizar Estado
+                                </Button>
+                            </Grid>
+                        </Grid>
+                        <Alert severity="info" sx={{ mt: 1.5, py: 0.5 }}>
+                            <Typography variant="caption">
+                                <strong>FileWatcher:</strong> Detecta archivos nuevos en tiempo real. 
+                                <strong> Procesamiento automático:</strong> Procesa automáticamente los archivos detectados.
+                                <strong> Escaneo periódico:</strong> Se ejecuta cada 30 minutos automáticamente.
+                            </Typography>
+                        </Alert>
+                    </CardContent>
+                </Card>
+
+                {/* Botones de acción */}
+            <Card sx={{ mb: 2, background: 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)' }}>
+                <CardContent sx={{ p: 2 }}>
+                    <Typography variant="subtitle1" fontWeight="600" gutterBottom sx={{ display: 'flex', alignItems: 'center', mb: 1.5 }}>
+                        <PlayIcon sx={{ mr: 1, color: 'primary.main', fontSize: 20 }} />
                         Acciones de Gestión
                     </Typography>
-                    <Grid container spacing={2}>
-                        <Grid item xs={12} sm={6} md={3}>
+                    <Grid container spacing={1.5}>
+                        <Grid item xs={12} sm={6} md={2.4}>
                             <Button
                                 variant="contained"
                                 fullWidth
-                                startIcon={scanning ? <CircularProgress size={20} /> : <RefreshIcon />}
+                                size="small"
+                                startIcon={scanning ? <CircularProgress size={16} /> : <RefreshIcon />}
                                 onClick={handleScanClick}
-                                disabled={scanning || processing || forceRescanning}
+                                disabled={scanning || processing || forceRescanning || deletingSessions}
                                 sx={{
                                     background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
                                     '&:hover': {
@@ -840,14 +790,15 @@ const IngestionDashboard: React.FC = () => {
                                 {scanning ? 'Escaneando...' : 'Escaneo Manual'}
                             </Button>
                         </Grid>
-                        <Grid item xs={12} sm={6} md={3}>
+                        <Grid item xs={12} sm={6} md={2.4}>
                             <Button
                                 variant="contained"
                                 fullWidth
+                                size="small"
                                 color="success"
-                                startIcon={processing ? <CircularProgress size={20} /> : <PlayIcon />}
+                                startIcon={processing ? <CircularProgress size={16} /> : <PlayIcon />}
                                 onClick={handleProcess}
-                                disabled={scanning || processing || forceRescanning}
+                                disabled={scanning || processing || forceRescanning || deletingSessions}
                                 sx={{
                                     background: 'linear-gradient(135deg, #4CAF50 0%, #45a049 100%)',
                                     '&:hover': {
@@ -858,14 +809,15 @@ const IngestionDashboard: React.FC = () => {
                                 {processing ? 'Procesando...' : 'Procesar Pendientes'}
                             </Button>
                         </Grid>
-                        <Grid item xs={12} sm={6} md={3}>
+                        <Grid item xs={12} sm={6} md={2.4}>
                             <Button
                                 variant="contained"
                                 fullWidth
+                                size="small"
                                 color="warning"
-                                startIcon={forceRescanning ? <CircularProgress size={20} /> : <RestartIcon />}
+                                startIcon={forceRescanning ? <CircularProgress size={16} /> : <RestartIcon />}
                                 onClick={handleForceRescanClick}
-                                disabled={scanning || processing || forceRescanning}
+                                disabled={scanning || processing || forceRescanning || deletingSessions}
                                 sx={{
                                     background: 'linear-gradient(135deg, #FF9800 0%, #F57C00 100%)',
                                     '&:hover': {
@@ -876,129 +828,348 @@ const IngestionDashboard: React.FC = () => {
                                 {forceRescanning ? 'Procesando...' : 'Reprocesar'}
                             </Button>
                         </Grid>
-                        <Grid item xs={12} sm={6} md={3}>
+                        <Grid item xs={12} sm={6} md={2.4}>
                             <Button
                                 variant="outlined"
                                 fullWidth
+                                size="small"
                                 color="info"
-                                startIcon={fixingPending ? <CircularProgress size={20} /> : <CheckIcon />}
+                                startIcon={fixingPending ? <CircularProgress size={16} /> : <CheckIcon />}
                                 onClick={handleFixPending}
-                                disabled={scanning || processing || forceRescanning || fixingPending}
+                                disabled={scanning || processing || forceRescanning || fixingPending || deletingSessions}
                                 sx={{ borderWidth: 2 }}
                             >
                                 {fixingPending ? 'Corrigiendo...' : 'Corregir Huérfanos'}
                             </Button>
                         </Grid>
+                        <Grid item xs={12} sm={6} md={2.4}>
+                            <Button
+                                variant="contained"
+                                fullWidth
+                                size="small"
+                                color="error"
+                                startIcon={deletingSessions ? <CircularProgress size={16} /> : <DeleteIcon />}
+                                onClick={() => setDeleteDialogOpen(true)}
+                                disabled={scanning || processing || forceRescanning || deletingSessions}
+                                sx={{
+                                    background: 'linear-gradient(135deg, #f44336 0%, #d32f2f 100%)',
+                                    '&:hover': {
+                                        background: 'linear-gradient(135deg, #d32f2f 0%, #c62828 100%)'
+                                    }
+                                }}
+                            >
+                                {deletingSessions ? 'Borrando...' : 'Borrar Sesiones'}
+                            </Button>
+                        </Grid>
                     </Grid>
-                    <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end' }}>
+                    <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end' }}>
                         <Button
                             variant="outlined"
+                            size="small"
                             startIcon={<RefreshIcon />}
                             onClick={loadData}
-                            disabled={scanning || processing || forceRescanning}
-                            size="small"
+                            disabled={scanning || processing || forceRescanning || deletingSessions}
                         >
                             Actualizar Datos
                         </Button>
                     </Box>
                 </CardContent>
             </Card>
+            </Box>
 
-            {/* Resumen de estadísticas */}
-            {summary && (
-                <Grid container spacing={3} sx={{ mb: 4 }}>
-                    <Grid item xs={12} sm={6} md={3}>
-                        <Card sx={{
-                            height: '100%',
-                            background: 'linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%)',
-                            border: '1px solid #2196F3'
-                        }}>
-                            <CardContent sx={{ textAlign: 'center', p: 3 }}>
-                                <FolderIcon sx={{ fontSize: 48, color: '#2196F3', mb: 2 }} />
-                                <Typography color="text.secondary" gutterBottom fontWeight="500">
-                                    Archivos Detectados
+            {/* SECCIÓN 2: KPIs y Estadísticas */}
+            <Box sx={{ mb: 2 }}>
+                {/* KPIs del resumen diario - Una sola línea horizontal compacta */}
+                {dailySummary && (
+                    <Card sx={{ mb: 2, p: 1.5 }}>
+                        <Typography variant="subtitle2" fontWeight="600" color="text.secondary" gutterBottom>
+                            📊 Resumen Diario - {new Date(dailySummary.date).toLocaleDateString('es-ES', {
+                                weekday: 'long',
+                                year: 'numeric',
+                                month: 'long',
+                                day: 'numeric'
+                            })}
+                        </Typography>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <FolderIcon sx={{ fontSize: 20, color: '#2196F3' }} />
+                                <Typography variant="body2" color="text.secondary">Vehículos Activos:</Typography>
+                                <Typography variant="h6" fontWeight="bold" color="#1976D2">
+                                    {dailySummary.summary.totalVehicles}
                                 </Typography>
-                                <Typography variant="h3" fontWeight="bold" color="#1976D2">
+                            </Box>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <CheckIcon sx={{ fontSize: 20, color: '#4CAF50' }} />
+                                <Typography variant="body2" color="text.secondary">Sesiones Exitosas:</Typography>
+                                <Typography variant="h6" fontWeight="bold" color="#2E7D32">
+                                    {dailySummary.summary.totalSuccessfulSessions}
+                                </Typography>
+                            </Box>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <ErrorIcon sx={{ fontSize: 20, color: '#f44336' }} />
+                                <Typography variant="body2" color="text.secondary">Subidas Fallidas:</Typography>
+                                <Typography variant="h6" fontWeight="bold" color="#C62828">
+                                    {dailySummary.summary.totalFailedUploads}
+                                </Typography>
+                            </Box>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <WarningIcon sx={{ fontSize: 20, color: '#FF9800' }} />
+                                <Typography variant="body2" color="text.secondary">Vehículos con Problemas:</Typography>
+                                <Typography variant="h6" fontWeight="bold" color="#E65100">
+                                    {dailySummary.summary.vehiclesWithIssues}
+                                </Typography>
+                            </Box>
+                        </Box>
+                    </Card>
+                )}
+
+                {/* Resumen de estadísticas generales - Una sola línea horizontal compacta */}
+                {summary && (
+                    <Card sx={{ mb: 2, p: 1.5 }}>
+                        <Typography variant="subtitle2" fontWeight="600" color="text.secondary" gutterBottom>
+                            📈 Estadísticas Generales
+                        </Typography>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <FolderIcon sx={{ fontSize: 20, color: '#2196F3' }} />
+                                <Typography variant="body2" color="text.secondary">Archivos Detectados:</Typography>
+                                <Typography variant="h6" fontWeight="bold" color="#1976D2">
                                     {summary.totalDetected}
                                 </Typography>
-                            </CardContent>
-                        </Card>
-                    </Grid>
-                    <Grid item xs={12} sm={6} md={3}>
-                        <Card sx={{
-                            height: '100%',
-                            background: 'linear-gradient(135deg, #e8f5e8 0%, #c8e6c9 100%)',
-                            border: '1px solid #4CAF50'
-                        }}>
-                            <CardContent sx={{ textAlign: 'center', p: 3 }}>
-                                <CheckIcon sx={{ fontSize: 48, color: '#4CAF50', mb: 2 }} />
-                                <Typography color="text.secondary" gutterBottom fontWeight="500">
-                                    Procesados Exitosamente
-                                </Typography>
-                                <Typography variant="h3" fontWeight="bold" color="#2E7D32">
+                            </Box>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <CheckIcon sx={{ fontSize: 20, color: '#4CAF50' }} />
+                                <Typography variant="body2" color="text.secondary">Procesados Exitosamente:</Typography>
+                                <Typography variant="h6" fontWeight="bold" color="#2E7D32">
                                     {summary.totalProcessed}
                                 </Typography>
-                            </CardContent>
-                        </Card>
-                    </Grid>
-                    <Grid item xs={12} sm={6} md={3}>
-                        <Card sx={{
-                            height: '100%',
-                            background: 'linear-gradient(135deg, #ffebee 0%, #ffcdd2 100%)',
-                            border: '1px solid #f44336'
-                        }}>
-                            <CardContent sx={{ textAlign: 'center', p: 3 }}>
-                                <ErrorIcon sx={{ fontSize: 48, color: '#f44336', mb: 2 }} />
-                                <Typography color="text.secondary" gutterBottom fontWeight="500">
-                                    Fallidos
-                                </Typography>
-                                <Typography variant="h3" fontWeight="bold" color="#C62828">
+                            </Box>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <ErrorIcon sx={{ fontSize: 20, color: '#f44336' }} />
+                                <Typography variant="body2" color="text.secondary">Fallidos:</Typography>
+                                <Typography variant="h6" fontWeight="bold" color="#C62828">
                                     {summary.totalFailed}
                                 </Typography>
-                            </CardContent>
-                        </Card>
-                    </Grid>
-                    <Grid item xs={12} sm={6} md={3}>
-                        <Card sx={{
-                            height: '100%',
-                            background: 'linear-gradient(135deg, #fff3e0 0%, #ffcc02 100%)',
-                            border: '1px solid #FF9800'
-                        }}>
-                            <CardContent sx={{ textAlign: 'center', p: 3 }}>
-                                <ScheduleIcon sx={{ fontSize: 48, color: '#FF9800', mb: 2 }} />
-                                <Typography color="text.secondary" gutterBottom fontWeight="500">
-                                    Pendientes
-                                </Typography>
-                                <Typography variant="h3" fontWeight="bold" color="#E65100">
+                            </Box>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                <ScheduleIcon sx={{ fontSize: 20, color: '#FF9800' }} />
+                                <Typography variant="body2" color="text.secondary">Pendientes:</Typography>
+                                <Typography variant="h6" fontWeight="bold" color="#E65100">
                                     {summary.totalPending}
                                 </Typography>
-                            </CardContent>
-                        </Card>
-                    </Grid>
-                </Grid>
+                            </Box>
+                        </Box>
+                    </Card>
+                )}
+            </Box>
+
+            {/* SECCIÓN 3: Detalle por Vehículo del Resumen Diario */}
+            {dailySummary && dailySummary.vehicles.length > 0 && (
+                <Card sx={{ mb: 2 }}>
+                    <CardContent sx={{ p: 2 }}>
+                        <Typography variant="subtitle1" fontWeight="600" gutterBottom>
+                            📋 Detalle por Vehículo
+                        </Typography>
+                        {dailySummary.vehicles.map((vehicle) => (
+                            <Accordion
+                                key={vehicle.vehicleId}
+                                expanded={expandedVehicles.has(vehicle.vehicleId)}
+                                onChange={() => toggleVehicleExpansion(vehicle.vehicleId)}
+                                sx={{ mb: 1 }}
+                            >
+                                <AccordionSummary
+                                    expandIcon={<ExpandMoreIcon />}
+                                    sx={{
+                                        '& .MuiAccordionSummary-content': {
+                                            alignItems: 'center',
+                                            gap: 2
+                                        }
+                                    }}
+                                >
+                                    {getVehicleStatusIcon(vehicle)}
+                                    <Box sx={{ flex: 1 }}>
+                                        <Typography variant="subtitle1" fontWeight="600">
+                                            {vehicle.vehicleName}
+                                            {vehicle.vehicleIdentifier && (
+                                                <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 1 }}>
+                                                    ({vehicle.vehicleIdentifier})
+                                                </Typography>
+                                            )}
+                                        </Typography>
+                                    </Box>
+                                    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                                        {vehicle.successfulSessions > 0 && (
+                                            <Chip
+                                                icon={<CheckIcon />}
+                                                label={`${vehicle.successfulSessions} sesión(es)`}
+                                                size="small"
+                                                color="success"
+                                            />
+                                        )}
+                                        {vehicle.failedUploads > 0 && (
+                                            <Chip
+                                                icon={<ErrorIcon />}
+                                                label={`${vehicle.failedUploads} fallo(s)`}
+                                                size="small"
+                                                color="error"
+                                            />
+                                        )}
+                                        {vehicle.missingFiles.length > 0 && (
+                                            <Chip
+                                                icon={<WarningIcon />}
+                                                label={`Faltan: ${vehicle.missingFiles.join(', ')}`}
+                                                size="small"
+                                                color="warning"
+                                            />
+                                        )}
+                                        <Typography variant="body2" color="text.secondary">
+                                            Última: {new Date(vehicle.lastActivity).toLocaleString('es-ES')}
+                                        </Typography>
+                                    </Box>
+                                </AccordionSummary>
+                                <AccordionDetails>
+                                    <Grid container spacing={3}>
+                                        {/* Archivos subidos */}
+                                        <Grid item xs={12} md={6}>
+                                            <Typography variant="subtitle2" gutterBottom fontWeight="600">
+                                                📁 Archivos Subidos
+                                            </Typography>
+                                            {vehicle.uploadedFiles.length === 0 ? (
+                                                <Typography variant="body2" color="text.secondary">
+                                                    Ningún archivo subido
+                                                </Typography>
+                                            ) : (
+                                                <TableContainer component={Paper} variant="outlined">
+                                                    <Table size="small">
+                                                        <TableHead>
+                                                            <TableRow>
+                                                                <TableCell>Tipo</TableCell>
+                                                                <TableCell>Archivo</TableCell>
+                                                                <TableCell>Subido</TableCell>
+                                                            </TableRow>
+                                                        </TableHead>
+                                                        <TableBody>
+                                                            {vehicle.uploadedFiles.map((file, index) => (
+                                                                <TableRow key={index}>
+                                                                    <TableCell>
+                                                                        <Chip label={file.type} size="small" />
+                                                                    </TableCell>
+                                                                    <TableCell>{file.filename}</TableCell>
+                                                                    <TableCell>
+                                                                        {new Date(file.uploadedAt).toLocaleString('es-ES')}
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            ))}
+                                                        </TableBody>
+                                                    </Table>
+                                                </TableContainer>
+                                            )}
+                                        </Grid>
+
+                                        {/* Jobs de procesamiento */}
+                                        <Grid item xs={12} md={6}>
+                                            <Typography variant="subtitle2" gutterBottom fontWeight="600">
+                                                ⚙️ Procesamiento Automático
+                                            </Typography>
+                                            {vehicle.ingestionJobs.length === 0 ? (
+                                                <Typography variant="body2" color="text.secondary">
+                                                    Sin procesamiento automático
+                                                </Typography>
+                                            ) : (
+                                                <TableContainer component={Paper} variant="outlined">
+                                                    <Table size="small">
+                                                        <TableHead>
+                                                            <TableRow>
+                                                                <TableCell>Archivo</TableCell>
+                                                                <TableCell>Estado</TableCell>
+                                                                <TableCell>Detectado</TableCell>
+                                                            </TableRow>
+                                                        </TableHead>
+                                                        <TableBody>
+                                                            {vehicle.ingestionJobs.map((job) => (
+                                                                <TableRow key={job.id}>
+                                                                    <TableCell>
+                                                                        <Box>
+                                                                            <Typography variant="body2">
+                                                                                {job.fileName}
+                                                                            </Typography>
+                                                                            <Typography variant="caption" color="text.secondary">
+                                                                                {job.fileType}
+                                                                            </Typography>
+                                                                        </Box>
+                                                                    </TableCell>
+                                                                    <TableCell>
+                                                                        <Chip
+                                                                            label={job.status}
+                                                                            size="small"
+                                                                            color={getStatusColor(job.status) as any}
+                                                                        />
+                                                                        {job.errorMessage && (
+                                                                            <Typography variant="caption" color="error" sx={{ display: 'block', mt: 0.5 }}>
+                                                                                {job.errorMessage}
+                                                                            </Typography>
+                                                                        )}
+                                                                    </TableCell>
+                                                                    <TableCell>
+                                                                        {new Date(job.detectedAt).toLocaleString('es-ES')}
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            ))}
+                                                        </TableBody>
+                                                    </Table>
+                                                </TableContainer>
+                                            )}
+                                        </Grid>
+
+                                        {/* Sesiones creadas */}
+                                        {vehicle.sessionIds.length > 0 && (
+                                            <Grid item xs={12}>
+                                                <Typography variant="subtitle2" gutterBottom fontWeight="600">
+                                                    ✅ Sesiones Creadas
+                                                </Typography>
+                                                <Chip
+                                                    icon={<CheckIcon />}
+                                                    label={`${vehicle.sessionIds.length} sesión${vehicle.sessionIds.length > 1 ? 'es' : ''} creada${vehicle.sessionIds.length > 1 ? 's' : ''}`}
+                                                    size="small"
+                                                    color="success"
+                                                />
+                                            </Grid>
+                                        )}
+                                    </Grid>
+                                </AccordionDetails>
+                            </Accordion>
+                        ))}
+                    </CardContent>
+                </Card>
             )}
 
-            {/* Estadísticas por tipo */}
+            {/* Estadísticas por tipo (solo tipos válidos: GPS, ESTABILIDAD, ROTATIVO) */}
             {summary && (
-                <Card sx={{ mb: 4 }}>
-                    <CardContent>
-                        <Typography variant="h6" gutterBottom>
+                <Card sx={{ mb: 2 }}>
+                    <CardContent sx={{ p: 2 }}>
+                        <Typography variant="subtitle1" fontWeight="600" gutterBottom>
                             Estadísticas por Tipo de Archivo
                         </Typography>
-                        <Grid container spacing={2}>
-                            {Object.entries(summary.byType).map(([type, stats]) => (
+                        <Grid container spacing={1.5}>
+                            {Object.entries(summary.byType)
+                                .filter(([type]) => {
+                                    // Filtrar CAN y otros tipos no válidos
+                                    const validTypes = ['GPS', 'ESTABILIDAD', 'ROTATIVO'];
+                                    return validTypes.includes(type.toUpperCase());
+                                })
+                                .map(([type, stats]) => (
                                 <Grid item xs={12} sm={6} md={3} key={type}>
-                                    <Paper sx={{ p: 2 }}>
-                                        <Typography variant="subtitle2" gutterBottom>
+                                    <Paper sx={{ p: 1.5 }}>
+                                        <Typography variant="body2" fontWeight="600" gutterBottom>
                                             {type}
                                         </Typography>
-                                        <Typography variant="body2" color="text.secondary">
+                                        <Typography variant="caption" color="text.secondary" display="block">
                                             Detectados: {stats.detected}
                                         </Typography>
-                                        <Typography variant="body2" color="success.main">
+                                        <Typography variant="caption" color="success.main" display="block">
                                             Procesados: {stats.processed}
                                         </Typography>
-                                        <Typography variant="body2" color="error.main">
+                                        <Typography variant="caption" color="error.main" display="block">
                                             Fallidos: {stats.failed}
                                         </Typography>
                                     </Paper>
@@ -1009,76 +1180,225 @@ const IngestionDashboard: React.FC = () => {
                 </Card>
             )}
 
-            {/* Lista de últimos jobs */}
+            {/* Lista de últimos jobs - Agrupados por día de hoy y sub-agrupados por día del archivo */}
             <Card>
-                <CardContent>
-                    <Typography variant="h6" gutterBottom>
+                <CardContent sx={{ p: 2 }}>
+                    <Typography variant="subtitle1" fontWeight="600" gutterBottom>
                         Últimos Jobs Procesados
                     </Typography>
-                    <TableContainer>
-                        <Table>
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell>Archivo</TableCell>
-                                    <TableCell>Tipo</TableCell>
-                                    <TableCell>Vehículo</TableCell>
-                                    <TableCell>Estado</TableCell>
-                                    <TableCell>Detectado</TableCell>
-                                    <TableCell>Completado</TableCell>
-                                    <TableCell>Sesiones</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {jobs.length === 0 ? (
-                                    <TableRow>
-                                        <TableCell colSpan={7} align="center">
-                                            No hay jobs para mostrar
-                                        </TableCell>
-                                    </TableRow>
-                                ) : (
-                                    jobs.map((job) => (
-                                        <TableRow key={job.id}>
-                                            <TableCell>
-                                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                                    <FolderIcon fontSize="small" />
-                                                    {job.fileName}
-                                                </Box>
-                                            </TableCell>
-                                            <TableCell>
-                                                <Chip label={job.fileType} size="small" />
-                                            </TableCell>
-                                            <TableCell>
-                                                {job.Vehicle ? job.Vehicle.name : '-'}
-                                            </TableCell>
-                                            <TableCell>
-                                                <Chip
-                                                    icon={getStatusIcon(job.status)}
-                                                    label={job.status}
-                                                    color={getStatusColor(job.status) as any}
-                                                    size="small"
-                                                />
-                                            </TableCell>
-                                            <TableCell>
-                                                {new Date(job.detectedAt).toLocaleString('es-ES')}
-                                            </TableCell>
-                                            <TableCell>
-                                                {job.completedAt
-                                                    ? new Date(job.completedAt).toLocaleString('es-ES')
-                                                    : '-'}
-                                            </TableCell>
-                                            <TableCell>
-                                                {job.sessionIds.length > 0 ? (
-                                                    <Chip label={job.sessionIds.length} size="small" color="success" />
-                                                ) : (
-                                                    '-'
-                                                )}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))
-                                )}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
+                    {jobs.length === 0 ? (
+                        <Alert severity="info" sx={{ mt: 2 }}>
+                            No hay jobs para mostrar
+                        </Alert>
+                    ) : (
+                        (() => {
+                            // Función para extraer fecha del nombre del archivo (formato: TIPO_VEHICULO_YYYYMMDD.txt)
+                            const extractDateFromFileName = (fileName: string): string | null => {
+                                // Buscar patrón YYYYMMDD en el nombre del archivo
+                                const dateMatch = fileName.match(/(\d{8})/);
+                                if (dateMatch) {
+                                    const dateStr = dateMatch[1]; // YYYYMMDD
+                                    // Convertir a formato YYYY-MM-DD
+                                    const year = dateStr.substring(0, 4);
+                                    const month = dateStr.substring(4, 6);
+                                    const day = dateStr.substring(6, 8);
+                                    return `${year}-${month}-${day}`;
+                                }
+                                // Si no se encuentra fecha en el nombre, usar fecha de detección como fallback
+                                return null;
+                            };
+
+                            // Obtener fecha de hoy
+                            const today = new Date();
+                            const todayKey = today.toISOString().split('T')[0]; // YYYY-MM-DD
+                            const todayLabel = today.toLocaleDateString('es-ES', {
+                                weekday: 'long',
+                                year: 'numeric',
+                                month: 'long',
+                                day: 'numeric'
+                            });
+
+                            // Agrupar jobs por día del archivo (fecha extraída del nombre)
+                            const jobsByFileDate: { [key: string]: IngestionJob[] } = {};
+                            jobs.forEach(job => {
+                                // Intentar extraer fecha del nombre del archivo
+                                const dateFromFileName = extractDateFromFileName(job.fileName);
+                                let dateKey: string;
+
+                                if (dateFromFileName) {
+                                    // Usar fecha del nombre del archivo
+                                    dateKey = dateFromFileName;
+                                } else {
+                                    // Fallback: usar fecha de detección
+                                    const date = new Date(job.detectedAt);
+                                    dateKey = date.toISOString().split('T')[0];
+                                }
+                                
+                                if (!jobsByFileDate[dateKey]) {
+                                    jobsByFileDate[dateKey] = [];
+                                }
+                                jobsByFileDate[dateKey].push(job);
+                            });
+
+                            // Ordenar fechas de más reciente a más antigua
+                            const sortedFileDates = Object.keys(jobsByFileDate).sort((a, b) => 
+                                new Date(b).getTime() - new Date(a).getTime()
+                            );
+
+                            // Contar total de archivos para el header de hoy (solo tipos válidos)
+                            const totalJobs = jobs.length;
+                            const totalByType: { [key: string]: number } = {};
+                            jobs.forEach(job => {
+                                const type = job.fileType || 'OTROS';
+                                // Solo contar tipos válidos (GPS, ESTABILIDAD, ROTATIVO)
+                                if (['GPS', 'ESTABILIDAD', 'ROTATIVO'].includes(type.toUpperCase())) {
+                                    totalByType[type] = (totalByType[type] || 0) + 1;
+                                }
+                            });
+                            const totalTypeSummary = Object.entries(totalByType)
+                                .map(([type, count]) => `${count} ${type}`)
+                                .join(', ') || 'Sin archivos válidos';
+
+                            return (
+                                <Accordion defaultExpanded={true} sx={{ mb: 1 }}>
+                                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: 1, flexWrap: 'wrap' }}>
+                                            <CalendarIcon sx={{ fontSize: 22, color: 'primary.main' }} />
+                                            <Typography variant="h6" fontWeight="bold" sx={{ color: 'primary.main', textTransform: 'capitalize' }}>
+                                                {todayLabel}
+                                            </Typography>
+                                            <Typography variant="body2" color="text.secondary" sx={{ ml: 1 }}>
+                                                ({totalJobs} archivo{totalJobs !== 1 ? 's' : ''} - {totalTypeSummary}) - {sortedFileDates.length} día{sortedFileDates.length !== 1 ? 's' : ''} con archivos
+                                            </Typography>
+                                        </Box>
+                                    </AccordionSummary>
+                                    <AccordionDetails sx={{ p: 0 }}>
+                                        {sortedFileDates.map((dateKey) => {
+                                            const dateLabel = new Date(dateKey).toLocaleDateString('es-ES', {
+                                                weekday: 'long',
+                                                year: 'numeric',
+                                                month: 'long',
+                                                day: 'numeric'
+                                            });
+                                            const jobsForDate = jobsByFileDate[dateKey];
+                                            
+                                            // Contar por tipo para mostrar en el header (solo tipos válidos)
+                                            const typeCounts: { [key: string]: number } = {};
+                                            jobsForDate.forEach(job => {
+                                                const type = job.fileType || 'OTROS';
+                                                // Solo contar tipos válidos (GPS, ESTABILIDAD, ROTATIVO)
+                                                if (['GPS', 'ESTABILIDAD', 'ROTATIVO'].includes(type.toUpperCase())) {
+                                                    typeCounts[type] = (typeCounts[type] || 0) + 1;
+                                                }
+                                            });
+                                            const typeSummary = Object.entries(typeCounts)
+                                                .map(([type, count]) => `${count} ${type}`)
+                                                .join(', ') || 'Sin tipos válidos';
+
+                                            return (
+                                                <Accordion key={dateKey} defaultExpanded={sortedFileDates.length <= 4} sx={{ mb: 1, ml: 2 }}>
+                                                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                                                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: 1, flexWrap: 'wrap' }}>
+                                                            <CalendarIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
+                                                            <Typography variant="subtitle2" fontWeight="600" sx={{ textTransform: 'capitalize' }}>
+                                                                {dateLabel}
+                                                            </Typography>
+                                                            <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+                                                                ({jobsForDate.length} archivo{jobsForDate.length !== 1 ? 's' : ''} - {typeSummary})
+                                                            </Typography>
+                                                        </Box>
+                                                    </AccordionSummary>
+                                                    <AccordionDetails sx={{ p: 0 }}>
+                                                        <TableContainer>
+                                                            <Table size="small">
+                                                                <TableHead>
+                                                                    <TableRow>
+                                                                        <TableCell sx={{ py: 0.5, fontWeight: 'bold' }}>Archivo</TableCell>
+                                                                        <TableCell sx={{ py: 0.5, fontWeight: 'bold' }}>Tipo</TableCell>
+                                                                        <TableCell sx={{ py: 0.5, fontWeight: 'bold' }}>Vehículo</TableCell>
+                                                                        <TableCell sx={{ py: 0.5, fontWeight: 'bold' }}>Estado</TableCell>
+                                                                        <TableCell sx={{ py: 0.5, fontWeight: 'bold' }}>Hora Detectado</TableCell>
+                                                                        <TableCell sx={{ py: 0.5, fontWeight: 'bold' }}>Completado</TableCell>
+                                                                        <TableCell sx={{ py: 0.5, fontWeight: 'bold' }}>Sesiones</TableCell>
+                                                                    </TableRow>
+                                                                </TableHead>
+                                                                <TableBody>
+                                                                    {jobsForDate
+                                                                        .sort((a, b) => new Date(b.detectedAt).getTime() - new Date(a.detectedAt).getTime())
+                                                                        .map((job) => (
+                                                                        <TableRow key={job.id}>
+                                                                            <TableCell sx={{ py: 0.5 }}>
+                                                                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                                                                    <FolderIcon fontSize="small" />
+                                                                                    <Typography variant="caption" noWrap sx={{ maxWidth: 250 }}>
+                                                                                        {job.fileName}
+                                                                                    </Typography>
+                                                                                </Box>
+                                                                            </TableCell>
+                                                                            <TableCell sx={{ py: 0.5 }}>
+                                                                                <Chip 
+                                                                                    label={job.fileType} 
+                                                                                    size="small" 
+                                                                                    color={
+                                                                                        job.fileType?.toUpperCase() === 'ROTATIVO' ? 'primary' : 
+                                                                                        job.fileType?.toUpperCase() === 'ESTABILIDAD' ? 'success' : 
+                                                                                        job.fileType?.toUpperCase() === 'GPS' ? 'info' : 
+                                                                                        'default'
+                                                                                    }
+                                                                                />
+                                                                            </TableCell>
+                                                                            <TableCell sx={{ py: 0.5 }}>
+                                                                                <Typography variant="caption">
+                                                                                    {job.Vehicle ? job.Vehicle.name : '-'}
+                                                                                </Typography>
+                                                                            </TableCell>
+                                                                            <TableCell sx={{ py: 0.5 }}>
+                                                                                <Chip
+                                                                                    icon={getStatusIcon(job.status)}
+                                                                                    label={job.status}
+                                                                                    color={getStatusColor(job.status) as any}
+                                                                                    size="small"
+                                                                                />
+                                                                            </TableCell>
+                                                                            <TableCell sx={{ py: 0.5 }}>
+                                                                                <Typography variant="caption">
+                                                                                    {new Date(job.detectedAt).toLocaleTimeString('es-ES', {
+                                                                                        hour: '2-digit',
+                                                                                        minute: '2-digit'
+                                                                                    })}
+                                                                                </Typography>
+                                                                            </TableCell>
+                                                                            <TableCell sx={{ py: 0.5 }}>
+                                                                                <Typography variant="caption">
+                                                                                    {job.completedAt
+                                                                                        ? new Date(job.completedAt).toLocaleTimeString('es-ES', {
+                                                                                            hour: '2-digit',
+                                                                                            minute: '2-digit'
+                                                                                        })
+                                                                                        : '-'}
+                                                                                </Typography>
+                                                                            </TableCell>
+                                                                            <TableCell sx={{ py: 0.5 }}>
+                                                                                {job.sessionIds.length > 0 ? (
+                                                                                    <Chip label={job.sessionIds.length} size="small" color="success" />
+                                                                                ) : (
+                                                                                    '-'
+                                                                                )}
+                                                                            </TableCell>
+                                                                        </TableRow>
+                                                                    ))}
+                                                                </TableBody>
+                                                            </Table>
+                                                        </TableContainer>
+                                                    </AccordionDetails>
+                                                </Accordion>
+                                            );
+                                        })}
+                                    </AccordionDetails>
+                                </Accordion>
+                            );
+                        })()
+                    )}
                 </CardContent>
             </Card>
 
@@ -1167,6 +1487,60 @@ const IngestionDashboard: React.FC = () => {
                         startIcon={forceRescanning ? <CircularProgress size={20} /> : <RestartIcon />}
                     >
                         {forceRescanning ? 'Procesando...' : 'Forzar Reprocesamiento'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* Dialog de confirmación para borrar todas las sesiones */}
+            <Dialog
+                open={deleteDialogOpen}
+                onClose={() => !deletingSessions && setDeleteDialogOpen(false)}
+                maxWidth="sm"
+                fullWidth
+            >
+                <DialogTitle sx={{ color: 'error.main' }}>
+                    ⚠️ Confirmar Borrado de Sesiones
+                </DialogTitle>
+                <DialogContent>
+                    <Alert severity="error" sx={{ mb: 2 }}>
+                        <Typography variant="subtitle2" fontWeight="600" gutterBottom>
+                            Esta acción es IRREVERSIBLE
+                        </Typography>
+                        <Typography variant="body2">
+                            Se eliminarán <strong>TODAS</strong> las sesiones y datos relacionados de tu organización:
+                        </Typography>
+                        <Box component="ul" sx={{ mt: 1, pl: 2 }}>
+                            <li><Typography variant="body2">Todas las sesiones</Typography></li>
+                            <li><Typography variant="body2">Todos los eventos</Typography></li>
+                            <li><Typography variant="body2">Todos los segmentos</Typography></li>
+                            <li><Typography variant="body2">Todas las mediciones GPS</Typography></li>
+                            <li><Typography variant="body2">Todas las mediciones CAN</Typography></li>
+                            <li><Typography variant="body2">Todas las mediciones de rotativo</Typography></li>
+                            <li><Typography variant="body2">Todas las mediciones de estabilidad</Typography></li>
+                        </Box>
+                        <Typography variant="body2" sx={{ mt: 1, fontWeight: 'bold' }}>
+                            Esta operación NO se puede deshacer.
+                        </Typography>
+                    </Alert>
+                    <Typography variant="body2" color="text.secondary">
+                        ¿Estás seguro de que deseas continuar?
+                    </Typography>
+                </DialogContent>
+                <DialogActions>
+                    <Button
+                        onClick={() => setDeleteDialogOpen(false)}
+                        disabled={deletingSessions}
+                    >
+                        Cancelar
+                    </Button>
+                    <Button
+                        onClick={handleDeleteAllSessions}
+                        variant="contained"
+                        color="error"
+                        disabled={deletingSessions}
+                        startIcon={deletingSessions ? <CircularProgress size={20} /> : <DeleteIcon />}
+                    >
+                        {deletingSessions ? 'Borrando...' : 'Sí, Borrar Todo'}
                     </Button>
                 </DialogActions>
             </Dialog>

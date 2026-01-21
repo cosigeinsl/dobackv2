@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { DollarSign, TrendingUp, TrendingDown } from 'lucide-react';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
@@ -11,13 +11,7 @@ const ROIWidget: React.FC<ROIWidgetProps> = ({ organizationId }) => {
   const [roi, setRoi] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadROI();
-    const interval = setInterval(loadROI, 10 * 60 * 1000); // 10 minutos
-    return () => clearInterval(interval);
-  }, [organizationId]);
-
-  const loadROI = async () => {
+  const loadROI = useCallback(async () => {
     try {
       setLoading(true);
       const response = await apiService.get('/api/executive-dashboard/roi');
@@ -73,7 +67,13 @@ const ROIWidget: React.FC<ROIWidgetProps> = ({ organizationId }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [organizationId]);
+
+  useEffect(() => {
+    loadROI();
+    const interval = setInterval(loadROI, 10 * 60 * 1000); // 10 minutos
+    return () => clearInterval(interval);
+  }, [loadROI]);
 
   if (loading || !roi) {
     return <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 animate-pulse">

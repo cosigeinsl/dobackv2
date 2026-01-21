@@ -17,17 +17,16 @@ async function startServer() {
         // ✅ CRÍTICO: Esperar a que Prisma se conecte ANTES de aceptar peticiones
         await prisma.$connect();
 
-        logger.info('✅ Prisma Client conectado y listo para recibir peticiones');
+        // ✅ Reducir log de Prisma - solo en modo debug
+        logger.debug('✅ Prisma Client conectado y listo para recibir peticiones');
 
         // ✅ Inicializar cron jobs (alertas diarias y reportes programados)
         initializeCronJobs();
 
         // Iniciar servidor HTTP (que incluye WebSocket)
         server.listen(PORT, () => {
+            // ✅ Reducir logs de inicio - solo información esencial
             logger.info(`🚀 Servidor iniciado en 0.0.0.0:${PORT}`);
-            logger.info(`📍 Ambiente: ${process.env.NODE_ENV || 'development'}`);
-            logger.info(`🌐 URL: http://0.0.0.0:${PORT}`);
-            logger.info(`💚 Health: http://0.0.0.0:${PORT}/health`);
         });
     } catch (error: any) {
         logger.error('❌ Error crítico iniciando servidor:', error);

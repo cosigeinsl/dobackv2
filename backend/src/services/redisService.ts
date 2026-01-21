@@ -215,6 +215,24 @@ class RedisService {
     }
 
     /**
+     * Obtener todas las claves que coinciden con un patrón
+     */
+    async keys(pattern: string): Promise<string[]> {
+        if (!this.isConnected()) {
+            return [];
+        }
+
+        try {
+            const keys = await this.client!.keys(pattern);
+            logger.debug('Claves encontradas', { pattern, count: keys.length });
+            return keys;
+        } catch (error: any) {
+            logger.error('Error obteniendo claves de Redis', { pattern, error: error.message });
+            return [];
+        }
+    }
+
+    /**
      * Eliminar múltiples claves por patrón
      */
     async delPattern(pattern: string): Promise<number> {

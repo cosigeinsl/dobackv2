@@ -1,0 +1,81 @@
+===============================================
+ INSTRUCCIONES RAPIDAS - ACTIVAR FORMACION
+===============================================
+
+PASO 1: Aplicar Migration de Base de Datos
+-------------------------------------------
+
+Opcion A - Doble click en archivo:
+   scripts\setup\APLICAR_MIGRATION.bat
+
+Opcion B - Desde PowerShell:
+   psql -U postgres -d dobacksoft -f database\migrations\006_create_case_studies.sql
+
+Se te pedira la password de PostgreSQL.
+
+
+PASO 2: Reiniciar Sistema
+-------------------------------------------
+
+   .\iniciar.ps1
+
+Esto:
+  - Liberara puertos 9998 y 5174
+  - Iniciara backend en 9998
+  - Iniciara frontend en 5174
+  - Abrira navegador automaticamente
+
+
+PASO 3: Probar Funcionalidades
+-------------------------------------------
+
+1. Ir a: http://localhost:5174/formacion/visor
+
+2. Login como ADMIN
+
+3. Seleccionar vehiculo + sesion
+
+4. Scroll down hasta "Exportar PDF"
+
+5. Click en "Guardar como Caso de Estudio" (boton azul)
+
+6. Completar formulario y guardar
+
+7. Ir a: http://localhost:5174/formacion/casos-estudio
+
+8. Ver caso guardado
+
+9. Probar boton "Comparar Sesiones" (boton morado)
+
+
+VERIFICAR QUE FUNCIONA
+-------------------------------------------
+
+Desde PowerShell:
+
+   psql -U postgres -d dobacksoft -c "\dt case_studies"
+
+Deberia mostrar la tabla "case_studies"
+
+
+DOCUMENTACION COMPLETA
+-------------------------------------------
+
+  • NUEVO_SISTEMA_FORMACION.md - Resumen ejecutivo
+  • CHECKLIST_ACTIVACION.md - Pasos detallados
+  • INSTRUCCIONES_FORMACION_FASE1.md - Guia completa
+
+
+SOPORTE
+-------------------------------------------
+
+Si algo falla:
+  1. Revisa logs/backend_*.log
+  2. Revisa consola del navegador (F12)
+  3. Verifica que PostgreSQL este corriendo
+  4. Verifica que puertos 9998 y 5174 esten libres
+
+
+===============================================
+ TODO LISTO - SOLO EJECUTA LOS 3 PASOS
+===============================================

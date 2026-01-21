@@ -238,7 +238,8 @@ const StabilityComparison: React.FC<StabilityComparisonProps> = ({
         {
             title: 'Índice de Estabilidad',
             variables: [
-                { key: 'si', label: 'Índice de Estabilidad', unit: '', group: 'stability' }
+                { key: 'si', label: 'Índice de Estabilidad', unit: '', group: 'stability' },
+                { key: 'sif', label: 'Índice de Estabilidad Frontal (SIF)', unit: '', group: 'stability' }  // ✅ NUEVO
             ]
         }
     ];
