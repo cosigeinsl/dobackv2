@@ -1,11 +1,11 @@
+import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import * as fs from 'fs';
 import * as path from 'path';
-import { Prisma } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { kpiCalculator } from '../services/kpiCalculator';
 import { PDFExportService } from '../services/PDFExportService';
 import { logger } from '../utils/logger';
-import { prisma } from '../lib/prisma';
 // ✅ CORRECCIÓN P1: Importar límites unificados para PDFs
 import { PDF_EVENT_LIMITS } from '../utils/pdfLimits';
 
@@ -133,9 +133,9 @@ export class PDFExportController {
                        "violationType", "rotativoOn", lat, lng
                 FROM speed_violations
                 WHERE "organizationId" = ${organizationId}
-                    ${filters.vehicleIds && filters.vehicleIds.length > 0 
-                        ? Prisma.sql`AND "vehicleId" = ANY(${filters.vehicleIds}::text[])` 
-                        : Prisma.empty}
+                    ${filters.vehicleIds && filters.vehicleIds.length > 0
+                    ? Prisma.sql`AND "vehicleId" = ANY(${filters.vehicleIds}::text[])`
+                    : Prisma.empty}
                     ${filters.from ? Prisma.sql`AND timestamp >= ${filters.from}` : Prisma.empty}
                     ${filters.to ? Prisma.sql`AND timestamp <= ${filters.to}` : Prisma.empty}
                 ORDER BY timestamp DESC
@@ -225,16 +225,16 @@ export class PDFExportController {
             const sessions = await prisma.session.findMany({
                 where: {
                     organizationId,
-                    ...(filters.vehicleIds && filters.vehicleIds.length > 0 
-                        ? { vehicleId: { in: filters.vehicleIds } } 
+                    ...(filters.vehicleIds && filters.vehicleIds.length > 0
+                        ? { vehicleId: { in: filters.vehicleIds } }
                         : {}),
-                    ...(filters.from || filters.to 
+                    ...(filters.from || filters.to
                         ? {
                             startTime: {
                                 ...(filters.from ? { gte: filters.from } : {}),
                                 ...(filters.to ? { lte: filters.to } : {})
                             }
-                        } 
+                        }
                         : {})
                 },
                 select: { id: true }
@@ -269,9 +269,9 @@ export class PDFExportController {
                 SELECT id, session_id, timestamp, type, si, severity, lat, lng
                 FROM stability_events
                 WHERE session_id = ANY(${sessionIds}::text[])
-                    ${filters.severity && filters.severity.length > 0 
-                        ? Prisma.sql`AND severity = ANY(${filters.severity}::text[])` 
-                        : Prisma.empty}
+                    ${filters.severity && filters.severity.length > 0
+                    ? Prisma.sql`AND severity = ANY(${filters.severity}::text[])`
+                    : Prisma.empty}
                 ORDER BY timestamp DESC
                 LIMIT ${PDF_EVENT_LIMITS.MAX_EVENTS_FROM_DB}
             `;

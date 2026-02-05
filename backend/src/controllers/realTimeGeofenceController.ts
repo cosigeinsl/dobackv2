@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
+import { AuthRequest } from '../types/auth';
 import { RealTimeGeofenceService, GeofenceEvent } from '../services/RealTimeGeofenceService';
 import { PostGISGeometryService } from '../services/PostGISGeometryService';
 import { logger } from '../utils/logger';
@@ -19,7 +20,7 @@ export class RealTimeGeofenceController {
   async processVehiclePosition(req: Request, res: Response): Promise<void> {
     try {
       const { vehicleId, lon, lat, timestamp } = req.body;
-      const organizationId = req.user?.organizationId;
+      const organizationId = (req as AuthRequest).user?.organizationId;
 
       if (!organizationId) {
         res.status(401).json({ error: 'Usuario no autenticado' });
@@ -63,7 +64,7 @@ export class RealTimeGeofenceController {
   async processBatchPositions(req: Request, res: Response): Promise<void> {
     try {
       const { positions } = req.body;
-      const organizationId = req.user?.organizationId;
+      const organizationId = (req as AuthRequest).user?.organizationId;
 
       if (!organizationId) {
         res.status(401).json({ error: 'Usuario no autenticado' });
@@ -113,7 +114,7 @@ export class RealTimeGeofenceController {
   async getVehicleGeofenceState(req: Request, res: Response): Promise<void> {
     try {
       const { vehicleId } = req.params;
-      const organizationId = req.user?.organizationId;
+      const organizationId = (req as AuthRequest).user?.organizationId;
 
       if (!organizationId) {
         res.status(401).json({ error: 'Usuario no autenticado' });
@@ -148,7 +149,7 @@ export class RealTimeGeofenceController {
   async getVehiclesInZone(req: Request, res: Response): Promise<void> {
     try {
       const { zoneId } = req.params;
-      const organizationId = req.user?.organizationId;
+      const organizationId = (req as AuthRequest).user?.organizationId;
 
       if (!organizationId) {
         res.status(401).json({ error: 'Usuario no autenticado' });
@@ -178,7 +179,7 @@ export class RealTimeGeofenceController {
   async getVehiclesInPark(req: Request, res: Response): Promise<void> {
     try {
       const { parkId } = req.params;
-      const organizationId = req.user?.organizationId;
+      const organizationId = (req as AuthRequest).user?.organizationId;
 
       if (!organizationId) {
         res.status(401).json({ error: 'Usuario no autenticado' });
@@ -207,7 +208,7 @@ export class RealTimeGeofenceController {
    */
   async getGeofenceStats(req: Request, res: Response): Promise<void> {
     try {
-      const organizationId = req.user?.organizationId;
+      const organizationId = (req as AuthRequest).user?.organizationId;
 
       if (!organizationId) {
         res.status(401).json({ error: 'Usuario no autenticado' });
@@ -240,7 +241,7 @@ export class RealTimeGeofenceController {
     try {
       const { zoneId } = req.params;
       const { lon, lat } = req.body;
-      const organizationId = req.user?.organizationId;
+      const organizationId = (req as AuthRequest).user?.organizationId;
 
       if (!organizationId) {
         res.status(401).json({ error: 'Usuario no autenticado' });
@@ -280,7 +281,7 @@ export class RealTimeGeofenceController {
     try {
       const { parkId } = req.params;
       const { lon, lat } = req.body;
-      const organizationId = req.user?.organizationId;
+      const organizationId = (req as AuthRequest).user?.organizationId;
 
       if (!organizationId) {
         res.status(401).json({ error: 'Usuario no autenticado' });
@@ -319,7 +320,7 @@ export class RealTimeGeofenceController {
   async findZonesContainingPoint(req: Request, res: Response): Promise<void> {
     try {
       const { lon, lat } = req.body;
-      const organizationId = req.user?.organizationId;
+      const organizationId = (req as AuthRequest).user?.organizationId;
 
       if (!organizationId) {
         res.status(401).json({ error: 'Usuario no autenticado' });
@@ -358,7 +359,7 @@ export class RealTimeGeofenceController {
   async findParksContainingPoint(req: Request, res: Response): Promise<void> {
     try {
       const { lon, lat } = req.body;
-      const organizationId = req.user?.organizationId;
+      const organizationId = (req as AuthRequest).user?.organizationId;
 
       if (!organizationId) {
         res.status(401).json({ error: 'Usuario no autenticado' });
@@ -430,7 +431,7 @@ export class RealTimeGeofenceController {
   async findZonesInRadius(req: Request, res: Response): Promise<void> {
     try {
       const { lon, lat, radius } = req.body;
-      const organizationId = req.user?.organizationId;
+      const organizationId = (req as AuthRequest).user?.organizationId;
 
       if (!organizationId) {
         res.status(401).json({ error: 'Usuario no autenticado' });
@@ -470,7 +471,7 @@ export class RealTimeGeofenceController {
   async resetVehicleGeofenceState(req: Request, res: Response): Promise<void> {
     try {
       const { vehicleId } = req.params;
-      const organizationId = req.user?.organizationId;
+      const organizationId = (req as AuthRequest).user?.organizationId;
 
       if (!organizationId) {
         res.status(401).json({ error: 'Usuario no autenticado' });
@@ -499,7 +500,7 @@ export class RealTimeGeofenceController {
    */
   async resetAllGeofenceStates(req: Request, res: Response): Promise<void> {
     try {
-      const organizationId = req.user?.organizationId;
+      const organizationId = (req as AuthRequest).user?.organizationId;
 
       if (!organizationId) {
         res.status(401).json({ error: 'Usuario no autenticado' });

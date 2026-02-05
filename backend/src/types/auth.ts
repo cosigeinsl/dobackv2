@@ -162,17 +162,26 @@ export interface CustomJwtPayload {
     role: UserRole;
 }
 
-// Interfaz para la solicitud autenticada
-export interface AuthRequest extends Request {
-    user?: TokenPayload;
+// Usuario en la request (req.user) - mínimo necesario para controladores
+export interface RequestUser {
+    id: string;
+    email?: string;
+    name?: string;
+    role: UserRole;
+    organizationId: string | null;
+    status?: string;
+    createdAt?: Date;
+    updatedAt?: Date;
 }
 
-export interface User {
-    id: string;
+// Interfaz para la solicitud autenticada
+export interface AuthRequest extends Request {
+    user?: RequestUser;
+}
+
+export interface User extends RequestUser {
     email: string;
     name: string;
-    role: UserRole;
-    organizationId?: string;
     status: string;
     createdAt: Date;
     updatedAt: Date;
@@ -207,11 +216,9 @@ export interface GetCurrentUserResponse {
     error?: string;
 }
 
-// Extender la interfaz Request de Express
+// Ampliamos Express.User (passport) con nuestro RequestUser para que req.user tenga id/role/organizationId
 declare global {
     namespace Express {
-        interface Request {
-            user?: TokenPayload;
-        }
+        interface User extends RequestUser {}
     }
 }

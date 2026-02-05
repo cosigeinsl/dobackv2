@@ -3,13 +3,15 @@ import path from 'path';
 import { z } from 'zod';
 import { logger } from '../utils/logger';
 
-// Cargar variables de entorno desde config.env
-// El archivo config.env está en la raíz del proyecto (../../config.env desde src/config/)
+// Cargar variables de entorno (orden: más genérico primero; el último gana)
+// 1) config.env en backend (opcional)
 dotenv.config({ path: path.join(__dirname, '../../config.env') });
-
-// También intentar cargar desde .env si existe (en la raíz del proyecto backend o en /root/dobacksoft)
+// 2) .env en la raíz del proyecto (DATABASE_URL, JWT_SECRET, POSTGRES_*, etc.)
+dotenv.config({ path: path.join(__dirname, '../../../.env') });
+// 3) .env en backend (overrides y variables solo de backend)
 dotenv.config({ path: path.join(__dirname, '../../.env') });
-dotenv.config({ path: '/root/dobacksoft/.env' }); // Ruta absoluta para producción
+// 4) Producción Linux
+dotenv.config({ path: '/root/dobacksoft/.env' });
 
 const envSchema = z.object({
     // Environment

@@ -21,8 +21,8 @@ export class KPIService {
 
         const [totalEvents, enterEvents, exitEvents] = await Promise.all([
             prisma.geofenceEvent.count({ where }),
-            prisma.geofenceEvent.count({ where: { ...where, eventType: 'ENTER' } }),
-            prisma.geofenceEvent.count({ where: { ...where, eventType: 'EXIT' } })
+            prisma.geofenceEvent.count({ where: { ...where, type: 'ENTER' } }),
+            prisma.geofenceEvent.count({ where: { ...where, type: 'EXIT' } })
         ]);
 
         logger.info('KPIs calculados', { totalEvents, enterEvents, exitEvents });

@@ -365,9 +365,10 @@ export class UnifiedFileProcessor {
                     name: identifier,
                     model: 'UNKNOWN',
                     licensePlate: 'PENDING',
-                    organizationId,
                     type: 'OTHER',
-                    status: 'ACTIVE'
+                    status: 'ACTIVE',
+                    updatedAt: new Date(),
+                    Organization: { connect: { id: organizationId } }
                 }
             });
 
@@ -391,16 +392,17 @@ export class UnifiedFileProcessor {
     }): Promise<string> {
         const session = await prisma.session.create({
             data: {
-                vehicleId: data.vehicleId,
-                userId: data.userId,
-                organizationId: data.organizationId,
+                Vehicle: { connect: { id: data.vehicleId } },
+                User: { connect: { id: data.userId } },
+                Organization: { connect: { id: data.organizationId } },
                 startTime: data.startTime,
                 endTime: data.endTime,
                 sessionNumber: data.sessionNumber,
                 sequence: data.sessionNumber,
                 source: data.source,
                 status: 'ACTIVE',
-                type: 'ROUTINE'
+                type: 'ROUTINE',
+                updatedAt: new Date()
             }
         });
 
@@ -424,11 +426,12 @@ export class UnifiedFileProcessor {
                     timestamp: p.timestamp,
                     latitude: p.latitude,
                     longitude: p.longitude,
-                    altitude: p.altitude,
+                    altitude: p.altitude ?? 0,
                     hdop: p.hdop,
                     fix: p.fix,
-                    satellites: p.satellites,
-                    speed: p.speed
+                    satellites: p.satellites ?? 0,
+                    speed: p.speed ?? 0,
+                    updatedAt: new Date()
                 })),
                 skipDuplicates: true
             });
@@ -458,11 +461,12 @@ export class UnifiedFileProcessor {
                     gx: m.gx,
                     gy: m.gy,
                     gz: m.gz,
-                    roll: m.roll,
-                    pitch: m.pitch,
-                    yaw: m.yaw,
-                    si: m.si,
-                    accmag: m.accmag
+                    roll: m.roll ?? 0,
+                    pitch: m.pitch ?? 0,
+                    yaw: m.yaw ?? 0,
+                    si: m.si ?? 0,
+                    accmag: m.accmag ?? 0,
+                    updatedAt: new Date()
                 })),
                 skipDuplicates: true
             });

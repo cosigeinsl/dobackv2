@@ -22,7 +22,7 @@ async function verificarViolacionesModeradas(organizationId?: string) {
         }
 
         // Obtener todas las violaciones
-        const allViolations = await prisma.speed_violations.findMany({
+        const allViolations = await prisma.speedViolation.findMany({
             where: whereClause,
             select: {
                 id: true,

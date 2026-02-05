@@ -9,7 +9,8 @@ export async function seedInitialData(prisma: PrismaClient) {
         const defaultOrg = await prisma.organization.create({
             data: {
                 name: 'Cosigein',
-                apiKey: randomUUID()
+                apiKey: randomUUID(),
+                updatedAt: new Date()
             }
         });
 
@@ -22,7 +23,8 @@ export async function seedInitialData(prisma: PrismaClient) {
                 name: 'Administrador',
                 password: '$2b$10$K7L1OJ45/4Y2nIvhRVpCe.FSmhDdWoXehVzJptJ/op0lSsvqNu9Uu', // 'admin123'
                 role: 'ADMIN',
-                organizationId: defaultOrg.id
+                Organization: { connect: { id: defaultOrg.id } },
+                updatedAt: new Date()
             }
         });
 
@@ -60,8 +62,13 @@ export async function seedInitialData(prisma: PrismaClient) {
         ];
 
         for (const vehicle of vehicles) {
+            const { organizationId: _orgId, ...vehicleData } = vehicle;
             const createdVehicle = await prisma.vehicle.create({
-                data: vehicle
+                data: {
+                    ...vehicleData,
+                    Organization: { connect: { id: defaultOrg.id } },
+                    updatedAt: new Date()
+                }
             });
             logger.info('Vehículo creado:', createdVehicle);
         }

@@ -670,7 +670,7 @@ class AlertEscalationService extends EventEmitter {
                 event
             });
 
-            logger.info(`📈 Escalamiento ${escaledAlert.id} ejecutado en nivel ${level}`);
+            logger.info(`📈 Escalamiento ${escalatedAlert.id} ejecutado en nivel ${level}`);
 
         } catch (error) {
             event.status = 'FAILED';
@@ -678,7 +678,7 @@ class AlertEscalationService extends EventEmitter {
             event.failureReason = error instanceof Error ? error.message : 'Error desconocido';
             escalatedAlert.escalationHistory.push(event);
 
-            logger.error(`📈 Error ejecutando escalamiento ${escaledAlert.id} nivel ${level}:`, error);
+            logger.error(`📈 Error ejecutando escalamiento ${escalatedAlert.id} nivel ${level}:`, error);
         }
     }
 
@@ -767,7 +767,7 @@ class AlertEscalationService extends EventEmitter {
 
         switch (systemAction) {
             case 'MARK_VEHICLE_MAINTENANCE':
-                logger.info(`📈 Marcando vehículo ${escaledAlert.metadata.vehicleId} para mantenimiento`);
+                logger.info(`📈 Marcando vehículo ${escalatedAlert.metadata.vehicleId} para mantenimiento`);
                 break;
             case 'ACTIVATE_EMERGENCY_PROTOCOL':
                 logger.info('📈 Activando protocolo de emergencia');
@@ -787,7 +787,7 @@ class AlertEscalationService extends EventEmitter {
      */
     private async executeLogAction(action: EscalationAction, escalatedAlert: EscalatedAlert): Promise<void> {
         const logLevel = action.config.logLevel || 'INFO';
-        logger.info(`📈 Log [${logLevel}]: Escalamiento ${escaledAlert.id} - ${action.config.message}`);
+        logger.info(`📈 Log [${logLevel}]: Escalamiento ${escalatedAlert.id} - ${action.config.message}`);
     }
 
     /**
@@ -796,7 +796,7 @@ class AlertEscalationService extends EventEmitter {
     private async sendNotification(notification: EscalationNotification, escalatedAlert: EscalatedAlert): Promise<void> {
         try {
             const notificationData = {
-                title: `Escalamiento Nivel ${escaledAlert.currentLevel}`,
+                title: `Escalamiento Nivel ${escalatedAlert.currentLevel}`,
                 body: notification.data.message || 'Escalamiento automático ejecutado',
                 type: 'CRITICAL' as const,
                 priority: notification.priority,
@@ -845,7 +845,7 @@ class AlertEscalationService extends EventEmitter {
      */
     acknowledgeEscalation(escalatedAlertId: string, acknowledgedBy: string): boolean {
         const escalatedAlert = this.escalatedAlerts.get(escalatedAlertId);
-        if (!escaledAlert || escalatedAlert.status !== 'ACTIVE') {
+        if (!escalatedAlert || escalatedAlert.status !== 'ACTIVE') {
             return false;
         }
 
@@ -856,7 +856,7 @@ class AlertEscalationService extends EventEmitter {
 
         this.emit('escalationAcknowledged', { escalatedAlert, acknowledgedBy });
 
-        logger.info(`📈 Escalamiento ${escaledAlertId} reconocido por ${acknowledgedBy}`);
+        logger.info(`📈 Escalamiento ${escalatedAlertId} reconocido por ${acknowledgedBy}`);
         return true;
     }
 
@@ -865,7 +865,7 @@ class AlertEscalationService extends EventEmitter {
      */
     resolveEscalation(escalatedAlertId: string, resolvedBy: string): boolean {
         const escalatedAlert = this.escalatedAlerts.get(escalatedAlertId);
-        if (!escaledAlert || escalatedAlert.status === 'RESOLVED') {
+        if (!escalatedAlert || escalatedAlert.status === 'RESOLVED') {
             return false;
         }
 
@@ -876,7 +876,7 @@ class AlertEscalationService extends EventEmitter {
 
         this.emit('escalationResolved', { escalatedAlert, resolvedBy });
 
-        logger.info(`📈 Escalamiento ${escaledAlertId} resuelto por ${resolvedBy}`);
+        logger.info(`📈 Escalamiento ${escalatedAlertId} resuelto por ${resolvedBy}`);
         return true;
     }
 

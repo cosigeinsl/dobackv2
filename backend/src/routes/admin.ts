@@ -67,7 +67,7 @@ router.post('/delete-all-data', authenticate, async (req: Request, res: Response
             // ORDEN CORRECTO: Eliminar tablas dependientes primero, padres al final
 
             // 1. Eliminar segmentos operacionales (dependen de Session)
-            const seg = await tx.operational_state_segments.deleteMany({
+            const seg = await tx.operationalStateSegment.deleteMany({
                 where: {
                     Session: { organizationId: orgId }
                 }
@@ -237,7 +237,7 @@ router.post('/delete-vehicle-data', authenticate, async (req: Request, res: Resp
             // ORDEN CORRECTO: Eliminar tablas dependientes primero, padres al final
 
             // 1. Eliminar segmentos operacionales (dependen de Session)
-            const seg = await tx.operational_state_segments.deleteMany({
+            const seg = await tx.operationalStateSegment.deleteMany({
                 where: {
                     Session: { 
                         vehicleId: vehicle.id,

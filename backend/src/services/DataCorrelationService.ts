@@ -1,6 +1,7 @@
 
 import { prisma } from '../lib/prisma';
 import { createLogger } from '../utils/logger';
+import { logAudit, AuditDecisionTypes } from './AuditService';
 import { crearMapaRotativo, encontrarEstadoMasCercano } from './parsers/RobustRotativoParser';
 
 const logger = createLogger('DataCorrelationService');
@@ -37,13 +38,33 @@ export interface EstabilidadConGPS {
     interpolatedGPS: boolean;
 }
 
+// ✅ NUEVO: Interfaz para muestras de estabilidad sin GPS
+export interface EstabilidadSinGPS {
+    id: string;
+    timestamp: Date;
+    ax: number;
+    ay: number;
+    az: number;
+    gx: number;
+    gy: number;
+    gz: number;
+    roll: number | null;
+    pitch: number | null;
+    yaw: number | null;
+    si: number;
+    sif: number | null;
+    accmag: number;
+}
+
 export interface CorrelacionResult {
     gpsConRotativo: GPSConRotativo[];
     estabilidadConGPS: EstabilidadConGPS[];
+    estabilidadSinGPS?: EstabilidadSinGPS[]; // ✅ NUEVO: Muestras sin GPS válido
     estadisticas: {
         puntosGPS: number;
         puntosGPSValidos: number;
         muestrasEstabilidad: number;
+        muestrasEstabilidadSinFiltro?: number; // ✅ NUEVO: Total sin filtrar
         cambiosRotativo: number;
         correlacionesGPSRotativo: number;
         correlacionesEstabilidadGPS: number;
@@ -287,6 +308,64 @@ export class DataCorrelationService {
                             esGapDeArranque: false
                         }
                     });
+                    
+                    // ✅ PLASMA: Persistir evidencia de offset aplicado
+                    try {
+                        await prisma.evidence.create({
+                            data: {
+                                sessionId,
+                                type: "TEMPORAL_CORRELATION",
+                                confidence: offsetConfidence,
+                                method: "OFFSET_MEDIAN",
+                                metadata: {
+                                    offsetMs: appliedOffsetMs,
+                                    offsetSec: appliedOffsetMs / 1000,
+                                    offsetStability: offsetStability,
+                                    estimatedOffsetMsMedian: estimatedOffsetMsMedian,
+                                    deltasCount: deltas.length,
+                                    closeDeltasCount: closeDeltas,
+                                    umbralConfianza: umbralConfianza,
+                                    offsetSevero: offsetSeveroMedian,
+                                    offsetMuySevero: offsetMuySevero,
+                                    offsetExtremo: offsetExtremo
+                                },
+                                validated: {
+                                    passed: true,
+                                    validations: [
+                                        "OFFSET_SEVERO",
+                                        "CONFIANZA_SUFICIENTE",
+                                        "ESTABILIDAD_RAZONABLE"
+                                    ],
+                                    timestamp: new Date().toISOString()
+                                }
+                            }
+                        });
+                        logger.debug(`✅ [PLASMA] Evidencia de offset persistida para sesión ${sessionId.substring(0, 8)}...`);
+                    } catch (error: any) {
+                        // No crítico si falla, solo loggear
+                        logger.warn(`⚠️ [PLASMA] Error persistiendo evidencia de offset: ${error.message}`);
+                    }
+                    
+                    // ✅ PLASMA: Auditar decisión de aplicar offset
+                    logAudit({
+                        decision: AuditDecisionTypes.APPLY_OFFSET,
+                        who: 'SYSTEM',
+                        what: {
+                            sessionId,
+                            applied: true,
+                            offsetMs: appliedOffsetMs,
+                            offsetSec: appliedOffsetMs / 1000,
+                            confidence: offsetConfidence,
+                            stability: offsetStability,
+                            estimatedOffsetMsMedian: estimatedOffsetMsMedian,
+                            deltasCount: deltas.length
+                        },
+                        why: `Offset ${(appliedOffsetMs/1000).toFixed(1)}s applied with ${(offsetConfidence*100).toFixed(1)}% confidence`,
+                        confidence: offsetConfidence,
+                        sessionId
+                    }).catch(err => {
+                        logger.debug(`Error en auditoría de offset: ${err.message}`);
+                    });
                 } else {
                     // ✅ MEJORA C: Log específico si se bloqueó por gap de arranque
                     if (esGapDeArranqueBasico) {
@@ -298,6 +377,35 @@ export class DataCorrelationService {
                             razon: 'Gap de arranque detectado: GPS empieza tarde pero mediana de offset es pequeña. No es offset constante.'
                         });
                     }
+                    
+                    // ✅ PLASMA: Auditar decisión de NO aplicar offset
+                    const razonNoAplicado = !offsetSeveroMedian ? 'Offset not severe' :
+                        !confianzaSuficiente ? 'Insufficient confidence' :
+                        !estabilidadRazonable ? 'Poor stability' : 
+                        esGapDeArranqueBasico ? 'Startup gap detected' : 'Unknown';
+                    
+                    logAudit({
+                        decision: AuditDecisionTypes.APPLY_OFFSET,
+                        who: 'SYSTEM',
+                        what: {
+                            sessionId,
+                            applied: false,
+                            reason: razonNoAplicado,
+                            offsetMs: estimatedOffsetMsMedian,
+                            offsetSec: estimatedOffsetMsMedian ? (estimatedOffsetMsMedian / 1000).toFixed(1) : null,
+                            confidence: offsetConfidence,
+                            stability: offsetStability,
+                            offsetSevero: offsetSeveroMedian,
+                            confianzaSuficiente: confianzaSuficiente,
+                            estabilidadRazonable: estabilidadRazonable,
+                            esGapDeArranque: esGapDeArranqueBasico
+                        },
+                        why: `Offset not applied: ${razonNoAplicado}`,
+                        confidence: 1.0, // Confianza alta en la decisión de no aplicar
+                        sessionId
+                    }).catch(err => {
+                        logger.debug(`Error en auditoría de offset: ${err.message}`);
+                    });
                     const umbralEstabilidad = offsetMuySevero ? '15min' : '5min';
                     // ✅ CORRECCIÓN: Cambiar a info cuando el offset es severo pero no se aplica (para diagnóstico)
                     const logLevel = offsetSeveroMedian ? logger.info.bind(logger) : logger.debug.bind(logger);
@@ -342,7 +450,7 @@ export class DataCorrelationService {
             for (let i = 0; i < estabilidad.length; i += step) {
                 const e = estabilidad[i];
                 const gpsMasCercano = this.encontrarPuntoGPSMasCercano(e.timestamp, gps, MAX_DIFF_MS);
-                if (gpsMasCercano) {
+            if (gpsMasCercano) {
                     conGPSenVentana5sBeforeOffset++;
                 }
                 muestrasEvaluadas++;
@@ -377,6 +485,9 @@ export class DataCorrelationService {
         let conGPSenVentana5sEnSolape = 0;
         let estabilidadConGPSEnSolape = 0;
 
+        // ✅ NUEVO: Array para muestras de estabilidad sin GPS
+        const estabilidadSinGPS: EstabilidadSinGPS[] = [];
+
         for (const e of estabilidad) {
             // Usar timestamp ajustado si se aplicó offset, sino usar timestamp original
             const timestampParaBusqueda = appliedOffsetMs !== 0
@@ -405,7 +516,24 @@ export class DataCorrelationService {
                     logger.debug(`⚠️ Muestra de estabilidad sin GPS en ventana ±5s: timestamp=${e.timestamp.toISOString()}`);
                     debugLogCount++;
                 }
-                continue; // Filtrar esta muestra
+                // ✅ NUEVO: Agregar a estabilidadSinGPS en lugar de descartar
+                estabilidadSinGPS.push({
+                    id: e.id,
+                    timestamp: e.timestamp,
+                    ax: e.ax,
+                    ay: e.ay,
+                    az: e.az,
+                    gx: e.gx,
+                    gy: e.gy,
+                    gz: e.gz,
+                    roll: e.roll,
+                    pitch: e.pitch,
+                    yaw: e.yaw,
+                    si: e.si,
+                    sif: (e as any).sif ?? null,
+                    accmag: e.accmag
+                });
+                continue; // Continuar con siguiente muestra
             }
 
             // GPS encontrado: extraer coordenadas
@@ -440,7 +568,24 @@ export class DataCorrelationService {
                         debugLogCount++;
                     }
                 }
-                continue; // Filtrar esta muestra
+                // ✅ NUEVO: Agregar a estabilidadSinGPS en lugar de descartar
+                estabilidadSinGPS.push({
+                    id: e.id,
+                    timestamp: e.timestamp,
+                    ax: e.ax,
+                    ay: e.ay,
+                    az: e.az,
+                    gx: e.gx,
+                    gy: e.gy,
+                    gz: e.gz,
+                    roll: e.roll,
+                    pitch: e.pitch,
+                    yaw: e.yaw,
+                    si: e.si,
+                    sif: (e as any).sif ?? null,
+                    accmag: e.accmag
+                });
+                continue; // Continuar con siguiente muestra
             }
 
             // Muestra válida: agregar a resultado
@@ -740,10 +885,12 @@ export class DataCorrelationService {
         return {
             gpsConRotativo,
             estabilidadConGPS,
+            estabilidadSinGPS: estabilidadSinGPS.length > 0 ? estabilidadSinGPS : undefined, // ✅ NUEVO: Solo incluir si hay muestras
             estadisticas: {
                 puntosGPS: gps.length,
                 puntosGPSValidos,
                 muestrasEstabilidad: estabilidad.length,
+                muestrasEstabilidadSinFiltro: estabilidad.length, // ✅ NUEVO: Total sin filtrar (igual a muestrasEstabilidad)
                 cambiosRotativo: rotativo.length,
                 correlacionesGPSRotativo,
                 correlacionesEstabilidadGPS: conGPSenVentana5s // ✅ CORRECCIÓN: Usar contador explícito

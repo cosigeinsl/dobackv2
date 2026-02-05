@@ -50,7 +50,7 @@ export class BulkDataProcessorController {
             const dataOverview = await bulkProcessingService.scanDataFolder();
 
             // Filtrar solo datos de la organización por name
-            const userOrganizationData = (dataOverview.organizations as Record<string, { vehicles: Record<string, { sessions: Record<string, SessionFiles> }> }>)[orgName] || { vehicles: {} };
+            const userOrganizationData = (dataOverview.organizations as unknown as Record<string, { vehicles: Record<string, { sessions: Record<string, SessionFiles> }> }>)[orgName] || { vehicles: {} };
 
             // Obtener estadísticas
             const stats = {
@@ -122,7 +122,7 @@ export class BulkDataProcessorController {
 
             // Escanear la carpeta de datos
             const dataOverview = await bulkProcessingService.scanDataFolder();
-            const userOrganizationData = (dataOverview.organizations as Record<string, { vehicles: Record<string, { sessions: Record<string, SessionFiles> }> }>)[orgName];
+            const userOrganizationData = (dataOverview.organizations as unknown as Record<string, { vehicles: Record<string, { sessions: Record<string, SessionFiles> }> }>)[orgName];
 
             if (!userOrganizationData || Object.keys(userOrganizationData.vehicles).length === 0) {
                 return res.status(404).json({
@@ -312,7 +312,7 @@ export class BulkDataProcessorController {
 
             // Escanear la carpeta de datos
             const dataOverview = await bulkProcessingService.scanDataFolder();
-            const userOrganizationData = (dataOverview.organizations as Record<string, { vehicles: Record<string, { sessions: Record<string, SessionFiles> }> }>)[orgName] || { vehicles: {} };
+            const userOrganizationData = (dataOverview.organizations as unknown as Record<string, { vehicles: Record<string, { sessions: Record<string, SessionFiles> }> }>)[orgName] || { vehicles: {} };
 
             // Construir respuesta: para cada vehículo y sesión, mostrar los archivos que la componen
             const result: Record<string, any> = {};

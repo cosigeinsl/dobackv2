@@ -56,22 +56,22 @@ import stabilityFiltersRoutes from './stabilityFilters';
 import csvExportRoutes from './csvExport';
 import diagnosticsRoutes from './diagnostics';
 import fireStationsRoutes from './fireStations';
+import formacionReportsRoutes from './formacionReports';
 import generateEventsRoutes from './generateEvents';
 import pdfExportRoutes from './pdfExport';
-import wordExportRoutes from './wordExport';
-import formacionReportsRoutes from './formacionReports';
 import processingReportsRoutes from './processing-reports';
 import processingStatsRoutes from './processing-stats';
 import processingTrackingRoutes from './processingTracking';
 import sessionsUploadRoutes from './sessionsUpload';
 import stabilityRoutes from './stability';
 import stabilityEventsRoutes from './stabilityEvents';
+import wordExportRoutes from './wordExport';
 
 // Rutas de módulos de emergencia - Bomberos Madrid
 import { TelemetryV2Controller } from '../controllers/TelemetryV2Controller';
 import { CacheService } from '../services/CacheService';
-import { kpiCacheService } from '../services/KPICacheService';
 import { DailyMissionAnalyzer } from '../services/DailyMissionAnalyzer';
+import { kpiCacheService } from '../services/KPICacheService';
 import { haversineDistance } from '../services/parsers/gpsUtils';
 import { generateTimelineFromSessions } from '../services/TimelineGeneratorService';
 import { logger } from '../utils/logger';
@@ -82,21 +82,21 @@ import alertEscalationRoutes from './alertEscalation';
 // import emergencyDashboardRoutes from './emergencyDashboard';
 // import emergencyReportsRoutes from './emergencyReports';
 // import intelligentAlertsRoutes from './intelligentAlerts';
+import caseStudiesRoutes from './caseStudies';
+import evaluationsRoutes from './evaluations';
 import mapRoutes from './mapRoutes';
 import operationalKeysRoutes from './operationalKeys';
 import pushNotificationsRoutes from './pushNotifications';
+import studentExercisesRoutes from './studentExercises';
+import studentsRoutes from './students';
 import telemetryRoutes from './telemetry';
 import telemetryV2Routes from './telemetry-v2';
 import uploadRoutes from './upload';
 import uploadUnifiedRoutes from './upload-unified';
 import uploadsRoutes from './uploads';
+import { userRoutes } from './users';
 import vehicleRoutes from './vehicles';
 import zonesRoutes from './zones';
-import caseStudiesRoutes from './caseStudies';
-import studentExercisesRoutes from './studentExercises';
-import evaluationsRoutes from './evaluations';
-import studentsRoutes from './students';
-import { userRoutes } from './users';
 
 // ✅ Cache instance para timeline (30 minutos TTL)
 const cacheService = new CacheService({ ttl: 30 * 60 * 1000 });
@@ -204,11 +204,15 @@ router.get('/sessions/ranking', authenticate, requireOrg, async (req, res) => {
         const vehicleIds = req.query.vehicleIds ? (req.query.vehicleIds as string).split(',') : undefined;
         const startDate = req.query.startDate as string;
         const endDate = req.query.endDate as string;
+        // ✅ Visor Operativo: lista de IDs de sesión para devolver estabilidad solo de esas sesiones (misma lista que getSessions)
+        const sessionIdsParam = req.query.sessionIds as string | undefined;
+        const requestedSessionIds = sessionIdsParam ? sessionIdsParam.split(',').filter(Boolean) : undefined;
 
         logger.info('Obteniendo ranking de sesiones', {
             organizationId: orgId,
             metric,
             limit,
+            sessionIdsCount: requestedSessionIds?.length ?? 0,
             user: (req as any).user,
             orgIdFromReq: (req as any).orgId
         });
@@ -218,7 +222,10 @@ router.get('/sessions/ranking', authenticate, requireOrg, async (req, res) => {
             organizationId: orgId
         };
 
-        logger.info('Filtros construidos:', whereClause);
+        // ✅ Si se pasan sessionIds, devolver solo esas sesiones (para alinear con la lista del Visor Operativo)
+        if (requestedSessionIds && requestedSessionIds.length > 0) {
+            whereClause.id = { in: requestedSessionIds };
+        }
 
         // Filtro de vehículos
         if (vehicleIds && vehicleIds.length > 0) {
@@ -236,10 +243,13 @@ router.get('/sessions/ranking', authenticate, requireOrg, async (req, res) => {
             }
         }
 
-        // ✅ CORRECCIÓN: Permitir paginación o sin límite
+        // ✅ Cuando hay sessionIds, no aplicar take (devolver todas las solicitadas); si no, usar limit
         const requestedLimit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
         const shouldLimit = requestedLimit !== undefined && requestedLimit > 0;
-        const maxLimit = shouldLimit ? Math.min(requestedLimit, 10000) : 10000; // Máximo 10k para rendimiento
+        const maxLimit = shouldLimit ? Math.min(requestedLimit, 10000) : 10000;
+        const takeSessions = requestedSessionIds?.length
+            ? undefined
+            : (shouldLimit ? maxLimit : 10000);
 
         // Obtener sesiones con conteo de eventos
         const sessions = await prisma.session.findMany({
@@ -250,7 +260,7 @@ router.get('/sessions/ranking', authenticate, requireOrg, async (req, res) => {
                 }
             },
             orderBy: { startTime: 'desc' },
-            take: shouldLimit ? maxLimit : 10000 // ✅ CORRECCIÓN: Aumentado de 1000 a 10000, o usar límite solicitado
+            ...(takeSessions !== undefined ? { take: takeSessions } : {})
         });
 
         logger.info(`Sesiones encontradas: ${sessions.length}`, {
@@ -288,9 +298,21 @@ router.get('/sessions/ranking', authenticate, requireOrg, async (req, res) => {
             orderBy: { timestamp: 'asc' }
         });
 
-        // Cargar todos los eventos de todas las sesiones en una sola query
+        // Cargar eventos de estabilidad:
+        // - Si se pidieron sessionIds (Visor Operativo): contar TODOS los eventos de cada sesión (igual que session-route y BBDD).
+        // - Si no (ranking genérico): filtrar por timestamp en rango (alineado con Puntos Negros).
+        const eventsWhere: { session_id: { in: string[] }; timestamp?: { gte?: Date; lte?: Date } } = { session_id: { in: sessionIds } };
+        if (!requestedSessionIds?.length && (startDate || endDate)) {
+            eventsWhere.timestamp = {};
+            if (startDate) eventsWhere.timestamp.gte = new Date(startDate.includes('T') ? startDate : startDate + 'T00:00:00');
+            if (endDate) {
+                const endDateObj = new Date(endDate.includes('T') ? endDate : endDate + 'T00:00:00');
+                endDateObj.setHours(23, 59, 59, 999);
+                eventsWhere.timestamp.lte = endDateObj;
+            }
+        }
         const allEvents = await prisma.stability_events.findMany({
-            where: { session_id: { in: sessionIds } },
+            where: eventsWhere,
             select: {
                 session_id: true,
                 type: true
@@ -333,6 +355,8 @@ router.get('/sessions/ranking', authenticate, requireOrg, async (req, res) => {
             const gpsPoints = gpsPointsBySession.get(session.id) || [];
 
             type ValidGpsPoint = {
+                timestamp: Date;
+                sessionId: string;
                 latitude: number;
                 longitude: number;
                 speed: number | null;
@@ -437,8 +461,8 @@ router.get('/sessions/ranking', authenticate, requireOrg, async (req, res) => {
                 sortedSessions.sort((a, b) => b.totalEvents - a.totalEvents);
         }
 
-        // Obtener detalles de eventos para el top ranking
-        const topSessions = sortedSessions.slice(0, limit);
+        // Si se pidieron sessionIds concretos (Visor Operativo), devolver todas; si no, top N por métrica
+        const topSessions = requestedSessionIds?.length ? sortedSessions : sortedSessions.slice(0, limit);
 
         // ✅ P0 CRÍTICO: Procesar ranking usando eventos ya cargados (sin queries adicionales)
         const ranking = topSessions.map((session, index) => {
@@ -629,12 +653,12 @@ router.get('/sessions/timeline', authenticate, requireOrg, async (req, res) => {
                 severity: true,
                 speed: true,
                 rotativoState: true,
-        // ✅ NUEVO: Campos de dirección y aceleraciones
-        turn_direction: true,
-        lateral_accel: true,
-        longitudinal_accel: true,
-        vertical_accel: true,
-        angular_velocity: true,
+                // ✅ NUEVO: Campos de dirección y aceleraciones
+                turn_direction: true,
+                lateral_accel: true,
+                longitudinal_accel: true,
+                vertical_accel: true,
+                angular_velocity: true,
                 details: true,
                 keyType: true
             }
@@ -1751,19 +1775,121 @@ router.get('/session-route/:id', authenticate, requireOrg, async (req, res) => {
             return res.status(404).json({ success: false, error: 'Sesión no encontrada' });
         }
 
-        // Obtener puntos GPS
-        const gpsPoints = await prisma.gpsMeasurement.findMany({
-            where: { sessionId: id },
-            orderBy: { timestamp: 'asc' }
+        // ✅ OPTIMIZACIÓN: Limitar puntos GPS para evitar timeouts (máximo 10,000 puntos)
+        // Si hay más, se muestrean para mantener rendimiento
+        const totalGpsCount = await prisma.gpsMeasurement.count({
+            where: { sessionId: id }
         });
 
-        // Obtener eventos de estabilidad usando SQL directo
-        const stabilityEvents = await prisma.$queryRaw<any[]>`
-            SELECT id, session_id, timestamp, lat, lon, type, severity, speed, "rotativoState", details, "keyType", "interpolatedGPS"
-            FROM stability_events
-            WHERE session_id = ${id}
-            ORDER BY timestamp ASC
-        `.catch(() => []) as any[];
+        const MAX_GPS_POINTS = 10000;
+        const shouldSample = totalGpsCount > MAX_GPS_POINTS;
+
+        let gpsPoints;
+        if (shouldSample) {
+            // Muestrear puntos GPS: tomar cada N-ésimo punto
+            const sampleRate = Math.ceil(totalGpsCount / MAX_GPS_POINTS);
+            logger.info(`⚠️ Sesión con ${totalGpsCount} puntos GPS, muestreando cada ${sampleRate} puntos para rendimiento`);
+
+            // Obtener todos los puntos pero solo procesar una muestra
+            const allPoints = await prisma.gpsMeasurement.findMany({
+                where: { sessionId: id },
+                orderBy: { timestamp: 'asc' },
+                select: { id: true }
+            });
+
+            const sampledIds = allPoints.filter((_, index) => index % sampleRate === 0).map(p => p.id);
+
+            gpsPoints = await prisma.gpsMeasurement.findMany({
+                where: {
+                    sessionId: id,
+                    id: { in: sampledIds }
+                },
+                orderBy: { timestamp: 'asc' },
+                select: {
+                    id: true,
+                    sessionId: true,
+                    latitude: true,
+                    longitude: true,
+                    speed: true,
+                    timestamp: true
+                }
+            });
+        } else {
+            gpsPoints = await prisma.gpsMeasurement.findMany({
+                where: { sessionId: id },
+                orderBy: { timestamp: 'asc' },
+                select: {
+                    id: true,
+                    sessionId: true,
+                    latitude: true,
+                    longitude: true,
+                    speed: true,
+                    timestamp: true
+                }
+            });
+        }
+
+        // Obtener eventos de estabilidad de esta sesión
+        let stabilityEventsRaw = await prisma.stability_events.findMany({
+            where: { session_id: id },
+            orderBy: { timestamp: 'asc' },
+            select: {
+                id: true,
+                session_id: true,
+                timestamp: true,
+                lat: true,
+                lon: true,
+                type: true,
+                severity: true,
+                speed: true,
+                rotativoState: true,
+                details: true,
+                keyType: true,
+                interpolatedGPS: true
+            }
+        });
+        let stabilityEvents = stabilityEventsRaw as any[];
+
+        // ✅ Fallback: si esta sesión tiene 0 eventos, cargar eventos del mismo vehículo el mismo día (como Puntos Negros)
+        if (stabilityEvents.length === 0 && session.vehicleId && session.startTime) {
+            const sessionStart = new Date(session.startTime);
+            const startOfDay = new Date(Date.UTC(sessionStart.getUTCFullYear(), sessionStart.getUTCMonth(), sessionStart.getUTCDate(), 0, 0, 0, 0));
+            const endOfDay = new Date(startOfDay);
+            endOfDay.setUTCDate(endOfDay.getUTCDate() + 1);
+
+            const otherSessionsSameDay = await prisma.session.findMany({
+                where: {
+                    organizationId: orgId,
+                    vehicleId: session.vehicleId,
+                    startTime: { gte: startOfDay, lt: endOfDay }
+                },
+                select: { id: true }
+            });
+            const sessionIdsSameDay = otherSessionsSameDay.map((s: any) => s.id);
+
+            if (sessionIdsSameDay.length > 0) {
+                const eventsSameDay = await prisma.stability_events.findMany({
+                    where: { session_id: { in: sessionIdsSameDay } },
+                    orderBy: { timestamp: 'asc' },
+                    select: {
+                        id: true,
+                        session_id: true,
+                        timestamp: true,
+                        lat: true,
+                        lon: true,
+                        type: true,
+                        severity: true,
+                        speed: true,
+                        rotativoState: true,
+                        details: true,
+                        keyType: true,
+                        interpolatedGPS: true
+                    }
+                });
+                stabilityEvents = eventsSameDay as any[];
+                logger.info(`🔍 Fallback: 0 eventos en esta sesión; cargados ${stabilityEvents.length} eventos del mismo vehículo el mismo día (sesiones: ${sessionIdsSameDay.length})`);
+            }
+        }
 
         logger.info(`🔍 Encontrados ${stabilityEvents.length} eventos de estabilidad para sesión ${id}`);
         logger.info(`🔍 Encontrados ${gpsPoints.length} puntos GPS para sesión ${id}`);
@@ -1979,9 +2105,7 @@ router.get('/session-route/:id', authenticate, requireOrg, async (req, res) => {
             logger.info(`🔄 Intentando correlacionar ${eventsWithoutCoordsForCorrelation.length} eventos sin coordenadas con ${cleanedGpsPoints.length} puntos GPS disponibles`);
 
             let correlatedCount = 0;
-            const correlationWindow = 30000; // ✅ REDUCIDO a 30 segundos para evitar correlaciones incorrectas
-
-            // ✅ DEDUPLICACIÓN: Usar un Set para evitar correlacionar el mismo evento múltiples veces
+            const correlationWindow = 90000; // 90 segundos para maximizar eventos mostrados en mapa (sesiones)
             const correlatedEventIds = new Set<string>();
 
             // ✅ Log de rango temporal para diagnóstico
@@ -1990,58 +2114,67 @@ router.get('/session-route/:id', authenticate, requireOrg, async (req, res) => {
                 const lastEventTime = new Date(eventsWithoutCoordsForCorrelation[eventsWithoutCoordsForCorrelation.length - 1].timestamp);
                 const firstGpsTime = new Date(cleanedGpsPoints[0].timestamp);
                 const lastGpsTime = new Date(cleanedGpsPoints[cleanedGpsPoints.length - 1].timestamp);
-
                 logger.info(`📅 Rango temporal - Eventos: ${firstEventTime.toISOString()} a ${lastEventTime.toISOString()}, GPS: ${firstGpsTime.toISOString()} a ${lastGpsTime.toISOString()}`);
             }
 
+            // Primera pasada: ventana 90s
             for (const event of eventsWithoutCoordsForCorrelation) {
-                // ✅ DEDUPLICACIÓN: Evitar correlacionar el mismo evento múltiples veces
-                if (correlatedEventIds.has(event.id)) {
-                    continue;
-                }
-
+                if (correlatedEventIds.has(event.id)) continue;
                 const eventTime = new Date(event.timestamp).getTime();
                 let closestGPS: any = null;
                 let minTimeDiff = Infinity;
-
-                // Buscar GPS más cercano en ventana temporal estricta
                 for (const gps of cleanedGpsPoints) {
                     const gpsTime = new Date(gps.timestamp).getTime();
                     const timeDiff = Math.abs(gpsTime - eventTime);
-
-                    // ✅ Validar que el GPS tenga coordenadas válidas
                     const hasValidGpsCoords = gps.latitude && gps.longitude &&
                         gps.latitude !== 0 && gps.longitude !== 0 &&
                         !isNaN(Number(gps.latitude)) && !isNaN(Number(gps.longitude));
-
-                    // ✅ CORRECCIÓN: Ventana temporal más estricta (30s) y validar que el GPS sea del mismo timestamp o muy cercano
                     if (hasValidGpsCoords && timeDiff <= correlationWindow && timeDiff < minTimeDiff) {
                         minTimeDiff = timeDiff;
                         closestGPS = gps;
                     }
                 }
-
-                // ✅ CORRECCIÓN: Solo correlacionar si la diferencia temporal es razonable (< 30s)
                 if (closestGPS && minTimeDiff <= correlationWindow) {
                     event.lat = closestGPS.latitude;
                     event.lon = closestGPS.longitude;
-                    // ✅ CORRECCIÓN: También obtener velocidad del GPS correlacionado
                     if (closestGPS.speed && !event.speed) {
-                        // Convertir de m/s a km/h si es necesario
-                        const speedKmh = closestGPS.speed > 0 && closestGPS.speed < 300
-                            ? closestGPS.speed * 3.6  // m/s → km/h
-                            : closestGPS.speed; // Ya está en km/h
-                        event.speed = speedKmh;
+                        event.speed = closestGPS.speed > 0 && closestGPS.speed < 300 ? closestGPS.speed * 3.6 : closestGPS.speed;
                     }
                     correlatedEventIds.add(event.id);
                     correlatedCount++;
-                    logger.debug(`✅ Evento ${event.id} correlacionado con GPS (diferencia: ${(minTimeDiff / 1000).toFixed(1)}s, velocidad: ${event.speed || 'N/A'} km/h)`);
-                } else {
-                    logger.debug(`❌ Evento ${event.id} no pudo ser correlacionado (timestamp: ${event.timestamp}, minTimeDiff: ${minTimeDiff !== Infinity ? (minTimeDiff / 1000).toFixed(1) + 's' : 'N/A'})`);
                 }
             }
 
-            logger.info(`📊 Correlación completada: ${correlatedCount} de ${eventsWithoutCoordsForCorrelation.length} eventos correlacionados (ventana: ${correlationWindow / 1000}s)`);
+            // Segunda pasada: eventos aún sin coords → asignar el GPS más cercano en tiempo de toda la sesión
+            for (const event of eventsWithoutCoordsForCorrelation) {
+                if (correlatedEventIds.has(event.id)) continue;
+                const eventTime = new Date(event.timestamp).getTime();
+                let closestGPS: any = null;
+                let minTimeDiff = Infinity;
+                for (const gps of cleanedGpsPoints) {
+                    const gpsTime = new Date(gps.timestamp).getTime();
+                    const timeDiff = Math.abs(gpsTime - eventTime);
+                    const hasValidGpsCoords = gps.latitude && gps.longitude &&
+                        gps.latitude !== 0 && gps.longitude !== 0 &&
+                        !isNaN(Number(gps.latitude)) && !isNaN(Number(gps.longitude));
+                    if (hasValidGpsCoords && timeDiff < minTimeDiff) {
+                        minTimeDiff = timeDiff;
+                        closestGPS = gps;
+                    }
+                }
+                if (closestGPS) {
+                    event.lat = closestGPS.latitude;
+                    event.lon = closestGPS.longitude;
+                    if (closestGPS.speed && !event.speed) {
+                        event.speed = closestGPS.speed > 0 && closestGPS.speed < 300 ? closestGPS.speed * 3.6 : closestGPS.speed;
+                    }
+                    correlatedEventIds.add(event.id);
+                    correlatedCount++;
+                    logger.debug(`✅ Evento ${event.id} correlacionado con GPS (fallback sesión, diferencia: ${(minTimeDiff / 1000).toFixed(1)}s)`);
+                }
+            }
+
+            logger.info(`📊 Correlación completada: ${correlatedCount} de ${eventsWithoutCoordsForCorrelation.length} eventos correlacionados (ventana 90s + fallback por sesión)`);
         }
 
         // ✅ DEDUPLICACIÓN: Eliminar eventos duplicados antes de procesar
@@ -2215,7 +2348,7 @@ router.get('/session-route/:id', authenticate, requireOrg, async (req, res) => {
 
                 // Rotativo: puede estar en rotativoState del evento, details.rotativo, o can.rotativo
                 const canData = details.can || {};
-                const rotativoState = e.rotativoState ?? (details.rotativo ? 1 : 0) ?? (canData.rotativo ? 1 : 0);
+                const rotativoState = e.rotativoState ?? ((details.rotativo ? 1 : 0) || (canData?.rotativo ? 1 : 0));
 
                 // ✅ LOGGING: Ver valores extraídos para diagnóstico
                 if (e.id === stabilityEvents[0]?.id) {
@@ -2277,16 +2410,15 @@ router.get('/session-route/:id', authenticate, requireOrg, async (req, res) => {
 
                 return eventData;
             })
-            .filter((e: any) => e.hasValidCoordinates) // ✅ Solo eventos con coordenadas válidas
             .map((e: any) => {
-                // Eliminar el flag antes de enviar
+                // Enviar todos los eventos (con o sin coordenadas) para que la UI muestre cuenta y lista
                 const { hasValidCoordinates, ...event } = e;
                 return event;
             });
 
-        // ✅ LOGGING: Estadísticas de eventos
-        const eventsWithValidCoords = mappedEvents.length;
-        const eventsWithoutCoords = deduplicatedEvents.length - eventsWithValidCoords;
+        // ✅ Estadísticas: eventos con/sin coordenadas (todos se envían; el mapa solo usará los con coords)
+        const eventsWithValidCoords = mappedEvents.filter((e: any) => e.lat != null && e.lng != null && !isNaN(Number(e.lat)) && !isNaN(Number(e.lng))).length;
+        const eventsWithoutCoords = mappedEvents.length - eventsWithValidCoords;
 
         // ✅ LOGGING CRÍTICO: Ver qué valores tiene el primer evento mapeado
         if (mappedEvents.length > 0) {
@@ -2865,14 +2997,13 @@ router.post('/clean-all-sessions', authenticate, async (req, res) => {
         };
 
         // ✅ Usar transacción para seguridad (todo o nada)
-        // Timeout aumentado a 120 segundos para operaciones de limpieza masiva
-        // (operaciones con muchos registros pueden tardar más de 60s)
+        // Timeout 10 min: limpieza con millones de registros (GPS, estabilidad, rotativo) puede tardar varios minutos
         await prisma.$transaction(async (tx) => {
             // ORDEN CORRECTO: Eliminar tablas dependientes primero, padres al final
 
             // 1. Eliminar segmentos operacionales (dependen de Session)
             logger.info(`🗑️ Eliminando segmentos operacionales para org ${orgId}...`);
-            const seg = await tx.operational_state_segments.deleteMany({
+            const seg = await tx.operationalStateSegment.deleteMany({
                 where: { Session: { organizationId: orgId } }
             });
             deletedCounts.segments = seg.count;
@@ -2952,8 +3083,8 @@ router.post('/clean-all-sessions', authenticate, async (req, res) => {
 
             logger.warn(`✅ Limpieza completada exitosamente para org ${orgId}:`, deletedCounts);
         }, {
-            timeout: 120000, // 120 segundos (2 minutos) - suficiente para operaciones de limpieza masiva
-            maxWait: 15000  // 15 segundos máximo de espera para iniciar la transacción
+            timeout: 600000, // 10 minutos - limpieza con millones de mediciones (GPS, estabilidad, rotativo) puede tardar varios minutos
+            maxWait: 30000  // 30 segundos máximo de espera para iniciar la transacción
         });
 
         // Invalidar TODA la caché de KPIs de la organización

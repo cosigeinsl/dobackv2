@@ -17,7 +17,10 @@ export class TelemetryV2Controller {
      */
     getSessions = async (req: Request, res: Response) => {
         try {
-            const { from, to, vehicleId, page = 1, limit = 20 } = req.query;
+            // ✅ Aceptar from/to y startDate/endDate (frontend envía startDate/endDate)
+            const from = (req.query.from as string) || (req.query.startDate as string);
+            const to = (req.query.to as string) || (req.query.endDate as string);
+            const { vehicleId, page = 1, limit = 20 } = req.query;
 
             // ✅ FALLBACK completo para orgId
             const orgId = req.orgId || (req as any).user?.organizationId;
@@ -53,46 +56,112 @@ export class TelemetryV2Controller {
 
             if (from || to) {
                 where.startTime = {};
-                if (from) where.startTime.gte = new Date(from as string);
-                if (to) where.startTime.lte = new Date(to as string);
+                if (from) where.startTime.gte = new Date(from + (from.includes('T') ? '' : 'T00:00:00'));
+                if (to) {
+                    const toDate = new Date(to + (to.includes('T') ? '' : 'T00:00:00'));
+                    toDate.setHours(23, 59, 59, 999); // Incluir todo el día fin
+                    where.startTime.lte = toDate;
+                }
             }
 
             logger.info('Consultando sesiones con filtros', { where });
 
-            // ✅ CHATGPT CRÍTICO 2: Paginación completa con total
-            const [sessionsRaw, total] = await Promise.all([
-                prisma.session.findMany({
-                    where,
-                    include: {
-                        Vehicle: {
-                            select: {
-                                name: true,
-                                licensePlate: true
-                            }
-                        },
-                        GpsMeasurement: {
-                            select: {
-                                latitude: true,
-                                longitude: true,
-                                speed: true,
-                                timestamp: true
-                            },
-                            orderBy: {
-                                timestamp: 'asc'
-                            }
-                        },
-                        _count: true
-                    },
-                    orderBy: {
-                        startTime: 'desc'
-                    },
-                    skip: (Number(page) - 1) * Number(limit),
-                    take: Number(limit)
-                }),
-                prisma.session.count({ where })
+            // Workaround: consultar tabla "Session" por SQL parametrizado y cargar relaciones por separado.
+            const skip = (Number(page) - 1) * Number(limit);
+            const take = Number(limit);
+
+            type SessionRow = {
+                id: string;
+                vehicleId: string;
+                organizationId: string;
+                startTime: Date;
+                endTime: Date | null;
+            };
+
+            // Una sola cláusula WHERE y lista de parámetros para lista y count (evita duplicar lógica).
+            const conditions: string[] = ['"organizationId" = $1'];
+            const params: (string | number | Date)[] = [orgId];
+            let paramIdx = 2;
+            if (vehicleId) {
+                conditions.push(`"vehicleId" = $${paramIdx}`);
+                params.push(vehicleId as string);
+                paramIdx++;
+            }
+            if (from) {
+                conditions.push(`"startTime" >= $${paramIdx}`);
+                params.push(new Date(from + (from.includes('T') ? '' : 'T00:00:00')));
+                paramIdx++;
+            }
+            if (to) {
+                conditions.push(`"startTime" <= $${paramIdx}`);
+                const toDate = new Date(to + (to.includes('T') ? '' : 'T00:00:00'));
+                toDate.setHours(23, 59, 59, 999); // Incluir todo el día fin
+                params.push(toDate);
+                paramIdx++;
+            }
+            const whereClause = conditions.join(' AND ');
+
+            const [sessionRows, totalResult] = await Promise.all([
+                prisma.$queryRawUnsafe<SessionRow[]>(
+                    `SELECT id, "vehicleId", "organizationId", "startTime", "endTime" FROM "Session" WHERE ${whereClause} ORDER BY "startTime" DESC LIMIT $${paramIdx} OFFSET $${paramIdx + 1}`,
+                    ...params,
+                    take,
+                    skip
+                ),
+                prisma.$queryRawUnsafe<[{ count: bigint }]>(
+                    `SELECT COUNT(*)::bigint as count FROM "Session" WHERE ${whereClause}`,
+                    ...params
+                )
             ]);
 
-            const sessions = sessionsRaw as any[];
+            const total = Number(totalResult[0]?.count ?? 0);
+            const sessionIds = sessionRows.map(s => s.id);
+            const vehicleIds = [...new Set(sessionRows.map(s => s.vehicleId))];
+
+            const [vehicles, gpsBySession, gpsCounts, violationCounts] = sessionIds.length === 0
+                ? [[], [], [], []] as const
+                : await Promise.all([
+                    prisma.vehicle.findMany({
+                        where: { id: { in: vehicleIds } },
+                        select: { id: true, name: true, licensePlate: true }
+                    }),
+                    prisma.gpsMeasurement.findMany({
+                        where: { sessionId: { in: sessionIds } },
+                        select: { sessionId: true, latitude: true, longitude: true, speed: true, timestamp: true },
+                        orderBy: { timestamp: 'asc' }
+                    }),
+                    prisma.gpsMeasurement.groupBy({
+                        by: ['sessionId'],
+                        _count: { id: true },
+                        where: { sessionId: { in: sessionIds } }
+                    }),
+                    prisma.speedViolation.groupBy({
+                        by: ['sessionId'],
+                        _count: { id: true },
+                        where: { sessionId: { in: sessionIds } }
+                    })
+                ]);
+
+            const vehicleMap = new Map(vehicles.map((v): [string, typeof v] => [v.id, v]));
+            const gpsCountMap = new Map(gpsCounts.map((g): [string, number] => [g.sessionId, g._count.id]));
+            const violationCountMap = new Map(violationCounts.map((v): [string, number] => [v.sessionId, v._count.id]));
+
+            const sessions = sessionRows.map(row => {
+                const gpsList = (gpsBySession as { sessionId: string; latitude: number | null; longitude: number | null; speed: number | null; timestamp: Date }[]).filter(g => g.sessionId === row.id);
+                return {
+                    id: row.id,
+                    vehicleId: row.vehicleId,
+                    organizationId: row.organizationId,
+                    startTime: row.startTime,
+                    endTime: row.endTime,
+                    Vehicle: vehicleMap.get(row.vehicleId) ?? { id: row.vehicleId, name: null, licensePlate: null },
+                    GpsMeasurement: gpsList,
+                    _count: {
+                        GpsMeasurement: gpsCountMap.get(row.id) ?? 0,
+                        speed_violations: violationCountMap.get(row.id) ?? 0
+                    }
+                };
+            }) as any[];
 
             const totalPages = Math.ceil(total / Number(limit));
 
@@ -108,7 +177,7 @@ export class TelemetryV2Controller {
                 const bbox = this.calculateBbox(session.GpsMeasurement || []);
 
                 const sessionCounts = (session as any)._count || {};
-                const persistedViolations = sessionCounts.speedViolations ?? sessionCounts.SpeedViolation ?? 0;
+                const persistedViolations = sessionCounts.speedViolations ?? sessionCounts.SpeedViolation ?? sessionCounts.speed_violations ?? 0;
                 const route = this.buildRouteSummary(session, persistedViolations);
                 // Calcular resumen
                 const summary = this.calculateSessionSummary(session, route, persistedViolations);

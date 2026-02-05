@@ -11,7 +11,7 @@ const mockPrisma = {
     session: {
         findMany: jest.fn(),
     },
-    operational_state_segments: {
+    operationalStateSegment: {
         findMany: jest.fn(),
         groupBy: jest.fn(),
     },

@@ -1,22 +1,30 @@
 import { logger } from '../utils/logger';
-import puppeteer from 'puppeteer';
+import puppeteer, { type Browser } from 'puppeteer';
 import { ReportData } from './AutomatedReportsService';
 import jsPDF from 'jspdf';
 
 export class PDFService {
-  private browser: puppeteer.Browser | null = null;
+  private browser: Browser | null = null;
 
   constructor() {
-    this.initializeBrowser();
+    this.initializeBrowser().catch((err) => {
+      logger.warn('⚠️ Puppeteer no disponible al arranque; PDFs con navegador deshabilitados. Usar jsPDF si está disponible.', {
+        error: err instanceof Error ? err.message : String(err)
+      });
+    });
   }
 
   /**
-   * Inicializar navegador Puppeteer
+   * Inicializar navegador Puppeteer.
+   * En Docker usa Chromium del sistema (PUPPETEER_EXECUTABLE_PATH).
+   * Si falla, el servidor sigue; la generación con navegador fallará al usarse.
    */
   private async initializeBrowser(): Promise<void> {
     try {
+      const executablePath = process.env.PUPPETEER_EXECUTABLE_PATH || undefined;
       this.browser = await puppeteer.launch({
         headless: true,
+        executablePath: executablePath || undefined,
         args: [
           '--no-sandbox',
           '--disable-setuid-sandbox',
@@ -25,13 +33,16 @@ export class PDFService {
           '--no-first-run',
           '--no-zygote',
           '--single-process',
-          '--disable-gpu'
+          '--disable-gpu',
+          '--disable-software-rasterizer'
         ]
       });
       logger.info('✅ Navegador Puppeteer inicializado para generación de PDFs');
     } catch (error) {
-      logger.error('❌ Error inicializando navegador Puppeteer', { error });
-      throw error;
+      logger.warn('⚠️ Puppeteer/Chromium no disponible; generación de PDFs con navegador deshabilitada', {
+        error: error instanceof Error ? error.message : String(error)
+      });
+      this.browser = null;
     }
   }
 
@@ -261,12 +272,10 @@ export class PDFService {
 
       // Esperar un poco para que se renderice completamente
       logger.info('⏳ Esperando renderizado completo...');
-      await page.waitForTimeout(3000);
+      await new Promise((r) => setTimeout(r, 3000));
 
-      // Verificar que la página está lista
-      const isReady = await page.evaluate(() => {
-        return document.readyState === 'complete';
-      });
+      // Verificar que la página está lista (expresión ejecutada en el contexto del navegador)
+      const isReady = await page.evaluate('document.readyState === "complete"') as boolean;
 
       if (!isReady) {
         logger.warn('⚠️ Página no completamente cargada, continuando de todos modos');
@@ -275,7 +284,7 @@ export class PDFService {
       logger.info('📄 Generando PDF desde página renderizada');
 
       // Generar PDF
-      pdfBuffer = await page.pdf({
+      const pdfResult = await page.pdf({
         format: 'A4',
         printBackground: true,
         margin: {
@@ -289,6 +298,7 @@ export class PDFService {
         footerTemplate: this.getFooterTemplate(),
         timeout: 30000
       });
+      pdfBuffer = Buffer.from(pdfResult);
 
       logger.info('✅ PDF de reporte ejecutivo generado exitosamente', {
         organizationId: reportData.organizationId,

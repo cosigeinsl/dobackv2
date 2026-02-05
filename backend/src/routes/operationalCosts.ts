@@ -464,9 +464,8 @@ router.get('/trends', async (req: Request, res: Response) => {
             filteredRecords = filteredRecords.filter(r => r.category === category);
         }
 
-        // Generar tendencias mensuales
-        const monthlyTrends = this.generateMonthlyTrends(filteredRecords);
-
+        const monthlyTrends = generateMonthlyTrends(filteredRecords) ?? [];
+        const safeTrends: Array<{ month: string; total: number }> = monthlyTrends ?? [];
         const trends = {
             period,
             entityId: entityId || 'all',
@@ -474,9 +473,9 @@ router.get('/trends', async (req: Request, res: Response) => {
             monthlyTrends,
             summary: {
                 totalCosts: filteredRecords.reduce((sum, r) => sum + r.amount, 0),
-                averageMonthly: monthlyTrends.reduce((sum, m) => sum + m.total, 0) / monthlyTrends.length,
-                trend: this.calculateTrend(monthlyTrends),
-                volatility: this.calculateVolatility(monthlyTrends)
+                averageMonthly: safeTrends.length > 0 ? safeTrends.reduce((sum, m) => sum + m.total, 0) / safeTrends.length : 0,
+                trend: safeTrends.length > 0 ? calculateTrend(safeTrends) : 'STABLE' as const,
+                volatility: safeTrends.length > 0 ? calculateVolatility(safeTrends) : 0
             }
         };
 

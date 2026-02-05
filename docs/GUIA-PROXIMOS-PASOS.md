@@ -133,7 +133,7 @@ docker run --name postgres-test \
   -e POSTGRES_PASSWORD=test123 \
   -e POSTGRES_DB=dobacksoft_test \
   -p 5433:5432 \
-  -d postgres:15
+  -d postgres:17
 
 # Verificar que está corriendo
 docker ps

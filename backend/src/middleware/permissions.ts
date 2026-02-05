@@ -2,15 +2,10 @@ import { NextFunction, Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { AppError } from './error';
-
-interface User {
-    id: number;
-    role: string;
-    organizationId: number;
-}
+import type { RequestUser } from '../types/auth';
 
 interface AuthRequest extends Request {
-    user?: User;
+    user?: RequestUser;
 }
 
 // Roles y sus permisos
@@ -41,7 +36,7 @@ export const requirePermission = (permission: string) => {
             const user = req.user;
 
             if (!user) {
-                throw new AppError(401, 'No autenticado');
+                throw new AppError('No autenticado', 401);
             }
 
             if (!hasPermission(user.role, permission)) {
@@ -51,7 +46,7 @@ export const requirePermission = (permission: string) => {
                     permission,
                     path: req.path
                 });
-                throw new AppError(403, 'No autorizado');
+                throw new AppError('No autorizado', 403);
             }
 
             next();
@@ -66,10 +61,10 @@ export const requireOrganizationAccess = () => {
     return (req: AuthRequest, res: Response, next: NextFunction) => {
         try {
             const user = req.user;
-            const organizationId = parseInt(req.params.organizationId);
+            const organizationId = req.params.organizationId as string;
 
             if (!user) {
-                throw new AppError(401, 'No autenticado');
+                throw new AppError('No autenticado', 401);
             }
 
             if (user.role !== 'ADMIN' && user.organizationId !== organizationId) {
@@ -79,7 +74,7 @@ export const requireOrganizationAccess = () => {
                     requestedOrganizationId: organizationId,
                     path: req.path
                 });
-                throw new AppError(403, 'No autorizado para acceder a esta organización');
+                throw new AppError('No autorizado para acceder a esta organización', 403);
             }
 
             next();
@@ -94,10 +89,10 @@ export const requireVehicleAccess = () => {
     return async (req: AuthRequest, res: Response, next: NextFunction) => {
         try {
             const user = req.user;
-            const vehicleId = parseInt(req.params.vehicleId);
+            const vehicleId = req.params.vehicleId as string;
 
             if (!user) {
-                throw new AppError(401, 'No autenticado');
+                throw new AppError('No autenticado', 401);
             }
 
             // Verificar si el vehículo pertenece a la organización del usuario
@@ -106,7 +101,7 @@ export const requireVehicleAccess = () => {
             });
 
             if (!vehicle) {
-                throw new AppError(404, 'Vehículo no encontrado');
+                throw new AppError('Vehículo no encontrado', 404);
             }
 
             if (user.role !== 'ADMIN' && user.organizationId !== vehicle.organizationId) {
@@ -117,7 +112,7 @@ export const requireVehicleAccess = () => {
                     vehicleId,
                     path: req.path
                 });
-                throw new AppError(403, 'No autorizado para acceder a este vehículo');
+                throw new AppError('No autorizado para acceder a este vehículo', 403);
             }
 
             next();

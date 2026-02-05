@@ -234,7 +234,7 @@ export const useDashboardExport = () => {
     const [exporting, setExporting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const buildExportData = useCallback(async (tabIndex: number, exportInputs: Partial<ExportData>): Promise<EnhancedTabExportData> => {
+    const buildExportData = useCallback(async (tabIndex: number, exportInputs: Partial<ExportData> & { exportOptions?: any }): Promise<EnhancedTabExportData> => {
         const defaultSubtitle = `Generado: ${formatDateTime(new Date())}`;
 
         const buildPanelGeneralExport = async (): Promise<EnhancedTabExportData> => {
@@ -394,15 +394,73 @@ export const useDashboardExport = () => {
                 });
             }
 
-            // ✅ CORRECCIÓN: Reemplazar tabla de resumen por tabla con TODAS las incidencias individuales
+            // ✅ MEJORA: Tablas de eventos categorizados por severidad
             if (allIncidentsRows.length > 0) {
+                // Agrupar eventos por severidad
+                const eventsBySeverity = {
+                    grave: allIncidentsRows.filter(row => row[4] === 'GRAVE' || row[4] === 'CRITICAL'),
+                    moderada: allIncidentsRows.filter(row => row[4] === 'MODERADA' || row[4] === 'MODERATE'),
+                    leve: allIncidentsRows.filter(row => row[4] === 'LEVE' || row[4] === 'LIGHT')
+                };
+
+                // Tabla de eventos por severidad (resumen)
+                tables.push({
+                    title: 'Eventos por Severidad',
+                    headers: ['Severidad', 'Cantidad', 'Porcentaje'],
+                    rows: [
+                        ['Grave', formatNumber(eventsBySeverity.grave.length), formatPercent((eventsBySeverity.grave.length / allIncidentsRows.length) * 100)],
+                        ['Moderada', formatNumber(eventsBySeverity.moderada.length), formatPercent((eventsBySeverity.moderada.length / allIncidentsRows.length) * 100)],
+                        ['Leve', formatNumber(eventsBySeverity.leve.length), formatPercent((eventsBySeverity.leve.length / allIncidentsRows.length) * 100)]
+                    ],
+                    footerText: `Total: ${formatNumber(allIncidentsRows.length)} eventos`,
+                    columnWidths: [60, 50, 70]
+                });
+
+                // Tabla de eventos por tipo (agrupados)
+                const eventsByType: Record<string, { grave: number; moderada: number; leve: number; total: number }> = {};
+                allIncidentsRows.forEach(row => {
+                    const eventType = row[1] as string;
+                    const severity = row[4] as string;
+                    if (!eventsByType[eventType]) {
+                        eventsByType[eventType] = { grave: 0, moderada: 0, leve: 0, total: 0 };
+                    }
+                    eventsByType[eventType].total++;
+                    if (severity === 'GRAVE' || severity === 'CRITICAL') {
+                        eventsByType[eventType].grave++;
+                    } else if (severity === 'MODERADA' || severity === 'MODERATE') {
+                        eventsByType[eventType].moderada++;
+                    } else {
+                        eventsByType[eventType].leve++;
+                    }
+                });
+
+                const typeTableRows = Object.entries(eventsByType)
+                    .sort((a, b) => b[1].total - a[1].total)
+                    .map(([type, counts]) => [
+                        type,
+                        formatNumber(counts.grave),
+                        formatNumber(counts.moderada),
+                        formatNumber(counts.leve),
+                        formatNumber(counts.total)
+                    ]);
+
+                if (typeTableRows.length > 0) {
+                    tables.push({
+                        title: 'Eventos por Tipo',
+                        headers: ['Tipo de Evento', 'Graves', 'Moderadas', 'Leves', 'Total'],
+                        rows: typeTableRows,
+                        footerText: `Total tipos: ${formatNumber(typeTableRows.length)}`,
+                        columnWidths: [70, 25, 25, 25, 25]
+                    });
+                }
+
+                // Tabla detallada de todos los eventos (si se solicita)
                 tables.push({
                     title: 'Desglose de incidencias según tipo',
                     headers: ['Vehículo', 'Tipo de Evento', 'Índice SI', 'Hora Evento', 'Severidad'],
                     rows: allIncidentsRows,
                     footerText: `Total incidencias: ${formatNumber(allIncidentsRows.length)}`,
-                    // ✅ CORRECCIÓN: Anchos de columna bien distribuidos - más espacio para primeras columnas
-                    columnWidths: [45, 70, 20, 40, 5] // Total: 180mm exacto, más espacio para Vehículo y Tipo
+                    columnWidths: [45, 70, 20, 40, 5]
                 });
             } else if (incidentRows.length > 0) {
                 // Fallback: si no se pudieron obtener las incidencias individuales, mostrar resumen
@@ -412,8 +470,117 @@ export const useDashboardExport = () => {
                     rows: incidentRows,
                     footerText: `Total incidencias: ${formatNumber(totalIncidents)}`,
                     subtitle: 'Nota: No se pudieron obtener las incidencias individuales. Mostrando resumen.',
-                    columnWidths: [150, 30] // Total: 180mm exacto
+                    columnWidths: [150, 30]
                 });
+            }
+
+            // ✅ MEJORA: Generar gráficas si se solicitan
+            const charts: any[] = [];
+            // Las opciones de exportación se pasan desde el componente que llama a exportTab
+            // Por ahora generamos gráficas si hay datos disponibles
+            const shouldIncludeCharts = exportInputs.exportOptions?.includeCharts !== false;
+            if (shouldIncludeCharts) {
+                try {
+                    // Gráfica de distribución por severidad
+                    if (totalIncidents > 0) {
+                        const chartUrl = `https://quickchart.io/chart?c=${encodeURIComponent(JSON.stringify({
+                            type: 'pie',
+                            data: {
+                                labels: ['Graves', 'Moderadas', 'Leves'],
+                                datasets: [{
+                                    data: [criticalIncidents, moderateIncidents, lightIncidents],
+                                    backgroundColor: ['#dc2626', '#f97316', '#eab308']
+                                }]
+                            },
+                            options: {
+                                title: {
+                                    display: true,
+                                    text: 'Distribución de Eventos por Severidad',
+                                    fontSize: 16
+                                },
+                                legend: {
+                                    position: 'bottom'
+                                }
+                            }
+                        }))}`;
+
+                        try {
+                            const response = await fetch(chartUrl);
+                            const blob = await response.blob();
+                            const reader = new FileReader();
+                            const base64Image = await new Promise<string>((resolve, reject) => {
+                                reader.onloadend = () => resolve(reader.result as string);
+                                reader.onerror = reject;
+                                reader.readAsDataURL(blob);
+                            });
+
+                            charts.push({
+                                type: 'pie',
+                                title: 'Distribución de Eventos por Severidad',
+                                subtitle: `Total: ${formatNumber(totalIncidents)} eventos`,
+                                image: base64Image
+                            });
+                        } catch (fetchError) {
+                            logger.warn('Error generando gráfica de severidad', { fetchError });
+                        }
+                    }
+
+                    // Gráfica temporal de KPIs (si hay datos de actividad)
+                    if (activity && Object.keys(activity).length > 0) {
+                        const chartUrl = `https://quickchart.io/chart?c=${encodeURIComponent(JSON.stringify({
+                            type: 'bar',
+                            data: {
+                                labels: ['Horas Conducción', 'Km Recorridos', 'Rotativo %', 'Incidencias'],
+                                datasets: [{
+                                    label: 'Valores',
+                                    data: [
+                                        parseFloat(drivingHours.replace(':', '.')) || 0,
+                                        totalKm / 100, // Escalar para visualización
+                                        rotativoPercentage,
+                                        totalIncidents
+                                    ],
+                                    backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444']
+                                }]
+                            },
+                            options: {
+                                title: {
+                                    display: true,
+                                    text: 'KPIs Principales del Periodo',
+                                    fontSize: 16
+                                },
+                                scales: {
+                                    yAxes: [{
+                                        ticks: {
+                                            beginAtZero: true
+                                        }
+                                    }]
+                                }
+                            }
+                        }))}`;
+
+                        try {
+                            const response = await fetch(chartUrl);
+                            const blob = await response.blob();
+                            const reader = new FileReader();
+                            const base64Image = await new Promise<string>((resolve, reject) => {
+                                reader.onloadend = () => resolve(reader.result as string);
+                                reader.onerror = reject;
+                                reader.readAsDataURL(blob);
+                            });
+
+                            charts.push({
+                                type: 'bar',
+                                title: 'KPIs Principales del Periodo',
+                                subtitle: 'Resumen de métricas clave',
+                                image: base64Image
+                            });
+                        } catch (fetchError) {
+                            logger.warn('Error generando gráfica de KPIs', { fetchError });
+                        }
+                    }
+                } catch (error) {
+                    logger.warn('Error generando gráficas para PDF del panel', { error });
+                }
             }
 
             return {
@@ -423,7 +590,8 @@ export const useDashboardExport = () => {
                 description: 'Visión ejecutiva del desempeño de la flota y su impacto en estabilidad operativa.',
                 kpis,
                 sections,
-                tables
+                tables,
+                charts: charts.length > 0 ? charts : undefined
             };
         };
 

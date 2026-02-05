@@ -124,12 +124,12 @@ async function regenerarViolacionesVelocidad(organizationId?: string) {
 
                     if (speedViolationsData.length > 0) {
                         // Limpiar registros previos para esta sesión
-                        await prisma.speed_violations.deleteMany({
+                        await prisma.speedViolation.deleteMany({
                             where: { sessionId: session.id }
                         }).catch(() => {});
 
                         // Guardar nuevas violaciones
-                        await prisma.speed_violations.createMany({
+                        await prisma.speedViolation.createMany({
                             data: speedViolationsData,
                             skipDuplicates: true
                         });
@@ -147,7 +147,7 @@ async function regenerarViolacionesVelocidad(organizationId?: string) {
                     }
                 } else {
                     // Limpiar violaciones previas si no hay excesos
-                    await prisma.speed_violations.deleteMany({
+                    await prisma.speedViolation.deleteMany({
                         where: { sessionId: session.id }
                     }).catch(() => {});
 

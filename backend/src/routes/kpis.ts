@@ -17,6 +17,7 @@ import { kpisSummaryService } from '../services/kpis/KPIsSummaryService';
 import { kpiTimelineService } from '../services/kpis/KPITimelineService';
 import { createLogger } from '../utils/logger';
 import { getOrgId, parseDates, parseFilters } from './kpis/helpers';
+import { sendSuccess, sendError, sendValidationError, sendNotFoundError } from '../utils/apiResponse';
 
 const router = Router();
 const logger = createLogger('KPIRoutes');
@@ -27,14 +28,14 @@ const logger = createLogger('KPIRoutes');
  */
 router.get('/test', authenticate, requireOrg, async (req: Request, res: Response) => {
     try {
-        res.json({
-            success: true,
+        // ✅ CORRECCIÓN P1: Usar formato estandarizado
+        sendSuccess(res, {
             message: 'Endpoint de prueba funcionando',
             timestamp: new Date().toISOString()
         });
     } catch (error: any) {
         logger.error('Error en endpoint de prueba:', error);
-        res.status(500).json({ success: false, error: error.message });
+        sendError(res, error, 500);
     }
 });
 
@@ -46,16 +47,13 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
     try {
         const orgId = getOrgId(req);
         if (!orgId) {
-            return res.status(400).json({ success: false, error: 'Organization ID not found' });
+            return sendValidationError(res, 'Organization ID not found');
         }
 
         const { from, to, vehicleIds, force } = parseFilters(req);
 
         if (!from || !to) {
-            return res.status(400).json({
-                success: false,
-                error: 'Rango de fechas obligatorio: from y to (YYYY-MM-DD)'
-            });
+            return sendValidationError(res, 'Rango de fechas obligatorio: from y to (YYYY-MM-DD)');
         }
 
         const { dateFrom, dateToExclusive } = parseDates(from, to);
@@ -72,7 +70,7 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
             const cached = await kpiCacheService.get(cacheFilters);
             if (cached) {
                 logger.info('♻️ Respondiendo con KPIs desde cache');
-                return res.json({ success: true, data: cached });
+                return sendSuccess(res, cached);
             }
         }
 
@@ -91,6 +89,29 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
 
         const sessionIds = sessions.map(s => s.id);
 
+        // ✅ LOG: Verificar qué se está consultando
+        logger.info('📊 Panel de Control - Consultando KPIs', {
+            organizationId: orgId,
+            from,
+            to,
+            dateFrom: dateFrom?.toISOString(),
+            dateToExclusive: dateToExclusive?.toISOString(),
+            vehicleIds: vehicleIds?.length || 0,
+            vehicleIdsList: vehicleIds,
+            sessionsFound: sessions.length,
+            sessionIds: sessionIds.slice(0, 3),
+            force
+        });
+        
+        // ✅ LOG ADICIONAL: Mostrar valores en formato legible
+        console.log('📊 Panel de Control - Parámetros de consulta:', {
+            fecha: `${from} a ${to}`,
+            dateFrom: dateFrom?.toISOString(),
+            dateToExclusive: dateToExclusive?.toISOString(),
+            vehicleIds: vehicleIds,
+            sessions: sessions.length
+        });
+
         // Calcular resumen completo (usa precomputados si están disponibles y KPI_USE_PRECOMPUTED=true)
         const summary = await kpisSummaryService.getSummary({
             organizationId: orgId,
@@ -98,6 +119,20 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
             dateFrom,
             dateToExclusive,
             sessionIds
+        });
+
+        // ✅ LOG: Verificar qué se está devolviendo
+        logger.info('📊 Panel de Control - KPIs calculados (RESUMEN FINAL):', {
+            fecha: `${from} a ${to}`,
+            sesiones: sessionIds.length,
+            estados: summary.states?.states?.map((s: any) => ({
+                clave: s.key,
+                nombre: s.name,
+                segundos: s.duration_seconds,
+                formateado: s.duration_formatted
+            })),
+            total_segundos: summary.states?.total_time_seconds,
+            total_formateado: summary.states?.total_time_formatted
         });
 
         // Guardar en cache
@@ -109,10 +144,21 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
             }
         }
 
-        return res.json({ success: true, data: summary });
+        return sendSuccess(res, summary);
     } catch (error: any) {
-        logger.error('Error obteniendo resumen de KPIs:', error);
-        res.status(500).json({ success: false, error: error.message });
+        const orgId = getOrgId(req);
+        const { from, to, vehicleIds: vehicleIdsFromReq } = parseFilters(req);
+        logger.error('Error obteniendo resumen de KPIs:', {
+            message: error?.message,
+            stack: error?.stack,
+            name: error?.name,
+            code: error?.code,
+            orgId,
+            from,
+            to,
+            vehicleIdsCount: vehicleIdsFromReq?.length || 0
+        });
+        sendError(res, error, 500, 'KPI_SUMMARY_ERROR');
     }
 });
 
@@ -125,7 +171,7 @@ router.get('/states', authenticate, requireOrg, async (req: Request, res: Respon
     try {
         const orgId = getOrgId(req);
         if (!orgId) {
-            return res.status(400).json({ success: false, error: 'Organization ID not found' });
+            return sendValidationError(res, 'Organization ID not found');
         }
 
         const { from, to, vehicleIds } = parseFilters(req);
@@ -150,10 +196,10 @@ router.get('/states', authenticate, requireOrg, async (req: Request, res: Respon
             dateToExclusive
         });
 
-        return res.json({ success: true, data: states });
+        return sendSuccess(res, states);
     } catch (error: any) {
         logger.error('Error obteniendo estados:', error);
-        res.status(500).json({ success: false, error: error.message });
+        sendError(res, error, 500);
     }
 });
 
@@ -166,7 +212,7 @@ router.get('/ingestion-summary', authenticate, requireOrg, async (req: Request, 
     try {
         const orgId = getOrgId(req);
         if (!orgId) {
-            return res.status(400).json({ success: false, error: 'Organization ID not found' });
+            return sendValidationError(res, 'Organization ID not found');
         }
 
         const { from, to, vehicleIds } = parseFilters(req);
@@ -212,13 +258,10 @@ router.get('/ingestion-summary', authenticate, requireOrg, async (req: Request, 
             rotativo: totals.rotativo
         });
 
-        return res.json({
-            success: true,
-            data: { totals, sessions: results }
-        });
+        return sendSuccess(res, { totals, sessions: results });
     } catch (error: any) {
         logger.error('Error obteniendo resumen de ingesta:', error);
-        res.status(500).json({ success: false, error: error.message });
+        sendError(res, error, 500, 'KPI_INGESTION_ERROR');
     }
 });
 
@@ -230,7 +273,7 @@ router.get('/geofences-report', authenticate, requireOrg, async (req: Request, r
     try {
         const orgId = getOrgId(req);
         if (!orgId) {
-            return res.status(400).json({ success: false, error: 'Organization ID not found' });
+            return sendValidationError(res, 'Organization ID not found');
         }
 
         const candidatePaths = [
@@ -245,27 +288,16 @@ router.get('/geofences-report', authenticate, requireOrg, async (req: Request, r
 
         if (!reportPath) {
             logger.warn('Reporte geocercas no encontrado en rutas candidatas', { candidatePaths });
-            return res.status(404).json({
-                success: false,
-                error: 'Reporte no disponible actualmente',
-                candidatePaths
-            });
+            return sendNotFoundError(res, 'Reporte de geocercas');
         }
 
         const rawContent = await fs.promises.readFile(reportPath, 'utf8');
         const payload = JSON.parse(rawContent);
 
-        return res.json({
-            success: true,
-            organizationId: orgId,
-            data: payload
-        });
+        return sendSuccess(res, { organizationId: orgId, ...payload });
     } catch (error: any) {
         logger.error('Error leyendo reporte geocercas + rotativo + GPS', { error: error?.message || error });
-        return res.status(500).json({
-            success: false,
-            error: 'No se pudo leer el reporte solicitado'
-        });
+        return sendError(res, 'No se pudo leer el reporte solicitado', 500, 'GEOFENCES_REPORT_ERROR');
     }
 });
 
@@ -278,16 +310,13 @@ router.get('/activity', authenticate, requireOrg, async (req: Request, res: Resp
     try {
         const orgId = getOrgId(req);
         if (!orgId) {
-            return res.status(400).json({ success: false, error: 'Organization ID not found' });
+            return sendValidationError(res, 'Organization ID not found');
         }
 
         const { from, to, vehicleIds } = parseFilters(req);
 
         if (!from || !to) {
-            return res.status(400).json({
-                success: false,
-                error: 'Rango de fechas obligatorio: from y to (YYYY-MM-DD)'
-            });
+            return sendValidationError(res, 'Rango de fechas obligatorio: from y to (YYYY-MM-DD)');
         }
 
         const { dateFrom, dateToExclusive } = parseDates(from, to);
@@ -311,10 +340,10 @@ router.get('/activity', authenticate, requireOrg, async (req: Request, res: Resp
             sessionIds
         });
 
-        return res.json({ success: true, data: summary.activity });
+        return sendSuccess(res, summary.activity);
     } catch (error: any) {
         logger.error('Error obteniendo métricas de actividad:', error);
-        res.status(500).json({ success: false, error: error.message });
+        sendError(res, error, 500, 'KPI_ACTIVITY_ERROR');
     }
 });
 
@@ -327,16 +356,13 @@ router.get('/stability', authenticate, requireOrg, async (req: Request, res: Res
     try {
         const orgId = getOrgId(req);
         if (!orgId) {
-            return res.status(400).json({ success: false, error: 'Organization ID not found' });
+            return sendValidationError(res, 'Organization ID not found');
         }
 
         const { from, to, vehicleIds } = parseFilters(req);
 
         if (!from || !to) {
-            return res.status(400).json({
-                success: false,
-                error: 'Rango de fechas obligatorio: from y to (YYYY-MM-DD)'
-            });
+            return sendValidationError(res, 'Rango de fechas obligatorio: from y to (YYYY-MM-DD)');
         }
 
         const { dateFrom, dateToExclusive } = parseDates(from, to);
@@ -360,10 +386,10 @@ router.get('/stability', authenticate, requireOrg, async (req: Request, res: Res
             sessionIds
         });
 
-        return res.json({ success: true, data: summary.stability });
+        return sendSuccess(res, summary.stability);
     } catch (error: any) {
         logger.error('Error obteniendo métricas de estabilidad:', error);
-        res.status(500).json({ success: false, error: error.message });
+        sendError(res, error, 500, 'KPI_STABILITY_ERROR');
     }
 });
 

@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { AppError } from '../middleware/error';
 import { AuthService } from '../services/AuthService';
 import { NotificationService } from '../services/NotificationService';
-import { AuthRequest, AuthResponse } from '../types/auth';
+import { AuthRequest, AuthResponse, UserWithoutPassword } from '../types/auth';
 import { ApiError } from '../utils/ApiError';
 import { logger } from '../utils/logger';
 
@@ -30,7 +30,12 @@ export class AuthController {
             res.json(result);
         } catch (error) {
             logger.error('Error en login', { error });
-            if (error instanceof AppError) {
+            if (error instanceof ApiError) {
+                res.status(error.statusCode).json({
+                    success: false,
+                    error: error.message
+                });
+            } else if (error instanceof AppError) {
                 res.status(error.statusCode).json({
                     success: false,
                     error: error.message,
@@ -53,11 +58,11 @@ export class AuthController {
                 throw new AppError('Token no proporcionado', 401);
             }
 
-            const result = await this.authService.verifyToken(token);
+            const valid = await this.authService.verifyToken(token);
 
             res.json({
                 success: true,
-                data: result.data
+                data: { valid }
             });
         } catch (error) {
             logger.error('Error en verificación de token', { error });
@@ -162,7 +167,7 @@ export class AuthController {
         }
     };
 
-    public getCurrentUser = async (req: Request, res: Response) => {
+    public getCurrentUser = async (req: AuthRequest, res: Response) => {
         try {
             if (!req.user?.id) {
                 return res.status(401).json({
@@ -171,10 +176,10 @@ export class AuthController {
                 });
             }
 
-            const result = await this.authService.getCurrentUser(req.user.id);
+            const userData = await this.authService.getCurrentUser(req.user.id);
             res.json({
                 success: true,
-                data: result.data
+                data: userData
             });
         } catch (error) {
             logger.error('Error al obtener usuario actual', { error });
@@ -193,7 +198,7 @@ export class AuthController {
         }
     };
 
-    public updateCurrentUser = async (req: Request, res: Response) => {
+    public updateCurrentUser = async (req: AuthRequest, res: Response) => {
         try {
             const userData = req.body;
             const user = await this.authService.updateUser(req.user!.id, userData);
@@ -226,7 +231,7 @@ export class AuthController {
                 });
             }
 
-            await this.authService.changePassword(req.user!.id, currentPassword, newPassword);
+            await this.authService.changePassword((req as AuthRequest).user!.id, currentPassword, newPassword);
 
             res.json({
                 success: true,
@@ -250,11 +255,10 @@ export class AuthController {
     public logout = async (req: Request, res: Response) => {
         try {
             const token = req.headers.authorization?.split(' ')[1];
-            const result = await this.authService.logout(token || '');
+            await this.authService.logout(token || '');
 
             res.json({
-                success: true,
-                data: result.data
+                success: true
             });
         } catch (error) {
             logger.error('Error en logout', { error });
@@ -328,7 +332,7 @@ export class AuthController {
         }
     };
 
-    public getSessions = async (req: Request, res: Response) => {
+    public getSessions = async (req: AuthRequest, res: Response) => {
         try {
             const sessions = await this.authService.getUserSessions(req.user!.id);
 
@@ -342,7 +346,7 @@ export class AuthController {
         }
     };
 
-    public revokeSession = async (req: Request, res: Response) => {
+    public revokeSession = async (req: AuthRequest, res: Response) => {
         try {
             const { sessionId } = req.params;
             await this.authService.revokeSession(req.user!.id, sessionId);
@@ -357,7 +361,7 @@ export class AuthController {
         }
     };
 
-    public revokeAllSessions = async (req: Request, res: Response) => {
+    public revokeAllSessions = async (req: AuthRequest, res: Response) => {
         try {
             await this.authService.revokeAllSessions(req.user!.id);
 
@@ -373,27 +377,28 @@ export class AuthController {
 
     public getProfile = async (req: AuthRequest, res: Response<AuthResponse>) => {
         try {
-            if (!req.user?.userId) {
+            if (!req.user?.id) {
                 return res.status(401).json({
                     success: false,
-                    message: 'No autorizado'
+                    error: 'No autorizado'
                 });
             }
 
-            const user = await this.authService.getProfile(req.user.userId);
+            const userData = await this.authService.getCurrentUser(req.user.id);
 
             return res.json({
                 success: true,
                 data: {
-                    user,
-                    token: '' // No enviamos token en el perfil
+                    user: userData as UserWithoutPassword,
+                    access_token: '',
+                    refresh_token: ''
                 }
             });
         } catch (error) {
             logger.error('Error al obtener perfil:', error);
             return res.status(404).json({
                 success: false,
-                message: error instanceof Error ? error.message : 'Error al obtener el perfil'
+                error: error instanceof Error ? error.message : 'Error al obtener el perfil'
             });
         }
     };

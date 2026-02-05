@@ -1,10 +1,12 @@
 import { Router } from 'express';
 import { createVehicle, deleteVehicle, getVehicle, getVehicles, updateVehicle } from '../controllers/vehiclesController';
-import { extractOrganizationId, requireAdmin, requireAuth } from '../middleware/auth';
+import { authenticate, requireAdmin } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = Router();
 
-router.use(requireAuth, extractOrganizationId);
+// authenticate carga usuario desde BD (organizationId actual); requireOrg asigna req.orgId
+router.use(authenticate, requireOrg);
 
 router.get('/', getVehicles);
 router.get('/:id', getVehicle);

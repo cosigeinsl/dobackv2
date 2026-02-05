@@ -18,8 +18,9 @@ export class AdminService {
                     email: data.email,
                     name: data.name,
                     role: data.role,
-                    organizationId: data.organizationId,
-                    password: data.password
+                    Organization: { connect: { id: data.organizationId } },
+                    password: data.password,
+                    updatedAt: new Date()
                 }
             });
             return user;
@@ -38,7 +39,9 @@ export class AdminService {
         description?: string;
         apiKey: string;
     }): Promise<Organization> {
-        return prisma.organization.create({ data });
+        return prisma.organization.create({
+            data: { name: data.name, apiKey: data.apiKey, updatedAt: new Date() }
+        });
     }
 
     async getOrganizationById(id: string): Promise<Organization | null> {

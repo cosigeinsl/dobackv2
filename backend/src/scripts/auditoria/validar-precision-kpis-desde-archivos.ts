@@ -472,7 +472,7 @@ export async function validateKPIsPrecision(
     const dbRotativoSeconds = rotativoSamples.length * 15; // 15 segundos por muestra
     
     // Obtener tiempo fuera de parque para calcular % rotativo
-    const operationalSegments = await prisma.operational_state_segments.findMany({
+    const operationalSegments = await prisma.operationalStateSegment.findMany({
         where: {
             sessionId: { in: sessionIds },
             clave: { in: [2, 3, 5] }

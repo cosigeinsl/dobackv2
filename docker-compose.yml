@@ -1,0 +1,88 @@
+# DobackSoft - Prod/Comercial: stack completo (db, redis, backend, frontend)
+# Uso: docker compose up -d
+# Requiere .env con POSTGRES_USER, POSTGRES_PASSWORD, JWT_SECRET, etc. (ver .env.docker.example)
+# (version obsoleto en Docker Compose v2, omitido)
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    container_name: dobacksoft-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-dobacksoft}
+    ports:
+      - "5433:5432"   # 5433 en tu PC → 5432 dentro del contenedor (para no chocar con PostgreSQL local en 5432)
+    volumes:
+      - dobacksoft_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-dobacksoft}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: dobacksoft-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - dobacksoft_redis:/data
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.prod
+    container_name: dobacksoft-backend
+    environment:
+      NODE_ENV: production
+      PORT: 9998
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-dobacksoft}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-${JWT_SECRET}}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5174}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5174}
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["sh", "-c", "npx prisma migrate deploy --schema=prisma/schema.prisma && node dist/src/index.js"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9998/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    ports:
+      - "9998:9998"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    container_name: dobacksoft-frontend
+    ports:
+      - "5174:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  dobacksoft_pgdata:
+  dobacksoft_redis:

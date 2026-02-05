@@ -677,10 +677,12 @@ class RiskZoneAnalysisService extends EventEmitter {
         insights.push(`La zona con mayor riesgo es ${zones.find(z => z.id === highestRisk.zoneId)?.name} con un score de ${highestRisk.score}`);
         insights.push(`La zona con menor riesgo es ${zones.find(z => z.id === lowestRisk.zoneId)?.name} con un score de ${lowestRisk.score}`);
 
-        const avgResponseTime = Object.values(metrics.averageResponseTime).reduce((acc: number, val: any) => acc + val, 0) / zones.length;
+        const sumResponse = Object.values(metrics.averageResponseTime).reduce((acc: number, val: unknown) => acc + Number(val), 0) as number;
+        const zoneCount = zones.length;
+        const avgResponseTime = zoneCount > 0 ? sumResponse / zoneCount : 0;
         insights.push(`El tiempo promedio de respuesta en todas las zonas es de ${avgResponseTime.toFixed(1)} minutos`);
 
-        const totalIncidents = Object.values(metrics.incidentCount).reduce((acc: number, val: any) => acc + val, 0);
+        const totalIncidents = Object.values(metrics.incidentCount).reduce((acc: number, val: unknown) => acc + Number(val), 0);
         insights.push(`Total de incidentes históricos analizados: ${totalIncidents}`);
 
         return insights;

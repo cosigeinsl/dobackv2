@@ -93,13 +93,13 @@ export class AuthService {
                 organizationId: user.organizationId
             };
 
-            const access_token = jwt.sign(tokenPayload, this.jwtSecret, {
+            const access_token = jwt.sign(tokenPayload, this.jwtSecret as jwt.Secret, {
                 expiresIn: this.jwtExpiresIn
-            });
+            } as jwt.SignOptions);
 
-            const refresh_token = jwt.sign(tokenPayload, this.jwtSecret, {
+            const refresh_token = jwt.sign(tokenPayload, this.jwtSecret as jwt.Secret, {
                 expiresIn: '7d'
-            });
+            } as jwt.SignOptions);
 
             logger.info(`Usuario ${email} inició sesión correctamente`);
 
@@ -185,13 +185,13 @@ export class AuthService {
                 organizationId: user.organizationId
             };
 
-            const new_access_token = jwt.sign(tokenPayload, this.jwtSecret, {
+            const new_access_token = jwt.sign(tokenPayload, this.jwtSecret as jwt.Secret, {
                 expiresIn: this.jwtExpiresIn
-            });
+            } as jwt.SignOptions);
 
-            const new_refresh_token = jwt.sign(tokenPayload, this.jwtSecret, {
+            const new_refresh_token = jwt.sign(tokenPayload, this.jwtSecret as jwt.Secret, {
                 expiresIn: '7d'
-            });
+            } as jwt.SignOptions);
 
             return {
                 success: true,
@@ -207,6 +207,41 @@ export class AuthService {
                 message: 'Error al refrescar token'
             };
         }
+    }
+
+    async logout(_token: string): Promise<void> {
+        // Token se invalida en cliente; auditoría opcional
+    }
+
+    async getCurrentUser(userId: string): Promise<{
+        success: boolean;
+        data?: {
+            id: string;
+            email: string;
+            name: string;
+            role: string;
+            organizationId: string | null;
+            status: string;
+            createdAt: Date;
+            updatedAt: Date;
+        };
+        error?: string;
+    }> {
+        const user = await prisma.user.findUnique({ where: { id: userId } });
+        if (!user) return { success: false, error: 'Usuario no encontrado' };
+        return {
+            success: true,
+            data: {
+                id: user.id,
+                email: user.email,
+                name: user.name,
+                role: user.role,
+                organizationId: user.organizationId,
+                status: user.status,
+                createdAt: user.createdAt,
+                updatedAt: user.updatedAt,
+            },
+        };
     }
 }
 

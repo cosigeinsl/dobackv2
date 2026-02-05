@@ -2,7 +2,7 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore falta tipos
 import fetch from 'node-fetch';
-import { logger } from '../utils/logger';
+import { logger } from '../logger';
 
 const TOKEN = process.env.MAPBOX_TOKEN;
 if (!TOKEN) {

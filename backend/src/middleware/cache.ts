@@ -198,13 +198,18 @@ export function invalidateOrgCache() {
 
 /**
  * Endpoint de health check para Redis
+ * success: false cuando Redis no está corriendo (no solo cuando falla la petición)
  */
 export async function cacheHealthCheck(req: Request, res: Response) {
     try {
         const stats = await redisService.getStats();
-        
-        res.json({
-            success: true,
+
+        const healthy = stats.connected;
+        res.status(healthy ? 200 : 503).json({
+            success: healthy,
+            message: healthy
+                ? 'Redis conectado'
+                : 'Redis no está corriendo. Caché y colas deshabilitados. Iniciar Redis en localhost:6379 (ej. docker-compose -f frontend/frontend/docker-compose.redis.yml up -d).',
             redis: {
                 connected: stats.connected,
                 dbSize: stats.dbSize,
@@ -215,8 +220,9 @@ export async function cacheHealthCheck(req: Request, res: Response) {
     } catch (error: any) {
         res.status(500).json({
             success: false,
-            error: 'Error obteniendo estado de Redis',
-            message: error.message
+            message: 'Error obteniendo estado de Redis',
+            error: error.message,
+            redis: { connected: false }
         });
     }
 }

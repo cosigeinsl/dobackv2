@@ -57,14 +57,11 @@ router.get('/critical-points', async (req, res) => {
 
         logger.info('Obteniendo puntos críticos', { organizationId, filters });
 
-        // Construir condiciones de filtro
+        // Construir condiciones de filtro (stability_events se filtra por Session)
         const whereConditions: any = {
-            vehicle: {
-                organizationId
-            }
+            Session: { organizationId }
         };
 
-        // Filtro por fechas
         if (filters.startDate && filters.endDate) {
             whereConditions.timestamp = {
                 gte: new Date(filters.startDate),
@@ -72,37 +69,31 @@ router.get('/critical-points', async (req, res) => {
             };
         }
 
-        // Filtro por vehículos
         if (filters.vehicleIds && filters.vehicleIds.length > 0) {
-            whereConditions.vehicleId = {
-                in: filters.vehicleIds
-            };
+            whereConditions.Session = { ...whereConditions.Session, vehicleId: { in: filters.vehicleIds } };
         }
 
-        // Filtro por parque
         if (filters.parkId) {
-            whereConditions.park = filters.parkId;
+            whereConditions.Session = { ...whereConditions.Session, parkId: filters.parkId };
         }
 
-        // Obtener eventos de estabilidad
         const events = await prisma.stability_events.findMany({
             where: whereConditions,
             select: {
                 id: true,
-                vehicleId: true,
-                vehicle: {
+                session_id: true,
+                Session: {
                     select: {
-                        name: true
+                        vehicleId: true,
+                        Vehicle: { select: { name: true } }
                     }
                 },
                 timestamp: true,
                 lat: true,
-                lng: true,
-                location: true,
+                lon: true,
                 severity: true,
-                stability: true,
                 speed: true,
-                rotativo: true
+                rotativoState: true
             },
             orderBy: { timestamp: 'desc' }
         });
@@ -113,40 +104,40 @@ router.get('/critical-points', async (req, res) => {
         const pointsMap = new Map<string, CriticalPoint>();
 
         events.forEach((event) => {
-            // Agrupar por ubicación (redondeado a 4 decimales)
-            const key = `${event.lat.toFixed(4)},${event.lng.toFixed(4)}`;
+            const lat = event.lat ?? 0;
+            const lon = event.lon ?? 0;
+            const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+            const vehicleId = event.Session?.vehicleId ?? 'unknown';
+            const location = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
 
             if (pointsMap.has(key)) {
                 const point = pointsMap.get(key)!;
                 point.frequency++;
-                point.vehicleIds = [...new Set([...point.vehicleIds, event.vehicleId])];
+                point.vehicleIds = [...new Set([...point.vehicleIds, vehicleId])];
 
-                // Actualizar última ocurrencia si es más reciente
                 if (new Date(event.timestamp) > new Date(point.lastOccurrence)) {
                     point.lastOccurrence = event.timestamp.toISOString();
                 }
 
-                // Mantener la severidad más alta
                 const severityOrder = { grave: 3, moderada: 2, leve: 1 };
                 const currentSeverityOrder = severityOrder[point.severity];
-                const eventSeverityOrder = severityOrder[event.severity as keyof typeof severityOrder] || 0;
+                const eventSeverityOrder = severityOrder[normalizeSeverityLower(event.severity ?? '') as keyof typeof severityOrder] || 0;
 
                 if (eventSeverityOrder > currentSeverityOrder) {
-                    point.severity = event.severity as 'grave' | 'moderada' | 'leve';
+                    point.severity = (normalizeSeverityLower(event.severity ?? '') || 'leve') as 'grave' | 'moderada' | 'leve';
                 }
             } else {
-                // Solo crear punto si la severidad es válida
-                const normalizedSeverity = normalizeSeverityLower(event.severity) || 'leve';
+                const normalizedSeverity = normalizeSeverityLower(event.severity ?? '') || 'leve';
 
                 pointsMap.set(key, {
                     id: key,
-                    lat: event.lat,
-                    lng: event.lng,
-                    location: event.location,
+                    lat,
+                    lng: lon,
+                    location,
                     severity: normalizedSeverity,
                     frequency: 1,
                     lastOccurrence: event.timestamp.toISOString(),
-                    vehicleIds: [event.vehicleId]
+                    vehicleIds: [vehicleId]
                 });
             }
         });
@@ -219,11 +210,8 @@ router.get('/events', async (req, res) => {
 
         logger.info('Obteniendo eventos de estabilidad', { organizationId, filters });
 
-        // Construir condiciones de filtro
         const whereConditions: any = {
-            vehicle: {
-                organizationId
-            }
+            Session: { organizationId }
         };
 
         // Filtro por fechas
@@ -234,19 +222,14 @@ router.get('/events', async (req, res) => {
             };
         }
 
-        // Filtro por vehículos
         if (filters.vehicleIds && filters.vehicleIds.length > 0) {
-            whereConditions.vehicleId = {
-                in: filters.vehicleIds
-            };
+            whereConditions.Session = { ...whereConditions.Session, vehicleId: { in: filters.vehicleIds } };
         }
 
-        // Filtro por parque
         if (filters.parkId) {
-            whereConditions.park = filters.parkId;
+            whereConditions.Session = { ...whereConditions.Session, parkId: filters.parkId };
         }
 
-        // Filtro por severidad
         if (filters.severity && filters.severity !== 'all') {
             const normalizedSeverity = normalizeSeverityLower(filters.severity);
             if (normalizedSeverity) {
@@ -254,55 +237,54 @@ router.get('/events', async (req, res) => {
             }
         }
 
-        // Obtener eventos
         const events = await prisma.stability_events.findMany({
             where: whereConditions,
             select: {
                 id: true,
-                vehicleId: true,
-                vehicle: {
+                session_id: true,
+                Session: {
                     select: {
-                        name: true
+                        vehicleId: true,
+                        Vehicle: { select: { name: true } }
                     }
                 },
                 timestamp: true,
                 lat: true,
-                lng: true,
-                location: true,
+                lon: true,
                 severity: true,
-                stability: true,
                 speed: true,
-                rotativo: true,
-                acceleration: true,
-                heading: true,
-                description: true,
-                sessionId: true
+                rotativoState: true,
+                details: true
             },
             orderBy: { timestamp: 'desc' },
-            take: 1000 // Limitar a 1000 eventos para rendimiento
+            take: 1000
         });
 
         logger.info(`Encontrados ${events.length} eventos de estabilidad`);
+
+        const formatLoc = (lat: number | null | undefined, lon: number | null | undefined) =>
+            lat != null && lon != null ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : '0.0000, 0.0000';
+        const detailsDesc = (d: unknown) => (d && typeof d === 'object' && 'description' in d ? (d as { description?: string }).description : null);
 
         res.json({
             success: true,
             data: {
                 events: events.map(event => ({
                     id: event.id,
-                    vehicleId: event.vehicleId,
-                    vehicleName: event.vehicle.name,
+                    vehicleId: event.Session?.vehicleId ?? '',
+                    vehicleName: event.Session?.Vehicle?.name ?? '',
                     timestamp: event.timestamp.toISOString(),
                     lat: event.lat,
-                    lng: event.lng,
-                    location: event.location,
+                    lng: event.lon,
+                    location: formatLoc(event.lat, event.lon),
                     severity: event.severity,
-                    stability: event.stability,
+                    stability: null,
                     speed: event.speed,
-                    rotativo: event.rotativo,
-                    acceleration: event.acceleration,
-                    heading: event.heading,
-                    description: event.description,
-                    sessionId: event.sessionId
+                    rotativo: event.rotativoState === 1,
+                    acceleration: null,
+                    heading: null,
+                    description: detailsDesc(event.details),
+                    sessionId: event.session_id
                 })),
                 total: events.length,
                 filters

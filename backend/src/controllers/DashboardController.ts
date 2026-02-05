@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { AuthRequest } from '../types/auth';
 import { DashboardService } from '../services/DashboardService';
 import { logger } from '../utils/logger';
 
@@ -9,7 +10,7 @@ export class DashboardController {
         this.dashboardService = new DashboardService();
     }
 
-    async getStats(req: Request, res: Response) {
+    async getStats(req: AuthRequest, res: Response) {
         try {
             const organizationId = req.user?.organizationId;
 
@@ -45,7 +46,7 @@ export class DashboardController {
         }
     }
 
-    async getVehicleStats(req: Request, res: Response) {
+    async getVehicleStats(req: AuthRequest, res: Response) {
         try {
             const organizationId = req.user?.organizationId;
 
@@ -75,7 +76,7 @@ export class DashboardController {
         }
     }
 
-    async getRecentSessions(req: Request, res: Response) {
+    async getRecentSessions(req: AuthRequest, res: Response) {
         try {
             const organizationId = req.user?.organizationId;
             const limit = parseInt(req.query.limit as string) || 5;

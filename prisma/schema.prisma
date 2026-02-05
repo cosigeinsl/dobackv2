@@ -1,5 +1,6 @@
 generator client {
   provider = "prisma-client-js"
+  output   = "../backend/node_modules/.prisma/client"
 }
 
 datasource db {
@@ -157,6 +158,77 @@ model DataQualityMetrics {
 
   @@index([porcentajeGPSValido(sort: Desc)], map: "idx_data_quality_percentage")
   @@index([sessionId], map: "idx_data_quality_session")
+}
+
+// ✅ PLASMA: Tabla de Evidencia para persistir evidencia calculada
+model Evidence {
+  id                     String   @id @default(dbgenerated("gen_random_uuid()"))
+  sessionId              String
+  gpsMeasurementId       String? // GpsMeasurement.id (si es evidencia de GPS)
+  stabilityMeasurementId String? // StabilityMeasurement.id (si es evidencia de Estabilidad)
+  eventId                String? // stability_events.id (si es evidencia de evento)
+  type                   String // "TEMPORAL_CORRELATION", "GPS_QUALITY", "SI_VALIDATION", "GPS_CORRELATION"
+  confidence             Float
+  method                 String // "OFFSET_MEDIAN", "HAVERSINE", "TEMPORAL_WINDOW", etc.
+  source                 Json? // { sensor: "GPS", calibration: "...", accuracy: "..." }
+  validated              Json? // { passed: true, validations: [...], timestamp: "..." }
+  metadata               Json? // Datos adicionales (offsetMs, proximitySeconds, etc.)
+  createdAt              DateTime @default(now())
+
+  Session              Session               @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  GpsMeasurement       GpsMeasurement?       @relation(fields: [gpsMeasurementId], references: [id], map: "Evidence_gpsMeasurementId_fkey")
+  StabilityMeasurement StabilityMeasurement? @relation(fields: [stabilityMeasurementId], references: [id], map: "Evidence_stabilityMeasurementId_fkey")
+  stability_events     stability_events?     @relation(fields: [eventId], references: [id], map: "Evidence_eventId_fkey")
+
+  @@index([sessionId])
+  @@index([eventId])
+  @@index([gpsMeasurementId])
+  @@index([stabilityMeasurementId])
+  @@index([type])
+}
+
+// ✅ PLASMA: Lentes de Interpretación (configurables)
+model Lens {
+  id             String   @id @default(dbgenerated("gen_random_uuid()"))
+  name           String // "STABILITY_LENS_V1", "CONSERVATIVE_LENS", "AGGRESSIVE_LENS"
+  version        String   @default("1.0")
+  description    String?
+  config         Json // { thresholds: { event: 0.50, grave: 0.20, ... }, rules: [...] }
+  isActive       Boolean  @default(true)
+  isDefault      Boolean  @default(false)
+  organizationId String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  Organization     Organization?      @relation(fields: [organizationId], references: [id])
+  stability_events stability_events[]
+
+  @@unique([name, version])
+  @@index([organizationId])
+  @@index([isActive])
+  @@index([isDefault])
+}
+
+// ✅ PLASMA: Auditoría de Decisiones
+model AuditLog {
+  id             String   @id @default(dbgenerated("gen_random_uuid()"))
+  decision       String // "VALIDATE_SESSION", "DETECT_EVENT", "APPLY_OFFSET", "CALCULATE_KPI"
+  who            String? // userId o "SYSTEM"
+  when           DateTime @default(now())
+  what           Json // { sessionId: "...", result: "...", details: {...} }
+  why            String? // Razón de la decisión
+  confidence     Float? // Confianza de la decisión (0-1)
+  organizationId String?
+  sessionId      String?
+
+  Organization Organization? @relation(fields: [organizationId], references: [id])
+  Session      Session?      @relation(fields: [sessionId], references: [id])
+
+  @@index([decision])
+  @@index([when(sort: Desc)])
+  @@index([organizationId, when(sort: Desc)])
+  @@index([sessionId])
+  @@index([who])
 }
 
 model EjecucionEvento {
@@ -428,8 +500,10 @@ model GpsMeasurement {
   fix        String?
   heading    Float?
   accuracy   Float?
+  confidence Float? // ✅ PLASMA: Confianza de la medición GPS (0-1)
   geog       Unsupported("geography")?
   Session    Session                   @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  Evidence   Evidence[] // ✅ PLASMA: Evidencia vinculada a esta medición
 
   @@unique([sessionId, timestamp], map: "gpsmeasurement_sessionid_timestamp_unique")
   @@index([geog], map: "idx_gps_geog", type: Gist)
@@ -544,6 +618,52 @@ model MissingFileAlert {
   @@index([vehicleId, date])
 }
 
+model Alert {
+  id              String    @id @default(dbgenerated("gen_random_uuid()"))
+  type            String
+  severity        String
+  title           String
+  description     String
+  vehicleId       String?
+  vehicleName     String?
+  location        Json?
+  organizationId  String
+  acknowledged    Boolean   @default(false)
+  acknowledgedBy  String?
+  acknowledgedAt  DateTime?
+  escalationLevel Int      @default(0)
+  autoResolved    Boolean   @default(false)
+  resolvedAt      DateTime?
+  metadata        Json?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime
+  Organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([organizationId, type])
+  @@index([organizationId, severity])
+  @@index([organizationId, acknowledged, resolvedAt])
+}
+
+model AlertRule {
+  id                String   @id @default(dbgenerated("gen_random_uuid()"))
+  name              String
+  description       String?
+  type              String
+  conditions        Json
+  severity          String
+  enabled           Boolean  @default(true)
+  organizationId   String
+  escalationConfig  Json?
+  notificationConfig Json?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime
+  Organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([organizationId, enabled])
+}
+
 model Notification {
   id         String              @id @default(dbgenerated("gen_random_uuid()"))
   userId     String
@@ -600,6 +720,8 @@ model Organization {
   GeofenceEvent         GeofenceEvent[]
   GeofenceRule          GeofenceRule[]
   GeofenceVehicleState  GeofenceVehicleState[]
+  Alert                 Alert[]
+  AlertRule             AlertRule[]
   GestorDeEvento        GestorDeEvento[]
   IngestionJob          IngestionJob[]
   MissingFileAlert      MissingFileAlert[]
@@ -615,9 +737,11 @@ model Organization {
   case_studies          case_studies[]
   daily_kpi             daily_kpi[]
   evaluations           evaluations[]
-  speed_violations      speed_violations[]
+  speed_violations      SpeedViolation[]
   student_exercises     student_exercises[]
   students              students[]
+  Lens                  Lens[] // ✅ PLASMA: Lentes de interpretación de la organización
+  AuditLog              AuditLog[] // ✅ PLASMA: Auditoría de decisiones de la organización
 }
 
 model OrganizationConfig {
@@ -865,6 +989,8 @@ model Session {
   OperationalKey             OperationalKey[]
   ProcessingLog              ProcessingLog[]
   RotativoMeasurement        RotativoMeasurement[]
+  Evidence                   Evidence[] // ✅ PLASMA: Evidencia de esta sesión
+  AuditLog                   AuditLog[] // ✅ PLASMA: Auditoría de decisiones de esta sesión
   Organization               Organization                 @relation(fields: [organizationId], references: [id])
   Park                       Park?                        @relation(fields: [parkId], references: [id])
   User                       User                         @relation(fields: [userId], references: [id])
@@ -876,9 +1002,9 @@ model Session {
   SugerenciaIA               SugerenciaIA[]
   case_studies               case_studies[]
   evaluations                evaluations[]
-  operational_state_segments operational_state_segments[]
+  operationalStateSegments   OperationalStateSegment[]
   processing_log             processing_log[]
-  speed_violations           speed_violations[]
+  speed_violations           SpeedViolation[]
   stability_events           stability_events[]
 
   @@index([organizationId])
@@ -889,6 +1015,7 @@ model Session {
   @@index([organizationId, vehicleId, startTime(sort: Desc)], map: "idx_session_org_vehicle_starttime")
   @@index([trainingMetadata], map: "idx_session_training_metadata", type: Gin)
   @@index([vehicleId, startTime(sort: Desc)], map: "idx_session_vehicle_date")
+  @@map("Session")
 }
 
 model SessionProcessingReport {
@@ -928,7 +1055,7 @@ model SessionUploadLog {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model StabilityMeasurement {
-  id                  String   @id @default(dbgenerated("gen_random_uuid()"))
+  id                  String     @id @default(dbgenerated("gen_random_uuid()"))
   timestamp           DateTime
   ax                  Float
   ay                  Float
@@ -941,25 +1068,27 @@ model StabilityMeasurement {
   yaw                 Float?
   timeantwifi         Float?
   sessionId           String
-  createdAt           DateTime @default(now())
-  isDRSHigh           Boolean  @default(false)
-  isLTRCritical       Boolean  @default(false)
-  isLateralGForceHigh Boolean  @default(false)
+  createdAt           DateTime   @default(now())
+  isDRSHigh           Boolean    @default(false)
+  isLTRCritical       Boolean    @default(false)
+  isLateralGForceHigh Boolean    @default(false)
   temperature         Float?
   updatedAt           DateTime
-  accmag              Float    @default(0)
-  microsds            Float    @default(0)
-  si                  Float    @default(0)
-  usciclo1            Float    @default(0)
-  usciclo2            Float    @default(0)
-  usciclo3            Float    @default(0)
-  usciclo4            Float    @default(0)
-  usciclo5            Float    @default(0)
-  usciclo6            Float    @default(0)
-  usciclo7            Float    @default(0)
-  usciclo8            Float    @default(0)
+  accmag              Float      @default(0)
+  microsds            Float      @default(0)
+  si                  Float      @default(0)
+  usciclo1            Float      @default(0)
+  usciclo2            Float      @default(0)
+  usciclo3            Float      @default(0)
+  usciclo4            Float      @default(0)
+  usciclo5            Float      @default(0)
+  usciclo6            Float      @default(0)
+  usciclo7            Float      @default(0)
+  usciclo8            Float      @default(0)
   sif                 Float?
-  Session             Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  confidence          Float? // ✅ PLASMA: Confianza de la medición de estabilidad (0-1)
+  Session             Session    @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  Evidence            Evidence[] // ✅ PLASMA: Evidencia vinculada a esta medición
 
   @@unique([sessionId, timestamp], map: "stabilitymeasurement_sessionid_timestamp_unique")
   @@index([sessionId, timestamp], map: "idx_stability_measurement_session_timestamp")
@@ -1074,7 +1203,7 @@ model Vehicle {
   VehicleConfiguration  VehicleConfiguration?
   VehicleKPI            VehicleKPI[]
   daily_kpi             daily_kpi[]
-  speed_violations      speed_violations[]
+  speed_violations      SpeedViolation[]
 
   @@index([identifier, organizationId], map: "idx_vehicle_identifier")
 }
@@ -1354,7 +1483,7 @@ model metrics {
   @@index([organizationId, timestamp])
 }
 
-model operational_state_segments {
+model OperationalStateSegment {
   id              String   @id @default(dbgenerated("(gen_random_uuid())::text"))
   sessionId       String
   clave           Int
@@ -1366,6 +1495,7 @@ model operational_state_segments {
   updatedAt       DateTime @default(now()) @db.Timestamptz(6)
   Session         Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_operational_state_segments_session")
 
+  @@map("operational_state_segments")
   @@index([sessionId], map: "idx_operational_state_segments_session")
   @@index([sessionId, clave], map: "idx_operational_state_segments_session_clave")
   @@index([sessionId, startTime], map: "idx_operational_state_segments_session_start")
@@ -1444,7 +1574,7 @@ model speed_limits_config {
   @@unique([road_type, vehicle_type, organization_id])
 }
 
-model speed_violations {
+model SpeedViolation {
   id             String       @id @default(dbgenerated("(gen_random_uuid())::text"))
   sessionId      String
   timestamp      DateTime     @db.Timestamptz(6)
@@ -1474,6 +1604,7 @@ model speed_violations {
   @@index([violationType], map: "idx_speed_violations_type")
   @@index([organizationId])
   @@index([vehicleId])
+  @@map("speed_violations")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -1488,6 +1619,7 @@ model stability_events {
   rotativoState      Int?
   speed              Float?
   severity           String?                   @default("LEVE") @db.VarChar(20)
+  confidence         Float? // ✅ PLASMA: Confianza del evento (0-1)
   keyType            Int?
   interpolatedGPS    Boolean?                  @default(false)
   turn_direction     String?                   @db.VarChar(10)
@@ -1496,9 +1628,14 @@ model stability_events {
   vertical_accel     Float?
   angular_velocity   Float?
   geog               Unsupported("geography")?
+  dedupeKey          String? // ✅ FASE 4: Clave de deduplicación para idempotencia
+  lensId             String? // ✅ PLASMA: Lente de interpretación usada
   Session            Session                   @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_session")
+  Lens               Lens?                     @relation(fields: [lensId], references: [id], map: "stability_events_lensId_fkey")
+  Evidence           Evidence[] // ✅ PLASMA: Evidencia vinculada a este evento
 
-  @@unique([session_id, timestamp, type], map: "unique_event_per_session")
+  @@unique([session_id, dedupeKey], map: "unique_event_per_session_dedup")
+  @@index([dedupeKey], map: "idx_stability_events_dedupekey")
   @@index([geog], map: "idx_stability_events_geog", type: Gist)
   @@index([keyType, timestamp(sort: Desc)], map: "idx_stability_events_key_type")
   @@index([rotativoState], map: "idx_stability_events_rotativo")

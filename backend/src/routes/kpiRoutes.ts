@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { Router } from 'express';
+import { Request, Response, Router } from 'express';
 import { compareDashboardPeriodsHandler, getExecutiveDashboardHandler } from '../controllers/executiveDashboardController';
 import { getHeatmapHandler, getSpeedingHandler } from '../controllers/kpiController';
 import { authenticate } from '../middleware/auth';

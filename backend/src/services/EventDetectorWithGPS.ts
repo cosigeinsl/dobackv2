@@ -8,8 +8,102 @@ import { classifySeverityFromSI } from '../utils/severity';
 import { isFrontalRolloverRisk } from '../utils/sifCalculator';
 import { LATERAL_ACCEL_THRESHOLDS_MS2, SLOPE_THRESHOLDS_DEG } from '../utils/unitsConfig';
 import { classifyEventDescriptively } from '../utils/descriptiveEventClassification';
+import { canonicalizeTypes, pickPrimaryType } from '../utils/eventTypeCanonicalizer';
+import { getDefaultLens } from './LensService';
+import { logAudit, AuditDecisionTypes } from './AuditService';
+import * as crypto from 'crypto';
+import type { DetectionResult } from './EventDetectorFactory';
 
 const logger = createLogger('EventDetectorWithGPS');
+
+/**
+ * ✅ PLASMA: Clasifica severidad usando umbrales del lente
+ */
+function classifySeverityWithLens(si: number, lensConfig: any): string | null {
+    const thresholds = lensConfig?.thresholds || {
+        grave: 0.20,
+        moderada: 0.35,
+        leve: 0.50
+    };
+    
+    if (si <= thresholds.grave) {
+        return 'GRAVE';
+    } else if (si <= thresholds.moderada) {
+        return 'MODERADA';
+    } else if (si <= thresholds.leve) {
+        return 'LEVE';
+    } else {
+        return null; // Sin evento
+    }
+}
+
+/**
+ * ✅ PLASMA: Calcula la confianza de un evento basado en calidad de datos
+ * 
+ * @param event Evento detectado
+ * @param gpsQuality Porcentaje GPS válido de la sesión (0-100)
+ * @param gpsProximitySeconds Diferencia temporal con GPS más cercano (segundos)
+ * @param siQuality Calidad de SI ('validated' | 'raw')
+ * @param gpsSatellites Número de satélites GPS (opcional)
+ * @param gpsHdop HDOP del GPS (opcional)
+ * @returns Confianza del evento (0-1)
+ */
+function calculateEventConfidence(
+    event: EventoDetectado,
+    gpsQuality: number,
+    gpsProximitySeconds: number | null,
+    siQuality: 'validated' | 'raw',
+    gpsSatellites?: number | null,
+    gpsHdop?: number | null
+): number {
+    let confidence = 0.7; // Base de confianza
+    
+    // GPS quality (0-1) - máximo 15% de confianza
+    // Si gpsQuality es 0 (sin GPS), no penalizar tanto si hay otros indicadores
+    if (gpsQuality > 0) {
+        confidence += (gpsQuality / 100) * 0.15;
+    } else {
+        // Sin GPS: confianza base más baja
+        confidence = 0.6;
+    }
+    
+    // GPS proximity - más cercano = más confianza
+    if (gpsProximitySeconds !== null) {
+        if (gpsProximitySeconds <= 5) {
+            confidence += 0.1; // GPS muy cercano (≤5s)
+        } else if (gpsProximitySeconds <= 15) {
+            confidence += 0.05; // GPS cercano (≤15s)
+        } else if (gpsProximitySeconds <= 30) {
+            confidence += 0.02; // GPS en ventana (≤30s)
+        }
+        // Si > 30s, no agregar confianza (fuera de ventana)
+    }
+    
+    // SI quality - validado es más confiable
+    if (siQuality === 'validated') {
+        confidence += 0.05;
+    }
+    
+    // GPS quality indicators (si disponibles)
+    if (gpsSatellites !== null && gpsSatellites !== undefined) {
+        if (gpsSatellites >= 8) confidence += 0.03;
+        else if (gpsSatellites >= 6) confidence += 0.02;
+        else if (gpsSatellites >= 4) confidence += 0.01;
+    }
+    
+    if (gpsHdop !== null && gpsHdop !== undefined) {
+        if (gpsHdop < 1.0) confidence += 0.02;
+        else if (gpsHdop < 2.0) confidence += 0.01;
+    }
+    
+    // Penalizar si GPS es interpolado
+    if (event.interpolatedGPS) {
+        confidence -= 0.05;
+    }
+    
+    // Asegurar rango [0, 1]
+    return Math.max(0.0, Math.min(1.0, confidence));
+}
 
 /**
  * Calcula la dirección de la maniobra basándose en inclinación lateral
@@ -70,12 +164,15 @@ export interface EventoDetectado {
     timestamp: Date;
     tipo: string;
     severidad: string; // 'LEVE' | 'MODERADA' | 'GRAVE' | null
-    lat: number;
-    lon: number;
-    speed: number;
+    lat: number | null; // ✅ NUEVO: Nullable para eventos sin GPS
+    lon: number | null; // ✅ NUEVO: Nullable para eventos sin GPS
+    speed: number | null; // ✅ NUEVO: Nullable para eventos sin GPS
     interpolatedGPS: boolean;
     rotativoState: number;
     keyType?: number;
+    dedupeKey?: string; // ✅ FASE 2: Clave de deduplicación para idempotencia
+    confidence?: number; // ✅ PLASMA: Confianza del evento (0-1)
+    lensId?: string; // ✅ PLASMA: ID del lente usado para detección
     // ✅ NUEVO: Dirección de la maniobra
     turnDirection?: 'derecha' | 'izquierda' | 'frontal' | 'recto';
     lateralAccel?: number;
@@ -100,11 +197,257 @@ export interface EventoDetectado {
 }
 
 /**
- * Event Detector con GPS - VERSIÓN CANÓNICA (Fases -1 y 0)
+ * Detecta todos los tipos posibles de evento para una muestra
+ * 
+ * @param muestra Muestra de estabilidad
+ * @param turnDirection Dirección de la maniobra calculada
+ * @param descriptiveClassification Clasificación descriptiva (opcional)
+ * @returns Array de tipos de eventos detectados
+ */
+function detectarTiposEvento(
+    muestra: any,
+    turnDirection: 'derecha' | 'izquierda' | 'frontal' | 'recto',
+    descriptiveClassification?: { type: string; description: string; confidence: number }
+): string[] {
+    const tipos: string[] = [];
+
+    // ✅ CATEGORIZACIÓN PRINCIPAL SEGÚN FIRMWARE
+    if (muestra.sif !== null && muestra.sif !== undefined) {
+        // Prioridad 1: Vuelco frontal (SI > SIF)
+        if (muestra.si > muestra.sif) {
+            tipos.push('VUELCO_FRONTAL');
+            // Si SIF < 0.17, es crítico (según firmware línea 1955)
+            if (isFrontalRolloverRisk(muestra.sif)) {
+                tipos.push('VUELCO_FRONTAL_CRITICO');
+            }
+        }
+        // Prioridad 2: Vuelco lateral (SI < SIF)
+        else if (muestra.si < muestra.sif) {
+            // Dirección según signo de ax (firmware líneas 1980, 2258)
+            if (muestra.ax > 0) {
+                tipos.push('VUELCO_LATERAL_DERECHA');
+            } else if (muestra.ax < 0) {
+                tipos.push('VUELCO_LATERAL_IZQUIERDA');
+            } else {
+                tipos.push('VUELCO_LATERAL');
+            }
+        }
+    } else {
+        // Si no hay SIF, usar solo SI y ax para determinar dirección
+        if (muestra.ax > 0) {
+            tipos.push('VUELCO_LATERAL_DERECHA');
+        } else if (muestra.ax < 0) {
+            tipos.push('VUELCO_LATERAL_IZQUIERDA');
+        } else {
+            tipos.push('VUELCO_LATERAL');
+        }
+    }
+
+    // ✅ UMBRALES CRÍTICOS DEL FIRMWARE
+    // SI < 0.17 → Crítico (activa señales de voz, firmware línea 1955)
+    if (muestra.si < 0.17) {
+        tipos.push('VUELCO_CRITICO');
+    }
+
+    // ✅ DETECCIÓN DE VUELCO INMINENTE
+    // Basado en SI muy bajo y alta velocidad angular o inclinación extrema
+    if (muestra.si < 0.10 && (Math.abs(muestra.roll) > 10 || Math.abs(muestra.gx) > 30)) {
+        tipos.push('VUELCO_INMINENTE');
+    }
+
+    // ✅ DERIVA PELIGROSA (alta velocidad angular lateral)
+    // Del firmware: gx alto indica deriva peligrosa
+    if (Math.abs(muestra.gx) > 45) {
+        if (turnDirection === 'derecha') {
+            tipos.push('DERIVA_PELIGROSA_DERECHA');
+        } else if (turnDirection === 'izquierda') {
+            tipos.push('DERIVA_PELIGROSA_IZQUIERDA');
+        } else {
+            tipos.push('DERIVA_PELIGROSA');
+        }
+    }
+
+    // ✅ FRENADAS Y ACELERACIONES (basado en ay)
+    // Del firmware: ay en mg (ya convertido a m/s² por parser)
+    // ay < -3.0 m/s² (≈ -300 mg) → FRENADA
+    // ay > 3.0 m/s² (≈ 300 mg) → ACELERACIÓN
+    if (muestra.ay < -3.0) {
+        const severidadFrenada = muestra.ay < -5.0 ? 'SEVERA' : 'BRUSCA';
+        tipos.push(`FRENADA_${severidadFrenada}`);
+    } else if (muestra.ay > 3.0) {
+        const severidadAcel = muestra.ay > 5.0 ? 'SEVERA' : 'FUERTE';
+        tipos.push(`ACELERACION_${severidadAcel}`);
+    } else if (Math.abs(muestra.ay) > 300) {
+        // Fallback para valores en mg no convertidos (compatibilidad)
+        tipos.push('MANIOBRA_BRUSCA');
+    }
+
+    // ✅ RIESGO DE VUELCO GENERAL (SI < 0.30)
+    if (muestra.si < 0.30) {
+        tipos.push('RIESGO_VUELCO');
+    }
+
+    // ✅ ZONA INESTABLE (alta variación en gz)
+    if (Math.abs(muestra.gz) > 1000) {
+        tipos.push('ZONA_INESTABLE');
+    }
+
+    // ✅ CURVA RAPIDA desde clasificación descriptiva
+    if (descriptiveClassification?.type === 'CURVA_RAPIDA' && (turnDirection === 'derecha' || turnDirection === 'izquierda')) {
+        tipos.push(`CURVA_RAPIDA_${turnDirection.toUpperCase()}`);
+    }
+
+    return tipos;
+}
+
+/**
+ * Configuración de episodios (Event-Based Detection)
+ * 
+ * Parámetros del algoritmo de episodios:
+ * - SI_THRESHOLD: Umbral para considerar evento (SI < 0.50)
+ * - END_GAP_MS: Tiempo que debe estar SI ≥ threshold para cerrar episodio (700ms)
+ * - MAX_EPISODE_MS: Duración máxima de un episodio antes de forzar cierre (10s)
+ */
+const DEFAULT_SI_THRESHOLD = 0.50;
+const DEFAULT_END_GAP_MS = 700;
+const DEFAULT_MAX_EPISODE_MS = 30000; // 30s por defecto
+const DETECTOR_VERSION = 'EDWGPS_v2.0';
+
+/**
+ * Interfaz para representar un episodio de inestabilidad
+ */
+interface Episode {
+    startTs: Date;
+    endTs: Date;
+    siMin: number;
+    siMinTs: Date;
+    siAvg: number;
+    samples: Array<{
+        timestamp: Date;
+        si: number;
+        siValidation: ReturnType<typeof validateAndNormalizeSI>;
+        muestra: any;
+    }>;
+    allTypes: string[];
+}
+
+/**
+ * Construye episodios de inestabilidad por continuidad
+ * 
+ * Un episodio se abre cuando SI < threshold y se cierra cuando:
+ * - SI ≥ threshold durante END_GAP_MS consecutivos, o
+ * - El episodio alcanza MAX_EPISODE_MS de duración
+ * 
+ * @param measurements Mediciones de estabilidad ordenadas por timestamp
+ * @returns Array de episodios detectados
+ */
+function buildEpisodes(measurements: any[], lensConfig: any): Episode[] {
+    const SI_THRESHOLD = lensConfig?.config?.thresholds?.event ?? DEFAULT_SI_THRESHOLD;
+    const END_GAP_MS = lensConfig?.config?.rules?.episodeGapMs ?? DEFAULT_END_GAP_MS;
+    const MAX_EPISODE_MS = lensConfig?.config?.rules?.maxEpisodeMs ?? DEFAULT_MAX_EPISODE_MS;
+    
+    const episodes: Episode[] = [];
+    let currentEpisode: Episode | null = null;
+    let gapStartTime: number | null = null;
+
+    for (const muestra of measurements) {
+        const siValidation = validateAndNormalizeSI(muestra.si);
+        const si = siValidation.si_clamped;
+        const timestamp = muestra.timestamp.getTime();
+
+        // Verificar si estamos en un episodio
+        if (si < SI_THRESHOLD) { // SI_THRESHOLD viene del lente
+            // Estamos en zona de evento
+            if (!currentEpisode) {
+                // Abrir nuevo episodio
+                currentEpisode = {
+                    startTs: muestra.timestamp,
+                    endTs: muestra.timestamp,
+                    siMin: si,
+                    siMinTs: muestra.timestamp,
+                    siAvg: si,
+                    samples: [],
+                    allTypes: []
+                };
+                gapStartTime = null; // Resetear gap
+            }
+
+            // Actualizar episodio actual
+            currentEpisode.samples.push({
+                timestamp: muestra.timestamp,
+                si,
+                siValidation,
+                muestra
+            });
+
+            // Actualizar SI mínimo
+            if (si < currentEpisode.siMin) {
+                currentEpisode.siMin = si;
+                currentEpisode.siMinTs = muestra.timestamp;
+            }
+
+            // Actualizar promedio
+            const totalSi = currentEpisode.samples.reduce((sum, s) => sum + s.si, 0);
+            currentEpisode.siAvg = totalSi / currentEpisode.samples.length;
+
+            // Actualizar fin del episodio
+            currentEpisode.endTs = muestra.timestamp;
+
+            // Resetear gap si estábamos en uno
+            gapStartTime = null;
+        } else {
+            // Estamos fuera de zona de evento (SI ≥ threshold)
+            if (currentEpisode) {
+                // Verificar si debemos cerrar el episodio
+                if (gapStartTime === null) {
+                    // Iniciar contador de gap
+                    gapStartTime = timestamp;
+                }
+
+                const gapDuration = timestamp - gapStartTime;
+
+                // Verificar si el gap es suficiente para cerrar
+                if (gapDuration >= END_GAP_MS) {
+                    // Cerrar episodio
+                    episodes.push(currentEpisode);
+                    currentEpisode = null;
+                    gapStartTime = null;
+                } else {
+                    // Aún en gap, actualizar fin del episodio (por si acaso)
+                    currentEpisode.endTs = muestra.timestamp;
+                }
+
+                // Verificar si el episodio es demasiado largo
+                const episodeDuration = currentEpisode ? 
+                    (currentEpisode.endTs.getTime() - currentEpisode.startTs.getTime()) : 0;
+                
+                if (episodeDuration >= MAX_EPISODE_MS) {
+                    // Forzar cierre del episodio
+                    if (currentEpisode) {
+                        episodes.push(currentEpisode);
+                        currentEpisode = null;
+                        gapStartTime = null;
+                    }
+                }
+            }
+        }
+    }
+
+    // Cerrar episodio abierto al final
+    if (currentEpisode) {
+        episodes.push(currentEpisode);
+    }
+
+    return episodes;
+}
+
+/**
+ * Event Detector con GPS - VERSIÓN CANÓNICA (Fases -1, 0 y 1)
  * 
  * FASES IMPLEMENTADAS:
  * ✅ FASE -1: Detector canónico con idempotencia (upsert + constraint único)
  * ✅ FASE 0: Validación robusta SI con siValidator (si_raw + si_clamped)
+ * ✅ FASE 1: Agrupación temporal (3 segundos) y categorización múltiple inteligente
  * 
  * CARACTERÍSTICAS:
  * 1. Severidad viene SOLO del SI validado (classifySeverityFromSI)
@@ -112,14 +455,37 @@ export interface EventoDetectado {
  * 3. Umbrales canónicos desde unitsConfig (m/s²)
  * 4. Idempotencia real con upsert (constraint unique_event_per_session)
  * 5. Dirección maniobra con turnDirection
+ * 6. Agrupación temporal: ventana de 3 segundos (configurable)
+ * 7. Categorización múltiple: mantiene tipos válidos, elimina redundantes
  * 
  * SEVERIDAD (clasificación con si_clamped):
  * - GRAVE: si_clamped < 0.20
  * - MODERADA: 0.20 ≤ si_clamped < 0.35
  * - LEVE: 0.35 ≤ si_clamped < 0.50
  * - NORMAL (no se guarda evento): si_clamped ≥ 0.50
+ * 
+ * EPISODIOS (Event-Based):
+ * - Se abre cuando SI < 0.50
+ * - Se cierra cuando SI ≥ 0.50 durante 700ms (END_GAP_MS)
+ * - Máximo 10s de duración (MAX_EPISODE_MS)
+ * - Un evento por episodio con múltiples tipos canónicos
+ * - Timestamp = inicio del episodio (episodeStartTs)
  */
 export class EventDetectorWithGPS {
+
+    /**
+     * IEventDetector: detecta y guarda eventos para una sesión
+     */
+    async detectEvents(sessionId: string): Promise<DetectionResult> {
+        try {
+            const { total, guardados } = await this.detectarYGuardarEventos(sessionId);
+            return { success: true, eventsGenerated: guardados };
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            logger.error(`Error en detectEvents para sesión ${sessionId}`, { error: message });
+            return { success: false, eventsGenerated: 0, errors: [message] };
+        }
+    }
 
     /**
      * Detecta y guarda eventos de estabilidad con coordenadas GPS
@@ -136,6 +502,21 @@ export class EventDetectorWithGPS {
 
         try {
             logger.info(`Detectando eventos para sesión ${sessionId}`);
+
+            // 0. Obtener calidad GPS de la sesión para cálculo de confianza
+            const dataQuality = await prisma.dataQualityMetrics.findUnique({
+                where: { sessionId },
+                select: { porcentajeGPSValido: true }
+            });
+            const gpsQuality = dataQuality?.porcentajeGPSValido || 0;
+
+            // 0.1. Obtener lente de interpretación
+            const session = await prisma.session.findUnique({
+                where: { id: sessionId },
+                select: { organizationId: true }
+            });
+            const lens = await getDefaultLens(session?.organizationId);
+            const lensConfig = lens.config as any;
 
             // 1. Obtener datos correlacionados (estabilidad con GPS)
             // #region agent log - Data correlation start
@@ -156,7 +537,7 @@ export class EventDetectorWithGPS {
                 throw new Error(errorMsg);
             }
             
-            const { estabilidadConGPS, gpsConRotativo } = correlationResult;
+            const { estabilidadConGPS, gpsConRotativo, estabilidadSinGPS = [] } = correlationResult;
             
             // ✅ CORRECCIÓN: Validar que estabilidadConGPS sea un array
             if (!Array.isArray(estabilidadConGPS)) {
@@ -332,145 +713,32 @@ export class EventDetectorWithGPS {
 
             const eventos: EventoDetectado[] = [];
 
-            // 2. Analizar cada muestra
-            for (let i = 0; i < estabilidadConGPS.length; i++) {
-                const muestra = estabilidadConGPS[i];
+            // ✅ FASE 2: Construir episodios por continuidad (Event-Based) usando lente
+            const episodios = buildEpisodes(estabilidadConGPS, lens);
+            
+            logger.info(`📊 Episodios detectados: ${episodios.length} episodios de ${estabilidadConGPS.length} muestras totales`);
+
+            // Procesar cada episodio (generar un solo evento por episodio)
+            for (const episodio of episodios) {
+                if (episodio.samples.length === 0) continue;
+
+                // Seleccionar la muestra representativa (la que tiene el SI mínimo)
+                const muestraRepresentativa = episodio.samples.find(s => 
+                    s.timestamp.getTime() === episodio.siMinTs.getTime()
+                ) || episodio.samples[0];
+
+                const muestra = muestraRepresentativa.muestra;
+                const siValidation = muestraRepresentativa.siValidation;
                 
-                // #region agent log - SI validation
-                debugLogBefore(
-                    'EventDetectorWithGPS.ts:142',
-                    'SI validation',
-                    {
-                        si_raw: muestra.si,
-                        sampleIndex: i
-                    },
-                    'C'
-                );
-                // #endregion
-
-                // ✅ FASE 0: VALIDAR SI con siValidator
-                const siValidation = validateAndNormalizeSI(muestra.si);
+                // ✅ CLASIFICACIÓN DE SEVERIDAD basada en SI mínimo del episodio
+                const severidad = classifySeverityFromSI(episodio.siMin);
                 
-                // ✅ SEVERIDAD BASADA EN SI (usando si_clamped)
-                const severidad = classifySeverityFromSI(siValidation.si_clamped);
-
-                // #region agent log - SI validation result
-                debugLogAfter(
-                    'EventDetectorWithGPS.ts:145',
-                    'SI validation',
-                    {
-                        si_raw: muestra.si,
-                        si_clamped: siValidation.si_clamped,
-                        severidad: severidad || 'NORMAL'
-                    },
-                    'C'
-                );
-                // #endregion
-
-                // ✅ CRÍTICO: Si no hay severidad (SI ≥ 0.50 = NORMAL), no guardar evento
-                // REGLA M3.1: Solo generar eventos cuando SI < 0.50
                 if (!severidad) {
-                    // #region agent log - Normal SI branch
-                    debugLogBranch(
-                        'EventDetectorWithGPS.ts:148',
-                        'Normal SI (no event)',
-                        { si_clamped: siValidation.si_clamped },
-                        'C'
-                    );
-                    // #endregion
-                    continue; // ✅ CRÍTICO: Salir aquí, no generar evento si SI ≥ 0.50
+                    // No debería pasar, pero por seguridad
+                    continue;
                 }
 
-                // ✅ CATEGORIZACIÓN BASADA EN FIRMWARE (cabina.txt líneas 1914-2258)
-                // Lógica del firmware:
-                // 1. SI > SIF → Vuelco frontal prioritario (LEDs centrales)
-                // 2. SI < SIF && ax > 0 → Vuelco lateral DERECHA (LEDs 0→10)
-                // 3. SI < SIF && ax < 0 → Vuelco lateral IZQUIERDA (LEDs 10→0)
-                // 4. SI < 0.17 → Crítico (activa señales de voz)
-                // 5. SIF < 0.17 → Vuelco frontal crítico
-                const tipos: string[] = [];
-
-                // ✅ CATEGORIZACIÓN PRINCIPAL SEGÚN FIRMWARE
-                if (muestra.sif !== null && muestra.sif !== undefined) {
-                    // Prioridad 1: Vuelco frontal (SI > SIF)
-                    if (muestra.si > muestra.sif) {
-                        tipos.push('VUELCO_FRONTAL');
-                        // Si SIF < 0.17, es crítico (según firmware línea 1955)
-                        if (isFrontalRolloverRisk(muestra.sif)) {
-                            tipos.push('VUELCO_FRONTAL_CRITICO');
-                        }
-                    }
-                    // Prioridad 2: Vuelco lateral (SI < SIF)
-                    else if (muestra.si < muestra.sif) {
-                        // Dirección según signo de ax (firmware líneas 1980, 2258)
-                        if (muestra.ax > 0) {
-                            tipos.push('VUELCO_LATERAL_DERECHA');
-                        } else if (muestra.ax < 0) {
-                            tipos.push('VUELCO_LATERAL_IZQUIERDA');
-                        } else {
-                            tipos.push('VUELCO_LATERAL');
-                        }
-                    }
-                } else {
-                    // Si no hay SIF, usar solo SI y ax para determinar dirección
-                    if (muestra.ax > 0) {
-                        tipos.push('VUELCO_LATERAL_DERECHA');
-                    } else if (muestra.ax < 0) {
-                        tipos.push('VUELCO_LATERAL_IZQUIERDA');
-                    } else {
-                        tipos.push('VUELCO_LATERAL');
-                    }
-                }
-
-                // ✅ UMBRALES CRÍTICOS DEL FIRMWARE
-                // SI < 0.17 → Crítico (activa señales de voz, firmware línea 1955)
-                if (muestra.si < 0.17) {
-                    tipos.push('VUELCO_CRITICO');
-                }
-
-                // ✅ DETECCIÓN DE VUELCO INMINENTE
-                // Basado en SI muy bajo y alta velocidad angular o inclinación extrema
-                if (muestra.si < 0.10 && (Math.abs(muestra.roll) > 10 || Math.abs(muestra.gx) > 30)) {
-                    tipos.push('VUELCO_INMINENTE');
-                }
-
-                // ✅ DERIVA PELIGROSA (alta velocidad angular lateral)
-                // Del firmware: gx alto indica deriva peligrosa
-                if (Math.abs(muestra.gx) > 45) {
-                    tipos.push('DERIVA_PELIGROSA');
-                }
-
-                // ✅ FRENADAS Y ACELERACIONES (basado en ay)
-                // Del firmware: ay en mg (ya convertido a m/s² por parser)
-                // ay < -3.0 m/s² (≈ -300 mg) → FRENADA
-                // ay > 3.0 m/s² (≈ 300 mg) → ACELERACIÓN
-                if (muestra.ay < -3.0) {
-                    const severidadFrenada = muestra.ay < -5.0 ? 'SEVERA' : 'BRUSCA';
-                    tipos.push(`FRENADA_${severidadFrenada}`);
-                } else if (muestra.ay > 3.0) {
-                    const severidadAcel = muestra.ay > 5.0 ? 'SEVERA' : 'FUERTE';
-                    tipos.push(`ACELERACION_${severidadAcel}`);
-                } else if (Math.abs(muestra.ay) > 300) {
-                    // Fallback para valores en mg no convertidos (compatibilidad)
-                    tipos.push('MANIOBRA_BRUSCA');
-                }
-
-                // ✅ RIESGO DE VUELCO GENERAL (SI < 0.30)
-                if (muestra.si < 0.30) {
-                    tipos.push('RIESGO_VUELCO');
-                }
-
-                // ✅ ZONA INESTABLE (alta variación en gz)
-                if (Math.abs(muestra.gz) > 1000) {
-                    tipos.push('ZONA_INESTABLE');
-                }
-
-                // ✅ MEJORADO: Subcategorización con dirección para tipos específicos
-                // Agregar dirección al tipo cuando sea relevante
-                let tipoFinal = tipos.length > 0 ? tipos.join(',') : 'ESTABILIDAD_BAJA';
-
-                // ✅ NUEVO: Calcular dirección y métricas adicionales
-                // Usar roll como prioridad, ax como fallback
+                // ✅ Calcular dirección y métricas adicionales de la muestra representativa
                 const turnDirection = calcularDireccionManiobra(muestra.ax, muestra.roll, muestra.ay);
                 const angularVelocity = Math.sqrt(
                     Math.pow(muestra.gx, 2) + 
@@ -478,11 +746,8 @@ export class EventDetectorWithGPS {
                     Math.pow(muestra.gz, 2)
                 );
 
-                // Clasificación descriptiva basada en ventana de datos
-                const windowSize = 60;
-                const startIdx = Math.max(0, i - windowSize);
-                const endIdx = Math.min(estabilidadConGPS.length, i + windowSize);
-                const window = estabilidadConGPS.slice(startIdx, endIdx);
+                // Clasificación descriptiva basada en ventana de datos del episodio
+                const window = episodio.samples.map(s => s.muestra);
                 
                 const descriptiveClassification = classifyEventDescriptively({
                     ay: window.map(m => m.ay),
@@ -491,48 +756,118 @@ export class EventDetectorWithGPS {
                     duration: window.length
                 });
 
-                // ✅ MEJORADO: Subcategorización con dirección basada en categorización del firmware
-                // La dirección ya está incluida en VUELCO_LATERAL_DERECHA/IZQUIERDA
-                // Solo agregar dirección a tipos que no la tienen explícitamente
-                if (tipos.includes('DERIVA_PELIGROSA') && !tipos.some(t => t.includes('LATERAL'))) {
-                    // Si hay deriva pero no hay categorización lateral, agregar dirección
-                    if (turnDirection === 'derecha' || turnDirection === 'izquierda') {
-                        const otrosTipos = tipos.filter(t => t !== 'DERIVA_PELIGROSA');
-                        tipoFinal = `DERIVA_PELIGROSA_${turnDirection.toUpperCase()}${otrosTipos.length > 0 ? ',' + otrosTipos.join(',') : ''}`;
+                // ✅ FASE 2: Detectar TODOS los tipos posibles de TODAS las muestras del episodio
+                const todosLosTipos: string[] = [];
+                const siValuesMap = new Map<string, number>(); // Para resolver contradicciones
+                
+                for (const sample of episodio.samples) {
+                    const m = sample.muestra;
+                    const dir = calcularDireccionManiobra(m.ax, m.roll, m.ay);
+                    const tiposMuestra = detectarTiposEvento(m, dir, descriptiveClassification);
+                    todosLosTipos.push(...tiposMuestra);
+                    
+                    // Guardar SI por tipo para resolver contradicciones
+                    for (const tipo of tiposMuestra) {
+                        if (!siValuesMap.has(tipo) || sample.si < (siValuesMap.get(tipo) || Infinity)) {
+                            siValuesMap.set(tipo, sample.si);
+                        }
                     }
                 }
+
+                // ✅ FASE 2: Canonicalizar tipos (elimina redundancias y contradicciones)
+                const tiposCanonicos = canonicalizeTypes(todosLosTipos, siValuesMap);
+                const tipoPrimary = pickPrimaryType(tiposCanonicos);
                 
-                // Si hay CURVA_RAPIDA en la clasificación descriptiva, agregar dirección
-                if (descriptiveClassification.type === 'CURVA_RAPIDA' && (turnDirection === 'derecha' || turnDirection === 'izquierda')) {
-                    if (!tipoFinal.includes('CURVA_RAPIDA') && !tipoFinal.includes('LATERAL')) {
-                        tipoFinal = `CURVA_RAPIDA_${turnDirection.toUpperCase()},${tipoFinal}`;
-                    }
-                }
+                // ✅ FASE 2: Múltiples tipos canónicos separados por coma (compatibilidad con frontend)
+                const tipoFinal = tiposCanonicos.length > 0 
+                    ? tiposCanonicos.join(',') 
+                    : 'ESTABILIDAD_BAJA';
                 
+                // ✅ FASE 2: Calcular dedupeKey para idempotencia
+                const dedupeKey = crypto.createHash('sha1')
+                    .update(`${sessionId}${episodio.startTs.getTime()}${episodio.endTs.getTime()}${tipoPrimary}${DETECTOR_VERSION}`)
+                    .digest('hex');
+
                 // #region agent log - Event creation
                 debugLog({
                     location: 'EventDetectorWithGPS.ts:297',
-                    message: 'Event created',
+                    message: 'Event created (episode-based)',
                     data: {
                         tipo: tipoFinal,
+                        tipoPrimary,
                         severidad,
-                        si_clamped: siValidation.si_clamped,
-                        turnDirection,
-                        tiposCount: tipos.length
+                        siMin: episodio.siMin,
+                        siAvg: episodio.siAvg,
+                        episodeDuration: episodio.endTs.getTime() - episodio.startTs.getTime(),
+                        tiposDetectados: todosLosTipos.length,
+                        tiposCanonicos: tiposCanonicos.length,
+                        samplesCount: episodio.samples.length,
+                        detectorVersion: DETECTOR_VERSION
                     },
                     hypothesisId: 'D'
                 });
                 // #endregion
 
-                // Crear evento
+                // ✅ PLASMA: Calcular proximidad GPS y confianza
+                // Buscar GPS más cercano al timestamp del evento para obtener información de calidad
+                let gpsProximitySeconds: number | null = null;
+                let gpsSatellites: number | null = null;
+                let gpsHdop: number | null = null;
+                
+                if (muestra.lat && muestra.lon) {
+                    // Buscar GPS más cercano en gpsConRotativo
+                    const eventTime = episodio.startTs.getTime();
+                    let closestGPS: any = null;
+                    let minTimeDiff = Infinity;
+                    
+                    for (const gps of gpsConRotativo) {
+                        const gpsTime = gps.timestamp.getTime();
+                        const timeDiff = Math.abs(gpsTime - eventTime);
+                        if (timeDiff < minTimeDiff && timeDiff <= 30 * 1000) { // Ventana de 30s
+                            minTimeDiff = timeDiff;
+                            closestGPS = gps;
+                        }
+                    }
+                    
+                    if (closestGPS) {
+                        gpsProximitySeconds = minTimeDiff / 1000;
+                        // Obtener satélites y HDOP del GPS original (necesitamos consultar BD)
+                        // Por ahora usamos valores por defecto, se puede mejorar consultando BD
+                        gpsSatellites = null; // Se puede obtener de BD si es necesario
+                        gpsHdop = null; // Se puede obtener de BD si es necesario
+                    }
+                }
+                
+                // Calcular confianza del evento
+                const eventConfidence = calculateEventConfidence(
+                    {
+                        timestamp: episodio.startTs,
+                        tipo: tipoFinal,
+                        severidad,
+                        lat: muestra.lat,
+                        lon: muestra.lon,
+                        speed: muestra.speed,
+                        interpolatedGPS: muestra.interpolatedGPS
+                    } as EventoDetectado,
+                    gpsQuality,
+                    gpsProximitySeconds,
+                    siValidation.si_clamped !== null && siValidation.si_clamped !== undefined ? 'validated' : 'raw',
+                    gpsSatellites,
+                    gpsHdop
+                );
+
+                // ✅ FASE 2: Crear evento con timestamp de inicio del episodio
                 eventos.push({
-                    timestamp: muestra.timestamp,
+                    timestamp: episodio.startTs,
                     tipo: tipoFinal,
                     severidad,
                     lat: muestra.lat,
                     lon: muestra.lon,
                     speed: muestra.speed,
                     interpolatedGPS: muestra.interpolatedGPS,
+                    dedupeKey: dedupeKey, // ✅ Campo para constraint único
+                    confidence: eventConfidence, // ✅ PLASMA: Confianza calculada
+                    lensId: lens.id, // ✅ PLASMA: Lente usado para detección
                     rotativoState: (() => {
                         // Buscar estado del rotativo más cercano al timestamp del evento
                         const eventTime = muestra.timestamp.getTime();
@@ -604,6 +939,20 @@ export class EventDetectorWithGPS {
                             description: descriptiveClassification.description,
                             confidence: descriptiveClassification.confidence
                         },
+                        // ✅ FASE 2: Información rica del episodio en details
+                        episodeStartTs: episodio.startTs.getTime(),
+                        episodeEndTs: episodio.endTs.getTime(),
+                        siMin: episodio.siMin,
+                        siMinTs: episodio.siMinTs.getTime(),
+                        siAvg: episodio.siAvg,
+                        types: tiposCanonicos, // Array estructurado de tipos canónicos
+                        typePrimary: tipoPrimary, // Tipo principal para orden/filtros
+                        samplesCount: episodio.samples.length,
+                        windowStrategy: 'episode', // Estrategia de agrupación
+                        detectorVersion: DETECTOR_VERSION,
+                        dedupeKey: dedupeKey, // Clave de deduplicación
+                        tipos_detectados_total: todosLosTipos.length, // Compatibilidad
+                        
                         // ✅ NUEVO: Información específica por tipo de evento
                         eventSpecifics: (() => {
                             const specifics: any = {
@@ -618,7 +967,7 @@ export class EventDetectorWithGPS {
 
                             // ✅ CATEGORIZACIÓN PRINCIPAL SEGÚN FIRMWARE
                             // VUELCO_FRONTAL (SI > SIF) - Firmware línea 1914
-                            if (tipos.includes('VUELCO_FRONTAL')) {
+                            if (tipoFinal === 'VUELCO_FRONTAL' || tipoFinal === 'VUELCO_FRONTAL_CRITICO') {
                                 specifics.vuelco_frontal = {
                                     sif: muestra.sif, // Índice de estabilidad frontal
                                     si: muestra.si, // Índice de estabilidad general
@@ -633,7 +982,7 @@ export class EventDetectorWithGPS {
                             }
 
                             // ✅ VUELCO_LATERAL_DERECHA (SI < SIF && ax > 0) - Firmware línea 1980
-                            if (tipos.includes('VUELCO_LATERAL_DERECHA')) {
+                            if (tipoFinal === 'VUELCO_LATERAL_DERECHA') {
                                 specifics.vuelco_lateral_derecha = {
                                     si: muestra.si,
                                     sif: muestra.sif,
@@ -650,7 +999,7 @@ export class EventDetectorWithGPS {
                             }
 
                             // ✅ VUELCO_LATERAL_IZQUIERDA (SI < SIF && ax < 0) - Firmware línea 2258
-                            if (tipos.includes('VUELCO_LATERAL_IZQUIERDA')) {
+                            if (tipoFinal === 'VUELCO_LATERAL_IZQUIERDA') {
                                 specifics.vuelco_lateral_izquierda = {
                                     si: muestra.si,
                                     sif: muestra.sif,
@@ -667,7 +1016,7 @@ export class EventDetectorWithGPS {
                             }
 
                             // ✅ DERIVA_PELIGROSA: Agregar detalles de deriva
-                            if (tipos.includes('DERIVA_PELIGROSA')) {
+                            if (tipoFinal.startsWith('DERIVA_PELIGROSA')) {
                                 specifics.deriva = {
                                     gx: muestra.gx, // Velocidad angular lateral
                                     gy: muestra.gy, // Velocidad angular de roll
@@ -681,8 +1030,8 @@ export class EventDetectorWithGPS {
                             }
 
                             // ✅ ACELERACION / FRENADA: Agregar detalles de aceleración/frenada
-                            if (tipos.some(t => t.includes('ACELERACION'))) {
-                                const esSevera = tipos.some(t => t.includes('SEVERA'));
+                            if (tipoFinal.startsWith('ACELERACION')) {
+                                const esSevera = tipoFinal.includes('SEVERA');
                                 specifics.aceleracion = {
                                     longitudinal_accel: muestra.ay,
                                     vertical_accel: muestra.az,
@@ -692,8 +1041,8 @@ export class EventDetectorWithGPS {
                                 };
                             }
 
-                            if (tipos.some(t => t.includes('FRENADA'))) {
-                                const esSevera = tipos.some(t => t.includes('SEVERA'));
+                            if (tipoFinal.startsWith('FRENADA')) {
+                                const esSevera = tipoFinal.includes('SEVERA');
                                 specifics.frenada = {
                                     longitudinal_accel: muestra.ay, // Negativo en frenada
                                     vertical_accel: muestra.az,
@@ -705,7 +1054,7 @@ export class EventDetectorWithGPS {
                             }
 
                             // ✅ ZONA_INESTABLE: Agregar detalles de inestabilidad
-                            if (tipos.includes('ZONA_INESTABLE')) {
+                            if (tipoFinal === 'ZONA_INESTABLE') {
                                 specifics.inestabilidad = {
                                     gz: muestra.gz, // Alta variación vertical
                                     angular_velocity: angularVelocity,
@@ -720,7 +1069,7 @@ export class EventDetectorWithGPS {
                             }
 
                             // ✅ RIESGO_VUELCO: Agregar detalles de riesgo de vuelco
-                            if (tipos.includes('RIESGO_VUELCO')) {
+                            if (tipoFinal === 'RIESGO_VUELCO') {
                                 specifics.riesgo_vuelco = {
                                     si: muestra.si,
                                     roll: muestra.roll,
@@ -734,7 +1083,7 @@ export class EventDetectorWithGPS {
                             }
 
                             // ✅ VUELCO_INMINENTE: Agregar detalles de vuelco inminente
-                            if (tipos.includes('VUELCO_INMINENTE')) {
+                            if (tipoFinal === 'VUELCO_INMINENTE') {
                                 specifics.vuelco_inminente = {
                                     si: muestra.si,
                                     roll: muestra.roll,
@@ -751,21 +1100,239 @@ export class EventDetectorWithGPS {
                 });
             }
 
-            // ✅ MEJORADO: Logging más detallado de eventos detectados
+            // ✅ FASE 2: Procesar muestras sin GPS con episodios (misma lógica pero sin coordenadas) usando lente
+            const episodiosSinGPS = buildEpisodes(estabilidadSinGPS, lens);
+            
+            logger.info(`📊 Episodios sin GPS detectados: ${episodiosSinGPS.length} episodios de ${estabilidadSinGPS.length} muestras totales`);
+
+            // Procesar cada episodio sin GPS
+            for (const episodio of episodiosSinGPS) {
+                if (episodio.samples.length === 0) continue;
+
+                // Seleccionar la muestra representativa (la que tiene el SI mínimo)
+                const muestraRepresentativa = episodio.samples.find(s => 
+                    s.timestamp.getTime() === episodio.siMinTs.getTime()
+                ) || episodio.samples[0];
+
+                const muestra = muestraRepresentativa.muestra;
+                const siValidation = muestraRepresentativa.siValidation;
+                
+                // ✅ PLASMA: CLASIFICACIÓN DE SEVERIDAD usando umbrales del lente
+                const severidad = classifySeverityWithLens(episodio.siMin, lensConfig);
+                
+                if (!severidad) {
+                    continue;
+                }
+
+                // ✅ Calcular dirección y métricas adicionales
+                const turnDirection = calcularDireccionManiobra(muestra.ax, muestra.roll, muestra.ay);
+                const angularVelocity = Math.sqrt(
+                    Math.pow(muestra.gx, 2) + 
+                    Math.pow(muestra.gy, 2) + 
+                    Math.pow(muestra.gz, 2)
+                );
+
+                // Clasificación descriptiva basada en ventana de datos del episodio
+                const window = episodio.samples.map(s => s.muestra);
+                
+                const descriptiveClassification = classifyEventDescriptively({
+                    ay: window.map(m => m.ay),
+                    gz: window.map(m => m.gz),
+                    roll: window.map(m => m.roll || 0),
+                    duration: window.length
+                });
+
+                // ✅ FASE 2: Detectar TODOS los tipos posibles de TODAS las muestras del episodio
+                const todosLosTipos: string[] = [];
+                const siValuesMap = new Map<string, number>(); // Para resolver contradicciones
+                
+                for (const sample of episodio.samples) {
+                    const m = sample.muestra;
+                    const dir = calcularDireccionManiobra(m.ax, m.roll, m.ay);
+                    const tiposMuestra = detectarTiposEvento(m, dir, descriptiveClassification);
+                    todosLosTipos.push(...tiposMuestra);
+                    
+                    // Guardar SI por tipo para resolver contradicciones
+                    for (const tipo of tiposMuestra) {
+                        if (!siValuesMap.has(tipo) || sample.si < (siValuesMap.get(tipo) || Infinity)) {
+                            siValuesMap.set(tipo, sample.si);
+                        }
+                    }
+                }
+
+                // ✅ FASE 2: Canonicalizar tipos (elimina redundancias y contradicciones)
+                const tiposCanonicos = canonicalizeTypes(todosLosTipos, siValuesMap);
+                const tipoPrimary = pickPrimaryType(tiposCanonicos);
+                
+                // ✅ FASE 2: Múltiples tipos canónicos separados por coma
+                const tipoFinal = tiposCanonicos.length > 0 
+                    ? tiposCanonicos.join(',') 
+                    : 'ESTABILIDAD_BAJA';
+
+                // ✅ FASE 2: Calcular dedupeKey para idempotencia
+                const dedupeKey = crypto.createHash('sha1')
+                    .update(`${sessionId}${episodio.startTs.getTime()}${episodio.endTs.getTime()}${tipoPrimary}${DETECTOR_VERSION}`)
+                    .digest('hex');
+
+                // ✅ PLASMA: Calcular confianza para evento sin GPS
+                const eventConfidenceSinGPS = calculateEventConfidence(
+                    {
+                        timestamp: episodio.startTs,
+                        tipo: tipoFinal,
+                        severidad,
+                        lat: null,
+                        lon: null,
+                        speed: null,
+                        interpolatedGPS: false
+                    } as EventoDetectado,
+                    gpsQuality,
+                    null, // Sin GPS, no hay proximidad
+                    siValidation.si_clamped !== null && siValidation.si_clamped !== undefined ? 'validated' : 'raw',
+                    null,
+                    null
+                );
+
+                // Crear evento sin GPS (lat/lon/speed = null)
+                eventos.push({
+                    timestamp: episodio.startTs,
+                    tipo: tipoFinal,
+                    severidad,
+                    lat: null, // ✅ NUEVO: Sin GPS
+                    lon: null, // ✅ NUEVO: Sin GPS
+                    speed: null, // ✅ NUEVO: Sin GPS
+                    interpolatedGPS: false,
+                    dedupeKey: dedupeKey, // ✅ Campo para constraint único
+                    confidence: eventConfidenceSinGPS, // ✅ PLASMA: Confianza calculada (más baja sin GPS)
+                    lensId: lens.id, // ✅ PLASMA: Lente usado para detección
+                    rotativoState: (() => {
+                        // Buscar estado del rotativo más cercano al timestamp del evento
+                        const eventTime = muestra.timestamp.getTime();
+                        let closestRotativoState = 0;
+                        let minTimeDiff = Infinity;
+                        
+                        Array.from(rotativoMap.entries()).forEach(([timeKey, rotativoOn]) => {
+                            const timeDiff = Math.abs(timeKey - eventTime);
+                            if (timeDiff < minTimeDiff && timeDiff < 5000) {
+                                minTimeDiff = timeDiff;
+                                closestRotativoState = rotativoOn ? 1 : 0;
+                            }
+                        });
+                        
+                        return closestRotativoState;
+                    })(),
+                    turnDirection,
+                    lateralAccel: muestra.ax,
+                    longitudinalAccel: muestra.ay,
+                    verticalAccel: muestra.az,
+                    angularVelocity,
+                    valores: {
+                        ...formatSIForStorage(siValidation),
+                        ax: muestra.ax,
+                        ay: muestra.ay,
+                        az: muestra.az,
+                        gx: muestra.gx,
+                        gy: muestra.gy,
+                        gz: muestra.gz,
+                        roll: muestra.roll,
+                        pitch: muestra.pitch,
+                        yaw: muestra.yaw,
+                        accmag: muestra.accmag
+                    },
+                    details: {
+                        ...formatSIForStorage(siValidation),
+                        ax: muestra.ax,
+                        ay: muestra.ay,
+                        az: muestra.az,
+                        gx: muestra.gx,
+                        gy: muestra.gy,
+                        gz: muestra.gz,
+                        roll: muestra.roll,
+                        pitch: muestra.pitch,
+                        yaw: muestra.yaw,
+                        accmag: muestra.accmag,
+                        descriptiveClassification: {
+                            type: descriptiveClassification.type,
+                            description: descriptiveClassification.description,
+                            confidence: descriptiveClassification.confidence
+                        },
+                        eventSpecifics: {
+                            turn_direction: turnDirection,
+                            speed: null, // Sin GPS
+                            rotativo_on: rotativoMap.get(muestra.timestamp.getTime()) || false,
+                            angular_velocity: angularVelocity,
+                            lateral_accel: muestra.ax,
+                            longitudinal_accel: muestra.ay,
+                            vertical_accel: muestra.az,
+                            gps_available: false // ✅ NUEVO: Indicar que no hay GPS
+                        },
+                        // ✅ FASE 2: Información rica del episodio en details
+                        episodeStartTs: episodio.startTs.getTime(),
+                        episodeEndTs: episodio.endTs.getTime(),
+                        siMin: episodio.siMin,
+                        siMinTs: episodio.siMinTs.getTime(),
+                        siAvg: episodio.siAvg,
+                        types: tiposCanonicos, // Array estructurado de tipos canónicos
+                        typePrimary: tipoPrimary, // Tipo principal para orden/filtros
+                        samplesCount: episodio.samples.length,
+                        windowStrategy: 'episode', // Estrategia de agrupación
+                        detectorVersion: DETECTOR_VERSION,
+                        dedupeKey: dedupeKey, // Clave de deduplicación
+                        tipos_detectados_total: todosLosTipos.length, // Compatibilidad
+                        si_raw: siValidation.si_raw,
+                        si_clamped: siValidation.si_clamped,
+                        sif: muestra.sif
+                    } as any
+                });
+            }
+
+            // ✅ MEJORADO: Logging más detallado de eventos detectados (incluye eventos con y sin GPS)
             const eventosPorSeveridad = eventos.reduce((acc, e) => {
                 acc[e.severidad] = (acc[e.severidad] || 0) + 1;
                 return acc;
             }, {} as Record<string, number>);
             
-            logger.info(`📊 Eventos de estabilidad detectados para sesión ${sessionId}:`, {
-                total: eventos.length,
+            const eventosConGPS = eventos.filter(e => e.lat != null && e.lon != null).length;
+            const eventosSinGPS = eventos.filter(e => e.lat == null || e.lon == null).length;
+            
+            logger.info(`📊 [EVENTOS ESTABILIDAD] Sesión ${sessionId.substring(0, 8)}...:`, {
+                eventos_detectados: eventos.length,
+                eventos_con_gps: eventosConGPS,
+                eventos_sin_gps: eventosSinGPS,
                 muestras_analizadas: estabilidadConGPS.length,
-                ratio: eventos.length > 0 ? (eventos.length / estabilidadConGPS.length * 100).toFixed(2) + '%' : '0%',
+                muestras_sin_gps: estabilidadSinGPS.length,
+                ratio: eventos.length > 0 ? (eventos.length / (estabilidadConGPS.length + estabilidadSinGPS.length) * 100).toFixed(2) + '%' : '0%',
                 por_severidad: eventosPorSeveridad,
                 tipos_unicos: [...new Set(eventos.map(e => e.tipo))].slice(0, 5),
-                advertencia: eventos.length > 0 && (eventos.length / estabilidadConGPS.length) > 0.9
+                advertencia: eventos.length > 0 && (eventos.length / (estabilidadConGPS.length + estabilidadSinGPS.length)) > 0.9
                     ? '⚠️ Más del 90% de mediciones generaron eventos - revisar validación de SI y escala'
                     : null
+            });
+
+            // ✅ PLASMA: Auditar detección de eventos (antes de guardar)
+            const averageConfidence = eventos.length > 0 
+                ? eventos.reduce((sum, e) => sum + (e.confidence || 0), 0) / eventos.length 
+                : 1.0;
+            
+            logAudit({
+                decision: AuditDecisionTypes.DETECT_EVENT,
+                who: 'SYSTEM',
+                what: {
+                    sessionId,
+                    eventsDetected: eventos.length,
+                    eventsBySeverity: eventosPorSeveridad,
+                    eventsWithGPS: eventosConGPS,
+                    eventsWithoutGPS: eventosSinGPS,
+                    averageConfidence: averageConfidence,
+                    lensId: lens.id,
+                    lensName: lens.name,
+                    lensVersion: lens.version
+                },
+                why: `Detected ${eventos.length} events using ${lens.name} v${lens.version}`,
+                confidence: eventos.length > 0 ? averageConfidence : 1.0,
+                organizationId: session?.organizationId,
+                sessionId
+            }).catch(err => {
+                logger.debug(`Error en auditoría de detección: ${err.message}`);
             });
 
             // #region agent log - Events detected summary
@@ -809,15 +1376,16 @@ export class EventDetectorWithGPS {
                     );
                     // #endregion
 
-                    // ✅ CORRECCIÓN: Usar INSERT con ON CONFLICT para evitar errores de constraint única
+                    // ✅ FASE 2: Usar INSERT con ON CONFLICT usando dedupeKey para idempotencia
                     // Esto evita completamente los logs de Prisma sobre errores P2002
                     try {
-                        // Usar $executeRaw con ON CONFLICT para manejar duplicados silenciosamente
+                        // Usar $executeRaw con ON CONFLICT basado en dedupeKey
                         await prisma.$executeRaw`
                             INSERT INTO stability_events (
                                 id, session_id, timestamp, type, severity, lat, lon, speed,
                                 "interpolatedGPS", "rotativoState", "keyType", details,
-                                turn_direction, lateral_accel, longitudinal_accel, vertical_accel, angular_velocity
+                                turn_direction, lateral_accel, longitudinal_accel, vertical_accel, angular_velocity,
+                                "dedupeKey", confidence, "lensId"
                             )
                             VALUES (
                                 (gen_random_uuid())::text,
@@ -836,9 +1404,12 @@ export class EventDetectorWithGPS {
                                 ${evento.lateralAccel ?? null},
                                 ${evento.longitudinalAccel ?? null},
                                 ${evento.verticalAccel ?? null},
-                                ${evento.angularVelocity ?? null}
+                                ${evento.angularVelocity ?? null},
+                                ${evento.dedupeKey ?? null},
+                                ${evento.confidence ?? null},
+                                ${evento.lensId ?? null}
                             )
-                            ON CONFLICT (session_id, timestamp, type) 
+                            ON CONFLICT (session_id, "dedupeKey") 
                             DO UPDATE SET
                                 severity = EXCLUDED.severity,
                                 lat = EXCLUDED.lat,
@@ -852,7 +1423,9 @@ export class EventDetectorWithGPS {
                                 lateral_accel = EXCLUDED.lateral_accel,
                                 longitudinal_accel = EXCLUDED.longitudinal_accel,
                                 vertical_accel = EXCLUDED.vertical_accel,
-                                angular_velocity = EXCLUDED.angular_velocity
+                                angular_velocity = EXCLUDED.angular_velocity,
+                                confidence = EXCLUDED.confidence,
+                                "lensId" = EXCLUDED."lensId"
                         `;
                         
                         // Guardar referencia para poblar geog después
@@ -904,19 +1477,27 @@ export class EventDetectorWithGPS {
             const porcentajeGuardados = eventos.length > 0 
                 ? ((guardados / eventos.length) * 100).toFixed(2) + '%'
                 : '0%';
-            const porcentajeDeMediciones = estabilidadConGPS.length > 0
-                ? ((guardados / estabilidadConGPS.length) * 100).toFixed(2) + '%'
+            const totalMuestras = estabilidadConGPS.length + estabilidadSinGPS.length;
+            const porcentajeDeMediciones = totalMuestras > 0
+                ? ((guardados / totalMuestras) * 100).toFixed(2) + '%'
                 : '0%';
+            
+            const eventosGuardadosConGPS = eventosGuardados.length;
+            const eventosGuardadosSinGPS = guardados - eventosGuardadosConGPS;
 
-            logger.info(`Guardados ${guardados} eventos para sesión ${sessionId}`, {
-                totalDetectados: eventos.length,
-                totalGuardados: guardados,
-                totalMuestras: estabilidadConGPS.length,
-                porcentajeGuardados,
-                porcentajeDeMediciones,
-                descartados: eventos.length - guardados,
-                advertencia: guardados > 0 && (guardados / estabilidadConGPS.length) > 0.9
-                    ? '⚠️ Más del 90% de mediciones generaron eventos guardados - revisar validación de SI y escala'
+            logger.info(`📊 [EVENTOS ESTABILIDAD] Sesión ${sessionId.substring(0, 8)}...:`, {
+                total_detectados: eventos.length,
+                total_guardados: guardados,
+                eventos_con_gps: eventosGuardadosConGPS,
+                eventos_sin_gps: eventosGuardadosSinGPS,
+                porcentaje_guardados: porcentajeGuardados,
+                porcentaje_muestras_con_evento: porcentajeDeMediciones,
+                eventos_descartados: eventos.length - guardados,
+                total_muestras: totalMuestras,
+                muestras_con_gps: estabilidadConGPS.length,
+                muestras_sin_gps: estabilidadSinGPS.length,
+                advertencia: guardados > 0 && (guardados / totalMuestras) > 0.9
+                    ? '⚠️ Más del 90% de las mediciones generaron eventos guardados. Esto es muy inusual.'
                     : null
             });
 

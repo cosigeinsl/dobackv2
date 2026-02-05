@@ -175,6 +175,13 @@ export class EmailService {
     }
 
     /**
+     * Enviar email de reporte (público para AutomatedReportsService y otros)
+     */
+    async sendReportEmail(options: EmailOptions): Promise<void> {
+        return this.sendEmail(options);
+    }
+
+    /**
      * Enviar email genérico
      */
     private async sendEmail(options: EmailOptions): Promise<void> {

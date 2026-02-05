@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { logger } from '../utils/logger';
+import { normalizeResponse, sendError, sendSuccess } from '../utils/apiResponse';
 
 interface ResponseConfig {
     transform?: boolean;
@@ -55,6 +56,7 @@ export const responseMiddleware = (config: ResponseConfig = {}) => {
 
         // Sobreescribir método json
         res.json = function (body: any): Response {
+            // ✅ MEJORA P1: Normalizar respuesta si no está en formato estándar
             if (config.transform) {
                 const metadata: ResponseMetadata = {
                     timestamp: new Date().toISOString(),
@@ -82,6 +84,12 @@ export const responseMiddleware = (config: ResponseConfig = {}) => {
                 }
 
                 body = transformResponse(body, pagination, config.metadata ? metadata : undefined);
+            } else {
+                // ✅ MEJORA P1: Normalizar respuesta aunque no se use transform
+                // Solo si no está ya en formato estándar
+                if (body && typeof body === 'object' && !('success' in body)) {
+                    body = normalizeResponse(body);
+                }
             }
 
             return originalJson.call(this, body);
@@ -153,23 +161,28 @@ export const fileResponseMiddleware = (config: ResponseConfig = {}) => {
         const originalDownload = res.download;
         const originalSendFile = res.sendFile;
 
-        res.download = function (path: string, filename?: string): void {
+        res.download = function (path: string, filename?: string, fn?: (err?: Error) => void): Response {
             const startTime = Date.now();
-
-            originalDownload.call(this, path, filename, (error: Error) => {
-                if (error) {
-                    return next(error);
-                }
-
-                if (config.metadata) {
-                    logger.info('Archivo descargado', {
-                        path,
-                        filename,
-                        duration: Date.now() - startTime
-                    });
-                }
-            });
-        };
+            const cb =
+                typeof filename === 'function' ? filename : fn;
+            const wrappedCb = cb
+                ? (err?: Error) => {
+                      if (err) return next(err);
+                      if (config.metadata) {
+                          logger.info('Archivo descargado', {
+                              path,
+                              filename: typeof filename === 'string' ? filename : undefined,
+                              duration: Date.now() - startTime
+                          });
+                      }
+                      (cb as (err?: Error) => void)(err);
+                  }
+                : undefined;
+            if (typeof filename === 'string') {
+                return originalDownload.call(this, path, filename, wrappedCb!);
+            }
+            return originalDownload.call(this, path, filename ?? wrappedCb!);
+        } as unknown as typeof res.download;
 
         res.sendFile = function (path: string): void {
             const startTime = Date.now();

@@ -23,7 +23,7 @@ export async function getZones(req: Request, res: Response) {
             where: { organizationId },
             ...(includeCount && {
                 include: {
-                    park: {
+                    Park: {
                         select: {
                             id: true,
                             name: true
@@ -31,8 +31,8 @@ export async function getZones(req: Request, res: Response) {
                     },
                     _count: {
                         select: {
-                            events: true,
-                            sessions: true
+                            Event: true,
+                            Session: true
                         }
                     }
                 }

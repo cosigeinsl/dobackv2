@@ -72,11 +72,10 @@ export class GeofenceAlertService {
             const [vehicle, geofence] = await Promise.all([
                 prisma.vehicle.findFirst({
                     where: { id: vehicleId },
-                    include: { park: true }
+                    include: { Park: true }
                 }),
                 prisma.geofence.findFirst({
-                    where: { id: geofenceId },
-                    include: { zones: { include: { park: true } } }
+                    where: { id: geofenceId }
                 })
             ]);
 
@@ -85,7 +84,7 @@ export class GeofenceAlertService {
                 return;
             }
 
-            const park = geofence.zones?.[0]?.park;
+            const park = vehicle.Park ?? undefined;
 
             // Generar alertas según el tipo de evento
             if (eventType === 'ENTER') {
@@ -93,14 +92,15 @@ export class GeofenceAlertService {
                     await this.createAlert({
                         type: 'ENTRY',
                         vehicleId,
-                        vehicleName: vehicle.name || vehicle.dobackId,
+                        vehicleName: vehicle.name || vehicle.identifier,
                         geofenceId,
                         geofenceName: geofence.name,
                         parkId: park?.id,
                         parkName: park?.name,
-                        message: `Vehículo ${vehicle.name || vehicle.dobackId} ha entrado al parque ${park?.name || geofence.name}`,
+                        message: `Vehículo ${vehicle.name || vehicle.identifier} ha entrado al parque ${park?.name || geofence.name}`,
                         severity: 'MEDIUM',
-                        timestamp
+                        timestamp,
+                        acknowledged: false
                     }, organizationId);
                 }
             } else if (eventType === 'EXIT') {
@@ -108,14 +108,15 @@ export class GeofenceAlertService {
                     await this.createAlert({
                         type: 'EXIT',
                         vehicleId,
-                        vehicleName: vehicle.name || vehicle.dobackId,
+                        vehicleName: vehicle.name || vehicle.identifier,
                         geofenceId,
                         geofenceName: geofence.name,
                         parkId: park?.id,
                         parkName: park?.name,
-                        message: `Vehículo ${vehicle.name || vehicle.dobackId} ha salido del parque ${park?.name || geofence.name}`,
+                        message: `Vehículo ${vehicle.name || vehicle.identifier} ha salido del parque ${park?.name || geofence.name}`,
                         severity: 'HIGH',
-                        timestamp
+                        timestamp,
+                        acknowledged: false
                     }, organizationId);
                 }
 
@@ -123,7 +124,7 @@ export class GeofenceAlertService {
                 await this.scheduleLongStayCheck(vehicleId, geofenceId, timestamp, organizationId);
             }
 
-            logger.info(`Alerta procesada: ${eventType} - ${vehicle.name || vehicle.dobackId} - ${geofence.name}`);
+            logger.info(`Alerta procesada: ${eventType} - ${vehicle.name || vehicle.identifier} - ${geofence.name}`);
         } catch (error) {
             logger.error('Error procesando evento de geocerca para alertas:', error);
         }
@@ -144,58 +145,25 @@ export class GeofenceAlertService {
             // Buscar vehículos que salieron del parque hace más de X horas
             const longStayVehicles = await prisma.geofenceEvent.findMany({
                 where: {
-                    eventType: 'EXIT',
+                    type: 'EXIT',
                     timestamp: {
                         lt: cutoffTime
                     },
-                    geofence: {
-                        organizationId,
-                        zones: {
-                            some: {
-                                park: {
-                                    isNot: null
-                                }
-                            }
-                        }
-                    },
-                    // Verificar que no han vuelto a entrar
-                    vehicle: {
-                        geofenceEvents: {
-                            none: {
-                                eventType: 'ENTER',
-                                timestamp: {
-                                    gt: cutoffTime
-                                },
-                                geofence: {
-                                    zones: {
-                                        some: {
-                                            park: {
-                                                isNot: null
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    Geofence: {
+                        organizationId
                     }
                 },
                 include: {
-                    vehicle: true,
-                    geofence: {
-                        include: {
-                            zones: {
-                                include: { park: true }
-                            }
-                        }
-                    }
+                    Vehicle: { include: { Park: true } },
+                    Geofence: true
                 },
                 distinct: ['vehicleId']
             });
 
             for (const event of longStayVehicles) {
-                const vehicle = event.vehicle;
-                const geofence = event.geofence;
-                const park = geofence.zones?.[0]?.park;
+                const vehicle = event.Vehicle;
+                const geofence = event.Geofence;
+                const park = vehicle?.Park ?? undefined;
 
                 // Verificar si ya existe una alerta para este vehículo
                 const existingAlert = await prisma.alert.findFirst({
@@ -213,14 +181,15 @@ export class GeofenceAlertService {
                     await this.createAlert({
                         type: 'LONG_STAY_OUTSIDE',
                         vehicleId: vehicle.id,
-                        vehicleName: vehicle.name || vehicle.dobackId,
+                        vehicleName: vehicle.name || vehicle.identifier,
                         geofenceId: geofence.id,
                         geofenceName: geofence.name,
                         parkId: park?.id,
                         parkName: park?.name,
-                        message: `Vehículo ${vehicle.name || vehicle.dobackId} lleva más de ${this.alertConfig.longStayOutsideHours} horas fuera del parque ${park?.name || geofence.name}`,
+                        message: `Vehículo ${vehicle.name || vehicle.identifier} lleva más de ${this.alertConfig.longStayOutsideHours} horas fuera del parque ${park?.name || geofence.name}`,
                         severity: 'CRITICAL',
-                        timestamp: new Date()
+                        timestamp: new Date(),
+                        acknowledged: false
                     }, organizationId);
                 }
             }
@@ -239,19 +208,20 @@ export class GeofenceAlertService {
             await prisma.alert.create({
                 data: {
                     type: alertData.type,
-                    vehicleId: alertData.vehicleId,
-                    geofenceId: alertData.geofenceId,
-                    parkId: alertData.parkId,
-                    title: this.getAlertTitle(alertData.type),
-                    message: alertData.message,
                     severity: alertData.severity,
-                    status: 'ACTIVE',
-                    organizationId,
+                    title: this.getAlertTitle(alertData.type),
+                    description: alertData.message,
+                    vehicleId: alertData.vehicleId,
+                    vehicleName: alertData.vehicleName,
+                    Organization: { connect: { id: organizationId } },
+                    acknowledged: alertData.acknowledged ?? false,
                     metadata: {
+                        geofenceId: alertData.geofenceId,
                         geofenceName: alertData.geofenceName,
-                        parkName: alertData.parkName,
-                        vehicleName: alertData.vehicleName
-                    }
+                        parkId: alertData.parkId,
+                        parkName: alertData.parkName
+                    },
+                    updatedAt: new Date()
                 }
             });
 
@@ -312,36 +282,36 @@ export class GeofenceAlertService {
             const alerts = await prisma.alert.findMany({
                 where: {
                     organizationId,
-                    status: 'ACTIVE',
+                    resolvedAt: null,
                     type: {
                         in: ['ENTRY', 'EXIT', 'LONG_STAY_OUTSIDE', 'LONG_STAY_INSIDE']
                     }
                 },
                 orderBy: { createdAt: 'desc' },
-                take: limit,
-                include: {
-                    vehicle: true,
-                    geofence: true,
-                    park: true
-                }
+                take: limit
             });
 
-            return alerts.map(alert => ({
-                id: alert.id,
-                type: alert.type as any,
-                vehicleId: alert.vehicleId,
-                vehicleName: alert.vehicle?.name || alert.vehicle?.dobackId || 'Desconocido',
-                geofenceId: alert.geofenceId || '',
-                geofenceName: alert.geofence?.name || 'Desconocido',
-                parkId: alert.parkId,
-                parkName: alert.park?.name,
-                message: alert.message,
-                severity: alert.severity as any,
-                timestamp: alert.createdAt,
-                acknowledged: alert.acknowledged || false,
-                acknowledgedBy: alert.acknowledgedBy,
-                acknowledgedAt: alert.acknowledgedAt
-            }));
+            const metadata = (m: { metadata?: unknown }) => (m.metadata && typeof m.metadata === 'object' && m.metadata !== null ? m.metadata as Record<string, unknown> : {});
+
+            return alerts.map(alert => {
+                const meta = metadata(alert);
+                return {
+                    id: alert.id,
+                    type: alert.type as GeofenceAlert['type'],
+                    vehicleId: alert.vehicleId ?? '',
+                    vehicleName: alert.vehicleName ?? 'Desconocido',
+                    geofenceId: (meta.geofenceId as string) ?? '',
+                    geofenceName: (meta.geofenceName as string) ?? 'Desconocido',
+                    parkId: meta.parkId as string | undefined,
+                    parkName: meta.parkName as string | undefined,
+                    message: alert.description,
+                    severity: alert.severity as GeofenceAlert['severity'],
+                    timestamp: alert.createdAt,
+                    acknowledged: alert.acknowledged,
+                    acknowledgedBy: alert.acknowledgedBy ?? undefined,
+                    acknowledgedAt: alert.acknowledgedAt ?? undefined
+                };
+            });
         } catch (error) {
             logger.error('Error obteniendo alertas activas:', error);
             return [];
@@ -359,7 +329,7 @@ export class GeofenceAlertService {
                     acknowledged: true,
                     acknowledgedBy,
                     acknowledgedAt: new Date(),
-                    status: 'ACKNOWLEDGED'
+                    updatedAt: new Date()
                 }
             });
 

@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { AuthRequest } from '../types/auth';
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
 import { AutomatedReportsService } from '../services/AutomatedReportsService';
@@ -15,7 +16,7 @@ export class AutomatedReportsController {
    * GET /api/automated-reports/config
    * Obtener configuraci?n de reportes automatizados para una organizaci?n
    */
-  async getConfig(req: Request, res: Response): Promise<void> {
+  async getConfig(req: AuthRequest, res: Response): Promise<void> {
     try {
       const orgId = req.orgId;
       if (!orgId) {
@@ -27,7 +28,7 @@ export class AutomatedReportsController {
       logger.info('Buscando configuraci?n para organizaci?n', {
         orgId,
         userId: req.user?.id,
-        tokenOrgId: (req as any).user?.organizationId,
+        tokenOrgId: req.user?.organizationId,
         reqOrgId: req.orgId
       });
 
@@ -115,7 +116,7 @@ export class AutomatedReportsController {
    * PUT /api/automated-reports/config
    * Actualizar configuraci?n de reportes automatizados
    */
-  async updateConfig(req: Request, res: Response): Promise<void> {
+  async updateConfig(req: AuthRequest, res: Response): Promise<void> {
     try {
       const orgId = req.orgId;
       if (!orgId) {
@@ -171,7 +172,7 @@ export class AutomatedReportsController {
           updatedAt: existingConfig.updatedAt
         } : null,
         userId: req.user?.id,
-        tokenOrgId: (req as any).user?.organizationId
+        tokenOrgId: req.user?.organizationId
       });
 
       // Actualizar configuraci?n
@@ -192,15 +193,15 @@ export class AutomatedReportsController {
           updatedAt: new Date()
         },
         create: {
-          organizationId: orgId,
+          Organization: { connect: { id: orgId } },
           automatedReportsEnabled: enabled,
           automatedReportsFrequency: enabled ? frequency : null,
           automatedReportsRecipients: enabled ? recipients : [],
-          // Valores por defecto para campos requeridos
           reportSchedule: 'MONTHLY',
           notificationSettings: {},
           stabilityThresholds: {},
-          telemetryThresholds: {}
+          telemetryThresholds: {},
+          updatedAt: new Date()
         }
       });
 
@@ -268,7 +269,7 @@ export class AutomatedReportsController {
    * POST /api/automated-reports/test
    * Enviar un reporte de prueba al usuario actual
    */
-  async sendTestReport(req: Request, res: Response): Promise<void> {
+  async sendTestReport(req: AuthRequest, res: Response): Promise<void> {
     try {
       const orgId = req.orgId;
       const userEmail = req.user?.email;
@@ -331,7 +332,7 @@ export class AutomatedReportsController {
    * POST /api/automated-reports/scheduler/:taskId/execute
    * Ejecutar una tarea manualmente (solo para administradores)
    */
-  async executeTaskManually(req: Request, res: Response): Promise<void> {
+  async executeTaskManually(req: AuthRequest, res: Response): Promise<void> {
     try {
       const { taskId } = req.params;
       const isAdmin = req.user?.role === 'ADMIN';
@@ -366,7 +367,7 @@ export class AutomatedReportsController {
    * PUT /api/automated-reports/scheduler/:taskId
    * Actualizar configuraci?n de una tarea programada (solo administradores)
    */
-  async updateTask(req: Request, res: Response): Promise<void> {
+  async updateTask(req: AuthRequest, res: Response): Promise<void> {
     try {
       const { taskId } = req.params;
       const { enabled, cronExpression } = req.body;
@@ -407,7 +408,7 @@ export class AutomatedReportsController {
    * POST /api/automated-reports/generate/:type
    * Generar un reporte manualmente (weekly/monthly)
    */
-  async generateManualReport(req: Request, res: Response): Promise<void> {
+  async generateManualReport(req: AuthRequest, res: Response): Promise<void> {
     try {
       const { type } = req.params;
       const orgId = req.orgId;
@@ -546,7 +547,7 @@ export class AutomatedReportsController {
    * POST /api/automated-reports/test-auto
    * Probar envío automático (solo administradores)
    */
-  async sendTestAutoReport(req: Request, res: Response): Promise<void> {
+  async sendTestAutoReport(req: AuthRequest, res: Response): Promise<void> {
     try {
       const orgId = req.orgId;
       if (!orgId) {
@@ -584,7 +585,7 @@ export class AutomatedReportsController {
         orgId,
         frequency: config.automatedReportsFrequency,
         userId: req.user?.id,
-        tokenOrgId: (req as any).user?.organizationId,
+        tokenOrgId: req.user?.organizationId,
         reqOrgId: req.orgId
       });
 

@@ -1,8 +1,8 @@
 
 import fs from 'fs';
-import { prisma } from '../lib/prisma';
 import path from 'path';
 import PDFDocument from 'pdfkit';
+import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { getStabilityEvents } from './StabilityEventService';
 
@@ -142,14 +142,14 @@ export class WebfleetStyleReportService {
                         : {})
                 },
                 include: {
-                    vehicle: true,
-                    gpsMeasurements: {
+                    Vehicle: true,
+                    GpsMeasurement: {
                         orderBy: { timestamp: 'asc' }
                     },
-                    canMeasurements: {
+                    CanMeasurement: {
                         orderBy: { timestamp: 'asc' }
                     },
-                    stabilityMeasurements: {
+                    StabilityMeasurement: {
                         orderBy: { timestamp: 'asc' },
                         take: 10 // Limitamos para performance
                     }
@@ -411,8 +411,8 @@ export class WebfleetStyleReportService {
             sessionNumber: session.sessionNumber,
             duration: session.endTime
                 ? Math.round(
-                      (session.endTime.getTime() - session.startTime.getTime()) / (1000 * 60)
-                  )
+                    (session.endTime.getTime() - session.startTime.getTime()) / (1000 * 60)
+                )
                 : 0,
             distance: 0,
             startLocation: { lat: 0, lon: 0, address: 'Datos GPS no disponibles' },
@@ -569,9 +569,9 @@ export class WebfleetStyleReportService {
         const a =
             Math.sin(dLat / 2) * Math.sin(dLat / 2) +
             Math.cos(this.toRadians(lat1)) *
-                Math.cos(this.toRadians(lat2)) *
-                Math.sin(dLon / 2) *
-                Math.sin(dLon / 2);
+            Math.cos(this.toRadians(lat2)) *
+            Math.sin(dLon / 2) *
+            Math.sin(dLon / 2);
 
         const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         return R * c;
@@ -722,10 +722,9 @@ export class WebfleetStyleReportService {
             )
             .text(`Conductor: Todos los conductores`, 350, 50)
             .text(
-                `Vehículos: ${
-                    config.vehicleIds && config.vehicleIds.length > 0
-                        ? config.vehicleIds.length + ' seleccionados'
-                        : 'Todos'
+                `Vehículos: ${config.vehicleIds && config.vehicleIds.length > 0
+                    ? config.vehicleIds.length + ' seleccionados'
+                    : 'Todos'
                 }`,
                 350,
                 65
@@ -756,8 +755,7 @@ export class WebfleetStyleReportService {
         doc.text(`Total de viajes: ${summary.totalSessions}`, 60, startY);
         doc.text(`Distancia total: ${summary.totalDistance.toFixed(1)} km`, 200, startY);
         doc.text(
-            `Duración total: ${Math.floor(summary.totalDuration / 60)}h ${
-                summary.totalDuration % 60
+            `Duración total: ${Math.floor(summary.totalDuration / 60)}h ${summary.totalDuration % 60
             }min`,
             340,
             startY
@@ -811,8 +809,7 @@ export class WebfleetStyleReportService {
             .font('Helvetica-Bold')
             .fillColor('#374151')
             .text(
-                `${vehicleData.vehicle?.licensePlate || 'N/A'} - ${
-                    vehicleData.vehicle?.brand || ''
+                `${vehicleData.vehicle?.licensePlate || 'N/A'} - ${vehicleData.vehicle?.brand || ''
                 } ${vehicleData.vehicle?.model || ''}`,
                 60,
                 headerY + 7
@@ -1157,8 +1154,8 @@ export class WebfleetStyleReportService {
             const color = info.includes('ENCENDIDO')
                 ? '#059669'
                 : info.includes('APAGADO')
-                ? '#DC2626'
-                : '#4B5563';
+                    ? '#DC2626'
+                    : '#4B5563';
 
             doc.fontSize(6)
                 .font('Helvetica')

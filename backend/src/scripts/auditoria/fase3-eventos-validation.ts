@@ -368,7 +368,7 @@ async function auditFase3Eventos(
             });
 
             // 4. Obtener segmentos (con fallos conocidos de FASE 2)
-            const segmentos = await prisma.operational_state_segments.findMany({
+            const segmentos = await prisma.operationalStateSegment.findMany({
                 where: { sessionId: session.id },
                 orderBy: { startTime: 'asc' },
                 select: {

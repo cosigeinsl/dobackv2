@@ -7,14 +7,14 @@ async function quickChartFetch(chartConfig: any): Promise<Buffer> {
     const res = await fetch('https://quickchart.io/chart', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            width: 800,
-            height: 400,
-            format: 'png',
-            backgroundColor: 'transparent', // ✅ OPTIMIZADO P1: Transparente para mejor compresión
-            version: '3', // asegúrate de usar Chart.js v3 para compatibilidad con options.plugins
-            chart: chartConfig
-        })
+            body: JSON.stringify({
+                width: 800,
+                height: 400,
+                format: 'png',
+                backgroundColor: 'white', // ✅ CORRECCIÓN: Fondo blanco para evitar gráficas negras
+                version: '3', // asegúrate de usar Chart.js v3 para compatibilidad con options.plugins
+                chart: chartConfig
+            })
     });
 
     // QuickChart a veces devuelve 400 pero envía igualmente una imagen PNG con el detalle del error.
@@ -54,7 +54,24 @@ export async function createChartImage(events: any[]): Promise<Buffer> {
             ]
         },
         options: {
-            plugins: { legend: { display: false } }
+            plugins: { 
+                legend: { display: false },
+                title: {
+                    display: true,
+                    text: 'Eventos críticos por día',
+                    color: '#000000' // ✅ CORRECCIÓN: Texto negro en título
+                }
+            },
+            scales: {
+                y: {
+                    ticks: { color: '#000000' }, // ✅ CORRECCIÓN: Texto negro en ejes
+                    grid: { color: '#e0e0e0' }
+                },
+                x: {
+                    ticks: { color: '#000000' }, // ✅ CORRECCIÓN: Texto negro en ejes
+                    grid: { color: '#e0e0e0' }
+                }
+            }
         }
     };
 
@@ -117,20 +134,32 @@ export async function createSpeedStabilityChart(
             ]
         },
         options: {
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { color: '#000000' } // ✅ CORRECCIÓN: Texto negro en leyenda
+                }
+            },
             scales: {
                 y1: {
                     type: 'linear',
                     position: 'left',
-                    title: { display: true, text: 'km/h' }
+                    title: { display: true, text: 'km/h', color: '#000000' },
+                    ticks: { color: '#000000' },
+                    grid: { color: '#e0e0e0' }
                 },
                 y2: {
                     type: 'linear',
                     position: 'right',
-                    title: { display: true, text: 'SI' },
+                    title: { display: true, text: 'SI', color: '#000000' },
+                    ticks: { color: '#000000' },
                     grid: { drawOnChartArea: false }
+                },
+                x: {
+                    ticks: { color: '#000000' },
+                    grid: { color: '#e0e0e0' }
                 }
-            },
-            plugins: { legend: { position: 'bottom' } }
+            }
         }
     };
 

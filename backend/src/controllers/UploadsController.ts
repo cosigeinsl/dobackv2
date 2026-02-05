@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { AuthRequest } from '../types/auth';
 import { prisma } from '../lib/prisma';
 import * as path from 'path';
 import { v4 as uuidv4 } from 'uuid';
@@ -293,7 +294,7 @@ export class UploadsController {
         try {
             const config = req.body;
             const orgId = req.orgId!;
-            const userId = req.user?.id!;
+            const userId = (req as AuthRequest).user?.id!;
 
             // Validar configuración
             if (!config.source || !config.filePatterns || !config.processingOptions) {
@@ -798,7 +799,7 @@ export class UploadsController {
         try {
             const assistant = req.body;
             const orgId = req.orgId!;
-            const userId = req.user?.id!;
+            const userId = (req as AuthRequest).user?.id!;
 
             // TODO: Crear vehículo en base de datos
             // TODO: Asociar con organización

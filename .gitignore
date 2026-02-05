@@ -20,6 +20,10 @@ var/
 .installed.cfg
 *.egg
 
+# Reportes de comparación BBDD (local vs Docker)
+reporte_local.txt
+reporte_docker.txt
+
 # Logs
 logs/
 *.log
@@ -68,6 +72,8 @@ build/
 *.tsbuildinfo
 frontend/dist/
 backend/dist/
+backend/backend/
+backend/coverage/
 
 # Testing
 coverage/

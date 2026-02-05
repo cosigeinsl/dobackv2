@@ -105,6 +105,17 @@ export interface StabilityParams {
     dateToExclusive?: Date;
 }
 
+/** Element type of eventos_detallados.critical/moderate/light */
+export interface EventDetail {
+    session_id: string;
+    vehicle_identifier: string;
+    vehicle_name: string;
+    session_date: Date | null;
+    tipo: string;
+    si: number;
+    timestamp: Date;
+}
+
 export interface StabilityResult {
     total_incidents: number;
     critical: number;
@@ -112,17 +123,9 @@ export interface StabilityResult {
     light: number;
     por_tipo: Record<string, number>;
     eventos_detallados: {
-        critical: Array<{
-            session_id: string;
-            vehicle_identifier: string;
-            vehicle_name: string;
-            session_date: Date | null;
-            tipo: string;
-            si: number;
-            timestamp: Date;
-        }>;
-        moderate: Array<typeof this.eventos_detallados.critical[0]>;
-        light: Array<typeof this.eventos_detallados.critical[0]>;
+        critical: EventDetail[];
+        moderate: EventDetail[];
+        light: EventDetail[];
     };
 }
 
@@ -152,10 +155,20 @@ export class KPIStabilityService {
             dateToExclusive
         });
 
+        logger.info('🔍 Eventos obtenidos para cálculo de estabilidad', {
+            totalEvents: allEvents.length,
+            sampleEvents: allEvents.slice(0, 10).map(e => ({
+                raw_si: e.raw_si,
+                severity: e.severity,
+                type: e.type,
+                bucket: e.bucket.toISOString()
+            }))
+        });
+
         const fallbackSiMap = await buildFallbackSiMap(allEvents);
 
         const eventsByType: Record<string, number> = {};
-        const eventsBySeverity: Record<string, any[]> = {
+        const eventsBySeverity: { critical: EventDetail[]; moderate: EventDetail[]; light: EventDetail[] } = {
             critical: [],
             moderate: [],
             light: []
@@ -174,8 +187,17 @@ export class KPIStabilityService {
         let skippedForMissingSi = 0;
 
         // Contar TODOS los eventos (sin deduplicación) para KPIs exactos
+        let debugCriticalCount = 0;
+        let debugModerateCount = 0;
+        let debugLightCount = 0;
+        const debugCriticalSIs: Array<{ raw: number | null; normalized: number }> = [];
+        const debugModerateSIs: Array<{ raw: number | null; normalized: number }> = [];
+        const debugLightSIs: Array<{ raw: number | null; normalized: number }> = [];
+        const debugSkippedSIs: Array<{ raw: number | null; normalized: number | null; reason: string }> = [];
+
         for (const event of allEvents) {
-            let normalizedSi = normalizeSI(event.raw_si);
+            const rawSi = event.raw_si;
+            let normalizedSi = normalizeSI(rawSi);
 
             if (normalizedSi === null || normalizedSi === 0) {
                 const fallbackValue = fallbackSiMap.get(makeFallbackKey(event.session_id, event.bucket));
@@ -185,26 +207,50 @@ export class KPIStabilityService {
             }
 
             if (normalizedSi === null || normalizedSi === 0) {
+                debugSkippedSIs.push({ raw: rawSi, normalized: normalizedSi, reason: 'SI inválido o cero' });
                 logger.warn('⚠️ Evento sin SI válido, se omite en métricas', {
                     sessionId: event.session_id,
                     bucket: event.bucket.toISOString(),
-                    rawSi: event.raw_si
+                    rawSi: rawSi,
+                    normalizedSi: normalizedSi
                 });
                 skippedForMissingSi += 1;
                 continue;
             }
 
             if (normalizedSi >= 0.50) {
+                debugSkippedSIs.push({ raw: rawSi, normalized: normalizedSi, reason: 'SI >= 0.50 (fuera de rango)' });
                 continue; // Fuera de rango: no debería contarse como incidencia
             }
 
             totalIncidents += 1;
 
+            // ✅ DEBUG: Log detallado para eventos que deberían ser críticos pero no lo son
             const bucketKey = normalizedSi < 0.20 ? 'critical' : normalizedSi < 0.35 ? 'moderate' : 'light';
+            
+            if (rawSi !== null && rawSi < 0.20 && bucketKey !== 'critical') {
+                logger.error('🚨 ERROR: Evento con SI raw < 0.20 pero clasificado como NO crítico', {
+                    rawSi,
+                    normalizedSi,
+                    bucketKey,
+                    sessionId: event.session_id,
+                    bucket: event.bucket.toISOString()
+                });
+            }
 
-            if (bucketKey === 'critical') critical += 1;
-            else if (bucketKey === 'moderate') moderate += 1;
-            else light += 1;
+            if (bucketKey === 'critical') {
+                critical += 1;
+                debugCriticalCount++;
+                debugCriticalSIs.push({ raw: rawSi, normalized: normalizedSi });
+            } else if (bucketKey === 'moderate') {
+                moderate += 1;
+                debugModerateCount++;
+                debugModerateSIs.push({ raw: rawSi, normalized: normalizedSi });
+            } else {
+                light += 1;
+                debugLightCount++;
+                debugLightSIs.push({ raw: rawSi, normalized: normalizedSi });
+            }
 
             const typeReadable = getReadableType(event.type, typeMap);
             eventsByType[typeReadable] = (eventsByType[typeReadable] || 0) + 1;
@@ -228,7 +274,18 @@ export class KPIStabilityService {
             critical,
             moderate,
             light,
-            eventosSinIndice: skippedForMissingSi
+            eventosSinIndice: skippedForMissingSi,
+            debug: {
+                criticalCount: debugCriticalCount,
+                moderateCount: debugModerateCount,
+                lightCount: debugLightCount,
+                criticalSIsSample: debugCriticalSIs.slice(0, 10),
+                moderateSIsSample: debugModerateSIs.slice(0, 10),
+                lightSIsSample: debugLightSIs.slice(0, 10),
+                skippedSIsSample: debugSkippedSIs.slice(0, 10),
+                totalEventsProcessed: allEvents.length,
+                totalEventsWithValidSI: totalIncidents + debugSkippedSIs.filter(s => s.reason === 'SI >= 0.50 (fuera de rango)').length
+            }
         });
 
         return {

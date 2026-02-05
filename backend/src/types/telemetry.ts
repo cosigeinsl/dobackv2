@@ -103,6 +103,9 @@ export interface EventDTO {
     meta?: Record<string, unknown>;
 }
 
+/** Alias for AI/pattern detection (StabilityEvent | TelemetryEvent) */
+export type TelemetryEvent = EventDTO;
+
 export interface ApiResponse<T> {
     success: boolean;
     data?: T;

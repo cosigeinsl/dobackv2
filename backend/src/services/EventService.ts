@@ -122,7 +122,7 @@ export class EventService {
             data: {
                 type: eventData.type,
                 status: eventData.status,
-                organizationId: eventData.organizationId,
+                Organization: { connect: { id: eventData.organizationId } },
                 timestamp: new Date(),
                 data: {
                     name: eventData.name,
@@ -133,7 +133,8 @@ export class EventService {
                 displayData: {
                     name: eventData.name,
                     message: eventData.description
-                }
+                },
+                updatedAt: new Date()
             }
         });
 
@@ -142,7 +143,8 @@ export class EventService {
             await prisma.eventVehicle.createMany({
                 data: eventData.vehicles.map(vehicleId => ({
                     eventId: event.id,
-                    vehicleId
+                    vehicleId,
+                    updatedAt: new Date()
                 }))
             });
         }
@@ -181,7 +183,8 @@ export class EventService {
                 await prisma.eventVehicle.createMany({
                     data: updateData.vehicles.map(vehicleId => ({
                         eventId: id,
-                        vehicleId
+                        vehicleId,
+                        updatedAt: new Date()
                     }))
                 });
             }
@@ -194,9 +197,9 @@ export class EventService {
         return prisma.event.findUnique({
             where: { id },
             include: {
-                vehicles: {
+                EventVehicle: {
                     include: {
-                        vehicle: true
+                        Vehicle: true
                     }
                 }
             }

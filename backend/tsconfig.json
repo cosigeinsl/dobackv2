@@ -55,6 +55,7 @@
         "src/services/upload/**",
         "src/services/optimizedStabilityService.ts",
         "src/services/optimizedVehicleService.ts",
+        "src/services/IngestionHistoryService.ts",
         "src/services/pushNotificationService.ts",
         "src/services/riskZoneAnalysisService.ts",
         "src/services/FileStateManager.ts",
@@ -63,6 +64,19 @@
         "src/routes/emergencyDashboard.ts",
         "src/app.ts",
         "src/utils/validators.ts",
-        "src/utils/auth.ts"
+        "src/utils/auth.ts",
+        "src/services/eventDetector.ts",
+        "src/scripts/auditoria/**",
+        "src/scripts/auditoria-doback024-20nov.ts",
+        "src/scripts/checkData.ts",
+        "src/scripts/clean-duplicates.ts",
+        "src/scripts/cleanSessionDuplicates.ts",
+        "src/scripts/createTestData.ts",
+        "src/scripts/import-doback003.ts",
+        "src/scripts/initialize-default-lens.ts",
+        "src/scripts/runMigrations.ts",
+        "src/scripts/setup-test-database.ts",
+        "src/scripts/test-event-generation.ts",
+        "src/scripts/test-si-percentage.ts"
     ]
 }

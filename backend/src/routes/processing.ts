@@ -55,15 +55,15 @@ router.get('/sessions', async (req, res) => {
             take: 20,
             orderBy: { createdAt: 'desc' },
             include: {
-                vehicle: {
+                Vehicle: {
                     select: { name: true }
                 },
                 _count: {
                     select: {
-                        stabilityMeasurements: true,
-                        canMeasurements: true,
-                        gpsMeasurements: true,
-                        rotativoMeasurements: true
+                        StabilityMeasurement: true,
+                        CanMeasurement: true,
+                        GpsMeasurement: true,
+                        RotativoMeasurement: true
                     }
                 }
             }
@@ -71,15 +71,15 @@ router.get('/sessions', async (req, res) => {
 
         const sessionSummaries = sessions.map(session => ({
             id: session.id,
-            vehicleName: session.vehicle?.name || 'Desconocido',
+            vehicleName: session.Vehicle?.name ?? 'Desconocido',
             date: session.startTime.toISOString(),
             measurements: {
-                stability: session._count.stabilityMeasurements,
-                can: session._count.canMeasurements,
-                gps: session._count.gpsMeasurements,
-                rotativo: session._count.rotativoMeasurements,
-                total: session._count.stabilityMeasurements + session._count.canMeasurements +
-                    session._count.gpsMeasurements + session._count.rotativoMeasurements
+                stability: session._count.StabilityMeasurement,
+                can: session._count.CanMeasurement,
+                gps: session._count.GpsMeasurement,
+                rotativo: session._count.RotativoMeasurement,
+                total: session._count.StabilityMeasurement + session._count.CanMeasurement +
+                    session._count.GpsMeasurement + session._count.RotativoMeasurement
             },
             status: session.status.toLowerCase() as 'completed' | 'processing' | 'failed'
         }));
@@ -263,7 +263,7 @@ router.get('/validate-sessions', async (req, res) => {
     try {
         const sessions = await prisma.session.findMany({
             include: {
-                vehicle: {
+                Vehicle: {
                     select: { name: true }
                 }
             },
@@ -274,7 +274,7 @@ router.get('/validate-sessions', async (req, res) => {
         const vehicleDateMap: { [key: string]: string[] } = {};
 
         sessions.forEach(session => {
-            const vehicleName = session.vehicle?.name || 'Desconocido';
+            const vehicleName = session.Vehicle?.name ?? 'Desconocido';
             const date = session.startTime.toISOString().split('T')[0];
             const key = `${vehicleName}_${date}`;
 

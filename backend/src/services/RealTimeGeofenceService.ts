@@ -298,16 +298,23 @@ export class RealTimeGeofenceService {
       // Crear evento en la tabla Event
       await this.prisma.event.create({
         data: {
-          type: `GEOFENCE_${event.eventType}`,
+          type: 'CUSTOM',
+          status: 'ACTIVE',
           timestamp: event.timestamp,
-          vehicleId: event.vehicleId,
-          zoneId: event.zoneId || null,
-          parkId: event.parkId || null,
-          organizationId: event.organizationId,
-          metadata: {
-            coordinates: event.coordinates,
+          data: {
+            kind: 'GEOFENCE',
+            eventType: event.eventType,
+            coordinates: event.coordinates
+          },
+          displayData: {
+            kind: 'GEOFENCE',
             eventType: event.eventType
-          }
+          },
+          Organization: { connect: { id: event.organizationId } },
+          ...(event.zoneId ? { Zone: { connect: { id: event.zoneId } } } : {}),
+          ...(event.parkId ? { Park: { connect: { id: event.parkId } } } : {}),
+          EventVehicle: { create: [{ vehicleId: event.vehicleId, updatedAt: new Date() }] },
+          updatedAt: new Date()
         }
       });
 

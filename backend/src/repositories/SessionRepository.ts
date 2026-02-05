@@ -1,11 +1,8 @@
-import { PrismaClient, SessionStatus, SessionType, StabilityMeasurement } from '@prisma/client';
+import { SessionStatus, SessionType, type StabilityMeasurement as PrismaStabilityMeasurement } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
 class SessionRepository {
-    constructor() {
-        this.prisma = new PrismaClient();
-    }
-
     /**
      * Encuentra sesiones por vehicleId
      * @param vehicleId ID del vehículo
@@ -233,13 +230,11 @@ class SessionRepository {
             return await prisma.ejecucionEvento.findMany({
                 where: {
                     vehicleId,
-                    ...(type && { event: { type } }),
-                    ...(severity && { event: { severity } }),
                     ...(startDate && { triggeredAt: { gte: startDate } }),
                     ...(endDate && { triggeredAt: { lte: endDate } })
                 },
                 include: {
-                    event: true
+                    GestorDeEvento: true
                 },
                 orderBy: {
                     triggeredAt: 'desc'
@@ -270,7 +265,7 @@ class SessionRepository {
                     startTime: 'desc'
                 },
                 include: {
-                    stabilityMeasurements: true
+                    StabilityMeasurement: true
                 }
             });
 
@@ -286,26 +281,26 @@ class SessionRepository {
                 let validMetricsSessions = 0;
 
                 for (const session of sessions) {
-                    if (session.stabilityMeasurements && session.stabilityMeasurements.length > 0) {
-                        const measurements = session.stabilityMeasurements;
+                    const measurements = session.StabilityMeasurement ?? [];
+                    if (measurements.length > 0) {
                         metrics.ssf +=
                             measurements.reduce(
-                                (sum: number, m: StabilityMeasurement) => sum + (m.roll || 0),
+                                (sum: number, m: PrismaStabilityMeasurement) => sum + (m.roll || 0),
                                 0
                             ) / measurements.length;
                         metrics.ltr +=
                             measurements.reduce(
-                                (sum: number, m: StabilityMeasurement) => sum + (m.pitch || 0),
+                                (sum: number, m: PrismaStabilityMeasurement) => sum + (m.pitch || 0),
                                 0
                             ) / measurements.length;
                         metrics.drs +=
                             measurements.reduce(
-                                (sum: number, m: StabilityMeasurement) => sum + (m.yaw || 0),
+                                (sum: number, m: PrismaStabilityMeasurement) => sum + (m.yaw || 0),
                                 0
                             ) / measurements.length;
                         metrics.rsc +=
                             measurements.reduce(
-                                (sum: number, m: StabilityMeasurement) => sum + (m.accmag || 0),
+                                (sum: number, m: PrismaStabilityMeasurement) => sum + (m.accmag || 0),
                                 0
                             ) / measurements.length;
                         validMetricsSessions++;
@@ -337,7 +332,7 @@ class SessionRepository {
             const session = await prisma.session.findUnique({
                 where: { id: sessionId },
                 include: {
-                    stabilityMeasurements: true
+                    StabilityMeasurement: true
                 }
             });
 
@@ -345,7 +340,7 @@ class SessionRepository {
                 throw new Error('Session not found');
             }
 
-            return this.processStabilityData(session.stabilityMeasurements);
+            return this.processStabilityData(session.StabilityMeasurement ?? []);
         } catch (error) {
             logger.error('Error getting session stability', { error, sessionId });
             throw error;
@@ -362,8 +357,8 @@ class SessionRepository {
             const session = await prisma.session.findUnique({
                 where: { id: sessionId },
                 include: {
-                    stabilityMeasurements: true,
-                    eventExecutions: true
+                    StabilityMeasurement: true,
+                    EjecucionEvento: true
                 }
             });
 
@@ -371,8 +366,8 @@ class SessionRepository {
                 throw new Error('Session not found');
             }
 
-            const events = session.eventExecutions.length;
-            const metrics = this.processStabilityData(session.stabilityMeasurements);
+            const events = session.EjecucionEvento?.length ?? 0;
+            const metrics = this.processStabilityData(session.StabilityMeasurement ?? []);
 
             return {
                 id: session.id,
@@ -421,7 +416,7 @@ class SessionRepository {
      * @param measurements Datos de estabilidad
      * @returns Métricas calculadas
      */
-    private processStabilityData(measurements: StabilityMeasurement[]) {
+    private processStabilityData(measurements: PrismaStabilityMeasurement[]) {
         if (!measurements || measurements.length === 0) {
             return {
                 ssf: 0,
@@ -434,22 +429,22 @@ class SessionRepository {
         return {
             ssf:
                 measurements.reduce(
-                    (sum: number, m: StabilityMeasurement) => sum + (m.roll || 0),
+                    (sum: number, m: PrismaStabilityMeasurement) => sum + (m.roll || 0),
                     0
                 ) / measurements.length,
             ltr:
                 measurements.reduce(
-                    (sum: number, m: StabilityMeasurement) => sum + (m.pitch || 0),
+                    (sum: number, m: PrismaStabilityMeasurement) => sum + (m.pitch || 0),
                     0
                 ) / measurements.length,
             drs:
                 measurements.reduce(
-                    (sum: number, m: StabilityMeasurement) => sum + (m.yaw || 0),
+                    (sum: number, m: PrismaStabilityMeasurement) => sum + (m.yaw || 0),
                     0
                 ) / measurements.length,
             rsc:
                 measurements.reduce(
-                    (sum: number, m: StabilityMeasurement) => sum + (m.accmag || 0),
+                    (sum: number, m: PrismaStabilityMeasurement) => sum + (m.accmag || 0),
                     0
                 ) / measurements.length
         };

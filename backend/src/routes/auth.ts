@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcrypt';
-import { Router } from 'express';
+import { Request, Response, Router } from 'express';
 import jwt from 'jsonwebtoken';
 import passport from 'passport';
 import { config } from '../config/env';
@@ -75,7 +75,9 @@ router.post('/register', async (req, res) => {
         if (!organization) {
             organization = await prisma.organization.create({
                 data: {
-                    name: 'Bomberos Madrid'
+                    name: 'Bomberos Madrid',
+                    apiKey: `org-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+                    updatedAt: new Date()
                 }
             });
         }
@@ -83,15 +85,16 @@ router.post('/register', async (req, res) => {
         // Hashear contraseña
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        // Crear usuario
+        // Crear usuario (Prisma: Organization connect + updatedAt)
         const newUser = await prisma.user.create({
             data: {
                 name,
                 email,
                 password: hashedPassword,
-                role: role || 'VIEWER', // Rol por defecto válido
+                role: (role || 'VIEWER') as 'ADMIN' | 'MANAGER' | 'VIEWER',
                 status: 'ACTIVE',
-                organizationId: organization.id
+                Organization: { connect: { id: organization.id } },
+                updatedAt: new Date()
             },
             select: {
                 id: true,
@@ -266,7 +269,7 @@ router.get('/profile', authenticate, async (req: Request, res: Response) => {
 // Endpoint de diagnóstico para debugging
 router.get('/diagnose', authenticate, async (req: Request, res: Response) => {
     try {
-        const user = req.user;
+        const user = (req as any).user;
         const userFromDB = await prisma.user.findUnique({
             where: { id: user?.id },
             select: {
@@ -385,8 +388,8 @@ router.post('/create-superadmin', async (req, res) => {
                 name: 'Super Administrador',
                 password: superAdminPassword,
                 role: 'ADMIN',
-                organizationId: null,
-                status: 'ACTIVE'
+                status: 'ACTIVE',
+                updatedAt: new Date()
             }
         });
 
@@ -423,11 +426,12 @@ router.post('/create-test-organization', async (req, res) => {
         const organization = await prisma.organization.create({
             data: {
                 name: 'Empresa de Pruebas S.L.',
-                apiKey: 'api_key_pruebas_2024_' + Date.now()
+                apiKey: 'api_key_pruebas_2024_' + Date.now(),
+                updatedAt: new Date()
             }
         });
 
-        // 2. Crear usuarios
+        // 2. Crear usuarios (Prisma UserRole: ADMIN, MANAGER, OPERATOR, VIEWER; mapear USER -> VIEWER)
         const users = [
             {
                 email: 'admin@pruebas.com',
@@ -438,7 +442,7 @@ router.post('/create-test-organization', async (req, res) => {
             {
                 email: 'usuario@pruebas.com',
                 name: 'Usuario Normal',
-                role: 'USER' as const,
+                role: 'VIEWER' as const,
                 password: 'user123'
             },
             {
@@ -449,7 +453,7 @@ router.post('/create-test-organization', async (req, res) => {
             }
         ];
 
-        const createdUsers = [];
+        const createdUsers: { id: string }[] = [];
 
         for (const userData of users) {
             const hashedPassword = await bcrypt.hash(userData.password, 10);
@@ -461,7 +465,8 @@ router.post('/create-test-organization', async (req, res) => {
                     password: hashedPassword,
                     role: userData.role,
                     organizationId: organization.id,
-                    status: 'ACTIVE'
+                    status: 'ACTIVE',
+                    updatedAt: new Date()
                 }
             });
 
@@ -488,7 +493,7 @@ router.post('/create-test-organization', async (req, res) => {
             }
         ];
 
-        const createdVehicles = [];
+        const createdVehicles: { id: string; name: string; licensePlate: string; model: string }[] = [];
 
         for (const vehicleData of vehicles) {
             const vehicle = await prisma.vehicle.create({
@@ -499,16 +504,17 @@ router.post('/create-test-organization', async (req, res) => {
                     brand: vehicleData.brand,
                     identifier: vehicleData.identifier,
                     type: vehicleData.type,
-                    organizationId: organization.id,
-                    userId: createdUsers[1].id, // Asignar al usuario normal
-                    status: 'ACTIVE'
+                    Organization: { connect: { id: organization.id } },
+                    User: { connect: { id: createdUsers[1].id } },
+                    status: 'ACTIVE',
+                    updatedAt: new Date()
                 }
             });
 
             createdVehicles.push(vehicle);
         }
 
-        // 4. Crear algunas sesiones de prueba
+        // 4. Crear algunas sesiones de prueba (Session requiere organizationId, type, source, updatedAt)
         const sessions = [
             {
                 vehicleId: createdVehicles[0].id,
@@ -530,7 +536,19 @@ router.post('/create-test-organization', async (req, res) => {
 
         for (const sessionData of sessions) {
             await prisma.session.create({
-                data: sessionData
+                data: {
+                    Vehicle: { connect: { id: sessionData.vehicleId } },
+                    User: { connect: { id: sessionData.userId } },
+                    Organization: { connect: { id: organization.id } },
+                    startTime: sessionData.startTime,
+                    endTime: sessionData.endTime,
+                    sessionNumber: sessionData.sessionNumber,
+                    sequence: sessionData.sequence,
+                    type: 'ROUTINE',
+                    source: 'test',
+                    status: 'ACTIVE',
+                    updatedAt: new Date()
+                }
             });
         }
 

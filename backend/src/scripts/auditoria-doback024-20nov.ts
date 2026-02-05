@@ -143,7 +143,7 @@ async function auditarDoback024() {
 
         // FASE 4: Verificar segmentos operacionales
         logger.info('FASE 4: Verificar segmentos operacionales...');
-        const segmentos = await prisma.operational_state_segments.groupBy({
+        const segmentos = await prisma.operationalStateSegment.groupBy({
             by: ['clave'],
             where: { sessionId: { in: sessionIds } },
             _sum: { durationSeconds: true },

@@ -381,10 +381,11 @@ $frontendLogFile = Join-Path $logsDir "frontend_$timestamp.log"
 Write-Host "   [OK] Directorio de logs preparado: $logsDir" -ForegroundColor Green
 Write-Host ""
 
-# Iniciar Backend
+# Iniciar Backend (npm run dev = sin watch, ideal para ingesta larga; dev:watch = con reinicio al guardar)
 Write-Host "[8] Iniciando Backend..." -ForegroundColor Yellow
 Write-Host "   Puerto: $backendPort" -ForegroundColor Gray
 Write-Host "   Directorio: $backendDir" -ForegroundColor Gray
+Write-Host "   Modo: sin watch (no reinicia al guardar archivos)" -ForegroundColor Gray
 
 $backendScript = Join-Path $env:TEMP "dobacksoft_backend_$timestamp.ps1"
 @"
@@ -535,16 +536,17 @@ Write-Host "  Backend: $backendLogFile" -ForegroundColor Gray
 Write-Host "  Frontend: $frontendLogFile" -ForegroundColor Gray
 Write-Host ""
 Write-Host "Optimizaciones aplicadas:" -ForegroundColor Yellow
-Write-Host "  ✅ Caché limpiado (ts-node-dev, Vite, Node, TypeScript)" -ForegroundColor Green
-Write-Host "  ✅ Caché de Prisma limpiado y regenerado" -ForegroundColor Green
-Write-Host "  ✅ Logs antiguos eliminados (>7 días)" -ForegroundColor Green
-Write-Host "  ✅ Puertos liberados automáticamente" -ForegroundColor Green
+Write-Host "  ✅ Caché limpiado (Vite, Node, TypeScript, Prisma)" -ForegroundColor Green
 Write-Host "  ✅ Prisma Client regenerado con modelos actualizados" -ForegroundColor Green
+Write-Host "  ✅ Logs antiguos eliminados (>7 días)" -ForegroundColor Green
+Write-Host "  ✅ Puertos liberados (backend $backendPort, frontend $frontendPort)" -ForegroundColor Green
+Write-Host "  ✅ Backend sin watch (no reinicia al guardar; ingesta larga estable)" -ForegroundColor Green
 Write-Host ""
 Write-Host "COMANDOS ÚTILES:" -ForegroundColor Yellow
 Write-Host "  Detener servicios: Cerrar las ventanas PowerShell" -ForegroundColor Gray
 Write-Host "  Ver logs: Abrir archivos en logs/" -ForegroundColor Gray
 Write-Host "  Reiniciar: Ejecutar .\iniciar.ps1 nuevamente" -ForegroundColor Gray
+Write-Host "  Backend con watch (reinicio al guardar): en backend ejecutar npm run dev:watch" -ForegroundColor Gray
 Write-Host ""
 
 if ($backendReady -and $frontendReady) {

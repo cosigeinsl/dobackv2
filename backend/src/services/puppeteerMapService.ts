@@ -212,10 +212,10 @@ export class PuppeteerMapService {
             await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
 
             // Esperar a que el mapa esté listo
-            await page.waitForFunction(() => (window as any).mapReady === true, { timeout: 10000 });
+            await page.waitForFunction('return typeof window !== "undefined" && window.mapReady === true', { timeout: 10000 });
 
             // Esperar un poco más para que todo se estabilice
-            await page.waitForTimeout(1000);
+            await new Promise((r) => setTimeout(r, 1000));
 
             // Capturar screenshot
             const screenshot = await page.screenshot({

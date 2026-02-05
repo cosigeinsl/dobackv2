@@ -1,9 +1,9 @@
-import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
+import { logger } from '../utils/logger';
+import { EmailService } from './EmailService';
+import { KPIActivityService } from './kpis/KPIActivityService';
 import { KPIsSummaryService } from './kpis/KPIsSummaryService';
 import { KPIStabilityService } from './kpis/KPIStabilityService';
-import { KPIActivityService } from './kpis/KPIActivityService';
-import { EmailService } from './EmailService';
 import { pdfService } from './PDFService';
 
 export interface AutomatedReportConfig {
@@ -248,7 +248,7 @@ export class AutomatedReportsService {
         hasData: !!result,
         sessionsCount: sessionIds.length,
         statesCount: result?.states?.states?.length || 0,
-        totalDistance: result?.total_distance_km || 0
+        totalDistance: result?.activity?.km_total ?? 0
       });
 
       return result;
@@ -573,7 +573,7 @@ export class AutomatedReportsService {
       }
 
       // Enviar email
-      await this.emailService.sendEmail({
+      await this.emailService.sendReportEmail({
         to: recipients,
         subject,
         html: htmlContent,
@@ -759,7 +759,7 @@ Para versión completa con gráficos, acceder al sistema web.\n`;
           ]
         },
         include: {
-          organization: true
+          Organization: true
         }
       });
 

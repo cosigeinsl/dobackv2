@@ -174,7 +174,7 @@ class PushNotificationService extends EventEmitter {
                 id: 'critical_alert',
                 name: 'Alerta Crítica',
                 type: 'CRITICAL',
-                category: 'ALERT',
+                category: 'INCIDENT',
                 title: '⚠️ ALERTA CRÍTICA: {title}',
                 body: '{description}. Zona afectada: {zone}. Acción requerida inmediatamente.',
                 priority: 'URGENT',

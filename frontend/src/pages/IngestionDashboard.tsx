@@ -11,6 +11,7 @@
 import {
     CalendarToday as CalendarIcon,
     CheckCircle as CheckIcon,
+    DeleteForever as DeleteIcon,
     Error as ErrorIcon,
     ExpandMore as ExpandMoreIcon,
     Folder as FolderIcon,
@@ -18,12 +19,11 @@ import {
     Refresh as RefreshIcon,
     RestartAlt as RestartIcon,
     Schedule as ScheduleIcon,
+    Settings as SettingsIcon,
     Timeline as TimelineIcon,
-    Warning as WarningIcon,
     Visibility as VisibilityIcon,
     VisibilityOff as VisibilityOffIcon,
-    Settings as SettingsIcon,
-    DeleteForever as DeleteIcon
+    Warning as WarningIcon
 } from '@mui/icons-material';
 import {
     Accordion,
@@ -334,7 +334,7 @@ const IngestionDashboard: React.FC = () => {
             const jobsResponse = await apiService.get<{ success: boolean; data: { jobs: IngestionJob[] } }>('/api/ingestion/jobs?limit=50');
             if (jobsResponse.success && jobsResponse.data) {
                 // Filtrar CAN ya que no se procesa en el sistema de ingesta
-                const filteredJobs = jobsResponse.data.jobs.filter(job => 
+                const filteredJobs = jobsResponse.data.jobs.filter(job =>
                     job.fileType && !job.fileType.toUpperCase().includes('CAN')
                 );
                 setJobs(filteredJobs);
@@ -428,30 +428,52 @@ const IngestionDashboard: React.FC = () => {
         }
     };
 
+    const runProcess = async (limit?: number) => {
+        const response = await apiService.post<{
+            success: boolean;
+            data: any;
+            pendingJobsRemaining?: number;
+            suggestContinue?: boolean;
+        }>('/api/ingestion/process', limit !== undefined ? { limit } : {});
+        if (!response.success) throw new Error(response.error || 'Error en procesamiento');
+        return response;
+    };
+
     const handleProcess = async () => {
         try {
             setProcessing(true);
-            // ✅ CAMBIO: No enviar límite - procesar TODOS los archivos disponibles
-            // Esto permite encontrar todos los grupos completos de una vez
-            const response = await apiService.post<{ success: boolean; data: any }>('/api/ingestion/process', {});
-
-            if (response.success) {
-                setSnackbar({
-                    open: true,
-                    message: `Procesamiento completado: ${response.data.jobsCompleted} jobs completados`,
-                    severity: 'success'
-                });
-                await loadData();
-            } else {
-                throw new Error(response.error || 'Error en procesamiento');
+            const response = await runProcess();
+            const data = response.data;
+            const pending = (response as any).pendingJobsRemaining ?? 0;
+            const suggest = (response as any).suggestContinue === true;
+            let message = `Procesamiento completado: ${data?.jobsCompleted ?? 0} jobs completados`;
+            if (suggest && pending > 0) {
+                message += `. Quedan ${pending} pendientes. Pulse "Procesar" de nuevo para continuar.`;
             }
+            setSnackbar({ open: true, message, severity: 'success' });
+            await loadData();
         } catch (err: any) {
             logger.error('Error ejecutando procesamiento', err);
+            setSnackbar({ open: true, message: `Error: ${err.message}`, severity: 'error' });
+        } finally {
+            setProcessing(false);
+        }
+    };
+
+    const handleProcessAll = async () => {
+        try {
+            setProcessing(true);
+            const response = await runProcess(999);
+            const data = response.data;
             setSnackbar({
                 open: true,
-                message: `Error: ${err.message}`,
-                severity: 'error'
+                message: `Procesamiento completado (sin límite): ${data?.jobsCompleted ?? 0} jobs completados`,
+                severity: 'success'
             });
+            await loadData();
+        } catch (err: any) {
+            logger.error('Error ejecutando procesamiento sin límite', err);
+            setSnackbar({ open: true, message: `Error: ${err.message}`, severity: 'error' });
         } finally {
             setProcessing(false);
         }
@@ -532,7 +554,7 @@ const IngestionDashboard: React.FC = () => {
 
             // ✅ Aumentar timeout a 150 segundos (backend tiene 120s, dar margen)
             const response = await apiService.post<{ success: boolean; data: any; error?: string }>(
-                '/api/clean-all-sessions', 
+                '/api/clean-all-sessions',
                 {},
                 { timeout: 150000 } // 150 segundos (2.5 minutos) - suficiente para operaciones de limpieza masiva
             );
@@ -756,125 +778,145 @@ const IngestionDashboard: React.FC = () => {
                         </Grid>
                         <Alert severity="info" sx={{ mt: 1.5, py: 0.5 }}>
                             <Typography variant="caption">
-                                <strong>FileWatcher:</strong> Detecta archivos nuevos en tiempo real. 
+                                <strong>FileWatcher:</strong> Detecta archivos nuevos en tiempo real.
                                 <strong> Procesamiento automático:</strong> Procesa automáticamente los archivos detectados.
-                                <strong> Escaneo periódico:</strong> Se ejecuta cada 30 minutos automáticamente.
+                                <strong> Escaneo periódico:</strong> Se ejecuta cada 6 horas automáticamente.
                             </Typography>
                         </Alert>
                     </CardContent>
                 </Card>
 
                 {/* Botones de acción */}
-            <Card sx={{ mb: 2, background: 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)' }}>
-                <CardContent sx={{ p: 2 }}>
-                    <Typography variant="subtitle1" fontWeight="600" gutterBottom sx={{ display: 'flex', alignItems: 'center', mb: 1.5 }}>
-                        <PlayIcon sx={{ mr: 1, color: 'primary.main', fontSize: 20 }} />
-                        Acciones de Gestión
-                    </Typography>
-                    <Grid container spacing={1.5}>
-                        <Grid item xs={12} sm={6} md={2.4}>
-                            <Button
-                                variant="contained"
-                                fullWidth
-                                size="small"
-                                startIcon={scanning ? <CircularProgress size={16} /> : <RefreshIcon />}
-                                onClick={handleScanClick}
-                                disabled={scanning || processing || forceRescanning || deletingSessions}
-                                sx={{
-                                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                                    '&:hover': {
-                                        background: 'linear-gradient(135deg, #5a6fd8 0%, #6b4190 100%)'
-                                    }
-                                }}
-                            >
-                                {scanning ? 'Escaneando...' : 'Escaneo Manual'}
-                            </Button>
+                <Card sx={{ mb: 2, background: 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)' }}>
+                    <CardContent sx={{ p: 2 }}>
+                        <Typography variant="subtitle1" fontWeight="600" gutterBottom sx={{ display: 'flex', alignItems: 'center', mb: 1.5 }}>
+                            <PlayIcon sx={{ mr: 1, color: 'primary.main', fontSize: 20 }} />
+                            Acciones de Gestión
+                        </Typography>
+                        {/* Fila 1: Escaneo + Procesar (25) + Procesar todos sin límite - siempre visible */}
+                        <Grid container spacing={1.5}>
+                            <Grid item xs={12} sm={4}>
+                                <Button
+                                    variant="contained"
+                                    fullWidth
+                                    size="small"
+                                    startIcon={scanning ? <CircularProgress size={16} /> : <RefreshIcon />}
+                                    onClick={handleScanClick}
+                                    disabled={scanning || processing || forceRescanning || deletingSessions}
+                                    sx={{
+                                        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                                        '&:hover': {
+                                            background: 'linear-gradient(135deg, #5a6fd8 0%, #6b4190 100%)'
+                                        }
+                                    }}
+                                >
+                                    {scanning ? 'Escaneando...' : 'Escaneo Manual'}
+                                </Button>
+                            </Grid>
+                            <Grid item xs={12} sm={4}>
+                                <Button
+                                    variant="contained"
+                                    fullWidth
+                                    size="small"
+                                    color="success"
+                                    startIcon={processing ? <CircularProgress size={16} /> : <PlayIcon />}
+                                    onClick={handleProcess}
+                                    disabled={scanning || processing || forceRescanning || deletingSessions}
+                                    sx={{
+                                        background: 'linear-gradient(135deg, #4CAF50 0%, #45a049 100%)',
+                                        '&:hover': {
+                                            background: 'linear-gradient(135deg, #388E3C 0%, #2E7D32 100%)'
+                                        }
+                                    }}
+                                >
+                                    {processing ? 'Procesando...' : 'Procesar (25 grupos)'}
+                                </Button>
+                            </Grid>
+                            <Grid item xs={12} sm={4}>
+                                <Button
+                                    variant="contained"
+                                    fullWidth
+                                    size="small"
+                                    color="primary"
+                                    startIcon={processing ? <CircularProgress size={16} /> : <PlayIcon />}
+                                    onClick={handleProcessAll}
+                                    disabled={scanning || processing || forceRescanning || deletingSessions}
+                                    sx={{
+                                        background: 'linear-gradient(135deg, #1976d2 0%, #1565c0 100%)',
+                                        '&:hover': {
+                                            background: 'linear-gradient(135deg, #1565c0 0%, #0d47a1 100%)'
+                                        }
+                                    }}
+                                >
+                                    {processing ? 'Procesando...' : 'Procesar todos sin límite'}
+                                </Button>
+                            </Grid>
+                            <Grid item xs={12} sm={6} md={4}>
+                                <Button
+                                    variant="contained"
+                                    fullWidth
+                                    size="small"
+                                    color="warning"
+                                    startIcon={forceRescanning ? <CircularProgress size={16} /> : <RestartIcon />}
+                                    onClick={handleForceRescanClick}
+                                    disabled={scanning || processing || forceRescanning || deletingSessions}
+                                    sx={{
+                                        background: 'linear-gradient(135deg, #FF9800 0%, #F57C00 100%)',
+                                        '&:hover': {
+                                            background: 'linear-gradient(135deg, #E65100 0%, #BF360C 100%)'
+                                        }
+                                    }}
+                                >
+                                    {forceRescanning ? 'Procesando...' : 'Reprocesar'}
+                                </Button>
+                            </Grid>
+                            <Grid item xs={12} sm={6} md={4}>
+                                <Button
+                                    variant="outlined"
+                                    fullWidth
+                                    size="small"
+                                    color="info"
+                                    startIcon={fixingPending ? <CircularProgress size={16} /> : <CheckIcon />}
+                                    onClick={handleFixPending}
+                                    disabled={scanning || processing || forceRescanning || fixingPending || deletingSessions}
+                                    sx={{ borderWidth: 2 }}
+                                >
+                                    {fixingPending ? 'Corrigiendo...' : 'Corregir Huérfanos'}
+                                </Button>
+                            </Grid>
+                            <Grid item xs={12} sm={6} md={4}>
+                                <Button
+                                    variant="contained"
+                                    fullWidth
+                                    size="small"
+                                    color="error"
+                                    startIcon={deletingSessions ? <CircularProgress size={16} /> : <DeleteIcon />}
+                                    onClick={() => setDeleteDialogOpen(true)}
+                                    disabled={scanning || processing || forceRescanning || deletingSessions}
+                                    sx={{
+                                        background: 'linear-gradient(135deg, #f44336 0%, #d32f2f 100%)',
+                                        '&:hover': {
+                                            background: 'linear-gradient(135deg, #d32f2f 0%, #c62828 100%)'
+                                        }
+                                    }}
+                                >
+                                    {deletingSessions ? 'Borrando...' : 'Borrar Sesiones'}
+                                </Button>
+                            </Grid>
                         </Grid>
-                        <Grid item xs={12} sm={6} md={2.4}>
-                            <Button
-                                variant="contained"
-                                fullWidth
-                                size="small"
-                                color="success"
-                                startIcon={processing ? <CircularProgress size={16} /> : <PlayIcon />}
-                                onClick={handleProcess}
-                                disabled={scanning || processing || forceRescanning || deletingSessions}
-                                sx={{
-                                    background: 'linear-gradient(135deg, #4CAF50 0%, #45a049 100%)',
-                                    '&:hover': {
-                                        background: 'linear-gradient(135deg, #388E3C 0%, #2E7D32 100%)'
-                                    }
-                                }}
-                            >
-                                {processing ? 'Procesando...' : 'Procesar Pendientes'}
-                            </Button>
-                        </Grid>
-                        <Grid item xs={12} sm={6} md={2.4}>
-                            <Button
-                                variant="contained"
-                                fullWidth
-                                size="small"
-                                color="warning"
-                                startIcon={forceRescanning ? <CircularProgress size={16} /> : <RestartIcon />}
-                                onClick={handleForceRescanClick}
-                                disabled={scanning || processing || forceRescanning || deletingSessions}
-                                sx={{
-                                    background: 'linear-gradient(135deg, #FF9800 0%, #F57C00 100%)',
-                                    '&:hover': {
-                                        background: 'linear-gradient(135deg, #E65100 0%, #BF360C 100%)'
-                                    }
-                                }}
-                            >
-                                {forceRescanning ? 'Procesando...' : 'Reprocesar'}
-                            </Button>
-                        </Grid>
-                        <Grid item xs={12} sm={6} md={2.4}>
+                        <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end' }}>
                             <Button
                                 variant="outlined"
-                                fullWidth
                                 size="small"
-                                color="info"
-                                startIcon={fixingPending ? <CircularProgress size={16} /> : <CheckIcon />}
-                                onClick={handleFixPending}
-                                disabled={scanning || processing || forceRescanning || fixingPending || deletingSessions}
-                                sx={{ borderWidth: 2 }}
-                            >
-                                {fixingPending ? 'Corrigiendo...' : 'Corregir Huérfanos'}
-                            </Button>
-                        </Grid>
-                        <Grid item xs={12} sm={6} md={2.4}>
-                            <Button
-                                variant="contained"
-                                fullWidth
-                                size="small"
-                                color="error"
-                                startIcon={deletingSessions ? <CircularProgress size={16} /> : <DeleteIcon />}
-                                onClick={() => setDeleteDialogOpen(true)}
+                                startIcon={<RefreshIcon />}
+                                onClick={loadData}
                                 disabled={scanning || processing || forceRescanning || deletingSessions}
-                                sx={{
-                                    background: 'linear-gradient(135deg, #f44336 0%, #d32f2f 100%)',
-                                    '&:hover': {
-                                        background: 'linear-gradient(135deg, #d32f2f 0%, #c62828 100%)'
-                                    }
-                                }}
                             >
-                                {deletingSessions ? 'Borrando...' : 'Borrar Sesiones'}
+                                Actualizar Datos
                             </Button>
-                        </Grid>
-                    </Grid>
-                    <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end' }}>
-                        <Button
-                            variant="outlined"
-                            size="small"
-                            startIcon={<RefreshIcon />}
-                            onClick={loadData}
-                            disabled={scanning || processing || forceRescanning || deletingSessions}
-                        >
-                            Actualizar Datos
-                        </Button>
-                    </Box>
-                </CardContent>
-            </Card>
+                        </Box>
+                    </CardContent>
+                </Card>
             </Box>
 
             {/* SECCIÓN 2: KPIs y Estadísticas */}
@@ -1158,23 +1200,23 @@ const IngestionDashboard: React.FC = () => {
                                     return validTypes.includes(type.toUpperCase());
                                 })
                                 .map(([type, stats]) => (
-                                <Grid item xs={12} sm={6} md={3} key={type}>
-                                    <Paper sx={{ p: 1.5 }}>
-                                        <Typography variant="body2" fontWeight="600" gutterBottom>
-                                            {type}
-                                        </Typography>
-                                        <Typography variant="caption" color="text.secondary" display="block">
-                                            Detectados: {stats.detected}
-                                        </Typography>
-                                        <Typography variant="caption" color="success.main" display="block">
-                                            Procesados: {stats.processed}
-                                        </Typography>
-                                        <Typography variant="caption" color="error.main" display="block">
-                                            Fallidos: {stats.failed}
-                                        </Typography>
-                                    </Paper>
-                                </Grid>
-                            ))}
+                                    <Grid item xs={12} sm={6} md={3} key={type}>
+                                        <Paper sx={{ p: 1.5 }}>
+                                            <Typography variant="body2" fontWeight="600" gutterBottom>
+                                                {type}
+                                            </Typography>
+                                            <Typography variant="caption" color="text.secondary" display="block">
+                                                Detectados: {stats.detected}
+                                            </Typography>
+                                            <Typography variant="caption" color="success.main" display="block">
+                                                Procesados: {stats.processed}
+                                            </Typography>
+                                            <Typography variant="caption" color="error.main" display="block">
+                                                Fallidos: {stats.failed}
+                                            </Typography>
+                                        </Paper>
+                                    </Grid>
+                                ))}
                         </Grid>
                     </CardContent>
                 </Card>
@@ -1233,7 +1275,7 @@ const IngestionDashboard: React.FC = () => {
                                     const date = new Date(job.detectedAt);
                                     dateKey = date.toISOString().split('T')[0];
                                 }
-                                
+
                                 if (!jobsByFileDate[dateKey]) {
                                     jobsByFileDate[dateKey] = [];
                                 }
@@ -1241,7 +1283,7 @@ const IngestionDashboard: React.FC = () => {
                             });
 
                             // Ordenar fechas de más reciente a más antigua
-                            const sortedFileDates = Object.keys(jobsByFileDate).sort((a, b) => 
+                            const sortedFileDates = Object.keys(jobsByFileDate).sort((a, b) =>
                                 new Date(b).getTime() - new Date(a).getTime()
                             );
 
@@ -1281,7 +1323,7 @@ const IngestionDashboard: React.FC = () => {
                                                 day: 'numeric'
                                             });
                                             const jobsForDate = jobsByFileDate[dateKey];
-                                            
+
                                             // Contar por tipo para mostrar en el header (solo tipos válidos)
                                             const typeCounts: { [key: string]: number } = {};
                                             jobsForDate.forEach(job => {
@@ -1326,67 +1368,67 @@ const IngestionDashboard: React.FC = () => {
                                                                     {jobsForDate
                                                                         .sort((a, b) => new Date(b.detectedAt).getTime() - new Date(a.detectedAt).getTime())
                                                                         .map((job) => (
-                                                                        <TableRow key={job.id}>
-                                                                            <TableCell sx={{ py: 0.5 }}>
-                                                                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                                                                    <FolderIcon fontSize="small" />
-                                                                                    <Typography variant="caption" noWrap sx={{ maxWidth: 250 }}>
-                                                                                        {job.fileName}
+                                                                            <TableRow key={job.id}>
+                                                                                <TableCell sx={{ py: 0.5 }}>
+                                                                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                                                                        <FolderIcon fontSize="small" />
+                                                                                        <Typography variant="caption" noWrap sx={{ maxWidth: 250 }}>
+                                                                                            {job.fileName}
+                                                                                        </Typography>
+                                                                                    </Box>
+                                                                                </TableCell>
+                                                                                <TableCell sx={{ py: 0.5 }}>
+                                                                                    <Chip
+                                                                                        label={job.fileType}
+                                                                                        size="small"
+                                                                                        color={
+                                                                                            job.fileType?.toUpperCase() === 'ROTATIVO' ? 'primary' :
+                                                                                                job.fileType?.toUpperCase() === 'ESTABILIDAD' ? 'success' :
+                                                                                                    job.fileType?.toUpperCase() === 'GPS' ? 'info' :
+                                                                                                        'default'
+                                                                                        }
+                                                                                    />
+                                                                                </TableCell>
+                                                                                <TableCell sx={{ py: 0.5 }}>
+                                                                                    <Typography variant="caption">
+                                                                                        {job.Vehicle ? job.Vehicle.name : '-'}
                                                                                     </Typography>
-                                                                                </Box>
-                                                                            </TableCell>
-                                                                            <TableCell sx={{ py: 0.5 }}>
-                                                                                <Chip 
-                                                                                    label={job.fileType} 
-                                                                                    size="small" 
-                                                                                    color={
-                                                                                        job.fileType?.toUpperCase() === 'ROTATIVO' ? 'primary' : 
-                                                                                        job.fileType?.toUpperCase() === 'ESTABILIDAD' ? 'success' : 
-                                                                                        job.fileType?.toUpperCase() === 'GPS' ? 'info' : 
-                                                                                        'default'
-                                                                                    }
-                                                                                />
-                                                                            </TableCell>
-                                                                            <TableCell sx={{ py: 0.5 }}>
-                                                                                <Typography variant="caption">
-                                                                                    {job.Vehicle ? job.Vehicle.name : '-'}
-                                                                                </Typography>
-                                                                            </TableCell>
-                                                                            <TableCell sx={{ py: 0.5 }}>
-                                                                                <Chip
-                                                                                    icon={getStatusIcon(job.status)}
-                                                                                    label={job.status}
-                                                                                    color={getStatusColor(job.status) as any}
-                                                                                    size="small"
-                                                                                />
-                                                                            </TableCell>
-                                                                            <TableCell sx={{ py: 0.5 }}>
-                                                                                <Typography variant="caption">
-                                                                                    {new Date(job.detectedAt).toLocaleTimeString('es-ES', {
-                                                                                        hour: '2-digit',
-                                                                                        minute: '2-digit'
-                                                                                    })}
-                                                                                </Typography>
-                                                                            </TableCell>
-                                                                            <TableCell sx={{ py: 0.5 }}>
-                                                                                <Typography variant="caption">
-                                                                                    {job.completedAt
-                                                                                        ? new Date(job.completedAt).toLocaleTimeString('es-ES', {
+                                                                                </TableCell>
+                                                                                <TableCell sx={{ py: 0.5 }}>
+                                                                                    <Chip
+                                                                                        icon={getStatusIcon(job.status)}
+                                                                                        label={job.status}
+                                                                                        color={getStatusColor(job.status) as any}
+                                                                                        size="small"
+                                                                                    />
+                                                                                </TableCell>
+                                                                                <TableCell sx={{ py: 0.5 }}>
+                                                                                    <Typography variant="caption">
+                                                                                        {new Date(job.detectedAt).toLocaleTimeString('es-ES', {
                                                                                             hour: '2-digit',
                                                                                             minute: '2-digit'
-                                                                                        })
-                                                                                        : '-'}
-                                                                                </Typography>
-                                                                            </TableCell>
-                                                                            <TableCell sx={{ py: 0.5 }}>
-                                                                                {job.sessionIds.length > 0 ? (
-                                                                                    <Chip label={job.sessionIds.length} size="small" color="success" />
-                                                                                ) : (
-                                                                                    '-'
-                                                                                )}
-                                                                            </TableCell>
-                                                                        </TableRow>
-                                                                    ))}
+                                                                                        })}
+                                                                                    </Typography>
+                                                                                </TableCell>
+                                                                                <TableCell sx={{ py: 0.5 }}>
+                                                                                    <Typography variant="caption">
+                                                                                        {job.completedAt
+                                                                                            ? new Date(job.completedAt).toLocaleTimeString('es-ES', {
+                                                                                                hour: '2-digit',
+                                                                                                minute: '2-digit'
+                                                                                            })
+                                                                                            : '-'}
+                                                                                    </Typography>
+                                                                                </TableCell>
+                                                                                <TableCell sx={{ py: 0.5 }}>
+                                                                                    {job.sessionIds.length > 0 ? (
+                                                                                        <Chip label={job.sessionIds.length} size="small" color="success" />
+                                                                                    ) : (
+                                                                                        '-'
+                                                                                    )}
+                                                                                </TableCell>
+                                                                            </TableRow>
+                                                                        ))}
                                                                 </TableBody>
                                                             </Table>
                                                         </TableContainer>

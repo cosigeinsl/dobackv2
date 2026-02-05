@@ -1,4 +1,4 @@
-import { EventSeverity, EventType } from '@prisma/client';
+import { EventStatus, EventType } from '@prisma/client';
 import { Request } from 'express';
 import WebSocket from 'ws';
 import { prisma } from '../lib/prisma';
@@ -7,8 +7,8 @@ import { AppError } from './error';
 
 interface RealtimeConfig {
     type: 'stability' | 'telemetry' | 'event' | 'all';
-    vehicleId?: number;
-    organizationId?: number;
+    vehicleId?: string;
+    organizationId?: string;
 }
 
 interface RealtimeMessage {
@@ -47,14 +47,12 @@ export const realtimeMiddleware = (ws: WebSocket, req: Request) => {
     try {
         const config: RealtimeConfig = {
             type: req.query.type as 'stability' | 'telemetry' | 'event' | 'all',
-            vehicleId: req.query.vehicleId ? parseInt(req.query.vehicleId as string) : undefined,
-            organizationId: req.query.organizationId
-                ? parseInt(req.query.organizationId as string)
-                : undefined
+            vehicleId: req.query.vehicleId != null ? String(req.query.vehicleId) : undefined,
+            organizationId: req.query.organizationId != null ? String(req.query.organizationId) : undefined
         };
 
         if (!config.type) {
-            throw new AppError(400, 'Tipo de conexión requerido');
+            throw new AppError('Tipo de conexión requerido', 400);
         }
 
         // Generar ID de conexión
@@ -68,7 +66,7 @@ export const realtimeMiddleware = (ws: WebSocket, req: Request) => {
 
                 // Validar mensaje
                 if (!data.type || !data.data) {
-                    throw new AppError(400, 'Mensaje inválido');
+                    throw new AppError('Mensaje inválido', 400);
                 }
 
                 // Procesar mensaje según el tipo
@@ -83,7 +81,7 @@ export const realtimeMiddleware = (ws: WebSocket, req: Request) => {
                         await processEventData(data.data, config);
                         break;
                     default:
-                        throw new AppError(400, 'Tipo de mensaje no soportado');
+                        throw new AppError('Tipo de mensaje no soportado', 400);
                 }
             } catch (error) {
                 logger.error('Error procesando mensaje en tiempo real', { error });
@@ -116,18 +114,28 @@ export const realtimeMiddleware = (ws: WebSocket, req: Request) => {
 // Procesar datos de estabilidad
 const processStabilityData = async (data: any, config: RealtimeConfig) => {
     try {
-        // Crear evento de estabilidad
+        const displayData = {
+            severity: data.severity,
+            description: `LTR: ${data.ltr}, SSF: ${data.ssf}, DRS: ${data.drs}`,
+            vehicleId: data.vehicleId
+        };
         const event = await prisma.event.create({
             data: {
-                type: EventType.STABILITY_WARNING,
-                severity: data.severity as EventSeverity,
-                description: `LTR: ${data.ltr}, SSF: ${data.ssf}, DRS: ${data.drs}`,
-                vehicleId: data.vehicleId,
-                organizationId: data.organizationId
+                type: EventType.STABILITY,
+                status: EventStatus.ACTIVE,
+                organizationId: String(data.organizationId ?? ''),
+                timestamp: new Date(),
+                updatedAt: new Date(),
+                data: displayData as object,
+                displayData: displayData as object
             }
         });
+        if (data.vehicleId) {
+            await prisma.eventVehicle.create({
+                data: { eventId: event.id, vehicleId: String(data.vehicleId), updatedAt: new Date() }
+            });
+        }
 
-        // Enviar notificación
         broadcastMessage(
             {
                 type: 'stability',
@@ -157,7 +165,7 @@ const processTelemetryData = async (data: any, config: RealtimeConfig) => {
         });
 
         if (!session) {
-            throw new AppError(400, 'No hay sesión activa para este vehículo');
+            throw new AppError('No hay sesión activa para este vehículo', 400);
         }
 
         // Enviar notificación
@@ -178,19 +186,30 @@ const processTelemetryData = async (data: any, config: RealtimeConfig) => {
     }
 };
 
-// Procesar datos de eventos
+// Procesar datos de eventos (Event: data/displayData; vehículo vía EventVehicle)
 const processEventData = async (data: any, config: RealtimeConfig) => {
     try {
-        // Crear evento
+        const displayData = {
+            severity: data.severity,
+            description: data.description,
+            vehicleId: data.vehicleId
+        };
         const event = await prisma.event.create({
             data: {
-                type: data.type as EventType,
-                severity: data.severity as EventSeverity,
-                description: data.description,
-                vehicleId: data.vehicleId,
-                organizationId: data.organizationId
+                type: (data.type as EventType) || EventType.STABILITY,
+                status: EventStatus.ACTIVE,
+                organizationId: String(data.organizationId ?? ''),
+                timestamp: new Date(),
+                updatedAt: new Date(),
+                data: displayData as object,
+                displayData: displayData as object
             }
         });
+        if (data.vehicleId) {
+            await prisma.eventVehicle.create({
+                data: { eventId: event.id, vehicleId: String(data.vehicleId), updatedAt: new Date() }
+            });
+        }
 
         // Enviar notificación
         broadcastMessage(

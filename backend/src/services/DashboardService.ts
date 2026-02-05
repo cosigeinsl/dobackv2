@@ -221,7 +221,7 @@ export class DashboardService {
                     EventVehicle: {
                         some: {
                             vehicleId,
-                            vehicle: {
+                            Vehicle: {
                                 organizationId
                             }
                         }

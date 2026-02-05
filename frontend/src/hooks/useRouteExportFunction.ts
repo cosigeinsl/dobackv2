@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
+import { GEOCODING_ENDPOINTS } from '../config/api';
 import { usePDFExportOptions } from '../contexts/PDFExportOptionsContext';
 import { useGlobalFilters } from '../hooks/useGlobalFilters';
-import { geocodingService } from '../services/geocodingService';
 import { logger } from '../utils/logger';
 import { usePDFExport } from './usePDFExport';
 
@@ -188,82 +188,144 @@ export const useRouteExportFunction = () => {
                 }
             }
 
-            // Preparar eventos con geocodificación usando el servicio backend (TODOS los eventos)
-            logger.info('Preparando eventos para exportación con geocodificación...', { totalEvents: routeData.events.length });
+            // ✅ OPTIMIZADO: Preparar eventos con geocodificación usando endpoint batch del backend
+            logger.info('Preparando eventos para exportación con geocodificación batch...', { totalEvents: routeData.events.length });
 
-            // Procesar eventos en lotes para evitar sobrecarga
-            const batchSize = 10;
             const eventsWithLocations = [];
 
-            for (let i = 0; i < routeData.events.length; i += batchSize) {
-                const batch = routeData.events.slice(i, i + batchSize);
-                logger.info(`Procesando lote ${Math.floor(i / batchSize) + 1}/${Math.ceil(routeData.events.length / batchSize)}`, {
-                    batchStart: i,
-                    batchEnd: i + batch.length
+            // ✅ Función helper para mapear severidad
+            const mapSeverity = (severity: string): string => {
+                const severityLower = (severity || '').toLowerCase();
+                if (severityLower === 'grave' || severityLower === 'high' || severityLower === 'critical') {
+                    return 'grave';
+                } else if (severityLower === 'moderada' || severityLower === 'medium') {
+                    return 'moderada';
+                }
+                return 'leve';
+            };
+
+            // ✅ Función helper para formatear tipo de evento
+            const formatEventType = (type: string): string => {
+                return type?.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (l: string) => l.toUpperCase()) || 'Evento';
+            };
+
+            // ✅ Usar endpoint batch para geocodificar coordenadas únicas (máximo 100 por request)
+            const MAX_BATCH_SIZE = 100;
+
+            // Obtener coordenadas únicas (muchos eventos pueden tener la misma coordenada)
+            const uniqueCoordinates = new Map<string, { lat: number; lng: number }>();
+            const coordinateToEvents = new Map<string, any[]>();
+
+            routeData.events.forEach((event: any) => {
+                const key = `${event.lat.toFixed(4)},${event.lng.toFixed(4)}`;
+                if (!uniqueCoordinates.has(key)) {
+                    uniqueCoordinates.set(key, { lat: event.lat, lng: event.lng });
+                }
+                if (!coordinateToEvents.has(key)) {
+                    coordinateToEvents.set(key, []);
+                }
+                coordinateToEvents.get(key)!.push(event);
+            });
+
+            const coordinatesArray = Array.from(uniqueCoordinates.values());
+
+            // Procesar en lotes de máximo 100 coordenadas
+            for (let i = 0; i < coordinatesArray.length; i += MAX_BATCH_SIZE) {
+                const batch = coordinatesArray.slice(i, i + MAX_BATCH_SIZE);
+                logger.info(`Geocodificando batch ${Math.floor(i / MAX_BATCH_SIZE) + 1}/${Math.ceil(coordinatesArray.length / MAX_BATCH_SIZE)}`, {
+                    batchSize: batch.length,
+                    totalUniqueCoordinates: coordinatesArray.length
                 });
 
-                const batchResults = await Promise.all(
-                    batch.map(async (event: any) => {
-                        try {
-                            // Usar el servicio de geocodificación que funciona a través del backend
-                            const location = await geocodingService.reverseGeocode(event.lat, event.lng);
+                try {
+                    const response = await fetch(GEOCODING_ENDPOINTS.REVERSE_BATCH, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ coordinates: batch })
+                    });
 
-                            // Mapear severidad (soporta múltiples formatos del backend)
-                            const severityLower = (event.severity || '').toLowerCase();
-                            let mappedSeverity = 'leve';
-                            if (severityLower === 'grave' || severityLower === 'high' || severityLower === 'critical') {
-                                mappedSeverity = 'grave';
-                            } else if (severityLower === 'moderada' || severityLower === 'medium') {
-                                mappedSeverity = 'moderada';
-                            } else if (severityLower === 'leve' || severityLower === 'low') {
-                                mappedSeverity = 'leve';
-                            }
+                    if (response.ok) {
+                        const data = await response.json();
 
-                            return {
-                                id: event.id,
-                                lat: event.lat,
-                                lng: event.lng,
-                                location: location,
-                                type: event.type?.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (l: string) => l.toUpperCase()) || 'Evento',
-                                severity: mappedSeverity,
-                                timestamp: new Date(event.timestamp)
-                            };
-                        } catch (error) {
-                            logger.warn('Error geocodificando evento', { error, event });
+                        if (data.results && Array.isArray(data.results)) {
+                            // Mapear resultados a eventos
+                            data.results.forEach((result: any, resultIndex: number) => {
+                                if (resultIndex < batch.length) {
+                                    const coord = batch[resultIndex];
+                                    const key = `${coord.lat.toFixed(4)},${coord.lng.toFixed(4)}`;
+                                    const eventsForCoord = coordinateToEvents.get(key) || [];
 
-                            // Mapear severidad (soporta múltiples formatos del backend)
-                            const severityLower = (event.severity || '').toLowerCase();
-                            let mappedSeverity = 'leve';
-                            if (severityLower === 'grave' || severityLower === 'high' || severityLower === 'critical') {
-                                mappedSeverity = 'grave';
-                            } else if (severityLower === 'moderada' || severityLower === 'medium') {
-                                mappedSeverity = 'moderada';
-                            } else if (severityLower === 'leve' || severityLower === 'low') {
-                                mappedSeverity = 'leve';
-                            }
+                                    eventsForCoord.forEach((event: any) => {
+                                        // ✅ CORRECCIÓN: Usar formato "Coordenadas: lat, lng" si falla geocodificación
+                                        const location = result.success && result.address 
+                                            ? result.address 
+                                            : `Coordenadas: ${event.lat.toFixed(4)}, ${event.lng.toFixed(4)}`;
+                                        eventsWithLocations.push({
+                                            id: event.id,
+                                            lat: event.lat,
+                                            lng: event.lng,
+                                            location: location,
+                                            type: formatEventType(event.type),
+                                            severity: mapSeverity(event.severity),
+                                            timestamp: new Date(event.timestamp)
+                                        });
+                                    });
+                                }
+                            });
 
-                            return {
-                                id: event.id,
-                                lat: event.lat,
-                                lng: event.lng,
-                                location: `${event.lat.toFixed(4)}, ${event.lng.toFixed(4)}`,
-                                type: event.type?.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (l: string) => l.toUpperCase()) || 'Evento',
-                                severity: mappedSeverity,
-                                timestamp: new Date(event.timestamp)
-                            };
+                            logger.debug(`Batch ${Math.floor(i / MAX_BATCH_SIZE) + 1} completado: ${data.cached}/${data.total} desde caché`);
                         }
-                    })
-                );
+                    } else {
+                        logger.warn('Error en geocodificación batch, usando fallback', { status: response.status });
+                        // Fallback: usar coordenadas para este batch
+                        batch.forEach((coord) => {
+                            const key = `${coord.lat.toFixed(4)},${coord.lng.toFixed(4)}`;
+                            const eventsForCoord = coordinateToEvents.get(key) || [];
 
-                eventsWithLocations.push(...batchResults);
+                            eventsForCoord.forEach((event: any) => {
+                                // ✅ CORRECCIÓN: Usar formato "Coordenadas: lat, lng" en lugar de solo números
+                                eventsWithLocations.push({
+                                    id: event.id,
+                                    lat: event.lat,
+                                    lng: event.lng,
+                                    location: `Coordenadas: ${event.lat.toFixed(4)}, ${event.lng.toFixed(4)}`,
+                                    type: formatEventType(event.type),
+                                    severity: mapSeverity(event.severity),
+                                    timestamp: new Date(event.timestamp)
+                                });
+                            });
+                        });
+                    }
+                } catch (error) {
+                    logger.error('Error en geocodificación batch, usando fallback', { error });
+                    // Fallback: usar coordenadas para este batch
+                    batch.forEach((coord) => {
+                        const key = `${coord.lat.toFixed(4)},${coord.lng.toFixed(4)}`;
+                        const eventsForCoord = coordinateToEvents.get(key) || [];
 
-                // Pequeña pausa entre lotes para no sobrecargar el servicio
-                if (i + batchSize < routeData.events.length) {
-                    await new Promise(resolve => setTimeout(resolve, 500));
+                        eventsForCoord.forEach((event: any) => {
+                            // ✅ CORRECCIÓN: Usar formato "Coordenadas: lat, lng" en lugar de solo números
+                            eventsWithLocations.push({
+                                id: event.id,
+                                lat: event.lat,
+                                lng: event.lng,
+                                location: `Coordenadas: ${event.lat.toFixed(4)}, ${event.lng.toFixed(4)}`,
+                                type: formatEventType(event.type),
+                                severity: mapSeverity(event.severity),
+                                timestamp: new Date(event.timestamp)
+                            });
+                        });
+                    });
                 }
             }
 
-            logger.info('Geocodificación completada', { processedEvents: eventsWithLocations.length });
+            logger.info('Geocodificación batch completada', {
+                processedEvents: eventsWithLocations.length,
+                totalEvents: routeData.events.length,
+                uniqueCoordinates: coordinatesArray.length
+            });
 
             // Si es modo día completo y se solicita mapa del día completo, capturar mapa más grande
             let fullDayMapImage: string | null = null;
@@ -355,24 +417,41 @@ export const useRouteExportFunction = () => {
                 return '00:00:00';
             };
 
-            // ✅ CORRECCIÓN: Obtener nombre real del vehículo desde el contexto
-            const getVehicleName = (vehicleId: string): string => {
+            // ✅ CORRECCIÓN: Obtener identificador y matrícula del vehículo desde el contexto
+            const getVehicleDisplayInfo = (vehicleId: string): { identifier: string; licensePlate: string; displayText: string } => {
                 if (!vehicleId) {
-                    logger.warn('⚠️ [getVehicleName] vehicleId vacío');
-                    return 'Vehículo Desconocido';
+                    logger.warn('⚠️ [getVehicleDisplayInfo] vehicleId vacío');
+                    return { identifier: 'N/A', licensePlate: 'N/A', displayText: 'Vehículo Desconocido' };
                 }
                 const vehicle = vehicles.find(v => v.id === vehicleId);
-                const vehicleName = vehicle?.name;
-                logger.info('🔍 [getVehicleName] Buscando vehículo', {
+                // ✅ Buscar identifier en varios campos posibles
+                const identifier = vehicle?.identifier || 
+                    (vehicle?.name && /^\d+\.\d+$/.test(vehicle.name) ? vehicle.name : null) || 
+                    vehicle?.id?.substring(0, 8) || 
+                    'N/A';
+                // ✅ Buscar matrícula en varios campos posibles
+                const licensePlate = vehicle?.licensePlate || 
+                    vehicle?.plate || 
+                    vehicle?.plateNumber || 
+                    'N/A';
+                const displayText = licensePlate !== 'N/A' && licensePlate ? `${identifier} - ${licensePlate}` : identifier;
+                
+                logger.info('🔍 [getVehicleDisplayInfo] Buscando vehículo', {
                     vehicleId,
                     found: !!vehicle,
-                    vehicleName,
-                    totalVehicles: vehicles.length
+                    vehicleName: vehicle?.name,
+                    identifier,
+                    licensePlate,
+                    displayText,
+                    totalVehicles: vehicles.length,
+                    vehicleKeys: vehicle ? Object.keys(vehicle) : []
                 });
-                if (!vehicleName) {
-                    logger.warn('⚠️ [getVehicleName] No se encontró vehículo con ID', { vehicleId, availableIds: vehicles.map(v => v.id) });
+                
+                if (!vehicle) {
+                    logger.warn('⚠️ [getVehicleDisplayInfo] No se encontró vehículo con ID', { vehicleId, availableIds: vehicles.map(v => v.id) });
                 }
-                return vehicleName || `Vehículo ${vehicleId?.substring(0, 8) || 'Desconocido'}`;
+                
+                return { identifier, licensePlate, displayText };
             };
 
             // ✅ Formatear fecha legible
@@ -389,11 +468,11 @@ export const useRouteExportFunction = () => {
                 }
             };
 
-            // ✅ CORRECCIÓN: SIEMPRE usar getVehicleName directamente, no confiar en selectedSession.vehicleName
-            const vehicleNameReal = getVehicleName(selectedSession.vehicleId);
+            // ✅ CORRECCIÓN: SIEMPRE usar getVehicleDisplayInfo directamente, no confiar en selectedSession.vehicleName
+            const vehicleInfo = getVehicleDisplayInfo(selectedSession.vehicleId);
             const sessionDate = selectedSession.startTime ? formatDateReadable(selectedSession.startTime) :
                 (selectedSession.endTime ? formatDateReadable(selectedSession.endTime) : '');
-            const sessionId = sessionDate ? `${vehicleNameReal}_${sessionDate}` : vehicleNameReal;
+            const sessionId = sessionDate ? `${vehicleInfo.identifier}_${sessionDate}` : vehicleInfo.identifier;
 
             // ✅ CORRECCIÓN: Calcular duración correctamente - verificar todos los casos
             let finalDuration = '00:00:00';
@@ -506,7 +585,9 @@ export const useRouteExportFunction = () => {
 
             const exportData = {
                 sessionId, // ✅ ID legible
-                vehicleName: sessionDate ? `${vehicleNameReal} - ${sessionDate}` : vehicleNameReal, // ✅ Nombre real + fecha legible
+                vehicleName: vehicleInfo.displayText, // ✅ Identificador y matrícula
+                vehicleIdentifier: vehicleInfo.identifier, // ✅ Identificador numérico
+                vehicleLicensePlate: vehicleInfo.licensePlate, // ✅ Matrícula
                 startTime: formatDateForExport(selectedSession.startTime,
                     isDailyMode && allSessions && allSessions.length > 0
                         ? new Date(allSessions[0].startTime)
@@ -572,7 +653,13 @@ export const useRouteExportFunction = () => {
                         maxSpeed: session.maxSpeed,
                         eventsCount: session.events?.length || 0
                     }))
-                } : {})
+                } : {}),
+                // ✅ MEJORA: Pasar opciones de exportación para optimización de imágenes
+                exportOptions: exportOptions ? {
+                    lightMode: exportOptions.lightMode,
+                    imageQuality: exportOptions.imageQuality,
+                    mapResolution: exportOptions.mapResolution
+                } : undefined
             };
 
             logger.info('Llamando a exportRouteReport', {

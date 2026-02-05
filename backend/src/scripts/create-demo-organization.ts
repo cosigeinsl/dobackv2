@@ -1,0 +1,116 @@
+/**
+ * Crea la organización "demo" totalmente aislada, un usuario demo y vehículos de ejemplo.
+ * Ejecutar desde la raíz del backend:
+ *   npx ts-node src/scripts/create-demo-organization.ts
+ *   o: npx tsx src/scripts/create-demo-organization.ts
+ *
+ * Después de ejecutar, iniciar sesión con demo@demo.com / demo123 para obtener
+ * un JWT con organizationId de la org "demo" y ver solo datos de esa organización.
+ */
+
+import { PrismaClient } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
+
+const prisma = new PrismaClient();
+
+const DEMO_ORG_NAME = 'demo';
+const DEMO_USER_EMAIL = 'demo@demo.com';
+const DEMO_USER_NAME = 'Usuario Demo';
+const DEMO_USER_PASSWORD = 'demo123';
+const DEMO_USER_ROLE = 'MANAGER' as const;
+
+async function main() {
+    const existingOrg = await prisma.organization.findFirst({
+        where: { name: { equals: DEMO_ORG_NAME, mode: 'insensitive' } }
+    });
+
+    if (existingOrg) {
+        // eslint-disable-next-line no-console -- script CLI
+        console.log('La organización "demo" ya existe:', existingOrg.id);
+        const existingUser = await prisma.user.findFirst({
+            where: { organizationId: existingOrg.id, email: DEMO_USER_EMAIL }
+        });
+        if (existingUser) {
+            // eslint-disable-next-line no-console -- script CLI
+            console.log('Usuario demo ya existe. Credenciales: email =', DEMO_USER_EMAIL, ', contraseña =', DEMO_USER_PASSWORD);
+        }
+        return;
+    }
+
+    const organization = await prisma.organization.create({
+        data: {
+            name: DEMO_ORG_NAME,
+            apiKey: `demo-org-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+            updatedAt: new Date()
+        }
+    });
+    // eslint-disable-next-line no-console -- script CLI
+    console.log('Organización "demo" creada:', organization.id);
+
+    const existingUser = await prisma.user.findUnique({
+        where: { email: DEMO_USER_EMAIL }
+    });
+    if (existingUser) {
+        await prisma.user.update({
+            where: { id: existingUser.id },
+            data: { organizationId: organization.id, updatedAt: new Date() }
+        });
+        // eslint-disable-next-line no-console -- script CLI
+        console.log('Usuario existente asociado a la org demo:', existingUser.id);
+    } else {
+        const hashedPassword = await bcrypt.hash(DEMO_USER_PASSWORD, 10);
+        const user = await prisma.user.create({
+            data: {
+                email: DEMO_USER_EMAIL,
+                name: DEMO_USER_NAME,
+                password: hashedPassword,
+                role: DEMO_USER_ROLE,
+                status: 'ACTIVE',
+                Organization: { connect: { id: organization.id } },
+                updatedAt: new Date()
+            }
+        });
+        // eslint-disable-next-line no-console -- script CLI
+        console.log('Usuario demo creado:', user.id, user.email);
+    }
+
+    const vehicles = [
+        { name: 'Vehículo Demo 1', model: 'Ford Transit', licensePlate: 'DEM-001', brand: 'Ford', identifier: 'DEMO_001', type: 'CAR' as const },
+        { name: 'Vehículo Demo 2', model: 'Volkswagen Crafter', licensePlate: 'DEM-002', brand: 'Volkswagen', identifier: 'DEMO_002', type: 'TRUCK' as const }
+    ];
+
+    for (const v of vehicles) {
+        const exists = await prisma.vehicle.findFirst({
+            where: { identifier: v.identifier, organizationId: organization.id }
+        });
+        if (!exists) {
+            await prisma.vehicle.create({
+                data: {
+                    ...v,
+                    status: 'ACTIVE',
+                    Organization: { connect: { id: organization.id } },
+                    updatedAt: new Date()
+                }
+            });
+            // eslint-disable-next-line no-console -- script CLI
+            console.log('Vehículo creado:', v.name);
+        }
+    }
+
+    // eslint-disable-next-line no-console -- script CLI
+    console.log('\n--- Organización "demo" lista ---');
+    // eslint-disable-next-line no-console -- script CLI
+    console.log('Iniciar sesión con: email =', DEMO_USER_EMAIL, ', contraseña =', DEMO_USER_PASSWORD);
+    // eslint-disable-next-line no-console -- script CLI
+    console.log('Tras el login solo verás vehículos y datos de la organización demo.');
+}
+
+main()
+    .catch((e) => {
+        // eslint-disable-next-line no-console -- script CLI
+        console.error('Error creando organización demo:', e);
+        process.exit(1);
+    })
+    .finally(async () => {
+        await prisma.$disconnect();
+    });

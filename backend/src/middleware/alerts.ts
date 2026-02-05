@@ -1,18 +1,18 @@
-import { EventSeverity, EventType } from '@prisma/client';
+import { EventStatus, EventType } from '@prisma/client';
 import { NextFunction, Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AppError } from './error';
 
 interface AlertConfig {
-    vehicleId?: number;
-    organizationId?: number;
+    vehicleId?: string;
+    organizationId?: string;
     type: 'stability' | 'maintenance' | 'system';
     severity: 'LOW' | 'MEDIUM' | 'HIGH';
     threshold?: number;
 }
 
-interface AlertRule {
-    id: number;
+interface AlertRuleMapped {
+    id: string;
     type: string;
     condition: string;
     threshold: number;
@@ -38,43 +38,37 @@ const evaluateAlertCondition = (condition: string, value: number, threshold: num
     }
 };
 
-// Procesar alerta de estabilidad
-const processStabilityAlert = async (data: any, rules: AlertRule[]) => {
-    const alerts = [];
-
+// Procesar alerta de estabilidad (Event usa data/displayData; vehículo vía EventVehicle)
+const processStabilityAlert = async (data: { vehicleId?: string; organizationId?: string; [k: string]: unknown }, rules: AlertRuleMapped[]) => {
+    const alerts: Array<{ type: EventType; organizationId: string; vehicleId?: string; displayData: Record<string, unknown> }> = [];
     for (const rule of rules) {
-        const value = data[rule.type.toLowerCase()];
+        const value = data[rule.type.toLowerCase()] as number | undefined;
         if (value !== undefined && evaluateAlertCondition(rule.condition, value, rule.threshold)) {
             alerts.push({
-                type: EventType.STABILITY_WARNING,
-                severity: rule.severity as EventSeverity,
-                description: rule.message.replace('{value}', value.toFixed(2)),
-                vehicleId: data.vehicleId,
-                organizationId: data.organizationId
+                type: EventType.STABILITY,
+                organizationId: data.organizationId as string,
+                vehicleId: data.vehicleId as string | undefined,
+                displayData: { severity: rule.severity, description: rule.message.replace('{value}', value.toFixed(2)), vehicleId: data.vehicleId }
             });
         }
     }
-
     return alerts;
 };
 
 // Procesar alerta de mantenimiento
-const processMaintenanceAlert = async (data: any, rules: AlertRule[]) => {
-    const alerts = [];
-
+const processMaintenanceAlert = async (data: { vehicleId?: string; organizationId?: string; [k: string]: unknown }, rules: AlertRuleMapped[]) => {
+    const alerts: Array<{ type: EventType; organizationId: string; vehicleId?: string; displayData: Record<string, unknown> }> = [];
     for (const rule of rules) {
-        const value = data[rule.type.toLowerCase()];
+        const value = data[rule.type.toLowerCase()] as number | undefined;
         if (value !== undefined && evaluateAlertCondition(rule.condition, value, rule.threshold)) {
             alerts.push({
                 type: EventType.MAINTENANCE,
-                severity: rule.severity as EventSeverity,
-                description: rule.message.replace('{value}', value.toString()),
-                vehicleId: data.vehicleId,
-                organizationId: data.organizationId
+                organizationId: data.organizationId as string,
+                vehicleId: data.vehicleId as string | undefined,
+                displayData: { severity: rule.severity, description: rule.message.replace('{value}', String(value)), vehicleId: data.vehicleId }
             });
         }
     }
-
     return alerts;
 };
 
@@ -84,24 +78,27 @@ export const alertProcessorMiddleware = async (req: Request, res: Response, next
         const config: AlertConfig = req.body;
         const data = req.body.data;
 
-        // Obtener reglas de alerta
-        const rules = await prisma.rule
-            .findMany({
-                where: {
-                    isActive: true,
-                    ...(config.organizationId && { organizationId: config.organizationId })
-                }
-            })
-            .then((rules) =>
-                rules.map((rule) => ({
-                    id: rule.id,
-                    type: rule.name.split('.')[0],
-                    condition: rule.condition,
-                    threshold: parseFloat(rule.action.split(':')[1]),
-                    severity: rule.action.split(':')[0],
-                    message: rule.description || ''
-                }))
-            );
+        // Obtener reglas de alerta (Prisma: alertRule)
+        const orgId = config.organizationId ? String(config.organizationId) : undefined;
+        const rows = await prisma.alertRule.findMany({
+            where: {
+                enabled: true,
+                ...(orgId && { organizationId: orgId })
+            }
+        });
+        const rules: AlertRuleMapped[] = rows.map((rule) => {
+            const cond = rule.conditions as Record<string, unknown> | null;
+            const threshold = typeof cond?.threshold === 'number' ? cond.threshold : 0;
+            const condition = typeof cond?.operator === 'string' ? String(cond.operator) : '>';
+            return {
+                id: rule.id,
+                type: rule.name.split('.')[0] || rule.type,
+                condition,
+                threshold,
+                severity: rule.severity,
+                message: rule.description || ''
+            };
+        });
 
         // Procesar alertas según el tipo
         let alerts;
@@ -113,17 +110,30 @@ export const alertProcessorMiddleware = async (req: Request, res: Response, next
                 alerts = await processMaintenanceAlert(data, rules);
                 break;
             default:
-                throw new AppError(400, 'Tipo de alerta no soportado');
+                throw new AppError('Tipo de alerta no soportado', 400);
         }
 
-        // Crear eventos de alerta
-        if (alerts.length > 0) {
-            await prisma.event.createMany({
-                data: alerts
+        // Crear eventos de alerta (Event: data/displayData y EventVehicle; Organization connect)
+        for (const alert of alerts) {
+            const orgId = String(alert.organizationId);
+            const event = await prisma.event.create({
+                data: {
+                    type: alert.type,
+                    status: EventStatus.ACTIVE,
+                    Organization: { connect: { id: orgId } },
+                    timestamp: new Date(),
+                    updatedAt: new Date(),
+                    data: alert.displayData as object,
+                    displayData: alert.displayData as object
+                }
             });
+            if (alert.vehicleId) {
+                await prisma.eventVehicle.create({
+                    data: { eventId: event.id, vehicleId: String(alert.vehicleId), updatedAt: new Date() }
+                });
+            }
         }
 
-        // Almacenar alertas en la respuesta
         (req as any).alerts = alerts;
         next();
     } catch (error) {
@@ -131,37 +141,37 @@ export const alertProcessorMiddleware = async (req: Request, res: Response, next
     }
 };
 
-// Middleware para verificar alertas
+// Middleware para verificar alertas (Event no tiene vehicleId; filtrar por EventVehicle)
 export const alertCheckerMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const vehicleId = parseInt(req.params.vehicleId);
-
-        if (isNaN(vehicleId)) {
-            throw new AppError(400, 'ID de vehículo inválido');
+        const vehicleId = req.params.vehicleId;
+        if (!vehicleId) {
+            throw new AppError('ID de vehículo inválido', 400);
         }
 
-        // Obtener alertas activas
+        const vehicleIdStr = String(vehicleId);
         const activeAlerts = await prisma.event.findMany({
             where: {
-                vehicleId,
-                severity: {
-                    in: ['HIGH', 'MEDIUM']
-                },
-                status: 'ACTIVE'
+                EventVehicle: { some: { vehicleId: vehicleIdStr } },
+                status: EventStatus.ACTIVE
             },
-            orderBy: {
-                createdAt: 'desc'
-            }
+            include: { EventVehicle: true },
+            orderBy: { createdAt: 'desc' }
         });
 
-        // Agrupar alertas por tipo
-        const alertsByType = activeAlerts.reduce((acc, alert) => {
-            if (!acc[alert.type]) {
-                acc[alert.type] = [];
-            }
-            acc[alert.type].push(alert);
+        // Filtrar por severidad en displayData (HIGH/MEDIUM)
+        const filtered = activeAlerts.filter((e) => {
+            const d = e.displayData as Record<string, unknown> | null;
+            const sev = d?.severity as string | undefined;
+            return sev === 'HIGH' || sev === 'MEDIUM';
+        });
+
+        const alertsByType = filtered.reduce((acc, alert) => {
+            const t = String(alert.type);
+            if (!acc[t]) acc[t] = [];
+            acc[t].push(alert);
             return acc;
-        }, {} as Record<string, any[]>);
+        }, {} as Record<string, typeof activeAlerts>);
 
         // Almacenar alertas en la respuesta
         (req as any).activeAlerts = {
@@ -175,22 +185,27 @@ export const alertCheckerMiddleware = async (req: Request, res: Response, next: 
     }
 };
 
-// Middleware para actualizar alertas
+// Middleware para actualizar alertas (Event no tiene description; usar displayData)
 export const alertUpdateMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const alertId = parseInt(req.params.alertId);
+        const alertId = req.params.alertId;
         const { status, notes } = req.body;
 
-        if (isNaN(alertId)) {
-            throw new AppError(400, 'ID de alerta inválido');
+        if (!alertId) {
+            throw new AppError('ID de alerta inválido', 400);
         }
 
-        // Actualizar alerta
+        const existing = await prisma.event.findUnique({ where: { id: alertId } });
+        const displayData = (existing?.displayData as Record<string, unknown>) || {};
+        if (notes) {
+            displayData.description = `${notes} (${new Date().toISOString()})`;
+        }
+
         await prisma.event.update({
             where: { id: alertId },
             data: {
-                status,
-                description: notes ? `${notes} (${new Date().toISOString()})` : undefined
+                status: status as EventStatus | undefined,
+                displayData: displayData as object
             }
         });
 

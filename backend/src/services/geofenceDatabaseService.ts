@@ -89,7 +89,8 @@ class GeofenceDatabaseService extends EventEmitter {
                     geometryRadius: data.geometryRadius,
                     disallowedPrecedingTagSubstrings: data.disallowedPrecedingTagSubstrings,
                     ip: data.ip,
-                    organizationId: data.organizationId
+                    Organization: { connect: { id: data.organizationId } },
+                    updatedAt: new Date()
                 }
             });
 
@@ -142,7 +143,7 @@ class GeofenceDatabaseService extends EventEmitter {
                     organizationId
                 },
                 include: {
-                    events: {
+                    GeofenceEvent: {
                         orderBy: { timestamp: 'desc' },
                         take: 10
                     }
@@ -204,7 +205,7 @@ class GeofenceDatabaseService extends EventEmitter {
                     include: {
                         _count: {
                             select: {
-                                events: true
+                                GeofenceEvent: true
                             }
                         }
                     },
@@ -331,16 +332,17 @@ class GeofenceDatabaseService extends EventEmitter {
         try {
             const event = await prisma.geofenceEvent.create({
                 data: {
-                    geofenceId: data.geofenceId,
-                    vehicleId: data.vehicleId,
-                    organizationId: data.organizationId,
+                    Geofence: { connect: { id: data.geofenceId } },
+                    Vehicle: { connect: { id: data.vehicleId } },
+                    Organization: { connect: { id: data.organizationId } },
                     type: data.type,
                     timestamp: new Date(),
                     latitude: data.latitude,
                     longitude: data.longitude,
                     speed: data.speed,
                     heading: data.heading,
-                    data: data.data
+                    data: data.data ?? undefined,
+                    updatedAt: new Date()
                 }
             });
 
@@ -411,7 +413,7 @@ class GeofenceDatabaseService extends EventEmitter {
                 prisma.geofenceEvent.findMany({
                     where,
                     include: {
-                        geofence: {
+                        Geofence: {
                             select: {
                                 name: true,
                                 type: true

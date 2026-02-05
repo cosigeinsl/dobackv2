@@ -170,7 +170,22 @@ class ApiService {
                     return Promise.reject(error);
                 }
 
-                if (error.response?.status === 401 && !this.isRefreshing) {
+                if (error.response?.status === 401) {
+                    // Si ya estamos refrescando el token, encolar esta petición para procesarla después
+                    if (this.isRefreshing) {
+                        logger.info('Token expirado - encolando petición mientras se refresca el token', {
+                            url: originalRequest.url
+                        });
+                        return new Promise((resolve, reject) => {
+                            this.failedQueue.push({
+                                resolve,
+                                reject,
+                                config: originalRequest
+                            });
+                        });
+                    }
+
+                    // Si no estamos refrescando, iniciar el proceso de refresh
                     logger.info('Iniciando refresh de token');
                     this.isRefreshing = true;
 
@@ -204,12 +219,6 @@ class ApiService {
                     } finally {
                         this.isRefreshing = false;
                     }
-                }
-
-                // Si recibimos un 401 y ya estamos refrescando o no podemos refrescar, redirigir al login
-                if (error.response?.status === 401 && !this.isRedirecting) {
-                    logger.warn('Token invalido - redirigiendo al login');
-                    this.redirectToLogin();
                 }
 
                 if (this.shouldLog() || (error.response?.status && error.response.status >= 500)) {
@@ -259,7 +268,7 @@ class ApiService {
 
         // Limpiar tokens y estado local inmediatamente antes de redirigir
         this.removeAuthToken();
-        
+
         // Intentar limpiar también en authService (sin esperar, ya que la redirección es inmediata)
         try {
             // Limpiar localStorage directamente para asegurar que se limpia el estado
@@ -326,7 +335,7 @@ class ApiService {
     async get<T>(url: string, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
         try {
             const response = await this.api.get<ApiResponse<T>>(url, config);
-            
+
             // ✅ DEBUG: Log detallado para endpoints de hotspots
             if (url.includes('/hotspots/')) {
                 logger.info('🔍 apiService.get - Procesando respuesta', {
@@ -344,7 +353,7 @@ class ApiService {
                     willReturn: response.data
                 });
             }
-            
+
             // ✅ CORRECCIÓN: Verificar si response.data está vacío o es undefined
             if (!response.data || (typeof response.data === 'object' && Object.keys(response.data).length === 0)) {
                 if (url.includes('/hotspots/')) {
@@ -356,7 +365,7 @@ class ApiService {
                     });
                 }
             }
-            
+
             return response.data;
         } catch (error: any) {
             // ✅ DEBUG: Log detallado de errores para hotspots

@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
+import { AuthRequest } from '../types/auth';
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
 import { ErrorTrackingService } from '../services/ErrorTrackingService';
@@ -751,7 +752,7 @@ export class ObservabilityController {
             const { id } = req.params;
             const { message } = req.body;
             const orgId = req.orgId!;
-            const userId = req.user?.id!;
+            const userId = (req as AuthRequest).user?.id!;
 
             // ✅ Verificar si el modelo performance_alerts existe
             if (!prisma.performance_alerts) {
@@ -810,7 +811,7 @@ export class ObservabilityController {
             const { id } = req.params;
             const { message } = req.body;
             const orgId = req.orgId!;
-            const userId = req.user?.id!;
+            const userId = (req as AuthRequest).user?.id!;
 
             // ✅ Verificar si el modelo performance_alerts existe
             if (!prisma.performance_alerts) {
@@ -1017,7 +1018,7 @@ export class ObservabilityController {
         try {
             const { type } = req.body;
             const orgId = req.orgId!;
-            const userId = req.user?.id!;
+            const userId = (req as AuthRequest).user?.id!;
 
             // TODO: Implementar ejecución real de tests
             const newTestSuite = {
@@ -1423,11 +1424,12 @@ export class ObservabilityController {
     deleteAllSessions = async (req: Request, res: Response) => {
         try {
             const orgId = req.orgId!;
-            const userId = req.user?.id!;
+            const userId = (req as AuthRequest).user?.id!;
 
             // Verificar que el usuario es ADMIN o MANAGER
-            if (req.user?.role !== 'ADMIN' && req.user?.role !== 'MANAGER') {
-                logger.warn(`⚠️ Intento de borrado de sesiones por usuario no autorizado: ${userId} (rol: ${req.user?.role})`);
+            const userRole = (req as AuthRequest).user?.role;
+            if (userRole !== 'ADMIN' && userRole !== 'MANAGER') {
+                logger.warn(`⚠️ Intento de borrado de sesiones por usuario no autorizado: ${userId} (rol: ${userRole})`);
                 return res.status(403).json({
                     success: false,
                     error: 'Solo usuarios ADMIN o MANAGER pueden ejecutar esta acción'
@@ -1463,7 +1465,7 @@ export class ObservabilityController {
                 deletedCounts.stabilityEvents = stbEvents.count;
 
                 // 2. Eliminar violaciones de velocidad (dependen de Session)
-                const speed = await tx.speed_violations.deleteMany({
+                const speed = await tx.speedViolation.deleteMany({
                     where: { Session: { organizationId: orgId } }
                 });
                 deletedCounts.speedViolations = speed.count;
@@ -1475,7 +1477,7 @@ export class ObservabilityController {
                     select: { id: true }
                 }).then(sessions => sessions.map(s => s.id));
                 
-                const seg = await tx.operational_state_segments.deleteMany({
+                const seg = await tx.operationalStateSegment.deleteMany({
                     where: { sessionId: { in: sessionIds } }
                 });
                 deletedCounts.segments = seg.count;
@@ -1581,7 +1583,7 @@ export class ObservabilityController {
         try {
             ({ name, value, route } = req.body);
             const userId = (req as any).userId;
-            const orgId = req.orgId!;
+            const orgId = (req as any).orgId;
 
             // Validar datos requeridos
             if (!name || value === undefined) {

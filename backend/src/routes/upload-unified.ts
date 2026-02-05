@@ -126,7 +126,7 @@ router.post('/unified', upload.array('files', 20), async (req: Request, res: Res
                     const sessions = await prisma.session.findMany({
                         where: { id: { in: resultado.sessionIds } },
                         include: {
-                            vehicle: { select: { identifier: true } }
+                            Vehicle: { select: { identifier: true } }
                         }
                     });
 

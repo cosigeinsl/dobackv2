@@ -22,17 +22,17 @@ export class ReportService {
 
             // Obtener datos de sesiones
             const sessions = await this.getStabilitySessions(params);
-            
+
             // Generar HTML del reporte
             const html = this.generateStabilityReportHTML(sessions, params);
-            
+
             // Convertir HTML a PDF
             const pdfBuffer = await this.htmlToPdf(html);
-            
+
             // Generar ID único para el reporte
             const reportId = `stability-${Date.now()}`;
             const filename = `reporte_estabilidad_${new Date().toISOString().split('T')[0]}.pdf`;
-            
+
             // En un entorno real, guardarías el PDF en S3 o sistema de archivos
             // Por ahora, simulamos el tamaño
             const size = pdfBuffer.length;
@@ -57,15 +57,15 @@ export class ReportService {
      */
     private static async getStabilitySessions(params: any) {
         const where: any = { organizationId: params.organizationId };
-        
+
         if (params.sessionIds?.length) {
             where.id = { in: params.sessionIds };
         }
-        
+
         if (params.vehicleIds?.length) {
             where.vehicleId = { in: params.vehicleIds };
         }
-        
+
         if (params.dateRange) {
             where.startTime = {
                 gte: new Date(params.dateRange.from),
@@ -76,8 +76,8 @@ export class ReportService {
         return await prisma.session.findMany({
             where,
             include: {
-                vehicle: true,
-                user: true
+                Vehicle: true,
+                User: true
             },
             orderBy: { startTime: 'desc' }
         });
@@ -88,7 +88,7 @@ export class ReportService {
      */
     private static generateStabilityReportHTML(sessions: any[], params: any): string {
         const currentDate = new Date().toLocaleDateString('es-ES');
-        
+
         return `
         <!DOCTYPE html>
         <html>
@@ -182,10 +182,10 @@ export class ReportService {
                 headless: true,
                 args: ['--no-sandbox', '--disable-setuid-sandbox']
             });
-            
+
             const page = await browser.newPage();
             await page.setContent(html, { waitUntil: 'networkidle0' });
-            
+
             const pdfBuffer = await page.pdf({
                 format: 'A4',
                 printBackground: true,
@@ -196,7 +196,7 @@ export class ReportService {
                     left: '20mm'
                 }
             });
-            
+
             return pdfBuffer;
         } finally {
             if (browser) {

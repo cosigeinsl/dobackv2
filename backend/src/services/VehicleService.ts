@@ -27,11 +27,12 @@ export class VehicleService {
                 name: data.name,
                 model: data.model,
                 licensePlate: data.licensePlate,
-                brand: data.brand,
+                brand: data.brand ?? '',
                 type: data.type,
                 status: data.status || 'ACTIVE',
-                organizationId: data.organizationId,
-                identifier
+                Organization: { connect: { id: data.organizationId } },
+                identifier,
+                updatedAt: new Date()
             }
         });
     }
@@ -85,8 +86,11 @@ export class VehicleService {
         return [];
     }
 
-    async getVehicleSessions(id: string): Promise<any[]> {
-        // Implementar lógica de sesiones
+    async getVehicleSessions(
+        id: string,
+        _options?: { startDate?: Date; endDate?: Date }
+    ): Promise<any[]> {
+        // Implementar lógica de sesiones (opciones de fecha para filtrado futuro)
         return [];
     }
 
@@ -132,5 +136,29 @@ export class VehicleService {
     async scheduleVehicleMaintenance(id: string, maintenance: any): Promise<any> {
         // Implementar lógica de programar mantenimiento
         return { message: 'Programación de mantenimiento no implementada aún' };
+    }
+
+    async updateVehicleMaintenance(id: string, data: any): Promise<any> {
+        return { id, ...data, message: 'Mantenimiento actualizado (stub)' };
+    }
+
+    async deleteVehicleMaintenance(id: string): Promise<void> {
+        // Stub: eliminar mantenimiento por id
+    }
+
+    async getVehicleStabilityReport(id: string): Promise<any> {
+        return this.getVehicleStability(id);
+    }
+
+    async getVehiclePerformanceReport(id: string): Promise<any> {
+        return { message: 'Reporte de rendimiento no implementado aún' };
+    }
+
+    async getVehicleMaintenanceReport(id: string): Promise<any> {
+        return this.getVehicleMaintenance(id);
+    }
+
+    async getVehicleCustomReport(id: string, _reportParams?: Record<string, unknown>): Promise<any> {
+        return { message: 'Reporte personalizado no implementado aún' };
     }
 }

@@ -48,7 +48,7 @@ export class TemporalCorrelationService {
             },
             orderBy: { startTime: 'asc' },
             include: {
-                dataQualityMetrics: true
+                DataQualityMetrics: true
             }
         });
 
@@ -81,7 +81,7 @@ export class TemporalCorrelationService {
                 tieneGPS: gpsCount > 0,
                 tieneEstabilidad: estabilidadCount > 0,
                 tieneRotativo: rotativoCount > 0,
-                calidadGPS: sesion.dataQualityMetrics?.porcentajeGPSValido || 0,
+                calidadGPS: (sesion as { DataQualityMetrics?: { porcentajeGPSValido?: number } }).DataQualityMetrics?.porcentajeGPSValido || 0,
                 duracionSegundos: duracion
             });
         }

@@ -100,8 +100,8 @@ export class AlertService {
                     // Para el día actual, usar severidad más alta si es después de las 12:00
                     let adjustedSeverity = severity;
                     if (checkDate.toDateString() === today.toDateString() && new Date().getHours() >= 12) {
-                        if (severity === 'LOW') adjustedSeverity = 'MEDIUM';
-                        else if (severity === 'MEDIUM') adjustedSeverity = 'HIGH';
+                        if (severity === AlertSeverity.INFO) adjustedSeverity = AlertSeverity.WARNING;
+                        else if (severity === AlertSeverity.WARNING) adjustedSeverity = AlertSeverity.ERROR;
                     }
 
                     // Crear o actualizar alerta
@@ -128,7 +128,8 @@ export class AlertService {
                             missingFiles: missingTypes,
                             uploadedFiles: uploadedTypes,
                             status: AlertStatus.PENDING,
-                            severity: adjustedSeverity
+                            severity: adjustedSeverity,
+                            updatedAt: new Date()
                         },
                         include: {
                             Vehicle: true,
@@ -269,12 +270,9 @@ export class AlertService {
                         userId: manager.id,
                         type: 'ALERT',
                         channel: 'IN_APP',
-                        title: `⚠️ Archivos faltantes - ${vehicle.name}`,
-                        message: `Faltan ${alert.missingFiles.length} archivo(s) del ${new Date(alert.date).toLocaleDateString('es-ES')}: ${alert.missingFiles.join(', ')}`,
-                        priority: alert.severity,
-                        relatedEntity: 'MissingFileAlert',
-                        relatedEntityId: alert.id,
-                        status: 'PENDING'
+                        message: `⚠️ Archivos faltantes - ${vehicle.name}. Faltan ${alert.missingFiles.length} archivo(s) del ${new Date(alert.date).toLocaleDateString('es-ES')}: ${alert.missingFiles.join(', ')}`,
+                        status: 'PENDING',
+                        updatedAt: new Date()
                     }
                 });
 
@@ -546,12 +544,13 @@ export class AlertService {
                     title: `Calidad GPS ${severity === 'CRITICAL' ? 'CRÍTICA' : 'BAJA'} - ${vehicle?.name || vehicleId}`,
                     description: `Calidad GPS: ${gpsQuality.toFixed(1)}% válido. ${severity === 'CRITICAL' ? 'Verificar hardware urgentemente.' : 'Revisar antena GPS.'}`,
                     vehicleId,
-                    organizationId,
+                    Organization: { connect: { id: organizationId } },
                     metadata: {
                         gpsQuality,
                         sessionIds,
                         threshold: gpsQuality < 30 ? 30 : 50
-                    }
+                    },
+                    updatedAt: new Date()
                 }
             });
 
@@ -570,12 +569,9 @@ export class AlertService {
                         userId: manager.id,
                         type: 'ALERT',
                         channel: 'IN_APP',
-                        title: alert.title,
-                        message: alert.description,
-                        priority: severity,
-                        relatedEntity: 'Alert',
-                        relatedEntityId: alert.id,
-                        status: 'PENDING'
+                        message: `${alert.title}: ${alert.description}`,
+                        status: 'PENDING',
+                        updatedAt: new Date()
                     }
                 });
             }
@@ -584,5 +580,12 @@ export class AlertService {
         } catch (error) {
             logger.error('❌ Error creando alerta GPS', error);
         }
+    }
+
+    /**
+     * Registrar cliente WebSocket para envío de alertas en tiempo real (uso desde alertWebSocket).
+     */
+    static registerWebSocketClient(_ws: unknown): void {
+        // Opcional: mantener Set de clientes para broadcast de alertas
     }
 }

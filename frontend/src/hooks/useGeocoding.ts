@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { GEOCODING_ENDPOINTS } from '../config/api';
 import { logger } from '../utils/logger';
 
 // Cache global para direcciones
@@ -29,13 +30,19 @@ export const useGeocoding = (
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
-        if (!enabled || lat === null || lon === null) {
+        // ✅ CORRECCIÓN: Validar también undefined y NaN, y convertir a números
+        const numLat = lat != null ? Number(lat) : null;
+        const numLon = lon != null ? Number(lon) : null;
+        
+        if (!enabled || numLat === null || numLon === null || 
+            isNaN(numLat) || isNaN(numLon) ||
+            numLat < -90 || numLat > 90 || numLon < -180 || numLon > 180) {
             setAddress(null);
             setLoading(false);
             return;
         }
 
-        const key = `${lat.toFixed(5)},${lon.toFixed(5)}`;
+        const key = `${numLat.toFixed(5)},${numLon.toFixed(5)}`;
 
         // Verificar caché primero
         if (addressCache.has(key)) {
@@ -73,15 +80,15 @@ export const useGeocoding = (
                     const controller = new AbortController();
                     const requestTimeout = setTimeout(() => controller.abort(), 10000); // 10 segundos timeout
 
-                    const response = await fetch(
-                        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`,
-                        {
-                            signal: controller.signal,
-                            headers: {
-                                'User-Agent': 'DobackSoft/1.0'
-                            }
-                        }
-                    );
+                    // ✅ CORRECCIÓN: Usar valores numéricos validados
+                    const response = await fetch(GEOCODING_ENDPOINTS.REVERSE, {
+                        method: 'POST',
+                        signal: controller.signal,
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ lat: numLat, lng: numLon })
+                    });
 
                     clearTimeout(requestTimeout);
 
@@ -93,33 +100,11 @@ export const useGeocoding = (
 
                     if (cancelled) return;
 
-                    // Extraer nombre de la vía de forma más específica
-                    let streetName = '';
-                    if (data.address) {
-                        // Priorizar: road > street > highway > residential
-                        streetName = data.address.road ||
-                            data.address.street ||
-                            data.address.highway ||
-                            data.address.residential ||
-                            data.address.pedestrian ||
-                            '';
-
-                        // Si tenemos nombre de vía, agregar ciudad para contexto
-                        if (streetName && data.address.city) {
-                            streetName = `${streetName}, ${data.address.city}`;
-                        } else if (streetName && data.address.town) {
-                            streetName = `${streetName}, ${data.address.town}`;
-                        }
-                    }
-
-                    // Fallback a display_name si no hay nombre específico de vía
-                    const addr = streetName ||
-                        data.display_name ||
-                        `${data.address?.road ?? ''} ${data.address?.city ?? ''}`.trim() ||
-                        null;
+                    // ✅ El backend ya devuelve la dirección formateada
+                    const addr = data.address || null;
 
                     // Si no se encontró dirección y se permite fallback, usar coordenadas
-                    const finalAddress = addr || (fallbackToCoords ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : null);
+                    const finalAddress = addr || (fallbackToCoords ? `${numLat.toFixed(4)}, ${numLon.toFixed(4)}` : null);
 
                     addressCache.set(key, finalAddress || '');
                     setAddress(finalAddress);
@@ -146,7 +131,7 @@ export const useGeocoding = (
                     } else {
                         // Se agotaron los reintentos, usar fallback
                         logger.warn(`Error en geocodificación inversa después de ${MAX_RETRIES + 1} intentos, usando fallback:`, error.message);
-                        const fallback = fallbackToCoords ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : null;
+                        const fallback = fallbackToCoords ? `${numLat.toFixed(4)}, ${numLon.toFixed(4)}` : null;
                         addressCache.set(key, fallback || '');
                         setAddress(fallback);
                         setLoading(false);
@@ -191,7 +176,18 @@ export const useMultipleGeocoding = (coordinates: Array<{ lat: number, lng: numb
             for (const coord of coordinates) {
                 if (cancelled) break;
 
-                const key = `${coord.lat.toFixed(5)},${coord.lng.toFixed(5)}`;
+                // ✅ CORRECCIÓN: Validar coordenadas antes de procesar
+                const numLat = coord.lat != null ? Number(coord.lat) : null;
+                const numLng = coord.lng != null ? Number(coord.lng) : null;
+                
+                if (numLat === null || numLng === null || 
+                    isNaN(numLat) || isNaN(numLng) ||
+                    numLat < -90 || numLat > 90 || numLng < -180 || numLng > 180) {
+                    logger.warn('Coordenadas inválidas en useMultipleGeocoding', { coord });
+                    continue;
+                }
+
+                const key = `${numLat.toFixed(5)},${numLng.toFixed(5)}`;
 
                 // Verificar caché
                 if (addressCache.has(key)) {
@@ -213,36 +209,22 @@ export const useMultipleGeocoding = (coordinates: Array<{ lat: number, lng: numb
                         const controller = new AbortController();
                         const requestTimeout = setTimeout(() => controller.abort(), 10000);
 
-                        const response = await fetch(
-                            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${coord.lat}&lon=${coord.lng}`,
-                            {
-                                signal: controller.signal,
-                                headers: { 'User-Agent': 'DobackSoft/1.0' }
-                            }
-                        );
+                        // ✅ CORRECCIÓN: Usar valores numéricos validados
+                        const response = await fetch(GEOCODING_ENDPOINTS.REVERSE, {
+                            method: 'POST',
+                            signal: controller.signal,
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({ lat: numLat, lng: numLng })
+                        });
 
                         clearTimeout(requestTimeout);
 
                         if (response.ok) {
                             const data = await response.json();
-                            let streetName = '';
-
-                            if (data.address) {
-                                streetName = data.address.road ||
-                                    data.address.street ||
-                                    data.address.highway ||
-                                    data.address.residential ||
-                                    data.address.pedestrian ||
-                                    '';
-
-                                if (streetName && data.address.city) {
-                                    streetName = `${streetName}, ${data.address.city}`;
-                                } else if (streetName && data.address.town) {
-                                    streetName = `${streetName}, ${data.address.town}`;
-                                }
-                            }
-
-                            const addr = streetName || data.display_name || '';
+                            // ✅ El backend ya devuelve la dirección formateada
+                            const addr = data.address || '';
                             addressCache.set(key, addr);
                             if (addr) {
                                 newAddresses.set(coord.id, addr);

@@ -44,6 +44,50 @@ export const normalizeUploadedSi = (rawSi: unknown): number => {
 };
 
 export class StabilityMeasurementRepository {
+    async saveBatch(measurements: StabilityMeasurements[]): Promise<void> {
+        return this.createMeasurements(measurements);
+    }
+
+    async findByVehicleAndTimeRange(
+        vehicleId: string,
+        startTime: Date,
+        endTime: Date
+    ): Promise<StabilityMeasurements[]> {
+        const sessions = await prisma.session.findMany({
+            where: { vehicleId, startTime: { gte: startTime, lte: endTime } },
+            select: { id: true }
+        });
+        if (sessions.length === 0) return [];
+        const measurements = await prisma.stabilityMeasurement.findMany({
+            where: {
+                sessionId: { in: sessions.map((s) => s.id) },
+                timestamp: { gte: startTime, lte: endTime }
+            },
+            orderBy: { timestamp: 'asc' }
+        });
+        return measurements as StabilityMeasurements[];
+    }
+
+    async findByTimeRange(startTime: Date, endTime: Date): Promise<StabilityMeasurements[]> {
+        const measurements = await prisma.stabilityMeasurement.findMany({
+            where: { timestamp: { gte: startTime, lte: endTime } },
+            orderBy: { timestamp: 'asc' }
+        });
+        return measurements as StabilityMeasurements[];
+    }
+
+    async findByVehicleId(vehicleId: string): Promise<StabilityMeasurements[]> {
+        const sessions = await prisma.session.findMany({
+            where: { vehicleId },
+            select: { id: true }
+        });
+        if (sessions.length === 0) return [];
+        return prisma.stabilityMeasurement.findMany({
+            where: { sessionId: { in: sessions.map((s) => s.id) } },
+            orderBy: { timestamp: 'asc' }
+        }) as Promise<StabilityMeasurements[]>;
+    }
+
     async createMeasurements(measurements: StabilityMeasurements[]): Promise<void> {
         try {
             const validMeasurements = measurements

@@ -185,7 +185,7 @@ async function calculateDrivingHoursFromKeys(
         ];
     }
 
-    const segments = await prisma.operational_state_segments.findMany({
+    const segments = await prisma.operationalStateSegment.findMany({
         where: whereClause,
         select: {
             clave: true,
@@ -252,7 +252,7 @@ async function calculateRotativoPercentage(
     logger.info(`🔄 Calculando porcentaje rotativo (método endpoint)`);
 
     // 1. Obtener segmentos fuera de parque (claves 2, 3, 5)
-    const segmentosFueraParque = await prisma.operational_state_segments.findMany({
+    const segmentosFueraParque = await prisma.operationalStateSegment.findMany({
         where: {
             sessionId: { in: sessionIds },
             clave: { in: [2, 3, 5] }
@@ -337,7 +337,7 @@ async function calculateEmergencyDepartures(
         ];
     }
 
-    const segmentsClave2 = await prisma.operational_state_segments.findMany({
+    const segmentsClave2 = await prisma.operationalStateSegment.findMany({
         where: whereClause,
         select: {
             id: true
@@ -410,7 +410,7 @@ async function calculateOperationalKeyDurations(
         ];
     }
 
-    const segments = await prisma.operational_state_segments.findMany({
+    const segments = await prisma.operationalStateSegment.findMany({
         where: whereClause,
         select: {
             clave: true,

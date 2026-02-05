@@ -30,7 +30,7 @@ router.get('/', async (req, res) => {
                 id: organizationId
             },
             include: {
-                vehicles: {
+                Vehicle: {
                     where: {
                         active: true
                     },

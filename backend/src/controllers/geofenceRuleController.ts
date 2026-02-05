@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { Request, Response } from 'express';
+import { AuthRequest } from '../types/auth';
 import { GeofenceAction, GeofenceCondition, GeofenceRule, GeofenceRuleEngine } from '../services/GeofenceRuleEngine';
 import { logger } from '../utils/logger';
 
@@ -13,7 +14,7 @@ export class GeofenceRuleController {
     /**
      * Crea una nueva regla de geocerca
      */
-    async createRule(req: Request, res: Response): Promise<void> {
+    async createRule(req: AuthRequest, res: Response): Promise<void> {
         try {
             const {
                 name,
@@ -101,7 +102,7 @@ export class GeofenceRuleController {
     /**
      * Obtiene todas las reglas de una organización
      */
-    async getRules(req: Request, res: Response): Promise<void> {
+    async getRules(req: AuthRequest, res: Response): Promise<void> {
         try {
             const organizationId = req.user?.organizationId;
 
@@ -136,7 +137,7 @@ export class GeofenceRuleController {
     /**
      * Obtiene una regla específica
      */
-    async getRule(req: Request, res: Response): Promise<void> {
+    async getRule(req: AuthRequest, res: Response): Promise<void> {
         try {
             const { ruleId } = req.params;
             const organizationId = req.user?.organizationId;
@@ -170,7 +171,7 @@ export class GeofenceRuleController {
     /**
      * Actualiza una regla existente
      */
-    async updateRule(req: Request, res: Response): Promise<void> {
+    async updateRule(req: AuthRequest, res: Response): Promise<void> {
         try {
             const { ruleId } = req.params;
             const {
@@ -229,7 +230,7 @@ export class GeofenceRuleController {
     /**
      * Elimina una regla
      */
-    async deleteRule(req: Request, res: Response): Promise<void> {
+    async deleteRule(req: AuthRequest, res: Response): Promise<void> {
         try {
             const { ruleId } = req.params;
             const organizationId = req.user?.organizationId;
@@ -265,7 +266,7 @@ export class GeofenceRuleController {
     /**
      * Activa/desactiva una regla
      */
-    async toggleRuleStatus(req: Request, res: Response): Promise<void> {
+    async toggleRuleStatus(req: AuthRequest, res: Response): Promise<void> {
         try {
             const { ruleId } = req.params;
             const { isActive } = req.body;
@@ -313,7 +314,7 @@ export class GeofenceRuleController {
     /**
      * Obtiene estadísticas del motor de reglas
      */
-    async getRuleEngineStats(req: Request, res: Response): Promise<void> {
+    async getRuleEngineStats(req: AuthRequest, res: Response): Promise<void> {
         try {
             const organizationId = req.user?.organizationId;
 
@@ -340,7 +341,7 @@ export class GeofenceRuleController {
     /**
      * Ejecuta limpieza del motor de reglas
      */
-    async cleanupRuleEngine(req: Request, res: Response): Promise<void> {
+    async cleanupRuleEngine(req: AuthRequest, res: Response): Promise<void> {
         try {
             const organizationId = req.user?.organizationId;
 
@@ -369,7 +370,7 @@ export class GeofenceRuleController {
     /**
      * Valida una regla sin guardarla
      */
-    async validateRule(req: Request, res: Response): Promise<void> {
+    async validateRule(req: AuthRequest, res: Response): Promise<void> {
         try {
             const {
                 name,

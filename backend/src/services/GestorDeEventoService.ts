@@ -31,12 +31,12 @@ export class GestorDeEventoService {
             where: {
                 status: 'ACTIVE',
                 OR: [
-                    { vehicles: { some: { vehicleId: vehiculoId } } },
-                    { vehicles: { none: {} } } // Si la condición aplica a todos
+                    { GestorDeEventoVehicle: { some: { vehicleId: vehiculoId } } },
+                    { GestorDeEventoVehicle: { none: {} } }
                 ]
             },
             include: {
-                conditions: true
+                EventCondition: true
             }
         });
 
@@ -59,15 +59,14 @@ export class GestorDeEventoService {
             const eventosAutomaticos = await prisma.gestorDeEvento.findMany({
                 where: {
                     status: 'ACTIVE',
-                    // Cuando tengamos el campo: autoEvaluate: true,
                     OR: [
-                        { vehicles: { some: { vehicleId: vehiculoId } } },
-                        { vehicles: { none: {} } } // Eventos que aplican a todos los vehículos
+                        { GestorDeEventoVehicle: { some: { vehicleId: vehiculoId } } },
+                        { GestorDeEventoVehicle: { none: {} } }
                     ]
                 },
                 include: {
-                    conditions: true,
-                    vehicles: true
+                    EventCondition: true,
+                    GestorDeEventoVehicle: true
                 }
             });
 
@@ -119,14 +118,15 @@ export class GestorDeEventoService {
      */
     evaluarCondicionesEvento(evento: any, datos: any): boolean {
         try {
-            if (!evento.conditions || evento.conditions.length === 0) {
+            const conditions = evento.EventCondition ?? evento.conditions ?? [];
+            if (!conditions.length) {
                 return false;
             }
 
             let resultado = true;
             const operadorLogico = evento.logicOperator || 'AND';
 
-            for (const condicion of evento.conditions) {
+            for (const condicion of conditions) {
                 const evaluacion = this.evaluarCondicionIndividual(condicion, datos);
 
                 if (operadorLogico === 'AND') {
@@ -200,19 +200,20 @@ export class GestorDeEventoService {
 
             const ejecucion = await prisma.ejecucionEvento.create({
                 data: {
-                    eventId: evento.id,
-                    vehicleId: vehiculoId,
-                    sessionId: sesionId,
+                    GestorDeEvento: { connect: { id: evento.id } },
+                    Vehicle: { connect: { id: vehiculoId } },
+                    ...(sesionId ? { Session: { connect: { id: sesionId } } } : {}),
                     data: datos,
                     displayData: {
                         eventName: evento.name,
                         eventType: evento.type,
                         triggeredBy: 'AUTO_EVALUATION',
-                        timestamp: fechaRealEvento.toISOString(), // Fecha real del evento
-                        originalTimestamp: datos.timestamp || null // Timestamp original si existe
+                        timestamp: fechaRealEvento.toISOString(),
+                        originalTimestamp: datos.timestamp || null
                     },
                     status: 'ACTIVE',
-                    triggeredAt: fechaRealEvento // Usar la fecha real del evento
+                    triggeredAt: fechaRealEvento,
+                    updatedAt: new Date()
                 }
             });
 
@@ -269,7 +270,8 @@ export class GestorDeEventoService {
     evaluarCondicion(condicion: any, datos: any): boolean {
         let resultado = true;
         let ultimaUnion: 'AND' | 'OR' | null = null;
-        for (const c of condicion.condiciones) {
+        const condiciones = condicion.EventCondition ?? condicion.condiciones ?? [];
+        for (const c of condiciones) {
             const evaluacion = this.evaluarExpresion(c, datos);
             if (ultimaUnion === 'AND') {
                 resultado = resultado && evaluacion;
@@ -307,15 +309,16 @@ export class GestorDeEventoService {
     async registrarEjecucion(condicion: any, datos: any, vehiculoId: string, sesionId?: string) {
         await prisma.ejecucionEvento.create({
             data: {
-                eventId: condicion.id,
-                vehicleId: vehiculoId,
-                sessionId: sesionId,
+                GestorDeEvento: { connect: { id: condicion.id } },
+                Vehicle: { connect: { id: vehiculoId } },
+                ...(sesionId ? { Session: { connect: { id: sesionId } } } : {}),
                 data: datos,
                 displayData: {
                     condicionId: condicion.id,
                     triggeredBy: 'MANUAL_EVALUATION'
                 },
-                status: 'ACTIVE'
+                status: 'ACTIVE',
+                updatedAt: new Date()
             }
         });
     }
@@ -404,18 +407,17 @@ export class GestorDeEventoService {
                 logger.info('Procesando condiciones:', { count: cleanData.condiciones.length });
 
                 for (const condicion of cleanData.condiciones) {
-                    const condicionData = {
-                        eventId: evento.id,
-                        type: 'STABILITY' as const,
-                        variable: condicion.variable || '',
-                        operator: condicion.operator || 'GREATER_THAN',
-                        value: parseFloat(condicion.value || '0'),
-                        value2: condicion.value2 ? parseFloat(condicion.value2) : null,
-                        unit: condicion.unit || null
-                    };
-
                     await prisma.eventCondition.create({
-                        data: condicionData
+                        data: {
+                            GestorDeEvento: { connect: { id: evento.id } },
+                            type: 'STABILITY',
+                            variable: String(condicion.variable || ''),
+                            operator: (condicion.operator || 'GREATER_THAN') as import('@prisma/client').EventConditionOperator,
+                            value: parseFloat(condicion.value || '0'),
+                            value2: condicion.value2 ? parseFloat(condicion.value2) : undefined,
+                            unit: condicion.unit ?? undefined,
+                            updatedAt: new Date()
+                        }
                     });
                 }
             }
@@ -424,11 +426,12 @@ export class GestorDeEventoService {
             if (cleanData.vehiculos && Array.isArray(cleanData.vehiculos)) {
                 logger.info('Procesando vehículos:', { count: cleanData.vehiculos.length });
 
-                for (const vehicleId of cleanData.vehiculos) {
+                for (const vid of cleanData.vehiculos) {
                     await prisma.gestorDeEventoVehicle.create({
                         data: {
-                            gestorDeEventoId: evento.id,
-                            vehicleId: vehicleId
+                            GestorDeEvento: { connect: { id: evento.id } },
+                            Vehicle: { connect: { id: vid } },
+                            updatedAt: new Date()
                         }
                     });
                 }
@@ -443,9 +446,10 @@ export class GestorDeEventoService {
                 for (let i = 0; i < cleanData.variablesAMostrar.length; i++) {
                     await prisma.eventoVariableVisible.create({
                         data: {
-                            eventoId: evento.id,
-                            nombre: cleanData.variablesAMostrar[i],
-                            orden: i + 1
+                            GestorDeEvento: { connect: { id: evento.id } },
+                            nombre: String(cleanData.variablesAMostrar[i]),
+                            orden: i + 1,
+                            updatedAt: new Date()
                         }
                     });
                 }
@@ -490,10 +494,10 @@ export class GestorDeEventoService {
                 where: safeFiltros,
                 include: {
                     EventCondition: true,
-                    vehicles: true,
-                    createdBy: true,
-                    executions: true,
-                    variablesVisibles: true
+                    GestorDeEventoVehicle: true,
+                    User: true,
+                    EjecucionEvento: true,
+                    EventoVariableVisible: true
                 }
             });
         } catch (error) {
@@ -507,21 +511,15 @@ export class GestorDeEventoService {
             return await prisma.gestorDeEvento.findUnique({
                 where: { id },
                 include: {
-                    conditions: true,
-                    vehicles: {
+                    EventCondition: true,
+                    GestorDeEventoVehicle: { include: { Vehicle: true } },
+                    User: true,
+                    EjecucionEvento: {
                         include: {
-                            vehicle: true
-                        }
-                    },
-                    createdBy: true,
-                    executions: {
-                        include: {
-                            session: true,
-                            vehicle: true
+                            Session: true,
+                            Vehicle: true
                         },
-                        orderBy: {
-                            triggeredAt: 'desc'
-                        },
+                        orderBy: { triggeredAt: 'desc' },
                         take: 10
                     }
                 }
@@ -534,7 +532,6 @@ export class GestorDeEventoService {
 
     async actualizarEvento(id: string, data: any) {
         try {
-            // Actualizar las relaciones de vehículos
             if (data.vehicles) {
                 await prisma.gestorDeEventoVehicle.deleteMany({
                     where: { gestorDeEventoId: id }
@@ -551,18 +548,21 @@ export class GestorDeEventoService {
                     isPredefined: data.isPredefined,
                     autoEvaluate: data.autoEvaluate,
                     logicOperator: data.logicOperator,
-                    vehicles: data.vehicles
+                    ...(data.vehicles?.length
                         ? {
-                              create: data.vehicles.map((vehicleId: string) => ({
-                                  vehicleId
-                              }))
+                              GestorDeEventoVehicle: {
+                                  create: data.vehicles.map((vehicleId: string) => ({
+                                      Vehicle: { connect: { id: vehicleId } },
+                                      updatedAt: new Date()
+                                  }))
+                              }
                           }
-                        : undefined
+                        : {})
                 },
                 include: {
-                    conditions: true,
-                    vehicles: true,
-                    createdBy: true
+                    EventCondition: true,
+                    GestorDeEventoVehicle: true,
+                    User: true
                 }
             });
             return evento;
@@ -604,9 +604,9 @@ export class GestorDeEventoService {
             return await prisma.ejecucionEvento.findMany({
                 where: filtros,
                 include: {
-                    event: true,
-                    vehicle: true,
-                    session: true
+                    GestorDeEvento: true,
+                    Vehicle: true,
+                    Session: true
                 },
                 orderBy: {
                     triggeredAt: 'desc'
@@ -625,10 +625,10 @@ export class GestorDeEventoService {
             return await prisma.ejecucionEvento.findUnique({
                 where: { id },
                 include: {
-                    event: true,
-                    vehicle: true,
-                    session: true,
-                    actions: true
+                    GestorDeEvento: true,
+                    Vehicle: true,
+                    Session: true,
+                    AccionDisparada: true
                 }
             });
         } catch (error) {
@@ -642,15 +642,13 @@ export class GestorDeEventoService {
             return await prisma.gestorDeEvento.findMany({
                 where: {
                     status: 'ACTIVE',
-                    vehicles: {
-                        some: {
-                            vehicleId
-                        }
+                    GestorDeEventoVehicle: {
+                        some: { vehicleId }
                     }
                 },
                 include: {
-                    conditions: true,
-                    vehicles: true
+                    EventCondition: true,
+                    GestorDeEventoVehicle: true
                 }
             });
         } catch (error) {
@@ -663,11 +661,11 @@ export class GestorDeEventoService {
         try {
             return await prisma.gestorDeEvento.update({
                 where: { id },
-                data: { status: status as any }, // Cast explícito para cumplir con el tipado de Prisma
+                data: { status: status as any, updatedAt: new Date() },
                 include: {
-                    conditions: true,
-                    vehicles: true,
-                    createdBy: true
+                    EventCondition: true,
+                    GestorDeEventoVehicle: true,
+                    User: true
                 }
             });
         } catch (error) {

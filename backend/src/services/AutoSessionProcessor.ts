@@ -346,13 +346,14 @@ export class AutoSessionProcessor extends EventEmitter {
             vehicle = await prisma.vehicle.create({
                 data: {
                     name: vehicleId,
-                    organizationId: organizationId,
+                    Organization: { connect: { id: organizationId } },
                     type: 'FIRE_TRUCK',
                     status: 'ACTIVE',
                     licensePlate: vehicleId,
+                    identifier: vehicleId,
                     brand: 'Desconocida',
                     model: 'Desconocido',
-                    year: new Date().getFullYear()
+                    updatedAt: new Date()
                 }
             });
 

@@ -69,7 +69,7 @@ router.post('/process', async (req: Request, res: Response) => {
 
         const escalatedAlert = await alertEscalationService.processAlert(alertData);
 
-        if (escaledAlert) {
+        if (escalatedAlert) {
             res.status(201).json({
                 success: true,
                 data: escalatedAlert,

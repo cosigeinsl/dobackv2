@@ -34,11 +34,12 @@ export interface AIRecommendations {
 }
 
 export interface PatternInsights {
-    detected: boolean;
-    type: 'temporal' | 'geographic' | 'behavioral' | 'operational';
+    detected?: boolean;
+    type?: 'temporal' | 'geographic' | 'behavioral' | 'operational';
+    metric?: string;
     description: string;
-    evidence: string[];
-    recommendation: string;
+    evidence?: string[];
+    recommendation?: string;
 }
 
 /**

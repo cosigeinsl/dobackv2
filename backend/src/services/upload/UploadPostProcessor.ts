@@ -332,8 +332,14 @@ export class UploadPostProcessor {
 
             // ... existing code ...
             // 🚦 Validación: detectar eventos guardados sin GPS válido
-            // ✅ CORRECCIÓN: El filtro en DataCorrelationService debería prevenir esto,
-            // pero verificamos por si acaso hay eventos que se guardaron sin GPS válido
+            // ✅ NUEVO: Eventos sin GPS son válidos ahora (Opción C implementada)
+            const eventsWithGps = savedEvents.filter(e => {
+                const hasValidCoords = e.lat && e.lon && e.lat !== 0 && e.lon !== 0;
+                const inValidRange = hasValidCoords && 
+                    e.lat >= 35 && e.lat <= 45 && 
+                    e.lon >= -10 && e.lon <= 5;
+                return inValidRange;
+            });
             const eventsWithoutGps = savedEvents.filter(e => {
                 const hasValidCoords = e.lat && e.lon && e.lat !== 0 && e.lon !== 0;
                 const inValidRange = hasValidCoords && 
@@ -341,25 +347,23 @@ export class UploadPostProcessor {
                     e.lon >= -10 && e.lon <= 5;
                 return !inValidRange;
             });
+            
+            // ✅ NUEVO: Logging informativo (no warning) para eventos sin GPS
             if (eventsWithoutGps.length > 0) {
-                // ✅ MEJORA: Cambiar a debug ya que el filtro debería prevenir esto
-                // Solo loguear como warning si hay muchos eventos sin GPS
-                if (eventsWithoutGps.length > savedEvents.length * 0.1) {
-                logger.warn('⚠️ Eventos de estabilidad sin coordenadas GPS válidas', {
+                logger.info('ℹ️ Eventos de estabilidad sin coordenadas GPS válidas (esperado para gaps de arranque)', {
                     sessionId,
                     totalSaved: savedEvents.length,
+                    withGps: eventsWithGps.length,
                     withoutGps: eventsWithoutGps.length,
-                        percentage: ((eventsWithoutGps.length / savedEvents.length) * 100).toFixed(2) + '%',
-                    sample: eventsWithoutGps.slice(0, 3)
+                    percentageWithoutGps: ((eventsWithoutGps.length / savedEvents.length) * 100).toFixed(2) + '%',
+                    sample: eventsWithoutGps.slice(0, 2).map(e => ({
+                        type: e.type,
+                        severity: e.severity,
+                        timestamp: e.timestamp
+                    }))
                 });
-                } else {
-                    logger.debug(`ℹ️ ${eventsWithoutGps.length} eventos sin GPS válido de ${savedEvents.length} totales (filtro debería prevenir esto)`, {
-                        sessionId,
-                        sample: eventsWithoutGps.slice(0, 2)
-                    });
-                }
-                summary.eventsGenerated = summary.eventsGenerated - eventsWithoutGps.length;
             }
+            // ✅ NUEVO: No restar de eventsGenerated - eventos sin GPS son válidos
             // ... existing code ...
         } catch (error: any) {
             logger.error(`❌ Error generando eventos para sesión ${sessionId}:`, error);

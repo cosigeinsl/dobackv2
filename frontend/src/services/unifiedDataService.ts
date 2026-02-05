@@ -92,10 +92,14 @@ export async function loadKPIData(options: UnifiedDataOptions): Promise<KPIData>
             }
         });
 
+        // ✅ CORRECCIÓN: Añadir force=true para invalidar cache y obtener datos frescos
+        // Esto asegura que siempre se obtengan los datos más recientes de la BD
+        params.append('force', 'true');
+
         const queryString = params.toString();
         const endpoint = `/api/kpis/summary${queryString ? `?${queryString}` : ''}`;
 
-        logger.info('Cargando KPIs desde endpoint unificado', { endpoint, options });
+        logger.info('Cargando KPIs desde endpoint unificado (force=true para invalidar cache)', { endpoint, options });
 
         const response = await apiService.get<CompleteSummary>(endpoint);
 
@@ -111,6 +115,18 @@ export async function loadKPIData(options: UnifiedDataOptions): Promise<KPIData>
         } else {
             data = response as unknown as CompleteSummary;
         }
+
+        // ✅ LOG: Verificar qué datos se están recibiendo del backend
+        logger.info('🔍 Frontend - Datos recibidos del backend:', {
+            states: data.states?.states?.map((s: any) => ({
+                key: s.key,
+                name: s.name,
+                duration_seconds: s.duration_seconds,
+                duration_formatted: s.duration_formatted
+            })),
+            total_time_seconds: data.states?.total_time_seconds,
+            total_time_formatted: data.states?.total_time_formatted
+        });
 
         // Transformar a formato unificado
         return {

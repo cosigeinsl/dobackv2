@@ -44,7 +44,7 @@ async function debugPorcentajeRotativo() {
     }
 
     // 2. Obtener segmentos operacionales
-    const segmentos = await prisma.operational_state_segments.findMany({
+    const segmentos = await prisma.operationalStateSegment.findMany({
         where: {
             sessionId: { in: sessionIds }
         },

@@ -402,7 +402,7 @@ export class OptimalDataProcessor extends EventEmitter {
         const parser = new GPSStreamParser();
 
         for (const file of files) {
-            const data = await this.processFileStream(file, parser.parseLine.bind(parser));
+            const data = await this.processFileStream(file, parser.parseLine.bind(parser)) as GPSData[];
             allData.push(...data);
         }
 
@@ -417,7 +417,7 @@ export class OptimalDataProcessor extends EventEmitter {
         const parser = new StabilityStreamParser();
 
         for (const file of files) {
-            const data = await this.processFileStream(file, parser.parseLine.bind(parser));
+            const data = await this.processFileStream(file, parser.parseLine.bind(parser)) as StabilityData[];
             allData.push(...data);
         }
 
@@ -451,7 +451,7 @@ export class OptimalDataProcessor extends EventEmitter {
         const parser = new RotativoStreamParser();
 
         for (const file of files) {
-            const data = await this.processFileStream(file, parser.parseLine.bind(parser));
+            const data = await this.processFileStream(file, parser.parseLine.bind(parser)) as RotativoData[];
             allData.push(...data);
         }
 
@@ -601,16 +601,19 @@ export class OptimalDataProcessor extends EventEmitter {
 
         const sessionNumber = lastSession ? lastSession.sessionNumber + 1 : 1;
 
+        const user = await prisma.user.findFirst({ where: { organizationId: session.organizationId } });
+        if (!user) throw new Error('No user found for organization');
         return await prisma.session.create({
             data: {
-                vehicleId,
-                userId: 'system',
-                organizationId: session.organizationId,
+                Vehicle: { connect: { id: vehicleId } },
+                Organization: { connect: { id: session.organizationId } },
+                User: { connect: { id: user.id } },
                 startTime: session.temporalWindow.start,
                 endTime: session.temporalWindow.end,
                 sessionNumber,
                 sequence: session.sequence,
-                source: 'optimal_processor'
+                source: 'optimal_processor',
+                updatedAt: new Date()
             }
         });
     }

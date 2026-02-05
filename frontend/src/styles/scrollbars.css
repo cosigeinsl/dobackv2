@@ -130,26 +130,30 @@
     background: rgba(0, 0, 0, 0.6) !important;
 }
 
-/* Forzar que el body y html permitan scroll */
+/* CRÍTICO: overflow-y:visible en html/body/#root para que position:fixed funcione.
+   Si tienen overflow-y:auto, el scroll ocurre en ellos y position:fixed se mueve con el scroll. */
 html,
-body {
-    overflow-y: auto !important;
+html:root,
+:root,
+body,
+#root {
+    overflow-y: visible !important;
     overflow-x: hidden !important;
 }
 
-/* Asegurar que el contenedor principal permita scroll */
 #root {
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
     min-height: 100vh !important;
 }
 
 /* Ocultar scrollbar solo en Panel de Control */
 #kpis-tab-content {
-    scrollbar-width: none !important; /* Firefox */
-    -ms-overflow-style: none !important; /* IE/Edge */
+    scrollbar-width: none !important;
+    /* Firefox */
+    -ms-overflow-style: none !important;
+    /* IE/Edge */
 }
 
 #kpis-tab-content::-webkit-scrollbar {
-    display: none !important; /* Chrome, Safari, Edge */
+    display: none !important;
+    /* Chrome, Safari, Edge */
 }

@@ -1,9 +1,18 @@
+import fs from 'fs';
+import path from 'path';
 import { Router } from 'express';
-import { authenticate } from '../middleware/auth';
-import { logger } from '../utils/logger';
-import { buildStaticMapUrl, fetchMapboxStatic } from '../utils/report/mapbox';
-import { PuppeteerMapService } from '../services/puppeteerMapService';
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore node-fetch types
 import fetch from 'node-fetch';
+import { authenticate } from '../middleware/auth';
+
+const DEBUG_LOG_PATH = path.join(process.cwd().endsWith('backend') ? path.dirname(process.cwd()) : process.cwd(), '.cursor', 'debug.log');
+function debugLog(payload: Record<string, unknown>) {
+    try { fs.appendFileSync(DEBUG_LOG_PATH, JSON.stringify({ ...payload, timestamp: Date.now() }) + '\n'); } catch (_) {}
+}
+import { logger } from '../utils/logger';
+import { PuppeteerMapService } from '../services/puppeteerMapService';
+import { fetchStaticMap, fetchStaticMapWithMarkers, generateRouteMap } from '../utils/report/staticMap';
 
 const router = Router();
 
@@ -30,163 +39,58 @@ interface StaticRouteRequest {
 }
 
 /**
- * Genera una imagen estática de mapa con ruta usando OpenStreetMap Static API
- * Soporta dibujar polilíneas y marcadores
+ * GET /api/map/static-image
+ * Genera imagen estática de mapa (centro + zoom + opcionalmente marcadores).
+ * Usado por PDF de Velocidad y Puntos Críticos cuando html2canvas falla.
  */
-async function generateOSMStaticMap(
-    routePoints: RoutePoint[],
-    events: EventPoint[] = [],
-    width: number = 1200,
-    height: number = 800,
-    startPoint?: RoutePoint,
-    endPoint?: RoutePoint
-): Promise<Buffer> {
+router.get('/static-image', authenticate, async (req, res) => {
     try {
-        // Calcular bounds
-        const lats = routePoints.map(p => p.lat);
-        const lngs = routePoints.map(p => p.lng);
-        const minLat = Math.min(...lats);
-        const maxLat = Math.max(...lats);
-        const minLng = Math.min(...lngs);
-        const maxLng = Math.max(...lngs);
-
-        // Calcular centro y zoom aproximado
-        const centerLat = (minLat + maxLat) / 2;
-        const centerLng = (minLng + maxLng) / 2;
-        
-        // Calcular zoom basado en el área
-        const latDiff = maxLat - minLat;
-        const lngDiff = maxLng - minLng;
-        const maxDiff = Math.max(latDiff, lngDiff);
-        let zoom = 13;
-        if (maxDiff > 0.1) zoom = 11;
-        else if (maxDiff > 0.05) zoom = 12;
-        else if (maxDiff > 0.02) zoom = 13;
-        else if (maxDiff > 0.01) zoom = 14;
-        else zoom = 15;
-
-        // Construir URL de OpenStreetMap Static API
-        // Formato: polyline(color,weight,points) + markers
-        const points = routePoints.map(p => `${p.lat},${p.lng}`).join(',');
-        const polyline = `color:0x0066cc|weight:4|${points}`;
-        
-        let markers = '';
-        if (startPoint) {
-            markers += `${startPoint.lat},${startPoint.lng},green|`;
-        }
-        if (endPoint) {
-            markers += `${endPoint.lat},${endPoint.lng},red|`;
-        }
-        
-        // Añadir marcadores de eventos
-        events.forEach(event => {
-            if (event.lat && event.lng) {
-                const color = event.severity === 'grave' ? 'red' : 
-                            event.severity === 'moderada' ? 'orange' : 'yellow';
-                markers += `${event.lat},${event.lng},${color}|`;
+        const lat = parseFloat(req.query.lat as string);
+        const lon = parseFloat(req.query.lon as string);
+        const zoom = parseInt(req.query.zoom as string, 10) || 13;
+        const width = parseInt(req.query.width as string, 10) || 800;
+        const height = parseInt(req.query.height as string, 10) || 500;
+        let markers: Array<{ lat: number; lng: number; label?: number | string }> = [];
+        if (typeof req.query.markers === 'string' && req.query.markers) {
+            try {
+                markers = JSON.parse(req.query.markers) as Array<{ lat: number; lng: number; label?: number | string }>;
+            } catch {
+                // ignorar JSON inválido
             }
-        });
-
-        // OpenStreetMap Static Map API
-        const baseUrl = 'https://staticmap.openstreetmap.de/staticmap.php';
-        const params = new URLSearchParams({
-            center: `${centerLat},${centerLng}`,
-            zoom: zoom.toString(),
-            size: `${width}x${height}`,
-            polyline: polyline
-        });
-
-        if (markers) {
-            params.append('markers', markers.slice(0, -1)); // Remover último |
         }
-
-        const url = `${baseUrl}?${params.toString()}`;
-        logger.info('Generando mapa estático OSM', { url: url.substring(0, 200) });
-
-        const response = await fetch(url);
-        if (!response.ok) {
-            throw new Error(`OpenStreetMap Static API error: ${response.status}`);
+        // #region agent log
+        fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'mapRoutes.ts:static-image:entry',message:'GET static-image',data:{lat,lon,zoom,width,height,markersLen:markers.length,isNaNLat:isNaN(lat),isNaNLon:isNaN(lon)},timestamp:Date.now(),sessionId:'debug-session',runId:'map-debug',hypothesisId:'C,D'})}).catch(()=>{});
+        // #endregion
+        if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+            return res.status(400).json({ error: 'Parámetros lat y lon requeridos y válidos' });
         }
-
-        return Buffer.from(await response.arrayBuffer());
+        const imageBuffer = markers.length > 0
+            ? await fetchStaticMapWithMarkers(lat, lon, zoom, width, height, markers)
+            : await fetchStaticMap(lat, lon, zoom, width, height);
+        // #region agent log
+        fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'mapRoutes.ts:static-image:afterFetch',message:'after fetchStaticMap',data:{bufferLen:Buffer.isBuffer(imageBuffer)?imageBuffer.length:0,isBuffer:Buffer.isBuffer(imageBuffer)},timestamp:Date.now(),sessionId:'debug-session',runId:'map-debug',hypothesisId:'C'})}).catch(()=>{});
+        // #endregion
+        if (!Buffer.isBuffer(imageBuffer) || imageBuffer.length === 0) {
+            logger.error('Mapa estatico: buffer invalido o vacio', {
+                isBuffer: Buffer.isBuffer(imageBuffer),
+                length: imageBuffer?.length
+            });
+            return res.status(500).json({
+                error: 'Error generando mapa estático',
+                message: 'El servidor no pudo generar una imagen válida'
+            });
+        }
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Content-Length', imageBuffer.length.toString());
+        res.send(imageBuffer);
     } catch (error: any) {
-        logger.error('Error generando mapa estático OSM', { error: error?.message || error });
-        throw error;
+        // #region agent log
+        debugLog({ location: 'mapRoutes.ts:static-image:catch', message: 'static-image catch', data: { error: error?.message || String(error) }, sessionId: 'debug-session', runId: 'map-debug', hypothesisId: 'C' });
+        // #endregion
+        logger.error('Error generando mapa estático (static-image)', { error: error?.message || error });
+        res.status(500).json({ error: 'Error generando mapa estático', message: error?.message || String(error) });
     }
-}
-
-/**
- * Genera una imagen estática de mapa con ruta usando Mapbox Static API
- */
-async function generateMapboxStaticMap(
-    routePoints: RoutePoint[],
-    events: EventPoint[] = [],
-    width: number = 1200,
-    height: number = 800,
-    startPoint?: RoutePoint,
-    endPoint?: RoutePoint
-): Promise<Buffer> {
-    try {
-        // Calcular bounds
-        const lats = routePoints.map(p => p.lat);
-        const lngs = routePoints.map(p => p.lng);
-        const minLat = Math.min(...lats);
-        const maxLat = Math.max(...lats);
-        const minLng = Math.min(...lngs);
-        const maxLng = Math.max(...lngs);
-
-        // Calcular centro y zoom
-        const centerLat = (minLat + maxLat) / 2;
-        const centerLng = (minLng + maxLng) / 2;
-        
-        const latDiff = maxLat - minLat;
-        const lngDiff = maxLng - minLng;
-        const maxDiff = Math.max(latDiff, lngDiff);
-        let zoom = 13;
-        if (maxDiff > 0.1) zoom = 11;
-        else if (maxDiff > 0.05) zoom = 12;
-        else if (maxDiff > 0.02) zoom = 13;
-        else if (maxDiff > 0.01) zoom = 14;
-        else zoom = 15;
-
-        // Construir polyline para Mapbox (formato: [lng,lat])
-        const polylinePoints = routePoints.map(p => `${p.lng},${p.lat}`).join(';');
-        const polyline = `path-4+0066cc-0.8(${polylinePoints})`;
-
-        // Construir marcadores
-        const markers: string[] = [];
-        if (startPoint) {
-            markers.push(`pin-l-start+00ff00(${startPoint.lng},${startPoint.lat})`);
-        }
-        if (endPoint) {
-            markers.push(`pin-l-end+ff0000(${endPoint.lng},${endPoint.lat})`);
-        }
-        events.forEach(event => {
-            if (event.lat && event.lng) {
-                const color = event.severity === 'grave' ? 'ff0000' : 
-                            event.severity === 'moderada' ? 'ff8800' : 'ffff00';
-                markers.push(`pin-s+${color}(${event.lng},${event.lat})`);
-            }
-        });
-
-        // Construir URL de Mapbox Static API
-        const overlays = [polyline, ...markers].join(',');
-        const url = `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/${overlays}/${centerLng},${centerLat},${zoom},0/${width}x${height}?access_token=${process.env.MAPBOX_TOKEN}`;
-
-        logger.info('Generando mapa estático Mapbox', { hasToken: !!process.env.MAPBOX_TOKEN });
-
-        const response = await fetch(url);
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Mapbox Static API error: ${response.status} - ${errorText}`);
-        }
-
-        return Buffer.from(await response.arrayBuffer());
-    } catch (error: any) {
-        logger.error('Error generando mapa estático Mapbox', { error: error?.message || error });
-        throw error;
-    }
-}
+});
 
 /**
  * POST /api/map/static-route
@@ -222,51 +126,22 @@ router.post('/static-route', authenticate, async (req, res) => {
             }
         }
 
-        logger.info('Generando mapa estático con ruta', {
+        logger.info('Generando mapa estático con ruta (tiles gratuitos)', {
             routePoints: routePoints.length,
             events: events.length,
             width,
             height
         });
 
-        let imageBuffer: Buffer;
+        const gpsPoints = routePoints.map((p) => ({ lat: p.lat, lon: p.lng }));
+        const eventPoints = events.map((e) => ({ lat: e.lat, lon: e.lng, type: e.type }));
+        const imageBuffer = await generateRouteMap(gpsPoints, eventPoints, width, height);
 
-        // Intentar Mapbox primero si hay token
-        if (process.env.MAPBOX_TOKEN) {
-            try {
-                imageBuffer = await generateMapboxStaticMap(
-                    routePoints,
-                    events,
-                    width,
-                    height,
-                    startPoint,
-                    endPoint
-                );
-                logger.info('✅ Mapa generado con Mapbox');
-            } catch (error: any) {
-                logger.warn('Mapbox falló, usando OpenStreetMap', { error: error?.message });
-                // Fallback a OpenStreetMap
-                imageBuffer = await generateOSMStaticMap(
-                    routePoints,
-                    events,
-                    width,
-                    height,
-                    startPoint,
-                    endPoint
-                );
-                logger.info('✅ Mapa generado con OpenStreetMap');
-            }
-        } else {
-            // Usar OpenStreetMap directamente
-            imageBuffer = await generateOSMStaticMap(
-                routePoints,
-                events,
-                width,
-                height,
-                startPoint,
-                endPoint
-            );
-            logger.info('✅ Mapa generado con OpenStreetMap');
+        if (!imageBuffer) {
+            return res.status(500).json({
+                error: 'Error generando mapa estático',
+                message: 'No se pudo generar la imagen'
+            });
         }
 
         // Enviar imagen

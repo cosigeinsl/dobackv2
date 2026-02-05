@@ -11,6 +11,7 @@
 
 import { createLogger } from '../utils/logger';
 import { ImprovedStabilityMetrics, VehiclePhysicalConfig } from './ImprovedStabilityCalculator';
+import type { DetectionResult } from './EventDetectorFactory';
 
 const logger = createLogger('AdvancedEventDetector');
 
@@ -48,6 +49,14 @@ export interface DetectedEvent {
 }
 
 export class AdvancedEventDetector {
+
+    /**
+     * IEventDetector: detección por sessionId (delega a lógica por mediciones; stub por sesión)
+     */
+    async detectEvents(sessionId: string): Promise<DetectionResult> {
+        logger.warn('AdvancedEventDetector.detectEvents por sessionId no implementado', { sessionId });
+        return { success: false, eventsGenerated: 0, reason: 'AdvancedEventDetector no soporta detectEvents por sessionId' };
+    }
     
     /**
      * Detecta vuelco inminente
@@ -60,11 +69,11 @@ export class AdvancedEventDetector {
     ): DetectedEvent | null {
         
         const conditions: { name: string; met: boolean }[] = [
-            { name: 'LTR real > 0.80', met: Math.abs(metrics.ltrReal) > 0.80 },
-            { name: 'Roll > 15°', met: Math.abs(metrics.rollAngle) > 15 },
+            { name: 'LTR real > 0.80', met: Math.abs(metrics.ltrReal ?? 0) > 0.80 },
+            { name: 'Roll > 15°', met: Math.abs(metrics.rollAngle ?? 0) > 15 },
             { name: 'Velocidad > 40 km/h', met: speedKmh > 40 },
-            { name: 'Suspensión asimétrica > 70%', met: metrics.loadDistribution.asymmetry > 0.70 },
-            { name: 'Riesgo vuelco > 0.75', met: metrics.rolloverRisk > 0.75 }
+            { name: 'Suspensión asimétrica > 70%', met: (metrics.loadDistribution?.asymmetry ?? 0) > 0.70 },
+            { name: 'Riesgo vuelco > 0.75', met: (metrics.rolloverRisk ?? 0) > 0.75 }
         ];
         
         const conditionsMet = conditions.filter(c => c.met);
@@ -92,13 +101,13 @@ export class AdvancedEventDetector {
             type: 'vuelco_inminente',
             severity,
             confidence,
-            timestamp: metrics.timestamp,
+            timestamp: metrics.timestamp ?? new Date(),
             location,
             metrics: {
-                si: metrics.siImproved,
-                ltrReal: metrics.ltrReal,
-                drs: metrics.drs,
-                rolloverRisk: metrics.rolloverRisk,
+                si: metrics.siImproved ?? 0,
+                ltrReal: metrics.ltrReal ?? 0,
+                drs: metrics.drs ?? 0,
+                rolloverRisk: metrics.rolloverRisk ?? 0,
                 velocidad: speedKmh
             },
             conditions: conditionsMet.map(c => c.name),
@@ -117,11 +126,12 @@ export class AdvancedEventDetector {
         speedKmh: number
     ): DetectedEvent | null {
         
-        const { loadTransfer, loadDistribution, ltrReal } = metrics;
-        
+        const loadTransfer = metrics.loadTransfer ?? 0;
+        const loadDistribution = metrics.loadDistribution;
+        const ltrReal = metrics.ltrReal ?? 0;
         const conditions: { name: string; met: boolean }[] = [
             { name: 'Load transfer > 0.60', met: loadTransfer > 0.60 },
-            { name: 'Asimetría > 0.50', met: loadDistribution.asymmetry > 0.50 },
+            { name: 'Asimetría > 0.50', met: (loadDistribution?.asymmetry ?? 0) > 0.50 },
             { name: 'LTR real > 0.65', met: Math.abs(ltrReal) > 0.65 },
             { name: 'Velocidad > 30 km/h', met: speedKmh > 30 }
         ];
@@ -138,12 +148,12 @@ export class AdvancedEventDetector {
             type: 'transferencia_carga_critica',
             severity: conditionsMet.length >= 3 ? 'grave' : 'moderado',
             confidence,
-            timestamp: metrics.timestamp,
+            timestamp: metrics.timestamp ?? new Date(),
             metrics: {
-                si: metrics.siImproved,
-                ltrReal: metrics.ltrReal,
-                drs: metrics.drs,
-                rolloverRisk: metrics.rolloverRisk,
+                si: metrics.siImproved ?? 0,
+                ltrReal: metrics.ltrReal ?? 0,
+                drs: metrics.drs ?? 0,
+                rolloverRisk: metrics.rolloverRisk ?? 0,
                 velocidad: speedKmh
             },
             conditions: conditionsMet.map(c => c.name),
@@ -159,34 +169,36 @@ export class AdvancedEventDetector {
         metrics: ImprovedStabilityMetrics
     ): DetectedEvent | null {
         
-        const { loadDistribution } = metrics;
-        
+        const loadDistribution = metrics.loadDistribution;
+        const asymmetry = loadDistribution?.asymmetry ?? 0;
+        const frontRearRatio = loadDistribution?.frontRearRatio ?? 1;
+
         // Verificar asimetría extrema
-        if (loadDistribution.asymmetry < 0.70) {
+        if (asymmetry < 0.70) {
             return null;
         }
-        
+
         // Verificar ratio frente-atrás anómalo
-        const ratioAnomalo = loadDistribution.frontRearRatio < 0.5 || loadDistribution.frontRearRatio > 2.0;
-        
+        const ratioAnomalo = frontRearRatio < 0.5 || frontRearRatio > 2.0;
+
         const conditions: string[] = [
-            `Asimetría: ${(loadDistribution.asymmetry * 100).toFixed(1)}%`
+            `Asimetría: ${(asymmetry * 100).toFixed(1)}%`
         ];
-        
+
         if (ratioAnomalo) {
-            conditions.push(`Ratio frente/atrás anómalo: ${loadDistribution.frontRearRatio.toFixed(2)}`);
+            conditions.push(`Ratio frente/atrás anómalo: ${frontRearRatio.toFixed(2)}`);
         }
-        
+
         return {
             type: 'suspension_asimetrica',
-            severity: loadDistribution.asymmetry > 0.85 ? 'critico' : 'grave',
-            confidence: loadDistribution.asymmetry, // Directamente proporcional
-            timestamp: metrics.timestamp,
+            severity: asymmetry > 0.85 ? 'critico' : 'grave',
+            confidence: asymmetry,
+            timestamp: metrics.timestamp ?? new Date(),
             metrics: {
-                si: metrics.siImproved,
-                ltrReal: metrics.ltrReal,
-                drs: metrics.drs,
-                rolloverRisk: metrics.rolloverRisk,
+                si: metrics.siImproved ?? 0,
+                ltrReal: metrics.ltrReal ?? 0,
+                drs: metrics.drs ?? 0,
+                rolloverRisk: metrics.rolloverRisk ?? 0,
                 velocidad: 0
             },
             conditions,
@@ -203,33 +215,34 @@ export class AdvancedEventDetector {
         metrics: ImprovedStabilityMetrics
     ): DetectedEvent | null {
         
-        const { totalAccG, verticalAccG } = metrics;
-        
+        const totalAccG = metrics.totalAccG ?? 0;
+        const verticalAccG = metrics.verticalAccG ?? 0;
+
         // Umbral: aceleración vertical > 1.5g o total > 2.0g
         const conditions: { name: string; met: boolean }[] = [
             { name: 'Acc vertical > 1.5g', met: Math.abs(verticalAccG) > 1.5 },
             { name: 'Acc total > 2.0g', met: totalAccG > 2.0 },
             { name: 'Giroscopio alto', met: Math.abs(measurement.gx) > 500 || Math.abs(measurement.gy) > 500 }
         ];
-        
+
         const conditionsMet = conditions.filter(c => c.met);
-        
+
         if (conditionsMet.length < 1) {
             return null;
         }
-        
+
         const confidence = conditionsMet.length / conditions.length;
-        
+
         return {
             type: 'rebote_severo',
             severity: totalAccG > 3.0 ? 'grave' : 'moderado',
             confidence,
-            timestamp: metrics.timestamp,
+            timestamp: metrics.timestamp ?? new Date(),
             metrics: {
-                si: metrics.siImproved,
-                ltrReal: metrics.ltrReal,
-                drs: metrics.drs,
-                rolloverRisk: metrics.rolloverRisk,
+                si: metrics.siImproved ?? 0,
+                ltrReal: metrics.ltrReal ?? 0,
+                drs: metrics.drs ?? 0,
+                rolloverRisk: metrics.rolloverRisk ?? 0,
                 velocidad: 0
             },
             conditions: conditionsMet.map(c => c.name),
@@ -248,33 +261,34 @@ export class AdvancedEventDetector {
     ): DetectedEvent | null {
         
         const yawRate = Math.abs(measurement.gz); // °/s
-        const { siImproved, ltrReal } = metrics;
-        
+        const siImproved = metrics.siImproved ?? 0;
+        const ltrReal = metrics.ltrReal ?? 0;
+
         // Deriva = yaw rate alto
         if (yawRate < 30) { // °/s
             return null;
         }
-        
+
         // Deriva CONTROLADA si SI es alto (> 0.85)
         // Deriva PELIGROSA si SI es bajo (< 0.85)
         const esControlada = siImproved > 0.85;
-        
+
         if (esControlada) {
             // No reportar deriva controlada (es maniobra normal)
             return null;
         }
-        
+
         // Deriva peligrosa
         return {
             type: 'curva_peligrosa',
             severity: siImproved < 0.75 ? 'grave' : 'moderado',
-            confidence: 1 - siImproved, // Menor SI = mayor confianza de peligro
-            timestamp: metrics.timestamp,
+            confidence: 1 - siImproved,
+            timestamp: metrics.timestamp ?? new Date(),
             metrics: {
                 si: siImproved,
                 ltrReal,
-                drs: metrics.drs,
-                rolloverRisk: metrics.rolloverRisk,
+                drs: metrics.drs ?? 0,
+                rolloverRisk: metrics.rolloverRisk ?? 0,
                 velocidad: speedKmh
             },
             conditions: [
@@ -295,38 +309,37 @@ export class AdvancedEventDetector {
         speedKmh: number,
         prevSpeedKmh?: number
     ): DetectedEvent | null {
-        
-        const { longitudinalAccG } = metrics;
-        
+        const longitudinalAccG = metrics.longitudinalAccG ?? 0;
+
         // Desaceleración > 0.7g (frenada fuerte)
         if (longitudinalAccG > -0.7) {
             return null;
         }
-        
+
         // Verificar cambio de velocidad si disponible
         let deltaV = 0;
         if (prevSpeedKmh !== undefined) {
             deltaV = prevSpeedKmh - speedKmh;
         }
-        
+
         const conditions: string[] = [
             `Desaceleración: ${Math.abs(longitudinalAccG).toFixed(2)}g`
         ];
-        
+
         if (deltaV > 20) {
             conditions.push(`ΔV: -${deltaV.toFixed(1)} km/h`);
         }
-        
+
         return {
             type: 'frenada_emergencia',
             severity: Math.abs(longitudinalAccG) > 1.0 ? 'grave' : 'moderado',
             confidence: Math.min(Math.abs(longitudinalAccG) / 1.2, 1.0),
-            timestamp: metrics.timestamp,
+            timestamp: metrics.timestamp ?? new Date(),
             metrics: {
-                si: metrics.siImproved,
-                ltrReal: metrics.ltrReal,
-                drs: metrics.drs,
-                rolloverRisk: metrics.rolloverRisk,
+                si: metrics.siImproved ?? 0,
+                ltrReal: metrics.ltrReal ?? 0,
+                drs: metrics.drs ?? 0,
+                rolloverRisk: metrics.rolloverRisk ?? 0,
                 velocidad: speedKmh
             },
             conditions,
@@ -341,24 +354,23 @@ export class AdvancedEventDetector {
     private detectAceleracionBrusca(
         metrics: ImprovedStabilityMetrics
     ): DetectedEvent | null {
-        
-        const { longitudinalAccG } = metrics;
-        
+        const longitudinalAccG = metrics.longitudinalAccG ?? 0;
+
         // Aceleración > 0.6g
         if (longitudinalAccG < 0.6) {
             return null;
         }
-        
+
         return {
             type: 'aceleracion_brusca',
             severity: longitudinalAccG > 0.8 ? 'moderado' : 'leve',
             confidence: Math.min(longitudinalAccG / 1.0, 1.0),
-            timestamp: metrics.timestamp,
+            timestamp: metrics.timestamp ?? new Date(),
             metrics: {
-                si: metrics.siImproved,
-                ltrReal: metrics.ltrReal,
-                drs: metrics.drs,
-                rolloverRisk: metrics.rolloverRisk,
+                si: metrics.siImproved ?? 0,
+                ltrReal: metrics.ltrReal ?? 0,
+                drs: metrics.drs ?? 0,
+                rolloverRisk: metrics.rolloverRisk ?? 0,
                 velocidad: 0
             },
             conditions: [`Aceleración: ${longitudinalAccG.toFixed(2)}g`],

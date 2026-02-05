@@ -1,5 +1,6 @@
 import { EventStatus, EventType } from '@prisma/client';
 import { Request, Response } from 'express';
+import { AuthRequest } from '../types/auth';
 import { EventService } from '../services/EventService';
 import { CreateEventDTO } from '../types/event';
 import { ApiError } from '../utils/ApiError';
@@ -34,8 +35,8 @@ export class EventController {
                 return;
             }
 
-            // Verificar que el usuario esté autenticado
-            if (!req.user?.id) {
+            const authUser = (req as AuthRequest).user;
+            if (!authUser?.id) {
                 res.status(401).json({ success: false, message: 'Usuario no autenticado' });
                 return;
             }
@@ -49,7 +50,7 @@ export class EventController {
                 conditions: data.conditions || [],
                 vehicles: vehicleIds,
                 organizationId,
-                createdById: req.user.id // Usar el ID del usuario autenticado
+                createdById: authUser.id
             };
 
             const event = await eventService.createEvent(eventData);
@@ -61,7 +62,7 @@ export class EventController {
         }
     }
 
-    async updateEvent(req: Request, res: Response): Promise<void> {
+    async updateEvent(req: AuthRequest, res: Response): Promise<void> {
         try {
             const { id } = req.params;
             const { type, status, data, displayData, vehicleIds } = req.body;
@@ -88,7 +89,7 @@ export class EventController {
                 isPredefined: data.isPredefined || false,
                 conditions: data.conditions || [],
                 vehicles: vehicleIds,
-                organizationId: req.user?.organizationId || ''
+                organizationId: (req as AuthRequest).user?.organizationId || ''
             });
 
             res.json({ success: true, data: event });
@@ -101,24 +102,24 @@ export class EventController {
         }
     }
 
-    async getEvents(req: Request, res: Response): Promise<void> {
+    async getEvents(req: AuthRequest, res: Response): Promise<void> {
         try {
             const { status, type, vehicleId } = req.query;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a eventos sin organizationId');
-                return res.status(400).json({
+                res.status(400).json({
                     success: false,
                     message: 'Se requiere organizationId'
                 });
+                return;
             }
 
             logger.info('Obteniendo eventos para organización', { organizationId });
 
             const events = await eventService.getEvents({
-                status: status as EventStatus,
-                type: type as EventType,
+                type: type as string,
                 vehicleId: vehicleId as string,
                 organizationId: organizationId
             });
@@ -128,6 +129,7 @@ export class EventController {
             );
 
             res.json({ success: true, data: events });
+            return;
         } catch (error) {
             logger.error('Error en getEvents:', error);
             res.status(500).json({ success: false, message: 'Error al obtener los eventos' });
@@ -209,14 +211,14 @@ export class EventController {
         }
     }
 
-    async getEventClusters(req: Request, res: Response): Promise<void> {
+    async getEventClusters(req: AuthRequest, res: Response): Promise<void> {
         try {
             const organizationId = req.user?.organizationId;
-            const userRole = req.user?.role;
+            const userRole = req.user?.role as string | undefined;
 
             // Para usuarios ADMIN sin organización, devolver lista vacía
             if (!organizationId && userRole === 'ADMIN') {
-                return res.json([]);
+                return void res.json([]);
             }
 
             if (!organizationId) {

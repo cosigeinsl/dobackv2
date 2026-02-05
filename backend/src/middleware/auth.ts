@@ -27,12 +27,6 @@ interface DecodedToken extends JwtPayload {
 declare global {
     namespace Express {
         interface Request {
-            user?: {
-                id: string;
-                email: string;
-                role: string;
-                organizationId: string;
-            };
             organization?: {
                 id: string;
                 name: string;

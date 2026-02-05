@@ -122,7 +122,7 @@ class GeocodeCacheService {
                 return null;
             }
 
-            const data = await response.json();
+            const data = (await response.json()) as { error?: unknown; address?: unknown };
 
             if (!data || data.error) {
                 return null;
@@ -134,8 +134,9 @@ class GeocodeCacheService {
 
             return { address, quality };
 
-        } catch (error: any) {
-            logger.warn('Error geocodificando', { error: error.message, lat, lon });
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            logger.warn('Error geocodificando', { error: message, lat, lon });
             return null;
         }
     }
@@ -143,27 +144,28 @@ class GeocodeCacheService {
     /**
      * Construir dirección legible desde respuesta de Nominatim
      */
-    private buildAddress(addressData: any): string {
+    private buildAddress(addressData: unknown): string {
+        const a = addressData as Record<string, unknown>;
         const parts: string[] = [];
 
         // Calle + número
-        if (addressData.road) {
-            let street = addressData.road;
-            if (addressData.house_number) {
-                street += ` ${addressData.house_number}`;
+        if (a?.road) {
+            let street = String(a.road);
+            if (a.house_number) {
+                street += ` ${a.house_number}`;
             }
             parts.push(street);
         }
 
         // Ciudad/Pueblo
-        const city = addressData.city || addressData.town || addressData.village || addressData.municipality;
+        const city = (a?.city ?? a?.town ?? a?.village ?? a?.municipality) as string | undefined;
         if (city) {
             parts.push(city);
         }
 
         // Provincia (solo si es diferente a la ciudad)
-        if (addressData.state && addressData.state !== city) {
-            parts.push(addressData.state);
+        if (a?.state && a.state !== city) {
+            parts.push(String(a.state));
         }
 
         return parts.length > 0 ? parts.join(', ') : 'Ubicación desconocida';
@@ -172,11 +174,12 @@ class GeocodeCacheService {
     /**
      * Evaluar calidad del geocoding
      */
-    private assessQuality(addressData: any): 'high' | 'medium' | 'low' {
-        if (addressData.road && addressData.house_number) {
+    private assessQuality(addressData: unknown): 'high' | 'medium' | 'low' {
+        const a = addressData as Record<string, unknown>;
+        if (a?.road && a?.house_number) {
             return 'high'; // Calle + número
         }
-        if (addressData.road) {
+        if (a?.road) {
             return 'medium'; // Solo calle
         }
         return 'low'; // Solo zona/barrio

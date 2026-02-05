@@ -173,7 +173,7 @@ const worker = new Worker(
         }
     },
     {
-        connection,
+        connection: connection as any,
         concurrency: 3, // Procesar hasta 3 reportes simultáneamente
         limiter: {
             max: 10, // Máximo 10 trabajos
@@ -204,10 +204,35 @@ worker.on('failed', (job: Job | undefined, err: Error) => {
     });
 });
 
+// Evitar spam cuando Redis no está disponible (solo primer error de conexión a nivel warn)
+let reportWorkerConnectionErrorLogged = false;
+function isConnectionError(err: Error): boolean {
+    const msg = (err?.message || '').toLowerCase();
+    return (
+        !msg ||
+        msg === 'connection is closed.' ||
+        msg.includes('econnrefused') ||
+        msg.includes('max retries') ||
+        msg.includes('connection closed')
+    );
+}
+
 worker.on('error', (err: Error) => {
+    if (isConnectionError(err)) {
+        if (!reportWorkerConnectionErrorLogged) {
+            reportWorkerConnectionErrorLogged = true;
+            logger.warn(
+                '⚠️ Worker de reportes sin Redis - cola deshabilitada. Para habilitar: iniciar Redis en localhost:6379 (ej. docker-compose -f frontend/frontend/docker-compose.redis.yml up -d).'
+            );
+        }
+        logger.debug('[ReportWorker] Error de conexión (Redis no disponible)', {
+            error: err?.message || String(err)
+        });
+        return;
+    }
     logger.error('❌ Error en worker de reportes', {
-        error: err.message,
-        stack: err.stack
+        error: err?.message ?? String(err),
+        stack: err?.stack
     });
 });
 
@@ -215,8 +240,8 @@ worker.on('stalled', (jobId: string) => {
     logger.warn('⚠️ Trabajo de reporte estancado', { jobId });
 });
 
-// Log de inicialización
-logger.info('✅ Report worker iniciado y listo para procesar trabajos');
+// Log de inicialización (no implica que Redis esté conectado)
+logger.info('Report worker registrado (requiere Redis en localhost:6379 para cola de reportes)');
 
 // Exportar worker para poder cerrarlo si es necesario
 export { worker as reportWorker };

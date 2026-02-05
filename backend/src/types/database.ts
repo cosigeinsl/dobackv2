@@ -1,141 +1,121 @@
 import { UserRole } from './auth';
 import { VehicleStatus, VehicleType } from './enums';
 
-// Interfaz para la organización
+// Alineado con Prisma: ids string (UUID), sin description en Organization
 export interface Organization {
-    id: number;
+    id: string;
     name: string;
-    description: string;
+    apiKey?: string;
     createdAt: Date;
     updatedAt: Date;
 }
 
-// Interfaz para el usuario
 export interface User {
-    id: number;
+    id: string;
     email: string;
     name: string;
     password: string;
     role: UserRole;
-    organizationId: number;
-    isEmailVerified: boolean;
-    lastLogin: Date | null;
+    organizationId: string | null;
+    status?: string;
+    lastLoginAt?: Date | null;
     createdAt: Date;
     updatedAt: Date;
 }
 
-// Interfaz para el vehículo
+// Alineado con Prisma: licensePlate, active, identifier
 export interface Vehicle {
-    id: number;
+    id: string;
     name: string;
     model: string;
-    plateNumber: string;
+    licensePlate: string;
+    identifier?: string;
     type: VehicleType;
     status: VehicleStatus;
-    organizationId: number;
+    organizationId: string;
     createdAt: Date;
     updatedAt: Date;
 }
 
-// Interfaz para la sesión
 export interface Session {
-    id: number;
+    id: string;
     startTime: Date;
     endTime: Date | null;
-    status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
-    vehicleId: number;
+    status: string;
+    vehicleId: string;
     createdAt: Date;
     updatedAt: Date;
 }
 
-// Interfaz para el evento
+// Event en Prisma no tiene description/vehicleId/severity en raíz; van en data/displayData
 export interface Event {
-    id: number;
+    id: string;
     type: string;
-    severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-    description: string;
-    vehicleId: number;
-    organizationId: number;
+    organizationId: string;
+    timestamp: Date;
+    data: Record<string, unknown>;
+    displayData?: Record<string, unknown>;
     createdAt: Date;
     updatedAt: Date;
 }
 
-// Interfaz para la telemetría
 export interface Telemetry {
-    id: number;
+    id: string;
     latitude: number;
     longitude: number;
     speed: number;
-    acceleration: number;
-    temperature: number;
-    batteryLevel: number;
-    sessionId: number;
-    vehicleId: number;
+    sessionId: string;
+    vehicleId: string;
     createdAt: Date;
     updatedAt: Date;
 }
 
-// Interfaz para la regla
 export interface Rule {
-    id: number;
+    id: string;
     name: string;
     description: string;
-    metric: 'ltr' | 'speed' | 'acceleration' | 'temperature' | 'batteryLevel';
-    threshold: number;
-    condition: '>' | '<' | '>=' | '<=' | '==' | '!=';
-    action: string;
-    organizationId: number;
-    vehicleId: number | null;
+    organizationId: string;
+    vehicleId: string | null;
     isActive: boolean;
     createdAt: Date;
     updatedAt: Date;
 }
 
-// Interfaz para la alarma
 export interface Alarm {
-    id: number;
+    id: string;
     type: string;
-    severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-    description: string;
-    status: 'ACTIVE' | 'ACKNOWLEDGED' | 'RESOLVED';
-    ruleId: number;
-    vehicleId: number;
-    organizationId: number;
+    severity: string;
+    status: string;
+    vehicleId: string;
+    organizationId: string;
     createdAt: Date;
     updatedAt: Date;
 }
 
-// Interfaz para la solicitud de mantenimiento
 export interface MaintenanceRequest {
-    id: number;
-    type: 'PREVENTIVE' | 'CORRECTIVE' | 'PREDICTIVE';
-    status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+    id: string;
+    type: string;
+    status: string;
     description: string;
-    priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-    scheduledDate: Date;
-    completedDate: Date | null;
-    vehicleId: number;
-    organizationId: number;
-    assignedTo: number | null;
+    vehicleId: string;
+    organizationId: string;
     createdAt: Date;
     updatedAt: Date;
 }
 
-// Interfaz para el registro de auditoría
 export interface AuditLog {
-    id: number;
+    id: string;
     action: string;
     entity: string;
-    entityId: number;
-    userId: number;
-    organizationId: number;
-    details: any;
+    entityId: string;
+    userId: string;
+    organizationId: string;
+    details: unknown;
     createdAt: Date;
 }
 
-// Interfaz para la migración
 export interface Migration {
-    id: number;
+    id: string;
     name: string;
     executedAt: Date;
 }

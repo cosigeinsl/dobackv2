@@ -59,6 +59,18 @@ export interface ProcessingResult {
 
     /** Tiempo de procesamiento (ms) */
     processingTimeMs?: number;
+
+    /** Sesiones rechazadas por filtro automático (fecha/vehículo/organización) */
+    sesionesRechazadasPorFiltro?: number;
+
+    /** Métricas opcionales de procesamiento */
+    metrics?: unknown;
+
+    /** Resumen de sesiones omitidas (por razón) */
+    sesionesOmitidasResumen?: {
+        total: number;
+        porRazon: Array<{ razon: string; cantidad: number }>;
+    };
 }
 
 /**

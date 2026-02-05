@@ -21,10 +21,11 @@
 
 /* ------------ Global Transformations ------------ */
 
-/* Reduce everything by 25% and enable vertical scrollbars */
+/* Reduce everything by 25%. overflow-y:visible para que position:fixed funcione. */
 body {
     font-size: 0.85rem;
-    overflow-y: auto;
+    overflow-y: visible !important;
+    overflow-x: hidden !important;
     background-color: var(--color-background);
     color: var(--color-dark);
 }

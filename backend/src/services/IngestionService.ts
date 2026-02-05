@@ -59,6 +59,9 @@ interface VehicleProcessingSummary {
     errors: string[];
 }
 
+/** Problema de procesamiento (puede incluir tipo/descripcion según origen) */
+type ProblemDetail = { archivo: string; error: string; tipo?: string; descripcion?: string };
+
 export class IngestionService {
     private readonly dataFolder: string;
     private readonly processor: UnifiedFileProcessorV2;
@@ -692,7 +695,7 @@ export class IngestionService {
                             fileName: job.fileName,
                             filePath: job.filePath,
                             type: jobsWithoutCAN.find(item => item.job.id === job.id)?.parsed.type || 'UNKNOWN',
-                            size: job.fileSize
+                            size: (job as { fileSize?: number }).fileSize ?? 0
                         })),
                         [], // sessionsCreated se actualizará después
                         [], // errors se actualizarán después
@@ -766,7 +769,7 @@ export class IngestionService {
                                 status: 'COMPLETED',
                                 completedAt: new Date(),
                                 sessionIds: [existingSession.id],
-                                notes: `Rechazado: sesión ya existe (${existingSession.id})`
+                                updatedAt: new Date()
                             }
                         });
 
@@ -849,7 +852,7 @@ export class IngestionService {
                         metricas: processingResult.metrics,
                         problemas: processingResult.problemas?.length || 0,
                         warnings: processingResult.warnings?.length || 0,
-                        errores_durante_procesamiento: processingResult.problemas?.filter(p => p.tipo === 'ERROR')?.length || 0
+                        errores_durante_procesamiento: processingResult.problemas?.filter((p) => (p as ProblemDetail).tipo === 'ERROR')?.length || 0
                     });
 
                     // ✅ NUEVO: Información detallada de parsing por archivo
@@ -865,7 +868,7 @@ export class IngestionService {
                                     mediciones: sessionDetail.gps.measurements,
                                     duracion: sessionDetail.gps.durationFormatted,
                                     // ✅ NUEVO: Estadísticas detalladas de GPS parsing (si están disponibles)
-                                    estadisticas_parsing: sessionDetail.gps.parsingStats || null
+                                    estadisticas_parsing: (sessionDetail.gps as { parsingStats?: unknown })?.parsingStats ?? null
                                 } : null,
                                 estabilidad: sessionDetail.estabilidad ? {
                                     archivo: sessionDetail.estabilidad.fileName,
@@ -877,18 +880,18 @@ export class IngestionService {
                                     mediciones: sessionDetail.rotativo.measurements,
                                     duracion: sessionDetail.rotativo.durationFormatted
                                 } : null,
-                                gps_inferido: sessionDetail.gpsInferred,
-                                notas_inferencia: sessionDetail.gpsInferenceNotes,
-                                continuidad_aplicada: sessionDetail.continuityApplied,
-                                segundos_continuidad: sessionDetail.continuitySeconds,
-                                notas_continuidad: sessionDetail.continuityNotes
+                                gps_inferido: (sessionDetail as { gpsInferred?: boolean }).gpsInferred,
+                                notas_inferencia: (sessionDetail as { gpsInferenceNotes?: string }).gpsInferenceNotes,
+                                continuidad_aplicada: (sessionDetail as { continuityApplied?: boolean }).continuityApplied,
+                                segundos_continuidad: (sessionDetail as { continuitySeconds?: number }).continuitySeconds,
+                                notas_continuidad: (sessionDetail as { continuityNotes?: string }).continuityNotes
                             });
                         }
                     }
 
                     // ✅ NUEVO: Detalle de sesiones rechazadas con razones específicas
                     if (processingResult.sesionesRechazadasPorFiltro > 0) {
-                        const rejectedDetails = processingResult.problemas?.filter(p => p.tipo === 'RECHAZADA_FILTRO_AUTOMATICO') || [];
+                        const rejectedDetails = processingResult.problemas?.filter((p) => (p as ProblemDetail).tipo === 'RECHAZADA_FILTRO_AUTOMATICO') || [];
                         
                         // ✅ MEJORA: Si hay sesiones rechazadas pero no están en problemas, buscar en sessionDetails
                         let rejectedSessionsFromDetails: any[] = [];
@@ -905,25 +908,26 @@ export class IngestionService {
                             total_rechazadas: totalRejected,
                             contador_sistema: processingResult.sesionesRechazadasPorFiltro,
                             detalles_encontrados: rejectedDetails.length,
-                            detalles: rejectedDetails.length > 0 ? rejectedDetails.map(s => ({
-                                sesion: s.archivo || s.descripcion || 'Sesión desconocida',
-                                razon: s.error || s.descripcion || 'Razón no especificada',
-                                tipo: s.tipo
-                            })) : rejectedSessionsFromDetails.map((s: any) => ({
+                            detalles: rejectedDetails.length > 0 ? rejectedDetails.map((s) => {
+                                const d = s as ProblemDetail;
+                                return { sesion: d.archivo || d.descripcion || 'Sesión desconocida', razon: d.error || d.descripcion || 'Razón no especificada', tipo: d.tipo };
+                            }) : rejectedSessionsFromDetails.map((s: any) => ({
                                 sesion: `Sesión ${s.sessionNumber || 'desconocida'}`,
                                 razon: s.reason || 'Filtro automático aplicado',
                                 tipo: 'RECHAZADA_FILTRO_AUTOMATICO',
                                 duracion: s.durationFormatted || 'N/A'
                             })),
                             razones_agrupadas: rejectedDetails.length > 0 ? rejectedDetails.reduce((acc: Record<string, number>, s) => {
-                                const razon = s.error || s.descripcion || 'Desconocido';
+                                const d = s as ProblemDetail;
+                                const razon = d.error || d.descripcion || 'Desconocido';
                                 acc[razon] = (acc[razon] || 0) + 1;
                                 return acc;
                             }, {}) : {},
                             // ✅ NUEVO: Resumen de razones más comunes
                             razon_mas_comun: rejectedDetails.length > 0 ? Object.entries(
                                 rejectedDetails.reduce((acc: Record<string, number>, s) => {
-                                    const razon = s.error || s.descripcion || 'Desconocido';
+                                    const d = s as ProblemDetail;
+                                    const razon = d.error || d.descripcion || 'Desconocido';
                                     acc[razon] = (acc[razon] || 0) + 1;
                                     return acc;
                                 }, {})
@@ -933,7 +937,7 @@ export class IngestionService {
                     }
 
                     // ✅ NUEVO: Detalle de sesiones inválidas con razones específicas
-                    const invalidDetails = processingResult.problemas?.filter(p => p.tipo === 'INVALIDA_ESTRUCTURA') || [];
+                    const invalidDetails = processingResult.problemas?.filter((p) => (p as ProblemDetail).tipo === 'INVALIDA_ESTRUCTURA') || [];
                     
                     // ✅ MEJORA: También buscar sesiones omitidas en sessionDetails
                     let invalidSessionsFromDetails: any[] = [];
@@ -949,11 +953,10 @@ export class IngestionService {
                         addLog(`  ❌ Sesiones inválidas por estructura (${totalInvalid}):`, {
                             total_invalidas: totalInvalid,
                             detalles_encontrados: invalidDetails.length,
-                            detalles: invalidDetails.length > 0 ? invalidDetails.map(s => ({
-                                sesion: s.archivo || s.descripcion || 'Sesión desconocida',
-                                razon: s.error || s.descripcion || 'Razón no especificada',
-                                tipo: s.tipo
-                            })) : invalidSessionsFromDetails.map((s: any) => ({
+                            detalles: invalidDetails.length > 0 ? invalidDetails.map((s) => {
+                                const d = s as ProblemDetail;
+                                return { sesion: d.archivo || d.descripcion || 'Sesión desconocida', razon: d.error || d.descripcion || 'Razón no especificada', tipo: d.tipo };
+                            }) : invalidSessionsFromDetails.map((s: any) => ({
                                 sesion: `Sesión ${s.sessionNumber || 'desconocida'}`,
                                 razon: s.reason || 'Sesión inválida',
                                 tipo: 'INVALIDA_ESTRUCTURA',
@@ -961,14 +964,16 @@ export class IngestionService {
                                 mediciones: s.measurements || 0
                             })),
                             razones_agrupadas: invalidDetails.length > 0 ? invalidDetails.reduce((acc: Record<string, number>, s) => {
-                                const razon = s.error || s.descripcion || 'Desconocido';
+                                const d = s as ProblemDetail;
+                                const razon = d.error || d.descripcion || 'Desconocido';
                                 acc[razon] = (acc[razon] || 0) + 1;
                                 return acc;
                             }, {}) : {},
                             // ✅ NUEVO: Resumen de razones más comunes
                             razon_mas_comun: invalidDetails.length > 0 ? Object.entries(
                                 invalidDetails.reduce((acc: Record<string, number>, s) => {
-                                    const razon = s.error || s.descripcion || 'Desconocido';
+                                    const d = s as ProblemDetail;
+                                    const razon = d.error || d.descripcion || 'Desconocido';
                                     acc[razon] = (acc[razon] || 0) + 1;
                                     return acc;
                                 }, {})
@@ -979,7 +984,8 @@ export class IngestionService {
                     // ✅ NUEVO: Resumen de todos los problemas
                     if (processingResult.problemas && processingResult.problemas.length > 0) {
                         const problemasPorTipo = processingResult.problemas.reduce((acc: Record<string, number>, p) => {
-                            const tipo = p.tipo || 'DESCONOCIDO';
+                            const d = p as ProblemDetail;
+                            const tipo = d.tipo || 'DESCONOCIDO';
                             acc[tipo] = (acc[tipo] || 0) + 1;
                             return acc;
                         }, {});
@@ -987,11 +993,10 @@ export class IngestionService {
                         addLog(`  📋 Resumen de problemas encontrados (${processingResult.problemas.length} total):`, {
                             problemas_por_tipo: problemasPorTipo,
                             total_problemas: processingResult.problemas.length,
-                            primeros_10_problemas: processingResult.problemas.slice(0, 10).map(p => ({
-                                archivo: p.archivo,
-                                error: p.error,
-                                tipo: p.tipo
-                            }))
+                            primeros_10_problemas: processingResult.problemas.slice(0, 10).map(p => {
+                                const d = p as ProblemDetail;
+                                return { archivo: d.archivo, error: d.error, tipo: d.tipo };
+                            })
                         });
                     }
 
@@ -1091,7 +1096,7 @@ export class IngestionService {
                             fileName: job.fileName,
                             filePath: job.filePath,
                             type: jobsWithoutCAN.find(item => item.job.id === job.id)?.parsed.type || 'UNKNOWN',
-                            size: job.fileSize
+                            size: (job as { fileSize?: number }).fileSize ?? 0
                         })),
                         processingResult.sessionIds,
                         [], // No hay errores en caso exitoso
@@ -1159,8 +1164,8 @@ export class IngestionService {
                                     try {
                                         if (prisma.operationalStateSegment) {
                                             segmentsCount = await prisma.operationalStateSegment.count({
-                                        where: { sessionId }
-                                    });
+                                                where: { sessionId }
+                                            });
                                         } else {
                                             // Fallback a $queryRaw
                                             const result = await prisma.$queryRaw<Array<{ count: bigint }>>`
@@ -1230,8 +1235,8 @@ export class IngestionService {
                     const sessionsOmitted = processingResult.sesionesOmitidas || 0;  // ✅ NUEVO: Sesiones omitidas (duplicados)
 
                     // ✅ NUEVO: Capturar razones de descarte de sesiones
-                    const rejectedSessionsDetails = processingResult.problemas?.filter(p => p.tipo === 'RECHAZADA_FILTRO_AUTOMATICO') || [];
-                    const invalidSessionsDetails = processingResult.problemas?.filter(p => p.tipo === 'INVALIDA_ESTRUCTURA') || [];
+                    const rejectedSessionsDetails = processingResult.problemas?.filter(p => (p as ProblemDetail).tipo === 'RECHAZADA_FILTRO_AUTOMATICO') || [];
+                    const invalidSessionsDetails = processingResult.problemas?.filter(p => (p as ProblemDetail).tipo === 'INVALIDA_ESTRUCTURA') || [];
                     
                     // ✅ NUEVO: Capturar sesiones omitidas desde sessionDetails
                     const omittedSessionsFromDetails = processingResult.sessionDetails?.filter((s: any) => 
@@ -1240,14 +1245,14 @@ export class IngestionService {
                     
                     if (rejectedSessionsDetails.length > 0 || invalidSessionsDetails.length > 0) {
                         addLog(`  ⚠️ Sesiones descartadas:`, {
-                            rechazadas_por_filtro: rejectedSessionsDetails.map(s => ({
-                                sesion: s.archivo,
-                                razon: s.error
-                            })),
-                            invalidas_estructura: invalidSessionsDetails.map(s => ({
-                                sesion: s.archivo,
-                                razon: s.error
-                            }))
+                            rechazadas_por_filtro: rejectedSessionsDetails.map(s => {
+                                const d = s as ProblemDetail;
+                                return { sesion: d.archivo, razon: d.error };
+                            }),
+                            invalidas_estructura: invalidSessionsDetails.map(s => {
+                                const d = s as ProblemDetail;
+                                return { sesion: d.archivo, razon: d.error };
+                            })
                         });
                     }
                     
@@ -1353,6 +1358,7 @@ export class IngestionService {
                                 filesProcessed: 0,
                                 sessionsCreated: 0,
                                 sessionsRejected: 0,
+                                sessionsOmitted: 0,
                                 sessionsFailed: 0,
                                 sessionIds: [],
                                 errors: []
@@ -1993,10 +1999,11 @@ export class IngestionService {
                 model: 'Desconocido',
                 licensePlate: identifier,
                 identifier: identifier.toUpperCase(),
-                organizationId,
+                Organization: { connect: { id: organizationId } },
                 type: 'FIRE_TRUCK',
                 status: 'ACTIVE',
-                active: true
+                active: true,
+                updatedAt: new Date()
             }
         });
 

@@ -189,9 +189,7 @@ async function gatherReportData(
                     orderBy: { timestamp: 'asc' },
                     select: {
                         timestamp: true,
-                        si: true,
-                        lat: true,
-                        lon: true
+                        si: true
                     }
                 },
                 stability_events: {
@@ -212,19 +210,19 @@ async function gatherReportData(
         });
 
         if (session) {
-            const measurements = session.StabilityMeasurement;
+            const measurements = (session as { StabilityMeasurement?: Array<{ timestamp: Date; si: number }> }).StabilityMeasurement ?? [];
             summary.totalSamples = measurements.length;
 
             if (measurements.length > 0) {
-                const siValues = measurements.map(m => m.si).filter(si => si !== null && si !== undefined);
+                const siValues = measurements.map(m => m.si).filter((si): si is number => si !== null && si !== undefined);
                 summary.minStability = Math.min(...siValues);
                 summary.avgStability = siValues.reduce((sum, si) => sum + si, 0) / siValues.length;
             }
 
-            summary.totalEvents = session.stability_events.length;
-            summary.criticalEvents = session.stability_events.filter(e => e.severity === 'GRAVE').length;
+            const stabilityEvents = (session as { stability_events?: Array<{ severity: string | null }> }).stability_events ?? [];
+            summary.totalEvents = stabilityEvents.length;
+            summary.criticalEvents = stabilityEvents.filter(e => e.severity === 'GRAVE').length;
 
-            // Puntos críticos (menor estabilidad)
             const sortedByStability = measurements
                 .filter(m => m.si !== null && m.si !== undefined)
                 .sort((a, b) => a.si - b.si)
@@ -234,8 +232,8 @@ async function gatherReportData(
                 ...sortedByStability.map((m, index) => ({
                     timestamp: m.timestamp,
                     stability: m.si,
-                    lat: m.lat || undefined,
-                    lon: m.lon || undefined,
+                    lat: undefined as number | undefined,
+                    lon: undefined as number | undefined,
                     type: `Muestra ${index + 1}`
                 }))
             );

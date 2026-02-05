@@ -8,7 +8,7 @@ import {
     parseRotativoFile,
     parseStabilityFile
 } from '../utils/sessionParsers';
-import { CANDecoderService } from './CANDecoderService';
+import { CANDecoderService, DecodeCANResult } from './CANDecoderService';
 import { concurrencyManager } from './ConcurrencyManager';
 import { configurationManager } from './ConfigurationManager';
 import { ErrorCategory, errorHandler, ErrorSeverity } from './ErrorHandler';
@@ -556,7 +556,7 @@ export class SmartDataProcessor {
                 undefined, // Usar timeout por defecto para decodificación (5 minutos)
                 2, // 2 reintentos
                 'decoding'
-            );
+            ) as { success: boolean; error?: string; data?: DecodeCANResult; executionTime?: number };
 
             if (!decodeResult.success) {
                 throw new Error(`Error en decodificación con timeout: ${decodeResult.error}`);
@@ -577,7 +577,7 @@ export class SmartDataProcessor {
                 // Marcar como fallido
                 await this.fileStateManager.updateCANDecodingStatus(fileState.id!, 'DECODING_FAILED');
 
-                const errorMsg = canDecodeResult.error || 'Error desconocido en decodificación';
+                const errorMsg = canDecodeResult.error ?? 'Error desconocido en decodificación';
                 logger.error(`❌ Error decodificando archivo CAN ${fileState.fileName}: ${errorMsg}`);
 
                 throw new Error(errorMsg);
@@ -718,7 +718,8 @@ export class SmartDataProcessor {
         const buffer = await fs.readFile(filePath);
         const descartes: any = { ESTABILIDAD: [] };
 
-        const stabilityData = parseStabilityFile(buffer, descartes);
+        const stabilityResult = parseStabilityFile(buffer, descartes);
+        const stabilityData = stabilityResult.sessions.flatMap(s => s.data);
 
         if (stabilityData.length === 0) {
             throw new Error('No se encontraron datos válidos en el archivo de estabilidad');
@@ -734,7 +735,8 @@ export class SmartDataProcessor {
         const buffer = await fs.readFile(filePath);
         const descartes: any = { GPS: [] };
 
-        const gpsData = parseGPSFile(buffer, descartes);
+        const gpsResult = parseGPSFile(buffer, descartes);
+        const gpsData = gpsResult.sessions.flatMap(s => s.data);
 
         if (gpsData.length === 0) {
             throw new Error('No se encontraron datos válidos en el archivo GPS');
@@ -750,7 +752,8 @@ export class SmartDataProcessor {
         const buffer = await fs.readFile(filePath);
         const descartes: any = { ROTATIVO: [] };
 
-        const rotativoData = parseRotativoFile(buffer, descartes);
+        const rotativoResult = parseRotativoFile(buffer, descartes);
+        const rotativoData = rotativoResult.sessions.flatMap(s => s.data);
 
         if (rotativoData.length === 0) {
             throw new Error('No se encontraron datos válidos en el archivo rotativo');

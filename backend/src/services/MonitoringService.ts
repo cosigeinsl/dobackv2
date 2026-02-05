@@ -59,7 +59,7 @@ export class MonitoringService {
     };
 
     private readonly METRICS_RETENTION_MS = 24 * 60 * 60 * 1000; // 24 horas
-    private cleanupTimer: NodeJS.Timer | null = null;
+    private cleanupTimer: ReturnType<typeof setInterval> | null = null;
 
     constructor() {
         this.startMetricsCleanup();
@@ -462,7 +462,7 @@ export class MonitoringService {
      */
     destroy(): void {
         if (this.cleanupTimer) {
-            clearInterval(this.cleanupTimer);
+            clearInterval(this.cleanupTimer as NodeJS.Timeout);
             this.cleanupTimer = null;
         }
 

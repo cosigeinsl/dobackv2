@@ -83,8 +83,19 @@ export class ReportScheduler {
   async stop(): Promise<void> {
     logger.info('🛑 Deteniendo ReportScheduler...');
 
-    for (const [taskId, scheduledTask] of this.scheduledTasks) {
-      scheduledTask.destroy();
+    const taskRef = this.scheduledTasks as Map<string, { stop?: () => void; destroy?: () => void }>;
+    for (const [taskId, scheduledTask] of taskRef) {
+      try {
+        if (typeof scheduledTask.stop === 'function') {
+          scheduledTask.stop();
+        }
+        // Algunas versiones de node-cron exponen destroy(); no asumir que existe
+        if (typeof scheduledTask.destroy === 'function') {
+          scheduledTask.destroy();
+        }
+      } catch (e) {
+        logger.warn(`Error deteniendo tarea ${taskId}`, { error: e });
+      }
       logger.debug(`Tarea detenida: ${taskId}`);
     }
 
@@ -265,7 +276,9 @@ export class ReportScheduler {
     // Detener la tarea programada si existe
     const scheduledTask = this.scheduledTasks.get(taskId);
     if (scheduledTask) {
-      scheduledTask.destroy();
+      try {
+        if (typeof scheduledTask.stop === 'function') scheduledTask.stop();
+      } catch (_) { /* no-op */ }
       this.scheduledTasks.delete(taskId);
     }
 
@@ -292,7 +305,9 @@ export class ReportScheduler {
       // Detener tarea anterior si existe
       const scheduledTask = this.scheduledTasks.get(taskId);
       if (scheduledTask) {
-        scheduledTask.destroy();
+        try {
+          if (typeof scheduledTask.stop === 'function') scheduledTask.stop();
+        } catch (_) { /* no-op */ }
         this.scheduledTasks.delete(taskId);
       }
 

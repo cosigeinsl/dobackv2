@@ -1,4 +1,4 @@
-import { EventSeverity, EventType } from '@prisma/client';
+import { EventStatus, EventType } from '@prisma/client';
 import { NextFunction, Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
@@ -7,8 +7,8 @@ import { AppError } from './error';
 interface SimulationConfig {
     duration: number; // Duración en segundos
     interval: number; // Intervalo en milisegundos
-    vehicleId: number;
-    sessionId: number;
+    vehicleId: string;
+    sessionId: string;
     patterns: {
         ltr: {
             base: number;
@@ -44,20 +44,26 @@ export const simulationStartMiddleware = async (
         });
 
         if (!vehicle) {
-            throw new AppError(404, 'Vehículo no encontrado');
+            throw new AppError('Vehículo no encontrado', 404);
         }
 
-        // Crear sesión de simulación
+        const userId = (req as any).user?.id ?? '';
         const session = await prisma.session.create({
             data: {
                 vehicleId: config.vehicleId,
+                userId,
+                organizationId: vehicle.organizationId,
                 startTime: new Date(),
                 status: 'ACTIVE',
-                metadata: { isSimulation: true }
+                updatedAt: new Date(),
+                sequence: 0,
+                sessionNumber: 0,
+                type: 'ROUTINE',
+                source: 'simulation',
+                trainingMetadata: { isSimulation: true } as object
             }
         });
 
-        // Iniciar simulación
         const simulationInterval = setInterval(async () => {
             try {
                 const time = (Date.now() - session.startTime.getTime()) / 1000;
@@ -67,23 +73,32 @@ export const simulationStartMiddleware = async (
                         where: { id: session.id },
                         data: {
                             status: 'COMPLETED',
-                            endTime: new Date()
+                            endTime: new Date(),
+                            updatedAt: new Date()
                         }
                     });
                     return;
                 }
 
-                // Crear evento
-                await prisma.event.create({
+                const simData = config.patterns;
+                const displayData = {
+                    severity: 'MODERADA',
+                    description: `Simulación - LTR: ${(simData.ltr.base ?? 0).toFixed(2)}, SSF: ${(simData.ssf.base ?? 0).toFixed(2)}, DRS: ${(simData.drs.base ?? 0).toFixed(2)}`,
+                    vehicleId: config.vehicleId
+                };
+                const event = await prisma.event.create({
                     data: {
-                        type: EventType.STABILITY_WARNING,
-                        severity: EventSeverity.MEDIUM,
-                        description: `Simulación - LTR: ${data.ltr.toFixed(
-                            2
-                        )}, SSF: ${data.ssf.toFixed(2)}, DRS: ${data.drs.toFixed(2)}`,
-                        vehicleId: config.vehicleId,
-                        organizationId: vehicle.organizationId
+                        type: EventType.STABILITY,
+                        status: EventStatus.ACTIVE,
+                        Organization: { connect: { id: vehicle.organizationId } },
+                        timestamp: new Date(),
+                        updatedAt: new Date(),
+                        data: displayData as object,
+                        displayData: displayData as object
                     }
+                });
+                await prisma.eventVehicle.create({
+                    data: { eventId: event.id, vehicleId: config.vehicleId, updatedAt: new Date() }
                 });
             } catch (error) {
                 logger.error('Error en simulación', { error });
@@ -105,33 +120,29 @@ export const simulationStartMiddleware = async (
 // Middleware para detener simulación
 export const simulationStopMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const sessionId = parseInt(req.params.sessionId);
+        const sessionId = req.params.sessionId as string;
 
-        if (isNaN(sessionId)) {
-            throw new AppError(400, 'ID de sesión inválido');
+        if (!sessionId) {
+            throw new AppError('ID de sesión inválido', 400);
         }
 
-        // Detener simulación
         const session = await prisma.session.findFirst({
             where: {
                 id: sessionId,
-                metadata: {
-                    path: ['isSimulation'],
-                    equals: true
-                }
+                source: 'simulation'
             }
         });
 
         if (!session) {
-            throw new AppError(404, 'Sesión de simulación no encontrada');
+            throw new AppError('Sesión de simulación no encontrada', 404);
         }
 
-        // Actualizar sesión
         await prisma.session.update({
             where: { id: sessionId },
             data: {
                 status: 'COMPLETED',
-                endTime: new Date()
+                endTime: new Date(),
+                updatedAt: new Date()
             }
         });
 
@@ -148,32 +159,28 @@ export const simulationPauseMiddleware = async (
     next: NextFunction
 ) => {
     try {
-        const sessionId = parseInt(req.params.sessionId);
+        const sessionId = req.params.sessionId as string;
 
-        if (isNaN(sessionId)) {
-            throw new AppError(400, 'ID de sesión inválido');
+        if (!sessionId) {
+            throw new AppError('ID de sesión inválido', 400);
         }
 
-        // Pausar simulación
         const session = await prisma.session.findFirst({
             where: {
                 id: sessionId,
-                metadata: {
-                    path: ['isSimulation'],
-                    equals: true
-                }
+                source: 'simulation'
             }
         });
 
         if (!session) {
-            throw new AppError(404, 'Sesión de simulación no encontrada');
+            throw new AppError('Sesión de simulación no encontrada', 404);
         }
 
-        // Actualizar sesión
         await prisma.session.update({
             where: { id: sessionId },
             data: {
-                status: 'INACTIVE'
+                status: 'PAUSED',
+                updatedAt: new Date()
             }
         });
 

@@ -54,7 +54,7 @@ import trajectory3dRoutes from './trajectory3d';
 import organizationProcessorRoutes from './organizationProcessor';
 import pushNotificationsRoutes from './pushNotifications';
 import notificacionesRoutes from './notificaciones';
-import organizationsRoutes from './organizations';
+import { organizationRoutes as organizationsRoutes } from './organizations';
 import dataRoutes from './dataRoutes';
 import sessionMatcherRoutes from './sessionMatcher';
 import sessionVerificationRoutes from './sessionVerification';

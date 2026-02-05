@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Chip, Box, Typography } from '@mui/material';
+import { useLocation } from 'react-router-dom';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -7,15 +8,25 @@ import { logger } from '../../utils/logger';
 
 interface SelectedFiltersBarProps {
     className?: string;
+    hideVehicles?: boolean; // Si es true, oculta la información de vehículos
+    hideEndDate?: boolean; // Si es true, solo muestra fecha de inicio
 }
 
-const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className }) => {
+const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className, hideVehicles = false, hideEndDate = false }) => {
+    const location = useLocation();
     const {
         filters,
         vehicles,
         selectedFireStation,
         fireStations
     } = useGlobalFilters();
+    
+    // Si estamos en rutas de visores (sesiones, visor-operativo, visor), ocultar vehículos y mostrar solo fecha de inicio
+    const isVisorRoute = location.pathname === '/dashboard/sesiones' || 
+                        location.pathname === '/formacion/visor-operativo' || 
+                        location.pathname === '/formacion/visor';
+    const shouldHideVehicles = hideVehicles || isVisorRoute;
+    const shouldHideEndDate = hideEndDate || isVisorRoute;
 
     // Formatear vehículos seleccionados
     const selectedVehiclesDisplay = useMemo(() => {
@@ -85,18 +96,25 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className }) =>
 
     // Formatear rango de fechas
     const dateRangeDisplay = useMemo(() => {
-        if (!filters.dateRange?.start || !filters.dateRange?.end || 
-            filters.dateRange.start === '' || filters.dateRange.end === '') {
+        if (!filters.dateRange?.start || filters.dateRange.start === '') {
             return null;
         }
         try {
             const startDate = format(new Date(filters.dateRange.start), 'dd/MM/yyyy', { locale: es });
+            // Si shouldHideEndDate es true, solo mostrar fecha de inicio
+            if (shouldHideEndDate) {
+                return startDate;
+            }
+            // Si no hay fecha de fin, solo mostrar fecha de inicio
+            if (!filters.dateRange?.end || filters.dateRange.end === '') {
+                return startDate;
+            }
             const endDate = format(new Date(filters.dateRange.end), 'dd/MM/yyyy', { locale: es });
             return `${startDate} - ${endDate}`;
         } catch (error) {
             return null;
         }
-    }, [filters.dateRange]);
+    }, [filters.dateRange, shouldHideEndDate]);
 
     // Formatear rotativo
     const rotativoDisplay = useMemo(() => {
@@ -177,69 +195,120 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className }) =>
         );
     }, [finalSelectedVehiclesDisplay, dateRangeDisplay, rotativoDisplay, clavesDisplay, severityDisplay, roadTypeDisplay, fireStationDisplay]);
 
-    // ✅ SIEMPRE mostrar si hay vehículos disponibles O si hay otros filtros activos
-    // Solo ocultar si no hay vehículos Y no hay otros filtros
-    if (!hasActiveFilters && vehicles.length === 0) {
-        return null;
-    }
-
     // Agrupar filtros en un array
+    // ✅ IMPORTANTE: Este hook debe ejecutarse SIEMPRE, antes de cualquier return condicional
     const activeFilters = useMemo(() => {
         const filtersList = [];
-        if (dateRangeDisplay) filtersList.push({ label: `Fechas: ${dateRangeDisplay}` });
+        // Ocultar información de fechas en rutas de visores
+        if (dateRangeDisplay && !shouldHideEndDate) {
+            filtersList.push({ label: `Fechas: ${dateRangeDisplay}` });
+        }
         if (rotativoDisplay) filtersList.push({ label: `Rotativo: ${rotativoDisplay}` });
         if (clavesDisplay) filtersList.push({ label: `Claves: ${clavesDisplay}` });
         if (severityDisplay) filtersList.push({ label: `Severidad: ${severityDisplay}` });
         if (roadTypeDisplay) filtersList.push({ label: `Tipo de vía: ${roadTypeDisplay}` });
         if (fireStationDisplay) filtersList.push({ label: `Parque: ${fireStationDisplay}` });
         return filtersList;
-    }, [dateRangeDisplay, rotativoDisplay, clavesDisplay, severityDisplay, roadTypeDisplay, fireStationDisplay]);
+    }, [dateRangeDisplay, rotativoDisplay, clavesDisplay, severityDisplay, roadTypeDisplay, fireStationDisplay, shouldHideEndDate]);
+
+    // ✅ En rutas de visores, no mostrar la barra en absoluto
+    // ✅ IMPORTANTE: Todos los hooks deben ejecutarse antes de cualquier return condicional
+    if (isVisorRoute) {
+        return null;
+    }
+
+    // ✅ SIEMPRE mostrar si hay vehículos disponibles O si hay otros filtros activos
+    // Solo ocultar si no hay vehículos Y no hay otros filtros
+    if (!hasActiveFilters && vehicles.length === 0) {
+        return null;
+    }
 
     return (
-        <div 
-            className={`border border-blue-200 rounded-lg p-2 ${className || ''}`} 
-            style={{ backgroundColor: '#ffffff' }}
+        <Box
+            className={className}
+            sx={{
+                border: '1px solid rgba(59, 130, 246, 0.3)',
+                borderRadius: '8px',
+                padding: '8px 12px',
+                backgroundColor: '#ffffff',
+                display: 'flex',
+                flexDirection: 'row',
+                gap: '12px',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                minHeight: '36px'
+            }}
         >
-            <div style={{ display: 'flex', flexDirection: 'row', gap: '12px', alignItems: 'center', flexWrap: 'nowrap' }}>
-                {/* Columna 1: Vehículos seleccionados - SIEMPRE mostrar si hay vehículos */}
-                {finalSelectedVehiclesDisplay && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0, whiteSpace: 'nowrap' }}>
-                        <span style={{ fontWeight: 600, color: '#1e40af', fontSize: '0.75rem' }}>
-                            {finalSelectedVehiclesDisplay.includes('Todos los vehículos') || (filters.vehicles && filters.vehicles.length > 1)
-                                ? 'Vehículos:' 
-                                : 'Vehículo:'}
-                        </span>
-                        <span style={{ color: '#1e3a8a', fontSize: '0.75rem' }}>
-                            {finalSelectedVehiclesDisplay}
-                        </span>
-                    </div>
-                )}
-                
-                {/* Columna 2: Filtros */}
-                {activeFilters.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center', flex: 1, minWidth: 0 }}>
-                        {activeFilters.map((filter, index) => (
-                            <Chip 
-                                key={index}
-                                label={filter.label}
-                                size="small"
-                                sx={{ 
-                                    backgroundColor: '#bfdbfe',
-                                    color: '#1e3a8a',
-                                    fontWeight: 500,
-                                    fontSize: '0.7rem',
-                                    height: '20px',
-                                    '& .MuiChip-label': {
-                                        padding: '0 6px',
-                                        lineHeight: '20px'
-                                    }
-                                }}
-                            />
-                        ))}
-                    </div>
-                )}
-            </div>
-        </div>
+            {/* ✅ Vehículos seleccionados - Oculto si shouldHideVehicles es true */}
+            {!shouldHideVehicles && finalSelectedVehiclesDisplay && (
+                <Box sx={{ 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    gap: '6px', 
+                    flexShrink: 0,
+                    whiteSpace: 'nowrap',
+                    minWidth: 'fit-content'
+                }}>
+                    <Typography 
+                        variant="body2" 
+                        sx={{ 
+                            fontWeight: 600, 
+                            color: '#1e40af', 
+                            fontSize: '0.75rem' 
+                        }}
+                    >
+                        {finalSelectedVehiclesDisplay.includes('Todos los vehículos') || (filters.vehicles && filters.vehicles.length > 1)
+                            ? 'Vehículos:' 
+                            : 'Vehículo:'}
+                    </Typography>
+                    <Typography 
+                        variant="body2" 
+                        sx={{ 
+                            color: '#1e3a8a', 
+                            fontSize: '0.75rem',
+                            fontWeight: 500
+                        }}
+                    >
+                        {finalSelectedVehiclesDisplay}
+                    </Typography>
+                </Box>
+            )}
+            
+            {/* ✅ Filtros activos */}
+            {activeFilters.length > 0 && (
+                <Box sx={{ 
+                    display: 'flex', 
+                    flexWrap: 'wrap', 
+                    gap: '6px', 
+                    alignItems: 'center', 
+                    flex: 1,
+                    minWidth: 0
+                }}>
+                    {activeFilters.map((filter, index) => (
+                        <Chip 
+                            key={index}
+                            label={filter.label}
+                            size="small"
+                            sx={{ 
+                                backgroundColor: '#dbeafe',
+                                color: '#1e3a8a',
+                                fontWeight: 500,
+                                fontSize: '0.7rem',
+                                height: '24px',
+                                border: '1px solid rgba(59, 130, 246, 0.2)',
+                                '& .MuiChip-label': {
+                                    padding: '0 8px',
+                                    lineHeight: '24px'
+                                },
+                                '&:hover': {
+                                    backgroundColor: '#bfdbfe'
+                                }
+                            }}
+                        />
+                    ))}
+                </Box>
+            )}
+        </Box>
     );
 };
 

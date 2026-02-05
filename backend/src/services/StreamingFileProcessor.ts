@@ -52,7 +52,7 @@ export class StreamingFileProcessor {
         maxConcurrentStreams: 3
     };
 
-    private memoryMonitor: NodeJS.Timer | null = null;
+    private memoryMonitor: ReturnType<typeof setInterval> | null = null;
     private currentMemoryUsage = 0;
     private peakMemoryUsage = 0;
 
@@ -145,6 +145,7 @@ export class StreamingFileProcessor {
             });
 
             // Write stream para acumular resultados
+            const processor = this;
             const writeStream = new Writable({
                 objectMode: true,
                 write(chunk: ProcessedChunk, encoding, callback) {
@@ -152,7 +153,7 @@ export class StreamingFileProcessor {
 
                     // Procesar chunk si tenemos suficientes datos
                     if (chunks.length >= config.bufferSize) {
-                        this.processChunks(chunks.splice(0, config.bufferSize), result);
+                        processor.processChunks(chunks.splice(0, config.bufferSize), result);
                     }
 
                     callback();

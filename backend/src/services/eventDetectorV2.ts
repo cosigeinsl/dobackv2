@@ -38,6 +38,7 @@
 
 import { prisma } from '../lib/prisma';
 import { createLogger } from '../utils/logger';
+import { normalizeSI, classifySeverityFromSI } from '../utils/severity';
 
 const logger = createLogger('EventDetectorV2');
 
@@ -601,15 +602,32 @@ export async function guardarEventosV2(eventos: EventoDetectadoV2[]): Promise<nu
     let guardados = 0;
     let duplicados = 0;
     let errores = 0;
+    let descartadosPorSI = 0;
 
     for (const evento of eventos) {
+        // ✅ CRÍTICO: Validar SI antes de guardar
+        const si = normalizeSI(evento.si);
+        if (si === null || si > 0.50) {
+            logger.debug(`⚠️ Evento con SI > 0.50, no se guardará: SI=${si}`);
+            descartadosPorSI++;
+            continue;
+        }
+        
+        // Verificar que severity sea válida
+        const severidad = classifySeverityFromSI(si);
+        if (!severidad) {
+            // SI >= 0.50, no guardar
+            descartadosPorSI++;
+            continue;
+        }
+        
         try {
             await prisma.stability_events.create({
                 data: {
                     session_id: evento.sessionId,
                     timestamp: evento.timestamp,
                     type: evento.tipo,
-                    severity: evento.severidad,
+                    severity: severidad.toLowerCase() as 'grave' | 'moderada' | 'leve',
                     lat: evento.lat || null,
                     lon: evento.lon || null,
                     speed: evento.speed || null,
@@ -641,7 +659,7 @@ export async function guardarEventosV2(eventos: EventoDetectadoV2[]): Promise<nu
         }
     }
 
-    logger.info(`✅ Guardados: ${guardados}, Duplicados: ${duplicados}, Errores: ${errores}`);
+    logger.info(`✅ Guardados: ${guardados}, Duplicados: ${duplicados}, Errores: ${errores}, Descartados por SI > 0.50: ${descartadosPorSI}`);
 
     return guardados;
 }

@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import fs from 'fs/promises';
 import path from 'path';
+import { AuthRequest } from '../types/auth';
 import { AppError } from '../middleware/error';
 import { logger } from '../utils/logger';
 
@@ -8,19 +9,19 @@ export class UploadController {
     public async uploadFile(req: Request, res: Response): Promise<void> {
         try {
             if (!req.file) {
-                throw new AppError(400, 'No se ha subido ningún archivo');
+                throw new AppError('No se ha subido ningún archivo', 400);
             }
 
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
             const { vehicleId, type } = req.body;
 
             if (!organizationId) {
                 logger.warn('Intento de subida de archivo sin organizationId');
-                throw new AppError(400, 'Se requiere organizationId');
+                throw new AppError('Se requiere organizationId', 400);
             }
 
             if (!vehicleId || !type) {
-                throw new AppError(400, 'Faltan campos requeridos: vehicleId, type');
+                throw new AppError('Faltan campos requeridos: vehicleId, type', 400);
             }
 
             // Validar que el vehículo pertenece a la organización del usuario
@@ -50,7 +51,7 @@ export class UploadController {
                 organizationId,
                 vehicleId,
                 type,
-                userId: req.user?.id
+                userId: (req as AuthRequest).user?.id
             });
 
             res.status(200).json({

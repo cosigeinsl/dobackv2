@@ -1,4 +1,4 @@
-
+import { SessionStatus, SessionType } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { StabilitySession } from '../types/stability';
 import { logger } from '../utils/logger';
@@ -9,6 +9,7 @@ export class StabilitySessionRepository {
     async createSession(data: {
         id: string;
         vehicleId: string;
+        organizationId: string;
         type: string;
         status: string;
         startTime: Date;
@@ -21,13 +22,17 @@ export class StabilitySessionRepository {
             data: {
                 id: data.id,
                 vehicleId: data.vehicleId,
-                type: data.type,
-                status: data.status,
+                organizationId: data.organizationId,
+                type: data.type as SessionType,
+                status: data.status as SessionStatus,
                 startTime: data.startTime,
                 endTime: data.endTime,
                 userId: data.userId,
+                updatedAt: new Date(),
                 sessionNumber: data.sessionNumber,
-                sequence: data.sequence
+                sequence: data.sequence,
+                source: 'stability',
+                trainingMetadata: {}
             }
         });
     }
@@ -50,10 +55,10 @@ export class StabilitySessionRepository {
             const sessions = await prisma.session.findMany({
                 where: {
                     vehicleId,
-                    type: 'ROUTINE' as SessionType
+                    type: SessionType.ROUTINE
                 },
                 include: {
-                    stabilityMeasurements: true
+                    StabilityMeasurement: true
                 },
                 orderBy: {
                     startTime: 'desc'
@@ -72,7 +77,7 @@ export class StabilitySessionRepository {
             const session = await prisma.session.findUnique({
                 where: { id: sessionId },
                 include: {
-                    stabilityMeasurements: true
+                    StabilityMeasurement: true
                 }
             });
 

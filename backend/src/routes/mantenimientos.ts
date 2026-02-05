@@ -1,5 +1,5 @@
+import Joi from 'joi';
 import { Router } from 'express';
-import { z } from 'zod';
 import { MantenimientoController } from '../controllers/MantenimientoController';
 import { authenticate } from '../middleware/auth';
 import { validate, validateParams } from '../middleware/validation';
@@ -7,22 +7,34 @@ import { validate, validateParams } from '../middleware/validation';
 const router = Router();
 const controller = new MantenimientoController();
 
-// Esquemas de validación
-const mantenimientoSchema = z.object({
-    tipo: z.enum(['PREVENTIVO', 'CORRECTIVO']),
-    descripcion: z.string().min(5).max(500),
-    fechaProgramada: z.string().datetime().optional(),
-    vehiculoId: z.string().uuid(),
-    prioridad: z.enum(['BAJA', 'MEDIA', 'ALTA', 'CRITICA']).optional()
+// Esquemas de validación (Joi para compatibilidad con middleware)
+const mantenimientoSchema = Joi.object({
+    tipo: Joi.string().valid('PREVENTIVO', 'CORRECTIVO').required(),
+    descripcion: Joi.string().min(5).max(500).required(),
+    fechaProgramada: Joi.string().isoDate().optional(),
+    vehiculoId: Joi.string().uuid().required(),
+    prioridad: Joi.string().valid('BAJA', 'MEDIA', 'ALTA', 'CRITICA').optional()
 });
 
-const comentarioSchema = z.object({
-    texto: z.string().min(1).max(1000)
+const mantenimientoUpdateSchema = Joi.object({
+    tipo: Joi.string().valid('PREVENTIVO', 'CORRECTIVO').optional(),
+    descripcion: Joi.string().min(5).max(500).optional(),
+    fechaProgramada: Joi.string().isoDate().optional(),
+    vehiculoId: Joi.string().uuid().optional(),
+    prioridad: Joi.string().valid('BAJA', 'MEDIA', 'ALTA', 'CRITICA').optional()
 });
 
-const responsableSchema = z.object({
-    userId: z.string().uuid()
+const comentarioSchema = Joi.object({
+    texto: Joi.string().min(1).max(1000).required()
 });
+
+const responsableSchema = Joi.object({
+    userId: Joi.string().uuid().required()
+});
+
+const idParamSchema = Joi.object({ id: Joi.string().uuid().required() });
+const vehiculoIdParamSchema = Joi.object({ vehiculoId: Joi.string().uuid().required() });
+const responsableIdParamSchema = Joi.object({ responsableId: Joi.string().uuid().required() });
 
 // Middleware de autenticación para todas las rutas
 router.use(authenticate);
@@ -32,55 +44,43 @@ router.post('/', validate(mantenimientoSchema), controller.crearMantenimiento);
 
 router.put(
     '/:id',
-    validateParams(z.object({ id: z.string().uuid() })),
-    validate(mantenimientoSchema.partial()),
+    validateParams(idParamSchema),
+    validate(mantenimientoUpdateSchema),
     controller.actualizarMantenimiento
 );
 
-router.delete(
-    '/:id',
-    validateParams(z.object({ id: z.string().uuid() })),
-    controller.eliminarMantenimiento
-);
+router.delete('/:id', validateParams(idParamSchema), controller.eliminarMantenimiento);
 
-router.get(
-    '/:id',
-    validateParams(z.object({ id: z.string().uuid() })),
-    controller.obtenerMantenimiento
-);
+router.get('/:id', validateParams(idParamSchema), controller.obtenerMantenimiento);
 
 router.get('/', controller.listarMantenimientos);
 
 // Rutas adicionales
 router.post(
     '/:id/asignar-responsable',
-    validateParams(z.object({ id: z.string().uuid() })),
+    validateParams(idParamSchema),
     validate(responsableSchema),
     controller.asignarResponsable
 );
 
 router.post(
     '/:id/comentarios',
-    validateParams(z.object({ id: z.string().uuid() })),
+    validateParams(idParamSchema),
     validate(comentarioSchema),
     controller.agregarComentario
 );
 
-router.post(
-    '/:id/archivos',
-    validateParams(z.object({ id: z.string().uuid() })),
-    controller.agregarArchivo
-);
+router.post('/:id/archivos', validateParams(idParamSchema), controller.agregarArchivo);
 
 router.get(
     '/vehiculo/:vehiculoId',
-    validateParams(z.object({ vehiculoId: z.string().uuid() })),
+    validateParams(vehiculoIdParamSchema),
     controller.listarPorVehiculo
 );
 
 router.get(
     '/usuario/:responsableId',
-    validateParams(z.object({ responsableId: z.string().uuid() })),
+    validateParams(responsableIdParamSchema),
     controller.listarPorUsuario
 );
 

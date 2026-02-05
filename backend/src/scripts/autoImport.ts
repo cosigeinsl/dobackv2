@@ -317,7 +317,8 @@ class AutoImporter {
                 (await prisma.organization.create({
                     data: {
                         name: 'Default Organization',
-                        apiKey: 'default-api-key'
+                        apiKey: 'default-api-key',
+                        updatedAt: new Date()
                     }
                 }));
 

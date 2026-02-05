@@ -84,8 +84,12 @@ async function resolveFallbackSi(
     return normalizeSiValue(measurement.si);
 }
 
+type StabilityEventWithSession = Awaited<ReturnType<typeof prisma.stability_events.findMany>>[number] & {
+    Session?: { vehicleId: string; Vehicle?: { name: string; identifier: string } | null } | null;
+};
+
 async function transformEvents(
-    events: Array<Awaited<ReturnType<typeof prisma.stability_events.findFirst>>>,
+    events: StabilityEventWithSession[],
     includeGps: boolean
 ) {
     const processed: Array<Record<string, any>> = [];
@@ -130,24 +134,23 @@ async function transformEvents(
             severity,
             // ✅ FASE 1: Añadir turnDirection
             turn_direction: event.turn_direction || 'recto',
-            lateral_accel: event.lateral_accel || valores.ax || 0,
-            longitudinal_accel: event.longitudinal_accel || valores.ay || 0,
-            vertical_accel: event.vertical_accel || valores.az || 0,
-            angular_velocity: event.angular_velocity || 0,
-            speed: detallesCan(details)?.vehicleSpeed || 0,
-            speed_limit: detallesCan(details)?.speedLimit || 50,
+            lateral_accel: event.lateral_accel ?? valores.ax ?? 0,
+            longitudinal_accel: event.longitudinal_accel ?? valores.ay ?? 0,
+            vertical_accel: event.vertical_accel ?? valores.az ?? 0,
+            angular_velocity: event.angular_velocity ?? 0,
+            speed: detallesCan(details)?.vehicleSpeed ?? 0,
+            speed_limit: detallesCan(details)?.speedLimit ?? 50,
             rotativo: !!detallesCan(details)?.rotativo,
-            road_type: detallesCan(details)?.roadType || 'urban',
+            road_type: (detallesCan(details)?.roadType as string) ?? 'urban',
             location: formatLocation(event.lat, event.lon),
             gps_lat: includeGps ? event.lat : null,
             gps_lng: includeGps ? event.lon : null,
-            ltr: valores.ltr || 0,
-            ssf: valores.ssf || 0,
-            drs: valores.drs || 0,
-            // Mantener compatibilidad con nombres legacy
-            lateral_acceleration: valores.ay || 0,
-            longitudinal_acceleration: valores.ax || 0,
-            vertical_acceleration: valores.az || 0,
+            ltr: valores.ltr ?? 0,
+            ssf: valores.ssf ?? 0,
+            drs: valores.drs ?? 0,
+            lateral_acceleration: event.lateral_accel ?? valores.ay ?? 0,
+            longitudinal_acceleration: event.longitudinal_accel ?? valores.ax ?? 0,
+            vertical_acceleration: event.vertical_accel ?? valores.az ?? 0,
             si: Number(si.toFixed(3)),
             si_display: formatSiDisplay(si),
             session_id: event.session_id
@@ -462,13 +465,14 @@ router.get('/events/:id', async (req, res) => {
             const event = await prisma.stability_events.findFirst({
                 where: {
                     id: id,
-                    organization_id: organizationId
+                    Session: { organizationId }
                 },
                 include: {
-                    vehicle: {
-                        select: {
-                            name: true,
-                            license_plate: true
+                    Session: {
+                        include: {
+                            Vehicle: {
+                                select: { name: true, licensePlate: true }
+                            }
                         }
                     }
                 }
@@ -481,28 +485,30 @@ router.get('/events/:id', async (req, res) => {
                 });
             }
 
+            const details = (event.details as Record<string, unknown>) || {};
+            const can = (details.can as Record<string, unknown>) || {};
             res.json({
                 success: true,
                 data: {
                     id: event.id,
-                    vehicle_id: event.vehicle_id,
-                    vehicle_name: event.vehicle?.name || `Vehículo ${event.vehicle_id}`,
+                    vehicle_id: event.Session?.vehicleId ?? 'unknown',
+                    vehicle_name: event.Session?.Vehicle?.name ?? `Vehículo ${event.Session?.vehicleId ?? ''}`,
                     timestamp: event.timestamp,
-                    event_type: event.event_type,
+                    event_type: event.type,
                     severity: event.severity,
-                    speed: event.speed,
-                    speed_limit: event.speed_limit || 50,
-                    rotativo: event.rotativo || false,
-                    road_type: event.road_type || 'urban',
-                    location: event.location || 'Madrid',
-                    gps_lat: event.gps_lat,
-                    gps_lng: event.gps_lng,
-                    ltr: event.ltr,
-                    ssf: event.ssf,
-                    drs: event.drs,
-                    lateral_acceleration: event.lateral_acceleration,
-                    longitudinal_acceleration: event.longitudinal_acceleration,
-                    vertical_acceleration: event.vertical_acceleration
+                    speed: event.speed ?? 0,
+                    speed_limit: (can.speedLimit as number) ?? 50,
+                    rotativo: event.rotativoState === 1,
+                    road_type: (can.roadType as string) ?? 'urban',
+                    location: formatLocation(event.lat, event.lon) || 'Madrid',
+                    gps_lat: event.lat,
+                    gps_lng: event.lon,
+                    ltr: (can.ltr as number) ?? 0,
+                    ssf: (can.ssf as number) ?? 0,
+                    drs: (can.drs as number) ?? 0,
+                    lateral_acceleration: event.lateral_accel ?? 0,
+                    longitudinal_acceleration: event.longitudinal_accel ?? 0,
+                    vertical_acceleration: event.vertical_accel ?? 0
                 },
                 timestamp: new Date().toISOString()
             });
@@ -561,43 +567,32 @@ router.get('/statistics', async (req, res) => {
         try {
             const stats = await prisma.stability_events.aggregate({
                 where: {
-                    organization_id: organizationId,
-                    timestamp: {
-                        gte: startDate
-                    }
+                    Session: { organizationId },
+                    timestamp: { gte: startDate }
                 },
-                _count: {
-                    id: true
-                },
-                _avg: {
-                    speed: true,
-                    ltr: true,
-                    ssf: true,
-                    drs: true
-                }
+                _count: { id: true },
+                _avg: { speed: true }
             });
 
             const severityStats = await prisma.stability_events.groupBy({
                 by: ['severity'],
                 where: {
-                    organization_id: organizationId,
-                    timestamp: {
-                        gte: startDate
-                    }
+                    Session: { organizationId },
+                    timestamp: { gte: startDate }
                 },
-                _count: {
-                    id: true
-                }
+                _count: { id: true }
             });
 
+            const countId = typeof stats._count === 'object' && stats._count && 'id' in stats._count ? stats._count.id : 0;
             const statistics = {
-                totalEvents: stats._count.id,
-                averageSpeed: stats._avg.speed || 0,
-                averageLTR: stats._avg.ltr || 0,
-                averageSSF: stats._avg.ssf || 0,
-                averageDRS: stats._avg.drs || 0,
+                totalEvents: countId,
+                averageSpeed: stats._avg?.speed ?? 0,
+                averageLTR: 0,
+                averageSSF: 0,
+                averageDRS: 0,
                 severityBreakdown: severityStats.reduce((acc, item) => {
-                    acc[item.severity] = item._count.id;
+                    const n = typeof item._count === 'object' && item._count && 'id' in item._count ? item._count.id : 0;
+                    acc[item.severity ?? 'LEVE'] = n;
                     return acc;
                 }, {} as Record<string, number>),
                 period: period,

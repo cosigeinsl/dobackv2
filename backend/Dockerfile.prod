@@ -8,21 +8,26 @@ RUN apk add --no-cache \
     g++ \
     postgresql-client
 
-# Establecer directorio de trabajo
+# Establecer directorio de trabajo (contexto de build = raíz del repo)
 WORKDIR /app
 
-# Copiar archivos de dependencias
-COPY package*.json ./
-COPY prisma ./prisma/
+# Copiar archivos de dependencias (desde raíz: backend/ y prisma/)
+COPY backend/package*.json ./
+COPY prisma/schema.prisma ./prisma/schema.prisma
 
-# Instalar dependencias
-RUN npm ci --only=production && npm cache clean --force
+# Instalar todas las deps (incl. dev) para que tsc resuelva tipos y módulos
+RUN npm ci && npm cache clean --force
 
-# Copiar código fuente
-COPY . .
+# Copiar código fuente del backend (incluye backend/prisma/migrations)
+COPY backend/ ./
+# Restaurar schema desde raíz (backend/prisma no tiene schema.prisma)
+COPY prisma/schema.prisma ./prisma/schema.prisma
 
-# Generar cliente Prisma
-RUN npx prisma generate
+# Ajustar output del cliente Prisma (en contenedor /app = backend root, no hay ../backend)
+RUN sed -i.bak 's|../backend/node_modules|../node_modules|g' prisma/schema.prisma && rm -f prisma/schema.prisma.bak
+
+# Generar cliente Prisma (schema en /app/prisma)
+RUN npx prisma generate --schema=prisma/schema.prisma
 
 # Compilar TypeScript
 RUN npm run build
@@ -30,11 +35,23 @@ RUN npm run build
 # Etapa de producción
 FROM node:18-alpine AS production
 
-# Instalar dependencias del sistema
+# Instalar dependencias del sistema + Chromium para Puppeteer (generación PDF)
 RUN apk add --no-cache \
     postgresql-client \
     curl \
-    dumb-init
+    dumb-init \
+    chromium \
+    nss \
+    freetype \
+    freetype-dev \
+    harfbuzz \
+    ca-certificates \
+    ttf-freefont \
+    fontconfig
+
+# Puppeteer: usar Chromium del sistema (no descargar el del paquete)
+ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
 # Crear usuario no-root
 RUN addgroup -g 1001 -S nodejs && \
@@ -43,11 +60,11 @@ RUN addgroup -g 1001 -S nodejs && \
 # Establecer directorio de trabajo
 WORKDIR /app
 
-# Copiar archivos de dependencias
-COPY package*.json ./
+# Copiar archivos de dependencias (solo package*.json del backend)
+COPY backend/package*.json ./
 
-# Instalar solo dependencias de producción
-RUN npm ci --only=production && npm cache clean --force
+# Instalar solo dependencias de producción; pg explícito (requerido por src/config/database.ts)
+RUN npm ci --omit=dev && npm install pg && npm cache clean --force
 
 # Copiar código compilado
 COPY --from=builder /app/dist ./dist
@@ -74,4 +91,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
 
 # Comando de inicio
 ENTRYPOINT ["dumb-init", "--"]
-CMD ["node", "dist/index.js"]
+CMD ["node", "dist/src/index.js"]

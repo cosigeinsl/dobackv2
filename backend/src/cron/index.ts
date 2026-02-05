@@ -8,11 +8,11 @@
 
 import * as cron from 'node-cron';
 import { AlertService } from '../services/AlertService';
-import { ScheduledReportService } from '../services/ScheduledReportService';
 import { ingestionService } from '../services/IngestionService';
-import { initializeReportScheduler } from '../services/ReportScheduler';
 import { MetricAggregationService } from '../services/MetricAggregationService';
 import { PerformanceAlertService } from '../services/PerformanceAlertService';
+import { initializeReportScheduler } from '../services/ReportScheduler';
+import { ScheduledReportService } from '../services/ScheduledReportService';
 import { logger } from '../utils/logger';
 
 /**
@@ -55,10 +55,10 @@ export function initializeCronJobs(): void {
     logger.info('✅ Cron jobs de verificación de archivos configurados (cada 2 horas: 07:00, 09:00, 11:00, 13:00, 15:00, 17:00)');
 
     // ==================== INGESTA AUTOMÁTICA - ESCANEO Y PROCESAMIENTO PERIÓDICO ====================
-    // Ejecutar escaneo cada 30 minutos para detectar archivos nuevos
+    // Ejecutar escaneo cada 6 horas para detectar archivos nuevos
     // Después del escaneo, procesa automáticamente los grupos completos (con los 3 archivos obligatorios)
     cron.schedule(
-        '*/30 * * * *',  // Cada 30 minutos
+        '0 */6 * * *',  // Cada 6 horas (00:00, 06:00, 12:00, 18:00)
         async () => {
             logger.info('⏰ Ejecutando escaneo periódico de ingesta automática');
             try {
@@ -92,7 +92,7 @@ export function initializeCronJobs(): void {
         }
     );
 
-    logger.info('✅ Cron job de escaneo y procesamiento periódico de ingesta configurado (cada 30 minutos)');
+    logger.info('✅ Cron job de escaneo y procesamiento periódico de ingesta configurado (cada 6 horas)');
 
     // ==================== INICIALIZACIÓN DE REPORTES PROGRAMADOS ====================
     // Inicializar reportes programados al arrancar el servidor

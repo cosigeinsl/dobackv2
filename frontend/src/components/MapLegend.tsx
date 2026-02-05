@@ -1,15 +1,16 @@
 import { Box, Stack, Typography } from '@mui/material';
 import React from 'react';
+import { SEVERITY_COLORS_STABILITY } from '../constants/severityColors';
 
 /**
- * Pequeña leyenda flotante que muestra los colores asociados a los niveles de severidad
- * de los eventos de estabilidad.
+ * Leyenda del mapa: colores de severidad de eventos de estabilidad (grave, moderada, leve).
+ * Mismos colores que popups, pastillas del ranking y marcadores.
  */
 const MapLegend: React.FC = () => {
     const items: { color: string; label: string }[] = [
-        { color: '#E53935', label: 'Crítico (< 10 %)' },
-        { color: '#FFA000', label: 'Peligroso (10-30 %)' },
-        { color: '#FFEB3B', label: 'Moderado (30-50 %)' },
+        { color: SEVERITY_COLORS_STABILITY.grave.main, label: 'Grave' },
+        { color: SEVERITY_COLORS_STABILITY.moderada.main, label: 'Moderada' },
+        { color: SEVERITY_COLORS_STABILITY.leve.main, label: 'Leve' },
     ];
 
     return (

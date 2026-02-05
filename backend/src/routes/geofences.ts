@@ -140,7 +140,8 @@ router.post('/create-real-data', async (req: Request, res: Response) => {
             organization = await prisma.organization.create({
                 data: {
                     name: 'Bomberos Madrid',
-                    apiKey: 'BOMBEROS-MADRID-DEFAULT'
+                    apiKey: 'BOMBEROS-MADRID-DEFAULT',
+                    updatedAt: new Date()
                 }
             });
         }
@@ -165,7 +166,8 @@ router.post('/create-real-data', async (req: Request, res: Response) => {
                     geometryCenter: geofenceData.geometryCenter,
                     geometryRadius: geofenceData.geometryRadius,
                     tag: geofenceData.tag,
-                    organizationId: organization.id
+                    updatedAt: new Date(),
+                    Organization: { connect: { id: organization.id } }
                 }
             });
             createdGeofences.push(geofence);

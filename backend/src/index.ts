@@ -1,22 +1,23 @@
 import { createServer } from 'http';
 import { app } from './config/server';
 import { initializeCronJobs } from './cron';
+import { redisService } from './services/redisService';
 import { WebSocketService } from './services/WebSocketService';
 import { logger } from './utils/logger';
 import { AlertWebSocket } from './websocket/alertWebSocket';
-import { AutomaticDataUploadService } from './services/AutomaticDataUploadService';
 
-// ✅ Inicializar worker de reportes BullMQ
+// ✅ Inicializar worker de reportes BullMQ; si Redis conecta antes, se aplica noeviction y se evita el aviso de BullMQ
 try {
-    import('./workers/reportWorker').then(() => {
-        // ✅ Reducir log - solo en modo debug
-        logger.debug('✅ Report worker iniciado y listo para procesar trabajos');
-    }).catch((error) => {
-        // ✅ Solo loggear si realmente hay un error crítico
-        logger.debug('⚠️ No se pudo iniciar report worker (Redis puede no estar disponible)', {
-            error: error.message
+    redisService
+        .connect()
+        .then(() => import('./workers/reportWorker'))
+        .catch(() => import('./workers/reportWorker')) // Si Redis no está, cargar worker igual (intentará conectar)
+        .then(() => logger.debug('✅ Report worker iniciado y listo para procesar trabajos'))
+        .catch((error) => {
+            logger.debug('⚠️ No se pudo iniciar report worker (Redis puede no estar disponible)', {
+                error: error?.message ?? String(error)
+            });
         });
-    });
 } catch (error: any) {
     logger.debug('⚠️ Error importando report worker', { error: error.message });
 }
@@ -95,6 +96,15 @@ server.listen(PORT, HOST, async () => {
     logger.info(`🚀 Servidor iniciado en ${HOST}:${PORT}`);
     // Iniciar cron jobs (ingesta automática, verificaciones, etc.)
     initializeCronJobs();
+
+    // Avisar si Redis no está corriendo (tras dar tiempo a la conexión inicial)
+    setTimeout(() => {
+        if (!redisService.isConnected()) {
+            logger.warn(
+                '⚠️ Redis NO está corriendo - caché y colas deshabilitados. Para habilitar: iniciar Redis en localhost:6379 (ej. docker-compose -f frontend/frontend/docker-compose.redis.yml up -d).'
+            );
+        }
+    }, 3500);
 
     // ✅ INGESTA MANUAL: El usuario iniciará la ingesta manualmente cuando lo desee
     // Para iniciar la ingesta, usar: POST /api/ingestion/start-watcher

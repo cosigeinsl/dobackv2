@@ -3,11 +3,13 @@ import { z } from 'zod';
 import { AppError } from '../middleware/error';
 import { AuthService } from '../services/auth';
 import {
+    AuthRequest,
     GetCurrentUserResponse,
     LogoutRequest,
     LogoutResponse,
     RefreshTokenRequest,
     RefreshTokenResponse,
+    UserRole,
     VerifyTokenRequest,
     VerifyTokenResponse
 } from '../types/auth';
@@ -102,7 +104,12 @@ export class AuthController {
             const result = await this.authService.verifyToken(token);
             logger.info('Resultado de verificación de token', { result });
 
-            res.json(result);
+            const response: VerifyTokenResponse = {
+                success: result.success,
+                valid: !!(result as { data?: unknown }).data,
+                error: result.success ? undefined : (result as { message?: string }).message,
+            };
+            res.json(response);
         } catch (error) {
             logger.error('Error al verificar token', { error });
             res.status(401).json({
@@ -121,7 +128,12 @@ export class AuthController {
             const { refreshToken } = req.body;
             const result = await this.authService.refreshToken(refreshToken);
 
-            res.json(result);
+            const response: RefreshTokenResponse = {
+                success: result.success,
+                data: result.data ? { token: result.data.access_token } : undefined,
+                error: result.success ? undefined : (result as { message?: string }).message,
+            };
+            res.json(response);
         } catch (error) {
             logger.error('Error en refresh token', { error });
 
@@ -143,8 +155,8 @@ export class AuthController {
         try {
             const token = req.headers.authorization?.split(' ')[1];
             if (token) {
-                const result = await this.authService.logout(token);
-                res.json(result);
+                await this.authService.logout(token);
+                res.json({ success: true, message: 'Sesión cerrada' });
             } else {
                 res.json({
                     success: true,
@@ -161,7 +173,7 @@ export class AuthController {
         }
     };
 
-    getCurrentUser = async (req: Request, res: Response<GetCurrentUserResponse>) => {
+    getCurrentUser = async (req: AuthRequest, res: Response<GetCurrentUserResponse>) => {
         try {
             if (!req.user?.id) {
                 return res.status(401).json({
@@ -171,7 +183,12 @@ export class AuthController {
             }
 
             const result = await this.authService.getCurrentUser(req.user.id);
-            res.json(result);
+            const response: GetCurrentUserResponse = {
+                success: result.success,
+                data: result.data ? { ...result.data, role: result.data.role as UserRole } : undefined,
+                error: result.error,
+            };
+            res.json(response);
         } catch (error) {
             logger.error('Error al obtener usuario actual', { error });
             res.status(500).json({

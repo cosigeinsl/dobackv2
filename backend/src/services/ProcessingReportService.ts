@@ -146,7 +146,7 @@ export class ProcessingReportService {
                 return null;
             }
 
-            return report.reportData as ProcessingReportData;
+            return report.reportData as unknown as ProcessingReportData;
         } catch (error: any) {
             logger.error(`❌ Error obteniendo último reporte: ${error.message}`);
             throw error;
@@ -224,7 +224,7 @@ export class ProcessingReportService {
                 return null;
             }
 
-            return report.reportData as ProcessingReportData;
+            return report.reportData as unknown as ProcessingReportData;
         } catch (error: any) {
             logger.error(`❌ Error obteniendo reporte por ID: ${error.message}`);
             throw error;

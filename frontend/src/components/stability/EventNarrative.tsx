@@ -24,6 +24,10 @@ interface EventNarrativeProps {
     roll?: number;
     si?: number;
     rotativo?: boolean;
+    // ✅ FASE 5: Campos de episodio
+    episodeStartTs?: number;
+    episodeEndTs?: number;
+    siMinTs?: number;
     // Modo de visualización
     mode?: 'full' | 'short';
 }
@@ -60,6 +64,9 @@ export function EventNarrative({
     roll, 
     si, 
     rotativo,
+    episodeStartTs,
+    episodeEndTs,
+    siMinTs,
     mode = 'full'
 }: EventNarrativeProps) {
     
@@ -85,6 +92,15 @@ export function EventNarrative({
         rotativo
     });
     
+    // ✅ FASE 5: Calcular duración del episodio si está disponible
+    const episodeDuration = episodeStartTs && episodeEndTs 
+        ? ((episodeEndTs - episodeStartTs) / 1000).toFixed(1) 
+        : null;
+    
+    // ✅ FASE 5: Mostrar todos los tipos, no solo el primero
+    const allTypes = type.split(',').map(t => t.trim()).filter(t => t);
+    const hasMultipleTypes = allTypes.length > 1;
+    
     return (
         <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -93,6 +109,24 @@ export function EventNarrative({
                     {narrative}
                 </p>
             </div>
+            
+            {/* ✅ FASE 5: Mostrar todos los tipos si hay múltiples */}
+            {hasMultipleTypes && (
+                <div className="ml-6 mt-1">
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                        Tipos: {allTypes.join(', ')}
+                    </p>
+                </div>
+            )}
+            
+            {/* ✅ FASE 5: Mostrar duración del episodio si está disponible */}
+            {episodeDuration && (
+                <div className="ml-6 mt-1">
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                        Duración: {episodeDuration}s
+                    </p>
+                </div>
+            )}
         </div>
     );
 }
@@ -201,9 +235,12 @@ function getMainDescription(
         }
     }
     
-    // Añadir tipos secundarios
-    if (types.includes('RIESGO_VUELCO') && primaryType !== 'RIESGO_VUELCO') {
-        description += ' con riesgo de vuelco';
+    // ✅ FASE 5: Añadir todos los tipos secundarios si hay múltiples
+    if (types.length > 1) {
+        const secondaryTypes = types.slice(1);
+        if (secondaryTypes.length > 0) {
+            description += ` (${secondaryTypes.join(', ')})`;
+        }
     }
     
     return description;

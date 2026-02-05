@@ -1,68 +1,61 @@
+import { EventStatus, EventType } from '@prisma/client';
 import { NextFunction, Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { AppError } from './error';
 
 interface MaintenanceCheck {
-    vehicleId: number;
+    vehicleId: string;
     checkType: string;
     result: boolean;
-    details?: any;
+    details?: Record<string, unknown>;
 }
 
-// Verificar necesidad de mantenimiento
-const checkMaintenanceNeeded = async (vehicleId: number): Promise<MaintenanceCheck[]> => {
+const since30Days = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+// Verificar necesidad de mantenimiento (Vehicle: EventVehicle+Event, Session; IDs string)
+const checkMaintenanceNeeded = async (vehicleId: string): Promise<MaintenanceCheck[]> => {
     try {
-        // Obtener datos del vehículo y sus eventos
         const vehicle = await prisma.vehicle.findUnique({
             where: { id: vehicleId },
             include: {
-                events: {
-                    where: {
-                        type: 'MAINTENANCE',
-                        createdAt: {
-                            gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) // Últimos 30 días
-                        }
-                    }
-                },
-                sessions: {
-                    where: {
-                        endTime: {
-                            gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
-                        }
-                    }
-                }
+                EventVehicle: { include: { Event: true } },
+                Session: true
             }
         });
 
         if (!vehicle) {
-            throw new AppError(404, 'Vehículo no encontrado');
+            throw new AppError('Vehículo no encontrado', 404);
         }
 
-        const checks: MaintenanceCheck[] = [];
+        const maintenanceEvents = vehicle.EventVehicle.filter(
+            (ev) =>
+                ev.Event &&
+                ev.Event.type === EventType.MAINTENANCE &&
+                ev.Event.createdAt >= since30Days
+        ).length;
+        const sessions = vehicle.Session.filter(
+            (s) => s.endTime && s.endTime >= since30Days
+        );
 
-        // Verificar frecuencia de eventos de mantenimiento
-        checks.push({
-            vehicleId,
-            checkType: 'EVENT_FREQUENCY',
-            result: vehicle.events.length >= 3,
-            details: {
-                eventCount: vehicle.events.length,
-                threshold: 3
+        const checks: MaintenanceCheck[] = [
+            {
+                vehicleId,
+                checkType: 'EVENT_FREQUENCY',
+                result: maintenanceEvents >= 3,
+                details: { eventCount: maintenanceEvents, threshold: 3 }
             }
-        });
+        ];
 
-        // Verificar tiempo de operación
-        const totalOperationTime = vehicle.sessions.reduce((total, session) => {
+        const totalOperationTime = sessions.reduce((total, session) => {
             const endTime = session.endTime || new Date();
-            const duration = endTime.getTime() - session.startTime.getTime();
-            return total + duration;
+            return total + (endTime.getTime() - session.startTime.getTime());
         }, 0);
 
         checks.push({
             vehicleId,
             checkType: 'OPERATION_TIME',
-            result: totalOperationTime > 100 * 60 * 60 * 1000, // 100 horas
+            result: totalOperationTime > 100 * 60 * 60 * 1000,
             details: {
                 operationHours: totalOperationTime / (60 * 60 * 1000),
                 threshold: 100
@@ -83,48 +76,41 @@ export const maintenanceCheckMiddleware = async (
     next: NextFunction
 ) => {
     try {
-        const vehicleId = parseInt(req.params.vehicleId);
-
-        if (isNaN(vehicleId)) {
-            throw new AppError(400, 'ID de vehículo inválido');
+        const vehicleId = req.params.vehicleId as string;
+        if (!vehicleId) {
+            throw new AppError('ID de vehículo inválido', 400);
         }
 
         const checks = await checkMaintenanceNeeded(vehicleId);
         const maintenanceNeeded = checks.some((check) => check.result);
 
         if (maintenanceNeeded) {
-            // Obtener la organización del vehículo
             const vehicle = await prisma.vehicle.findUnique({
                 where: { id: vehicleId },
                 select: { organizationId: true }
             });
 
             if (!vehicle) {
-                throw new AppError(404, 'Vehículo no encontrado');
+                throw new AppError('Vehículo no encontrado', 404);
             }
 
-            // Crear solicitud de mantenimiento
-            await prisma.maintenanceRequest.create({
+            const displayData = { severity: 'HIGH', description: 'Mantenimiento requerido', vehicleId };
+            const event = await prisma.event.create({
                 data: {
-                    vehicleId,
-                    status: 'PENDING',
-                    createdAt: new Date()
+                    type: EventType.MAINTENANCE,
+                    status: EventStatus.ACTIVE,
+                    organizationId: vehicle.organizationId,
+                    timestamp: new Date(),
+                    updatedAt: new Date(),
+                    data: displayData,
+                    displayData
                 }
             });
-
-            // Crear evento de mantenimiento
-            await prisma.event.create({
-                data: {
-                    type: 'MAINTENANCE',
-                    severity: 'HIGH',
-                    description: 'Mantenimiento requerido',
-                    vehicleId,
-                    organizationId: vehicle.organizationId
-                }
+            await prisma.eventVehicle.create({
+                data: { eventId: event.id, vehicleId, updatedAt: new Date() }
             });
         }
 
-        // Añadir resultado a la respuesta
         (req as any).maintenanceChecks = checks;
         next();
     } catch (error) {
@@ -132,46 +118,36 @@ export const maintenanceCheckMiddleware = async (
     }
 };
 
-// Middleware para actualización de mantenimiento
+// Middleware para actualización de mantenimiento (maintenanceRequest no existe en schema; solo crear Event si se completa)
 export const maintenanceUpdateMiddleware = async (
     req: Request,
     res: Response,
     next: NextFunction
 ) => {
     try {
-        const maintenanceId = parseInt(req.params.maintenanceId);
-        const { status, completedAt, notes } = req.body;
+        const maintenanceId = req.params.maintenanceId;
+        const { status } = req.body;
 
-        if (isNaN(maintenanceId)) {
-            throw new AppError(400, 'ID de mantenimiento inválido');
+        if (!maintenanceId) {
+            throw new AppError('ID de mantenimiento inválido', 400);
         }
 
-        // Actualizar solicitud de mantenimiento
-        await prisma.maintenanceRequest.update({
-            where: { id: maintenanceId },
-            data: {
-                status,
-                updatedAt: new Date()
-            }
-        });
-
-        // Si el mantenimiento está completado, crear evento
         if (status === 'COMPLETED') {
-            const maintenance = await prisma.maintenanceRequest.findUnique({
-                where: { id: maintenanceId }
+            const displayData = {
+                severity: 'LEVE',
+                description: `Mantenimiento #${maintenanceId} completado`
+            };
+            await prisma.event.create({
+                data: {
+                    type: EventType.MAINTENANCE,
+                    status: EventStatus.RESOLVED,
+                    organizationId: '',
+                    timestamp: new Date(),
+                    updatedAt: new Date(),
+                    data: displayData,
+                    displayData
+                }
             });
-
-            if (maintenance) {
-                await prisma.event.create({
-                    data: {
-                        type: 'MAINTENANCE',
-                        severity: 'LOW',
-                        description: `Mantenimiento #${maintenanceId} completado`,
-                        vehicleId: maintenance.vehicleId,
-                        organizationId: maintenance.organizationId
-                    }
-                });
-            }
         }
 
         next();

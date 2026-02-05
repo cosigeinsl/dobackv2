@@ -1,20 +1,14 @@
 import { SessionStatus, SessionType } from '@prisma/client';
 import { Request, Response } from 'express';
-import { existsSync, mkdir, writeFile } from 'fs';
+import { existsSync } from 'fs';
+import { mkdir, writeFile } from 'fs/promises';
 import { join } from 'path';
 import { prisma } from '../lib/prisma';
 import { DataProcessor } from '../services/dataProcessor';
 import { createLogger } from '../utils/logger';
 
 const logger = createLogger('DataController');
-const dataProcessor = new DataProcessor(join(process.cwd(), 'data'));
-
-
-interface AuthenticatedRequest extends Request {
-    user: {
-        id: string;
-    };
-}
+const dataProcessor = new DataProcessor();
 
 interface StabilityMeasurement {
     timestamp: Date;
@@ -46,7 +40,7 @@ interface Session {
 }
 
 export class DataController {
-    public async uploadFile(req: AuthenticatedRequest, res: Response): Promise<void> {
+    public async uploadFile(req: Request, res: Response): Promise<void> {
         try {
             if (!req.file) {
                 res.status(400).json({ error: 'No file uploaded' });
@@ -108,10 +102,11 @@ export class DataController {
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a sesiones sin organizationId');
-                return res.status(400).json({
+                res.status(400).json({
                     success: false,
                     message: 'Se requiere organizationId'
                 });
+                return;
             }
 
             const sessions = await prisma.session.findMany({
@@ -128,10 +123,10 @@ export class DataController {
                     }
                 },
                 include: {
-                    stabilityMeasurements: true,
-                    gpsMeasurements: true,
-                    canMeasurements: true,
-                    vehicle: true
+                    StabilityMeasurement: true,
+                    GpsMeasurement: true,
+                    CanMeasurement: true,
+                    Vehicle: true
                 },
                 orderBy: {
                     startTime: 'desc'
@@ -152,10 +147,10 @@ export class DataController {
         try {
             const { sessionId } = req.params;
 
-            const session = (await prisma.session.findUnique({
+            const session = await prisma.session.findUnique({
                 where: { id: sessionId },
                 include: {
-                    stabilityMeasurements: {
+                    StabilityMeasurement: {
                         select: {
                             timestamp: true,
                             roll: true,
@@ -171,11 +166,11 @@ export class DataController {
                             si: true
                         }
                     },
-                    gpsMeasurements: true,
-                    canMeasurements: true,
-                    vehicle: true
+                    GpsMeasurement: true,
+                    CanMeasurement: true,
+                    Vehicle: true
                 }
-            })) as Session | null;
+            });
 
             if (!session) {
                 res.status(404).json({ error: 'Session not found' });
@@ -185,7 +180,7 @@ export class DataController {
             // Transformar los datos de estabilidad al formato esperado
             const transformedSession = {
                 ...session,
-                stabilityData: session.stabilityMeasurements.map((data) => ({
+                stabilityData: session.StabilityMeasurement.map((data) => ({
                     timestamp: data.timestamp,
                     roll: data.roll,
                     pitch: data.pitch,

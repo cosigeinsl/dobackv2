@@ -12,6 +12,7 @@ interface RequestMetrics {
     method: string;
     path: string;
     status: number;
+    statusCode?: number; // alias for status (HTTP status code)
     responseTime: number;
     timestamp: Date;
 }
@@ -181,7 +182,7 @@ async function persistMetric(metric: RequestMetrics, req: Request) {
                 labels: {
                     method: metric.method,
                     route: metric.path,
-                    status: metric.statusCode
+                    status: String(metric.status ?? (metric as { statusCode?: number }).statusCode ?? '')
                 },
                 timestamp: metric.timestamp,
                 organizationId: orgId
@@ -198,7 +199,7 @@ async function persistMetric(metric: RequestMetrics, req: Request) {
                 labels: {
                     method: metric.method,
                     route: metric.path,
-                    status: metric.statusCode
+                    status: String(metric.status ?? (metric as { statusCode?: number }).statusCode ?? '')
                 },
                 timestamp: metric.timestamp,
                 organizationId: orgId

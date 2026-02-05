@@ -52,9 +52,10 @@ export const configurePassport = () => {
 
                         if (!organization) {
                             organization = await prisma.organization.create({
-                                data: { 
+                                data: {
                                     name: 'Organización Principal',
-                                    apiKey: `org-${Date.now()}-${Math.random().toString(36).substring(7)}`
+                                    apiKey: `org-${Date.now()}-${Math.random().toString(36).substring(7)}`,
+                                    updatedAt: new Date(),
                                 },
                             });
                         }
@@ -71,8 +72,9 @@ export const configurePassport = () => {
                                 password: '', // No se usa password para OAuth
                                 role,
                                 status: 'ACTIVE',
-                                organizationId: organization.id,
+                                Organization: { connect: { id: organization.id } },
                                 googleId: profile.id,
+                                updatedAt: new Date(),
                             },
                             include: { Organization: true },
                         });

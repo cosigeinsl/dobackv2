@@ -17,6 +17,7 @@ import {
     useMap
 } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
+import { getStabilitySeverityColor, getSpeedSeverityColor } from '../../constants/severityColors';
 import { logger } from '../../utils/logger';
 import ClusterPopup from '../ClusterPopup';
 import EventDetailsErrorBoundary from '../EventDetailsErrorBoundary';
@@ -176,21 +177,9 @@ const MapControls: React.FC<{
     );
 };
 
-// Función para obtener color de severidad
+// Colores de severidad unificados (leyenda, popups, pastillas)
 const getSeverityColor = (severity: string, eventType?: 'stability' | 'speed'): string => {
-    const sev = severity?.toLowerCase() || 'medium';
-
-    // ✅ Eventos de velocidad usan colores azules
-    if (eventType === 'speed') {
-        if (sev === 'grave' || sev === 'critical') return '#2563eb'; // Azul oscuro
-        if (sev === 'moderada' || sev === 'high') return '#3b82f6'; // Azul
-        return '#60a5fa'; // Azul claro
-    }
-
-    // Eventos de estabilidad usan colores naranjas/rojos
-    if (sev === 'grave' || sev === 'critical') return '#dc2626'; // Rojo
-    if (sev === 'moderada' || sev === 'high') return '#ea580c'; // Naranja
-    return '#ca8a04'; // Amarillo
+    return eventType === 'speed' ? getSpeedSeverityColor(severity) : getStabilitySeverityColor(severity);
 };
 
 // Función para obtener nombre del tipo de evento
@@ -404,7 +393,7 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                             weight: 2
                         }}
                     >
-                        <Popup maxWidth={400} autoPan={true} closeOnClick={false}>
+                        <Popup maxWidth={320} autoPan={true} closeOnClick={false}>
                             <SpeedViolationPopup
                                 violation={violationData}
                                 getRoadTypeText={getRoadTypeText}

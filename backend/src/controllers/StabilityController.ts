@@ -1,7 +1,8 @@
 
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
 import { v4 as uuidv4 } from 'uuid';
+import { prisma } from '../lib/prisma';
+import { AuthRequest } from '../types/auth';
 import { logger } from '../utils/logger';
 
 
@@ -37,7 +38,7 @@ export class StabilityController {
                 where: {
                     vehicleId: vehicleId,
                     organizationId: orgId,
-                    stabilityMeasurements: {
+                    StabilityMeasurement: {
                         some: {}
                     }
                 },
@@ -52,8 +53,8 @@ export class StabilityController {
                     },
                     _count: {
                         select: {
-                            stabilityMeasurements: true,
-                            gpsMeasurements: true,
+                            StabilityMeasurement: true,
+                            GpsMeasurement: true,
                             stability_events: true
                         }
                     }
@@ -70,7 +71,7 @@ export class StabilityController {
                 where: {
                     vehicleId: vehicleId,
                     organizationId: orgId,
-                    stabilityMeasurements: {
+                    StabilityMeasurement: {
                         some: {}
                     }
                 }
@@ -87,8 +88,8 @@ export class StabilityController {
                     ? Math.floor((session.endTime.getTime() - session.startTime.getTime()) / 1000)
                     : 0,
                 status: session.status,
-                dataPoints: session._count.stabilityMeasurements,
-                gpsPoints: session._count.gpsMeasurements,
+                dataPoints: session._count.StabilityMeasurement,
+                gpsPoints: session._count.GpsMeasurement,
                 events: session._count.stability_events,
                 sessionNumber: session.sessionNumber,
                 type: session.type
@@ -163,8 +164,8 @@ export class StabilityController {
                     },
                     _count: {
                         select: {
-                            stabilityMeasurements: true,
-                            gpsMeasurements: true,
+                            StabilityMeasurement: true,
+                            GpsMeasurement: true,
                             stability_events: true
                         }
                     }
@@ -184,8 +185,8 @@ export class StabilityController {
                 vehicleName: session.Vehicle.name,
                 startTime: session.startTime.toISOString(),
                 endTime: session.endTime?.toISOString() || null,
-                dataPoints: session._count.stabilityMeasurements,
-                gpsPoints: session._count.gpsMeasurements,
+                dataPoints: session._count.StabilityMeasurement,
+                gpsPoints: session._count.GpsMeasurement,
                 events: session._count.stability_events
             }));
 
@@ -229,8 +230,8 @@ export class StabilityController {
                     },
                     _count: {
                         select: {
-                            stabilityMeasurements: true,
-                            gpsMeasurements: true,
+                            StabilityMeasurement: true,
+                            GpsMeasurement: true,
                             stability_events: true
                         }
                     }
@@ -306,14 +307,14 @@ export class StabilityController {
                     minSI
                 },
                 counts: {
-                    stabilityMeasurements: session._count.stabilityMeasurements,
-                    gpsMeasurements: session._count.gpsMeasurements,
+                    stabilityMeasurements: session._count.StabilityMeasurement,
+                    gpsMeasurements: session._count.GpsMeasurement,
                     events: session._count.stability_events
                 },
                 version: 1
             };
 
-            logger.info('Sesión de estabilidad obtenida', { sessionId: id, dataPoints: session._count.stabilityMeasurements });
+            logger.info('Sesión de estabilidad obtenida', { sessionId: id, dataPoints: session._count.StabilityMeasurement });
 
             res.json({
                 success: true,
@@ -595,7 +596,7 @@ export class StabilityController {
         try {
             const { sessionIds } = req.body;
             const orgId = req.orgId!;
-            const userId = req.user?.id;
+            const userId = (req as AuthRequest).user?.id;
 
             if (!sessionIds || !Array.isArray(sessionIds) || sessionIds.length < 2) {
                 return res.status(400).json({
@@ -621,7 +622,7 @@ export class StabilityController {
                     },
                     _count: {
                         select: {
-                            stabilityMeasurements: true,
+                            StabilityMeasurement: true,
                             stability_events: true
                         }
                     }
@@ -648,13 +649,13 @@ export class StabilityController {
                     if (measurements.length === 0) {
                         return {
                             sessionId: session.id,
-                            vehicleName: session.Vehicle.name,
+                            vehicleName: session.Vehicle?.name ?? 'N/A',
                             startTime: session.startTime.toISOString(),
                             stabilityScore: 0,
                             avgSI: 0,
                             maxSI: 0,
-                            criticalEvents: session._count.stability_events,
-                            dataPoints: session._count.stabilityMeasurements
+                            criticalEvents: session._count?.stability_events ?? 0,
+                            dataPoints: session._count?.StabilityMeasurement ?? 0
                         };
                     }
 
@@ -665,7 +666,7 @@ export class StabilityController {
 
                     return {
                         sessionId: session.id,
-                        vehicleName: session.Vehicle.name,
+                        vehicleName: session.Vehicle?.name ?? 'N/A',
                         startTime: session.startTime.toISOString(),
                         endTime: session.endTime?.toISOString(),
                         duration: session.endTime
@@ -675,8 +676,8 @@ export class StabilityController {
                         avgSI,
                         maxSI,
                         minSI: Math.min(...siValues),
-                        criticalEvents: session._count.stability_events,
-                        dataPoints: session._count.stabilityMeasurements,
+                        criticalEvents: session._count?.stability_events ?? 0,
+                        dataPoints: session._count?.StabilityMeasurement ?? 0,
                         maxLateralAcc: Math.max(...measurements.map(m => Math.abs(m.ay))),
                         maxRoll: Math.max(...measurements.map(m => Math.abs(m.roll || 0)))
                     };

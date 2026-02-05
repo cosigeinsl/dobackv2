@@ -76,14 +76,15 @@ class AlertsDatabaseService extends EventEmitter {
                     vehicleId: data.vehicleId,
                     vehicleName: data.vehicleName,
                     location: data.location,
-                    organizationId: data.organizationId,
+                    Organization: { connect: { id: data.organizationId } },
                     acknowledged: data.acknowledged || false,
                     acknowledgedBy: data.acknowledgedBy,
                     acknowledgedAt: data.acknowledgedAt,
                     escalationLevel: data.escalationLevel || 0,
                     autoResolved: data.autoResolved || false,
                     resolvedAt: data.resolvedAt,
-                    metadata: data.metadata
+                    metadata: data.metadata,
+                    updatedAt: new Date()
                 }
             });
 
@@ -322,9 +323,10 @@ class AlertsDatabaseService extends EventEmitter {
                     conditions: data.conditions,
                     severity: data.severity,
                     enabled: data.enabled,
-                    organizationId: data.organizationId,
+                    Organization: { connect: { id: data.organizationId } },
                     escalationConfig: data.escalationConfig,
-                    notificationConfig: data.notificationConfig
+                    notificationConfig: data.notificationConfig,
+                    updatedAt: new Date()
                 }
             });
 

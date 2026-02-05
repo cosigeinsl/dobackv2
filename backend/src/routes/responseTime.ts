@@ -386,30 +386,30 @@ router.get('/performance', async (req: Request, res: Response) => {
         const performance = {
             period,
             summary: {
-                totalIncidents: stats.totalIncidents,
-                averageResponseTime: stats.averageResponseTime,
-                targetCompliance: stats.targetCompliance,
-                grade: this.calculateOverallGrade(stats.targetCompliance),
-                trend: this.calculateTrend(stats.trends),
-                benchmark: stats.benchmarks
+                totalIncidents: stats?.totalIncidents ?? 0,
+                averageResponseTime: stats?.averageResponseTime ?? 0,
+                targetCompliance: stats?.targetCompliance ?? 0,
+                grade: calculateOverallGrade(stats?.targetCompliance ?? 0),
+                trend: calculateTrend(stats?.trends ?? []),
+                benchmark: stats?.benchmarks ?? {}
             },
-            byZone: stats.byZone.map(zone => ({
+            byZone: (stats?.byZone ?? []).map(zone => ({
                 ...zone,
-                grade: this.calculateGrade(zone.compliance),
-                status: this.getZoneStatus(zone.averageTime, zone.compliance)
+                grade: calculateGrade(zone?.compliance ?? 0),
+                status: getZoneStatus(zone?.averageTime ?? 0, zone?.compliance ?? 0)
             })),
-            byVehicle: stats.byVehicle.map(vehicle => ({
+            byVehicle: (stats?.byVehicle ?? []).map(vehicle => ({
                 ...vehicle,
-                grade: this.calculateGrade(vehicle.efficiency),
-                status: this.getVehicleStatus(vehicle.averageTime, vehicle.efficiency)
+                grade: calculateGrade(vehicle?.efficiency ?? 0),
+                status: getVehicleStatus(vehicle?.averageTime ?? 0, vehicle?.efficiency ?? 0)
             })),
             alerts: {
-                total: serviceStats.totalAlerts,
-                active: serviceStats.activeAlerts,
-                acknowledged: serviceStats.acknowledgedAlerts,
-                resolved: serviceStats.resolvedAlerts
+                total: serviceStats?.totalAlerts ?? 0,
+                active: serviceStats?.activeAlerts ?? 0,
+                acknowledged: serviceStats?.acknowledgedAlerts ?? 0,
+                resolved: serviceStats?.resolvedAlerts ?? 0
             },
-            recommendations: this.generatePerformanceRecommendations(stats, serviceStats)
+            recommendations: generatePerformanceRecommendations(stats!, serviceStats!)
         };
 
         res.json({

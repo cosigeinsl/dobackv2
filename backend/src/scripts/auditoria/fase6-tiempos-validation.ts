@@ -459,7 +459,7 @@ async function auditFase6Tiempos(
             const reconstructed = reconstructTimesFromGPS(validPoints);
 
             // 5. Obtener tiempos por segmentos (para comparación diagnóstica)
-            const segments = await prisma.operational_state_segments.findMany({
+            const segments = await prisma.operationalStateSegment.findMany({
                 where: { sessionId: session.id },
                 orderBy: { startTime: 'asc' },
                 select: {

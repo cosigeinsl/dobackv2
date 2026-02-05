@@ -58,6 +58,11 @@ app.use((req, res, next) => {
     next();
 });
 
+// ✅ Ruta pública: Web Vitals (sin auth; llamada desde frontend sin sesión)
+import { ObservabilityController } from './controllers/ObservabilityController';
+const observabilityController = new ObservabilityController();
+app.post('/api/observability/web-vitals', observabilityController.captureWebVital.bind(observabilityController));
+
 // Rutas
 import routes from './routes';
 app.use('/api', routes);

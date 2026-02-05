@@ -60,8 +60,9 @@ const getOrganizationId = (req: Request): string | null => {
         return String((req as any).organizationId);
     }
 
-    if (req.user?.organizationId) {
-        return req.user.organizationId;
+    const user = req.user as { organizationId?: string | null } | undefined;
+    if (user?.organizationId) {
+        return user.organizationId;
     }
 
     return null;
@@ -124,7 +125,7 @@ const loadSessionTelemetry = async (
             organizationId
         },
         include: {
-            vehicle: {
+            Vehicle: {
                 select: {
                     name: true,
                     licensePlate: true
@@ -194,7 +195,7 @@ const loadSessionTelemetry = async (
     const sessionEndIso = sessionRecord.endTime
         ? sessionRecord.endTime.toISOString()
         : points.length > 0
-            ? points[points.length - 1].timestamp.toISOString()
+            ? points[points.length - 1].recorded_at
             : null;
 
     const durationSeconds = sessionRecord.endTime
@@ -206,8 +207,8 @@ const loadSessionTelemetry = async (
         )
         : points.length > 1
             ? Math.floor(
-                (new Date(points[points.length - 1].timestamp).getTime() -
-                    new Date(points[0].timestamp).getTime()) /
+                (new Date(points[points.length - 1].recorded_at).getTime() -
+                    new Date(points[0].recorded_at).getTime()) /
                 1000
             )
             : 0;
@@ -227,8 +228,8 @@ const loadSessionTelemetry = async (
     const session: TelemetrySessionMeta = {
         id: sessionRecord.id,
         vehicleId: sessionRecord.vehicleId,
-        vehicleName: sessionRecord.vehicle?.name ?? null,
-        vehiclePlate: sessionRecord.vehicle?.licensePlate ?? null,
+        vehicleName: sessionRecord.Vehicle?.name ?? null,
+        vehiclePlate: sessionRecord.Vehicle?.licensePlate ?? null,
         startTime: sessionRecord.startTime.toISOString(),
         endTime: sessionRecord.endTime ? sessionRecord.endTime.toISOString() : null,
         status: sessionRecord.status,
@@ -365,7 +366,7 @@ export class TelemetryMapController {
                         : {})
                 },
                 include: {
-                    vehicle: {
+                    Vehicle: {
                         select: {
                             name: true,
                             licensePlate: true
@@ -373,7 +374,7 @@ export class TelemetryMapController {
                     },
                     _count: {
                         select: {
-                            gpsMeasurements: true
+                            GpsMeasurement: true
                         }
                     }
                 },
@@ -391,10 +392,10 @@ export class TelemetryMapController {
                 status: session.status,
                 type: session.type,
                 vehicle: {
-                    name: session.vehicle?.name ?? null,
-                    licensePlate: session.vehicle?.licensePlate ?? null
+                    name: session.Vehicle?.name ?? null,
+                    licensePlate: session.Vehicle?.licensePlate ?? null
                 },
-                points: session._count.gpsMeasurements
+                points: session._count.GpsMeasurement
             }));
 
             return res.json({

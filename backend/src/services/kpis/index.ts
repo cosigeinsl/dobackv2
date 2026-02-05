@@ -17,16 +17,13 @@ export type {
     StabilityEventRaw
 } from './repositories/KPIsRepository';
 
-// Timeline Service
-export { kpiTimelineService } from './KPITimelineService';
+// Types/constants from KPIsCalculatorService (used by timeline and summary)
 export type {
     OperationalKey,
     DurationMap,
     DayBoundary,
-    TimelineAggregationResult,
-    StatesResult,
-    TimelineParams
-} from './KPITimelineService';
+    TimelineAggregationResult
+} from '../KPIsCalculatorService';
 export {
     KPI_TIME_ZONE,
     KPI_DEFAULT_KEY,
@@ -39,7 +36,11 @@ export {
     buildDayBoundaries,
     clipDurationToRange,
     getLocalDateString
-} from './KPITimelineService';
+} from '../KPIsCalculatorService';
+
+// Timeline Service
+export { kpiTimelineService } from './KPITimelineService';
+export type { StatesResult, TimelineParams } from './KPITimelineService';
 
 // Activity Service
 export { kpiActivityService } from './KPIActivityService';
@@ -55,5 +56,5 @@ export type { QualityResult } from './KPIQualityService';
 
 // Summary Service (Facade)
 export { kpisSummaryService } from './KPIsSummaryService';
-export type { SummaryParams, KPISummary } from './KPIsSummaryService';
+export type { SummaryParams, SummaryResult as KPISummary } from './KPIsSummaryService';
 

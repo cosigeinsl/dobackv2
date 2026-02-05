@@ -102,16 +102,18 @@ export class AlertsService {
     } catch (error) {
       logger.warn('Timeout generando alertas críticas, retornando alertas básicas', { organizationId });
       // Retornar alertas básicas de ejemplo si hay timeout
-      return [
+      const fallback: OperationalAlert[] = [
         {
           id: 'timeout_fallback_1',
-          type: 'SYSTEM_TIMEOUT',
+          organizationId,
+          type: 'AVAILABILITY_DROP',
           severity: 'MEDIUM',
           message: 'Sistema de alertas temporalmente lento - usando datos básicos',
           action: 'Las alertas completas estarán disponibles pronto',
           createdAt: new Date()
         }
       ];
+      return fallback;
     }
   }
 

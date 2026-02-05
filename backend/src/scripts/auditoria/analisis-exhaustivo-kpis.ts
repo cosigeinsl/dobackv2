@@ -372,7 +372,7 @@ async function analyzeDrivingHours(
         ];
     }
 
-    const segments = await prisma.operational_state_segments.findMany({
+    const segments = await prisma.operationalStateSegment.findMany({
         where: whereClause,
         select: {
             clave: true,
@@ -593,7 +593,7 @@ async function analyzeRotativo(
     logger.info('\n🔄 ANALIZANDO ROTATIVO...');
 
     // 1. Obtener segmentos fuera de parque
-    const segmentosFueraParque = await prisma.operational_state_segments.findMany({
+    const segmentosFueraParque = await prisma.operationalStateSegment.findMany({
         where: {
             sessionId: { in: sessionIds },
             clave: { in: [2, 3, 5] }
@@ -742,7 +742,7 @@ async function analyzeEmergencyDepartures(
         ];
     }
 
-    const segmentsClave2 = await prisma.operational_state_segments.findMany({
+    const segmentsClave2 = await prisma.operationalStateSegment.findMany({
         where: whereClause,
         select: {
             id: true,
@@ -906,7 +906,7 @@ async function analyzeOperationalKeys(
         ];
     }
 
-    const segments = await prisma.operational_state_segments.findMany({
+    const segments = await prisma.operationalStateSegment.findMany({
         where: whereClause,
         select: {
             clave: true,

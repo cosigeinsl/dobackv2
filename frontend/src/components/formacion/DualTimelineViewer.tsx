@@ -47,6 +47,7 @@ import {
 } from '@mui/icons-material';
 import { useSessionsTimeline, useSessionsData } from '../../hooks/useUnifiedDataLoader';
 import { useNarratives } from '../../hooks/useNarratives';
+import { formatDateForAPI } from '../../utils/dateFormatters';
 import { logger } from '../../utils/logger';
 import { OperationalTimelinePlayer, OperationalTimelinePlayerRef } from '../debug/OperationalTimelinePlayer';
 import { NarrativeViewer } from '../debug/NarrativeViewer';
@@ -76,10 +77,8 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
     const [sessionSelectorOpen, setSessionSelectorOpen] = useState(false);
 
     // Obtener datos de sesiones para el selector
-    // ✅ CORRECCIÓN: Pasar fechas y vehículo específicos cuando hay primaryDate/primaryVehicleId para sobrescribir filtros globales
-    const normalizedPrimaryDate = primaryDate && primaryDate.includes('/') 
-        ? primaryDate.split('/').reverse().join('-').replace(/(\d{2})-(\d{2})-(\d{4})/, '$3-$2-$1') // DD/MM/YYYY -> YYYY-MM-DD
-        : primaryDate;
+    // ✅ CORRECCIÓN: Usar utilidad centralizada para normalizar fechas
+    const normalizedPrimaryDate = formatDateForAPI(primaryDate);
 
     const { data: sessionsDataRaw, isLoading: sessionsLoading } = useSessionsData({
         page: 1,
@@ -119,10 +118,8 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
             return [];
         }
 
-        // Normalizar fecha seleccionada a formato YYYY-MM-DD
-        const normalizedSelectedDate = primaryDate.includes('/') 
-            ? primaryDate.split('/').reverse().join('-').replace(/(\d{2})-(\d{2})-(\d{4})/, '$3-$2-$1') // DD/MM/YYYY -> YYYY-MM-DD
-            : primaryDate;
+        // Normalizar fecha seleccionada a formato YYYY-MM-DD usando utilidad centralizada
+        const normalizedSelectedDate = formatDateForAPI(primaryDate) || '';
 
         // Filtrar sesiones que coincidan con vehículo y fecha
         const matchingSessions = sessionsData.filter((s: any) => {

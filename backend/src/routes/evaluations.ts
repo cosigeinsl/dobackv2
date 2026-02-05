@@ -426,7 +426,7 @@ router.put('/:id', async (req: Request, res: Response) => {
         if (strongPoints) updateData.strongPoints = strongPoints;
         if (improvementAreas) updateData.improvementAreas = improvementAreas;
 
-        const evaluation = await EvaluationService.updateEvaluation(id, organizationId, updateData);
+        const evaluation = await getService(req).updateEvaluation(id, organizationId, updateData);
 
         res.json({
             success: true,

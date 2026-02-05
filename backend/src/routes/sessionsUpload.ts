@@ -3,7 +3,7 @@ import { Router } from 'express';
 import fs from 'fs';
 import multer from 'multer';
 import path from 'path';
-import { z } from 'zod';
+import Joi from 'joi';
 import { SessionsUploadController } from '../controllers/SessionsUploadController';
 import { authenticate } from '../middleware/auth';
 import { validate } from '../middleware/validation';
@@ -20,9 +20,9 @@ import {
 const router = Router();
 const prisma = new PrismaClient();
 
-// Esquema de validación para la subida de sesión
-const sessionUploadSchema = z.object({
-    vehicleId: z.string().min(1, 'El ID del vehículo es requerido')
+// Esquema de validación para la subida de sesión (Joi para middleware validate)
+const sessionUploadSchema = Joi.object({
+    vehicleId: Joi.string().min(1).required().messages({ 'string.min': 'El ID del vehículo es requerido' })
 });
 
 // Configuración de multer

@@ -6,7 +6,7 @@ export const generalLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutos
     max: 100, // Límite de 100 peticiones por ventana
     message: 'Demasiadas peticiones desde esta IP, por favor intente más tarde',
-    trustProxy: true,
+    ...({ trustProxy: true } as Record<string, unknown>),
     keyGenerator: (req) => {
         // Usar IP del request o una clave por defecto si no está disponible
         return req.ip || req.socket.remoteAddress || 'unknown';
@@ -29,7 +29,7 @@ export const authLimiter = rateLimit({
     message: {
         error: 'Too many login attempts, please try again later.'
     },
-    trustProxy: true,
+    ...({ trustProxy: true } as Record<string, unknown>),
     keyGenerator: (req) => {
         // Usar IP del request o una clave por defecto si no está disponible
         return req.ip || req.socket.remoteAddress || 'unknown';
@@ -52,7 +52,7 @@ export const apiLimiter = rateLimit({
     message: {
         error: 'Too many requests, please try again later.'
     },
-    trustProxy: true,
+    ...({ trustProxy: true } as Record<string, unknown>),
     keyGenerator: (req) => {
         // Usar IP del request o una clave por defecto si no está disponible
         return req.ip || req.socket.remoteAddress || 'unknown';
@@ -75,7 +75,7 @@ export const webhookLimiter = rateLimit({
     message: {
         error: 'Too many webhook requests, please try again later.'
     },
-    trustProxy: true,
+    ...({ trustProxy: true } as Record<string, unknown>),
     keyGenerator: (req) => {
         // Usar IP del request o una clave por defecto si no está disponible
         return req.ip || req.socket.remoteAddress || 'unknown';

@@ -16,8 +16,9 @@
     font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
     min-height: 100%;
     overflow-x: hidden;
-    overflow-y: auto;
-    /* Evitar scroll horizontal pero permitir scroll vertical */
+    /* ✅ CRÍTICO: overflow-y debe ser visible para que position: fixed funcione correctamente */
+    /* El scroll debe ocurrir en el viewport (window), no en html */
+    overflow-y: visible !important;
   }
 
   body {
@@ -29,8 +30,9 @@
     background-color: #ffffff;
     color: #1e293b;
     overflow-x: hidden;
-    overflow-y: auto;
-    /* Evitar scroll horizontal pero permitir scroll vertical */
+    /* ✅ CRÍTICO: overflow-y debe ser visible para que position: fixed funcione correctamente */
+    /* El scroll debe ocurrir en el viewport (window), no en body */
+    overflow-y: visible !important;
   }
 
   #root {
@@ -99,6 +101,21 @@
 .leaflet-popup-content {
   margin: 8px 12px;
   line-height: 1.4;
+}
+
+/* Puntos negros / mapa: popup con scroll para que el botón "Ver detalles" no quede cortado */
+.leaflet-popup.custom-popup .leaflet-popup-content-wrapper {
+  max-height: min(85vh, 420px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.leaflet-popup.custom-popup .leaflet-popup-content {
+  max-height: min(85vh, 420px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex: 1 1 auto;
 }
 
 .leaflet-popup-tip {

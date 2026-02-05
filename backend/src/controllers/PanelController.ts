@@ -8,7 +8,7 @@ import {
     SpeedStats,
     TimeStats,
     VehicleStats
-} from '../../frontend/src/types/panel';
+} from '../types/panel';
 import { prisma } from '../utils/db';
 import { logger } from '../utils/logger';
 
@@ -45,53 +45,45 @@ export class PanelController {
                 }
             });
 
-            // Obtener sesiones de telemetría
-            const sessions = await prisma.telemetrySession.findMany({
+            // Obtener sesiones (Session en Prisma; métricas desde matcheddistance y GpsMeasurement)
+            const sessions = await prisma.session.findMany({
                 where: {
                     organizationId: orgId,
-                    startedAt: dateFilter,
+                    startTime: dateFilter,
                     ...vehicleFilter
                 },
                 include: {
-                    points: true,
-                    events: true
+                    GpsMeasurement: true
                 }
             });
 
-            // Calcular métricas
-            const totalKm = sessions.reduce((sum, session) => {
-                return sum + (session.summary?.km || 0);
-            }, 0);
-
-            const totalPoints = sessions.reduce((sum, session) => {
-                return sum + session.points.length;
-            }, 0);
+            const totalKm = sessions.reduce((sum, session) => sum + (session.matcheddistance ?? 0), 0);
+            const totalPoints = sessions.reduce((sum, session) => sum + (session.GpsMeasurement?.length ?? 0), 0);
 
             // Calcular tiempo por ubicación (mock data por ahora)
             const timeInYard = Math.floor(Math.random() * 1000) + 500;
             const timeOutYard = Math.floor(Math.random() * 2000) + 1000;
             const timeInWorkshop = Math.floor(Math.random() * 200) + 100;
 
-            // Obtener eventos de velocidad
-            const speedEvents = await prisma.event.findMany({
+            // Obtener eventos (Event no tiene type speed_exceeded en enum; filtrar por displayData en memoria)
+            const speedEventsRaw = await prisma.event.findMany({
                 where: {
                     organizationId: orgId,
-                    type: 'speed_exceeded',
-                    timestamp: dateFilter,
-                    ...vehicleFilter
-                },
-                include: {
-                    vehicle: true
+                    timestamp: dateFilter
                 }
             });
+            const speedEvents = speedEventsRaw.filter(
+                (e) => (e.displayData as { type?: string } | null)?.type === 'speed_exceeded' || e.type === 'GPS'
+            );
 
-            // Top vehículos con excesos
+            // Top vehículos con excesos (vehicleId/vehicleName desde displayData)
             const vehicleSpeedCounts = speedEvents.reduce((acc, event) => {
-                const vehicleId = event.vehicleId;
+                const d = (event.displayData || event.data) as { vehicleId?: string; vehicleName?: string } | null;
+                const vehicleId = d?.vehicleId ?? event.id;
                 if (!acc[vehicleId]) {
                     acc[vehicleId] = {
                         vehicleId,
-                        vehicleName: event.vehicle?.name || `Vehículo ${vehicleId}`,
+                        vehicleName: d?.vehicleName ?? `Vehículo ${vehicleId}`,
                         count: 0
                     };
                 }
@@ -103,46 +95,26 @@ export class PanelController {
                 .sort((a: any, b: any) => b.count - a.count)
                 .slice(0, 5);
 
-            // Eventos por severidad
-            const incidentsBySeverity = await prisma.event.groupBy({
-                by: ['severity'],
-                where: {
-                    organizationId: orgId,
-                    timestamp: dateFilter,
-                    ...vehicleFilter
-                },
-                _count: {
-                    severity: true
-                }
+            // Eventos por severidad (severity en displayData; agrupar en memoria)
+            const allEvents = await prisma.event.findMany({
+                where: { organizationId: orgId, timestamp: dateFilter },
+                select: { displayData: true }
+            });
+            const severityCounts = { LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0 };
+            allEvents.forEach(event => {
+                const severity = (event.displayData as { severity?: keyof typeof severityCounts })?.severity;
+                if (severity && severity in severityCounts) severityCounts[severity]++;
             });
 
-            const severityCounts = {
-                LOW: 0,
-                MEDIUM: 0,
-                HIGH: 0,
-                CRITICAL: 0
-            };
-
-            incidentsBySeverity.forEach(item => {
-                severityCounts[item.severity as keyof typeof severityCounts] = item._count.severity;
-            });
-
-            // Estadísticas de geocercas
+            // Estadísticas de geocercas (tipos no están en enum EventType; filtrar por type en displayData o por tipo extendido)
             const geofenceEvents = await prisma.event.findMany({
-                where: {
-                    organizationId: orgId,
-                    type: {
-                        in: ['geofence_enter', 'geofence_exit', 'geofence_violation']
-                    },
-                    timestamp: dateFilter,
-                    ...vehicleFilter
-                }
+                where: { organizationId: orgId, timestamp: dateFilter }
             });
-
+            const byType = (t: string) => (e: { type: string }) => (e.type as string) === t;
             const geofenceStats = {
-                entries: geofenceEvents.filter(e => e.type === 'geofence_enter').length,
-                exits: geofenceEvents.filter(e => e.type === 'geofence_exit').length,
-                violations: geofenceEvents.filter(e => e.type === 'geofence_violation').length
+                entries: geofenceEvents.filter(byType('geofence_enter')).length,
+                exits: geofenceEvents.filter(byType('geofence_exit')).length,
+                violations: geofenceEvents.filter(byType('geofence_violation')).length
             };
 
             const kpiData: KPIData = {
@@ -220,24 +192,22 @@ export class PanelController {
             events = await prisma.event.findMany({
                 where: {
                     organizationId: orgId,
-                    type: eventType,
-                    timestamp: dateFilter,
-                    ...vehicleFilter
-                },
-                include: {
-                    vehicle: true
+                    type: eventType as never,
+                    timestamp: dateFilter
                 }
             });
 
-            // Convertir eventos a puntos de heatmap
-            const points = events.map(event => ({
-                lat: event.lat,
-                lng: event.lng,
-                intensity: Math.random(), // Mock intensity
-                timestamp: event.timestamp.toISOString(),
-                vehicleId: event.vehicleId,
-                eventType: event.type
-            }));
+            const points = events.map(event => {
+                const d = (event.displayData || event.data) as { lat?: number; lng?: number; vehicleId?: string } | null;
+                return {
+                    lat: d?.lat ?? 0,
+                    lng: d?.lng ?? 0,
+                    intensity: Math.random(),
+                    timestamp: event.timestamp.toISOString(),
+                    vehicleId: d?.vehicleId ?? event.id,
+                    eventType: event.type
+                };
+            });
 
             const heatmapData: HeatmapData = {
                 type: type as any,
@@ -284,36 +254,35 @@ export class PanelController {
                 if (to) where.timestamp.lte = new Date(to as string);
             }
 
-            if (vehicleId) where.vehicleId = vehicleId as string;
-            if (severity) where.severity = severity as string;
-            if (eventType) where.type = eventType as string;
+            if (eventType) (where as Record<string, string>).type = eventType as string;
 
             const events = await prisma.event.findMany({
                 where,
-                include: {
-                    vehicle: true
-                },
-                orderBy: {
-                    timestamp: 'desc'
-                },
+                orderBy: { timestamp: 'desc' },
                 take: 100
             });
 
-            // Convertir eventos a alertas
-            const alerts: Alert[] = events.map(event => ({
-                id: event.id,
-                timestamp: event.timestamp.toISOString(),
-                type: event.type,
-                severity: event.severity as any,
-                vehicleId: event.vehicleId,
-                vehicleName: event.vehicle?.name || `Vehículo ${event.vehicleId}`,
-                message: `Evento ${event.type} en vehículo ${event.vehicle?.name || event.vehicleId}`,
-                location: {
-                    lat: event.lat,
-                    lng: event.lng
-                },
-                metadata: event.meta
-            }));
+            const alerts: Alert[] = events.map(event => {
+                const d = (event.displayData || event.data) as {
+                    severity?: Alert['severity'];
+                    vehicleId?: string;
+                    vehicleName?: string;
+                    lat?: number;
+                    lng?: number;
+                    meta?: unknown;
+                } | null;
+                return {
+                    id: event.id,
+                    timestamp: event.timestamp.toISOString(),
+                    type: String(event.type),
+                    severity: (d?.severity ?? 'MEDIUM') as Alert['severity'],
+                    vehicleId: d?.vehicleId ?? event.id,
+                    vehicleName: d?.vehicleName ?? `Vehículo ${event.id}`,
+                    message: `Evento ${event.type}`,
+                    location: d?.lat != null && d?.lng != null ? { lat: d.lat, lng: d.lng } : undefined,
+                    metadata: d?.meta
+                };
+            });
 
             res.json({
                 success: true,
@@ -377,7 +346,7 @@ export class PanelController {
                 });
             }
 
-            // Obtener eventos recientes (últimas 24 horas)
+            // Obtener eventos recientes (últimas 24 horas; Event no tiene Vehicle, usar displayData)
             const events = await prisma.event.findMany({
                 where: {
                     organizationId: orgId,
@@ -385,32 +354,39 @@ export class PanelController {
                         gte: new Date(Date.now() - 24 * 60 * 60 * 1000)
                     }
                 },
-                include: {
-                    vehicle: true
-                },
                 orderBy: {
                     timestamp: 'desc'
                 },
                 take: parseInt(limit as string)
             });
 
-            // Convertir eventos a eventos en tiempo real
-            const realtimeEvents: RealtimeEvent[] = events.map(event => ({
-                id: event.id,
-                timestamp: event.timestamp.toISOString(),
-                type: event.type,
-                severity: event.severity as any,
-                vehicleId: event.vehicleId,
-                vehicleName: event.vehicle?.name || `Vehículo ${event.vehicleId}`,
-                location: {
-                    lat: event.lat,
-                    lng: event.lng
-                },
-                data: {
-                    message: `Evento ${event.type} en vehículo ${event.vehicle?.name || event.vehicleId}`,
-                    metadata: event.meta
-                }
-            }));
+            // Convertir eventos a eventos en tiempo real (vehicleId/vehicleName/lat/lng/meta desde displayData)
+            const realtimeEvents: RealtimeEvent[] = events.map(event => {
+                const d = (event.displayData || event.data) as {
+                    severity?: string;
+                    vehicleId?: string;
+                    vehicleName?: string;
+                    lat?: number;
+                    lng?: number;
+                    meta?: unknown;
+                } | null;
+                return {
+                    id: event.id,
+                    timestamp: event.timestamp.toISOString(),
+                    type: String(event.type),
+                    severity: (d?.severity ?? 'MEDIUM') as any,
+                    vehicleId: d?.vehicleId ?? event.id,
+                    vehicleName: d?.vehicleName ?? `Vehículo ${d?.vehicleId ?? event.id}`,
+                    location: {
+                        lat: d?.lat ?? 0,
+                        lng: d?.lng ?? 0
+                    },
+                    data: {
+                        message: `Evento ${event.type} en vehículo ${d?.vehicleName ?? d?.vehicleId ?? event.id}`,
+                        metadata: d?.meta
+                    }
+                };
+            });
 
             res.json({
                 success: true,
@@ -447,49 +423,32 @@ export class PanelController {
             if (to) dateFilter.lte = new Date(to as string);
 
             const vehicles = await prisma.vehicle.findMany({
-                where: {
-                    organizationId: orgId
-                },
+                where: { organizationId: orgId },
                 include: {
-                    sessions: {
-                        where: {
-                            startedAt: dateFilter
-                        },
+                    Session: {
+                        where: { startTime: dateFilter },
                         include: {
-                            points: true,
-                            events: true
+                            GpsMeasurement: true,
+                            stability_events: true
                         }
                     }
                 }
             });
 
             const vehicleStats: VehicleStats[] = vehicles.map(vehicle => {
-                const totalKm = vehicle.sessions.reduce((sum, session) => {
-                    return sum + (session.summary?.km || 0);
+                const sessions = vehicle.Session ?? [];
+                const totalKm = sessions.reduce((sum, session) => sum + (session.matcheddistance ?? 0), 0);
+                const totalTime = sessions.reduce((sum, session) => {
+                    const start = session.startTime.getTime();
+                    const end = (session.endTime ?? new Date()).getTime();
+                    return sum + (end - start) / 1000 / 60;
                 }, 0);
-
-                const totalTime = vehicle.sessions.reduce((sum, session) => {
-                    const start = new Date(session.startedAt);
-                    const end = session.endedAt ? new Date(session.endedAt) : new Date();
-                    return sum + (end.getTime() - start.getTime()) / 1000 / 60; // minutos
-                }, 0);
-
-                const totalPoints = vehicle.sessions.reduce((sum, session) => {
-                    return sum + session.points.length;
-                }, 0);
-
-                const incidentsCount = vehicle.sessions.reduce((sum, session) => {
-                    return sum + session.events.length;
-                }, 0);
-
-                const avgSpeed = totalPoints > 0 ?
-                    vehicle.sessions.reduce((sum, session) => {
-                        return sum + (session.summary?.avgSpeed || 0);
-                    }, 0) / vehicle.sessions.length : 0;
-
-                const maxSpeed = Math.max(...vehicle.sessions.map(session =>
-                    session.summary?.maxSpeed || 0
-                ));
+                const totalPoints = sessions.reduce((sum, session) => sum + (session.GpsMeasurement?.length ?? 0), 0);
+                const incidentsCount = sessions.reduce((sum, session) => sum + (session.stability_events?.length ?? 0), 0);
+                const avgSpeed = sessions.length > 0 ? totalKm / (totalTime / 60) || 0 : 0;
+                const maxSpeed = sessions.length > 0
+                    ? Math.max(...sessions.map(s => (s.matcheddistance ?? 0) / Math.max(1, (s.matchedduration ?? 1) / 3600)))
+                    : 0;
 
                 return {
                     vehicleId: vehicle.id,

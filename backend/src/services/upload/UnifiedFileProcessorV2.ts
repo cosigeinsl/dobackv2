@@ -16,10 +16,10 @@
  * @date 2025-10-12
  */
 
-import { prisma } from '../../lib/prisma';
-import { createLogger } from '../../utils/logger';
 import { createHash, randomUUID } from 'crypto';
-import { debugLog, debugLogEntry, debugLogExit, debugLogBefore, debugLogAfter, debugLogBranch, debugLogError } from '../../utils/debugLogger';
+import { prisma } from '../../lib/prisma';
+import { debugLogAfter, debugLogBefore, debugLogBranch, debugLogEntry, debugLogError, debugLogExit } from '../../utils/debugLogger';
+import { createLogger } from '../../utils/logger';
 import { SessionDetectorV2 } from './SessionDetectorV2';
 import { TemporalCorrelator } from './TemporalCorrelator';
 import { CorrelatedSession } from './types/CorrelatedSession';
@@ -46,7 +46,7 @@ function generateDeterministicUUID(content: string): string {
     // ✅ VERIFICACIÓN: Asegurar que el primer hex digit sea 8, 9, A, o B
     // Si el valor es 0xC0-0xBF, ajustar a 0x80-0xBF
     const adjustedVariant = variantValue > 0xBF ? (variantValue & 0x3f) | 0x80 : variantValue;
-    
+
     const uuid = [
         hash.substring(0, 8),
         hash.substring(8, 12),
@@ -54,7 +54,7 @@ function generateDeterministicUUID(content: string): string {
         adjustedVariant.toString(16).padStart(2, '0') + hash.substring(18, 20), // Variante (8, 9, A, o B)
         hash.substring(20, 32)
     ].join('-');
-    
+
     // ✅ VALIDACIÓN: Verificar que el UUID generado sea válido
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (!uuidRegex.test(uuid)) {
@@ -62,7 +62,7 @@ function generateDeterministicUUID(content: string): string {
         // Fallback: generar UUID aleatorio si el determinístico falla
         return randomUUID();
     }
-    
+
     return uuid;
 }
 
@@ -389,7 +389,7 @@ export class UnifiedFileProcessorV2 {
                     // ✅ NUEVO: Acumular sessionDetails de cada grupo
                     if (resultado.sessionDetails && resultado.sessionDetails.length > 0) {
                         sessionDetails.push(...resultado.sessionDetails);
-                        
+
                         // ✅ MEJORA: Agrupar sesiones omitidas por razón
                         resultado.sessionDetails
                             .filter((s: any) => s.status === 'OMITIDA' && s.reason)
@@ -638,7 +638,7 @@ export class UnifiedFileProcessorV2 {
             'Temporal correlation',
             {
                 correlatedSessionsCount: correlationResult.correlatedSessions.length,
-                rejectedSessionsCount: correlationResult.rejectedSessions?.length || 0
+                rejectedSessionsCount: (correlationResult as { rejectedSessions?: unknown[] }).rejectedSessions?.length || 0
             },
             'E'
         );
@@ -806,7 +806,50 @@ export class UnifiedFileProcessorV2 {
                     metrics.insertTime += Date.now() - saveStart;
                 }
 
-                sessionIds.push(result.sessionId);
+                // ✅ CORRECCIÓN: Solo agregar sessionId si la sesión fue creada
+                // Si fue rechazada (created: false), result.sessionId será vacío
+                if (result.created && result.sessionId) {
+                    sessionIds.push(result.sessionId);
+                } else if (result.razonOmitida) {
+                    // ✅ NUEVO: Manejar sesión rechazada sin GPS como rechazo válido
+                    sesionesRechazadasPorFiltro++;
+                    sesionesRechazadasDetalle.push({
+                        sessionNumber: sessionConContinuidad.sessionNumber,
+                        razon: result.razonOmitida
+                    });
+
+                    const durationSeconds = calculateDuration(sessionConContinuidad.startTime, sessionConContinuidad.endTime);
+                    sessionDetails.push({
+                        sessionNumber: sessionConContinuidad.sessionNumber,
+                        sessionId: '',
+                        startTime: sessionConContinuidad.startTime.toISOString(),
+                        endTime: sessionConContinuidad.endTime.toISOString(),
+                        durationSeconds,
+                        durationFormatted: formatDuration(durationSeconds),
+                        measurements: 0,
+                        status: 'RECHAZADA',
+                        reason: result.razonOmitida,
+                        continuityApplied: continuity.applied,
+                        continuitySeconds: continuity.seconds,
+                        continuityNotes: continuity.notes,
+                        gpsInferred: false,
+                        gpsInferenceNotes: result.gps.inferenceNotes || [],
+                        archivos: {
+                            estabilidad: sessionConContinuidad.estabilidad ? `ESTABILIDAD_${grupo.vehiculo}_${grupo.fecha}.txt` : null,
+                            gps: sessionConContinuidad.gps ? `GPS_${grupo.vehiculo}_${grupo.fecha}.txt` : null,
+                            rotativo: sessionConContinuidad.rotativo ? `ROTATIVO_${grupo.vehiculo}_${grupo.fecha}.txt` : null
+                        }
+                    });
+
+                    logger.warn(`   ⚠️ Sesión ${sessionConContinuidad.sessionNumber} rechazada: ${result.razonOmitida}`, {
+                        sessionNumber: sessionConContinuidad.sessionNumber,
+                        startTime: sessionConContinuidad.startTime.toISOString(),
+                        endTime: sessionConContinuidad.endTime.toISOString(),
+                        tipoError: 'SIN_GPS',
+                        totalRechazadas: sesionesRechazadasPorFiltro
+                    });
+                    continue; // Saltar al siguiente, no procesar más esta sesión
+                }
 
                 const gpsMeasurementCount = result.gps.count;
 
@@ -860,7 +903,7 @@ export class UnifiedFileProcessorV2 {
                         durationFormatted: formatDuration(calculateDuration(sessionConContinuidad.gps.startTime, sessionConContinuidad.gps.endTime)),
                         measurements: sessionConContinuidad.gps.measurementCount || 0,
                         // ✅ NUEVO: Incluir estadísticas de parsing GPS (si están disponibles)
-                        parsingStats: result.gpsParsingStats || null
+                        parsingStats: (result as { gpsParsingStats?: unknown }).gpsParsingStats ?? null
                     } : null,
 
                     rotativo: sessionConContinuidad.rotativo ? {
@@ -952,12 +995,54 @@ export class UnifiedFileProcessorV2 {
                         totalRechazadas: sesionesRechazadasPorFiltro
                     });
                 } else {
-                    logger.error(`   ❌ Error guardando sesión ${session.sessionNumber}:`, {
-                        error: error.message,
-                        stack: error.stack,
-                        sessionNumber: session.sessionNumber,
-                        tipoError: 'ERROR_PROCESAMIENTO'
-                    });
+                    // ✅ CORRECCIÓN: Manejar también errores de "Sesión sin GPS válido" como rechazo válido
+                    if (error.message && error.message.includes('Sesión sin GPS válido')) {
+                        sesionesRechazadasPorFiltro++;
+                        const razon = 'Sin GPS y sin posición previa del vehículo';
+
+                        sesionesRechazadasDetalle.push({
+                            sessionNumber: session.sessionNumber,
+                            razon
+                        });
+
+                        const durationSeconds = calculateDuration(session.startTime, session.endTime);
+                        sessionDetails.push({
+                            sessionNumber: session.sessionNumber,
+                            sessionId: '',
+                            startTime: session.startTime.toISOString(),
+                            endTime: session.endTime.toISOString(),
+                            durationSeconds,
+                            durationFormatted: formatDuration(durationSeconds),
+                            measurements: 0,
+                            status: 'RECHAZADA',
+                            reason: razon,
+                            continuityApplied: false,
+                            continuitySeconds: 0,
+                            continuityNotes: [],
+                            gpsInferred: false,
+                            gpsInferenceNotes: [],
+                            archivos: {
+                                estabilidad: session.estabilidad ? `ESTABILIDAD_${grupo.vehiculo}_${grupo.fecha}.txt` : null,
+                                gps: session.gps ? `GPS_${grupo.vehiculo}_${grupo.fecha}.txt` : null,
+                                rotativo: session.rotativo ? `ROTATIVO_${grupo.vehiculo}_${grupo.fecha}.txt` : null
+                            }
+                        });
+
+                        logger.warn(`   ⚠️ Sesión ${session.sessionNumber} rechazada: ${razon}`, {
+                            sessionNumber: session.sessionNumber,
+                            startTime: session.startTime.toISOString(),
+                            endTime: session.endTime.toISOString(),
+                            tipoError: 'SIN_GPS',
+                            totalRechazadas: sesionesRechazadasPorFiltro
+                        });
+                    } else {
+                        logger.error(`   ❌ Error guardando sesión ${session.sessionNumber}:`, {
+                            error: error.message,
+                            stack: error.stack,
+                            sessionNumber: session.sessionNumber,
+                            tipoError: 'ERROR_PROCESAMIENTO'
+                        });
+                    }
                 }
             }
         }
@@ -968,12 +1053,17 @@ export class UnifiedFileProcessorV2 {
                 totalRechazadas: sesionesRechazadasPorFiltro,
                 totalValidas: sessionIds.length,
                 porcentajeRechazadas: ((sesionesRechazadasPorFiltro / (sesionesRechazadasPorFiltro + sessionIds.length)) * 100).toFixed(1) + '%',
-                detalles: sesionesRechazadasDetalle.map(s => ({
-                    sesion: s.sessionNumber,
-                    razon: s.razon,
-                    distancia: s.distanciaMetros ? `${s.distanciaMetros.toFixed(0)}m` : 'N/A',
-                    velocidad: s.velocidadMaximaKmh ? `${s.velocidadMaximaKmh.toFixed(1)} km/h` : 'N/A'
-                }))
+                detalles: sesionesRechazadasDetalle.map(s => {
+                    const d = s as { sessionNumber: number; razon: string; distanciaMetros?: number; velocidadMaximaKmh?: number; distancia?: number; velocidad?: number };
+                    const dist = d.distanciaMetros ?? d.distancia;
+                    const vel = d.velocidadMaximaKmh ?? d.velocidad;
+                    return {
+                        sesion: d.sessionNumber,
+                        razon: d.razon,
+                        distancia: dist != null ? `${Number(dist).toFixed(0)}m` : 'N/A',
+                        velocidad: vel != null ? `${Number(vel).toFixed(1)} km/h` : 'N/A'
+                    };
+                })
             });
         }
 
@@ -1092,9 +1182,9 @@ export class UnifiedFileProcessorV2 {
                 existing._count.GpsMeasurement +
                 existing._count.StabilityMeasurement +
                 existing._count.RotativoMeasurement;
-            
+
             const razonOmitida = `Sesión duplicada: ya existe sesión ${session.sessionNumber} para vehículo ${vehicleId} en fecha ${baseDate.toISOString().split('T')[0]} con ${existingMeasurementCount} mediciones`;
-            
+
             logger.info(`   ⚠️ Sesión ${session.sessionNumber} omitida (duplicado)`, {
                 sessionNumber: session.sessionNumber,
                 vehicleId,
@@ -1106,7 +1196,7 @@ export class UnifiedFileProcessorV2 {
                 estabilidadExistentes: existing._count.StabilityMeasurement,
                 rotativoExistentes: existing._count.RotativoMeasurement
             });
-            
+
             return {
                 sessionId: existing.id,
                 created: false,
@@ -1225,7 +1315,19 @@ export class UnifiedFileProcessorV2 {
         // Si no hay GPS y no se puede inferir, rechazar sesión
         if (puntosGPS.length === 0 && !vehicleState.lastKnownPosition) {
             logger.warn(`   🚫 Sesión ${session.sessionNumber} rechazada: Sin GPS y sin posición previa`);
-            throw new Error('Sesión sin GPS válido - rechazada antes de crear');
+            // ✅ CORRECCIÓN: Retornar resultado de rechazo en lugar de lanzar error
+            // Esto permite que el catch lo maneje como un rechazo válido, no como error crítico
+            return {
+                sessionId: '',
+                created: false,
+                measurementCount: 0,
+                gps: {
+                    count: 0,
+                    inferred: false,
+                    inferenceNotes: ['Sin GPS y sin posición previa del vehículo']
+                },
+                razonOmitida: 'Sin GPS y sin posición previa del vehículo'
+            };
         }
 
         // ✅ CRÍTICO: Validar distancia/velocidad DESPUÉS de parsear GPS pero ANTES de crear sesión
@@ -1235,10 +1337,10 @@ export class UnifiedFileProcessorV2 {
         if (!validationResult.valida) {
             const duracionSegundos = Math.floor((session.endTime.getTime() - session.startTime.getTime()) / 1000);
             // ✅ MEJORADO: Logging más detallado de sesión rechazada
-            const medicionesEstabilidad = session.estabilidad?.length || 0;
-            const medicionesRotativo = session.rotativo?.length || 0;
-            const puntosGPS = session.gps?.length || 0;
-            
+            const medicionesEstabilidad = Array.isArray(session.estabilidad) ? session.estabilidad.length : (session.estabilidad ? 1 : 0);
+            const medicionesRotativo = Array.isArray(session.rotativo) ? session.rotativo.length : (session.rotativo ? 1 : 0);
+            const puntosGPS = Array.isArray(session.gps) ? session.gps.length : (session.gps ? 1 : 0);
+
             logger.warn(`   🚫 FILTRO AUTOMÁTICO: Sesión ${session.sessionNumber} RECHAZADA`, {
                 razon: validationResult.razon,
                 distanciaMetros: validationResult.distanciaMetros?.toFixed(2) || 'N/A',
@@ -1249,9 +1351,9 @@ export class UnifiedFileProcessorV2 {
                 startTime: session.startTime.toISOString(),
                 endTime: session.endTime.toISOString(),
                 archivos: {
-                tieneGPS: !!session.gps,
-                tieneEstabilidad: !!session.estabilidad,
-                tieneRotativo: !!session.rotativo
+                    tieneGPS: !!session.gps,
+                    tieneEstabilidad: !!session.estabilidad,
+                    tieneRotativo: !!session.rotativo
                 },
                 mediciones: {
                     gps: puntosGPS,
@@ -1799,18 +1901,21 @@ export class UnifiedFileProcessorV2 {
 
             // ✅ MEJORA: Retry logic
             await this.insertWithRetry(async () => {
+                // ✅ Solo campos del schema: evita columna "existe" u otras que no existan en BD
+                const data = batch.map((p: Record<string, unknown>) => ({
+                    sessionId,
+                    timestamp: p.timestamp as Date,
+                    latitude: p.latitude as number,
+                    longitude: p.longitude as number,
+                    altitude: p.altitude as number,
+                    hdop: (p.hdop as number) || 0,
+                    speed: p.speed as number,
+                    satellites: p.satellites as number,
+                    confidence: p.confidence as number | undefined,
+                    updatedAt: new Date()
+                }));
                 await prisma.gpsMeasurement.createMany({
-                    data: batch.map(p => ({
-                        sessionId,
-                        timestamp: p.timestamp,
-                        latitude: p.latitude,
-                        longitude: p.longitude,
-                        altitude: p.altitude,
-                        hdop: p.hdop || 0,
-                        speed: p.speed || 0,
-                        satellites: p.satellites || 0,
-                        updatedAt: new Date()
-                    })),
+                    data,
                     skipDuplicates: true
                 });
 
@@ -1856,34 +1961,37 @@ export class UnifiedFileProcessorV2 {
 
             // ✅ MEJORA: Retry logic
             await this.insertWithRetry(async () => {
+                // ✅ Solo campos del schema: evita columna "existe" u otras que no existan en BD
+                const data = batch.map((m: Record<string, unknown>) => ({
+                    sessionId,
+                    timestamp: m.timestamp as Date,
+                    ax: m.ax as number,
+                    ay: m.ay as number,
+                    az: m.az as number,
+                    gx: m.gx as number,
+                    gy: m.gy as number,
+                    gz: m.gz as number,
+                    roll: m.roll as number | null,
+                    updatedAt: new Date(),
+                    pitch: m.pitch as number | null,
+                    yaw: m.yaw as number | null,
+                    timeantwifi: m.timeantwifi as number | null,
+                    si: (m.si as number) || 0,
+                    sif: (m.sif as number | null) ?? null,
+                    accmag: (m.accmag as number) || 0,
+                    microsds: (m.microsds as number) || 0,
+                    usciclo1: (m.usciclo1 as number) || 0,
+                    usciclo2: (m.usciclo2 as number) || 0,
+                    usciclo3: (m.usciclo3 as number) || 0,
+                    usciclo4: (m.usciclo4 as number) || 0,
+                    usciclo5: (m.usciclo5 as number) || 0,
+                    usciclo6: (m.usciclo6 as number) || 0,
+                    usciclo7: (m.usciclo7 as number) || 0,
+                    usciclo8: (m.usciclo8 as number) || 0,
+                    confidence: m.confidence as number | undefined
+                }));
                 await prisma.stabilityMeasurement.createMany({
-                    data: batch.map(m => ({
-                        sessionId,
-                        timestamp: m.timestamp,
-                        ax: m.ax,
-                        ay: m.ay,
-                        az: m.az,
-                        gx: m.gx,
-                        gy: m.gy,
-                        gz: m.gz,
-                        roll: m.roll,
-                        updatedAt: new Date(),
-                        pitch: m.pitch,
-                        yaw: m.yaw,
-                        timeantwifi: m.timeantwifi,
-                        si: m.si || 0, // ✅ AGREGAR CAMPO SI CRUCIAL
-                        sif: m.sif ?? null,  // ✅ NUEVO: SIF calculado en parser
-                        accmag: m.accmag || 0,
-                        microsds: m.microsds || 0,
-                        usciclo1: m.usciclo1 || 0,
-                        usciclo2: m.usciclo2 || 0,
-                        usciclo3: m.usciclo3 || 0,
-                        usciclo4: m.usciclo4 || 0,
-                        usciclo5: m.usciclo5 || 0,
-                        usciclo6: m.usciclo6 || 0,
-                        usciclo7: m.usciclo7 || 0,
-                        usciclo8: m.usciclo8 || 0
-                    })),
+                    data,
                     skipDuplicates: true
                 });
             }, 3, `Estabilidad batch ${i / batchSize + 1}`);
@@ -2047,7 +2155,7 @@ export class UnifiedFileProcessorV2 {
                         // ✅ OPTIMIZACIÓN: Verificar todos los excesos usando PostGIS
                         // Usar verificación individual más robusta para evitar errores de parsing
                         let pointsInsideGeofences: Set<number> = new Set();
-                        
+
                         if (excesos.length > 0 && geofences.length > 0) {
                             try {
                                 // Verificar cada punto individualmente (más robusto que batch)
@@ -2066,10 +2174,10 @@ export class UnifiedFileProcessorV2 {
                                         // Verificar si está dentro de alguna geocerca
                                         // Usar consulta más segura con validación de geometrías
                                         // Separar CIRCLE y POLYGON en consultas diferentes para mejor manejo de errores
-                                        
+
                                         // Primero verificar CIRCLE (más simple, menos propenso a errores)
                                         let count = 0;
-                                        
+
                                         try {
                                             const circleResult = await prisma.$queryRaw<Array<{ count: bigint }>>`
                                                 SELECT COUNT(*)::bigint as count
@@ -2182,7 +2290,7 @@ export class UnifiedFileProcessorV2 {
                             try {
                                 if (prisma.speedViolation) {
                                     await prisma.speedViolation.deleteMany({
-                                where: { sessionId: sessionId }
+                                        where: { sessionId: sessionId }
                                     });
                                 } else {
                                     // Fallback a $executeRaw
@@ -2199,9 +2307,9 @@ export class UnifiedFileProcessorV2 {
                             try {
                                 if (prisma.speedViolation) {
                                     await prisma.speedViolation.createMany({
-                                data: speedViolationsData,
-                                skipDuplicates: true
-                            });
+                                        data: speedViolationsData,
+                                        skipDuplicates: true
+                                    });
                                 } else {
                                     // Fallback a $executeRaw (insert individual)
                                     for (const violation of speedViolationsData) {

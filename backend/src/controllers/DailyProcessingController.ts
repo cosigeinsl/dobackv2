@@ -4,7 +4,7 @@ import {
     getDailyProcessingServiceStatus,
     getRecentProcessingReports,
     runManualDailyProcessing
-} from '../../scripts/init-daily-processing';
+} from '../scripts/init-daily-processing';
 import { TokenPayload } from '../types/auth';
 import { logger } from '../utils/logger';
 
@@ -75,7 +75,13 @@ export class DailyProcessingController {
                 organizationId: req.user.organizationId
             });
 
-            const results = await runManualDailyProcessing(targetDate);
+            const results = (await runManualDailyProcessing(targetDate)) as Array<{
+                success: boolean;
+                vehicleId?: string;
+                vehicleName?: string;
+                error?: string;
+                report?: { totalDataPoints?: number };
+            }>;
 
             const summary = {
                 totalVehicles: results.length,
@@ -83,7 +89,7 @@ export class DailyProcessingController {
                 failed: results.filter(r => !r.success).length
             };
 
-            logger.info('✅ Procesamiento manual completado', summary);
+            logger.info('Procesamiento manual completado', summary);
 
             res.status(200).json({
                 success: true,
@@ -129,7 +135,17 @@ export class DailyProcessingController {
                 return;
             }
 
-            const reports = await getRecentProcessingReports(limitNum);
+            const reports = (await getRecentProcessingReports(limitNum)) as Array<{
+                id?: string;
+                processingDate?: string;
+                totalVehicles?: number;
+                successfulVehicles?: number;
+                failedVehicles?: number;
+                totalDataPoints?: number;
+                status?: string;
+                createdAt?: string;
+                details?: unknown;
+            }>;
 
             res.status(200).json({
                 success: true,

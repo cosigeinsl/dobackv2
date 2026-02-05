@@ -57,10 +57,17 @@ export const requireOrg = (req: Request, res: Response, next: NextFunction) => {
             });
         }
 
-        // 2. Obtener organizationId del token (fuente de verdad)
+        // 2. Obtener organizationId del usuario (BD/token)
         const userOrgId = user.organizationId;
 
         if (!userOrgId) {
+            // ADMIN sin organización: permitir acceso (controladores devuelven lista vacía u otro fallback)
+            if (user.role === 'ADMIN') {
+                req.orgId = undefined;
+                req.org = { id: '', fromToken: true };
+                (req as any).user.organizationId = undefined;
+                return next();
+            }
             logger.warn('❌ requireOrg: Usuario sin organización', {
                 userId: user.id,
                 email: user.email,

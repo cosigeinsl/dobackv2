@@ -201,7 +201,7 @@ export async function calcularTiemposPorClave(
             segmentosWhere.startTime = { gte: dateFrom, lte: dateTo };
         }
 
-        const segmentos = await prisma.operational_state_segments.findMany({
+        const segmentos = await prisma.operationalStateSegment.findMany({
             where: segmentosWhere,
             select: { clave: true, startTime: true, endTime: true }
         });
