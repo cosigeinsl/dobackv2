@@ -41,7 +41,7 @@ export class ResourceManager {
     };
 
     private resources: Map<string, ResourceInfo> = new Map();
-    private cleanupTimer: NodeJS.Timer | null = null;
+    private cleanupTimer: ReturnType<typeof setInterval> | null = null;
     private isCleaningUp = false;
 
     constructor() {

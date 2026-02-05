@@ -16,7 +16,8 @@ describe('Events Integration Tests', () => {
         testOrganization = await prisma.organization.create({
             data: {
                 name: 'Organización de Pruebas',
-                apiKey: 'test-api-key-' + Date.now()
+                apiKey: 'test-api-key-' + Date.now(),
+                updatedAt: new Date()
             }
         });
 

@@ -37,7 +37,6 @@ import { useVehicles } from '../../hooks/useVehicles';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import { formatDistance, formatDuration, formatTimestamp } from '../../utils/formatters';
-import GlobalFiltersBar from '../filters/GlobalFiltersBar';
 import RouteMapComponent from '../maps/RouteMapComponent';
 import { usePDFExport } from '../../hooks/usePDFExport';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
@@ -134,7 +133,7 @@ export const DailyOperativeReportTab: React.FC = () => {
     const [comparison, setComparison] = useState<DailyComparison | null>(null);
     const [aiAnalysis, setAiAnalysis] = useState<AIAnalysis | null>(null);
     const [error, setError] = useState<string | null>(null);
-    
+
     // Filtros del mapa
     const [mapEventFilter, setMapEventFilter] = useState<'all' | 'critical' | 'moderate' | 'light'>('all');
     const [mapShowRoute, setMapShowRoute] = useState(true);
@@ -207,10 +206,10 @@ export const DailyOperativeReportTab: React.FC = () => {
             // 2. Calcular KPIs del día
             const allEvents = loadedMissions.flatMap(m => m.events || []);
             const allRoutes = loadedMissions.flatMap(m => m.route || []);
-            
+
             const totalDistance = loadedMissions.reduce((sum, m) => sum + (m.distance || 0), 0);
             const totalDuration = loadedMissions.reduce((sum, m) => sum + (m.duration || 0), 0);
-            
+
             const speeds = allRoutes.map(r => r.speed).filter(s => s && s > 0 && s < 200);
             const avgSpeed = speeds.length > 0 ? speeds.reduce((a, b) => a + b, 0) / speeds.length : 0;
             const maxSpeed = speeds.length > 0 ? Math.max(...speeds) : 0;
@@ -247,13 +246,20 @@ export const DailyOperativeReportTab: React.FC = () => {
                         const activity = kpisData.activity || {};
                         const states = kpisData.states || {};
 
+                        // ✅ CORRECCIÓN: states.states es un array, no un objeto
+                        // Buscar por clave usando find en lugar de acceso por índice
+                        const stateIntervals = Array.isArray(states.states) ? states.states : [];
+                        const clave2State = stateIntervals.find((s: any) => s.key === 2);
+                        const clave3State = stateIntervals.find((s: any) => s.key === 3);
+                        const clave5State = stateIntervals.find((s: any) => s.key === 5);
+
                         // Obtener tiempos de claves operacionales
-                        timeWithKey2 = (states.states?.[2]?.duration_seconds || 0);
-                        timeWithKey5 = (states.states?.[5]?.duration_seconds || 0);
+                        timeWithKey2 = clave2State?.duration_seconds || 0;
+                        timeWithKey5 = clave5State?.duration_seconds || 0;
                         timeWithRotativo = (activity.rotativo_on_seconds || 0);
-                        
+
                         // Calcular porcentaje de rotativo
-                        const tiempoFueraParque = timeWithKey2 + timeWithKey5 + (states.states?.[3]?.duration_seconds || 0);
+                        const tiempoFueraParque = timeWithKey2 + timeWithKey5 + (clave3State?.duration_seconds || 0);
                         if (tiempoFueraParque > 0) {
                             rotativoPercentage = (timeWithRotativo / tiempoFueraParque) * 100;
                         }
@@ -297,9 +303,9 @@ export const DailyOperativeReportTab: React.FC = () => {
                     // Calcular si el día es anómalo comparando con promedio
                     const avgDistance = totalDistance; // TODO: Calcular promedio real
                     const avgEvents = allEvents.length; // TODO: Calcular promedio real
-                    
-                    const isAnomalous = 
-                        totalDistance > avgDistance * 1.5 || 
+
+                    const isAnomalous =
+                        totalDistance > avgDistance * 1.5 ||
                         totalDistance < avgDistance * 0.5 ||
                         allEvents.length > avgEvents * 2;
 
@@ -311,7 +317,7 @@ export const DailyOperativeReportTab: React.FC = () => {
                             events: allEvents.length - avgEvents,
                             avgSpeed: avgSpeed - (avgSpeed * 0.9) // TODO: Calcular promedio real
                         },
-                        message: isAnomalous 
+                        message: isAnomalous
                             ? 'Este día presenta actividad inusual comparado con los últimos 7 días'
                             : 'Actividad normal comparada con los últimos 7 días'
                     });
@@ -400,7 +406,7 @@ export const DailyOperativeReportTab: React.FC = () => {
             // Recalcular KPIs con datos reales de rutas
             const allEventsReal = missionsWithRoutes.flatMap(m => m.events || []).filter(e => e.lat && e.lng);
             const allRoutesReal = missionsWithRoutes.flatMap(m => m.route || []);
-            
+
             // Calcular distancia total desde las misiones (ya calculadas)
             const totalDistanceReal = missionsWithRoutes.reduce((sum, m) => sum + (m.distance || 0), 0);
             const totalDurationReal = missionsWithRoutes.reduce((sum, m) => sum + (m.duration || 0), 0);
@@ -460,11 +466,11 @@ export const DailyOperativeReportTab: React.FC = () => {
                 logger.warn('Error generando análisis de IA', { error: aiError });
                 // Generar resumen mejorado si la IA falla
                 const currentVehicleName = vehiclesList.find(v => v.id === selectedVehicleId)?.name || 'Vehículo Desconocido';
-                
+
                 // Análisis detallado sin IA
                 const insights: Array<{ type: string; title: string; description: string; confidence: number }> = [];
                 const recommendations: Array<{ priority: string; action: string; impact: string }> = [];
-                
+
                 // Analizar eventos críticos
                 if (severityCountsReal.grave > 0) {
                     insights.push({
@@ -479,7 +485,7 @@ export const DailyOperativeReportTab: React.FC = () => {
                         impact: 'Identificar patrones de riesgo y tomar medidas correctivas'
                     });
                 }
-                
+
                 // Analizar velocidad
                 if (maxSpeedReal > 80) {
                     insights.push({
@@ -489,7 +495,7 @@ export const DailyOperativeReportTab: React.FC = () => {
                         confidence: 0.9
                     });
                 }
-                
+
                 // Analizar uso de rotativo
                 if (rotativoPercentage > 0) {
                     insights.push({
@@ -499,7 +505,7 @@ export const DailyOperativeReportTab: React.FC = () => {
                         confidence: 0.95
                     });
                 }
-                
+
                 // Analizar distancia
                 if (totalDistanceReal > 100) {
                     insights.push({
@@ -509,14 +515,14 @@ export const DailyOperativeReportTab: React.FC = () => {
                         confidence: 0.9
                     });
                 }
-                
+
                 const basicSummary = `El vehículo ${currentVehicleName} realizó ${missionsWithRoutes.length} ${missionsWithRoutes.length === 1 ? 'misión' : 'misiones'} el día ${dateStr}. ` +
                     `Recorrió ${formatDistance(totalDistanceReal)} en ${formatDuration(totalDurationReal)}. ` +
                     `Velocidad promedio: ${avgSpeedReal.toFixed(1)} km/h, máxima: ${maxSpeedReal.toFixed(1)} km/h. ` +
                     `Se detectaron ${allEventsReal.length} eventos: ${severityCountsReal.grave} graves, ${severityCountsReal.moderada} moderadas y ${severityCountsReal.leve} leves. ` +
                     (timeWithRotativo > 0 ? `Tiempo con rotativo: ${formatDuration(timeWithRotativo)}. ` : '') +
                     (timeWithKey2 > 0 ? `Tiempo en emergencia (Clave 2): ${formatDuration(timeWithKey2)}. ` : '');
-                
+
                 setAiAnalysis({
                     summary: basicSummary,
                     insights: insights,
@@ -559,7 +565,7 @@ export const DailyOperativeReportTab: React.FC = () => {
 
     // Agregar todas las rutas y eventos para el mapa
     const allRoutePoints = useMemo(() => {
-        return missions.flatMap((mission, index) => 
+        return missions.flatMap((mission, index) =>
             (mission.route || []).map(point => ({
                 ...point,
                 sessionId: mission.sessionId,
@@ -571,12 +577,12 @@ export const DailyOperativeReportTab: React.FC = () => {
     const allEventPoints = useMemo(() => {
         const allEvents = missions.flatMap(mission => mission.events || [])
             .filter(event => event.lat && event.lng && !isNaN(event.lat) && !isNaN(event.lng));
-        
+
         // Aplicar filtro de severidad
         if (mapEventFilter === 'all') {
             return allEvents;
         }
-        
+
         return allEvents.filter(event => {
             const severity = (event.severity || '').toLowerCase();
             switch (mapEventFilter) {
@@ -606,7 +612,7 @@ export const DailyOperativeReportTab: React.FC = () => {
 
             const vehicleName = vehiclesList.find(v => v.id === selectedVehicleId)?.name || 'Vehículo Desconocido';
             const dateStr = selectedDate.toISOString().split('T')[0];
-            
+
             // Capturar mapa (similar a useRouteExportFunction)
             let mapImage: string | null = null;
             try {
@@ -683,7 +689,7 @@ export const DailyOperativeReportTab: React.FC = () => {
                 logger.warn('Error capturando mapa para PDF', { error: mapError });
                 // Continuar sin mapa
             }
-            
+
             // Preparar KPIs para exportación
             const kpisForExport = [
                 {
@@ -738,7 +744,7 @@ export const DailyOperativeReportTab: React.FC = () => {
 
             // Preparar secciones
             const sections = [];
-            
+
             if (aiAnalysis?.summary) {
                 sections.push({
                     title: 'Resumen Inteligente',
@@ -762,25 +768,25 @@ export const DailyOperativeReportTab: React.FC = () => {
                         `Eventos: ${missionEvents.length} (${eventsBySeverity.grave} graves, ${eventsBySeverity.moderada} moderadas, ${eventsBySeverity.leve} leves)\n` +
                         (m.narrative ? `Descripción: ${m.narrative}` : '');
                 }).join('\n\n');
-                
+
                 sections.push({
                     title: 'Misiones del Día',
                     content: missionsText,
                     type: 'text' as const
                 });
             }
-            
+
             // Añadir detalles de eventos si hay
             const allEventsForPDF = missions.flatMap(m => m.events || []);
             if (allEventsForPDF.length > 0) {
-                const eventsText = allEventsForPDF.map((e: any, idx: number) => 
+                const eventsText = allEventsForPDF.map((e: any, idx: number) =>
                     `Evento ${idx + 1}:\n` +
                     `Tipo: ${e.type || 'Desconocido'}\n` +
                     `Severidad: ${e.severity || 'leve'}\n` +
                     `Fecha: ${formatTimestamp(e.timestamp)}\n` +
                     (e.speed ? `Velocidad: ${e.speed.toFixed(1)} km/h\n` : '')
                 ).join('\n\n');
-                
+
                 sections.push({
                     title: 'Detalle de Eventos',
                     content: eventsText,
@@ -817,11 +823,11 @@ export const DailyOperativeReportTab: React.FC = () => {
 
     return (
         <Box sx={{ p: 0 }}>
-            {/* Usar GlobalFiltersBar existente (igual que Visor Operativo) */}
-            <GlobalFiltersBar
-                singleVehicle={true}
-                hideEndDate={true}
-                hidePDFButton={true}
+            {/* La barra de filtros ahora viene del MainLayout centralizado */}
+            {/* Contenido del informe */}
+            singleVehicle={true}
+            hideEndDate={true}
+            hidePDFButton={true}
             />
 
             <Box sx={{ p: 3, pt: 1 }}>

@@ -76,7 +76,8 @@ router.post('/register', async (req, res) => {
                 password: hashedPassword,
                 name,
                 role: role || 'MANAGER',
-                status: 'ACTIVE'
+                status: 'ACTIVE',
+                updatedAt: new Date()
             }
         });
 

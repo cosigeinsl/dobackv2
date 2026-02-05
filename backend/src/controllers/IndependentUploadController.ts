@@ -270,10 +270,10 @@ export class IndependentUploadController {
                 include: {
                     _count: {
                         select: {
-                            gpsMeasurements: true,
-                            stabilityMeasurements: true,
-                            canMeasurements: true,
-                            rotativoMeasurements: true
+                            GpsMeasurement: true,
+                            StabilityMeasurement: true,
+                            CanMeasurement: true,
+                            RotativoMeasurement: true
                         }
                     }
                 }
@@ -283,7 +283,7 @@ export class IndependentUploadController {
             const dataStats = await prisma.$transaction([
                 prisma.gpsMeasurement.count({
                     where: {
-                        session: {
+                        Session: {
                             vehicleId: vehicle.id,
                             organizationId: req.user.organizationId
                         }
@@ -291,7 +291,7 @@ export class IndependentUploadController {
                 }),
                 prisma.stabilityMeasurement.count({
                     where: {
-                        session: {
+                        Session: {
                             vehicleId: vehicle.id,
                             organizationId: req.user.organizationId
                         }
@@ -299,7 +299,7 @@ export class IndependentUploadController {
                 }),
                 prisma.canMeasurement.count({
                     where: {
-                        session: {
+                        Session: {
                             vehicleId: vehicle.id,
                             organizationId: req.user.organizationId
                         }
@@ -307,7 +307,7 @@ export class IndependentUploadController {
                 }),
                 prisma.rotativoMeasurement.count({
                     where: {
-                        session: {
+                        Session: {
                             vehicleId: vehicle.id,
                             organizationId: req.user.organizationId
                         }
@@ -378,28 +378,28 @@ export class IndependentUploadController {
                 }),
                 prisma.gpsMeasurement.count({
                     where: {
-                        session: {
+                        Session: {
                             organizationId: req.user.organizationId
                         }
                     }
                 }),
                 prisma.stabilityMeasurement.count({
                     where: {
-                        session: {
+                        Session: {
                             organizationId: req.user.organizationId
                         }
                     }
                 }),
                 prisma.canMeasurement.count({
                     where: {
-                        session: {
+                        Session: {
                             organizationId: req.user.organizationId
                         }
                     }
                 }),
                 prisma.rotativoMeasurement.count({
                     where: {
-                        session: {
+                        Session: {
                             organizationId: req.user.organizationId
                         }
                     }

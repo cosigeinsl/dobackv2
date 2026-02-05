@@ -10,8 +10,8 @@ interface SessionConfig {
 
 interface SessionData {
     id: string;
-    userId: number;
-    organizationId: number;
+    userId: string;
+    organizationId: string;
     lastActivity: Date;
     data: any;
 }
@@ -54,7 +54,7 @@ export const sessionMiddleware = (config: SessionConfig = defaultConfig) => {
             const organizationId = (req as any).user?.organizationId;
 
             if (!userId || !organizationId) {
-                return next(new AppError(401, 'Usuario no autenticado'));
+                return next(new AppError('Usuario no autenticado', 401));
             }
 
             if (sessionId && sessions.has(sessionId)) {
@@ -109,7 +109,7 @@ export const sessionMiddleware = (config: SessionConfig = defaultConfig) => {
 export const sessionDataMiddleware = (req: Request, res: Response, next: NextFunction) => {
     const session = (req as any).session;
     if (!session) {
-        return next(new AppError(401, 'Sesión no encontrada'));
+        return next(new AppError('Sesión no encontrada', 401));
     }
 
     // Métodos para manejar datos de sesión
@@ -136,22 +136,22 @@ export const sessionDataMiddleware = (req: Request, res: Response, next: NextFun
 export const requireActiveSession = (req: Request, res: Response, next: NextFunction) => {
     const session = (req as any).session;
     if (!session) {
-        return next(new AppError(401, 'Sesión no encontrada'));
+        return next(new AppError('Sesión no encontrada', 401));
     }
 
     const inactiveTime = Date.now() - session.lastActivity.getTime();
     if (inactiveTime > defaultConfig.timeout!) {
         sessions.delete(session.id);
-        return next(new AppError(401, 'Sesión expirada'));
+        return next(new AppError('Sesión expirada', 401));
     }
 
     next();
 };
 
 // Obtener todas las sesiones activas
-export const getActiveSessions = (userId?: number) => {
+export const getActiveSessions = (userId?: string) => {
     const activeSessions = Array.from(sessions.values());
-    return userId ? activeSessions.filter((s) => s.userId === userId) : activeSessions;
+    return userId != null ? activeSessions.filter((s) => s.userId === userId) : activeSessions;
 };
 
 // Eliminar sesión
@@ -164,7 +164,7 @@ export const deleteSession = (sessionId: string) => {
 };
 
 // Eliminar todas las sesiones de un usuario
-export const deleteUserSessions = (userId: number) => {
+export const deleteUserSessions = (userId: string) => {
     let count = 0;
     sessions.forEach((session, id) => {
         if (session.userId === userId) {

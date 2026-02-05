@@ -10,6 +10,8 @@ import { logger } from '../utils/logger';
 // Instancia de cache para vehículos
 const cacheService = new CacheService({ ttl: 5 * 60 * 1000 });
 
+const CACHE_CONFIG = { REALTIME: 60, FREQUENT: 300 } as const;
+
 interface VehicleStatus {
     id: string;
     status: 'AVAILABLE' | 'ON_EMERGENCY' | 'MAINTENANCE' | 'OFFLINE';

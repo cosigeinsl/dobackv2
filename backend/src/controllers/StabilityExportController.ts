@@ -32,7 +32,7 @@ export class StabilityExportController {
             const session = await prisma.session.findUnique({
                 where: { id: sessionId },
                 include: {
-                    vehicle: true
+                    Vehicle: true
                 }
             });
 
@@ -119,18 +119,17 @@ export class StabilityExportController {
             doc.moveDown();
             doc.fontSize(12);
             doc.text(
-                `Vehículo: ${session.vehicle?.licensePlate || session.vehicle?.name || 'N/A'}`
+                `Vehículo: ${session.Vehicle?.licensePlate || session.Vehicle?.name || 'N/A'}`
             );
             doc.text(`Inicio: ${session.startTime.toLocaleString('es-ES')}`);
             if (session.endTime) doc.text(`Fin: ${session.endTime.toLocaleString('es-ES')}`);
             doc.text(
-                `Duración: ${
-                    session.endTime
-                        ? (
-                              (session.endTime.getTime() - session.startTime.getTime()) /
-                              1000
-                          ).toFixed(0)
-                        : 'En curso'
+                `Duración: ${session.endTime
+                    ? (
+                        (session.endTime.getTime() - session.startTime.getTime()) /
+                        1000
+                    ).toFixed(0)
+                    : 'En curso'
                 } seg.`
             );
             doc.moveDown();

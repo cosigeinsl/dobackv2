@@ -24,6 +24,8 @@ export interface IMUAxis {
     unit: string;
     range: [number, number];
     conversionFromFirmware: string;
+    /** Nota adicional (ej. prioridad roll vs ax) */
+    note?: string;
 }
 
 /**

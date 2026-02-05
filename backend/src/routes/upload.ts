@@ -17,7 +17,7 @@
  * Mantener solo por compatibilidad temporal
  */
 
-import { Router } from 'express';
+import express, { NextFunction, RequestHandler, Request as ExpressRequest, Response as ExpressResponse, Router } from 'express';
 import fs from 'fs';
 import jwt from 'jsonwebtoken';
 import multer from 'multer';
@@ -373,9 +373,10 @@ async function getOrCreateVehicle(vehicleId: string, organizationId: string): Pr
           name: vehicleId,
           model: 'Fire Truck',
           licensePlate: `PLATE-${vehicleId}`,
-          organizationId: organizationId,
+          updatedAt: new Date(),
           type: 'TRUCK',
-          status: 'ACTIVE'
+          status: 'ACTIVE',
+          Organization: { connect: { id: organizationId } }
         }
       });
       logger.info(`✨ Vehículo creado: ${vehicleId}`);
@@ -427,15 +428,16 @@ async function saveSession(sessionData: any, vehicleId: string, userId: string, 
     // Crear sesión básica solo si no existe
     const session = await prisma.session.create({
       data: {
-        vehicleId: vehicleId,
-        organizationId: organizationId,
         startTime: sessionData.startTime,
-        endTime: sessionData.endTime || new Date(),
+        endTime: sessionData.endTime ?? new Date(),
         status: 'COMPLETED',
-        userId: validUserId,
-        sequence: sessionData.sessionNumber || 1,
-        sessionNumber: sessionData.sessionNumber || 1,
-        source: 'AUTOMATIC_UPLOAD'
+        sequence: sessionData.sessionNumber ?? 1,
+        sessionNumber: sessionData.sessionNumber ?? 1,
+        source: 'AUTOMATIC_UPLOAD',
+        updatedAt: new Date(),
+        Vehicle: { connect: { id: vehicleId } },
+        Organization: { connect: { id: organizationId } },
+        User: { connect: { id: validUserId } }
       }
     });
 
@@ -1485,15 +1487,13 @@ router.post('/process-all-cmadrid', authenticate, async (req, res) => {
  * 🔄 ENDPOINT: Regenerar eventos de todas las sesiones existentes
  * Útil después de actualizar la lógica de detección de eventos
  */
-router.post('/regenerate-all-events', async (req: Request, res: Response) => {
+const regenerateHandler: RequestHandler = async (req: ExpressRequest, res: ExpressResponse, _next: NextFunction): Promise<void> => {
   try {
     logger.info('🔄 Iniciando regeneración completa de eventos...');
 
-    // 1. Eliminar todos los eventos existentes
     const deleteResult = await prisma.$executeRaw`DELETE FROM stability_events`;
     logger.info(`🗑️ Eventos eliminados: ${deleteResult}`);
 
-    // 2. Obtener todas las sesiones
     const sessions = await prisma.session.findMany({
       select: { id: true },
       orderBy: { startTime: 'desc' }
@@ -1501,11 +1501,11 @@ router.post('/regenerate-all-events', async (req: Request, res: Response) => {
 
     logger.info(`📋 Regenerando eventos para ${sessions.length} sesiones...`);
 
-    // 3. Regenerar eventos con el post-processor
     const { UploadPostProcessor } = await import('../services/upload/UploadPostProcessor');
     const sessionIds = sessions.map(s => s.id);
 
-    const result = await UploadPostProcessor.process(sessionIds);
+    const processor = UploadPostProcessor as { process: (ids: string[]) => Promise<{ eventsGenerated: number; segmentsGenerated: number; duration: number; errors: unknown[] }> };
+    const result = await processor.process(sessionIds);
 
     logger.info('✅ Regeneración completada', {
       totalSessions: sessions.length,
@@ -1526,14 +1526,16 @@ router.post('/regenerate-all-events', async (req: Request, res: Response) => {
       }
     });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error('❌ Error regenerando eventos:', error);
-    res.status(500).json({
+    const errMsg = error instanceof Error ? error.message : String(error);
+    (res as express.Response).status(500).json({
       success: false,
       error: 'Error regenerando eventos',
-      details: error.message
+      details: errMsg
     });
   }
-});
+};
+router.post('/regenerate-all-events', regenerateHandler);
 
 export default router;

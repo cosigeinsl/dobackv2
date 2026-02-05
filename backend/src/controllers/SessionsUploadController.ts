@@ -1,7 +1,7 @@
 
 import { Request, Response } from 'express';
-import { prisma } from '../lib/prisma';
 import fs from 'fs';
+import { prisma } from '../lib/prisma';
 import { EventDetectorWithGPS } from '../services/EventDetectorWithGPS';
 import { TokenPayload } from '../types/auth';
 import { logger } from '../utils/logger';
@@ -238,7 +238,7 @@ export class SessionsUploadController {
             // ✅ NUEVO: Validar consistencia entre tipos de archivo
             if (gpsResult && stabilityResult && rotativoResult) {
                 const consistency = validateSessionConsistency(stabilityResult, gpsResult, rotativoResult);
-                
+
                 if (!consistency.valid) {
                     logger.warn('⚠️ Inconsistencias detectadas entre tipos de archivo:', {
                         errors: consistency.errors,
@@ -388,7 +388,7 @@ export class SessionsUploadController {
                             gz: Number(data.gz),
                             si: data.si ? Number(data.si) : 0,
                             accmag: data.accmag ? Number(data.accmag) : 0,
-                            sif: data.sif ?? null,  // ✅ NUEVO: SIF calculado en parser
+                            sif: (data as { sif?: number | null }).sif ?? null,
                             createdAt: new Date(),
                             updatedAt: new Date()
                         }));

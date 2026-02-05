@@ -24,7 +24,7 @@ export class CSVExportService {
         try {
             logger.info('Exportando datos de telemetría a CSV', { options });
 
-            const { organizationId, vehicleIds, startDate, endDate, includeGPS, includeCAN, includeStability, includeRotativo } = options;
+            const { organizationId, vehicleIds, startDate, endDate, includeGPS, includeCAN, includeStability, includeRotativo, includeEvents } = options;
 
             // Obtener sesiones
             const sessions = await prisma.session.findMany({
@@ -35,8 +35,8 @@ export class CSVExportService {
                     endTime: endDate ? { lte: endDate } : undefined
                 },
                 include: {
-                    vehicle: true,
-                    gpsMeasurements: includeGPS ? {
+                    Vehicle: true,
+                    GpsMeasurement: includeGPS ? {
                         select: {
                             timestamp: true,
                             latitude: true,
@@ -46,35 +46,34 @@ export class CSVExportService {
                             altitude: true
                         }
                     } : false,
-                    canMeasurements: includeCAN ? {
+                    CanMeasurement: includeCAN ? {
                         select: {
                             timestamp: true,
-                            engineRPM: true,
+                            engineRpm: true,
                             vehicleSpeed: true,
                             throttlePosition: true,
-                            brakePedal: true,
+                            brakePressure: true,
                             steeringAngle: true
                         }
                     } : false,
-                    stabilityMeasurements: includeStability ? {
+                    StabilityMeasurement: includeStability ? {
                         select: {
                             timestamp: true,
-                            lateralAcceleration: true,
-                            longitudinalAcceleration: true,
-                            verticalAcceleration: true,
-                            rollAngle: true,
-                            pitchAngle: true,
-                            yawRate: true,
+                            ax: true,
+                            ay: true,
+                            az: true,
+                            roll: true,
+                            pitch: true,
+                            yaw: true,
                             isLTRCritical: true,
                             isDRSHigh: true,
                             isLateralGForceHigh: true
                         }
                     } : false,
-                    rotativoMeasurements: includeRotativo ? {
+                    RotativoMeasurement: includeRotativo ? {
                         select: {
                             timestamp: true,
-                            estado: true,
-                            velocidad: true
+                            state: true
                         }
                     } : false,
                     stability_events: includeEvents ? {
@@ -101,9 +100,9 @@ export class CSVExportService {
                 const endTime = session.endTime ? session.endTime.toISOString() : '';
                 const duration = session.endTime ?
                     Math.floor((session.endTime.getTime() - session.startTime.getTime()) / 1000) : 0;
-                const distance = session.distance || 0;
+                const distance = session.matcheddistance ?? 0;
 
-                csvContent += `"${session.id}","${session.vehicleId}","${session.vehicle?.name || ''}","${startTime}","${endTime}",${duration},${distance},"${session.status}"\n`;
+                csvContent += `"${session.id}","${session.vehicleId}","${session.Vehicle?.name ?? ''}","${startTime}","${endTime}",${duration},${distance},"${session.status}"\n`;
             });
 
             // Separador para mediciones
@@ -111,8 +110,8 @@ export class CSVExportService {
             if (includeGPS) {
                 csvContent += 'Sesion_ID,Timestamp,Latitud,Longitud,Velocidad,Heading,Altitud\n';
                 sessions.forEach(session => {
-                    session.gpsMeasurements?.forEach(measurement => {
-                        csvContent += `"${session.id}","${measurement.timestamp.toISOString()}",${measurement.latitude},${measurement.longitude},${measurement.speed || 0},${measurement.heading || 0},${measurement.altitude || 0}\n`;
+                    session.GpsMeasurement?.forEach(measurement => {
+                        csvContent += `"${session.id}","${measurement.timestamp.toISOString()}",${measurement.latitude},${measurement.longitude},${measurement.speed || 0},${measurement.heading ?? 0},${measurement.altitude || 0}\n`;
                     });
                 });
             }
@@ -122,8 +121,8 @@ export class CSVExportService {
                 csvContent += '\n\n=== MEDICIONES CAN ===\n';
                 csvContent += 'Sesion_ID,Timestamp,RPM,Motor_Velocidad,Posicion_Acelerador,Pedal_Freno,Angulo_Volante\n';
                 sessions.forEach(session => {
-                    session.canMeasurements?.forEach(measurement => {
-                        csvContent += `"${session.id}","${measurement.timestamp.toISOString()}",${measurement.engineRPM || 0},${measurement.vehicleSpeed || 0},${measurement.throttlePosition || 0},${measurement.brakePedal || 0},${measurement.steeringAngle || 0}\n`;
+                    session.CanMeasurement?.forEach(measurement => {
+                        csvContent += `"${session.id}","${measurement.timestamp.toISOString()}",${measurement.engineRpm || 0},${measurement.vehicleSpeed || 0},${measurement.throttlePosition || 0},${measurement.brakePressure ?? 0},${measurement.steeringAngle ?? 0}\n`;
                     });
                 });
             }
@@ -131,10 +130,10 @@ export class CSVExportService {
             // Mediciones de estabilidad
             if (includeStability) {
                 csvContent += '\n\n=== MEDICIONES ESTABILIDAD ===\n';
-                csvContent += 'Sesion_ID,Timestamp,Aceleracion_Lateral,Aceleracion_Longitudinal,Aceleracion_Vertical,Angulo_Roll,Angulo_Pitch,Yaw_Rate,LTR_Critico,DRS_Alto,Fuerza_G_Lateral\n';
+                csvContent += 'Sesion_ID,Timestamp,Ax,Ay,Az,Roll,Pitch,Yaw,LTR_Critico,DRS_Alto,Fuerza_G_Lateral\n';
                 sessions.forEach(session => {
-                    session.stabilityMeasurements?.forEach(measurement => {
-                        csvContent += `"${session.id}","${measurement.timestamp.toISOString()}",${measurement.lateralAcceleration || 0},${measurement.longitudinalAcceleration || 0},${measurement.verticalAcceleration || 0},${measurement.rollAngle || 0},${measurement.pitchAngle || 0},${measurement.yawRate || 0},${measurement.isLTRCritical ? 1 : 0},${measurement.isDRSHigh ? 1 : 0},${measurement.isLateralGForceHigh ? 1 : 0}\n`;
+                    session.StabilityMeasurement?.forEach(measurement => {
+                        csvContent += `"${session.id}","${measurement.timestamp.toISOString()}",${measurement.ax || 0},${measurement.ay || 0},${measurement.az || 0},${measurement.roll ?? 0},${measurement.pitch ?? 0},${measurement.yaw ?? 0},${measurement.isLTRCritical ? 1 : 0},${measurement.isDRSHigh ? 1 : 0},${measurement.isLateralGForceHigh ? 1 : 0}\n`;
                     });
                 });
             }
@@ -142,10 +141,10 @@ export class CSVExportService {
             // Mediciones de rotativo
             if (includeRotativo) {
                 csvContent += '\n\n=== MEDICIONES ROTATIVO ===\n';
-                csvContent += 'Sesion_ID,Timestamp,Estado,Velocidad\n';
+                csvContent += 'Sesion_ID,Timestamp,State\n';
                 sessions.forEach(session => {
-                    session.rotativoMeasurements?.forEach(measurement => {
-                        csvContent += `"${session.id}","${measurement.timestamp.toISOString()}","${measurement.estado}",${measurement.velocidad || 0}\n`;
+                    session.RotativoMeasurement?.forEach(measurement => {
+                        csvContent += `"${session.id}","${measurement.timestamp.toISOString()}","${measurement.state}"\n`;
                     });
                 });
             }
@@ -187,8 +186,8 @@ export class CSVExportService {
             const session = await prisma.session.findUnique({
                 where: { id: sessionId },
                 include: {
-                    vehicle: true,
-                    gpsMeasurements: {
+                    Vehicle: true,
+                    GpsMeasurement: {
                         select: {
                             timestamp: true,
                             latitude: true,
@@ -198,35 +197,34 @@ export class CSVExportService {
                             altitude: true
                         }
                     },
-                    canMeasurements: {
+                    CanMeasurement: {
                         select: {
                             timestamp: true,
-                            engineRPM: true,
+                            engineRpm: true,
                             vehicleSpeed: true,
                             throttlePosition: true,
-                            brakePedal: true,
+                            brakePressure: true,
                             steeringAngle: true
                         }
                     },
-                    stabilityMeasurements: {
+                    StabilityMeasurement: {
                         select: {
                             timestamp: true,
-                            lateralAcceleration: true,
-                            longitudinalAcceleration: true,
-                            verticalAcceleration: true,
-                            rollAngle: true,
-                            pitchAngle: true,
-                            yawRate: true,
+                            ax: true,
+                            ay: true,
+                            az: true,
+                            roll: true,
+                            pitch: true,
+                            yaw: true,
                             isLTRCritical: true,
                             isDRSHigh: true,
                             isLateralGForceHigh: true
                         }
                     },
-                    rotativoMeasurements: {
+                    RotativoMeasurement: {
                         select: {
                             timestamp: true,
-                            estado: true,
-                            velocidad: true
+                            state: true
                         }
                     },
                     stability_events: {
@@ -250,7 +248,7 @@ export class CSVExportService {
             // Información de la sesión
             csvContent += '=== INFORMACION DE SESION ===\n';
             csvContent += `ID,${session.id}\n`;
-            csvContent += `Vehiculo,${session.vehicle?.name || session.vehicleId}\n`;
+            csvContent += `Vehiculo,${session.Vehicle?.name ?? session.vehicleId}\n`;
             csvContent += `Inicio,${session.startTime.toISOString()}\n`;
             csvContent += `Fin,${session.endTime ? session.endTime.toISOString() : 'En curso'}\n`;
             csvContent += `Estado,${session.status}\n`;
@@ -258,41 +256,41 @@ export class CSVExportService {
             csvContent += `Origen,${session.source}\n\n`;
 
             // Mediciones GPS
-            if (session.gpsMeasurements && session.gpsMeasurements.length > 0) {
+            if (session.GpsMeasurement && session.GpsMeasurement.length > 0) {
                 csvContent += '=== MEDICIONES GPS ===\n';
                 csvContent += 'Timestamp,Latitud,Longitud,Velocidad,Heading,Altitud\n';
-                session.gpsMeasurements.forEach(measurement => {
-                    csvContent += `${measurement.timestamp.toISOString()},${measurement.latitude},${measurement.longitude},${measurement.speed || 0},${measurement.heading || 0},${measurement.altitude || 0}\n`;
+                session.GpsMeasurement.forEach(measurement => {
+                    csvContent += `${measurement.timestamp.toISOString()},${measurement.latitude},${measurement.longitude},${measurement.speed || 0},${measurement.heading ?? 0},${measurement.altitude || 0}\n`;
                 });
                 csvContent += '\n';
             }
 
             // Mediciones CAN
-            if (session.canMeasurements && session.canMeasurements.length > 0) {
+            if (session.CanMeasurement && session.CanMeasurement.length > 0) {
                 csvContent += '=== MEDICIONES CAN ===\n';
                 csvContent += 'Timestamp,RPM,Motor_Velocidad,Posicion_Acelerador,Pedal_Freno,Angulo_Volante\n';
-                session.canMeasurements.forEach(measurement => {
-                    csvContent += `${measurement.timestamp.toISOString()},${measurement.engineRPM || 0},${measurement.vehicleSpeed || 0},${measurement.throttlePosition || 0},${measurement.brakePedal || 0},${measurement.steeringAngle || 0}\n`;
+                session.CanMeasurement.forEach(measurement => {
+                    csvContent += `${measurement.timestamp.toISOString()},${measurement.engineRpm || 0},${measurement.vehicleSpeed || 0},${measurement.throttlePosition || 0},${measurement.brakePressure ?? 0},${measurement.steeringAngle ?? 0}\n`;
                 });
                 csvContent += '\n';
             }
 
             // Mediciones de estabilidad
-            if (session.stabilityMeasurements && session.stabilityMeasurements.length > 0) {
+            if (session.StabilityMeasurement && session.StabilityMeasurement.length > 0) {
                 csvContent += '=== MEDICIONES ESTABILIDAD ===\n';
-                csvContent += 'Timestamp,Aceleracion_Lateral,Aceleracion_Longitudinal,Aceleracion_Vertical,Angulo_Roll,Angulo_Pitch,Yaw_Rate,LTR_Critico,DRS_Alto,Fuerza_G_Lateral\n';
-                session.stabilityMeasurements.forEach(measurement => {
-                    csvContent += `${measurement.timestamp.toISOString()},${measurement.lateralAcceleration || 0},${measurement.longitudinalAcceleration || 0},${measurement.verticalAcceleration || 0},${measurement.rollAngle || 0},${measurement.pitchAngle || 0},${measurement.yawRate || 0},${measurement.isLTRCritical ? 1 : 0},${measurement.isDRSHigh ? 1 : 0},${measurement.isLateralGForceHigh ? 1 : 0}\n`;
+                csvContent += 'Timestamp,Ax,Ay,Az,Roll,Pitch,Yaw,LTR_Critico,DRS_Alto,Fuerza_G_Lateral\n';
+                session.StabilityMeasurement.forEach(measurement => {
+                    csvContent += `${measurement.timestamp.toISOString()},${measurement.ax || 0},${measurement.ay || 0},${measurement.az || 0},${measurement.roll ?? 0},${measurement.pitch ?? 0},${measurement.yaw ?? 0},${measurement.isLTRCritical ? 1 : 0},${measurement.isDRSHigh ? 1 : 0},${measurement.isLateralGForceHigh ? 1 : 0}\n`;
                 });
                 csvContent += '\n';
             }
 
             // Mediciones de rotativo
-            if (session.rotativoMeasurements && session.rotativoMeasurements.length > 0) {
+            if (session.RotativoMeasurement && session.RotativoMeasurement.length > 0) {
                 csvContent += '=== MEDICIONES ROTATIVO ===\n';
-                csvContent += 'Timestamp,Estado,Velocidad\n';
-                session.rotativoMeasurements.forEach(measurement => {
-                    csvContent += `${measurement.timestamp.toISOString()},${measurement.estado},${measurement.velocidad || 0}\n`;
+                csvContent += 'Timestamp,State\n';
+                session.RotativoMeasurement.forEach(measurement => {
+                    csvContent += `${measurement.timestamp.toISOString()},${measurement.state}\n`;
                 });
                 csvContent += '\n';
             }
@@ -345,7 +343,7 @@ export class CSVExportService {
                 include: {
                     Session: {
                         include: {
-                            vehicle: true
+                            Vehicle: true
                         }
                     }
                 },
@@ -365,7 +363,7 @@ export class CSVExportService {
                     JSON.stringify(event.details) :
                     (event.details || '');
 
-                csvContent += `"${event.id}","${event.session_id}","${event.Session?.vehicleId || ''}","${event.Session?.vehicle?.name || ''}","${event.timestamp.toISOString()}","${event.type}",${event.lat},${event.lon},"${details}"\n`;
+                csvContent += `"${event.id}","${event.session_id}","${event.Session?.vehicleId ?? ''}","${event.Session?.Vehicle?.name ?? ''}","${event.timestamp.toISOString()}","${event.type}",${event.lat},${event.lon},"${details}"\n`;
             });
 
             logger.info('CSV de eventos generado exitosamente', {

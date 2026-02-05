@@ -264,7 +264,10 @@ class KPIsRepository {
             sqlFilters.push(Prisma.sql`s."vehicleId" = ANY(ARRAY[${vehicleList}]::text[])`);
         }
 
-        if (filters.sessionIds?.length) {
+        // ✅ CORRECCIÓN: Si hay filtros de fecha, NO filtrar por sessionIds
+        // porque las sesiones pueden haber empezado antes del rango pero tener eventos dentro del rango
+        // Solo usar sessionIds si NO hay filtros de fecha (para evitar eventos de sesiones fuera del rango)
+        if (filters.sessionIds?.length && !filters.dateRange?.from && !filters.dateRange?.toExclusive) {
             const sessionList = Prisma.join(filters.sessionIds.map(id => Prisma.sql`${id}`), ', ');
             sqlFilters.push(Prisma.sql`se."session_id" = ANY(ARRAY[${sessionList}]::text[])`);
         }
@@ -312,7 +315,10 @@ class KPIsRepository {
             sqlFilters.push(Prisma.sql`s."vehicleId" = ANY(ARRAY[${vehicleList}]::text[])`);
         }
 
-        if (filters.sessionIds?.length) {
+        // ✅ CORRECCIÓN: Si hay filtros de fecha, NO filtrar por sessionIds
+        // porque las sesiones pueden haber empezado antes del rango pero tener eventos dentro del rango
+        // Solo usar sessionIds si NO hay filtros de fecha (para evitar eventos de sesiones fuera del rango)
+        if (filters.sessionIds?.length && !filters.dateRange?.from && !filters.dateRange?.toExclusive) {
             const sessionList = Prisma.join(filters.sessionIds.map(id => Prisma.sql`${id}`), ', ');
             sqlFilters.push(Prisma.sql`se."session_id" = ANY(ARRAY[${sessionList}]::text[])`);
         }

@@ -55,41 +55,48 @@ export const compressionStatsMiddleware = (req: Request, res: Response, next: Ne
     let uncompressedSize = 0;
     let compressedSize = 0;
 
-    // Capturar tamaño sin comprimir
-    res.write = function (
+    // Capturar tamaño sin comprimir (firmas compatibles con Express Response.write)
+    const writeWrapper = function (
+        this: Response,
         chunk: any,
-        encoding?: BufferEncoding,
-        callback?: (error?: Error | null) => void
+        encodingOrCallback?: BufferEncoding | ((error?: Error) => void),
+        callback?: (error?: Error) => void
     ): boolean {
-        uncompressedSize += chunk.length;
-        return originalWrite.call(this, chunk, encoding, callback);
+        uncompressedSize += chunk?.length ?? 0;
+        const enc = typeof encodingOrCallback === 'string' ? encodingOrCallback : undefined;
+        const cb = typeof encodingOrCallback === 'function' ? encodingOrCallback : callback;
+        return originalWrite.call(this, chunk, enc, cb);
     };
+    res.write = writeWrapper;
 
-    // Capturar tamaño comprimido y calcular estadísticas
-    res.end = function (chunk: any, encoding?: BufferEncoding, callback?: () => void): Response {
+    // Capturar tamaño comprimido y calcular estadísticas (firmas compatibles con Express Response.end)
+    const endWrapper = function (
+        this: Response,
+        chunk?: any,
+        encodingOrCallback?: BufferEncoding | (() => void),
+        callback?: () => void
+    ): Response {
         if (chunk) {
-            uncompressedSize += chunk.length;
+            uncompressedSize += chunk.length ?? 0;
         }
-
-        const contentLength = parseInt(res.getHeader('Content-Length') as string) || 0;
+        const contentLength = parseInt(res.getHeader('Content-Length') as string, 10) || 0;
         compressedSize = contentLength;
-
-        // Almacenar estadísticas en la respuesta
         (req as any).compressionStats = {
             uncompressedSize,
             compressedSize,
             ratio: compressedSize > 0 ? (1 - compressedSize / uncompressedSize) * 100 : 0
         };
-
         logger.debug('Compression stats', {
             path: req.path,
             uncompressedSize,
             compressedSize,
-            ratio: (req as any).compressionStats.ratio.toFixed(2) + '%'
+            ratio: ((req as any).compressionStats?.ratio ?? 0).toFixed(2) + '%'
         });
-
-        return originalEnd.call(this, chunk, encoding, callback);
+        const enc = typeof encodingOrCallback === 'string' ? encodingOrCallback : undefined;
+        const cb = typeof encodingOrCallback === 'function' ? encodingOrCallback : callback;
+        return originalEnd.call(this, chunk, enc, cb) as Response;
     };
+    res.end = endWrapper;
 
     next();
 };

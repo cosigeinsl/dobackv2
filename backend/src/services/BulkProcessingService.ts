@@ -246,13 +246,14 @@ export class BulkProcessingService {
             // Crear sesión
             const session = await prisma.session.create({
                 data: {
-                    vehicleId: vehicle.id,
-                    userId: user.id,
-                    organizationId: user.organizationId,
+                    Vehicle: { connect: { id: vehicle.id } },
+                    User: { connect: { id: user.id } },
+                    Organization: { connect: { id: vehicle.organizationId } },
                     startTime,
                     endTime,
                     sessionNumber,
                     sequence: 1,
+                    source: 'BULK_SYNC',
                     updatedAt: new Date()
                 }
             });

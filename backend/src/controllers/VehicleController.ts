@@ -1,4 +1,6 @@
+import { VehicleType } from '@prisma/client';
 import { Request, Response } from 'express';
+import { AuthRequest } from '../types/auth';
 import { CreateVehicleDto } from '../dtos/VehicleDto';
 import { VehicleService } from '../services/VehicleService';
 import { logger } from '../utils/logger';
@@ -12,15 +14,16 @@ export class VehicleController {
 
     public getVehicles = async (req: Request, res: Response) => {
         try {
-            const organizationId = req.user?.organizationId;
-            const userRole = req.user?.role;
+            const authReq = req as AuthRequest;
+            const organizationId = authReq.user?.organizationId;
+            const userRole = authReq.user?.role;
 
             // Para usuarios ADMIN sin organización, devolver datos de prueba
             if (!organizationId && userRole === 'ADMIN') {
                 logger.info('Usuario ADMIN sin organización - devolviendo datos de prueba', {
                     organizationId,
                     userRole,
-                    userId: req.user?.id
+                    userId: authReq.user?.id
                 });
                 const mockVehicles = [
                     {
@@ -53,8 +56,8 @@ export class VehicleController {
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a vehículos sin organización', {
-                    userId: req.user?.id,
-                    role: req.user?.role
+                    userId: authReq.user?.id,
+                    role: authReq.user?.role
                 });
                 return res.status(400).json({
                     success: false,
@@ -87,7 +90,7 @@ export class VehicleController {
     public getVehicleById = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a vehículo sin organización');
@@ -133,7 +136,7 @@ export class VehicleController {
                 timestamp: new Date().toLocaleTimeString()
             });
 
-            if (!req.user?.organizationId) {
+            if (!(req as AuthRequest).user?.organizationId) {
                 logger.warn('Intento de crear vehículo sin organización');
                 res.status(400).json({
                     success: false,
@@ -142,19 +145,28 @@ export class VehicleController {
                 return;
             }
 
-            const vehicleData: CreateVehicleDto = {
-                name: req.body.name,
-                model: req.body.model,
-                licensePlate: req.body.licensePlate || req.body.plate,
-                brand: req.body.brand,
-                type: req.body.type,
-                status: req.body.status,
-                organizationId: req.user.organizationId
+            const orgId = (req as AuthRequest).user!.organizationId!;
+            const vehicleData = {
+                name: String(req.body?.name ?? ''),
+                model: String(req.body?.model ?? ''),
+                licensePlate: String((req.body?.licensePlate ?? req.body?.plate) ?? ''),
+                brand: String(req.body?.brand ?? ''),
+                type: (req.body?.type ?? 'OTHER') as VehicleType,
+                status: req.body?.status as import('@prisma/client').VehicleStatus | undefined,
+                organizationId: orgId
             };
 
             logger.info('Creando nuevo vehículo', { data: vehicleData });
 
-            const vehicle = await this.vehicleService.createVehicle(vehicleData);
+            const vehicle = await this.vehicleService.createVehicle({
+                name: vehicleData.name,
+                model: vehicleData.model,
+                licensePlate: vehicleData.licensePlate,
+                brand: vehicleData.brand,
+                type: vehicleData.type,
+                status: vehicleData.status,
+                organizationId: vehicleData.organizationId
+            });
 
             res.status(201).json({
                 success: true,
@@ -174,7 +186,7 @@ export class VehicleController {
         try {
             const { id } = req.params;
             const { plate, ...restData } = req.body;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de actualizar vehículo sin organización');
@@ -222,7 +234,7 @@ export class VehicleController {
     public deleteVehicle = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de eliminar vehículo sin organización');
@@ -267,7 +279,7 @@ export class VehicleController {
     public getVehicleStatus = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a estado de vehículo sin organización');
@@ -324,7 +336,7 @@ export class VehicleController {
     public getVehicleEvents = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a eventos de vehículo sin organización');
@@ -352,7 +364,7 @@ export class VehicleController {
         try {
             const { id } = req.params;
             const { startDate, endDate } = req.query;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a sesiones de vehículo sin organización');
@@ -400,7 +412,7 @@ export class VehicleController {
     public activateVehicle = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de activar vehículo sin organización');
@@ -427,7 +439,7 @@ export class VehicleController {
     public deactivateVehicle = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de desactivar vehículo sin organización');
@@ -454,7 +466,7 @@ export class VehicleController {
     public getVehicleConfig = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a configuración de vehículo sin organización');
@@ -482,7 +494,7 @@ export class VehicleController {
         try {
             const { id } = req.params;
             const configData = req.body;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de actualizar configuración de vehículo sin organización');
@@ -509,7 +521,7 @@ export class VehicleController {
     public enableVehicleTelemetry = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de habilitar telemetría de vehículo sin organización');
@@ -536,7 +548,7 @@ export class VehicleController {
     public disableVehicleTelemetry = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de deshabilitar telemetría de vehículo sin organización');
@@ -563,7 +575,7 @@ export class VehicleController {
     public getVehicleMaintenance = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a mantenimiento de vehículo sin organización');
@@ -591,7 +603,7 @@ export class VehicleController {
         try {
             const { id } = req.params;
             const maintenanceData = req.body;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de programar mantenimiento de vehículo sin organización');
@@ -622,7 +634,7 @@ export class VehicleController {
         try {
             const { id } = req.params;
             const maintenanceData = req.body;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de actualizar mantenimiento de vehículo sin organización');
@@ -652,7 +664,7 @@ export class VehicleController {
     public deleteVehicleMaintenance = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de eliminar mantenimiento de vehículo sin organización');
@@ -679,7 +691,7 @@ export class VehicleController {
     public getVehicleStabilityReport = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn(
@@ -708,7 +720,7 @@ export class VehicleController {
     public getVehiclePerformanceReport = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn(
@@ -737,7 +749,7 @@ export class VehicleController {
     public getVehicleMaintenanceReport = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn(
@@ -767,7 +779,7 @@ export class VehicleController {
         try {
             const { id } = req.params;
             const reportParams = req.body;
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn(

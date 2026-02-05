@@ -601,12 +601,13 @@ class OperationalCostsService extends EventEmitter {
         risks: string[];
         recommendations: string[];
     } {
+        type Trend = 'STABLE' | 'DECREASING' | 'INCREASING';
         const costDrivers = Object.entries(byCategory)
-            .map(([category, amount]) => ({
+            .map(([category, amount]): { category: string; amount: number; percentage: number; trend: Trend } => ({
                 category,
                 amount: Math.round(amount * 100) / 100,
                 percentage: Math.round((amount / totalCosts) * 100 * 100) / 100,
-                trend: Math.random() > 0.5 ? 'INCREASING' : Math.random() > 0.5 ? 'DECREASING' : 'STABLE'
+                trend: (Math.random() > 0.5 ? 'INCREASING' : Math.random() > 0.5 ? 'DECREASING' : 'STABLE') as Trend
             }))
             .sort((a, b) => b.amount - a.amount);
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { SEVERITY_COLORS_STABILITY } from '../constants/severityColors';
 import { useGeocoding } from '../hooks/useGeocoding';
 
 interface ClusterPopupProps {
@@ -7,8 +8,13 @@ interface ClusterPopupProps {
 }
 
 const ClusterPopup: React.FC<ClusterPopupProps> = ({ cluster, onShowDetails }) => {
-    const { address, loading: geocodingLoading } = useGeocoding(cluster.lat, cluster.lng, {
-        fallbackToCoords: true
+    // ✅ CORRECCIÓN: Validar coordenadas antes de usar el hook
+    const validLat = cluster.lat != null && !isNaN(Number(cluster.lat)) ? Number(cluster.lat) : null;
+    const validLng = cluster.lng != null && !isNaN(Number(cluster.lng)) ? Number(cluster.lng) : null;
+    
+    const { address, loading: geocodingLoading } = useGeocoding(validLat, validLng, {
+        fallbackToCoords: true,
+        enabled: validLat != null && validLng != null
     });
 
     const displayLocation = geocodingLoading ? 'Cargando dirección...' : (address || cluster.location);
@@ -82,11 +88,11 @@ const ClusterPopup: React.FC<ClusterPopupProps> = ({ cluster, onShowDetails }) =
                         justifyContent: 'space-between',
                         padding: '8px 12px',
                         borderRadius: '8px',
-                        background: '#fef2f2',
-                        border: '1px solid #fecaca'
+                        background: SEVERITY_COLORS_STABILITY.grave.bg,
+                        border: `1px solid ${SEVERITY_COLORS_STABILITY.grave.border}`
                     }}>
-                        <span style={{ fontSize: '14px', fontWeight: '500', color: '#dc2626' }}>🔴 Graves</span>
-                        <span style={{ fontSize: '16px', fontWeight: 'bold', color: '#991b1b' }}>
+                        <span style={{ fontSize: '14px', fontWeight: '500', color: SEVERITY_COLORS_STABILITY.grave.main }}>🔴 Graves</span>
+                        <span style={{ fontSize: '16px', fontWeight: 'bold', color: SEVERITY_COLORS_STABILITY.grave.main }}>
                             {cluster.severity_counts?.grave || 0}
                         </span>
                     </div>
@@ -96,11 +102,11 @@ const ClusterPopup: React.FC<ClusterPopupProps> = ({ cluster, onShowDetails }) =
                         justifyContent: 'space-between',
                         padding: '8px 12px',
                         borderRadius: '8px',
-                        background: '#fff7ed',
-                        border: '1px solid #fed7aa'
+                        background: SEVERITY_COLORS_STABILITY.moderada.bg,
+                        border: `1px solid ${SEVERITY_COLORS_STABILITY.moderada.border}`
                     }}>
-                        <span style={{ fontSize: '14px', fontWeight: '500', color: '#ea580c' }}>🟠 Moderadas</span>
-                        <span style={{ fontSize: '16px', fontWeight: 'bold', color: '#c2410c' }}>
+                        <span style={{ fontSize: '14px', fontWeight: '500', color: SEVERITY_COLORS_STABILITY.moderada.main }}>🟠 Moderadas</span>
+                        <span style={{ fontSize: '16px', fontWeight: 'bold', color: SEVERITY_COLORS_STABILITY.moderada.main }}>
                             {cluster.severity_counts?.moderada || 0}
                         </span>
                     </div>
@@ -110,11 +116,11 @@ const ClusterPopup: React.FC<ClusterPopupProps> = ({ cluster, onShowDetails }) =
                         justifyContent: 'space-between',
                         padding: '8px 12px',
                         borderRadius: '8px',
-                        background: '#fefce8',
-                        border: '1px solid #fde047'
+                        background: SEVERITY_COLORS_STABILITY.leve.bg,
+                        border: `1px solid ${SEVERITY_COLORS_STABILITY.leve.border}`
                     }}>
-                        <span style={{ fontSize: '14px', fontWeight: '500', color: '#ca8a04' }}>🟡 Leves</span>
-                        <span style={{ fontSize: '16px', fontWeight: 'bold', color: '#a16207' }}>
+                        <span style={{ fontSize: '14px', fontWeight: '500', color: SEVERITY_COLORS_STABILITY.leve.main }}>🟡 Leves</span>
+                        <span style={{ fontSize: '16px', fontWeight: 'bold', color: SEVERITY_COLORS_STABILITY.leve.main }}>
                             {cluster.severity_counts?.leve || 0}
                         </span>
                     </div>

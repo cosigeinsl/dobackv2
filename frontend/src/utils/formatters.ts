@@ -5,6 +5,8 @@
  * en toda la aplicación. Elimina duplicación de código y asegura consistencia visual.
  */
 
+import { getStabilitySeverityColor, getSpeedSeverityColor, SEVERITY_COLORS_STABILITY, SEVERITY_COLORS_SPEED } from '../constants/severityColors';
+
 /**
  * Formatea duración en segundos a formato HH:MM:SS
  * @param seconds - Duración en segundos
@@ -181,24 +183,24 @@ export function formatSeverityLabel(
 }
 
 /**
- * Obtiene color de severidad consistente con Material-UI
+ * Obtiene color de severidad (estabilidad). Unificado con leyenda, popups y pastillas.
  * @param severity - Severidad: 'grave' | 'moderada' | 'leve'
- * @returns Color hexadecimal (ej: "#d32f2f" para grave)
+ * @returns Color hexadecimal (grave #dc2626, moderada #ea580c, leve #ca8a04)
  */
 export function getSeverityColor(severity: 'grave' | 'moderada' | 'leve'): string {
-    switch (severity) {
-        case 'grave':
-            // Rojo Material-UI (error.main)
-            return '#d32f2f';
-        case 'moderada':
-            // Naranja/Ámbar Material-UI (warning.main)
-            return '#ed6c02';
-        case 'leve':
-            // Verde Material-UI (success.main)
-            return '#2e7d32';
-        default:
-            return '#757575'; // Gris por defecto
-    }
+    if (severity === 'grave') return SEVERITY_COLORS_STABILITY.grave.main;
+    if (severity === 'moderada') return SEVERITY_COLORS_STABILITY.moderada.main;
+    if (severity === 'leve') return SEVERITY_COLORS_STABILITY.leve.main;
+    return '#757575';
+}
+
+/**
+ * Color de severidad por tipo de evento (estabilidad o velocidad).
+ * @param severity - Severidad: 'grave' | 'moderada' | 'leve' o string
+ * @param type - 'stability' (rojo/naranja/amarillo) o 'speed' (azules)
+ */
+export function getSeverityColorByType(severity: string, type: 'stability' | 'speed'): string {
+    return type === 'speed' ? getSpeedSeverityColor(severity) : getStabilitySeverityColor(severity);
 }
 
 /**

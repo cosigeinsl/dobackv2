@@ -43,6 +43,9 @@ export interface DetectedSession {
 
         /** Gaps detectados dentro de la sesión (en segundos) */
         internalGaps?: number[];
+
+        /** Número de fragmentos fusionados */
+        fusionedFragments?: number;
     };
 }
 

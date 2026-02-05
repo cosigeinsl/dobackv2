@@ -72,7 +72,7 @@ router.get('/critical-events', async (req: Request, res: Response) => {
                                 select: {
                                     id: true,
                                     name: true,
-                                    dobackId: true
+                                    identifier: true
                                 }
                             }
                         }
@@ -104,7 +104,7 @@ router.get('/critical-events', async (req: Request, res: Response) => {
                     ? {
                         id: vehicle.id,
                         name: vehicle.name,
-                        dobackId: vehicle.dobackId
+                        dobackId: vehicle.identifier
                     }
                     : null,
                 vehicleId: vehicle?.id,

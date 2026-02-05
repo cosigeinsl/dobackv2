@@ -1,5 +1,6 @@
 
 import { Request, Response } from 'express';
+import { AuthRequest } from '../types/auth';
 import { prisma } from '../lib/prisma';
 import { readFile } from 'fs/promises';
 import { OverspeedProcessorService } from '../services/OverspeedProcessorService';
@@ -58,7 +59,7 @@ export class TelemetryController {
             }
 
             // Verificar que el vehículo existe y pertenece a la organización del usuario
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.error('Usuario sin organizationId intenta subir telemetría');
@@ -134,7 +135,8 @@ export class TelemetryController {
             // Crear nueva sesión
             logger.info('Creando nueva sesión');
 
-            if (!req.user || !req.user.id) {
+            const authUser = (req as AuthRequest).user;
+            if (!authUser || !authUser.id) {
                 logger.error('Usuario no autenticado');
                 return res.status(401).json({
                     success: false,
@@ -144,14 +146,14 @@ export class TelemetryController {
 
             // Obtener el último número de sesión para este vehículo
             const lastSession = await prisma.session.findFirst({
-                where: { vehicleId },
+                where: { vehicleId: String(vehicleId) },
                 orderBy: { sessionNumber: 'desc' }
             });
 
             const sessionNumber = lastSession ? lastSession.sessionNumber + 1 : 1;
 
             // Validar que el usuario tiene organizationId
-            if (!req.user.organizationId) {
+            if (!authUser.organizationId) {
                 logger.error('Usuario sin organizationId al crear sesión');
                 return res.status(400).json({
                     success: false,
@@ -161,20 +163,23 @@ export class TelemetryController {
 
             const session = await prisma.session.create({
                 data: {
-                    vehicleId,
-                    userId: req.user.id,
-                    organizationId: req.user.organizationId,
+                    Vehicle: { connect: { id: String(vehicleId) } },
+                    User: { connect: { id: authUser.id } },
+                    Organization: { connect: { id: authUser.organizationId } },
                     startTime: startTimestamp,
                     endTime: endTimestamp,
                     sessionNumber,
                     sequence: 1,
                     type: 'ROUTINE',
-                    status: 'COMPLETED'
+                    status: 'COMPLETED',
+                    source: 'API',
+                    updatedAt: new Date()
                 }
             });
 
             // Guardar datos GPS en GpsMeasurement
             logger.info('Guardando datos GPS');
+            const now = new Date();
             await prisma.gpsMeasurement.createMany({
                 data: gpsData.map((point: GPSPoint) => ({
                     sessionId: session.id,
@@ -185,12 +190,14 @@ export class TelemetryController {
                     speed: point.speed,
                     satellites: point.satellites,
                     heading: point.heading,
-                    accuracy: point.accuracy
+                    accuracy: point.accuracy,
+                    updatedAt: now
                 }))
             });
 
             // Guardar datos CAN en CanMeasurement
             logger.info('Guardando datos CAN');
+            const canNow = new Date();
             await prisma.canMeasurement.createMany({
                 data: canData.map((frame: CANFrame) => ({
                     sessionId: session.id,
@@ -204,7 +211,8 @@ export class TelemetryController {
                     gearPosition: frame.gearPosition,
                     absActive: frame.absActive,
                     espActive: frame.espActive,
-                    fuelSystemStatus: frame.fuelLevel
+                    fuelSystemStatus: frame.fuelLevel,
+                    updatedAt: canNow
                 }))
             });
 
@@ -250,7 +258,8 @@ export class TelemetryController {
                     si: m.si ? Number(m.si) : 0,
                     accmag: m.accmag ? Number(m.accmag) : 0,
                     microsds: m.microsds ? Number(m.microsds) : 0,
-                    timeantwifi: m.timeantwifi ? Number(m.timeantwifi) : 0
+                    timeantwifi: m.timeantwifi ? Number(m.timeantwifi) : 0,
+                    updatedAt: new Date()
                 }));
 
             if (validStabilityData.length > 0) {
@@ -320,17 +329,17 @@ export class TelemetryController {
         try {
             const { vehicleId } = req.params;
             const { startTime, endTime, startDate, endDate } = req.query;
-            const organizationId = req.user?.organizationId;
+            const authReq = req as AuthRequest;
+            const organizationId = authReq.user?.organizationId;
 
-            // Debug logging
             logger.info('🔍 Debug getVehicleSessions:', {
                 vehicleId,
-                hasUser: !!req.user,
-                userId: req.user?.id,
-                userEmail: req.user?.email,
-                userRole: req.user?.role,
-                organizationId: req.user?.organizationId,
-                fullUser: req.user
+                hasUser: !!authReq.user,
+                userId: authReq.user?.id,
+                userEmail: authReq.user?.email,
+                userRole: authReq.user?.role,
+                organizationId: authReq.user?.organizationId,
+                fullUser: authReq.user
             });
 
             // Usar startTime/endTime o startDate/endDate como fallback
@@ -414,8 +423,8 @@ export class TelemetryController {
                     startTime: 'desc'
                 },
                 include: {
-                    gpsMeasurements: true,
-                    canMeasurements: true
+                    GpsMeasurement: true,
+                    CanMeasurement: true
                 }
             });
 
@@ -428,7 +437,7 @@ export class TelemetryController {
                 startTime: session.startTime.toISOString(),
                 endTime: session.endTime?.toISOString() || null,
                 status: session.status,
-                gpsData: session.gpsMeasurements.map((measurement) => ({
+                gpsData: (session.GpsMeasurement ?? []).map((measurement) => ({
                     timestamp: measurement.timestamp.toISOString(),
                     latitude: measurement.latitude,
                     longitude: measurement.longitude,
@@ -440,7 +449,7 @@ export class TelemetryController {
                 })),
                 canData: (() => {
                     const map = new Map<string, any>();
-                    for (const frame of session.canMeasurements) {
+                    for (const frame of session.CanMeasurement ?? []) {
                         const ts = frame.timestamp.toISOString();
                         const obj = map.get(ts) || {
                             timestamp: ts,
@@ -502,18 +511,14 @@ export class TelemetryController {
 
             const events = await prisma.gestorDeEvento.findMany({
                 where: {
-                    vehicles: {
+                    GestorDeEventoVehicle: {
                         some: {
-                            id: vehicleId
+                            vehicleId
                         }
-                    },
-                    // @ts-ignore - el campo 'severity' existe en la tabla aunque no esté tipado en Prisma
-                    severity: {
-                        in: ['WARNING', 'CRITICAL']
                     }
                 },
                 include: {
-                    executions: {
+                    EjecucionEvento: {
                         where: {
                             vehicleId,
                             triggeredAt: {

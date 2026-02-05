@@ -115,12 +115,14 @@ router.post('/create-test-execution', authenticate, async (req, res) => {
         const prisma = new PrismaClient();
         const execution = await prisma.ejecucionEvento.create({
             data: {
-                sessionId: testExecution.sessionId,
-                vehicleId: testExecution.vehicleId,
-                status: 'ACTIVE' as any,
+                ...(testExecution.sessionId && { Session: { connect: { id: testExecution.sessionId } } }),
+                Vehicle: { connect: { id: testExecution.vehicleId } },
+                GestorDeEvento: { connect: { id: 'test-event' } },
+                status: 'ACTIVE',
                 data: testExecution.data,
+                displayData: testExecution.data as object,
                 triggeredAt: testExecution.triggeredAt,
-                eventId: 'test-event'
+                updatedAt: new Date()
             }
         });
         await prisma.$disconnect();
@@ -170,8 +172,8 @@ router.post('/evaluate-historical', authenticate, async (req: any, res) => {
                     timestampEvento = new Date(Math.max(...gpsTimestamps.map((d) => d.getTime())));
                 }
                 // Si no hay GPS pero hay mediciones de estabilidad, usar esas
-                else if (sesion.stabilityMeasurements?.length > 0) {
-                    const stabilityTimestamps = sesion.stabilityMeasurements.map(
+                else if (sesion.StabilityMeasurement?.length > 0) {
+                    const stabilityTimestamps = sesion.StabilityMeasurement.map(
                         (s) => new Date(s.timestamp)
                     );
                     timestampEvento = new Date(
@@ -179,8 +181,8 @@ router.post('/evaluate-historical', authenticate, async (req: any, res) => {
                     );
                 }
                 // Si no hay estabilidad pero hay CAN, usar esas
-                else if (sesion.canMeasurements?.length > 0) {
-                    const canTimestamps = sesion.canMeasurements.map((c) => new Date(c.timestamp));
+                else if (sesion.CanMeasurement?.length > 0) {
+                    const canTimestamps = sesion.CanMeasurement.map((c) => new Date(c.timestamp));
                     timestampEvento = new Date(Math.max(...canTimestamps.map((d) => d.getTime())));
                 }
 
@@ -198,31 +200,31 @@ router.post('/evaluate-historical', authenticate, async (req: any, res) => {
                     longitude: sesion.gpsMeasurements?.[0]?.longitude || 0,
                     // Datos de estabilidad
                     roll:
-                        sesion.stabilityMeasurements?.length > 0
+                        sesion.StabilityMeasurement?.length > 0
                             ? Math.max(
-                                  ...sesion.stabilityMeasurements.map((s) => Math.abs(s.roll || 0))
+                                  ...sesion.StabilityMeasurement.map((s) => Math.abs(s.roll || 0))
                               )
                             : 0,
                     pitch:
-                        sesion.stabilityMeasurements?.length > 0
+                        sesion.StabilityMeasurement?.length > 0
                             ? Math.max(
-                                  ...sesion.stabilityMeasurements.map((s) => Math.abs(s.pitch || 0))
+                                  ...sesion.StabilityMeasurement.map((s) => Math.abs(s.pitch || 0))
                               )
                             : 0,
                     yaw:
-                        sesion.stabilityMeasurements?.length > 0
+                        sesion.StabilityMeasurement?.length > 0
                             ? Math.max(
-                                  ...sesion.stabilityMeasurements.map((s) => Math.abs(s.yaw || 0))
+                                  ...sesion.StabilityMeasurement.map((s) => Math.abs(s.yaw || 0))
                               )
                             : 0,
                     // Datos CAN (corregir nombres de campos)
                     rpm:
-                        sesion.canMeasurements?.length > 0
-                            ? Math.max(...sesion.canMeasurements.map((c) => c.engineRpm || 0))
+                        sesion.CanMeasurement?.length > 0
+                            ? Math.max(...sesion.CanMeasurement.map((c) => c.engineRpm || 0))
                             : 0,
                     engineTemp:
-                        sesion.canMeasurements?.length > 0
-                            ? Math.max(...sesion.canMeasurements.map((c) => c.temperature || 0))
+                        sesion.CanMeasurement?.length > 0
+                            ? Math.max(...sesion.CanMeasurement.map((c) => c.temperature || 0))
                             : 0
                 };
 
@@ -283,11 +285,9 @@ router.post('/:eventId/generate-report', authenticate, async (req: any, res) => 
         const evento = await prisma.gestorDeEvento.findUnique({
             where: { id: eventId },
             include: {
-                conditions: true,
-                vehicles: {
-                    include: { vehicle: true }
-                },
-                executions: {
+                EventCondition: true,
+                GestorDeEventoVehicle: { include: { Vehicle: true } },
+                EjecucionEvento: {
                     include: {
                         Vehicle: true,
                         Session: true
@@ -333,15 +333,15 @@ router.post('/:eventId/generate-report', authenticate, async (req: any, res) => 
         <h2>📊 Estadísticas del Evento</h2>
         <div class="stats">
             <div class="stat-box">
-                <h3>${evento.executions.length}</h3>
+                <h3>${evento.EjecucionEvento.length}</h3>
                 <p>Total Ejecuciones</p>
             </div>
             <div class="stat-box">
-                <h3>${evento.executions.filter((e) => e.status === 'ACTIVE').length}</h3>
+                <h3>${evento.EjecucionEvento.filter((e) => e.status === 'ACTIVE').length}</h3>
                 <p>Eventos Disparados</p>
             </div>
             <div class="stat-box">
-                <h3>${evento.vehicles.length}</h3>
+                <h3>${evento.GestorDeEventoVehicle.length}</h3>
                 <p>Vehículos Monitoreados</p>
             </div>
         </div>
@@ -359,7 +359,7 @@ router.post('/:eventId/generate-report', authenticate, async (req: any, res) => 
                 </tr>
             </thead>
             <tbody>
-                ${evento.conditions
+                ${evento.EventCondition
                     .map(
                         (condition) => `
                     <tr>
@@ -378,14 +378,14 @@ router.post('/:eventId/generate-report', authenticate, async (req: any, res) => 
     <div class="section">
         <h2>🚗 Vehículos Monitoreados</h2>
         <ul>
-            ${evento.vehicles.map((v) => `<li>${v.vehicle.name}</li>`).join('')}
+            ${evento.GestorDeEventoVehicle.map((v) => `<li>${v.Vehicle.name}</li>`).join('')}
         </ul>
     </div>
 
     <div class="section">
         <h2>📈 Ejecuciones del Evento</h2>
         ${
-            evento.executions.length > 0
+            evento.EjecucionEvento.length > 0
                 ? `
             <table>
                 <thead>
@@ -397,12 +397,12 @@ router.post('/:eventId/generate-report', authenticate, async (req: any, res) => 
                     </tr>
                 </thead>
                 <tbody>
-                    ${evento.executions
+                    ${evento.EjecucionEvento
                         .map(
                             (execution) => `
                         <tr class="${execution.status === 'ACTIVE' ? 'triggered' : ''}">
                             <td>${new Date(execution.triggeredAt).toLocaleString('es-ES')}</td>
-                            <td>${execution.vehicle?.name || 'Desconocido'}</td>
+                            <td>${execution.Vehicle?.name || 'Desconocido'}</td>
                             <td>${
                                 execution.status === 'ACTIVE' ? 'DISPARADO' : execution.status
                             }</td>
@@ -428,11 +428,11 @@ router.post('/:eventId/generate-report', authenticate, async (req: any, res) => 
             evento.name
         }" incluyendo todas sus ejecuciones y configuraciones.</p>
         <p><strong>Período analizado:</strong> ${
-            evento.executions.length > 0
+            evento.EjecucionEvento.length > 0
                 ? `${new Date(
-                      evento.executions[evento.executions.length - 1].triggeredAt
+                      evento.EjecucionEvento[evento.EjecucionEvento.length - 1].triggeredAt
                   ).toLocaleDateString('es-ES')} - ${new Date(
-                      evento.executions[0].triggeredAt
+                      evento.EjecucionEvento[0].triggeredAt
                   ).toLocaleDateString('es-ES')}`
                 : 'Sin ejecuciones'
         }</p>
@@ -453,7 +453,7 @@ router.post('/:eventId/generate-report', authenticate, async (req: any, res) => 
             eventId,
             reportId,
             fileName,
-            executionsCount: evento.executions.length,
+            executionsCount: evento.EjecucionEvento.length,
             contentLength: reportContent.length
         });
 
@@ -465,13 +465,13 @@ router.post('/:eventId/generate-report', authenticate, async (req: any, res) => 
                 contentType: 'text/html',
                 content: reportContent, // En producción, esto sería una URL de descarga
                 statistics: {
-                    totalExecutions: evento.executions.length,
-                    triggeredExecutions: evento.executions.filter((e) => e.status === 'ACTIVE')
+                    totalExecutions: evento.EjecucionEvento.length,
+                    triggeredExecutions: evento.EjecucionEvento.filter((e) => e.status === 'ACTIVE')
                         .length,
-                    vehiclesCount: evento.vehicles.length,
-                    conditionsCount: evento.conditions.length
+                    vehiclesCount: evento.GestorDeEventoVehicle.length,
+                    conditionsCount: evento.EventCondition.length
                 },
-                message: `Informe generado para evento "${evento.name}" con ${evento.executions.length} ejecuciones`
+                message: `Informe generado para evento "${evento.name}" con ${evento.EjecucionEvento.length} ejecuciones`
             }
         });
     } catch (error) {

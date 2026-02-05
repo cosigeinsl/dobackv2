@@ -1,11 +1,16 @@
 import { Request, Response } from 'express';
 import fs from 'fs/promises';
 import path from 'path';
-import { VehicleDataResponse } from '../types/vehicleData';
+import { SessionHeader, VehicleDataResponse } from '../types/vehicleData';
 import { parseCANData, parseGPSData, parseStabilityData } from '../utils/dataParser';
 import { logger } from '../utils/logger';
 
 const UPLOADS_DIR = path.join(__dirname, '../../uploads');
+
+function parseSessionId(header: SessionHeader): number {
+    const n = parseInt(header.sessionNumber, 10);
+    return Number.isNaN(n) ? 0 : n;
+}
 const TIMEOUT_MS = 60000; // 60 segundos de timeout
 
 export const getVehicleData = async (req: Request, res: Response) => {
@@ -78,7 +83,10 @@ async function readStabilityData(
             path.join(basePath, `0005_ESTABILIDAD_${vehicleId}_${date}.txt`),
             'utf-8'
         );
-        response.stability = parseStabilityData(stabilityContent);
+        const sessions = parseStabilityData(stabilityContent);
+        response.stability = sessions.flatMap((s) =>
+            s.data.map((d) => ({ ...d, sessionId: parseSessionId(s.header) }))
+        );
     } catch (error) {
         logger.warn('Error leyendo datos de estabilidad:', error);
     }
@@ -95,7 +103,10 @@ async function readCANData(
             path.join(basePath, `0005_CAN_${vehicleId}_${date}.csv`),
             'utf-8'
         );
-        response.can = parseCANData(canContent);
+        const sessions = parseCANData(canContent);
+        response.can = sessions.flatMap((s) =>
+            s.data.map((d) => ({ ...d, sessionId: parseSessionId(s.header) }))
+        );
     } catch (error) {
         logger.warn('Error leyendo datos CAN:', error);
     }
@@ -112,7 +123,10 @@ async function readGPSData(
             path.join(basePath, `0005_GPS_${vehicleId}_${date}.csv`),
             'utf-8'
         );
-        response.gps = parseGPSData(gpsContent);
+        const sessions = parseGPSData(gpsContent);
+        response.gps = sessions.flatMap((s) =>
+            s.data.map((d) => ({ ...d, sessionId: parseSessionId(s.header) }))
+        );
     } catch (error) {
         logger.warn('Error leyendo datos GPS:', error);
     }
@@ -132,15 +146,27 @@ async function readSpecificDataType(
         const content = await fs.readFile(path.join(basePath, fileName), 'utf-8');
 
         switch (dataType.toLowerCase()) {
-            case 'estabilidad':
-                response.stability = parseStabilityData(content);
+            case 'estabilidad': {
+                const stabilitySessions = parseStabilityData(content);
+                response.stability = stabilitySessions.flatMap((s) =>
+                    s.data.map((d) => ({ ...d, sessionId: parseSessionId(s.header) }))
+                );
                 break;
-            case 'can':
-                response.can = parseCANData(content);
+            }
+            case 'can': {
+                const sessions = parseCANData(content);
+                response.can = sessions.flatMap((s) =>
+                    s.data.map((d) => ({ ...d, sessionId: parseSessionId(s.header) }))
+                );
                 break;
-            case 'gps':
-                response.gps = parseGPSData(content);
+            }
+            case 'gps': {
+                const sessions = parseGPSData(content);
+                response.gps = sessions.flatMap((s) =>
+                    s.data.map((d) => ({ ...d, sessionId: parseSessionId(s.header) }))
+                );
                 break;
+            }
             default:
                 throw new Error('Tipo de datos inválido');
         }

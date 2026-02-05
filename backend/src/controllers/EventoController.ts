@@ -6,6 +6,7 @@ import {
     EventType
 } from '@prisma/client';
 import { Request, Response } from 'express';
+import { AuthRequest } from '../types/auth';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
@@ -49,17 +50,18 @@ const mapOperator = (operador: string | undefined): EventConditionOperator => {
 
 
 export class EventoController {
-    async crearEvento(req: Request, res: Response): Promise<void> {
+    async crearEvento(req: AuthRequest, res: Response): Promise<void> {
         try {
             // Obtener organizationId del JWT (más seguro) o del body como fallback
             const organizationId = req.user?.organizationId || req.body.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de crear evento sin organizationId');
-                return res.status(400).json({
+                res.status(400).json({
                     success: false,
                     error: 'Se requiere organizationId'
                 });
+                return;
             }
 
             // Mapear campos del request al modelo Prisma
@@ -145,6 +147,7 @@ export class EventoController {
                 data: evento,
                 message: 'Evento creado correctamente'
             });
+            return;
         } catch (error) {
             logger.error('Error en crearEvento', { error });
             res.status(500).json({
@@ -154,17 +157,18 @@ export class EventoController {
         }
     }
 
-    async actualizarEvento(req: Request, res: Response): Promise<void> {
+    async actualizarEvento(req: AuthRequest, res: Response): Promise<void> {
         try {
-            const { id } = req.params;
+            const id = req.params.id as string;
             const organizationId = req.user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de actualizar evento sin organizationId');
-                return res.status(400).json({
+                res.status(400).json({
                     success: false,
                     error: 'Se requiere organizationId'
                 });
+                return;
             }
 
             const { nombre, tipo, descripcion, autoEvaluate, condiciones = [], vehiculos, variablesAMostrar } = req.body;
@@ -178,10 +182,11 @@ export class EventoController {
             });
 
             if (!existingEvento) {
-                return res.status(404).json({
+                res.status(404).json({
                     success: false,
                     message: 'Evento no encontrado'
                 });
+                return;
             }
 
             const updateData: any = {
@@ -210,7 +215,8 @@ export class EventoController {
                                 operator: mapOperator(cond.operador),
                                 value: cond.valor !== undefined ? Number(cond.valor) : 0,
                                 value2: cond.valorMax !== undefined ? Number(cond.valorMax) : undefined,
-                                unit: cond.unit || null
+                                unit: cond.unit || null,
+                                updatedAt: new Date()
                             }))
                         });
                     }
@@ -223,7 +229,8 @@ export class EventoController {
                             data: variablesAMostrar.map((variable: string, index: number) => ({
                                 eventoId: id,
                                 nombre: variable,
-                                orden: index + 1
+                                orden: index + 1,
+                                updatedAt: new Date()
                             }))
                         });
                     }
@@ -235,7 +242,8 @@ export class EventoController {
                         await tx.gestorDeEventoVehicle.createMany({
                             data: vehiculos.map((vehicleId: string) => ({
                                 gestorDeEventoId: id,
-                                vehicleId
+                                vehicleId,
+                                updatedAt: new Date()
                             }))
                         });
                     }
@@ -266,6 +274,7 @@ export class EventoController {
                 data: evento,
                 message: 'Evento actualizado correctamente'
             });
+            return;
         } catch (error) {
             logger.error('Error en actualizarEvento', { error });
             res.status(500).json({
@@ -275,17 +284,18 @@ export class EventoController {
         }
     }
 
-    async eliminarEvento(req: Request, res: Response): Promise<void> {
+    async eliminarEvento(req: AuthRequest, res: Response): Promise<void> {
         try {
-            const { id } = req.params;
+            const id = req.params.id as string;
             const organizationId = req.user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de eliminar evento sin organizationId');
-                return res.status(400).json({
+                res.status(400).json({
                     success: false,
                     error: 'Se requiere organizationId'
                 });
+                return;
             }
 
             // Verificar que el evento pertenece a la organización del usuario
@@ -297,10 +307,11 @@ export class EventoController {
             });
 
             if (!existingEvento) {
-                return res.status(404).json({
+                res.status(404).json({
                     success: false,
                     message: 'Evento no encontrado'
                 });
+                return;
             }
 
             await prisma.gestorDeEvento.delete({
@@ -311,6 +322,7 @@ export class EventoController {
                 success: true,
                 message: 'Evento eliminado correctamente'
             });
+            return;
         } catch (error) {
             logger.error('Error en eliminarEvento', { error });
             res.status(500).json({
@@ -320,17 +332,18 @@ export class EventoController {
         }
     }
 
-    async obtenerEvento(req: Request, res: Response): Promise<void> {
+    async obtenerEvento(req: AuthRequest, res: Response): Promise<void> {
         try {
-            const { id } = req.params;
+            const id = req.params.id as string;
             const organizationId = req.user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a evento sin organizationId');
-                return res.status(400).json({
+                res.status(400).json({
                     success: false,
                     error: 'Se requiere organizationId'
                 });
+                return;
             }
 
             const evento = await prisma.gestorDeEvento.findFirst({
@@ -376,16 +389,18 @@ export class EventoController {
             });
 
             if (!evento) {
-                return res.status(404).json({
+                res.status(404).json({
                     success: false,
                     message: 'Evento no encontrado'
                 });
+                return;
             }
 
             res.json({
                 success: true,
                 data: evento
             });
+            return;
         } catch (error) {
             logger.error('Error en obtenerEvento', { error });
             res.status(500).json({
@@ -395,17 +410,18 @@ export class EventoController {
         }
     }
 
-    async listarEventos(req: Request, res: Response): Promise<void> {
+    async listarEventos(req: AuthRequest, res: Response): Promise<void> {
         try {
             const { tipo, activa } = req.query;
             const organizationId = req.user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a eventos sin organizationId');
-                return res.status(400).json({
+                res.status(400).json({
                     success: false,
                     error: 'Se requiere organizationId'
                 });
+                return;
             }
 
             const where: any = {
@@ -413,7 +429,7 @@ export class EventoController {
             };
 
             if (tipo) {
-                where.type = mapEventType(tipo);
+                where.type = mapEventType(tipo as string);
             }
             if (activa !== undefined) {
                 where.status = activa === 'true' ? EventStatus.ACTIVE : EventStatus.ARCHIVED;
@@ -456,6 +472,7 @@ export class EventoController {
                 success: true,
                 data: eventos
             });
+            return;
         } catch (error) {
             logger.error('Error en listarEventos', { error });
             res.status(500).json({
@@ -477,6 +494,7 @@ export class EventoController {
                 success: true,
                 message: 'Eventos evaluados correctamente'
             });
+            return;
         } catch (error) {
             logger.error('Error en evaluarEventos', { error });
             res.status(500).json({

@@ -1,11 +1,11 @@
-import { EventSeverity, EventType } from '@prisma/client';
+import { EventStatus, EventType } from '@prisma/client';
 import { NextFunction, Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { AppError } from './error';
 
 interface TelemetryData {
-    vehicleId: number;
+    vehicleId: string;
     timestamp: Date;
     data: {
         ltr: number;
@@ -18,7 +18,7 @@ interface TelemetryData {
 // Validar datos de telemetría
 const validateTelemetryData = (data: any): TelemetryData => {
     if (!data.vehicleId || !data.timestamp || !data.data) {
-        throw new AppError(400, 'Datos de telemetría inválidos');
+        throw new AppError('Datos de telemetría inválidos', 400);
     }
 
     if (
@@ -26,7 +26,7 @@ const validateTelemetryData = (data: any): TelemetryData => {
         typeof data.data.ssf !== 'number' ||
         typeof data.data.drs !== 'number'
     ) {
-        throw new AppError(400, 'Métricas de estabilidad inválidas');
+        throw new AppError('Métricas de estabilidad inválidas', 400);
     }
 
     return {
@@ -45,7 +45,7 @@ const processTelemetryData = async (data: TelemetryData) => {
         });
 
         if (!vehicle) {
-            throw new AppError(404, 'Vehículo no encontrado');
+            throw new AppError('Vehículo no encontrado', 404);
         }
 
         // Verificar si hay una sesión activa
@@ -57,31 +57,50 @@ const processTelemetryData = async (data: TelemetryData) => {
         });
 
         if (!activeSession) {
-            throw new AppError(400, 'No hay sesión activa para este vehículo');
+            throw new AppError('No hay sesión activa para este vehículo', 400);
         }
 
-        // Verificar límites de estabilidad
+        const displayDataLtr = {
+            severity: 'MODERADA',
+            description: 'LTR excede el límite seguro',
+            vehicleId: data.vehicleId
+        };
+        const displayDataSsf = {
+            severity: 'GRAVE',
+            description: 'SSF por debajo del límite seguro',
+            vehicleId: data.vehicleId
+        };
         if (data.data.ltr > 0.8) {
-            await prisma.event.create({
+            const event = await prisma.event.create({
                 data: {
                     type: EventType.STABILITY,
-                    severity: EventSeverity.WARNING,
-                    description: 'LTR excede el límite seguro',
-                    vehicleId: data.vehicleId,
-                    sessionId: activeSession.id
+                    status: EventStatus.ACTIVE,
+                    Organization: { connect: { id: vehicle.organizationId } },
+                    timestamp: new Date(),
+                    updatedAt: new Date(),
+                    data: displayDataLtr as object,
+                    displayData: displayDataLtr as object
                 }
+            });
+            await prisma.eventVehicle.create({
+                data: { eventId: event.id, vehicleId: data.vehicleId, updatedAt: new Date() }
             });
         }
 
         if (data.data.ssf < 1.2) {
-            await prisma.event.create({
+            const eventSsf = await prisma.event.create({
                 data: {
                     type: EventType.STABILITY,
-                    severity: EventSeverity.CRITICAL,
-                    description: 'SSF por debajo del límite seguro',
-                    vehicleId: data.vehicleId,
-                    sessionId: activeSession.id
+                    status: EventStatus.ACTIVE,
+                    Organization: { connect: { id: vehicle.organizationId } },
+                    timestamp: new Date(),
+                    updatedAt: new Date(),
+                    data: displayDataSsf as object,
+                    displayData: displayDataSsf as object
                 }
+            });
+            await prisma.eventVehicle.create({
+                data: { eventId: eventSsf.id, vehicleId: data.vehicleId, updatedAt: new Date() }
             });
         }
 

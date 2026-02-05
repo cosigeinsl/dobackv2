@@ -15,6 +15,7 @@
  */
 
 import { Request, Response, Router } from 'express';
+import { Prisma } from '@prisma/client';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { unifiedMetricsService } from '../services/UnifiedMetricsService';
@@ -106,17 +107,39 @@ router.get('/estados-summary', authenticate, requireOrg, async (req: Request, re
 
         // ✅ Obtener claves de esas sesiones (usando operational_state_segments, NO OperationalKey)
         // ✅ P0 CRÍTICO: Filtrar segmentos que se solapan con el rango de fechas
-        const clavesRaw = await prisma.operationalStateSegment.findMany({
-            where: {
-                sessionId: { in: sessionIds },
-                ...(dateFrom && dateToExclusive ? {
-                    AND: [
-                        { startTime: { lt: dateToExclusive } },
-                        { endTime: { gt: dateFrom } }
-                    ]
-                } : {})
-            }
-        });
+        // ✅ CORRECCIÓN: Usar consulta SQL raw para manejar endTime: null correctamente
+        let clavesRaw: Array<{
+            sessionId: string;
+            clave: number;
+            startTime: Date;
+            endTime: Date | null;
+        }>;
+        
+        if (dateFrom && dateToExclusive) {
+            clavesRaw = (await prisma.$queryRaw(Prisma.sql`
+                SELECT 
+                    oss."sessionId",
+                    oss.clave,
+                    oss."startTime",
+                    oss."endTime"
+                FROM operational_state_segments oss
+                WHERE oss."sessionId"::text = ANY(${sessionIds}::text[])
+                AND oss."startTime" < ${dateToExclusive}
+                AND (oss."endTime" IS NULL OR oss."endTime" > ${dateFrom})
+                ORDER BY oss."startTime" ASC
+            `)) as Array<{ sessionId: string; clave: number; startTime: Date; endTime: Date | null }>;
+        } else {
+            clavesRaw = (await prisma.$queryRaw(Prisma.sql`
+                SELECT 
+                    oss."sessionId",
+                    oss.clave,
+                    oss."startTime",
+                    oss."endTime"
+                FROM operational_state_segments oss
+                WHERE oss."sessionId"::text = ANY(${sessionIds}::text[])
+                ORDER BY oss."startTime" ASC
+            `)) as Array<{ sessionId: string; clave: number; startTime: Date; endTime: Date | null }>;
+        }
 
         // ✅ P0 CRÍTICO: Función para recortar segmento al rango de fechas
         const clipSegmentToRange = (segment: any, rangeStart: Date, rangeEnd: Date): number => {
@@ -219,7 +242,7 @@ router.get('/estados-summary', authenticate, requireOrg, async (req: Request, re
         if (Object.keys(byState).length === 0) {
             claves.forEach(clave => {
                 const keyType = clave.clave;  // ✅ Cambiado de keyType a clave
-                const durationSec = clave.durationSeconds || 0;  // ✅ Cambiado de duration a durationSeconds
+                const durationSec = clave.endTime && clave.startTime ? (clave.endTime.getTime() - clave.startTime.getTime()) / 1000 : 0;
                 const stateName = claveToState[keyType] || 'OTRO';
 
                 if (!byState[stateName]) {
@@ -247,7 +270,7 @@ router.get('/estados-summary', authenticate, requireOrg, async (req: Request, re
 
             const date = new Date(clave.startTime).toISOString().split('T')[0];
             const stateName = claveToState[clave.clave] || 'OTRO';  // ✅ Cambiado
-            const durationHours = (clave.durationSeconds || 0) / 3600;  // ✅ Cambiado
+            const durationHours = (clave.endTime && clave.startTime ? (clave.endTime.getTime() - clave.startTime.getTime()) / 1000 : 0) / 3600;
 
             if (!timeDistributionMap[date]) {
                 timeDistributionMap[date] = {
@@ -271,16 +294,33 @@ router.get('/estados-summary', authenticate, requireOrg, async (req: Request, re
         );
 
         // ✅ Obtener eventos detallados con información de sesión (desde operational_state_segments)
-        const events = await prisma.operationalStateSegment.findMany({
-            where: { sessionId: { in: sessionIds } },
-            include: {
-                Session: {
-                    include: { Vehicle: true }
-                }
-            },
-            orderBy: { startTime: 'desc' },
-            take: 100 // Limitar a los últimos 100 eventos
-        });
+        // ✅ CORRECCIÓN: Usar consulta SQL raw porque el modelo tiene guiones bajos
+        const eventsRaw = (await prisma.$queryRaw(Prisma.sql`
+            SELECT 
+                oss.id,
+                oss."sessionId",
+                oss.clave,
+                oss."startTime",
+                oss."endTime",
+                oss."durationSeconds",
+                s."vehicleId",
+                v.name as "vehicleName"
+            FROM operational_state_segments oss
+            INNER JOIN "Session" s ON s.id = oss."sessionId"
+            INNER JOIN "Vehicle" v ON v.id = s."vehicleId"
+            WHERE oss."sessionId"::text = ANY(${sessionIds}::text[])
+            ORDER BY oss."startTime" DESC
+            LIMIT 100
+        `)) as Array<{
+            id: string;
+            sessionId: string;
+            clave: number;
+            startTime: Date;
+            endTime: Date | null;
+            durationSeconds: number;
+            vehicleId: string;
+            vehicleName: string;
+        }>;
 
         res.json({
             success: true,
@@ -290,18 +330,18 @@ router.get('/estados-summary', authenticate, requireOrg, async (req: Request, re
                     totalDuration: duracionTotal,
                     byState
                 },
-                events: events.map(e => ({
+                events: eventsRaw.map(e => ({
                     id: e.id,
                     sessionId: e.sessionId,
-                    vehicleName: e.Session.Vehicle.name,
-                    vehicleId: e.Session.vehicleId,
-                    state: claveToState[e.clave] || 'OTRO',  // ✅ Cambiado
-                    keyType: e.clave,  // ✅ Cambiado
+                    vehicleName: e.vehicleName,
+                    vehicleId: e.vehicleId,
+                    state: claveToState[e.clave] || 'OTRO',
+                    keyType: e.clave,
                     startTime: e.startTime,
                     endTime: e.endTime,
-                    duration: e.durationSeconds,  // ✅ Cambiado
-                    rotativoState: null,  // ✅ No existe en operational_state_segments
-                    geofenceName: null  // ✅ No existe en operational_state_segments
+                    duration: e.durationSeconds,
+                    rotativoState: null,
+                    geofenceName: null
                 })),
                 timeDistribution
             }
@@ -495,32 +535,51 @@ router.get('/timeline', authenticate, requireOrg, async (req: Request, res: Resp
         }
 
         // ✅ Obtener claves (usando operational_state_segments)
-        const claves = await prisma.operationalStateSegment.findMany({
-            where: { sessionId: { in: sessionIds } },
-            include: {
-                Session: {
-                    include: { Vehicle: true }
-                }
-            },
-            orderBy: { startTime: 'asc' }
-        });
+        // ✅ CORRECCIÓN: Usar consulta SQL raw porque el modelo tiene guiones bajos
+        const clavesRaw = (await prisma.$queryRaw(Prisma.sql`
+            SELECT 
+                oss.id,
+                oss."sessionId",
+                oss.clave,
+                oss."startTime",
+                oss."endTime",
+                oss."durationSeconds",
+                oss.metadata,
+                s."vehicleId",
+                v.name as "vehicleName"
+            FROM operational_state_segments oss
+            INNER JOIN "Session" s ON s.id = oss."sessionId"
+            INNER JOIN "Vehicle" v ON v.id = s."vehicleId"
+            WHERE oss."sessionId"::text = ANY(${sessionIds}::text[])
+            ORDER BY oss."startTime" ASC
+        `)) as Array<{
+            id: string;
+            sessionId: string;
+            clave: number;
+            startTime: Date;
+            endTime: Date | null;
+            durationSeconds: number;
+            metadata: unknown;
+            vehicleId: string;
+            vehicleName: string;
+        }>;
 
         // Formatear para timeline
-        const timeline = claves.map(c => {
-            const metadata = (c.metadata as any) || {};  // ✅ Cambiado details → metadata
+        const timeline = clavesRaw.map(c => {
+            const metadata = (c.metadata as Record<string, unknown>) || {};
             return {
                 id: c.id,
                 sessionId: c.sessionId,
-                vehiculo: c.Session.Vehicle.name,
-                vehiculoId: c.Session.vehicleId,
-                tipo: c.clave, // 0-5  // ✅ Cambiado
+                vehiculo: c.vehicleName,
+                vehiculoId: c.vehicleId,
+                tipo: c.clave,
                 inicio: c.startTime,
                 fin: c.endTime,
-                duracionMinutos: Math.round((c.durationSeconds || 0) / 60),  // ✅ Cambiado
-                rotativoOn: metadata.rotativoOn || false,  // ✅ Desde metadata
-                geocerca: null,  // ✅ No existe en operational_state_segments
-                geofenceName: null,  // ✅ No existe en operational_state_segments
-                color: getColorPorTipo(c.clave)  // ✅ Cambiado
+                duracionMinutos: Math.round((c.durationSeconds ?? 0) / 60),
+                rotativoOn: (metadata.rotativoOn as boolean) || false,
+                geocerca: null,
+                geofenceName: null,
+                color: getColorPorTipo(c.clave)
             };
         });
 
@@ -563,10 +622,28 @@ router.get('/:sessionId', authenticate, requireOrg, async (req: Request, res: Re
         }
 
         // ✅ Obtener claves (usando operational_state_segments)
-        const claves = await prisma.operationalStateSegment.findMany({
-            where: { sessionId },
-            orderBy: { startTime: 'asc' }
-        });
+        // ✅ CORRECCIÓN: Usar consulta SQL raw porque el modelo tiene guiones bajos
+        const claves = (await prisma.$queryRaw(Prisma.sql`
+            SELECT 
+                oss.id,
+                oss."sessionId",
+                oss.clave,
+                oss."startTime",
+                oss."endTime",
+                oss."durationSeconds",
+                oss.metadata
+            FROM operational_state_segments oss
+            WHERE oss."sessionId" = ${sessionId}
+            ORDER BY oss."startTime" ASC
+        `)) as Array<{
+            id: string;
+            sessionId: string;
+            clave: number;
+            startTime: Date;
+            endTime: Date | null;
+            durationSeconds: number;
+            metadata: unknown;
+        }>;
 
         logger.info(`Claves encontradas: ${claves.length}`);
 
@@ -577,20 +654,20 @@ router.get('/:sessionId', authenticate, requireOrg, async (req: Request, res: Re
             startTime: sesion.startTime,
             endTime: sesion.endTime,
             claves: claves.map(c => {
-                const metadata = (c.metadata as any) || {};  // ✅ Cambiado
+                const metadata = (c.metadata as Record<string, unknown>) || {};
                 return {
                     id: c.id,
-                    tipo: c.clave,  // ✅ Cambiado
+                    tipo: c.clave,
                     inicio: c.startTime,
                     fin: c.endTime,
-                    duracionSegundos: c.durationSeconds || 0,  // ✅ Cambiado
-                    duracionMinutos: Math.round((c.durationSeconds || 0) / 60),  // ✅ Cambiado
-                    rotativoEncendido: metadata.rotativoOn || false,  // ✅ Desde metadata
-                    geocerca: null,  // ✅ No existe en operational_state_segments
-                    geofenceName: null,  // ✅ No existe en operational_state_segments
-                    coordenadasInicio: null,  // ✅ No existe en operational_state_segments
-                    coordenadasFin: null,  // ✅ No existe en operational_state_segments
-                    detalles: metadata || null  // ✅ Cambiado
+                    duracionSegundos: c.durationSeconds ?? 0,
+                    duracionMinutos: Math.round((c.durationSeconds ?? 0) / 60),
+                    rotativoEncendido: (metadata.rotativoOn as boolean) || false,
+                    geocerca: null,
+                    geofenceName: null,
+                    coordenadasInicio: null,
+                    coordenadasFin: null,
+                    detalles: metadata || null
                 };
             })
         });

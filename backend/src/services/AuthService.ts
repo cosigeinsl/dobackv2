@@ -14,7 +14,7 @@ import {
 } from '../types/auth';
 import { ApiError } from '../utils/ApiError';
 import { logger } from '../utils/logger';
-import { AuditService } from './AuditService';
+import { logAudit } from './AuditService';
 import { NotificationService } from './NotificationService';
 import { UserService } from './UserService';
 
@@ -25,12 +25,10 @@ export class AuthService {
     private readonly BCRYPT_ROUNDS: number;
     private readonly userService: UserService;
     private notificationService: NotificationService;
-    private auditService: AuditService;
 
     constructor(notificationService: NotificationService) {
         // ? Asignar prisma en el constructor para evitar ReferenceError por orden de carga
         this.notificationService = notificationService;
-        this.auditService = new AuditService();
         this.JWT_SECRET = config.jwt.secret;
         this.JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '24h';
         this.JWT_REFRESH_EXPIRES_IN = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
@@ -54,7 +52,12 @@ export class AuthService {
             }
 
             const tokens = this.generateTokens(user);
-            await this.auditService.logActivity(user.id, 'USER_LOGIN', 'Login exitoso');
+            await logAudit({
+                decision: 'USER_LOGIN',
+                who: user.id,
+                what: { email: user.email, role: user.role },
+                why: 'Login exitoso'
+            });
 
             const result = {
                 success: true,
@@ -91,7 +94,12 @@ export class AuthService {
             }
 
             const tokens = this.generateTokens(user);
-            await this.auditService.logActivity(user.id, 'USER_LOGIN', 'Token refrescado');
+            await logAudit({
+                decision: 'USER_LOGIN',
+                who: user.id,
+                what: { email: user.email, role: user.role },
+                why: 'Token refrescado'
+            });
 
             return {
                 success: true,
@@ -142,7 +150,12 @@ export class AuthService {
 
     public async logout(userId: string): Promise<void> {
         try {
-            await this.auditService.logActivity(userId, 'USER_LOGOUT', 'Logout exitoso');
+            await logAudit({
+                decision: 'USER_LOGOUT',
+                who: userId,
+                what: { userId },
+                why: 'Logout exitoso'
+            });
         } catch (error) {
             logger.error('Error en logout', { error });
             throw error;
@@ -276,8 +289,8 @@ export class AuthService {
                 'manage:roles',
                 'manage:permissions'
             ],
+            MANAGER: ['read:all', 'write:own', 'delete:own', 'manage:own'],
             OPERATOR: ['read:all', 'write:own', 'delete:own', 'manage:own'],
-            USER: ['read:own', 'write:own'],
             VIEWER: ['read:own']
         };
 
@@ -332,7 +345,7 @@ export class AuthService {
             }
 
             logger.debug('Usuario encontrado y verificado', { userId: user.id, email: user.email });
-            return user;
+            return user as Omit<User, 'password'>;
         } catch (error) {
             logger.error('Error al obtener usuario del token', {
                 error,
@@ -378,7 +391,7 @@ export class AuthService {
         }
     }
 
-    async resetPassword(token: string): Promise<void> {
+    async resetPassword(token: string, newPassword: string): Promise<void> {
         try {
             const verification = await prisma.$queryRaw<{ userId: string }[]>`
                 SELECT user_id as "userId" FROM email_verification_tokens
@@ -390,11 +403,18 @@ export class AuthService {
                 throw new ApiError(400, 'Token de verificaci�n inv�lido o expirado');
             }
 
+            const userId = verification[0].userId;
+            const hashedPassword = await bcrypt.hash(newPassword, this.BCRYPT_ROUNDS);
+            await prisma.user.update({
+                where: { id: userId },
+                data: { password: hashedPassword, updatedAt: new Date() },
+            });
+
             await prisma.$executeRaw`
                 DELETE FROM email_verification_tokens WHERE token = ${token}
             `;
         } catch (error) {
-            logger.error('Error verifying email', { error, token });
+            logger.error('Error resetting password', { error, token });
             throw error;
         }
     }
@@ -444,7 +464,8 @@ export class AuthService {
                     name: data.name,
                     password: hashedPassword,
                     role: data.role,
-                    organizationId: data.organizationId
+                    Organization: data.organizationId ? { connect: { id: data.organizationId } } : undefined,
+                    updatedAt: new Date()
                 },
                 select: {
                     id: true,
@@ -480,17 +501,19 @@ export class AuthService {
                 expiresIn: this.JWT_EXPIRES_IN
             } as SignOptions);
 
-            await this.auditService.logActivity(
-                user.id,
-                'REGISTER',
-                `Usuario ${user.email} se ha registrado`
-            );
+            await logAudit({
+                decision: 'USER_REGISTER',
+                who: user.id,
+                what: { email: user.email, role: user.role },
+                why: `Usuario ${user.email} se ha registrado`
+            });
 
             return {
                 success: true,
                 data: {
                     user: userData,
-                    token
+                    access_token: token,
+                    refresh_token: token
                 }
             };
         } catch (error) {

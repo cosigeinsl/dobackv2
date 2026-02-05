@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { AuthRequest } from '../types/auth';
 import { prisma } from '../lib/prisma';
 import { v4 as uuidv4 } from 'uuid';
 import { logger } from '../utils/logger';
@@ -155,7 +156,7 @@ export class AdminController {
         }
     };
 
-    createUser = async (req: Request, res: Response) => {
+    createUser = async (req: AuthRequest, res: Response) => {
         try {
             const userData = req.body;
             const orgId = req.orgId!;
@@ -822,7 +823,7 @@ export class AdminController {
         }
     };
 
-    resolveSecurityEvent = async (req: Request, res: Response) => {
+    resolveSecurityEvent = async (req: AuthRequest, res: Response) => {
         try {
             const { id } = req.params;
             const { resolution } = req.body;

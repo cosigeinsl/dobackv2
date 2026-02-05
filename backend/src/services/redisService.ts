@@ -1,5 +1,3 @@
-import { logger } from '../utils/logger';
-
 /**
  * 🚀 REDIS SERVICE - CACHÉ CENTRALIZADO
  * 
@@ -43,7 +41,7 @@ interface CacheOptions {
  * Servicio de caché con Redis
  */
 class RedisService {
-    private client: RedisClientType | null = null;
+    private client: any = null;
     private connected = false;
     private connectionPromise: Promise<void> | null = null;
 
@@ -115,6 +113,18 @@ class RedisService {
             });
 
             await this.client.connect();
+
+            // BullMQ requiere noeviction para no perder jobs; ajustar política en runtime si viene allkeys-lru
+            try {
+                const reply = await (this.client as any).sendCommand(['CONFIG', 'GET', 'maxmemory-policy']);
+                const current = (Array.isArray(reply) ? reply[1] : reply)?.toString?.()?.toLowerCase() ?? '';
+                if (current && current !== 'noeviction') {
+                    await (this.client as any).sendCommand(['CONFIG', 'SET', 'maxmemory-policy', 'noeviction']);
+                    logger.debug('Política de Redis ajustada a noeviction (requerido por BullMQ)');
+                }
+            } catch (_) {
+                // Ignorar si Redis no permite cambiar la política (ej. config restringida)
+            }
 
         } catch (error: any) {
             logger.warn('⚠️ Redis no disponible - Sistema funcionando sin caché');

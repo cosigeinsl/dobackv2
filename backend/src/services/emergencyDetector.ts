@@ -4,8 +4,8 @@
  */
 
 
-import { createLogger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
+import { createLogger } from '../utils/logger';
 import { haversineDistance } from './kpiCalculator';
 
 
@@ -25,7 +25,7 @@ const CONFIG = {
 // TIPOS
 // ============================================================================
 
-export type TipoSesion = 
+export type TipoSesion =
     | 'SALIDA_EMERGENCIA'
     | 'VUELTA_EMERGENCIA'
     | 'RECORRIDO_COMPLETO'
@@ -74,7 +74,7 @@ export async function detectarParqueHeuristica(
 ): Promise<ParqueBomberos | null> {
     // Obtener GPS de inicio y fin de sesión
     const gpsData = await prisma.gpsMeasurement.findMany({
-        where: { 
+        where: {
             sessionId,
             fix: '1',
             satellites: { gte: 4 }
@@ -122,8 +122,8 @@ export async function puntoEstaEnParque(
         });
 
         if (park && park.geometry) {
-            const geometry = typeof park.geometry === 'string' 
-                ? JSON.parse(park.geometry) 
+            const geometry = typeof park.geometry === 'string'
+                ? JSON.parse(park.geometry)
                 : park.geometry;
 
             // Si es un círculo
@@ -132,7 +132,7 @@ export async function puntoEstaEnParque(
                     lat, lon,
                     geometry.center.lat, geometry.center.lng
                 );
-                
+
                 if (distancia <= geometry.radius) {
                     return { estaEnParque: true, parque: park };
                 }
@@ -154,8 +154,8 @@ export async function puntoEstaEnParque(
 
     for (const park of parks) {
         if (park.geometry) {
-            const geometry = typeof park.geometry === 'string' 
-                ? JSON.parse(park.geometry) 
+            const geometry = typeof park.geometry === 'string'
+                ? JSON.parse(park.geometry)
                 : park.geometry;
 
             if (geometry.type === 'circle' || geometry.type === 'Circle') {
@@ -163,7 +163,7 @@ export async function puntoEstaEnParque(
                     lat, lon,
                     geometry.center.lat, geometry.center.lng
                 );
-                
+
                 if (distancia <= geometry.radius) {
                     return { estaEnParque: true, parque: park };
                 }
@@ -185,7 +185,7 @@ export async function clasificarSesion(sessionId: string): Promise<Clasificacion
     const session = await prisma.session.findUnique({
         where: { id: sessionId },
         include: {
-            gpsMeasurements: {
+            GpsMeasurement: {
                 where: { fix: '1', satellites: { gte: 4 } },
                 orderBy: { timestamp: 'asc' }
             },
@@ -214,22 +214,24 @@ export async function clasificarSesion(sessionId: string): Promise<Clasificacion
     }
 
     // Determinar si rotativo estuvo encendido
-    const muestrasRotativoON = session.RotativoMeasurement.filter(r => r.state === '1' || r.state === '2').length;
-    const totalMuestrasRotativo = session.RotativoMeasurement.length;
+    const rotativoMeasurements = session.RotativoMeasurement ?? [];
+    const muestrasRotativoON = rotativoMeasurements.filter(r => r.state === '1' || r.state === '2').length;
+    const totalMuestrasRotativo = rotativoMeasurements.length;
     clasificacion.rotativoEncendido = totalMuestrasRotativo > 0 && (muestrasRotativoON / totalMuestrasRotativo) > 0.1;
 
     // Analizar GPS
-    if (session.gpsMeasurements.length >= 2) {
-        const primerPunto = session.gpsMeasurements[0];
-        const ultimoPunto = session.gpsMeasurements[session.gpsMeasurements.length - 1];
+    const gpsMeasurements = session.GpsMeasurement ?? [];
+    if (gpsMeasurements.length >= 2) {
+        const primerPunto = gpsMeasurements[0];
+        const ultimoPunto = gpsMeasurements[gpsMeasurements.length - 1];
 
         // Calcular KM recorridos
-        for (let i = 1; i < session.gpsMeasurements.length; i++) {
+        for (let i = 1; i < gpsMeasurements.length; i++) {
             const distancia = haversineDistance(
-                session.gpsMeasurements[i - 1].latitude,
-                session.gpsMeasurements[i - 1].longitude,
-                session.gpsMeasurements[i].latitude,
-                session.gpsMeasurements[i].longitude
+                gpsMeasurements[i - 1].latitude,
+                gpsMeasurements[i - 1].longitude,
+                gpsMeasurements[i].latitude,
+                gpsMeasurements[i].longitude
             );
 
             if (distancia < 100) { // Filtrar saltos imposibles
@@ -239,7 +241,7 @@ export async function clasificarSesion(sessionId: string): Promise<Clasificacion
 
         // Detectar parques
         const parqueDetectado = await detectarParqueHeuristica(sessionId);
-        
+
         // Verificar si sale/llega a parque
         if (parqueDetectado) {
             const distOrigen = haversineDistance(
@@ -323,13 +325,13 @@ export async function correlacionarEmergencias(
             if (!sessionVuelta || !sessionVuelta.startTime) return false;
 
             const gapMinutos = (sessionVuelta.startTime.getTime() - sessionSalida.endTime!.getTime()) / (1000 * 60);
-            
+
             return gapMinutos >= 0 && gapMinutos <= CONFIG.GAP_MAX_MISMA_EMERGENCIA_MINUTOS;
         });
 
         if (vuelta) {
             const sessionVuelta = sessionMap.get(vuelta.sessionId)!;
-            
+
             emergencias.push({
                 salida,
                 vuelta,
@@ -414,7 +416,7 @@ export async function analizarOperacionesVehiculo(
     const tiempoPromedio = emergenciasCompletas.length > 0
         ? emergenciasCompletas.reduce((sum, e) => sum + e.tiempoTotalMinutos, 0) / emergenciasCompletas.length
         : 0;
-    
+
     const kmPromedio = emergenciasCompletas.length > 0
         ? emergenciasCompletas.reduce((sum, e) => sum + e.kmTotales, 0) / emergenciasCompletas.length
         : 0;

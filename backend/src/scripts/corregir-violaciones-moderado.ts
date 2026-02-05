@@ -24,7 +24,7 @@ async function corregirViolacionesModerado(organizationId?: string) {
         }
 
         // Contar violaciones a corregir
-        const count = await prisma.speed_violations.count({
+        const count = await prisma.speedViolation.count({
             where: whereClause
         });
 
@@ -36,7 +36,7 @@ async function corregirViolacionesModerado(organizationId?: string) {
         }
 
         // Corregir violaciones
-        const result = await prisma.speed_violations.updateMany({
+        const result = await prisma.speedViolation.updateMany({
             where: whereClause,
             data: {
                 violationType: 'moderada'
@@ -46,7 +46,7 @@ async function corregirViolacionesModerado(organizationId?: string) {
         logger.info(`✅ ${result.count} violaciones corregidas de "moderado" a "moderada"`);
 
         // Verificar corrección
-        const countAfter = await prisma.speed_violations.count({
+        const countAfter = await prisma.speedViolation.count({
             where: whereClause
         });
 

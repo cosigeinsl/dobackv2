@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react';
 import { useQuery, UseQueryOptions } from '@tanstack/react-query';
+import { useEffect, useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { apiService } from '../services/api';
 import {
@@ -91,7 +91,7 @@ export function useBlackSpotsData(options?: {
 
             // Construir parámetros para critical-points (baseParams + additionalParams)
             const criticalPointsParams = new URLSearchParams();
-            
+
             // Agregar parámetros base
             Object.keys(baseParams).forEach(key => {
                 const value = baseParams[key];
@@ -112,9 +112,9 @@ export function useBlackSpotsData(options?: {
                 });
             }
 
-            // Construir parámetros para ranking (similar pero con limit)
+            // Construir parámetros para ranking (similar pero con limit; más clusters para no cortar datos)
             const rankingParams = new URLSearchParams(criticalPointsParams);
-            rankingParams.append('limit', '15');
+            rankingParams.append('limit', '200');
             // forceRefresh se añade en la llamada API para consistencia
 
             // ✅ DEBUG: Log de llamadas a hotspots con parámetros detallados
@@ -150,14 +150,14 @@ export function useBlackSpotsData(options?: {
             // Cargar ambos endpoints en paralelo (forceRefresh=true para debugging)
             let clustersResponse: any;
             let rankingResponse: any;
-            
+
             try {
                 const criticalPointsUrl = `/api/hotspots/critical-points?${criticalPointsParams.toString()}&forceRefresh=true`;
                 logger.info('🚀 Iniciando petición critical-points', {
                     url: criticalPointsUrl,
                     params: Object.fromEntries(criticalPointsParams)
                 });
-                
+
                 const clustersPromise = apiService.get(criticalPointsUrl)
                     .then(response => {
                         logger.info('✅ Critical-points response recibida en then', {
@@ -184,7 +184,7 @@ export function useBlackSpotsData(options?: {
                         // Retornar objeto con estructura esperada pero vacío
                         return { success: false, error: err?.message || 'Error desconocido', data: null };
                     });
-                
+
                 const rankingPromise = apiService.get(`/api/hotspots/ranking?${rankingParams.toString()}&forceRefresh=true`)
                     .then(response => {
                         logger.info('✅ Ranking response recibida', {
@@ -207,7 +207,7 @@ export function useBlackSpotsData(options?: {
                         // Retornar objeto con estructura esperada pero vacío
                         return { success: false, error: err?.message || 'Error desconocido', data: null };
                     });
-                
+
                 [clustersResponse, rankingResponse] = await Promise.all([clustersPromise, rankingPromise]);
             } catch (error) {
                 logger.error('❌ Error crítico cargando hotspots APIs', {
@@ -241,7 +241,7 @@ export function useBlackSpotsData(options?: {
             // Extraer datos de clusters
             let clustersData: any;
             const clustersResp = clustersResponse as any;
-            
+
             // ✅ CORRECCIÓN: Verificar si la respuesta está vacía o es null/undefined
             if (!clustersResp || (typeof clustersResp === 'object' && Object.keys(clustersResp).length === 0)) {
                 logger.warn('⚠️ Clusters response está vacío o es null', {
@@ -295,7 +295,7 @@ export function useBlackSpotsData(options?: {
             // Extraer datos de ranking
             let rankingData: any;
             const rankingResp = rankingResponse as any;
-            
+
             // ✅ CORRECCIÓN: Verificar múltiples formatos de respuesta
             if (rankingResp?.success !== undefined) {
                 // Formato: { success: true, data: { ranking: [...], statistics: {...} } }
@@ -359,8 +359,8 @@ export function useBlackSpotsData(options?: {
 
             // ✅ FIX CRÍTICO: Si clustersArray está vacío, usar rankingArray para el mapa
             // El backend ahora devuelve todos los campos necesarios en el ranking
-            const finalClustersForMap = clustersArray.length > 0 
-                ? clustersArray 
+            const finalClustersForMap = clustersArray.length > 0
+                ? clustersArray
                 : rankingArray.map((rankItem: any) => ({
                     ...rankItem,
                     // ✅ Solo mapear si no existen ya en el backend
@@ -392,7 +392,9 @@ export function useBlackSpotsData(options?: {
                 } : null,
                 // ✅ MEJORA: Incluir eventos sin coordenadas
                 eventsWithoutCoords: clustersData?.statistics?.eventsWithoutCoords ?? 0,
-                totalEventsIncludingNoCoords: clustersData?.statistics?.totalEventsIncludingNoCoords ?? 0
+                totalEventsIncludingNoCoords: clustersData?.statistics?.totalEventsIncludingNoCoords ?? 0,
+                // ✅ MEJORA: Incluir lista de eventos sin coordenadas GPS válidas
+                eventsWithoutCoordsList: clustersData?.eventsWithoutCoords || []
             };
         },
         enabled: options?.enabled !== false && !!user?.organizationId,
@@ -404,14 +406,16 @@ export function useBlackSpotsData(options?: {
 
     return {
         ...query,
-        data: query.data || { clusters: [], ranking: [], statistics: null, apiTotals: null, eventsWithoutCoords: 0, totalEventsIncludingNoCoords: 0 },
+        data: query.data || { clusters: [], ranking: [], statistics: null, apiTotals: null, eventsWithoutCoords: 0, totalEventsIncludingNoCoords: 0, eventsWithoutCoordsList: [] },
         clusters: query.data?.clusters || [],
         ranking: query.data?.ranking || [],
         statistics: query.data?.statistics || null,
         apiTotals: query.data?.apiTotals || null,
         // ✅ MEJORA: Exponer eventos sin coordenadas
         eventsWithoutCoords: query.data?.eventsWithoutCoords || 0,
-        totalEventsIncludingNoCoords: query.data?.totalEventsIncludingNoCoords || 0
+        totalEventsIncludingNoCoords: query.data?.totalEventsIncludingNoCoords || 0,
+        // ✅ MEJORA: Exponer lista de eventos sin coordenadas GPS válidas
+        eventsWithoutCoordsList: query.data?.eventsWithoutCoordsList || []
     };
 }
 
@@ -448,7 +452,7 @@ export function useSpeedData(options?: {
 
             // Construir parámetros para violations (baseParams + additionalParams)
             const violationsParams = new URLSearchParams();
-            
+
             // Agregar parámetros base
             Object.keys(baseParams).forEach(key => {
                 const value = baseParams[key];
@@ -482,10 +486,13 @@ export function useSpeedData(options?: {
                 }
             });
 
-            // Cargar ambos endpoints en paralelo (forceRefresh=true para debugging)
+            // Cargar ambos endpoints en paralelo
+            // ✅ Sin forceRefresh: usar datos guardados en BD para carga rápida (evitar "Cargando análisis de velocidad..." infinito)
+            // Timeout 3 min por si el backend debe recalcular (sin datos guardados) y tarda varios minutos
+            const speedTimeout = 180000;
             const [violationsResponse, zonesResponse] = await Promise.all([
-                apiService.get(`/api/speed/violations?${violationsParams.toString()}&forceRefresh=true`),
-                apiService.get(`/api/speed/critical-zones?${zonesParams.toString()}&forceRefresh=true`)
+                apiService.get(`/api/speed/violations?${violationsParams.toString()}`, { timeout: speedTimeout }),
+                apiService.get(`/api/speed/critical-zones?${zonesParams.toString()}`, { timeout: speedTimeout })
             ]);
 
             logger.info('🔍 Speed API responses:', {
@@ -575,18 +582,28 @@ export function useSessionsData(options?: {
 
 
     // Construir parámetros de query
-    const queryParams: Record<string, any> = {
+    // ✅ Si hay additionalParams, usarlos directamente y sobrescribir filtros globales
+    // Si no hay additionalParams, usar filtros globales
+    const baseParams: Record<string, any> = {
         page: String(page),
         limit: String(limit),
-        organizationId: user?.organizationId,
-        // ✅ ESTANDARIZADO: Usar startDate/endDate para consistencia con otras APIs
-        ...(apiQuery.startDate ? { startDate: apiQuery.startDate } : {}),
-        ...(apiQuery.endDate ? { endDate: apiQuery.endDate } : {}),
-        ...(apiQuery['vehicleIds[]'] && apiQuery['vehicleIds[]'].length > 0
-            ? { vehicleId: apiQuery['vehicleIds[]'][0] } // Solo primer vehículo para compatibilidad
-            : {}),
-        ...(options?.additionalParams || {})
+        organizationId: user?.organizationId
     };
+
+    const queryParams: Record<string, any> = options?.additionalParams
+        ? {
+            ...baseParams,
+            ...options.additionalParams // ✅ additionalParams sobrescribe todo
+        }
+        : {
+            ...baseParams,
+            // ✅ ESTANDARIZADO: Usar startDate/endDate para consistencia con otras APIs
+            ...(apiQuery.startDate ? { startDate: apiQuery.startDate } : {}),
+            ...(apiQuery.endDate ? { endDate: apiQuery.endDate } : {}),
+            ...(apiQuery['vehicleIds[]'] && apiQuery['vehicleIds[]'].length > 0
+                ? { vehicleId: apiQuery['vehicleIds[]'][0] } // Solo primer vehículo para compatibilidad
+                : {})
+        };
 
 
     // ✅ CORRECCIÓN: Incluir organizationId explícitamente en queryKey para que React Query detecte cambios
@@ -606,8 +623,8 @@ export function useSessionsData(options?: {
             });
 
             const url = `/api/telemetry-v2/sessions?${params.toString()}`;
-            logger.info('🔍 useSessionsData - URL de petición:', { 
-                url, 
+            logger.info('🔍 useSessionsData - URL de petición:', {
+                url,
                 queryParams,
                 hasVehicleId: !!queryParams.vehicleId,
                 vehicleId: queryParams.vehicleId,
@@ -640,7 +657,7 @@ export function useSessionsData(options?: {
                 if (resp.success) {
                     // ✅ CORRECCIÓN: Verificar que data sea un array
                     let sessionsArray: any[] = [];
-                    
+
                     if (Array.isArray(resp.data)) {
                         // Caso 1: data es directamente un array
                         sessionsArray = resp.data;
@@ -662,12 +679,12 @@ export function useSessionsData(options?: {
                             sessionsArray = [];
                         }
                     }
-                    
+
                     data = {
                         sessions: sessionsArray,
                         pagination: resp.pagination || null
                     };
-                    
+
                     if (process.env.NODE_ENV === 'development') {
                         logger.info('✅ useSessionsData - Sesiones extraídas:', {
                             count: sessionsArray.length,
@@ -716,17 +733,17 @@ export function useSessionsData(options?: {
         if (!query.data) {
             return [];
         }
-        
+
         // Caso 1: query.data tiene sessions (formato estándar)
         if ('sessions' in query.data && Array.isArray(query.data.sessions)) {
             return query.data.sessions;
         }
-        
+
         // Caso 2: query.data es directamente un array
         if (Array.isArray(query.data)) {
             return query.data;
         }
-        
+
         // Caso 3: query.data tiene data que es un array
         if ('data' in query.data) {
             if (Array.isArray(query.data.data)) {
@@ -738,7 +755,7 @@ export function useSessionsData(options?: {
                 return Array.isArray(nestedSessions) ? nestedSessions : [];
             }
         }
-        
+
         // Caso 4: query.data es un objeto con propiedades que podrían ser arrays de sesiones
         if (typeof query.data === 'object') {
             // Buscar cualquier propiedad que sea un array y tenga objetos con estructura de sesión
@@ -756,7 +773,7 @@ export function useSessionsData(options?: {
                 }
             }
         }
-        
+
         // Si llegamos aquí, el formato no es reconocido
         // Solo loggear en desarrollo para no spamear en producción
         if (process.env.NODE_ENV === 'development') {
@@ -987,7 +1004,7 @@ export function useSessionsTimeline(options?: {
             }
 
             if (process.env.NODE_ENV === 'development') {
-                logger.info('🔄 Cargando timeline operativo desde hook unificado', { 
+                logger.info('🔄 Cargando timeline operativo desde hook unificado', {
                     sessionIdsCount: sessionIds.length,
                     sessionIds: sessionIds.slice(0, 5) // Primeros 5 para log
                 });
@@ -1093,9 +1110,9 @@ export function useSessionRoute(options?: {
                 return null;
             }
 
-            logger.info('Cargando ruta de sesión desde hook unificado', { 
-                sessionId, 
-                mode: useOverview ? 'overview (optimizado)' : 'legacy' 
+            logger.info('Cargando ruta de sesión desde hook unificado', {
+                sessionId,
+                mode: useOverview ? 'overview (optimizado)' : 'legacy'
             });
 
             // ✅ NUEVO: Usar endpoint optimizado si está habilitado
@@ -1103,7 +1120,7 @@ export function useSessionRoute(options?: {
                 try {
                     const { TelemetryAPI } = await import('../api/telemetry-v2');
                     const overview = await TelemetryAPI.getRouteOverview(sessionId);
-                    
+
                     // Adaptar formato para compatibilidad con código existente
                     return {
                         route: overview.data.map(p => ({
@@ -1229,7 +1246,7 @@ export function useStabilityDataForSession(options?: {
 
             const { STABILITY_ENDPOINTS } = await import('../config/api');
             const url = `${STABILITY_ENDPOINTS.SESSION_DATA(sessionId)}?limit=${limit}`;
-            
+
             const response = await apiService.get<{
                 sessionId: string;
                 vehicleId: string;

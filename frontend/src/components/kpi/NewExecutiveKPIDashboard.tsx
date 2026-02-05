@@ -12,12 +12,11 @@ import {
 import React, { useEffect, useMemo, useState } from 'react';
 import { getOrganizationId } from '../../config/organization';
 import { useAuth } from '../../hooks/useAuth';
-import { useGlobalFilters } from '../../hooks/useGlobalFilters';
-import { useExecutiveDashboardData } from '../../hooks/useExecutiveDashboardData';
 import { useDashboardExport } from '../../hooks/useDashboardExport';
+import { useExecutiveDashboardData } from '../../hooks/useExecutiveDashboardData';
+import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { AlertSystemManager } from '../alerts/AlertSystemManager';
 import DiagnosticPanel from '../DiagnosticPanel';
-import GlobalFiltersBar from '../filters/GlobalFiltersBar';
 import OperationalKeysTab from '../operations/OperationalKeysTab';
 import DeviceMonitoringPanel from '../panel/DeviceMonitoringPanel';
 import { ProcessingTrackingDashboard } from '../processing/ProcessingTrackingDashboard';
@@ -27,8 +26,8 @@ import SpeedAnalysisTab from '../speed/SpeedAnalysisTab';
 import BlackSpotsTab from '../stability/BlackSpotsTab';
 import { Button } from '../ui/Button';
 import { KPIDocumentationTab } from './KPIDocumentationTab';
-import { formatSelectedVehicleLabel } from './utils/kpiAnalysis';
 import { EstadosTiemposTab } from './tabs/EstadosTiemposTab';
+import { formatSelectedVehicleLabel } from './utils/kpiAnalysis';
 
 // Componente principal del dashboard TV Wall
 export const NewExecutiveKPIDashboard: React.FC = () => {
@@ -100,20 +99,34 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
     }, [kpisData]);
 
     const getStateDuration = useMemo(() => {
-        if (!states) return () => ({ formatted: '00:00', seconds: 0 });
+        if (!states) return (key: number) => '0d:00h:00m';
+
+        // ✅ CORRECCIÓN: states.states es un array, no un objeto
+        const stateIntervals = states.states || [];
         
-        return (key: string) => {
-            const state = states[key as keyof typeof states];
-            if (!state) return { formatted: '00:00', seconds: 0 };
-            
-            const totalSeconds = state.total_seconds || 0;
-            const hours = Math.floor(totalSeconds / 3600);
-            const minutes = Math.floor((totalSeconds % 3600) / 60);
-            
-            return {
-                formatted: `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`,
-                seconds: totalSeconds
-            };
+        // ✅ LOG: Verificar qué datos se están recibiendo
+        console.log('🔍 Panel de Control - Estados recibidos:', {
+            states: stateIntervals.map((s: any) => ({
+                key: s.key,
+                name: s.name,
+                duration_seconds: s.duration_seconds,
+                duration_formatted: s.duration_formatted
+            })),
+            total_time_seconds: states.total_time_seconds,
+            total_time_formatted: states.total_time_formatted
+        });
+        
+        return (key: number) => {
+            const state = stateIntervals.find((s: any) => s.key === key);
+            if (!state) {
+                console.warn(`⚠️ Panel de Control - No se encontró estado para clave ${key}`);
+                return '0d:00h:00m';
+            }
+
+            // Usar duration_formatted que ya viene del backend en formato correcto
+            const result = state.duration_formatted || '0d:00h:00m';
+            console.log(`✅ Panel de Control - Clave ${key} (${state.name}): ${result} (${state.duration_seconds}s)`);
+            return result;
         };
     }, [states]);
 

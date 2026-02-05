@@ -8,27 +8,28 @@
  * @date 2026-01-12
  */
 
-import React, { useMemo } from 'react';
-import {
-    Box,
-    AppBar,
-    Toolbar,
-    Typography,
-    IconButton,
-    Tooltip,
-    Tabs,
-    Tab,
-    CssBaseline,
-    ThemeProvider,
-    createTheme
-} from '@mui/material';
 import {
     LocalFireDepartment as FireIcon,
     Logout as LogoutIcon
 } from '@mui/icons-material';
-import { Outlet, useNavigate, useLocation } from 'react-router-dom';
+import {
+    AppBar,
+    Box,
+    CssBaseline,
+    IconButton,
+    Tab,
+    Tabs,
+    ThemeProvider,
+    Toolbar,
+    Tooltip,
+    Typography,
+    createTheme
+} from '@mui/material';
+import React, { useMemo } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { FormacionProvider } from '../../contexts/FormacionContext';
+import GlobalFiltersBar from '../filters/GlobalFiltersBar';
 
 const theme = createTheme({
     palette: {
@@ -56,6 +57,10 @@ const FormacionLayoutContent: React.FC = () => {
     }, [location.pathname]);
 
     const handleTabChange = (_: React.SyntheticEvent, newValue: number) => {
+        if (newValue === 4) {
+            navigate('/dashboard');
+            return;
+        }
         const paths = [
             '/formacion/visor',
             '/formacion/casos',
@@ -104,7 +109,7 @@ const FormacionLayoutContent: React.FC = () => {
                         onChange={handleTabChange}
                         textColor="inherit"
                         TabIndicatorProps={{
-                            style: { 
+                            style: {
                                 backgroundColor: '#ff6b35',
                                 height: 3
                             }
@@ -133,6 +138,7 @@ const FormacionLayoutContent: React.FC = () => {
                         <Tab label="Casos" />
                         <Tab label="Comparador" />
                         <Tab label="Subida manual" />
+                        <Tab label="Ir a DobackSoft" />
                     </Tabs>
 
                     {/* Usuario y logout */}
@@ -159,13 +165,38 @@ const FormacionLayoutContent: React.FC = () => {
                 </Toolbar>
             </AppBar>
 
+            {/* Barra de filtros global - Solo para rutas de visores */}
+            {(location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo') && (
+                <Box
+                    sx={{
+                        position: 'fixed',
+                        top: `${HEADER_HEIGHT}px`,
+                        left: 0,
+                        right: 0,
+                        width: '100%',
+                        zIndex: 999
+                    }}
+                >
+                    <GlobalFiltersBar
+                        hideVehicles={false}
+                        hideVehiclesInfo={true}
+                        hideEndDate={true}
+                        singleVehicle={true}
+                    />
+                </Box>
+            )}
+
             {/* Contenido principal */}
             <Box
                 component="main"
                 sx={{
                     flexGrow: 1,
-                    mt: `${HEADER_HEIGHT}px`,
-                    height: `calc(100vh - ${HEADER_HEIGHT}px)`,
+                    mt: (location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo')
+                        ? `${HEADER_HEIGHT + 60}px`
+                        : `${HEADER_HEIGHT}px`,
+                    height: (location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo')
+                        ? `calc(100vh - ${HEADER_HEIGHT + 60}px)`
+                        : `calc(100vh - ${HEADER_HEIGHT}px)`,
                     overflow: 'auto',
                     bgcolor: 'background.default',
                     p: 0,

@@ -56,7 +56,7 @@ connection.connect().catch((error) => {
 
 // Crear cola de reportes
 export const reportQueue = new Queue('reports', { 
-    connection,
+    connection: connection as any,
     defaultJobOptions: {
         attempts: 3,
         backoff: {
@@ -248,7 +248,7 @@ export async function getReportJobStatus(jobId: string): Promise<{
         return {
             exists: true,
             state,
-            nextRun: job.nextRepeat ? new Date(job.nextRepeat) : undefined
+            nextRun: (job as unknown as { nextRepeat?: number }).nextRepeat != null ? new Date((job as unknown as { nextRepeat: number }).nextRepeat) : undefined
         };
     } catch (error: any) {
         logger.error('Error obteniendo estado de trabajo', { jobId, error: error.message });

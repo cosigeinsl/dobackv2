@@ -168,10 +168,10 @@ export class AdvancedAIService {
                     startTime: { gte: startDate }
                 },
                 include: {
-                    vehicle: true,
+                    Vehicle: true,
                     _count: {
                         select: {
-                            stabilityMeasurements: true,
+                            StabilityMeasurement: true,
                             stability_events: true
                         }
                     }
@@ -187,7 +187,7 @@ export class AdvancedAIService {
                 include: {
                     Session: {
                         include: {
-                            vehicle: true
+                            Vehicle: true
                         }
                     }
                 }
@@ -201,9 +201,9 @@ export class AdvancedAIService {
                 },
                 select: {
                     timestamp: true,
-                    lateralAcceleration: true,
-                    longitudinalAcceleration: true,
-                    rollAngle: true,
+                    ay: true,
+                    ax: true,
+                    roll: true,
                     isLTRCritical: true,
                     isDRSHigh: true,
                     isLateralGForceHigh: true
@@ -263,11 +263,11 @@ export class AdvancedAIService {
                     startTime: { gte: startDate }
                 },
                 include: {
-                    vehicle: true,
+                    Vehicle: true,
                     _count: {
                         select: {
-                            gpsMeasurements: true,
-                            canMeasurements: true
+                            GpsMeasurement: true,
+                            CanMeasurement: true
                         }
                     }
                 }
@@ -299,17 +299,17 @@ export class AdvancedAIService {
                     engineRpm: true,
                     vehicleSpeed: true,
                     throttlePosition: true,
-                    brakePedal: true
+                    brakePressure: true
                 }
             })
         ]);
 
         // Análisis de velocidad
         const speedViolations = gpsMeasurements.filter(m => (m.speed || 0) > 80).length;
-        const avgSpeed = gpsMeasurements.reduce((sum, m) => sum + (m.speed || 0), 0) / gpsMeasurements.length;
+        const avgSpeed = gpsMeasurements.reduce((sum, m) => sum + (m.speed || 0), 0) / (gpsMeasurements.length || 1);
 
         // Análisis de comportamiento de conducción
-        const aggressiveBraking = canMeasurements.filter(m => (m.brakePedal || 0) > 80).length;
+        const aggressiveBraking = canMeasurements.filter(m => (m.brakePressure ?? 0) > 80).length;
         const highThrottle = canMeasurements.filter(m => (m.throttlePosition || 0) > 90).length;
 
         return {
@@ -343,12 +343,12 @@ export class AdvancedAIService {
                 startTime: { gte: startDate }
             },
             include: {
-                vehicle: true,
+                Vehicle: true,
                 _count: {
                     select: {
-                        stabilityMeasurements: true,
-                        gpsMeasurements: true,
-                        canMeasurements: true
+                        StabilityMeasurement: true,
+                        GpsMeasurement: true,
+                        CanMeasurement: true
                     }
                 }
             }
@@ -356,7 +356,7 @@ export class AdvancedAIService {
 
         // Calcular métricas de rendimiento
         const totalSessions = sessions.length;
-        const totalDistance = sessions.reduce((sum, s) => sum + (s.distance || 0), 0);
+        const totalDistance = sessions.reduce((sum, s) => sum + (s.matcheddistance ?? 0), 0);
         const totalDuration = sessions.reduce((sum, s) => {
             if (s.endTime) {
                 return sum + (s.endTime.getTime() - s.startTime.getTime()) / (1000 * 60 * 60); // horas
@@ -399,19 +399,19 @@ export class AdvancedAIService {
             include: {
                 Session: {
                     include: {
-                        vehicle: true
+                        Vehicle: true
                     }
                 }
             }
         });
 
         // Análisis de emergencias
-        const emergencyTypes = events.reduce((acc: any, event) => {
+        const emergencyTypes = events.reduce((acc: Record<string, number>, event) => {
             acc[event.type] = (acc[event.type] || 0) + 1;
             return acc;
         }, {});
 
-        const vehiclesInvolved = new Set(events.map(e => e.Session.vehicleId)).size;
+        const vehiclesInvolved = new Set(events.map(e => e.Session?.vehicleId ?? '')).size;
 
         return {
             events,
@@ -439,7 +439,7 @@ export class AdvancedAIService {
                     startTime: { gte: startDate }
                 },
                 include: {
-                    vehicle: true
+                    Vehicle: true
                 }
             }),
             prisma.stability_events.findMany({
@@ -463,7 +463,7 @@ export class AdvancedAIService {
                 totalSessions: sessions.length,
                 totalEvents: events.length,
                 totalVehicles: vehicles.length,
-                activeVehicles: vehicles.filter(v => v.isActive).length
+                activeVehicles: vehicles.filter(v => v.active).length
             },
             dataPoints: sessions.length + events.length
         };

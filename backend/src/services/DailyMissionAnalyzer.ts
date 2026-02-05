@@ -1056,12 +1056,42 @@ export class DailyMissionAnalyzer {
             return undefined;
         }
 
+        // ✅ CORRECCIÓN: Usar caché en memoria primero (rápido)
         const cacheKey = `${coord.lat.toFixed(5)},${coord.lng.toFixed(5)}`;
         const cached = this.geocodeCache.get(cacheKey);
         if (cached && cached.expiresAt > Date.now()) {
             return cached.address;
         }
 
+        // ✅ CORRECCIÓN: Usar UnifiedCacheService para aprovechar caché de BD
+        try {
+            const { unifiedCache } = await import('./UnifiedCacheService');
+            
+            // Redondear a 4 decimales para coincidir con el formato del caché
+            const latRounded = Math.round(coord.lat * 10000) / 10000;
+            const lonRounded = Math.round(coord.lng * 10000) / 10000;
+            const dbCacheKey = `${latRounded},${lonRounded}`;
+            
+            // Buscar en caché de BD
+            const dbCached = await unifiedCache.get<{ address: string; quality: string }>('geocode', dbCacheKey);
+            
+            if (dbCached && dbCached.address) {
+                // Guardar también en caché en memoria para acceso rápido
+                this.geocodeCache.set(cacheKey, {
+                    address: dbCached.address,
+                    expiresAt: Date.now() + this.config.geocodeCacheTtlMs,
+                });
+                
+                logger.debug('Geocodificación desde caché de BD', { coord, address: dbCached.address });
+                return dbCached.address;
+            }
+        } catch (error) {
+            logger.warn('Error accediendo a caché unificado, usando Nominatim directo', {
+                error: error instanceof Error ? error.message : String(error)
+            });
+        }
+
+        // Si no está en caché, usar Nominatim directamente (con throttling)
         await this.throttleGeocode();
 
         const controller = new AbortController();
@@ -1098,10 +1128,35 @@ export class DailyMissionAnalyzer {
                 logger.debug('Geocodificación exitosa', { coord, result });
             }
 
+            // Guardar en caché en memoria
             this.geocodeCache.set(cacheKey, {
                 address: result,
                 expiresAt: Date.now() + this.config.geocodeCacheTtlMs,
             });
+
+            // ✅ CORRECCIÓN: Guardar también en caché de BD para persistencia
+            try {
+                const { unifiedCache } = await import('./UnifiedCacheService');
+                const latRounded = Math.round(coord.lat * 10000) / 10000;
+                const lonRounded = Math.round(coord.lng * 10000) / 10000;
+                const dbCacheKey = `${latRounded},${lonRounded}`;
+                
+                // Determinar calidad basada en el resultado
+                const quality = result.includes(',') && result.match(/^-?\d+\.\d+, -?\d+\.\d+$/) 
+                    ? 'low' 
+                    : (address.road && address.house_number ? 'high' : (address.road ? 'medium' : 'low'));
+                
+                await unifiedCache.set('geocode', dbCacheKey, {
+                    lat: latRounded,
+                    lon: lonRounded,
+                    address: result,
+                    quality
+                });
+            } catch (cacheError) {
+                logger.warn('Error guardando en caché de BD', {
+                    error: cacheError instanceof Error ? cacheError.message : String(cacheError)
+                });
+            }
 
             return result;
         } catch (error) {

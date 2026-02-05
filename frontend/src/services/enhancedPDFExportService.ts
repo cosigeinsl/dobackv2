@@ -1,12 +1,14 @@
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
-import { formatDate, formatSeverityLabel, formatTimeOnly } from '../utils/formatters';
+import { formatDate, formatDateTime, formatSeverityLabel, formatTimeOnly } from '../utils/formatters';
 import { compressImage } from '../utils/imageCompression';
 import { logger } from '../utils/logger';
 // ✅ CORRECCIÓN P1: Importar límites unificados para PDFs
 import { PDF_GENERAL_LIMITS, PDF_TABLE_LIMITS, PDF_VEHICLE_LIMITS } from '../utils/pdfLimits';
 // ✅ NUEVO: Importar utilidades de versión y metadatos
-import { getSystemVersion, generateReportId, formatFullDate } from '../utils/report/getSystemVersion';
+import { formatFullDate, generateReportId, getSystemVersion } from '../utils/report/getSystemVersion';
+// ✅ NUEVO: Importar endpoint de geocoding
+import { GEOCODING_ENDPOINTS } from '../config/api';
 
 // ===========================
 // INTERFACES MEJORADAS
@@ -52,6 +54,10 @@ export interface EnhancedTabExportData {
         includeEventDetails?: boolean;
         includeFullDayMap?: boolean;
         includeSessionAnalysis?: boolean;
+        // ✅ CORRECCIÓN P1: Opción de PDF ligero
+        lightMode?: boolean; // Reduce calidad de imágenes y resolución de mapas
+        imageQuality?: number; // Calidad de compresión (0-1, default: 0.85)
+        mapResolution?: 'high' | 'medium' | 'low'; // Resolución de mapas
     };
 }
 
@@ -79,6 +85,8 @@ export interface PDFSection {
 export interface SpeedViolationDetail {
     timestamp: string;
     vehicleName: string;
+    vehicleIdentifier?: string; // ✅ Identificador numérico (ej: "44.11")
+    vehicleLicensePlate?: string; // ✅ Matrícula del vehículo
     location: string;
     speed: number;
     speedLimit: number;
@@ -167,8 +175,9 @@ class EnhancedPDFExportService {
 
     /**
      * Captura un elemento HTML como imagen (alta calidad)
+     * ✅ CORRECCIÓN P1: Soporte para calidad configurable
      */
-    async captureElement(elementId: string, scale: number = 2): Promise<string | null> {
+    async captureElement(elementId: string, scale: number = 2, quality: number = 0.95): Promise<string | null> {
         try {
             const element = document.getElementById(elementId);
             if (!element) {
@@ -216,7 +225,7 @@ class EnhancedPDFExportService {
             (element as HTMLElement).style.pointerEvents = originalPointerEvents;
             (element as HTMLElement).style.zIndex = '';
 
-            return canvas.toDataURL('image/png', 0.95);
+            return canvas.toDataURL('image/png', quality);
         } catch (error) {
             logger.error('Error capturando elemento', { elementId, error });
             return null;
@@ -261,7 +270,10 @@ class EnhancedPDFExportService {
         // Preparar items que necesitan geocodificación
         items.forEach((item, index) => {
             let geocodedLocation = item.location;
-            const needsGeocoding = item.coordinates && /^-?\d+\.?\d*, -?\d+\.?\d*$/.test(item.location);
+            // ✅ CORRECCIÓN: Mejorar detección de coordenadas sin geocodificar
+            const isCoordinatePattern = /^-?\d+\.?\d*,?\s*-?\d+\.?\d*$/.test(item.location || '') ||
+                /^\d+\.\d+,?\s*-?\d+\.\d+$/.test(item.location || '');
+            const needsGeocoding = item.coordinates && isCoordinatePattern;
 
             if (needsGeocoding) {
                 // ✅ CORRECCIÓN: Validar coordinates antes de acceder a lat/lng
@@ -276,12 +288,10 @@ class EnhancedPDFExportService {
                     if (cached) {
                         // ✅ Usar cache si existe
                         geocodedLocation = cached;
-                    } else if (!fastMode) {
-                        // Solo geocodificar si no es modo rápido
-                        itemsToGeocode.push({ item, index, cacheKey });
                     } else {
-                        // Modo rápido: usar coordenadas formateadas
-                        geocodedLocation = `${item.coordinates.lat.toFixed(4)}, ${item.coordinates.lng.toFixed(4)}`;
+                        // ✅ CORRECCIÓN: Forzar geocodificación si location es solo coordenadas (no usar fastMode)
+                        // Si la ubicación es solo coordenadas, siempre geocodificar para obtener dirección
+                        itemsToGeocode.push({ item, index, cacheKey });
                     }
                 } else {
                     // Si no hay coordenadas válidas, mantener la ubicación original o usar un valor por defecto
@@ -296,54 +306,120 @@ class EnhancedPDFExportService {
             });
         });
 
-        // ✅ Geocodificar en paralelo (máx 5 concurrentes)
-        if (itemsToGeocode.length > 0 && !fastMode) {
-            logger.info(`Geocodificando ${itemsToGeocode.length} ubicaciones en paralelo...`);
+        // ✅ CORRECCIÓN: Geocodificar SIEMPRE si hay items que necesitan geocodificación (ignorar fastMode para coordenadas)
+        if (itemsToGeocode.length > 0) {
+            logger.info(`Geocodificando ${itemsToGeocode.length} ubicaciones usando backend con caché...`);
 
-            const BATCH_SIZE = 5;
-            const DELAY_BETWEEN_BATCHES = 1100; // Rate limiting de Nominatim: 1 req/seg
+            // Preparar coordenadas para el batch
+            const coordinates = itemsToGeocode.map(({ item }) => ({
+                lat: item.coordinates.lat,
+                lng: item.coordinates.lng
+            }));
 
-            for (let i = 0; i < itemsToGeocode.length; i += BATCH_SIZE) {
-                const batch = itemsToGeocode.slice(i, i + BATCH_SIZE);
+            try {
+                // Llamar al endpoint batch del backend (máximo 100 por request)
+                const MAX_BATCH_SIZE = 100;
+                for (let i = 0; i < coordinates.length; i += MAX_BATCH_SIZE) {
+                    const batch = coordinates.slice(i, i + MAX_BATCH_SIZE);
 
-                // Procesar batch en paralelo
-                await Promise.all(batch.map(async ({ item, index, cacheKey }) => {
-                try {
-                    const response = await fetch(
-                        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${item.coordinates.lat}&lon=${item.coordinates.lng}`,
-                        {
-                            headers: { 'User-Agent': 'DobackSoft/1.0' }
-                        }
-                    );
+                    // ✅ CORRECCIÓN: Retry logic para geocodificación fallida
+                    let retries = 2;
+                    let success = false;
+                    let response: Response | null = null;
 
-                    if (response.ok) {
-                        const data = await response.json();
-                        if (data.address) {
-                            const streetName = data.address.road || data.address.street || data.address.highway || '';
-                            const city = data.address.city || data.address.town || '';
-                                const geocodedLocation = streetName && city ? `${streetName}, ${city}` : (streetName || item.location);
+                    while (retries > 0 && !success) {
+                        try {
+                            response = await fetch(GEOCODING_ENDPOINTS.REVERSE_BATCH, {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                },
+                                body: JSON.stringify({ coordinates: batch })
+                            });
 
-                                // Actualizar item y cache
-                                geocodedItems[index].location = geocodedLocation;
-                                cache.set(cacheKey, geocodedLocation);
+                            if (response.ok) {
+                                success = true;
+                            } else if (retries > 1) {
+                                logger.warn(`Error en geocodificación batch (intento ${3 - retries}), reintentando...`, { status: response.status });
+                                await new Promise(resolve => setTimeout(resolve, 1000)); // Esperar 1 segundo antes de reintentar
+                                retries--;
+                            } else {
+                                retries = 0;
+                            }
+                        } catch (fetchError) {
+                            if (retries > 1) {
+                                logger.warn(`Error de red en geocodificación (intento ${3 - retries}), reintentando...`, { error: fetchError });
+                                await new Promise(resolve => setTimeout(resolve, 1000));
+                                retries--;
+                            } else {
+                                retries = 0;
                             }
                         }
-                } catch (error) {
-                        logger.warn('Error geocodificando para PDF', { error, coordinates: item.coordinates });
-                }
-                }));
+                    }
 
-                // Rate limiting: esperar entre batches (excepto el último)
-                if (i + BATCH_SIZE < itemsToGeocode.length) {
-                    await new Promise(resolve => setTimeout(resolve, DELAY_BETWEEN_BATCHES));
+                    if (response && response.ok) {
+                        const data = await response.json();
+
+                        if (data.results && Array.isArray(data.results)) {
+                            // Mapear resultados a los items correspondientes
+                            data.results.forEach((result: any, resultIndex: number) => {
+                                const originalIndex = i + resultIndex;
+                                if (originalIndex < itemsToGeocode.length) {
+                                    const { index, cacheKey } = itemsToGeocode[originalIndex];
+
+                                    if (result.success && result.address) {
+                                        geocodedItems[index].location = result.address;
+                                        cache.set(cacheKey, result.address);
+                    } else {
+                        // ✅ CORRECCIÓN: Si falla, usar formato "Coordenadas: lat, lng" en lugar de solo números
+                        const item = itemsToGeocode[originalIndex].item;
+                        if (item.coordinates && typeof item.coordinates.lat === 'number' && typeof item.coordinates.lng === 'number') {
+                            geocodedItems[index].location = `Coordenadas: ${item.coordinates.lat.toFixed(4)}, ${item.coordinates.lng.toFixed(4)}`;
+                        } else {
+                            geocodedItems[index].location = 'Ubicación no disponible';
+                        }
+                        logger.warn('Geocodificación fallida, usando coordenadas formateadas', { 
+                            lat: item.coordinates?.lat, 
+                            lng: item.coordinates?.lng,
+                            originalLocation: item.location
+                        });
+                    }
+                                }
+                            });
+
+                            logger.debug(`Batch ${Math.floor(i / MAX_BATCH_SIZE) + 1} completado: ${data.cached}/${data.total} desde caché`);
+                        }
+                    } else {
+                        logger.warn('Error en geocodificación batch después de reintentos', { status: response?.status });
+                        // Fallback: usar coordenadas formateadas con validación
+                        batch.forEach((_, batchIndex) => {
+                            const originalIndex = i + batchIndex;
+                            if (originalIndex < itemsToGeocode.length) {
+                                const { index, item } = itemsToGeocode[originalIndex];
+                                if (item.coordinates && typeof item.coordinates.lat === 'number' && typeof item.coordinates.lng === 'number') {
+                                    geocodedItems[index].location = `Coordenadas: ${item.coordinates.lat.toFixed(4)}, ${item.coordinates.lng.toFixed(4)}`;
+                                } else {
+                                    geocodedItems[index].location = 'Ubicación no disponible';
+                                }
+                            }
+                        });
+                    }
                 }
+
+                // Guardar cache actualizado en localStorage (backup)
+                setCache(cache);
+                logger.info(`Geocodificación completada. ${cache.size} ubicaciones en cache local.`);
+            } catch (error) {
+                logger.error('Error en geocodificación batch', { error });
+                // Fallback: usar coordenadas formateadas para todos con validación
+                itemsToGeocode.forEach(({ item, index }) => {
+                    if (item.coordinates && typeof item.coordinates.lat === 'number' && typeof item.coordinates.lng === 'number') {
+                        geocodedItems[index].location = `Coordenadas: ${item.coordinates.lat.toFixed(4)}, ${item.coordinates.lng.toFixed(4)}`;
+                    } else {
+                        geocodedItems[index].location = item.location || 'Ubicación no disponible';
+                    }
+                });
             }
-
-            // Guardar cache actualizado
-            setCache(cache);
-            logger.info(`Geocodificación completada. ${cache.size} ubicaciones en cache.`);
-        } else if (fastMode && itemsToGeocode.length > 0) {
-            logger.info('Modo rápido: usando coordenadas en lugar de geocodificación');
         }
 
         return geocodedItems;
@@ -356,7 +432,7 @@ class EnhancedPDFExportService {
         try {
             logger.info('Generando PDF mejorado', { tabName: exportData.tabName });
 
-            // ✅ VALIDACIÓN: Verificar que hay datos para generar PDF
+            // ✅ VALIDACIÓN MEJORADA: Verificar que hay datos para generar PDF
             const hasKPIs = exportData.kpis && exportData.kpis.length > 0;
             const hasSpeedViolations = exportData.speedViolations && exportData.speedViolations.length > 0;
             const hasBlackSpots = exportData.blackSpots && exportData.blackSpots.length > 0;
@@ -365,15 +441,41 @@ class EnhancedPDFExportService {
             const hasMap = exportData.mapData && exportData.mapData.image;
             const hasSections = exportData.sections && exportData.sections.length > 0;
 
+            // ✅ MEJORA: Validación más detallada con información específica
             if (!hasKPIs && !hasSpeedViolations && !hasBlackSpots && !hasTables && !hasCharts && !hasMap && !hasSections) {
-                const errorMessage = `No hay datos disponibles para generar el PDF de "${exportData.tabName}". Por favor, asegúrese de que hay datos en el período seleccionado.`;
-                logger.warn('Intento de generar PDF sin datos', { tabName: exportData.tabName });
+                const errorMessage = `No hay datos disponibles para generar el PDF de "${exportData.tabName}".\n\n` +
+                    `Por favor, verifique:\n` +
+                    `- Que haya datos en el período seleccionado\n` +
+                    `- Que los filtros aplicados no estén excluyendo todos los datos\n` +
+                    `- Que las opciones de exportación estén configuradas correctamente`;
+                logger.warn('Intento de generar PDF sin datos', { 
+                    tabName: exportData.tabName,
+                    exportOptions: exportData.exportOptions,
+                    hasKPIs,
+                    hasSpeedViolations,
+                    hasBlackSpots,
+                    hasTables,
+                    hasCharts,
+                    hasMap,
+                    hasSections
+                });
                 throw new Error(errorMessage);
             }
 
+            // ✅ MEJORA: Validar que los datos críticos estén presentes
+            if (!exportData.tabName || exportData.tabName.trim() === '') {
+                logger.warn('PDF generado sin nombre de pestaña válido');
+                exportData.tabName = 'Reporte General';
+            }
+
+            // ✅ CORRECCIÓN P1: Determinar calidad según opciones
+            const lightMode = exportData.exportOptions?.lightMode ?? false;
+            const imageQuality = exportData.exportOptions?.imageQuality ?? (lightMode ? 0.7 : 0.85);
+            const mapResolution = exportData.exportOptions?.mapResolution ?? (lightMode ? 'medium' : 'high');
+
             // GEOCODIFICAR ubicaciones antes de generar PDF
-            // ✅ OPTIMIZADO: Usar modo rápido si hay muchos items (>50)
-            const useFastMode = (exportData.speedViolations?.length || 0) > 50 || (exportData.blackSpots?.length || 0) > 50;
+            // ✅ OPTIMIZADO: Usar modo rápido si hay muchos items (>50) o en modo ligero
+            const useFastMode = lightMode || (exportData.speedViolations?.length || 0) > 50 || (exportData.blackSpots?.length || 0) > 50;
 
             if (exportData.speedViolations && exportData.speedViolations.length > 0) {
                 logger.info(`Geocodificando ${exportData.speedViolations.length} ubicaciones de excesos de velocidad...`, { fastMode: useFastMode });
@@ -430,7 +532,7 @@ class EnhancedPDFExportService {
                 return false;
             };
 
-            // ✅ CORRECCIÓN: Obtener opciones de exportación (por defecto incluir todo si no se especifica)
+            // ✅ CORRECCIÓN: Obtener opciones de exportación desde exportData
             const opts = exportData.exportOptions || {};
             const includeKPIs = opts.includeKPIs !== false;
             const includeCharts = opts.includeCharts !== false;
@@ -438,43 +540,96 @@ class EnhancedPDFExportService {
             const includeEvents = opts.includeEvents !== false;
             const includeTables = opts.includeTables !== false;
 
+            // ✅ CORRECCIÓN: Filtrar datos ANTES de renderizar según opciones
+            if (!includeCharts) {
+                exportData.charts = [];
+            }
+            if (!includeMaps) {
+                exportData.mapData = undefined;
+            }
+            if (!includeEvents) {
+                exportData.speedViolations = [];
+                exportData.blackSpots = [];
+                exportData.timelineEvents = [];
+            }
+            if (!includeTables) {
+                exportData.tables = [];
+            }
+            if (!includeKPIs) {
+                exportData.kpis = [];
+            }
+
             // ===== RESUMEN EJECUTIVO =====
-            yPosition = this.renderExecutiveSummary(pdf, exportData, margin, contentWidth, yPosition, checkPageBreak);
+            // ✅ CORRECCIÓN: Solo mostrar resumen ejecutivo si hay algún contenido según las opciones
+            const hasAnyContent = 
+                (includeKPIs && exportData.kpis && exportData.kpis.length > 0) ||
+                (includeEvents && exportData.speedViolations && exportData.speedViolations.length > 0) ||
+                (includeEvents && exportData.blackSpots && exportData.blackSpots.length > 0) ||
+                (includeTables && exportData.tables && exportData.tables.length > 0) ||
+                (includeCharts && exportData.charts && exportData.charts.length > 0) ||
+                (includeMaps && exportData.mapData && exportData.mapData.image) ||
+                (exportData.sections && exportData.sections.length > 0); // Secciones siempre se incluyen (información contextual)
+            
+            if (hasAnyContent) {
+                yPosition = this.renderExecutiveSummary(pdf, exportData, margin, contentWidth, yPosition, checkPageBreak);
+            } else {
+                logger.warn('No hay contenido para generar PDF según las opciones seleccionadas', { 
+                    exportOptions: opts,
+                    hasKPIs: !!exportData.kpis?.length,
+                    hasSpeedViolations: !!exportData.speedViolations?.length,
+                    hasBlackSpots: !!exportData.blackSpots?.length,
+                    hasTables: !!exportData.tables?.length,
+                    hasCharts: !!exportData.charts?.length,
+                    hasMap: !!exportData.mapData?.image,
+                    hasSections: !!exportData.sections?.length
+                });
+            }
 
             // ===== KPIS DETALLADOS =====
             // ✅ CORRECCIÓN: Mostrar todos los KPIs (el filtro anterior solo aplicaba a ciertos módulos)
             if (includeKPIs && exportData.kpis && exportData.kpis.length > 0) {
                 checkPageBreak(60);
+                yPosition += 5; // ✅ MEJORA: Espaciado antes de KPIs
                 // ✅ NUEVO: Mostrar todos los KPIs sin filtrar (cada módulo ya prepara sus KPIs relevantes)
                 yPosition = this.renderEnhancedKPIs(pdf, exportData.kpis, margin, contentWidth, yPosition, checkPageBreak);
+                yPosition += 10; // ✅ MEJORA: Espaciado después de KPIs
             }
 
             // ===== CONTENIDO ESPECÍFICO POR MÓDULO =====
             if (includeEvents && exportData.speedViolations && exportData.speedViolations.length > 0) {
                 checkPageBreak(80);
+                yPosition += 5; // ✅ MEJORA: Espaciado antes de sección
                 yPosition = this.renderSpeedViolationsSection(pdf, exportData.speedViolations, margin, contentWidth, yPosition, checkPageBreak);
-                
+
                 // ✅ NUEVO: Tablas separadas por tipo de violación
                 checkPageBreak(100);
+                yPosition += 5; // ✅ MEJORA: Espaciado antes de tablas
                 yPosition = this.renderSpeedViolationsByType(pdf, exportData.speedViolations, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
+                yPosition += 10; // ✅ MEJORA: Espaciado después de sección
             }
 
             if (includeEvents && exportData.blackSpots && exportData.blackSpots.length > 0) {
                 checkPageBreak(80);
+                yPosition += 5; // ✅ MEJORA: Espaciado antes de sección
                 yPosition = this.renderBlackSpotsSection(pdf, exportData.blackSpots, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
+                yPosition += 10; // ✅ MEJORA: Espaciado después de sección
             }
 
             // ===== MAPA =====
-            if (includeMaps && exportData.mapData && exportData.mapData.image) {
+            if (includeMaps && exportData.mapData) {
                 checkPageBreak(130);
-                yPosition = await this.renderMap(pdf, exportData.mapData, margin, contentWidth, yPosition);
+                yPosition += 5; // ✅ MEJORA: Espaciado antes de mapa
+                yPosition = await this.renderMap(pdf, exportData.mapData, margin, contentWidth, yPosition, opts);
+                yPosition += 10; // ✅ MEJORA: Espaciado después de mapa
             }
 
             // ===== SECCIONES PERSONALIZADAS =====
             if (exportData.sections && exportData.sections.length > 0) {
                 for (const section of exportData.sections) {
                     checkPageBreak(40);
+                    yPosition += 5; // ✅ MEJORA: Espaciado antes de cada sección
                     yPosition = this.renderSection(pdf, section, margin, contentWidth, yPosition, checkPageBreak);
+                    yPosition += 8; // ✅ MEJORA: Espaciado después de cada sección
                 }
             }
 
@@ -482,7 +637,9 @@ class EnhancedPDFExportService {
             if (includeTables && exportData.tables && exportData.tables.length > 0) {
                 for (const table of exportData.tables) {
                     checkPageBreak(60);
+                    yPosition += 5; // ✅ MEJORA: Espaciado antes de cada tabla
                     yPosition = this.renderEnhancedTable(pdf, table, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
+                    yPosition += 10; // ✅ MEJORA: Espaciado después de cada tabla
                 }
             }
 
@@ -490,7 +647,9 @@ class EnhancedPDFExportService {
             if (includeCharts && exportData.charts && exportData.charts.length > 0) {
                 for (const chart of exportData.charts) {
                     checkPageBreak(90);
+                    yPosition += 5; // ✅ MEJORA: Espaciado antes de cada gráfica
                     yPosition = await this.renderChart(pdf, chart, margin, contentWidth, yPosition);
+                    yPosition += 10; // ✅ MEJORA: Espaciado después de cada gráfica
                 }
             }
 
@@ -503,7 +662,48 @@ class EnhancedPDFExportService {
 
             logger.info('PDF mejorado generado exitosamente', { tabName: exportData.tabName, fileName });
         } catch (error) {
-            logger.error('Error generando PDF mejorado', { error });
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            logger.error('Error generando PDF mejorado', { 
+                error: errorMessage,
+                stack: error instanceof Error ? error.stack : undefined,
+                tabName: exportData.tabName,
+                exportOptions: exportData.exportOptions
+            });
+            
+            // ✅ MEJORA: Intentar generar PDF mínimo con mensaje de error en lugar de fallar completamente
+            try {
+                const minimalPdf = new jsPDF({
+                    orientation: 'portrait',
+                    unit: 'mm',
+                    format: 'a4',
+                    compress: true
+                });
+                
+                const pageWidth = minimalPdf.internal.pageSize.getWidth();
+                const pageHeight = minimalPdf.internal.pageSize.getHeight();
+                const margin = 15;
+                
+                // Portada de error
+                minimalPdf.setFillColor(...this.colors.danger);
+                minimalPdf.rect(0, 0, pageWidth, 60, 'F');
+                minimalPdf.setFontSize(20);
+                minimalPdf.setTextColor(255, 255, 255);
+                minimalPdf.text('Error Generando PDF', pageWidth / 2, 30, { align: 'center' });
+                
+                minimalPdf.setFontSize(12);
+                minimalPdf.setTextColor(...this.colors.text);
+                minimalPdf.text(`No se pudo generar el PDF de "${exportData.tabName}"`, margin, 80);
+                minimalPdf.text(`Error: ${errorMessage}`, margin, 90);
+                minimalPdf.text('Por favor, intente nuevamente o contacte al soporte técnico.', margin, 100);
+                
+                const fileName = `DobackSoft_Error_${new Date().toISOString().split('T')[0]}.pdf`;
+                minimalPdf.save(fileName);
+                
+                logger.warn('PDF de error generado como fallback', { fileName });
+            } catch (fallbackError) {
+                logger.error('Error incluso generando PDF de fallback', { fallbackError });
+            }
+            
             throw error;
         }
     }
@@ -699,6 +899,14 @@ class EnhancedPDFExportService {
         return text.replace(/[\u{1F600}-\u{1F64F}|\u{1F300}-\u{1F5FF}|\u{1F680}-\u{1F6FF}|\u{2600}-\u{26FF}|\u{2700}-\u{27BF}|\u{1F900}-\u{1F9FF}|\u{1F1E0}-\u{1F1FF}]/gu, '').trim();
     }
 
+    /** Convierte acentos a ASCII para que jsPDF/Helvetica muestre el texto sin corrupcion. */
+    private stripAccentsForPDF(text: string): string {
+        return text
+            .normalize('NFD')
+            .replace(/\p{Diacritic}/gu, '')
+            .replace(/[\u{1F300}-\u{1F9FF}]/gu, '');
+    }
+
     private renderExecutiveSummary(
         pdf: jsPDF,
         exportData: EnhancedTabExportData,
@@ -740,35 +948,76 @@ class EnhancedPDFExportService {
         yPosition: number,
         checkPageBreak: (height: number) => boolean
     ): number {
-        // ✅ CORRECCIÓN: Título de sección más profesional
+        // ✅ MEJORA: Título de sección con fondo de color
+        pdf.setFillColor(...this.colors.primary);
+        pdf.rect(margin, yPosition - 3, contentWidth, 8, 'F');
         pdf.setFontSize(14);
-        pdf.setTextColor(...this.colors.text);
+        pdf.setTextColor(255, 255, 255);
         pdf.setFont('helvetica', 'bold');
-        pdf.text('RESUMEN DE MÉTRICAS PRINCIPALES', margin, yPosition);
-        yPosition += 8;
+        pdf.text('RESUMEN DE MÉTRICAS PRINCIPALES', margin + 3, yPosition + 3);
+        yPosition += 12;
 
-        // ✅ CORRECCIÓN: Renderizar KPIs en texto simple, sin cuadros
-            pdf.setFontSize(10);
-        pdf.setFont('helvetica', 'normal');
-            pdf.setTextColor(...this.colors.text);
+        // ✅ MEJORA: Renderizar KPIs en cajas con colores según categoría
+        const kpiBoxHeight = 25;
+        const kpiBoxSpacing = 5;
+        const kpisPerRow = 2;
+        const kpiBoxWidth = (contentWidth - (kpiBoxSpacing * (kpisPerRow - 1))) / kpisPerRow;
 
-        kpis.forEach((kpi) => {
-            checkPageBreak(15);
+        kpis.forEach((kpi, index) => {
+            checkPageBreak(kpiBoxHeight + kpiBoxSpacing);
 
-            // Formato: "Título: Valor - Descripción"
+            const row = Math.floor(index / kpisPerRow);
+            const col = index % kpisPerRow;
+            const xPos = margin + (col * (kpiBoxWidth + kpiBoxSpacing));
+            const yPos = yPosition + (row * (kpiBoxHeight + kpiBoxSpacing));
+
+            // Determinar color de borde según categoría
+            let borderColor = this.colors.accent;
+            if (kpi.category === 'success') borderColor = this.colors.success;
+            else if (kpi.category === 'warning') borderColor = this.colors.warning;
+            else if (kpi.category === 'danger') borderColor = this.colors.danger;
+            else if (kpi.category === 'info') borderColor = this.colors.info;
+
+            // Caja del KPI con borde de color
+            pdf.setFillColor(...this.colors.light);
+            pdf.roundedRect(xPos, yPos, kpiBoxWidth, kpiBoxHeight, 3, 3, 'F');
+            
+            // Borde de color según categoría
+            pdf.setDrawColor(...borderColor);
+            pdf.setLineWidth(1.5);
+            pdf.roundedRect(xPos, yPos, kpiBoxWidth, kpiBoxHeight, 3, 3, 'S');
+
+            // Título del KPI
+            pdf.setFontSize(9);
+            pdf.setTextColor(...this.colors.textSecondary);
+            pdf.setFont('helvetica', 'normal');
+            const titleLines = pdf.splitTextToSize(kpi.title, kpiBoxWidth - 6);
+            pdf.text(titleLines, xPos + 3, yPos + 4);
+
+            // Valor del KPI (grande y destacado)
             const valueText = `${kpi.value}${kpi.unit ? ' ' + kpi.unit : ''}`;
-            let kpiText = `• ${kpi.title}: ${valueText}`;
+            pdf.setFontSize(16);
+            pdf.setTextColor(...borderColor);
+            pdf.setFont('helvetica', 'bold');
+            const valueY = yPos + 12;
+            pdf.text(valueText, xPos + 3, valueY, { maxWidth: kpiBoxWidth - 6 });
 
-            if (kpi.description) {
-                kpiText += ` - ${kpi.description}`;
+            // Descripción (si cabe)
+            if (kpi.description && kpiBoxHeight > 20) {
+                pdf.setFontSize(7);
+                pdf.setTextColor(...this.colors.textSecondary);
+                pdf.setFont('helvetica', 'normal');
+                const descLines = pdf.splitTextToSize(kpi.description, kpiBoxWidth - 6);
+                if (descLines.length <= 2) {
+                    pdf.text(descLines, xPos + 3, yPos + 18, { maxWidth: kpiBoxWidth - 6 });
+                }
             }
-
-            const textLines = pdf.splitTextToSize(kpiText, contentWidth - 5);
-            pdf.text(textLines, margin + 3, yPosition);
-            yPosition += textLines.length * 5 + 2;
         });
 
-        yPosition += 5;
+        // Calcular nueva posición Y basada en el número de filas
+        const totalRows = Math.ceil(kpis.length / kpisPerRow);
+        yPosition += (totalRows * (kpiBoxHeight + kpiBoxSpacing)) + 5;
+        
         return yPosition;
     }
 
@@ -1050,8 +1299,19 @@ class EnhancedPDFExportService {
         mapData: MapExportData,
         margin: number,
         contentWidth: number,
-        yPosition: number
+        yPosition: number,
+        exportOptions?: { lightMode?: boolean; imageQuality?: number; mapResolution?: 'high' | 'medium' | 'low' }
     ): Promise<number> {
+        // Instrumentación: trazar por qué se muestra "Mapa no disponible"
+        const hasImage = !!(mapData && mapData.image);
+        const imagePrefix = mapData?.image ? mapData.image.substring(0, 80) + '...' : '(no image)';
+        logger.info('[renderMap] Entrada', {
+            mapType: mapData?.type,
+            hasImage,
+            imagePrefix,
+            imageLength: mapData?.image?.length ?? 0
+        });
+
         pdf.setFillColor(...this.colors.info);
         pdf.rect(margin, yPosition, contentWidth, 8, 'F');
         pdf.setFontSize(13);
@@ -1060,24 +1320,28 @@ class EnhancedPDFExportService {
         yPosition += 12;
 
         if (mapData.image) {
+            const mapHeight = 110;
+            pdf.setDrawColor(...this.colors.border);
+            pdf.setLineWidth(0.5);
+            pdf.rect(margin, yPosition, contentWidth, mapHeight);
+
+            const mapOpts = exportOptions || {};
+            const lightMode = mapOpts.lightMode ?? false;
+            const imageQuality = mapOpts.imageQuality ?? (lightMode ? 0.7 : 0.85);
+            const mapRes = mapOpts.mapResolution ?? (lightMode ? 'medium' : 'high');
+            const mapDimensions = mapRes === 'high' ? { width: 1200, height: 800 } :
+                mapRes === 'medium' ? { width: 900, height: 600 } :
+                { width: 600, height: 400 };
+
+            let imageAdded = false;
             try {
-                const mapHeight = 110;
-
-                // Borde del mapa
-                pdf.setDrawColor(...this.colors.border);
-                pdf.setLineWidth(0.5);
-                pdf.rect(margin, yPosition, contentWidth, mapHeight);
-
-                // ✅ MEJORADO: Comprimir imagen antes de añadir al PDF
-                // ✅ OPTIMIZADO P1: Comprimir mapa con parámetros optimizados para PDF
                 const compressedMapImage = await compressImage(mapData.image, {
-                    maxWidth: 1200,  // Reducido de 1920 para PDFs
-                    maxHeight: 800,  // Reducido de 1080 para PDFs
-                    quality: 0.75,   // Reducido de 0.85 (suficiente para PDFs)
+                    maxWidth: mapDimensions.width,
+                    maxHeight: mapDimensions.height,
+                    quality: imageQuality,
                     format: 'jpeg'
                 });
-
-                // Imagen del mapa
+                logger.info('[renderMap] compressImage OK', { mapType: mapData.type, compressedLength: compressedMapImage?.length ?? 0 });
                 pdf.addImage(
                     compressedMapImage,
                     'JPEG',
@@ -1086,11 +1350,36 @@ class EnhancedPDFExportService {
                     contentWidth - 2,
                     mapHeight - 2
                 );
+                imageAdded = true;
+                logger.info('[renderMap] addImage(compressed) OK', { mapType: mapData.type });
+            } catch (error) {
+                logger.warn('Error comprimiendo mapa, intentando imagen original', {
+                    error: error instanceof Error ? error.message : String(error),
+                    mapType: mapData.type
+                });
+            }
+            if (!imageAdded && mapData.image) {
+                try {
+                    const fmt = mapData.image.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+                    pdf.addImage(
+                        mapData.image,
+                        fmt,
+                        margin + 1,
+                        yPosition + 1,
+                        contentWidth - 2,
+                        mapHeight - 2
+                    );
+                    imageAdded = true;
+                } catch (err) {
+                    logger.error('Error agregando mapa al PDF (sin compresion)', {
+                        error: err instanceof Error ? err.message : String(err),
+                        mapType: mapData.type
+                    });
+                }
+            }
 
+            if (imageAdded) {
                 yPosition += mapHeight + 5;
-
-                // Información del mapa
-                // ✅ CORRECCIÓN: Validar datos del mapa antes de mostrar
                 pdf.setFontSize(8);
                 pdf.setTextColor(...this.colors.textSecondary);
                 let mapInfo = '';
@@ -1107,32 +1396,77 @@ class EnhancedPDFExportService {
                 }
                 if (mapInfo) {
                     pdf.text(mapInfo, margin, yPosition);
-                yPosition += 5;
+                    yPosition += 5;
                 }
-
-                // Leyenda (si existe)
                 if (mapData.legend && mapData.legend.length > 0) {
                     pdf.setFontSize(8);
                     pdf.setTextColor(...this.colors.text);
                     pdf.text('LEYENDA:', margin, yPosition);
                     yPosition += 5;
-
                     mapData.legend.forEach(item => {
                         pdf.setFontSize(7);
                         pdf.setTextColor(...this.colors.textSecondary);
-                        const cleanItem = this.removeEmojis(item);
-                        pdf.text(`- ${cleanItem}`, margin + 3, yPosition);
+                        pdf.text(`- ${this.removeEmojis(item)}`, margin + 3, yPosition);
                         yPosition += 4;
                     });
                 }
-
                 yPosition += 5;
-            } catch (error) {
-                logger.error('Error agregando mapa al PDF', { error });
+            } else {
+                yPosition = this.renderMapFallback(pdf, mapData.type, margin, contentWidth, yPosition);
             }
+        } else {
+            // ✅ MEJORA: Si no hay imagen de mapa, mostrar fallback informativo
+            yPosition = this.renderMapFallback(pdf, mapData.type, margin, contentWidth, yPosition);
         }
 
         return yPosition;
+    }
+
+    /**
+     * ✅ MEJORA: Renderiza un fallback visual profesional cuando falla la carga de un mapa
+     */
+    private renderMapFallback(
+        pdf: jsPDF,
+        mapType: string,
+        margin: number,
+        contentWidth: number,
+        yPosition: number
+    ): number {
+        const fallbackHeight = 60;
+
+        // Fondo gris claro con borde
+        pdf.setFillColor(248, 250, 252); // slate-50
+        pdf.setDrawColor(203, 213, 225); // slate-300
+        pdf.setLineWidth(0.5);
+        pdf.roundedRect(margin, yPosition, contentWidth, fallbackHeight, 2, 2, 'FD');
+
+        // Línea decorativa superior
+        pdf.setFillColor(148, 163, 184); // slate-400
+        pdf.rect(margin, yPosition, contentWidth, 2, 'F');
+
+        // Icono/texto centrado (solo ASCII para evitar corrupcion en jsPDF/Helvetica)
+        const centerX = margin + contentWidth / 2;
+        const centerY = yPosition + fallbackHeight / 2;
+
+        // Etiqueta de mapa (texto ASCII; emojis provocan caracteres corruptos en PDF)
+        pdf.setFontSize(14);
+        pdf.setTextColor(148, 163, 184); // slate-400
+        pdf.text('[ MAPA ]', centerX, centerY - 8, { align: 'center' });
+
+        // Mensaje principal (sin acentos para compatibilidad con encoding del PDF)
+        pdf.setFontSize(11);
+        pdf.setTextColor(100, 116, 139); // slate-500
+        pdf.setFont('helvetica', 'bold');
+        pdf.text('Mapa no disponible', centerX, centerY + 2, { align: 'center' });
+
+        // Mensaje secundario (stripAccents para que no salga texto corrupto)
+        pdf.setFontSize(9);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setTextColor(148, 163, 184); // slate-400
+        const mapTypeLabel = this.stripAccentsForPDF(this.getMapTypeLabel(mapType));
+        pdf.text(`No se pudo generar el mapa de ${mapTypeLabel}`, centerX, centerY + 10, { align: 'center' });
+
+        return yPosition + fallbackHeight + 10;
     }
 
     private getMapTypeLabel(type: string): string {
@@ -1153,13 +1487,16 @@ class EnhancedPDFExportService {
         yPosition: number,
         checkPageBreak: (height: number) => boolean
     ): number {
-        // Título de sección
+        // ✅ MEJORA: Título de sección con fondo de color y mejor formato
+        pdf.setFillColor(...this.colors.accent);
+        pdf.rect(margin, yPosition - 3, contentWidth, 7, 'F');
         pdf.setFontSize(13);
-        pdf.setTextColor(...this.colors.text);
+        pdf.setTextColor(255, 255, 255);
+        pdf.setFont('helvetica', 'bold');
         const cleanTitle = this.removeEmojis(section.title);
         const titleText = cleanTitle.toUpperCase();
-        pdf.text(titleText, margin, yPosition);
-        yPosition += 8;
+        pdf.text(titleText, margin + 3, yPosition + 2);
+        yPosition += 10;
 
         // Contenido según tipo
         pdf.setFontSize(9);
@@ -1216,17 +1553,21 @@ class EnhancedPDFExportService {
             return yPosition + 10;
         }
 
-        // Título de tabla
-        pdf.setFontSize(12);
-        pdf.setTextColor(...this.colors.text);
-        pdf.text(table.title || 'Tabla', margin, yPosition);
-        yPosition += 7;
+        // ✅ MEJORA: Título de tabla con fondo de color y mejor formato
+        pdf.setFillColor(...this.colors.primary);
+        pdf.rect(margin, yPosition - 3, contentWidth, 8, 'F');
+        pdf.setFontSize(13); // ✅ MEJORA: Tamaño más legible
+        pdf.setTextColor(255, 255, 255);
+        pdf.setFont('helvetica', 'bold');
+        pdf.text(table.title || 'Tabla', margin + 3, yPosition + 3);
+        yPosition += 10;
 
         if (table.subtitle) {
             pdf.setFontSize(9);
             pdf.setTextColor(...this.colors.textSecondary);
+            pdf.setFont('helvetica', 'normal');
             pdf.text(table.subtitle, margin, yPosition);
-            yPosition += 5;
+            yPosition += 6;
         }
 
         // ✅ CORRECCIÓN MEJORADA: Calcular anchos de columnas dinámicamente para evitar solapamiento
@@ -1237,10 +1578,10 @@ class EnhancedPDFExportService {
             const totalProvidedWidth = table.columnWidths.reduce((sum, w) => sum + w, 0);
             const scale = contentWidth / totalProvidedWidth;
             colWidths = table.columnWidths.map(w => w * scale);
-            
+
             // ✅ CORRECCIÓN: Asegurar que ningún ancho sea menor a 18mm (mínimo para evitar cortes y solapamiento)
             colWidths = colWidths.map(w => Math.max(w, 18));
-            
+
             // Re-escalar si la suma excede después de aplicar el mínimo
             const totalAfterMin = colWidths.reduce((sum, w) => sum + w, 0);
             if (totalAfterMin > contentWidth) {
@@ -1252,7 +1593,7 @@ class EnhancedPDFExportService {
             const maxContentLengths = table.headers.map((_, colIndex) => {
                 // Longitud del header
                 let maxLength = table.headers[colIndex].length;
-                
+
                 // Longitud máxima del contenido en esa columna (revisar más filas para mejor cálculo)
                 // ✅ CORRECCIÓN P1: Usar límite unificado
                 table.rows.slice(0, Math.min(PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE, table.rows.length)).forEach(row => {
@@ -1261,22 +1602,22 @@ class EnhancedPDFExportService {
                         maxLength = Math.max(maxLength, cellLength);
                     }
                 });
-                
+
                 return maxLength;
             });
-            
+
             // Calcular el total de "unidades de ancho" (usar logaritmo para suavizar diferencias extremas)
             const totalUnits = maxContentLengths.reduce((sum, len) => sum + Math.max(Math.log(len + 1) * 10, 15), 0);
-            
+
             // Distribuir el ancho disponible proporcionalmente
             colWidths = maxContentLengths.map(len => {
                 const units = Math.max(Math.log(len + 1) * 10, 15);
                 return (contentWidth * units) / totalUnits;
             });
-            
+
             // Asegurar un ancho mínimo de 18mm para cada columna (aumentado de 20 a 18 para más flexibilidad)
             colWidths = colWidths.map(width => Math.max(width, 18));
-            
+
             // Ajustar si la suma excede el ancho disponible
             const totalWidth = colWidths.reduce((sum, w) => sum + w, 0);
             if (totalWidth > contentWidth) {
@@ -1286,12 +1627,18 @@ class EnhancedPDFExportService {
         }
         const rowHeight = 7;
 
-        // Headers
+        // Headers con borde mejorado
         pdf.setFillColor(...this.colors.primary);
         pdf.rect(margin, yPosition, contentWidth, rowHeight, 'F');
+        
+        // ✅ MEJORA: Añadir borde sutil al header
+        pdf.setDrawColor(...this.colors.primary);
+        pdf.setLineWidth(0.5);
+        pdf.rect(margin, yPosition, contentWidth, rowHeight, 'S');
 
-        pdf.setFontSize(8);
+        pdf.setFontSize(9); // ✅ MEJORA: Aumentar tamaño de fuente en headers
         pdf.setTextColor(255, 255, 255);
+        pdf.setFont('helvetica', 'bold'); // ✅ MEJORA: Headers en negrita
 
         // ✅ CORRECCIÓN MEJORADA: Mostrar encabezados completos sin truncar agresivamente
         // Aumentar altura de fila de header si hay headers largos
@@ -1300,17 +1647,17 @@ class EnhancedPDFExportService {
             return pdf.splitTextToSize(header, maxHeaderWidth).length;
         }), 1);
         const headerRowHeight = maxHeaderLines > 1 ? rowHeight * maxHeaderLines : rowHeight;
-        
+
         // Redibujar el rectángulo del header con la altura correcta
         pdf.setFillColor(...this.colors.primary);
         pdf.rect(margin, yPosition, contentWidth, headerRowHeight, 'F');
-        
+
         let xPos = margin + 2;
         table.headers.forEach((header, i) => {
             const maxHeaderWidth = colWidths[i] - 4; // Dejar 2px de margen a cada lado
             // Usar splitTextToSize para dividir en múltiples líneas si es necesario
             const headerLines = pdf.splitTextToSize(header, maxHeaderWidth);
-            
+
             // Mostrar todas las líneas del header centradas verticalmente
             const lineHeight = 4;
             const startY = yPosition + (headerRowHeight / 2) - ((headerLines.length - 1) * lineHeight / 2);
@@ -1356,7 +1703,7 @@ class EnhancedPDFExportService {
 
             const isHighlighted = table.highlightRows?.includes(r);
 
-            // Fondo
+            // Fondo con borde sutil
             if (isHighlighted) {
                 pdf.setFillColor(255, 251, 235); // Amarillo suave
             } else if (r % 2 === 0) {
@@ -1365,35 +1712,40 @@ class EnhancedPDFExportService {
                 pdf.setFillColor(255, 255, 255);
             }
             pdf.rect(margin, yPosition, contentWidth, dynamicRowHeight, 'F');
+            
+            // ✅ MEJORA: Añadir borde sutil a cada fila para mejor legibilidad
+            pdf.setDrawColor(...this.colors.border);
+            pdf.setLineWidth(0.2);
+            pdf.rect(margin, yPosition, contentWidth, dynamicRowHeight, 'S');
 
             pdf.setTextColor(...this.colors.text);
             xPos = margin + 2;
-            
+
             xPos = margin + 2;
             row.forEach((cell, c) => {
                 const cellText = String(cell ?? '');
                 // ✅ CORRECCIÓN: Validar que colWidths existe y tiene el tamaño correcto
                 const cellWidth = (colWidths && colWidths[c] != null) ? (colWidths[c] - 4) : (contentWidth / row.length - 4);
-                
+
                 try {
-                // ✅ CORRECCIÓN: Usar splitTextToSize para dividir en múltiples líneas si es necesario
-                const cellLines = pdf.splitTextToSize(cellText, cellWidth);
-                
-                // Mostrar todas las líneas de la celda centradas verticalmente
-                const lineHeight = 3.5;
-                const startY = yPosition + (dynamicRowHeight / 2) - ((cellLines.length - 1) * lineHeight / 2);
-                cellLines.forEach((line, lineIndex) => {
-                    pdf.text(line, xPos + 2, startY + (lineIndex * lineHeight), {
-                        maxWidth: cellWidth,
-                        align: 'left'
+                    // ✅ CORRECCIÓN: Usar splitTextToSize para dividir en múltiples líneas si es necesario
+                    const cellLines = pdf.splitTextToSize(cellText, cellWidth);
+
+                    // Mostrar todas las líneas de la celda centradas verticalmente
+                    const lineHeight = 3.5;
+                    const startY = yPosition + (dynamicRowHeight / 2) - ((cellLines.length - 1) * lineHeight / 2);
+                    cellLines.forEach((line, lineIndex) => {
+                        pdf.text(line, xPos + 2, startY + (lineIndex * lineHeight), {
+                            maxWidth: cellWidth,
+                            align: 'left'
+                        });
                     });
-                });
                 } catch (error) {
                     logger.warn('Error renderizando celda en tabla', { error, cellText, cellWidth });
                     // Fallback: mostrar texto truncado
                     pdf.text(cellText.substring(0, 50), xPos + 2, yPosition + (dynamicRowHeight / 2));
                 }
-                
+
                 xPos += (colWidths && colWidths[c] != null) ? colWidths[c] : (contentWidth / row.length);
             });
 
@@ -1434,31 +1786,38 @@ class EnhancedPDFExportService {
         chart: ChartData,
         margin: number,
         contentWidth: number,
-        yPosition: number
+        yPosition: number,
+        exportOptions?: { lightMode?: boolean; imageQuality?: number; mapResolution?: 'high' | 'medium' | 'low' }
     ): Promise<number> {
-        // ✅ CORRECCIÓN: Aumentar tamaño de fuente de los títulos de gráficas
-        pdf.setFontSize(16);
-        pdf.setTextColor(...this.colors.text);
+        // ✅ MEJORA: Título de gráfica con fondo de color y mejor formato
+        pdf.setFillColor(...this.colors.accent);
+        pdf.rect(margin, yPosition - 3, contentWidth, 8, 'F');
+        pdf.setFontSize(14); // ✅ MEJORA: Tamaño más legible
+        pdf.setTextColor(255, 255, 255);
         pdf.setFont('helvetica', 'bold');
-        pdf.text(chart.title, margin, yPosition);
-        yPosition += 7;
+        pdf.text(chart.title, margin + 3, yPosition + 3);
+        yPosition += 10;
 
         if (chart.subtitle) {
-            // ✅ CORRECCIÓN: Aumentar tamaño de fuente de los subtítulos de gráficas
-            pdf.setFontSize(11);
+            // ✅ MEJORA: Subtítulo con mejor formato
+            pdf.setFontSize(10);
             pdf.setTextColor(...this.colors.textSecondary);
             pdf.setFont('helvetica', 'normal');
             pdf.text(chart.subtitle, margin, yPosition);
-            yPosition += 5;
+            yPosition += 6;
         }
 
         if (chart.image) {
             try {
-                // ✅ OPTIMIZADO P1: Comprimir imagen con parámetros optimizados para PDF
+                // ✅ OPTIMIZADO: Comprimir imagen según opciones de calidad
+                const chartOpts = exportOptions || {};
+                const lightMode = chartOpts.lightMode ?? false;
+                const imageQuality = chartOpts.imageQuality ?? (lightMode ? 0.7 : 0.85);
+                
                 const compressedChartImage = await compressImage(chart.image, {
-                    maxWidth: 1200,  // Reducido de 1920 para PDFs
-                    maxHeight: 800,  // Reducido de 1080 para PDFs
-                    quality: 0.75,   // Reducido de 0.85 (suficiente para PDFs)
+                    maxWidth: lightMode ? 900 : 1200,
+                    maxHeight: lightMode ? 600 : 800,
+                    quality: imageQuality,
                     format: 'jpeg'
                 });
 
@@ -1472,18 +1831,18 @@ class EnhancedPDFExportService {
                 // ✅ CORRECCIÓN: Calcular altura manteniendo proporción de la imagen
                 const img = new Image();
                 img.src = compressedChartImage;
-                
+
                 await new Promise<void>((resolve, reject) => {
                     img.onload = () => {
                         try {
                             const imgAspectRatio = img.width / img.height;
                             const targetAspectRatio = contentWidth / 70;
-                            
+
                             let finalWidth = contentWidth;
                             let finalHeight = 70;
                             let xOffset = margin;
                             let yOffset = yPosition;
-                            
+
                             // Ajustar para mantener proporción
                             if (imgAspectRatio > targetAspectRatio) {
                                 finalHeight = contentWidth / imgAspectRatio;
@@ -1492,11 +1851,11 @@ class EnhancedPDFExportService {
                                 finalWidth = 70 * imgAspectRatio;
                                 xOffset = margin + (contentWidth - finalWidth) / 2;
                             }
-                            
+
                             // Asegurar que las dimensiones no excedan el espacio disponible
                             finalWidth = Math.min(finalWidth, contentWidth);
                             finalHeight = Math.min(finalHeight, 70);
-                            
+
                             // ✅ OPTIMIZADO P1: Usar compresión 'FAST' para mejor balance tamaño/calidad
                             pdf.addImage(
                                 compressedChartImage,
@@ -1659,6 +2018,8 @@ class EnhancedPDFExportService {
      */
     async generateVehicleReport(vehicleData: {
         vehicleName: string;
+    vehicleIdentifier?: string; // ✅ Identificador numérico (ej: "44.11")
+    vehicleLicensePlate?: string; // ✅ Matrícula del vehículo
         vehicleId: string;
         totalEvents: number;
         speedViolations: SpeedViolationDetail[];
@@ -1696,7 +2057,17 @@ class EnhancedPDFExportService {
             pdf.text('REPORTE INDIVIDUAL DE VEHICULO', pageWidth / 2, yPosition + 15, { align: 'center' });
 
             pdf.setFontSize(20);
-            pdf.text(vehicleData.vehicleName, pageWidth / 2, yPosition + 25, { align: 'center' });
+            // ✅ CORRECCIÓN: Mostrar identificador y matrícula en lugar del nombre
+            const vehicleDisplayText = (() => {
+                const identifier = vehicleData.vehicleIdentifier || vehicleData.vehicleName?.split(' - ')[0] || 'N/A';
+                const licensePlate = vehicleData.vehicleLicensePlate || vehicleData.vehicleName?.split(' - ')[1] || '';
+                
+                if (licensePlate && licensePlate !== 'N/A') {
+                    return `${identifier} - ${licensePlate}`;
+                }
+                return identifier;
+            })();
+            pdf.text(vehicleDisplayText, pageWidth / 2, yPosition + 25, { align: 'center' });
 
             yPosition += 50;
 
@@ -1857,7 +2228,7 @@ class EnhancedPDFExportService {
 
             // PIE DE PÁGINA
             this.addFooterToAllPages(pdf, {
-                tabName: `Vehiculo_${vehicleData.vehicleName}`,
+                tabName: `Vehiculo_${vehicleData.vehicleIdentifier || vehicleData.vehicleName}`,
                 tabIndex: 99,
                 kpis: [],
                 generatedBy: 'Sistema'
@@ -1866,7 +2237,7 @@ class EnhancedPDFExportService {
             // Guardar
             const now = new Date();
             const dateStr = now.toISOString().split('T')[0];
-            const fileName = `DobackSoft_Vehiculo_${vehicleData.vehicleName}_${dateStr}.pdf`;
+            const fileName = `DobackSoft_Vehiculo_${vehicleData.vehicleIdentifier || vehicleData.vehicleName}_${dateStr}.pdf`;
             pdf.save(fileName);
 
             logger.info('PDF de vehiculo generado exitosamente', { vehicleName: vehicleData.vehicleName, fileName });
@@ -1882,6 +2253,8 @@ class EnhancedPDFExportService {
     async generateRouteReport(routeData: {
         sessionId: string;
         vehicleName: string;
+    vehicleIdentifier?: string; // ✅ Identificador numérico (ej: "44.11")
+    vehicleLicensePlate?: string; // ✅ Matrícula del vehículo
         startTime: string;
         endTime: string;
         duration: string;
@@ -1911,9 +2284,14 @@ class EnhancedPDFExportService {
             maxSpeed: number;
             eventsCount: number;
         }>;
+        exportOptions?: { // ✅ MEJORA: Opciones de exportación para optimización
+            lightMode?: boolean;
+            imageQuality?: number;
+            mapResolution?: 'high' | 'medium' | 'low';
+        };
     }): Promise<void> {
         try {
-            logger.info('Generando reporte de recorrido', { 
+            logger.info('Generando reporte de recorrido', {
                 sessionId: routeData.sessionId,
                 vehicleName: routeData.vehicleName,
                 routePoints: routeData.route?.length || 0,
@@ -1930,7 +2308,7 @@ class EnhancedPDFExportService {
                 format: 'a4',
                 compress: true
             });
-            
+
             logger.info('PDF creado, comenzando generación de contenido');
 
             const pageWidth = pdf.internal.pageSize.getWidth();
@@ -1945,31 +2323,23 @@ class EnhancedPDFExportService {
 
             pdf.setFontSize(26);
             pdf.setTextColor(255, 255, 255);
-            const reportTitle = routeData.dailyMode 
+            const reportTitle = routeData.dailyMode
                 ? 'REPORTE DE DÍA COMPLETO'
                 : 'REPORTE DE RECORRIDO COMPLETO';
             pdf.text(reportTitle, pageWidth / 2, yPosition + 15, { align: 'center' });
 
-            // ✅ CORRECCIÓN: Limpiar vehicleName para quitar IDs si están presentes
-            const cleanVehicleName = (name: string): string => {
-                if (!name) return 'Vehículo Desconocido';
-                // Si el nombre contiene un ID de vehículo (formato UUID parcial), limpiarlo
-                // Los IDs de vehículos suelen tener formato "57fb462e..." o similar
-                const uuidPattern = /[0-9a-f]{8,}-[0-9a-f]{4,}-[0-9a-f]{4,}-[0-9a-f]{4,}-[0-9a-f]{12,}/i;
-                if (uuidPattern.test(name)) {
-                    // Si contiene un UUID completo, extraer solo la parte antes del UUID
-                    const parts = name.split(uuidPattern);
-                    return parts[0].trim() || name;
+            // ✅ CORRECCIÓN: Mostrar identificador y matrícula en lugar del nombre
+            const getVehicleDisplayText = (): string => {
+                const identifier = routeData.vehicleIdentifier || routeData.vehicleName?.split(' - ')[0] || 'N/A';
+                const licensePlate = routeData.vehicleLicensePlate || routeData.vehicleName?.split(' - ')[1] || '';
+                
+                if (licensePlate && licensePlate !== 'N/A') {
+                    return `${identifier} - ${licensePlate}`;
                 }
-                // Si el nombre tiene formato "Vehículo XXX...", intentar extraer solo la parte legible
-                if (name.match(/^Vehículo\s+[0-9a-f]{8,}/i)) {
-                    // Si es solo "Vehículo ID", devolver el nombre tal cual (ya debería estar formateado correctamente desde el hook)
-                    return name;
-                }
-                return name;
+                return identifier;
             };
-            
-            const displayVehicleName = cleanVehicleName(routeData.vehicleName);
+
+            const displayVehicleName = getVehicleDisplayText();
 
             pdf.setFontSize(16);
             pdf.text(displayVehicleName, pageWidth / 2, yPosition + 25, { align: 'center' });
@@ -1991,7 +2361,7 @@ class EnhancedPDFExportService {
             pdf.roundedRect(pageWidth / 2 - 60, yPosition, 120, 15, 3, 3, 'F');
             pdf.setFontSize(9);
             pdf.setTextColor(...this.colors.text);
-            
+
             // ✅ Formatear fechas en hora local española
             const formatDateTime = (dateStr: string): string => {
                 try {
@@ -2007,7 +2377,7 @@ class EnhancedPDFExportService {
                     return dateStr;
                 }
             };
-            
+
             const startTimeFormatted = formatDateTime(routeData.startTime);
             const endTimeFormatted = formatDateTime(routeData.endTime);
             pdf.text(`${startTimeFormatted} - ${endTimeFormatted}`, pageWidth / 2, yPosition + 10, { align: 'center' });
@@ -2036,7 +2406,7 @@ class EnhancedPDFExportService {
                 if (!routeData.route || routeData.route.length === 0) {
                     return routeData.maxSpeed;
                 }
-                
+
                 // Calcular velocidad máxima real desde los puntos GPS
                 let maxSpeed = 0;
                 for (const point of routeData.route) {
@@ -2044,15 +2414,15 @@ class EnhancedPDFExportService {
                         maxSpeed = Math.max(maxSpeed, point.speed);
                     }
                 }
-                
+
                 // Si no encontramos velocidad válida, usar la del routeData pero limitada a 200
                 if (maxSpeed === 0) {
                     maxSpeed = routeData.maxSpeed > 0 && routeData.maxSpeed < 200 ? routeData.maxSpeed : 0;
                 }
-                
+
                 return maxSpeed;
             };
-            
+
             const realMaxSpeed = calculateRealMaxSpeed();
 
             // ✅ CORRECCIÓN: Normalizar formato de duración
@@ -2060,7 +2430,7 @@ class EnhancedPDFExportService {
                 if (duration === undefined || duration === null) {
                     return '00:00:00';
                 }
-                
+
                 if (typeof duration === 'number') {
                     // Si es un número (segundos), formatear
                     const hours = Math.floor(duration / 3600);
@@ -2092,14 +2462,14 @@ class EnhancedPDFExportService {
                 }
                 return '00:00:00';
             };
-            
+
             // ✅ Log para debugging
             logger.info('Duración recibida en PDF', {
                 duration: routeData.duration,
                 durationType: typeof routeData.duration,
                 normalized: normalizeDuration(routeData.duration)
             });
-            
+
             const statsItems = [
                 { label: 'Duracion Total', value: normalizeDuration(routeData.duration) },
                 { label: 'Distancia Recorrida', value: `${routeData.distance.toFixed(2)} km` },
@@ -2146,7 +2516,7 @@ class EnhancedPDFExportService {
 
             // ✅ NUEVO: Si hay múltiples imágenes de mapa, mostrar todas para comparar
             const allMapImages = routeData.allMapImages || [];
-            
+
             logger.info('🔍 Verificando allMapImages en PDF', {
                 hasAllMapImages: !!routeData.allMapImages,
                 allMapImagesLength: allMapImages.length,
@@ -2154,7 +2524,7 @@ class EnhancedPDFExportService {
                 routeDataKeys: Object.keys(routeData),
                 allMapImagesMethods: allMapImages.map((m: any) => m.method)
             });
-            
+
             if (allMapImages.length > 0) {
                 logger.info('✅ Mostrando todas las versiones del mapa', { count: allMapImages.length });
                 // Mostrar todas las versiones del mapa para comparar
@@ -2162,41 +2532,50 @@ class EnhancedPDFExportService {
                 pdf.setTextColor(...this.colors.text);
                 pdf.text('🔬 COMPARACIÓN DE MÉTODOS DE CAPTURA DEL MAPA', margin, yPosition);
                 yPosition += 8;
-                
+
                 for (let i = 0; i < allMapImages.length; i++) {
                     const mapVersion = allMapImages[i];
                     try {
                         checkPageBreak(120);
-                        
+
                         // Título del método
                         pdf.setFontSize(10);
                         pdf.setTextColor(...this.colors.textSecondary);
                         pdf.text(`Método ${i + 1}: ${mapVersion.method} (${mapVersion.width}x${mapVersion.height})`, margin, yPosition);
                         yPosition += 5;
+
+                        // ✅ OPTIMIZADO: Comprimir imagen según opciones de calidad
+                        const opts = routeData.exportOptions || {};
+                        const lightMode = opts.lightMode ?? false;
+                        const imageQuality = opts.imageQuality ?? (lightMode ? 0.7 : 0.85);
+                        const mapRes = opts.mapResolution ?? (lightMode ? 'medium' : 'high');
                         
-                        // Comprimir imagen
+                        const mapDimensions = mapRes === 'high' ? { width: 1200, height: 800 } :
+                            mapRes === 'medium' ? { width: 900, height: 600 } :
+                            { width: 600, height: 400 };
+                        
                         const compressedMapImage = await compressImage(mapVersion.image, {
-                            maxWidth: 1200,
-                            maxHeight: 800,
-                            quality: 0.75,
+                            maxWidth: mapDimensions.width,
+                            maxHeight: mapDimensions.height,
+                            quality: imageQuality,
                             format: 'jpeg'
                         });
-                        
+
                         // Calcular dimensiones
                         const img = new Image();
                         img.src = compressedMapImage;
-                        
+
                         await new Promise<void>((resolve, reject) => {
                             img.onload = () => {
                                 try {
                                     const imgAspectRatio = img.width / img.height;
                                     const targetAspectRatio = mapWidth / mapHeight;
-                                    
+
                                     let finalWidth = mapWidth;
                                     let finalHeight = mapHeight;
                                     let xOffset = margin;
                                     let yOffset = yPosition;
-                                    
+
                                     if (imgAspectRatio > targetAspectRatio) {
                                         finalHeight = mapWidth / imgAspectRatio;
                                         yOffset = yPosition + (mapHeight - finalHeight) / 2;
@@ -2204,10 +2583,10 @@ class EnhancedPDFExportService {
                                         finalWidth = mapHeight * imgAspectRatio;
                                         xOffset = margin + (mapWidth - finalWidth) / 2;
                                     }
-                                    
+
                                     finalWidth = Math.min(finalWidth, mapWidth);
                                     finalHeight = Math.min(finalHeight, mapHeight);
-                                    
+
                                     pdf.addImage(compressedMapImage, 'JPEG', xOffset, yOffset, finalWidth, finalHeight, undefined, 'FAST');
                                     yPosition += mapHeight + 10;
                                     resolve();
@@ -2231,18 +2610,27 @@ class EnhancedPDFExportService {
             } else if (routeData.mapImage) {
                 // Método original (solo una imagen)
                 try {
-                    // ✅ OPTIMIZADO P1: Comprimir imagen con parámetros optimizados para PDF
+                    // ✅ OPTIMIZADO: Comprimir imagen según opciones de calidad
+                    const opts = routeData.exportOptions || {};
+                    const lightMode = opts.lightMode ?? false;
+                    const imageQuality = opts.imageQuality ?? (lightMode ? 0.7 : 0.85);
+                    const mapRes = opts.mapResolution ?? (lightMode ? 'medium' : 'high');
+                    
+                    const mapDimensions = mapRes === 'high' ? { width: 1200, height: 800 } :
+                        mapRes === 'medium' ? { width: 900, height: 600 } :
+                        { width: 600, height: 400 };
+                    
                     const compressedMapImage = await compressImage(routeData.mapImage, {
-                        maxWidth: 1200,  // Reducido de 1920 para PDFs
-                        maxHeight: 800,  // Reducido de 1080 para PDFs
-                        quality: 0.75,   // Reducido de 0.85 (suficiente para PDFs)
+                        maxWidth: mapDimensions.width,
+                        maxHeight: mapDimensions.height,
+                        quality: imageQuality,
                         format: 'jpeg'
                     });
 
                     // ✅ MEJORADO: Calcular proporción correcta de la imagen del mapa
                     const img = new Image();
                     img.src = compressedMapImage;
-                    
+
                     // Esperar a que la imagen cargue para obtener sus dimensiones
                     await new Promise<void>((resolve, reject) => {
                         img.onload = () => {
@@ -2250,12 +2638,12 @@ class EnhancedPDFExportService {
                                 // Calcular dimensiones manteniendo proporción y ajustando al espacio disponible
                                 const imgAspectRatio = img.width / img.height;
                                 const targetAspectRatio = mapWidth / mapHeight;
-                                
+
                                 let finalWidth = mapWidth;
                                 let finalHeight = mapHeight;
                                 let xOffset = margin;
                                 let yOffset = yPosition;
-                                
+
                                 // Ajustar para que la imagen llene el espacio disponible sin distorsión
                                 if (imgAspectRatio > targetAspectRatio) {
                                     // Imagen más ancha que el espacio - ajustar altura y centrar verticalmente
@@ -2266,11 +2654,11 @@ class EnhancedPDFExportService {
                                     finalWidth = mapHeight * imgAspectRatio;
                                     xOffset = margin + (mapWidth - finalWidth) / 2;
                                 }
-                                
+
                                 // ✅ Asegurar que las dimensiones no excedan el espacio disponible
                                 finalWidth = Math.min(finalWidth, mapWidth);
                                 finalHeight = Math.min(finalHeight, mapHeight);
-                                
+
                                 // ✅ OPTIMIZADO P1: Usar compresión 'FAST' para mejor balance tamaño/calidad
                                 pdf.addImage(compressedMapImage, 'JPEG', xOffset, yOffset, finalWidth, finalHeight, undefined, 'FAST');
                                 yPosition += mapHeight + 5;
@@ -2285,7 +2673,7 @@ class EnhancedPDFExportService {
                             reject(new Error('Error cargando imagen del mapa'));
                         };
                     });
-                    
+
                     pdf.setFontSize(7);
                     pdf.setTextColor(...this.colors.textSecondary);
                     pdf.text(`Ruta con ${routeData.route.length} puntos GPS`, margin, yPosition);
@@ -2310,7 +2698,7 @@ class EnhancedPDFExportService {
 
                 pdf.setFontSize(12);
                 pdf.setTextColor(...this.colors.textSecondary);
-                pdf.text('📍 Mapa no disponible', pageWidth / 2, yPosition + mapHeight / 2 - 10, { align: 'center' });
+                pdf.text('Mapa no disponible', pageWidth / 2, yPosition + mapHeight / 2 - 10, { align: 'center' });
 
                 pdf.setFontSize(9);
                 pdf.text(`Ruta con ${routeData.route.length} puntos GPS`, pageWidth / 2, yPosition + mapHeight / 2, { align: 'center' });
@@ -2343,26 +2731,26 @@ class EnhancedPDFExportService {
                 // ✅ NUEVO: Agrupar eventos por categoría (Estabilidad, Velocidad, Geocercas, Operacionales)
                 const stabilityEvents = routeData.events.filter(e => {
                     const type = (e.type || '').toLowerCase();
-                    return type.includes('estabilidad') || type.includes('stability') || 
-                           type.includes('si') || (!type.includes('velocidad') && 
-                           !type.includes('speed') && !type.includes('geofence') && 
-                           !type.includes('geocerca') && !type.includes('operacional') && 
-                           !type.includes('operational') && !type.includes('violation'));
+                    return type.includes('estabilidad') || type.includes('stability') ||
+                        type.includes('si') || (!type.includes('velocidad') &&
+                            !type.includes('speed') && !type.includes('geofence') &&
+                            !type.includes('geocerca') && !type.includes('operacional') &&
+                            !type.includes('operational') && !type.includes('violation'));
                 });
                 const speedEvents = routeData.events.filter(e => {
                     const type = (e.type || '').toLowerCase();
-                    return type.includes('velocidad') || type.includes('speed') || 
-                           type.includes('violation');
+                    return type.includes('velocidad') || type.includes('speed') ||
+                        type.includes('violation');
                 });
                 const geofenceEvents = routeData.events.filter(e => {
                     const type = (e.type || '').toLowerCase();
-                    return type.includes('geofence') || type.includes('geocerca') || 
-                           type.includes('zona');
+                    return type.includes('geofence') || type.includes('geocerca') ||
+                        type.includes('zona');
                 });
                 const operationalEvents = routeData.events.filter(e => {
                     const type = (e.type || '').toLowerCase();
-                    return type.includes('operacional') || type.includes('operational') || 
-                           type.includes('clave') || type.includes('key');
+                    return type.includes('operacional') || type.includes('operational') ||
+                        type.includes('clave') || type.includes('key');
                 });
 
                 // Resumen de eventos
@@ -2438,17 +2826,31 @@ class EnhancedPDFExportService {
                         pageHeight
                     );
                 }
+
+                // ✅ MEJORA: Añadir gráficas de eventos si hay datos
+                if (routeData.events && routeData.events.length > 0) {
+                    yPosition = await this.renderEventCharts(
+                        pdf,
+                        routeData,
+                        margin,
+                        contentWidth,
+                        yPosition,
+                        checkPageBreak,
+                        pageHeight
+                    );
+                }
             }
 
-            // ANÁLISIS DE CADA SALIDA (si es modo día completo y se solicitó)
+            // ✅ CORRECCIÓN: ANÁLISIS DE CADA SALIDA - Página separada por sesión
             if (routeData.dailyMode && routeData.sessionAnalyses && routeData.sessionAnalyses.length > 0) {
+                // Primero: Página de resumen general
                 checkPageBreak(60);
 
                 pdf.setFillColor(...this.colors.success);
                 pdf.rect(margin, yPosition, contentWidth, 7, 'F');
                 pdf.setFontSize(14);
                 pdf.setTextColor(255, 255, 255);
-                pdf.text(`ANÁLISIS DE CADA SALIDA (${routeData.sessionAnalyses.length} sesión/es)`, margin + 3, yPosition + 5);
+                pdf.text(`RESUMEN DEL DÍA - ${routeData.sessionAnalyses.length} SESIÓN(ES)`, margin + 3, yPosition + 5);
                 yPosition += 12;
 
                 // Resumen general
@@ -2471,7 +2873,7 @@ class EnhancedPDFExportService {
 
                 yPosition += 30;
 
-                // Tabla de análisis de cada sesión
+                // Tabla resumen de todas las sesiones
                 pdf.setFillColor(...this.colors.primary);
                 pdf.rect(margin, yPosition, contentWidth, 7, 'F');
                 pdf.setFontSize(8);
@@ -2532,35 +2934,34 @@ class EnhancedPDFExportService {
                     yPosition += 7;
                 });
 
-                // Agregar información de eventos por sesión si está disponible
-                if (routeData.sessionAnalyses.some(s => s.eventsCount > 0)) {
-                    yPosition += 5;
-                    pdf.setFillColor(...this.colors.accent);
-                    pdf.rect(margin, yPosition, contentWidth, 7, 'F');
-                    pdf.setFontSize(8);
-                    pdf.setTextColor(255, 255, 255);
-                    pdf.text('EVENTOS POR SESIÓN', margin + 3, yPosition + 5);
-                    yPosition += 10;
-
-                    pdf.setFontSize(7);
-                    routeData.sessionAnalyses.forEach((session, idx) => {
-                        if (session.eventsCount > 0) {
-                            checkPageBreak(6);
-                            pdf.setFillColor(...this.colors.light);
-                            pdf.roundedRect(margin, yPosition, contentWidth, 5, 2, 2, 'F');
-
-                            pdf.setTextColor(...this.colors.text);
-                            pdf.text(`Sesión #${session.sessionNumber}: ${session.eventsCount} evento(s)`, margin + 3, yPosition + 3.5);
-
-                            yPosition += 6;
-                        }
-                    });
-                }
+                // ✅ CORRECCIÓN: Crear una página separada para cada sesión
+                routeData.sessionAnalyses.forEach((session, idx) => {
+                    pdf.addPage();
+                    yPosition = margin;
+                    
+                    // Renderizar página completa de sesión
+                    yPosition = this.renderSessionPage(
+                        pdf,
+                        session,
+                        routeData.vehicleName,
+                        routeData.events?.filter((e: any) => {
+                            // Filtrar eventos de esta sesión si es posible
+                            const eventTime = new Date(e.timestamp);
+                            const sessionStart = new Date(session.startTime);
+                            const sessionEnd = new Date(session.endTime);
+                            return eventTime >= sessionStart && eventTime <= sessionEnd;
+                        }) || [],
+                        margin,
+                        contentWidth,
+                        yPosition,
+                        pageHeight
+                    );
+                });
             }
 
             // PIE DE PÁGINA
             this.addFooterToAllPages(pdf, {
-                tabName: `Recorrido_${routeData.vehicleName}_${routeData.sessionId}`,
+                tabName: `Recorrido_${routeData.vehicleIdentifier || routeData.vehicleName}_${routeData.sessionId}`,
                 tabIndex: 98,
                 kpis: [],
                 generatedBy: 'Sistema'
@@ -2571,19 +2972,19 @@ class EnhancedPDFExportService {
             // Guardar
             const now = new Date();
             const dateStr = now.toISOString().split('T')[0];
-            const fileName = `DobackSoft_Recorrido_${routeData.vehicleName}_${routeData.sessionId}_${dateStr}.pdf`;
-            
+            const fileName = `DobackSoft_Recorrido_${routeData.vehicleIdentifier || routeData.vehicleName}_${routeData.sessionId}_${dateStr}.pdf`;
+
             logger.info('Guardando PDF', { fileName, sessionId: routeData.sessionId });
-            
+
             try {
                 pdf.save(fileName);
-                logger.info('PDF de recorrido generado y descargado exitosamente', { 
-                    sessionId: routeData.sessionId, 
+                logger.info('PDF de recorrido generado y descargado exitosamente', {
+                    sessionId: routeData.sessionId,
                     fileName,
                     totalPages: pdf.getNumberOfPages()
                 });
             } catch (saveError) {
-                logger.error('Error al guardar PDF', { 
+                logger.error('Error al guardar PDF', {
                     error: saveError instanceof Error ? saveError.message : String(saveError),
                     fileName,
                     sessionId: routeData.sessionId
@@ -2591,7 +2992,7 @@ class EnhancedPDFExportService {
                 throw saveError;
             }
         } catch (error) {
-            logger.error('Error generando PDF de recorrido', { 
+            logger.error('Error generando PDF de recorrido', {
                 error: error instanceof Error ? error.message : String(error),
                 stack: error instanceof Error ? error.stack : undefined,
                 sessionId: routeData.sessionId,
@@ -2674,7 +3075,7 @@ class EnhancedPDFExportService {
         words.forEach(word => {
             const testLine = currentLine + (currentLine ? ' ' : '') + word;
             const testWidth = pdf.getTextWidth(testLine);
-            
+
             if (testWidth > maxWidth && currentLine) {
                 lines.push(currentLine);
                 currentLine = word;
@@ -2772,10 +3173,10 @@ class EnhancedPDFExportService {
 
         // Encabezados
         checkPageBreak(headerHeight + (violations.length * rowHeight) + 10);
-        
+
         pdf.setFillColor(248, 250, 252);
         pdf.rect(margin, yPosition, contentWidth, headerHeight, 'F');
-        
+
         pdf.setFontSize(7);
         pdf.setTextColor(...this.colors.text);
         pdf.setFont('helvetica', 'bold');
@@ -2809,15 +3210,8 @@ class EnhancedPDFExportService {
 
             xPos = margin + 2;
 
-            // Fecha/Hora
-            const timestamp = new Date(violation.timestamp);
-            const dateStr = timestamp.toLocaleString('es-ES', {
-                day: '2-digit',
-                month: '2-digit',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit'
-            });
+            // Fecha/Hora - ✅ CORRECCIÓN P1: Usar formateador estándar
+            const dateStr = formatDateTime(violation.timestamp);
             pdf.text(dateStr.substring(0, 16), xPos, yPosition + 4);
             xPos += colWidths[0] || 25;
 
@@ -2842,7 +3236,7 @@ class EnhancedPDFExportService {
             xPos += colWidths[5] || 15;
 
             // Ubicación
-            const location = violation.location || (violation.coordinates 
+            const location = violation.location || (violation.coordinates
                 ? `${violation.coordinates.lat.toFixed(4)}, ${violation.coordinates.lng.toFixed(4)}`
                 : 'N/A');
             pdf.text(location.substring(0, 20), xPos, yPosition + 4);
@@ -2974,8 +3368,8 @@ class EnhancedPDFExportService {
 
             xPos = margin + 2;
 
-            // Hora
-            const time = new Date(event.timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+            // Hora - ✅ CORRECCIÓN P1: Usar formateador estándar
+            const time = formatTimeOnly(event.timestamp);
             pdf.text(time, xPos, yPosition + 4);
             xPos += colWidths[0] || 22;
 
@@ -3003,6 +3397,370 @@ class EnhancedPDFExportService {
 
             yPosition += rowHeight;
         });
+
+        return yPosition;
+    }
+
+    /**
+     * ✅ MEJORA: Renderiza gráficas de eventos del recorrido
+     */
+    private async renderEventCharts(
+        pdf: jsPDF,
+        routeData: any,
+        margin: number,
+        contentWidth: number,
+        yPosition: number,
+        checkPageBreak: (height: number) => boolean,
+        pageHeight: number
+    ): Promise<number> {
+        checkPageBreak(100);
+
+        pdf.setFillColor(...this.colors.info);
+        pdf.rect(margin, yPosition, contentWidth, 7, 'F');
+        pdf.setFontSize(14);
+        pdf.setTextColor(255, 255, 255);
+        pdf.text('GRÁFICAS DE ANÁLISIS', margin + 3, yPosition + 5);
+        yPosition += 12;
+
+        // Separar eventos de estabilidad y velocidad
+        const stabilityEvents = routeData.events.filter((e: any) => {
+            const type = (e.type || '').toLowerCase();
+            return !type.includes('velocidad') && !type.includes('speed') && !type.includes('violation');
+        });
+        const speedEvents = routeData.events.filter((e: any) => {
+            const type = (e.type || '').toLowerCase();
+            return type.includes('velocidad') || type.includes('speed') || type.includes('violation');
+        });
+
+        // Gráfica de distribución de eventos por severidad (estabilidad)
+        if (stabilityEvents.length > 0) {
+            const graveCount = stabilityEvents.filter((e: any) => (e.severity || '').toLowerCase() === 'grave').length;
+            const moderadaCount = stabilityEvents.filter((e: any) => (e.severity || '').toLowerCase() === 'moderada').length;
+            const leveCount = stabilityEvents.length - graveCount - moderadaCount;
+
+            if (graveCount > 0 || moderadaCount > 0 || leveCount > 0) {
+                try {
+                    const chartUrl = `https://quickchart.io/chart?c=${encodeURIComponent(JSON.stringify({
+                        type: 'pie',
+                        data: {
+                            labels: ['Graves', 'Moderadas', 'Leves'],
+                            datasets: [{
+                                data: [graveCount, moderadaCount, leveCount],
+                                backgroundColor: ['#dc2626', '#f97316', '#eab308']
+                            }]
+                        },
+                        options: {
+                            title: {
+                                display: true,
+                                text: 'Distribución de Eventos de Estabilidad',
+                                fontSize: 14,
+                                fontColor: '#000000' // ✅ CORRECCIÓN: Texto negro en título
+                            },
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    fontColor: '#000000' // ✅ CORRECCIÓN: Texto negro en leyenda
+                                }
+                            }
+                        }
+                    }))}&backgroundColor=white`; // ✅ CORRECCIÓN: Fondo blanco como parámetro de query
+
+                    const response = await fetch(chartUrl);
+                    const blob = await response.blob();
+                    const reader = new FileReader();
+                    const base64Image = await new Promise<string>((resolve, reject) => {
+                        reader.onloadend = () => resolve(reader.result as string);
+                        reader.onerror = reject;
+                        reader.readAsDataURL(blob);
+                    });
+
+                    checkPageBreak(80);
+                    pdf.setFontSize(11);
+                    pdf.setTextColor(...this.colors.text);
+                    pdf.text('Eventos de Estabilidad por Severidad', margin, yPosition);
+                    yPosition += 8;
+
+                    const img = new Image();
+                    img.src = base64Image;
+                    await new Promise<void>((resolve) => {
+                        img.onload = () => {
+                            const chartHeight = 60;
+                            const chartWidth = contentWidth;
+                            pdf.addImage(base64Image, 'PNG', margin, yPosition, chartWidth, chartHeight);
+                            yPosition += chartHeight + 10;
+                            resolve();
+                        };
+                        img.onerror = () => resolve();
+                    });
+                } catch (error) {
+                    logger.warn('Error generando gráfica de estabilidad', { error });
+                }
+            }
+        }
+
+        // Gráfica de velocidad durante el recorrido
+        if (routeData.route && routeData.route.length > 0) {
+            try {
+                // Muestrear puntos para la gráfica (máximo 50 puntos)
+                const sampleSize = Math.min(50, routeData.route.length);
+                const step = Math.floor(routeData.route.length / sampleSize);
+                const sampledRoute = routeData.route.filter((_: any, i: number) => i % step === 0).slice(0, sampleSize);
+
+                const speeds = sampledRoute.map((point: any) => point.speed || 0);
+                const labels = sampledRoute.map((_: any, i: number) => `${i * step}`);
+
+                const chartUrl = `https://quickchart.io/chart?c=${encodeURIComponent(JSON.stringify({
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Velocidad (km/h)',
+                            data: speeds,
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        title: {
+                            display: true,
+                            text: 'Velocidad durante el Recorrido',
+                            fontSize: 14,
+                            fontColor: '#000000' // ✅ CORRECCIÓN: Texto negro en título
+                        },
+                        scales: {
+                            yAxes: [{
+                                ticks: {
+                                    beginAtZero: true,
+                                    fontColor: '#000000' // ✅ CORRECCIÓN: Texto negro en ejes
+                                },
+                                gridLines: {
+                                    color: '#e0e0e0'
+                                }
+                            }],
+                            xAxes: [{
+                                ticks: {
+                                    fontColor: '#000000' // ✅ CORRECCIÓN: Texto negro en ejes
+                                },
+                                gridLines: {
+                                    color: '#e0e0e0'
+                                }
+                            }]
+                        }
+                    }
+                }))}&backgroundColor=white`; // ✅ CORRECCIÓN: Fondo blanco como parámetro de query
+
+                const response = await fetch(chartUrl);
+                const blob = await response.blob();
+                const reader = new FileReader();
+                const base64Image = await new Promise<string>((resolve, reject) => {
+                    reader.onloadend = () => resolve(reader.result as string);
+                    reader.onerror = reject;
+                    reader.readAsDataURL(blob);
+                });
+
+                checkPageBreak(80);
+                pdf.setFontSize(11);
+                pdf.setTextColor(...this.colors.text);
+                pdf.text('Velocidad durante el Recorrido', margin, yPosition);
+                yPosition += 8;
+
+                const img = new Image();
+                img.src = base64Image;
+                await new Promise<void>((resolve) => {
+                    img.onload = () => {
+                        const chartHeight = 60;
+                        const chartWidth = contentWidth;
+                        pdf.addImage(base64Image, 'PNG', margin, yPosition, chartWidth, chartHeight);
+                        yPosition += chartHeight + 10;
+                        resolve();
+                    };
+                    img.onerror = () => resolve();
+                });
+            } catch (error) {
+                logger.warn('Error generando gráfica de velocidad', { error });
+            }
+        }
+
+        return yPosition;
+    }
+
+    /**
+     * ✅ CORRECCIÓN: Renderiza una página completa y profesional para una sesión individual
+     */
+    private renderSessionPage(
+        pdf: jsPDF,
+        session: {
+            sessionId: string;
+            sessionNumber: number;
+            startTime: string;
+            endTime: string;
+            duration: string;
+            distance: number;
+            avgSpeed: number;
+            maxSpeed: number;
+            eventsCount: number;
+        },
+        vehicleName: string, // Ya viene formateado con identificador y matrícula
+        sessionEvents: Array<{ id: string; lat: number; lng: number; type: string; severity: string; timestamp: Date; location?: string }>,
+        margin: number,
+        contentWidth: number,
+        yPosition: number,
+        pageHeight: number
+    ): number {
+        const checkPageBreak = (requiredHeight: number): boolean => {
+            if (yPosition + requiredHeight > pageHeight - margin - 15) {
+                pdf.addPage();
+                yPosition = margin;
+                return true;
+            }
+            return false;
+        };
+
+        // ===== ENCABEZADO DE SESIÓN MEJORADO =====
+        pdf.setFillColor(...this.colors.primary);
+        pdf.rect(0, 0, pdf.internal.pageSize.getWidth(), 55, 'F');
+
+        // Título principal
+        pdf.setFontSize(22);
+        pdf.setTextColor(255, 255, 255);
+        pdf.setFont('helvetica', 'bold');
+        pdf.text(`SESIÓN #${session.sessionNumber}`, margin, 18);
+
+        // Vehículo (identificador y matrícula)
+        pdf.setFontSize(13);
+        pdf.setFont('helvetica', 'normal');
+        const vehicleDisplayText = vehicleName; // Ya viene formateado con identificador y matrícula
+        pdf.text(vehicleDisplayText, margin, 28);
+
+        // Fecha y hora formateadas
+        const startDate = formatDateTime(session.startTime);
+        const endDate = formatDateTime(session.endTime);
+        pdf.setFontSize(10);
+        pdf.text(`Inicio: ${startDate}`, margin, 38);
+        pdf.text(`Fin: ${endDate}`, margin, 45);
+
+        yPosition = 65;
+
+        // ===== ESTADÍSTICAS DE LA SESIÓN =====
+        checkPageBreak(50);
+        pdf.setFontSize(16);
+        pdf.setTextColor(...this.colors.text);
+        pdf.setFont('helvetica', 'bold');
+        pdf.text('ESTADÍSTICAS DE LA SESIÓN', margin, yPosition);
+        yPosition += 10;
+
+        // Caja de estadísticas
+        pdf.setFillColor(...this.colors.light);
+        pdf.roundedRect(margin, yPosition, contentWidth, 40, 3, 3, 'F');
+
+        pdf.setFontSize(10);
+        pdf.setTextColor(...this.colors.text);
+        pdf.setFont('helvetica', 'normal');
+
+        // Columna izquierda
+        pdf.text(`Duración: ${session.duration}`, margin + 5, yPosition + 8);
+        pdf.text(`Distancia: ${session.distance.toFixed(2)} km`, margin + 5, yPosition + 15);
+        pdf.text(`Eventos: ${session.eventsCount}`, margin + 5, yPosition + 22);
+
+        // Columna derecha
+        pdf.text(`Velocidad Promedio: ${session.avgSpeed.toFixed(1)} km/h`, contentWidth / 2 + margin, yPosition + 8);
+        pdf.text(`Velocidad Máxima: ${session.maxSpeed.toFixed(1)} km/h`, contentWidth / 2 + margin, yPosition + 15);
+        pdf.text(`ID Sesión: ${session.sessionId.substring(0, 8)}...`, contentWidth / 2 + margin, yPosition + 22);
+
+        yPosition += 45;
+
+        // ===== EVENTOS DE LA SESIÓN =====
+        if (sessionEvents.length > 0) {
+            checkPageBreak(60);
+            pdf.setFontSize(16);
+            pdf.setTextColor(...this.colors.text);
+            pdf.setFont('helvetica', 'bold');
+            pdf.text(`EVENTOS DE LA SESIÓN (${sessionEvents.length})`, margin, yPosition);
+            yPosition += 10;
+
+            // Encabezado de tabla
+            pdf.setFillColor(...this.colors.primary);
+            pdf.rect(margin, yPosition, contentWidth, 8, 'F');
+            pdf.setFontSize(9);
+            pdf.setTextColor(255, 255, 255);
+            pdf.setFont('helvetica', 'bold');
+
+            const eventColWidths = [20, 50, 30, 30];
+            const eventHeaders = ['Hora', 'Ubicación', 'Tipo', 'Severidad'];
+            let xPos = margin + 2;
+            eventHeaders.forEach((header, i) => {
+                pdf.text(header, xPos, yPosition + 5);
+                xPos += eventColWidths[i] || 30;
+            });
+
+            yPosition += 10;
+
+            // Filas de eventos con mejor formato
+            pdf.setFontSize(8);
+            pdf.setFont('helvetica', 'normal');
+            
+            // Paginar eventos si hay más de 20
+            const eventsPerPage = 20;
+            const totalPages = Math.ceil(sessionEvents.length / eventsPerPage);
+            const eventsToShow = sessionEvents.slice(0, eventsPerPage);
+            
+            eventsToShow.forEach((event, idx) => {
+                checkPageBreak(7);
+
+                // Fondo alternado para mejor legibilidad
+                if (idx % 2 === 0) {
+                    pdf.setFillColor(...this.colors.light);
+                    pdf.rect(margin, yPosition, contentWidth, 7, 'F');
+                }
+
+                xPos = margin + 2;
+                pdf.setTextColor(...this.colors.text);
+
+                // Hora
+                const eventTime = formatTimeOnly(event.timestamp);
+                pdf.text(eventTime, xPos, yPosition + 5);
+                xPos += eventColWidths[0] || 20;
+
+                // Ubicación (geocodificada si está disponible)
+                const location = event.location || `Coordenadas: ${event.lat.toFixed(4)}, ${event.lng.toFixed(4)}`;
+                const locationText = location.length > 35 ? location.substring(0, 32) + '...' : location;
+                pdf.text(locationText, xPos, yPosition + 5);
+                xPos += eventColWidths[1] || 50;
+
+                // Tipo
+                pdf.text(event.type || 'N/A', xPos, yPosition + 5);
+                xPos += eventColWidths[2] || 30;
+
+                // Severidad con color y formato mejorado
+                const severityColor = event.severity === 'grave' ? [220, 38, 38] :
+                    event.severity === 'moderada' ? [251, 146, 60] : [234, 179, 8];
+                pdf.setTextColor(...(severityColor as [number, number, number]));
+                pdf.setFont('helvetica', 'bold');
+                pdf.text(formatSeverityLabel(event.severity || 'leve').toUpperCase(), xPos, yPosition + 5);
+                pdf.setFont('helvetica', 'normal');
+                pdf.setTextColor(...this.colors.text);
+
+                yPosition += 7;
+            });
+
+            // Indicador de paginación si hay más eventos
+            if (sessionEvents.length > eventsPerPage) {
+                yPosition += 5;
+                pdf.setFontSize(8);
+                pdf.setTextColor(...this.colors.textSecondary);
+                pdf.setFont('helvetica', 'italic');
+                pdf.text(`Mostrando ${eventsPerPage} de ${sessionEvents.length} eventos (Página 1 de ${totalPages})`, margin, yPosition);
+                pdf.setFont('helvetica', 'normal');
+                yPosition += 8;
+            }
+        } else {
+            checkPageBreak(20);
+            pdf.setFontSize(12);
+            pdf.setTextColor(...this.colors.textSecondary);
+            pdf.text('No hay eventos registrados en esta sesión', margin, yPosition);
+            yPosition += 10;
+        }
 
         return yPosition;
     }

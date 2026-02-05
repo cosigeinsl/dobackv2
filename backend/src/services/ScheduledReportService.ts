@@ -161,7 +161,8 @@ export class ScheduledReportService {
             const scheduledReport = await prisma.scheduledReport.findUnique({
                 where: { id: reportId },
                 include: {
-                    User: true,
+                    User_ScheduledReport_userIdToUser: true,
+                    User_ScheduledReport_createdByToUser: true,
                     Organization: true
                 }
             });
@@ -291,9 +292,23 @@ export class ScheduledReportService {
 
             const report = await prisma.scheduledReport.create({
                 data: {
-                    ...data,
+                    name: data.name,
+                    description: data.description,
+                    frequency: data.frequency as import('@prisma/client').ReportFrequency,
+                    dayOfWeek: data.dayOfWeek,
+                    dayOfMonth: data.dayOfMonth,
+                    timeOfDay: data.timeOfDay,
+                    timezone: 'Europe/Madrid',
+                    filters: data.filters,
+                    reportType: data.reportType as import('@prisma/client').ReportType,
+                    format: data.format as import('@prisma/client').ReportFormat,
+                    recipients: data.recipients,
                     nextRunAt: nextRun,
-                    isActive: true
+                    isActive: true,
+                    updatedAt: new Date(),
+                    Organization: { connect: { id: data.organizationId } },
+                    User_ScheduledReport_userIdToUser: { connect: { id: data.userId } },
+                    User_ScheduledReport_createdByToUser: { connect: { id: data.createdBy } }
                 }
             });
 
@@ -368,16 +383,11 @@ export class ScheduledReportService {
             const reports = await prisma.scheduledReport.findMany({
                 where: { organizationId },
                 include: {
-                    User: {
-                        select: {
-                            name: true,
-                            email: true
-                        }
+                    User_ScheduledReport_userIdToUser: {
+                        select: { name: true, email: true }
                     },
-                    CreatedByUser: {
-                        select: {
-                            name: true
-                        }
+                    User_ScheduledReport_createdByToUser: {
+                        select: { name: true }
                     }
                 },
                 orderBy: {

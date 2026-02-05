@@ -347,43 +347,43 @@ interface CacheConfig {
 }
 
 const CACHE_CONFIG: Record<string, CacheConfig> = {
-    'kpis': { 
-        ttl: 60 * 1000, 
+    'kpis': {
+        ttl: 60 * 1000,
         maxSize: 100,
         description: 'KPIs cambian frecuentemente, TTL corto'
     },
-    'hotspots': { 
-        ttl: 120 * 1000, 
+    'hotspots': {
+        ttl: 120 * 1000,
         maxSize: 200,
         description: 'Hotspots más estables, TTL medio'
     },
-    'speed': { 
-        ttl: 120 * 1000, 
+    'speed': {
+        ttl: 120 * 1000,
         maxSize: 200,
         description: 'Violaciones de velocidad, TTL medio'
     },
-    'sessions': { 
-        ttl: 60 * 1000, 
+    'sessions': {
+        ttl: 60 * 1000,
         maxSize: 500,
         description: 'Sesiones cambian frecuentemente, TTL corto'
     },
-    'ai': { 
-        ttl: 5 * 60 * 1000, 
+    'ai': {
+        ttl: 5 * 60 * 1000,
         maxSize: 50,
         description: 'Datos de IA más estables, TTL largo'
     },
-    'geofences': { 
-        ttl: 10 * 60 * 1000, 
+    'geofences': {
+        ttl: 10 * 60 * 1000,
         maxSize: 100,
         description: 'Geocercas muy estables, TTL muy largo'
     },
-    'processing': { 
-        ttl: 30 * 1000, 
+    'processing': {
+        ttl: 30 * 1000,
         maxSize: 50,
         description: 'Procesamiento cambia frecuentemente, TTL muy corto'
     },
-    'default': { 
-        ttl: 60 * 1000, 
+    'default': {
+        ttl: 60 * 1000,
         maxSize: 100,
         description: 'Configuración por defecto'
     }
@@ -394,7 +394,7 @@ const CACHE_CONFIG: Record<string, CacheConfig> = {
  */
 function getCacheConfig(path: string): CacheConfig {
     const normalizedPath = path.toLowerCase();
-    
+
     if (/\/kpi|kpis|summary|calculate/i.test(normalizedPath)) {
         return CACHE_CONFIG.kpis;
     }
@@ -416,13 +416,13 @@ function getCacheConfig(path: string): CacheConfig {
     if (/\/processing|upload|ingestion/i.test(normalizedPath)) {
         return CACHE_CONFIG.processing;
     }
-    
+
     return CACHE_CONFIG.default;
 }
 
 // Middleware unificado de cache con TTL optimizado por tipo de endpoint
 // ✅ AUDITORÍA 2026-01-05: No cachear si no hay orgId (prevenir mezcla cross-org)
-export function unifiedCacheMiddleware(req: Request, res: Response, next: NextFunction) {
+export async function unifiedCacheMiddleware(req: Request, res: Response, next: NextFunction): Promise<void> {
     // Solo cachear GET requests
     if (req.method !== 'GET') {
         return next();
@@ -433,17 +433,46 @@ export function unifiedCacheMiddleware(req: Request, res: Response, next: NextFu
     const forceRefreshValue = Array.isArray(req.query.forceRefresh) ? req.query.forceRefresh[0] : req.query.forceRefresh;
 
     const shouldRefresh = (refreshValue === 'true' || refreshValue === '1') ||
-                          (forceRefreshValue === 'true' || forceRefreshValue === '1');
+        (forceRefreshValue === 'true' || forceRefreshValue === '1');
 
-    logger.debug('Cache middleware check', {
-        path: req.path,
-        shouldRefresh,
-        refresh: req.query.refresh,
-        forceRefresh: req.query.forceRefresh,
-        refreshValue,
-        forceRefreshValue,
-        queryKeys: Object.keys(req.query)
-    });
+    // ✅ DEBUG: Log detallado para violations
+    if (req.path.includes('/violations')) {
+        logger.info('🔍 unifiedCacheMiddleware - Verificando cache para violations', {
+            path: req.path,
+            shouldRefresh,
+            refresh: req.query.refresh,
+            forceRefresh: req.query.forceRefresh,
+            refreshValue,
+            forceRefreshValue,
+            queryKeys: Object.keys(req.query),
+            allQueryParams: req.query,
+            // ✅ CRÍTICO: Mostrar URL completa para debugging
+            fullUrl: req.url,
+            method: req.method
+        });
+
+        // ✅ CRÍTICO: Si shouldRefresh es false pero debería ser true, log de advertencia
+        if (!shouldRefresh && (req.query.forceRefresh === 'true' || req.query.refresh === 'true')) {
+            logger.warn('⚠️ unifiedCacheMiddleware - forceRefresh=true recibido pero shouldRefresh=false', {
+                path: req.path,
+                forceRefresh: req.query.forceRefresh,
+                refresh: req.query.refresh,
+                refreshValue,
+                forceRefreshValue,
+                shouldRefresh
+            });
+        }
+    } else {
+        logger.debug('Cache middleware check', {
+            path: req.path,
+            shouldRefresh,
+            refresh: req.query.refresh,
+            forceRefresh: req.query.forceRefresh,
+            refreshValue,
+            forceRefreshValue,
+            queryKeys: Object.keys(req.query)
+        });
+    }
 
     if (shouldRefresh) {
         res.setHeader('X-Cache-Status', 'BYPASSED');
@@ -463,38 +492,87 @@ export function unifiedCacheMiddleware(req: Request, res: Response, next: NextFu
         res.setHeader('X-Cache-Reason', 'No organization context');
         return next();
     }
-    
-    // Usar dashboardCache como cache unificado
+
     const cacheInstance = dashboardCache;
-    const cachedData = cacheInstance.get(cacheKey);
+    type CachedShape =
+        | { violations?: unknown[]; data?: { violations?: unknown[] } }
+        | unknown[];
+    let cachedData: CachedShape | undefined;
+    try {
+        const rawCached = await cacheInstance.get<CachedShape>(cacheKey);
+        cachedData = rawCached ?? undefined;
+    } catch (err) {
+        return next(err);
+    }
 
     if (cachedData) {
-        logger.debug('Cache hit (unified)', { 
-            key: cacheKey, 
-            endpoint: req.path, 
-            ttl: config.ttl,
-            config: config.description
-        });
+        // ✅ DEBUG: Log detallado para violations
+        if (req.path.includes('/violations')) {
+            const violationsCount = Array.isArray(cachedData)
+                ? cachedData.length
+                : (cachedData && typeof cachedData === 'object' && 'violations' in cachedData
+                    ? (cachedData.violations?.length ?? 0)
+                    : (cachedData && typeof cachedData === 'object' && 'data' in cachedData && cachedData.data && typeof cachedData.data === 'object' && 'violations' in cachedData.data
+                        ? (cachedData.data.violations?.length ?? 0)
+                        : 0));
+
+            const logData = {
+                key: cacheKey,
+                endpoint: req.path,
+                cachedDataType: typeof cachedData,
+                cachedDataIsArray: Array.isArray(cachedData),
+                cachedDataLength: violationsCount,
+                cachedDataKeys: cachedData && typeof cachedData === 'object' ? Object.keys(cachedData) : [],
+                cachedDataStructure: (cachedData && typeof cachedData === 'object' && 'violations' in cachedData) ? 'violations property' : ((cachedData && typeof cachedData === 'object' && 'data' in cachedData && cachedData.data && typeof cachedData.data === 'object' && 'violations' in cachedData.data) ? 'data.violations property' : 'unknown'),
+                ttl: config.ttl,
+                sampleData: violationsCount > 0 ? (Array.isArray(cachedData) ? cachedData[0] : ((cachedData && typeof cachedData === 'object' && 'violations' in cachedData && cachedData.violations?.[0]) ?? (cachedData && typeof cachedData === 'object' && 'data' in cachedData && cachedData.data && typeof cachedData.data === 'object' && 'violations' in cachedData.data && cachedData.data.violations?.[0]))) : null,
+                fullCachedDataStructure: JSON.stringify(cachedData).substring(0, 500)
+            };
+            logger.info('🔍 unifiedCacheMiddleware - Cache HIT para violations', logData);
+
+            // ✅ Si el cache está vacío (entrada antigua o corrupta), eliminar y bypass para re-fetch
+            if (violationsCount === 0) {
+                logger.warn('⚠️ unifiedCacheMiddleware - Cache HIT pero SIN violaciones (cache vacío) - BYPASSING CACHE', {
+                    key: cacheKey,
+                    cachedDataKeys: cachedData && typeof cachedData === 'object' ? Object.keys(cachedData) : [],
+                    cachedDataPreview: JSON.stringify(cachedData).substring(0, 300)
+                });
+
+                // ✅ SOLUCIÓN: Si el cache está vacío, eliminar la entrada y continuar sin cache
+                cacheInstance.delete(cacheKey);
+                res.setHeader('X-Cache-Status', 'BYPASSED');
+                res.setHeader('X-Cache-Reason', 'Empty cache entry');
+                return next();
+            }
+        } else {
+            logger.debug('Cache hit (unified)', {
+                key: cacheKey,
+                endpoint: req.path,
+                ttl: config.ttl,
+                config: config.description
+            });
+        }
 
         res.setHeader('X-Cache-Status', 'HIT');
         res.setHeader('X-Cache-Timestamp', new Date().toISOString());
         res.setHeader('X-Cache-TTL', String(config.ttl));
         res.setHeader('X-Cache-Config', config.description);
 
-        return res.json({
+        res.json({
             success: true,
             data: cachedData,
             cached: true,
             timestamp: new Date().toISOString()
         });
+        return;
     }
 
     // Interceptar la respuesta para cachearla
     const originalSend = res.send;
 
     res.send = function (data) {
-        // ✅ DEBUG: Log para endpoints de hotspots
-        if (req.path.includes('/hotspots/')) {
+        // ✅ DEBUG: Log para endpoints de hotspots y violations
+        if (req.path.includes('/hotspots/') || req.path.includes('/violations')) {
             logger.info('🔍 unifiedCacheMiddleware - Interceptando respuesta', {
                 path: req.path,
                 dataType: typeof data,
@@ -504,7 +582,7 @@ export function unifiedCacheMiddleware(req: Request, res: Response, next: NextFu
                 dataIsEmpty: typeof data === 'object' && data && Object.keys(data).length === 0
             });
         }
-        
+
         // ✅ CORRECCIÓN CRÍTICA: Si data es un objeto vacío {}, no procesarlo y pasar directamente
         if (data && typeof data === 'object' && Object.keys(data).length === 0) {
             if (req.path.includes('/hotspots/')) {
@@ -515,24 +593,45 @@ export function unifiedCacheMiddleware(req: Request, res: Response, next: NextFu
             }
             return originalSend.call(this, data);
         }
-        
+
         try {
             const responseData = typeof data === 'string' ? JSON.parse(data) : data;
 
             if (responseData && responseData.success && responseData.data) {
-                cacheInstance.set(cacheKey, responseData.data, config.ttl);
-                logger.debug('Cache set (unified)', { 
-                    key: cacheKey, 
-                    endpoint: req.path, 
-                    ttl: config.ttl,
-                    config: config.description
-                });
+                // ✅ Para violations: solo cachear si hay violaciones; evitar cache vacío que provoca BYPASSING CACHE
+                const isViolationsPath = req.path.includes('/violations');
+                let shouldSetCache = true;
+                if (isViolationsPath) {
+                    const violationsCount = Array.isArray(responseData.data)
+                        ? responseData.data.length
+                        : (responseData.data?.violations ? responseData.data.violations.length : 0);
+                    shouldSetCache = violationsCount > 0;
+                    logger.info('🔍 unifiedCacheMiddleware - Guardando en cache para violations', {
+                        key: cacheKey,
+                        endpoint: req.path,
+                        violationsCount: violationsCount,
+                        willCache: shouldSetCache,
+                        ttl: config.ttl
+                    });
+                }
+                if (shouldSetCache) {
+                    cacheInstance.set(cacheKey, responseData.data, config.ttl);
+                }
+
+                if (!isViolationsPath) {
+                    logger.debug('Cache set (unified)', {
+                        key: cacheKey,
+                        endpoint: req.path,
+                        ttl: config.ttl,
+                        config: config.description
+                    });
+                }
 
                 res.setHeader('X-Cache-Status', 'MISS');
                 res.setHeader('X-Cache-Timestamp', new Date().toISOString());
                 res.setHeader('X-Cache-TTL', String(config.ttl));
                 res.setHeader('X-Cache-Config', config.description);
-            } else if (req.path.includes('/hotspots/')) {
+            } else if (req.path.includes('/hotspots/') || req.path.includes('/violations')) {
                 logger.warn('⚠️ unifiedCacheMiddleware - Respuesta sin success/data', {
                     path: req.path,
                     hasSuccess: !!responseData?.success,

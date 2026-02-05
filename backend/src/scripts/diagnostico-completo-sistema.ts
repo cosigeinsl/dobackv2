@@ -244,7 +244,7 @@ async function diagnosticarOrganizacion(organizationId: string): Promise<Diagnos
     }
 
     // 4. SEGMENTOS OPERACIONALES
-    const segments = await prisma.operational_state_segments.findMany({
+    const segments = await prisma.operationalStateSegment.findMany({
         where: {
             Session: { organizationId }
         },
@@ -259,7 +259,7 @@ async function diagnosticarOrganizacion(organizationId: string): Promise<Diagnos
     }
 
     // 5. VIOLACIONES DE VELOCIDAD
-    const violations = await prisma.speed_violations.findMany({
+    const violations = await prisma.speedViolation.findMany({
         where: {
             Session: { organizationId }
         },

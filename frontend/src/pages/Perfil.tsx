@@ -64,7 +64,6 @@ import { t } from "../i18n";
 import { authService } from '../services/auth';
 import { userService } from '../services/userService';
 import { logger } from '../utils/logger';
-import { createOrgHeaders, API_CONFIG } from '../config/api';
 import { apiService } from '../services/api';
 
 // Interfaz para estadísticas del usuario
@@ -190,7 +189,7 @@ const Perfil = () => {
     const fetchUserProfile = async () => {
         try {
             // Intentar endpoint real /profile (más simple y confiable)
-            const response = await apiService.get(`${API_CONFIG.BASE_URL}/api/auth/profile`);
+            const response = await apiService.get('/api/auth/profile');
             // El backend devuelve { success: true, data: userData }
             if (response.success && response.data) {
                 return response.data;
@@ -220,7 +219,7 @@ const Perfil = () => {
     const fetchUserActivity = async () => {
         try {
             // Intentar endpoint real si existe
-            const response = await apiService.get(`${API_CONFIG.BASE_URL}/api/users/${user?.id}/activity`);
+            const response = await apiService.get(`/api/users/${user?.id}/activity`);
             return response.data || [];
         } catch (error) {
             if (!fallbackLogged.activity) {
@@ -280,7 +279,7 @@ const Perfil = () => {
     const fetchUserSessions = async () => {
         try {
             // Intentar endpoint real si existe
-            const response = await apiService.get(`${API_CONFIG.BASE_URL}/api/users/${user?.id}/sessions`);
+            const response = await apiService.get(`/api/users/${user?.id}/sessions`);
             return response.data || [];
         } catch (error) {
             if (!fallbackLogged.sessions) {
@@ -310,7 +309,7 @@ const Perfil = () => {
             // Intentar obtener estadísticas de processing
             let recentActivity = [];
             try {
-                const processingStats = await apiService.get(`${API_CONFIG.BASE_URL}/api/processing-stats/recent`);
+                const processingStats = await apiService.get('/api/processing-stats/recent');
                 recentActivity = processingStats.data?.slice(0, 10) || [];
             } catch (error) {
                 logger.warn('Endpoint de processing stats no disponible:', error);

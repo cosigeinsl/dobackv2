@@ -42,7 +42,8 @@ export class StabilityUploadController {
                 return;
             }
 
-            if (!req.user?.id) {
+            const authUser = req.user as { id: string; organizationId: string | null } | undefined;
+            if (!authUser?.id) {
                 logger.warn('Intento de subida sin autenticación');
                 res.status(401).json({
                     success: false,
@@ -88,7 +89,7 @@ export class StabilityUploadController {
                 const vehicle = await prisma.vehicle.findFirst({
                     where: {
                         name: vehicleId,
-                        organizationId: req.user.organizationId
+                        organizationId: authUser.organizationId ?? undefined
                     }
                 });
 
@@ -104,7 +105,7 @@ export class StabilityUploadController {
                 // Validar el vehículo
                 const validatedVehicle = await this.vehicleValidationService.validateVehicle(
                     vehicleId,
-                    req.user.organizationId
+                    authUser.organizationId
                 );
 
                 // Parse the file content
@@ -144,15 +145,17 @@ export class StabilityUploadController {
                 const startTime = new Date(measurements[0].timestamp);
                 const endTime = new Date(measurements[measurements.length - 1].timestamp);
 
-                // Save session to database
+                // Save session to database (vehicle has organizationId; validatedVehicle only has id)
+                const orgId = vehicle.organizationId ?? authUser.organizationId ?? '';
                 await this.sessionRepository.createSession({
                     id: session.id,
                     vehicleId: validatedVehicle.id,
+                    organizationId: orgId,
                     type: 'ROUTINE',
                     status: 'ACTIVE',
                     startTime,
                     endTime,
-                    userId: req.user.id,
+                    userId: authUser.id,
                     sessionNumber,
                     sequence: 1
                 });

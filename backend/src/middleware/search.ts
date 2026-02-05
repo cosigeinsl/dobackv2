@@ -6,7 +6,7 @@ import { AppError } from './error';
 interface SearchConfig {
     query: string;
     type?: 'vehicle' | 'event' | 'session' | 'all';
-    organizationId?: number;
+    organizationId?: string;
     limit?: number;
     offset?: number;
 }
@@ -17,14 +17,14 @@ interface SearchResult {
     type: string;
 }
 
-// Buscar vehículos
+// Buscar vehículos (Vehicle: licensePlate; _count Session/EventVehicle)
 const searchVehicles = async (config: SearchConfig): Promise<SearchResult> => {
     const vehicles = await prisma.vehicle.findMany({
         where: {
             OR: [
                 { name: { contains: config.query } },
                 { model: { contains: config.query } },
-                { plateNumber: { contains: config.query } }
+                { licensePlate: { contains: config.query } }
             ],
             ...(config.organizationId && { organizationId: config.organizationId })
         },
@@ -33,8 +33,8 @@ const searchVehicles = async (config: SearchConfig): Promise<SearchResult> => {
         include: {
             _count: {
                 select: {
-                    sessions: true,
-                    events: true
+                    Session: true,
+                    EventVehicle: true
                 }
             }
         }
@@ -45,7 +45,7 @@ const searchVehicles = async (config: SearchConfig): Promise<SearchResult> => {
             OR: [
                 { name: { contains: config.query } },
                 { model: { contains: config.query } },
-                { plateNumber: { contains: config.query } }
+                { licensePlate: { contains: config.query } }
             ],
             ...(config.organizationId && { organizationId: config.organizationId })
         }
@@ -58,21 +58,19 @@ const searchVehicles = async (config: SearchConfig): Promise<SearchResult> => {
     };
 };
 
-// Buscar eventos
+// Buscar eventos (Event: sin description/severity en schema; filtrar por type y/o displayData)
 const searchEvents = async (config: SearchConfig): Promise<SearchResult> => {
     const events = await prisma.event.findMany({
         where: {
             OR: [
-                { description: { contains: config.query } },
-                { type: { equals: config.query as EventType } },
-                { severity: { equals: config.query as EventSeverity } }
+                { type: { equals: config.query as EventType } }
             ],
             ...(config.organizationId && { organizationId: config.organizationId })
         },
         skip: config.offset || 0,
         take: config.limit || 10,
         include: {
-            vehicle: true
+            EventVehicle: { include: { Vehicle: true } }
         },
         orderBy: {
             createdAt: 'desc'
@@ -82,9 +80,7 @@ const searchEvents = async (config: SearchConfig): Promise<SearchResult> => {
     const total = await prisma.event.count({
         where: {
             OR: [
-                { description: { contains: config.query } },
-                { type: { equals: config.query as EventType } },
-                { severity: { equals: config.query as EventSeverity } }
+                { type: { equals: config.query as EventType } }
             ],
             ...(config.organizationId && { organizationId: config.organizationId })
         }
@@ -97,81 +93,43 @@ const searchEvents = async (config: SearchConfig): Promise<SearchResult> => {
     };
 };
 
-// Buscar sesiones
+// Buscar sesiones (Session: Vehicle con V mayúscula; Event no tiene sessionId)
 const searchSessions = async (config: SearchConfig): Promise<SearchResult> => {
+    const whereSession: { OR: unknown[]; Vehicle?: { organizationId: string } } = {
+        OR: [
+            { status: { equals: config.query as never } },
+            {
+                Vehicle: {
+                    OR: [
+                        { name: { contains: config.query } },
+                        { licensePlate: { contains: config.query } }
+                    ]
+                }
+            }
+        ]
+    };
+    if (config.organizationId) {
+        whereSession.Vehicle = { organizationId: config.organizationId };
+    }
     const sessions = await prisma.session.findMany({
-        where: {
-            OR: [
-                { status: { equals: config.query as any } },
-                {
-                    vehicle: {
-                        OR: [
-                            { name: { contains: config.query } },
-                            { plateNumber: { contains: config.query } }
-                        ]
-                    }
-                }
-            ],
-            vehicle: config.organizationId
-                ? {
-                    organizationId: config.organizationId
-                }
-                : undefined
-        },
+        where: whereSession,
         skip: config.offset || 0,
         take: config.limit || 10,
         include: {
-            vehicle: true
+            Vehicle: true
         },
         orderBy: {
             startTime: 'desc'
         }
     });
 
-    // Obtener conteo de eventos por sesión
-    const sessionIds = sessions.map((s) => s.id);
-    const eventCounts = await prisma.event.groupBy({
-        by: ['sessionId'],
-        where: {
-            sessionId: {
-                in: sessionIds
-            }
-        },
-        _count: {
-            _all: true
-        }
-    });
-
-    // Agregar conteo de eventos a las sesiones
-    const sessionsWithCounts = sessions.map((session) => ({
-        ...session,
-        eventCount: eventCounts.find((c) => c.sessionId === session.id)?._count._all || 0
-    }));
-
     const total = await prisma.session.count({
-        where: {
-            OR: [
-                { status: { equals: config.query as any } },
-                {
-                    vehicle: {
-                        OR: [
-                            { name: { contains: config.query } },
-                            { plateNumber: { contains: config.query } }
-                        ]
-                    }
-                }
-            ],
-            vehicle: config.organizationId
-                ? {
-                    organizationId: config.organizationId
-                }
-                : undefined
-        }
+        where: whereSession
     });
 
     return {
         total,
-        results: sessionsWithCounts,
+        results: sessions,
         type: 'session'
     };
 };
@@ -180,17 +138,15 @@ const searchSessions = async (config: SearchConfig): Promise<SearchResult> => {
 export const searchMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const config: SearchConfig = {
-            query: req.query.q as string,
+            query: String(req.query.q ?? ''),
             type: req.query.type as 'vehicle' | 'event' | 'session' | 'all',
-            organizationId: req.query.organizationId
-                ? parseInt(req.query.organizationId as string)
-                : undefined,
-            limit: req.query.limit ? parseInt(req.query.limit as string) : 10,
-            offset: req.query.offset ? parseInt(req.query.offset as string) : 0
+            organizationId: req.query.organizationId != null ? String(req.query.organizationId) : undefined,
+            limit: req.query.limit != null ? parseInt(String(req.query.limit), 10) : 10,
+            offset: req.query.offset != null ? parseInt(String(req.query.offset), 10) : 0
         };
 
         if (!config.query) {
-            throw new AppError(400, 'Término de búsqueda requerido');
+            throw new AppError('Término de búsqueda requerido', 400);
         }
 
         let results: SearchResult[];
@@ -215,7 +171,7 @@ export const searchMiddleware = async (req: Request, res: Response, next: NextFu
                     results = [await searchSessions(config)];
                     break;
                 default:
-                    throw new AppError(400, 'Tipo de búsqueda inválido');
+                    throw new AppError('Tipo de búsqueda inválido', 400);
             }
         }
 

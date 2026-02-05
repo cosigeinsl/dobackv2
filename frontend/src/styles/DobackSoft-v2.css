@@ -97,8 +97,9 @@ body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
-    /* Permitir desplazamiento vertical si el contenido supera la ventana */
-    overflow-y: auto;
+    /* overflow-y:visible para que position:fixed en barra de filtros funcione */
+    overflow-y: visible !important;
+    overflow-x: hidden !important;
 }
 
 #root {

@@ -2,7 +2,9 @@ import { Box, CircularProgress, useMediaQuery, useTheme } from '@mui/material';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
+import { useShouldShowFiltersBar } from '../../hooks/useShouldShowFiltersBar';
 import Navigation from '../Navigation';
+import GlobalFiltersBar from '../filters/GlobalFiltersBar';
 
 export const MainLayout: React.FC = () => {
     const { ready } = useTranslation();
@@ -12,6 +14,7 @@ export const MainLayout: React.FC = () => {
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('md'));
     const [isNavigationOpen, setIsNavigationOpen] = useState(false);
+    const shouldShowFiltersBar = useShouldShowFiltersBar();
 
     const handleNavigationToggle = () => {
         setIsNavigationOpen(!isNavigationOpen);
@@ -26,8 +29,9 @@ export const MainLayout: React.FC = () => {
     // Forzar actualización del Outlet cuando cambia la ruta
     useEffect(() => {
         setOutletKey(`${location.pathname}-${Date.now()}`);
-        // Scroll to top cuando cambia la ruta
-        window.scrollTo(0, 0);
+        // Scroll to top del contenedor (el scroll está en .main-content, no en window)
+        const main = document.querySelector('.main-content');
+        if (main) main.scrollTo(0, 0);
     }, [location.pathname, location.search]);
 
     if (!isI18nReady) {
@@ -45,6 +49,9 @@ export const MainLayout: React.FC = () => {
         );
     }
 
+    // Calcular margin-top dinámico: 120px si hay barra (60px nav + 60px filters), 60px si no
+    const mainContentMarginTop = shouldShowFiltersBar ? 120 : 60;
+
     return (
         <div className="app-layout" style={{ gap: 0, margin: 0, padding: 0 }}>
             {/* Navegación fija */}
@@ -56,8 +63,43 @@ export const MainLayout: React.FC = () => {
                 />
             </div>
 
-            {/* Contenido principal */}
-            <div className="main-content" style={{ margin: 0, padding: 0, width: '100%', backgroundColor: '#ffffff' }}>
+            {/* Barra de filtros global - Centralizada en el layout */}
+            {/* El selector de vehículos debe ser visible en todas las rutas */}
+            {shouldShowFiltersBar && (
+                <div style={{
+                    position: 'fixed',
+                    top: '60px',
+                    left: 0,
+                    right: 0,
+                    width: '100%',
+                    zIndex: 999
+                }}>
+                    <GlobalFiltersBar
+                        hideVehicles={false}
+                        hideVehiclesInfo={location.pathname === '/dashboard/sesiones' ||
+                            location.pathname === '/formacion/visor-operativo' ||
+                            location.pathname === '/formacion/visor'}
+                        hideEndDate={location.pathname === '/dashboard/sesiones' ||
+                            location.pathname === '/formacion/visor-operativo' ||
+                            location.pathname === '/formacion/visor'}
+                        singleVehicle={location.pathname === '/dashboard/sesiones' ||
+                            location.pathname === '/formacion/visor-operativo' ||
+                            location.pathname === '/formacion/visor'}
+                    />
+                </div>
+            )}
+
+            {/* Contenido principal: margin-top dinámico según si hay barra de filtros */}
+            <div
+                className="main-content"
+                style={{
+                    marginTop: `${mainContentMarginTop}px`,
+                    padding: 0,
+                    width: '100%',
+                    backgroundColor: '#ffffff'
+                }}
+                role="main"
+            >
                 <Outlet key={outletKey} />
             </div>
         </div>

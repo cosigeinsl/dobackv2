@@ -76,7 +76,7 @@ export class PerformanceAlertService {
 
         for (const rule of rules) {
             const currentValue = aggregation[rule.metric];
-            
+
             if (currentValue > rule.threshold) {
                 await this.createAlert({
                     type: rule.type,
@@ -154,7 +154,7 @@ export class PerformanceAlertService {
 
             if (totalRequests > 0) {
                 const errorRate = (errorRequests / totalRequests) * 100;
-                
+
                 if (errorRate > 5) {
                     await this.createAlert({
                         type: 'error_rate',
@@ -278,10 +278,10 @@ export class PerformanceAlertService {
                             data: {
                                 userId: admin.id,
                                 type: 'ALERT',
-                                title: `Alerta de Performance: ${alert.type}`,
-                                message: alert.message,
-                                organizationId: alert.organizationId,
-                                read: false
+                                channel: 'IN_APP',
+                                message: `Alerta de Performance: ${alert.type} - ${alert.message}`,
+                                status: 'PENDING',
+                                updatedAt: new Date()
                             }
                         });
                     }

@@ -80,19 +80,24 @@ export class WebfleetReportController {
             logger.info('Reporte PDF generado:', { filePath, size });
 
             logger.info('Intentando guardar en BD...');
+            const userId = (req as any).user?.id;
+            if (!userId) {
+                return res.status(401).json({ success: false, error: 'Usuario no autenticado' });
+            }
             const report = await prisma.report.create({
                 data: {
                     filePath,
                     sizeBytes: size,
-                    params: config as any,
+                    params: config as object,
                     status: 'READY',
                     sha256: '',
                     expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000),
-                    organization: {
+                    updatedAt: new Date(),
+                    Organization: {
                         connect: { id: organizationId }
                     },
-                    requestedBy: {
-                        connect: { id: (req as any).user?.id }
+                    User: {
+                        connect: { id: String(userId) }
                     }
                 }
             });
@@ -387,7 +392,7 @@ export class WebfleetReportController {
                 where: {
                     organizationId,
                     ...vehicleFilter,
-                    sessions: {
+                    Session: {
                         some: {
                             startTime: { gte: start, lte: end }
                         }
@@ -399,11 +404,7 @@ export class WebfleetReportController {
                     model: true,
                     _count: {
                         select: {
-                            sessions: {
-                                where: {
-                                    startTime: { gte: start, lte: end }
-                                }
-                            }
+                            Session: true
                         }
                     }
                 }
@@ -426,7 +427,7 @@ export class WebfleetReportController {
                             id: v.id,
                             licensePlate: v.licensePlate,
                             model: v.model,
-                            sessionsCount: v._count.sessions
+                            sessionsCount: v._count.Session
                         }))
                     }
                 }

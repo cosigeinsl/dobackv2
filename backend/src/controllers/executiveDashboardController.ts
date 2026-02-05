@@ -123,7 +123,7 @@ export const getExecutiveDashboardHandler = async (req: Request, res: Response) 
             include: {
                 Session: {
                     include: {
-                        vehicle: true
+                        Vehicle: true
                     }
                 }
             },

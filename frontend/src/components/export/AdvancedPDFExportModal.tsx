@@ -20,7 +20,9 @@ import {
     Box,
     Divider,
     IconButton,
-    Alert
+    Alert,
+    CircularProgress,
+    Slider
 } from '@mui/material';
 import { Close as CloseIcon, PictureAsPdf as PDFIcon } from '@mui/icons-material';
 import React, { useState, useEffect } from 'react';
@@ -41,6 +43,10 @@ interface ExportOptions {
     includeFullDayMap: boolean; // Para sesiones: mapa día completo
     includeSessionAnalysis: boolean; // Para sesiones: análisis de cada salida
     pageSpecific?: Record<string, any>; // Opciones específicas por página
+    // ✅ CORRECCIÓN P1: Opciones de optimización
+    lightMode?: boolean; // PDF ligero (menor calidad, menor tamaño)
+    imageQuality?: number; // Calidad de imágenes (0-1)
+    mapResolution?: 'high' | 'medium' | 'low'; // Resolución de mapas
 }
 
 interface AdvancedPDFExportModalProps {
@@ -105,7 +111,11 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
         includeOperationalKeys: true,
         includeEventDetails: true,
         includeFullDayMap: false,
-        includeSessionAnalysis: false
+        includeSessionAnalysis: false,
+        // ✅ CORRECCIÓN P1: Opciones de optimización
+        lightMode: false,
+        imageQuality: 0.85,
+        mapResolution: 'high' as const
     });
 
     // Actualizar opciones según la página
@@ -344,6 +354,60 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                         {getPageSpecificDescription()}
                     </Typography>
                 </Box>
+
+                <Divider sx={{ my: 3 }} />
+
+                {/* ✅ CORRECCIÓN P1: Opciones de Optimización */}
+                <Typography variant="subtitle1" gutterBottom sx={{ fontWeight: 600, mb: 1, mt: 2 }}>
+                    Opciones de Optimización
+                </Typography>
+
+                <FormControlLabel
+                    control={
+                        <Checkbox
+                            checked={options.lightMode ?? false}
+                            onChange={() => {
+                                const newLightMode = !(options.lightMode ?? false);
+                                setOptions({
+                                    ...options,
+                                    lightMode: newLightMode,
+                                    imageQuality: newLightMode ? 0.7 : 0.85,
+                                    mapResolution: newLightMode ? 'medium' : 'high'
+                                });
+                            }}
+                        />
+                    }
+                    label={
+                        <Box>
+                            <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                Modo Ligero
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                                Reduce calidad de imágenes y resolución de mapas para PDFs más pequeños y rápidos
+                            </Typography>
+                        </Box>
+                    }
+                    sx={{ mb: 2 }}
+                />
+
+                {!options.lightMode && (
+                    <Box sx={{ mb: 2, pl: 4 }}>
+                        <Typography variant="caption" color="text.secondary" sx={{ mb: 1, display: 'block' }}>
+                            Calidad de Imágenes: {Math.round((options.imageQuality ?? 0.85) * 100)}%
+                        </Typography>
+                        <Slider
+                            value={options.imageQuality ?? 0.85}
+                            min={0.5}
+                            max={1.0}
+                            step={0.05}
+                            onChange={(_, value) => setOptions({ ...options, imageQuality: value as number })}
+                            sx={{ width: '90%' }}
+                        />
+                        <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
+                            Resolución de Mapas: {options.mapResolution === 'high' ? 'Alta' : options.mapResolution === 'medium' ? 'Media' : 'Baja'}
+                        </Typography>
+                    </Box>
+                )}
 
                 <Divider sx={{ my: 3 }} />
 

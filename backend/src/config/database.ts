@@ -52,23 +52,25 @@ export const dbManager = {
             logger.info('Basic database connection verified');
 
             // Verificar el estado del pool de conexiones
-            const poolStatus = await pool.query<{ active_connections: string }[]>(`
+            const poolStatus = await pool.query<{ active_connections: string }>(`
         SELECT count(*)::text as active_connections 
         FROM pg_stat_activity 
         WHERE datname = current_database()
       `);
+            const firstRow = poolStatus.rows[0];
             logger.info('Database pool status:', {
-                activeConnections: Number(poolStatus.rows[0]?.active_connections || 0)
+                activeConnections: Number(firstRow?.active_connections ?? 0)
             });
 
             // Verificar que podemos acceder a una tabla
-            const tableCount = await pool.query<{ count: string }[]>(`
+            const tableCount = await pool.query<{ count: string }>(`
         SELECT COUNT(*)::text as count 
         FROM information_schema.tables 
         WHERE table_schema = 'public'
       `);
+            const countRow = tableCount.rows[0];
             logger.info('Database tables accessible:', {
-                tableCount: Number(tableCount.rows[0]?.count || 0)
+                tableCount: Number(countRow?.count ?? 0)
             });
 
             return true;

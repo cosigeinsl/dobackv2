@@ -16,6 +16,7 @@ import { kpiQualityService } from './KPIQualityService';
 import { kpisPrecomputedService } from './KPIsPrecomputedService';
 import { createLogger } from '../../utils/logger';
 import { debugLog, debugLogEntry, debugLogExit, debugLogBefore, debugLogAfter, debugLogBranch, debugLogError } from '../../utils/debugLogger';
+import { logAudit, AuditDecisionTypes } from '../../services/AuditService';
 
 const logger = createLogger('KPIsSummaryService');
 
@@ -118,7 +119,12 @@ export class KPIsSummaryService {
         }
 
         // Intentar usar KPIs precomputados si está habilitado
-        if (process.env.KPI_USE_PRECOMPUTED === 'true' && dateFrom && dateToExclusive) {
+        // ✅ CORRECCIÓN TEMPORAL: Deshabilitar KPIs precomputados para forzar cálculo desde sesiones
+        // Esto asegura que siempre se usen los datos más recientes de la BD
+        // TODO: Investigar por qué los KPIs precomputados tienen datos incorrectos
+        const usePrecomputed = false; // Temporalmente deshabilitado para diagnóstico
+        
+        if (usePrecomputed && process.env.KPI_USE_PRECOMPUTED === 'true' && dateFrom && dateToExclusive) {
             // #region agent log - Precomputed KPIs check
             debugLogBefore(
                 'KPIsSummaryService.ts:97',
@@ -159,6 +165,8 @@ export class KPIsSummaryService {
                 return precomputed;
             }
             logger.debug('📦 No hay KPIs precomputados disponibles, calculando desde sesiones');
+        } else {
+            logger.info('📦 Calculando KPIs desde sesiones (precomputados deshabilitados temporalmente para diagnóstico)');
         }
 
         // 1. Calcular timeline (estados operacionales)
@@ -184,6 +192,37 @@ export class KPIsSummaryService {
         });
 
         const { durations, counts, totalGapSeconds, gapSecondsByVehicle, perDayTotals } = timelineResult;
+
+        // ✅ LOG: Verificar tiempos calculados (formato legible)
+        const formatDurationForLog = (seconds: number): string => {
+            const totalMinutes = Math.floor(seconds / 60);
+            const days = Math.floor(totalMinutes / (24 * 60));
+            const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
+            const minutes = totalMinutes % 60;
+            return `${days}d:${hours.toString().padStart(2, '0')}h:${minutes.toString().padStart(2, '0')}m`;
+        };
+        
+        logger.info('🔍 KPIsSummaryService - Tiempos calculados desde timeline', {
+            clave0: `${durations[0]}s = ${formatDurationForLog(durations[0])}`,
+            clave1: `${durations[1]}s = ${formatDurationForLog(durations[1])}`,
+            clave2: `${durations[2]}s = ${formatDurationForLog(durations[2])}`,
+            clave3: `${durations[3]}s = ${formatDurationForLog(durations[3])}`,
+            clave5: `${durations[5]}s = ${formatDurationForLog(durations[5])}`,
+            totalSeconds: timelineResult.totalSeconds,
+            sessionIds: sessionIds.length,
+            dateFrom: dateFrom?.toISOString(),
+            dateToExclusive: dateToExclusive?.toISOString()
+        });
+        
+        // ✅ LOG ADICIONAL: Console.log para ver en terminal
+        console.log('🔍 KPIsSummaryService - Tiempos calculados:', {
+            'Clave 0 (Taller)': `${durations[0]}s = ${formatDurationForLog(durations[0])}`,
+            'Clave 1 (Parque)': `${durations[1]}s = ${formatDurationForLog(durations[1])}`,
+            'Clave 2 (Emergencia)': `${durations[2]}s = ${formatDurationForLog(durations[2])}`,
+            'Clave 3 (Incendio)': `${durations[3]}s = ${formatDurationForLog(durations[3])}`,
+            'Clave 5 (Regreso)': `${durations[5]}s = ${formatDurationForLog(durations[5])}`,
+            'Total': `${timelineResult.totalSeconds}s = ${formatDurationForLog(timelineResult.totalSeconds)}`
+        });
 
         // #region agent log - Timeline calculation result
         debugLogAfter(
@@ -235,7 +274,45 @@ export class KPIsSummaryService {
                 timelineTotal: timelineResult.totalSeconds,
                 diff
             });
+            
+            // ✅ PLASMA: Auditar inconsistencia en cálculo de KPIs
+            logAudit({
+                decision: AuditDecisionTypes.CALCULATE_KPI,
+                who: 'SYSTEM',
+                what: {
+                    organizationId,
+                    sessionIds: sessionIds.length,
+                    inconsistency: true,
+                    diff,
+                    sumOfAllKeys,
+                    timelineTotal: timelineResult.totalSeconds,
+                    durations: durations
+                },
+                why: `Inconsistency detected: diff = ${diff}s between sum of keys and timeline total`,
+                confidence: 0.8, // Menor confianza si hay inconsistencia
+                organizationId
+            }).catch(err => {
+                logger.debug(`Error en auditoría de KPIs: ${err.message}`);
+            });
         } else {
+            // ✅ PLASMA: Auditar cálculo exitoso de KPIs (solo si no hay inconsistencia)
+            logAudit({
+                decision: AuditDecisionTypes.CALCULATE_KPI,
+                who: 'SYSTEM',
+                what: {
+                    organizationId,
+                    sessionIds: sessionIds.length,
+                    inconsistency: false,
+                    sumOfAllKeys,
+                    timelineTotal: timelineResult.totalSeconds,
+                    diff
+                },
+                why: `KPIs calculated successfully with ${sessionIds.length} sessions`,
+                confidence: 1.0,
+                organizationId
+            }).catch(err => {
+                logger.debug(`Error en auditoría de KPIs: ${err.message}`);
+            });
             // #region agent log - Consistency OK
             debugLogAfter(
                 'KPIsSummaryService.ts:127',
@@ -491,19 +568,58 @@ export class KPIsSummaryService {
             }));
 
         const summary: SummaryResult = {
-            states: {
-                states: KPI_KEYS.map(clave => ({
+            states: (() => {
+                const statesArray = KPI_KEYS.map(clave => ({
                     key: clave,
                     name: KPI_STATE_NAMES[clave],
                     duration_seconds: durations[clave],
                     duration_formatted: formatDuration(durations[clave]),
                     count: counts[clave] || 0
-                })),
-                total_time_seconds: totalTime,
-                total_time_formatted: formatDuration(totalTime),
-                time_outside_station: timeOutside,
-                time_outside_formatted: formatDuration(timeOutside)
-            },
+                }));
+
+                // ✅ VALIDACIÓN: Verificar que statesArray es un array y tiene la estructura correcta
+                if (!Array.isArray(statesArray)) {
+                    logger.error('❌ ERROR CRÍTICO: statesArray no es un array', { type: typeof statesArray });
+                }
+                if (statesArray.length !== KPI_KEYS.length) {
+                    logger.warn('⚠️ ADVERTENCIA: statesArray tiene longitud incorrecta', {
+                        esperado: KPI_KEYS.length,
+                        actual: statesArray.length
+                    });
+                }
+
+                // ✅ LOG: Verificar valores exactos que se devuelven
+                logger.info('🔍 KPIsSummaryService - Estados que se devuelven al Panel:', {
+                    estructura: 'states.states es un array',
+                    longitud: statesArray.length,
+                    claves: statesArray.map(s => s.key),
+                    clave0: { segundos: durations[0], formateado: formatDuration(durations[0]), count: counts[0] || 0 },
+                    clave1: { segundos: durations[1], formateado: formatDuration(durations[1]), count: counts[1] || 0 },
+                    clave2: { segundos: durations[2], formateado: formatDuration(durations[2]), count: counts[2] || 0 },
+                    clave3: { segundos: durations[3], formateado: formatDuration(durations[3]), count: counts[3] || 0 },
+                    clave5: { segundos: durations[5], formateado: formatDuration(durations[5]), count: counts[5] || 0 },
+                    total: { segundos: totalTime, formateado: formatDuration(totalTime) },
+                    time_outside: { segundos: timeOutside, formateado: formatDuration(timeOutside) }
+                });
+
+                // ✅ VALIDACIÓN: Verificar que time_outside_station sea la suma de claves 2+3+5
+                const calculatedTimeOutside = durations[2] + durations[3] + durations[5];
+                if (Math.abs(timeOutside - calculatedTimeOutside) > 1) {
+                    logger.warn('⚠️ ADVERTENCIA: time_outside_station no coincide con suma de claves 2+3+5', {
+                        time_outside_station: timeOutside,
+                        calculado: calculatedTimeOutside,
+                        diferencia: Math.abs(timeOutside - calculatedTimeOutside)
+                    });
+                }
+
+                return {
+                    states: statesArray,
+                    total_time_seconds: totalTime,
+                    total_time_formatted: formatDuration(totalTime),
+                    time_outside_station: timeOutside,
+                    time_outside_formatted: formatDuration(timeOutside)
+                };
+            })(),
             activity,
             stability,
             quality,

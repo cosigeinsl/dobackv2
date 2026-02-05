@@ -118,6 +118,7 @@ export enum Permission {
     SYSTEM_VIEW_LOGS = 'system.logs.view',
     SYSTEM_VIEW_DIAGNOSTICS = 'system.diagnostics.view',
     SYSTEM_VIEW_PROCESSING = 'system.processing.view',
+    SYSTEM_STATUS_VIEW = 'system.status.view',
     SYSTEM_REGENERATE_EVENTS = 'system.regenerate.events',
 
     // ==================== BASE DE CONOCIMIENTO ====================

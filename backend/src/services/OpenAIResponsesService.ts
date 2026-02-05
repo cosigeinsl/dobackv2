@@ -12,7 +12,8 @@
  * ✅ Function calling (internally-tagged, strict by default)
  * ✅ Fallback a modo simulado si no hay API key
  * ✅ Caché y optimización de costos
- * 
+ * ✅ OpenAI opcional: si el paquete 'openai' no está instalado, solo modo simulado
+ *
  * DIFERENCIAS VS CHAT COMPLETIONS:
  * - Input: string o array de items (vs messages array)
  * - Output: array de items (vs choices)
@@ -24,7 +25,6 @@
  * - Lower costs: 40-80% mejor cache utilization
  */
 
-import OpenAI from 'openai';
 import { logger } from '../utils/logger';
 
 // ==================== TIPOS E INTERFACES ====================
@@ -178,21 +178,43 @@ interface AIResponse {
     };
 }
 
+/** Cliente OpenAI (cargado dinámicamente si el paquete está instalado) */
+type OpenAIClient = { responses: { create: (opts: unknown) => Promise<{ id: string; output_text: string; output: unknown[]; model: string; created_at: number }> } } | null;
+
 export class OpenAIResponsesService {
-    private client: OpenAI;
+    private client: OpenAIClient = null;
+    private clientPromise: Promise<OpenAIClient> | null = null;
     private defaultModel = 'gpt-5';
 
     constructor() {
         const apiKey = process.env.OPENAI_API_KEY;
-        
         if (!apiKey) {
             logger.warn('⚠️ OPENAI_API_KEY no configurada - servicio en modo simulado');
-            // No lanzar error, permitir modo simulado
         }
+    }
 
-        this.client = new OpenAI({
-            apiKey: apiKey || 'sk-simulated-key'
-        });
+    /**
+     * Carga el cliente OpenAI de forma lazy (import dinámico).
+     * Si el paquete 'openai' no está instalado, retorna null y se usa solo modo simulado.
+     */
+    private async getClient(): Promise<OpenAIClient> {
+        if (this.client) return this.client;
+        if (this.clientPromise) return this.clientPromise;
+        this.clientPromise = (async () => {
+            try {
+                const openai = await import('openai');
+                this.client = new (openai as { default: new (opts: { apiKey: string }) => OpenAIClient }).default({
+                    apiKey: process.env.OPENAI_API_KEY || 'sk-simulated-key'
+                });
+                return this.client;
+            } catch (err) {
+                logger.warn('OpenAI no disponible (módulo no instalado) - solo modo simulado', {
+                    error: err instanceof Error ? err.message : String(err)
+                });
+                return null;
+            }
+        })();
+        return this.clientPromise;
     }
 
     /**
@@ -200,8 +222,9 @@ export class OpenAIResponsesService {
      */
     async createResponse(params: ResponsesInput): Promise<AIResponse> {
         try {
-            if (!process.env.OPENAI_API_KEY) {
-                logger.info('Generando respuesta simulada (OPENAI_API_KEY no configurada)');
+            const client = await this.getClient();
+            if (!client || !process.env.OPENAI_API_KEY) {
+                logger.info('Generando respuesta simulada (OpenAI no configurado o no instalado)');
                 return this.simulateResponse(params);
             }
 
@@ -211,7 +234,7 @@ export class OpenAIResponsesService {
                 hasPreviousResponse: !!params.previous_response_id
             });
 
-            const response = await this.client.responses.create({
+            const response = await client.responses.create({
                 model: params.model || this.defaultModel,
                 input: params.input,
                 instructions: params.instructions,
@@ -231,8 +254,9 @@ export class OpenAIResponsesService {
 
             return {
                 id: response.id,
+                object: 'response',
                 output_text: response.output_text,
-                output: response.output,
+                output: response.output as ResponseItem[],
                 reasoning_summary: this.extractReasoningSummary(response.output),
                 model: response.model,
                 created_at: response.created_at
@@ -750,6 +774,7 @@ Consulta la documentación para más información.`;
 
         return {
             id: `sim_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            object: 'response',
             output_text: simulatedText,
             output: [
                 {

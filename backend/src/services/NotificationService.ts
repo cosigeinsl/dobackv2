@@ -62,4 +62,12 @@ export class NotificationService {
     async sendPasswordChangeNotification(email: string): Promise<void> {
         logger.info('Notificando cambio de contraseña', { email });
     }
+
+    async sendPasswordResetEmail(email: string, resetToken: string): Promise<void> {
+        logger.info('Enviando email de restablecimiento de contraseña', { email });
+    }
+
+    async sendVerificationEmail(email: string, verificationToken: string): Promise<void> {
+        logger.info('Enviando email de verificación', { email });
+    }
 }

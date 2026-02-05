@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { logger } from './logger';
 
 export const hashPassword = async (password: string): Promise<string> => {

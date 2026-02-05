@@ -78,10 +78,10 @@ export class PerformanceService {
                     prisma.session.findMany({
                         where,
                         include: {
-                            vehicle: {
+                            Vehicle: {
                                 select: { id: true, name: true, licensePlate: true }
                             },
-                            user: {
+                            User: {
                                 select: { id: true, name: true, email: true }
                             }
                         },
@@ -156,7 +156,7 @@ export class PerformanceService {
                 const where: any = { organizationId };
 
                 if (vehicleId) {
-                    where.vehicles = {
+                    where.EventVehicle = {
                         some: { vehicleId }
                     };
                 }
@@ -172,9 +172,9 @@ export class PerformanceService {
                     prisma.event.findMany({
                         where,
                         include: {
-                            vehicles: {
+                            EventVehicle: {
                                 select: {
-                                    vehicle: {
+                                    Vehicle: {
                                         select: { id: true, name: true, licensePlate: true }
                                     }
                                 }

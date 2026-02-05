@@ -390,7 +390,7 @@ export class PartialRecoveryService {
 
         for (const encoding of encodings) {
             try {
-                const content = await fs.readFile(filePath, encoding);
+                const content = await fs.readFile(filePath, { encoding: encoding as BufferEncoding }) as string;
                 const lines = content.split('\n');
                 const recoveredData: any[] = [];
                 const errors: string[] = [];
@@ -491,7 +491,7 @@ export class PartialRecoveryService {
 
         for (const encoding of encodings) {
             try {
-                const content = await fs.readFile(filePath, encoding);
+                const content = await fs.readFile(filePath, { encoding: encoding as BufferEncoding }) as string;
                 if (content.length > 0) {
                     return content;
                 }

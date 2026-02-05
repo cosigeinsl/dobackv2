@@ -42,6 +42,11 @@ Este script único:
 - **Usuario:** antoniohermoso92@manager.com
 - **Password:** password123
 
+### **Instalación / despliegue con Docker (Windows y Ubuntu)**
+
+- **Dev:** db + redis en Docker, backend y frontend en local con `iniciar.ps1`. Ver [docs/INFRAESTRUCTURA/INSTALACION-LOCAL-DOCKER.md](docs/INFRAESTRUCTURA/INSTALACION-LOCAL-DOCKER.md).
+- **Prod/Comercial:** todo el stack en docker-compose (db, redis, backend, frontend). Resumen: copiar `.env.docker.example` a `.env`, (opcional) restaurar backup con `scripts/backup/restore-backup-en-docker.ps1` o `.sh`, luego `docker compose up -d`. Verificación del stack: `.\scripts\verify-docker-stack.ps1` (ver [INSTALACION-LOCAL-DOCKER](docs/INFRAESTRUCTURA/INSTALACION-LOCAL-DOCKER.md)).
+
 ---
 
 ## 📚 DOCUMENTACIÓN ORGANIZADA

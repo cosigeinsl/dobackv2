@@ -7,7 +7,8 @@ export async function createInitialMigrations(prisma: PrismaClient) {
         const defaultOrg = await prisma.organization.create({
             data: {
                 name: 'Default Organization',
-                description: 'Default organization for testing'
+                apiKey: `default-${Date.now()}`,
+                updatedAt: new Date()
             }
         });
 
@@ -18,7 +19,8 @@ export async function createInitialMigrations(prisma: PrismaClient) {
                 name: 'Admin User',
                 password: '$2b$10$K7L1OJ45/4Y2nIvhRVpCe.FSmhDdWoXehVzJptJ/op0lSsvqNu9Uu', // 'admin123'
                 role: 'ADMIN',
-                organizationId: defaultOrg.id
+                Organization: { connect: { id: defaultOrg.id } },
+                updatedAt: new Date()
             }
         });
 
@@ -27,9 +29,12 @@ export async function createInitialMigrations(prisma: PrismaClient) {
             data: {
                 name: 'Test Vehicle',
                 model: 'Test Model',
-                plateNumber: 'TEST-001',
+                licensePlate: 'TEST-001',
+                identifier: 'TEST-001',
+                type: 'OTHER',
                 status: 'ACTIVE',
-                organizationId: defaultOrg.id
+                Organization: { connect: { id: defaultOrg.id } },
+                updatedAt: new Date()
             }
         });
 

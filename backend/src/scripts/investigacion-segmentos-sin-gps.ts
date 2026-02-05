@@ -163,7 +163,7 @@ async function investigarSegmentosSinGPS() {
         const gpsCount = await prisma.gpsMeasurement.count({
             where: { sessionId }
         });
-        const segmentosCount = await prisma.operational_state_segments.count({
+        const segmentosCount = await prisma.operationalStateSegment.count({
             where: { sessionId: sessionId as string }
         });
         console.log(`   Sesión ${sessionId.substring(0, 8)}...: ${gpsCount} GPS, ${segmentosCount} segmentos`);

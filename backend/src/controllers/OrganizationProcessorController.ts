@@ -2,6 +2,7 @@ import { exec } from 'child_process';
 import { Request, Response } from 'express';
 import path from 'path';
 import { promisify } from 'util';
+import { AuthRequest } from '../types/auth';
 import { logger } from '../utils/logger';
 
 const execAsync = promisify(exec);
@@ -13,7 +14,7 @@ export class OrganizationProcessorController {
     async processOrganizationSessions(req: Request, res: Response) {
         try {
             const orgId = req.orgId!;
-            const userId = req.user?.id!;
+            const userId = (req as AuthRequest).user?.id!;
 
             logger.info('Iniciando procesamiento de sesiones de organización', {
                 orgId,

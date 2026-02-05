@@ -425,4 +425,177 @@ describe('EventDetectorWithGPS - Integración Fases -1 y 0', () => {
             expect(evento!.type).toContain('FRENADA');
         });
     });
+    
+    describe('Filtrado SI > 0.50', () => {
+        it('NO debe guardar evento con SI = 0.60', async () => {
+            // Arrange: Muestra con SI > 0.50
+            const mockData = [{
+                timestamp: new Date('2025-01-15T10:10:00Z'),
+                si: 0.60,  // SI > 0.50 → NO debe guardarse
+                ax: 2.0,
+                ay: 1.0,
+                az: 9.81,
+                gx: 5,
+                gy: 10,
+                gz: 3,
+                roll: 2,
+                pitch: 1,
+                yaw: 0,
+                accmag: 10.2,
+                lat: 40.416775,
+                lon: -3.703790,
+                speed: 30,
+                interpolatedGPS: false
+            }];
+            
+            (dataCorrelationService.correlacionarSesion as jest.Mock).mockResolvedValue({
+                estabilidadConGPS: mockData,
+                gpsConRotativo: mockData.map(d => ({
+                    timestamp: d.timestamp,
+                    rotativoOn: false
+                }))
+            });
+            
+            // Act
+            const result = await detector.detectarYGuardarEventos(TEST_SESSION_ID);
+            
+            // Assert
+            expect(result.guardados).toBe(0);  // NO debe guardar eventos con SI > 0.50
+            
+            const evento = await prisma.stability_events.findFirst({
+                where: { session_id: TEST_SESSION_ID }
+            });
+            
+            expect(evento).toBeNull();  // No debe existir evento
+        });
+        
+        it('SÍ debe guardar evento con SI = 0.45 como LEVE', async () => {
+            // Arrange: Muestra con SI <= 0.50
+            const mockData = [{
+                timestamp: new Date('2025-01-15T10:11:00Z'),
+                si: 0.45,  // SI <= 0.50 → SÍ debe guardarse como LEVE
+                ax: 3.0,
+                ay: 2.0,
+                az: 9.81,
+                gx: 8,
+                gy: 12,
+                gz: 5,
+                roll: 4,
+                pitch: 2,
+                yaw: 0,
+                accmag: 10.5,
+                lat: 40.416775,
+                lon: -3.703790,
+                speed: 40,
+                interpolatedGPS: false
+            }];
+            
+            (dataCorrelationService.correlacionarSesion as jest.Mock).mockResolvedValue({
+                estabilidadConGPS: mockData,
+                gpsConRotativo: mockData.map(d => ({
+                    timestamp: d.timestamp,
+                    rotativoOn: false
+                }))
+            });
+            
+            // Act
+            const result = await detector.detectarYGuardarEventos(TEST_SESSION_ID);
+            
+            // Assert
+            expect(result.guardados).toBe(1);
+            
+            const evento = await prisma.stability_events.findFirst({
+                where: { session_id: TEST_SESSION_ID }
+            });
+            
+            expect(evento).not.toBeNull();
+            expect(evento!.severity).toBe('LEVE');  // 0.35 < SI <= 0.50 → LEVE
+        });
+        
+        it('SÍ debe guardar evento con SI = 0.25 como MODERADA', async () => {
+            // Arrange: Muestra con SI en rango MODERADA
+            const mockData = [{
+                timestamp: new Date('2025-01-15T10:12:00Z'),
+                si: 0.25,  // 0.20 < SI <= 0.35 → MODERADA
+                ax: 4.0,
+                ay: 2.5,
+                az: 9.81,
+                gx: 15,
+                gy: 18,
+                gz: 6,
+                roll: 6,
+                pitch: 3,
+                yaw: 0,
+                accmag: 11.0,
+                lat: 40.416775,
+                lon: -3.703790,
+                speed: 45,
+                interpolatedGPS: false
+            }];
+            
+            (dataCorrelationService.correlacionarSesion as jest.Mock).mockResolvedValue({
+                estabilidadConGPS: mockData,
+                gpsConRotativo: mockData.map(d => ({
+                    timestamp: d.timestamp,
+                    rotativoOn: false
+                }))
+            });
+            
+            // Act
+            const result = await detector.detectarYGuardarEventos(TEST_SESSION_ID);
+            
+            // Assert
+            expect(result.guardados).toBe(1);
+            
+            const evento = await prisma.stability_events.findFirst({
+                where: { session_id: TEST_SESSION_ID }
+            });
+            
+            expect(evento).not.toBeNull();
+            expect(evento!.severity).toBe('MODERADA');  // 0.20 < SI <= 0.35 → MODERADA
+        });
+        
+        it('SÍ debe guardar evento con SI = 0.15 como GRAVE', async () => {
+            // Arrange: Muestra con SI en rango GRAVE
+            const mockData = [{
+                timestamp: new Date('2025-01-15T10:13:00Z'),
+                si: 0.15,  // SI <= 0.20 → GRAVE
+                ax: 6.0,
+                ay: -4.0,
+                az: 9.81,
+                gx: 25,
+                gy: 30,
+                gz: 8,
+                roll: 10,
+                pitch: 4,
+                yaw: 0,
+                accmag: 12.0,
+                lat: 40.416775,
+                lon: -3.703790,
+                speed: 50,
+                interpolatedGPS: false
+            }];
+            
+            (dataCorrelationService.correlacionarSesion as jest.Mock).mockResolvedValue({
+                estabilidadConGPS: mockData,
+                gpsConRotativo: mockData.map(d => ({
+                    timestamp: d.timestamp,
+                    rotativoOn: false
+                }))
+            });
+            
+            // Act
+            const result = await detector.detectarYGuardarEventos(TEST_SESSION_ID);
+            
+            // Assert
+            expect(result.guardados).toBe(1);
+            
+            const evento = await prisma.stability_events.findFirst({
+                where: { session_id: TEST_SESSION_ID }
+            });
+            
+            expect(evento).not.toBeNull();
+            expect(evento!.severity).toBe('GRAVE');  // SI <= 0.20 → GRAVE
+        });
+    });
 });

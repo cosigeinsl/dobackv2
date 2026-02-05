@@ -8,7 +8,7 @@ import { CreateReportDto } from '../../dtos/createReportDto';
 import { getStabilityEvents } from '../../services/StabilityEventService';
 import { logger } from '../../utils/logger';
 import { createSpeedStabilityChart } from './chart';
-import { fetchMapboxStatic } from './mapbox';
+import { fetchStaticMap } from './staticMap';
 
 
 
@@ -98,14 +98,16 @@ export async function buildReportPdf(report: Report): Promise<BuildResult> {
         const nearestGps = nearestPoint(gpsData, event.timestamp);
         const nearestCan = nearestPoint(canData, event.timestamp);
 
+        const gpsPoint = nearestGps as { timestamp: Date; latitude?: number; longitude?: number; speed?: number } | null;
+        const canPoint = nearestCan as { timestamp: Date; engineRpm?: number } | null;
         return {
             ...event,
-            lat: event.lat === 0 && nearestGps ? nearestGps.latitude : event.lat,
-            lon: event.lon === 0 && nearestGps ? nearestGps.longitude : event.lon,
-            can: nearestCan
+            lat: event.lat === 0 && gpsPoint ? (gpsPoint.latitude ?? event.lat) : event.lat,
+            lon: event.lon === 0 && gpsPoint ? (gpsPoint.longitude ?? event.lon) : event.lon,
+            can: canPoint
                 ? {
-                      vehicleSpeed: nearestGps?.speed || 0,
-                      engineRPM: nearestCan.engineRpm || 0,
+                      vehicleSpeed: (gpsPoint?.speed as number | undefined) ?? 0,
+                      engineRPM: canPoint.engineRpm ?? 0,
                       rotativo: false // Campo no disponible en BD, usar false por defecto
                   }
                 : undefined
@@ -186,9 +188,9 @@ export async function buildReportPdf(report: Report): Promise<BuildResult> {
     let mapBuffer: Buffer | null = null;
     if (filteredEvents.length) {
         try {
-            mapBuffer = await fetchMapboxStatic(filteredEvents[0].lat, filteredEvents[0].lon);
+            mapBuffer = await fetchStaticMap(filteredEvents[0].lat, filteredEvents[0].lon);
         } catch (e) {
-            logger.warn('Mapbox error', e);
+            logger.warn('Mapa estático (tiles) error', e);
         }
     }
 
@@ -326,17 +328,17 @@ export async function buildReportPdf(report: Report): Promise<BuildResult> {
 
                 pageEvents.forEach((ev, idx) => {
                     const globalIdx = startIdx + idx;
-                    const gps = nearestPoint(gpsData, ev.timestamp);
-                    const si = nearestPoint(siSeries, ev.timestamp);
-                    const rpm = nearestPoint(canSeries, ev.timestamp);
+                    const gps = nearestPoint(gpsData, ev.timestamp) as { timestamp: Date; speed?: number } | null;
+                    const si = nearestPoint(siSeries, ev.timestamp) as { timestamp: Date; si?: number } | null;
+                    const rpm = nearestPoint(canSeries, ev.timestamp) as { timestamp: Date; engineRpm?: number } | null;
 
                     const row = [
                         (globalIdx + 1).toString(),
                         new Date(ev.timestamp).toLocaleTimeString('es-ES'),
                         ev.type,
-                        gps ? gps.speed.toFixed(1) : 'N/A',
-                        si ? si.si.toFixed(3) : 'N/A',
-                        rpm ? rpm.engineRpm.toFixed(0) : 'N/A',
+                        gps && gps.speed != null ? Number(gps.speed).toFixed(1) : 'N/A',
+                        si && si.si != null ? Number(si.si).toFixed(3) : 'N/A',
+                        rpm && rpm.engineRpm != null ? Number(rpm.engineRpm).toFixed(0) : 'N/A',
                         ev.lat.toFixed(4),
                         ev.lon.toFixed(4)
                     ];

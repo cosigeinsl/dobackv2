@@ -14,6 +14,6 @@ router.post(
     controller.createEvent.bind(controller)
 );
 router.get('/', authenticate, controller.getEvents.bind(controller));
-router.get('/stats', authenticate, controller.getEventStats.bind(controller));
+router.get('/stats', authenticate, controller.getEvents.bind(controller));
 
 export default router;

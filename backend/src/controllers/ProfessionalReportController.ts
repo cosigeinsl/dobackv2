@@ -1,5 +1,6 @@
 
 import { Request, Response } from 'express';
+import { AuthRequest } from '../types/auth';
 import { prisma } from '../lib/prisma';
 import fs from 'fs';
 import path from 'path';
@@ -89,7 +90,7 @@ export class ProfessionalReportController {
 
             if (!reportId) {
                 logger.warn('Intento de descarga sin reportId', {
-                    userId: req.user?.id || 'desconocido'
+                    userId: (req as AuthRequest).user?.id || 'desconocido'
                 });
                 return res.status(400).json({
                     success: false,
@@ -114,7 +115,7 @@ export class ProfessionalReportController {
 
             // Log de intento de descarga
             logger.info('Intento de descarga de reporte profesional', {
-                userId: req.user?.id || 'desconocido',
+                userId: (req as AuthRequest).user?.id || 'desconocido',
                 reportId,
                 filePath,
                 fileExists
@@ -130,8 +131,9 @@ export class ProfessionalReportController {
             }
 
             // Log de auditoría (F3)
-            const userId = req.user?.id || 'desconocido';
-            const organizationId = req.user?.organizationId || 'desconocido';
+            const authReq = req as AuthRequest;
+            const userId = authReq.user?.id || 'desconocido';
+            const organizationId = authReq.user?.organizationId || 'desconocido';
             logger.info('Descarga de reporte profesional', {
                 userId,
                 organizationId,
@@ -256,7 +258,7 @@ export class ProfessionalReportController {
     async listProfessionalReports(req: Request, res: Response) {
         try {
             const REPORTS_DIR = process.env.REPORTS_DIR || path.resolve('./reports');
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as AuthRequest).user?.organizationId;
 
             logger.info('Iniciando listado de reportes profesionales', {
                 REPORTS_DIR,

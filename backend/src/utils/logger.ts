@@ -55,11 +55,13 @@ const consoleFormat = winston.format.combine(
     winston.format.timestamp({ format: 'HH:mm:ss' }),
     winston.format.colorize(),
     winston.format.printf(({ timestamp, level, message, ...meta }) => {
-        // ✅ CORRECCIÓN: Asegurar encoding UTF-8 correcto
+            // ✅ CORRECCIÓN: Asegurar encoding UTF-8 correcto
         const utf8Message = typeof message === 'string' ? message : String(message);
 
-        // ✅ DETECCIÓN: Logs de correlación/diagnóstico que necesitan mostrar objeto completo
-        const isCorrelationLog = utf8Message.includes('[CORRELACIÓN GPS]') || utf8Message.includes('[DIAGNÓSTICO SI]');
+        // ✅ DETECCIÓN: Logs de correlación/diagnóstico/eventos que necesitan mostrar objeto completo
+        const isCorrelationLog = utf8Message.includes('[CORRELACIÓN GPS]') || 
+                                  utf8Message.includes('[DIAGNÓSTICO SI]') || 
+                                  utf8Message.includes('[EVENTOS ESTABILIDAD]');
 
         // ✅ FIX: Recuperar args pasados como splat (por format.splat)
         const splatArgs = (meta as any)[SPLAT];
@@ -92,17 +94,18 @@ const consoleFormat = winston.format.combine(
         // ✅ Logs normales: filtrar solo campos relevantes
         const relevantMeta = Object.entries(effectiveMeta).reduce((acc, [key, value]) => {
             // Ignorar símbolos y campos internos de Winston
-            if (typeof key === 'symbol' || key === SPLAT) return acc;
-            if (['method', 'url', 'status', 'duration', 'error', 'timestamp'].includes(key)) {
+            if (typeof key === 'symbol') return acc;
+            // SPLAT es un símbolo, así que nunca será igual a un string key
+                if (['method', 'url', 'status', 'duration', 'error', 'timestamp'].includes(key)) {
                 acc[key] = value instanceof Error ? value.message : value;
-            }
-            return acc;
-        }, {} as Record<string, any>);
+                }
+                return acc;
+            }, {} as Record<string, any>);
 
-        if (Object.keys(relevantMeta).length > 0) {
-            msg += ` ${JSON.stringify(relevantMeta)}`;
-        }
-        return msg;
+            if (Object.keys(relevantMeta).length > 0) {
+                msg += ` ${JSON.stringify(relevantMeta)}`;
+            }
+            return msg;
     })
 );
 
@@ -121,16 +124,16 @@ const logTransports: winston.transport[] = [
 // ✅ CORRECCIÓN: Agregar transporte de archivo solo si se especifica LOG_FILE
 if (process.env.LOG_FILE) {
     // Resolver la ruta del log relativa al directorio del backend
-    const logFilePath = path.isAbsolute(process.env.LOG_FILE)
-        ? process.env.LOG_FILE
+    const logFilePath = path.isAbsolute(process.env.LOG_FILE) 
+        ? process.env.LOG_FILE 
         : path.join(process.cwd(), process.env.LOG_FILE);
-
+    
     // Crear directorio si no existe
     const logFileDir = path.dirname(logFilePath);
     if (!fs.existsSync(logFileDir)) {
         fs.mkdirSync(logFileDir, { recursive: true });
     }
-
+    
     logTransports.push(
         new winston.transports.File({
             filename: logFilePath,
@@ -150,12 +153,12 @@ if (process.env.ENABLE_DB_LOGGING === 'true') {
                 setImmediate(async () => {
                     try {
                         const logData = JSON.parse(log);
-
+                        
                         // Filtrar solo logs importantes (no debug en producción)
                         if (process.env.NODE_ENV === 'production' && logData.level === 'debug') {
                             return;
                         }
-
+                        
                         // Extraer información del contexto
                         const context = logData.context || {};
                         const requestId = logData.requestId || context.requestId;
@@ -244,7 +247,7 @@ export const createLogger = (context: string) => {
             // ✅ Asegurar que el mensaje se trata como UTF-8
             const utf8Message = typeof message === 'string' ? message : String(message);
             logger.error(`[${context}] ${utf8Message}`, ...args);
-
+            
             // ✅ DEBUG MODE: Integrar con debug logger si está habilitado
             if (isDebugModeEnabled()) {
                 debugLog({
@@ -257,7 +260,7 @@ export const createLogger = (context: string) => {
         warn: (message: string, ...args: any[]) => {
             const utf8Message = typeof message === 'string' ? message : String(message);
             logger.warn(`[${context}] ${utf8Message}`, ...args);
-
+            
             // ✅ DEBUG MODE: Integrar con debug logger si está habilitado
             if (isDebugModeEnabled()) {
                 debugLog({
@@ -275,7 +278,7 @@ export const createLogger = (context: string) => {
             if (!isCommonRequest) {
                 const utf8Message = typeof message === 'string' ? message : String(message);
                 logger.info(`[${context}] ${utf8Message}`, ...args);
-
+                
                 // ✅ DEBUG MODE: Integrar con debug logger si está habilitado (solo para requests no comunes)
                 if (isDebugModeEnabled()) {
                     debugLog({
@@ -291,7 +294,7 @@ export const createLogger = (context: string) => {
             if (process.env.NODE_ENV !== 'production') {
                 const utf8Message = typeof message === 'string' ? message : String(message);
                 logger.debug(`[${context}] ${utf8Message}`, ...args);
-
+                
                 // ✅ DEBUG MODE: Integrar con debug logger si está habilitado
                 if (isDebugModeEnabled()) {
                     debugLog({

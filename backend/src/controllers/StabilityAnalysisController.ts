@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { z } from 'zod';
 import { StabilityMeasurementRepository } from '../repositories/StabilityMeasurementRepository';
 import { StabilityAnalysisService } from '../services/StabilityAnalysisService';
+import { StabilityMeasurements } from '../types/stability';
 import { logger } from '../utils/logger';
 
 // Esquema de validación para las mediciones de estabilidad
@@ -49,11 +50,11 @@ export class StabilityAnalysisController {
                     id: crypto.randomUUID()
                 }));
 
-            // Guardar las mediciones
-            await this.measurementRepository.saveBatch(measurements);
+            // Guardar las mediciones (schema del controller puede diferir de StabilityMeasurements)
+            await this.measurementRepository.saveBatch(measurements as StabilityMeasurements[]);
 
             // Analizar las mediciones
-            const metrics = await this.stabilityAnalysisService.analyzeStabilityData(measurements);
+            const metrics = await this.stabilityAnalysisService.analyzeStabilityData(measurements as StabilityMeasurements[]);
 
             res.json({
                 success: true,

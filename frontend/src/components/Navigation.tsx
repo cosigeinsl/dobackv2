@@ -14,6 +14,7 @@ import {
     Build as OperationsIcon,
     Person as ProfileIcon,
     Assignment as ReportIcon,
+    School as FormacionIcon,
     ShowChart as StabilityIcon,
     Memory as TelemetryIcon,
     Assessment as AssessmentIcon,
@@ -237,6 +238,12 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             icon: <ReportIcon fontSize="small" />,
             allowedRoles: [UserRole.MANAGER],
         },
+        {
+            text: 'Formación',
+            path: '/formacion/visor',
+            icon: <FormacionIcon fontSize="small" />,
+            allowedRoles: [UserRole.MANAGER],
+        },
         // ✅ OCULTADO TEMPORALMENTE: Informe Diario Operativo
         // {
         //     text: 'Informe Diario Operativo',
@@ -336,17 +343,18 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                         primaryTypographyProps={{ fontSize: '0.85rem' }}
                     />
                 </MenuItem>
-                {/* Reportes Automatizados - Disponible para todos los usuarios */}
-                <MenuItem component={Link} to="/automated-reports" onClick={handleUserMenuClose} dense>
-                    <ListItemIcon>
-                        <EmailIcon fontSize="small" />
-                    </ListItemIcon>
-                    <ListItemText
-                        primary="Reportes Automatizados"
-                        primaryTypographyProps={{ fontSize: '0.85rem' }}
-                    />
-                </MenuItem>
-
+                {/* Reportes Automatizados - Solo ADMIN (redirige a /reports; managers sin acceso) */}
+                {!isManager && (
+                    <MenuItem component={Link} to="/automated-reports" onClick={handleUserMenuClose} dense>
+                        <ListItemIcon>
+                            <EmailIcon fontSize="small" />
+                        </ListItemIcon>
+                        <ListItemText
+                            primary="Reportes Automatizados"
+                            primaryTypographyProps={{ fontSize: '0.85rem' }}
+                        />
+                    </MenuItem>
+                )}
                 <MenuItem component={Link} to="/ingestion" onClick={handleUserMenuClose} dense>
                     <ListItemIcon>
                         <HistoryIcon fontSize="small" />
@@ -494,18 +502,18 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                             primaryTypographyProps={{ fontSize: '0.85rem' }}
                         />
                     </MenuItem>
-
-                    {/* Reportes Automatizados - Disponible para todos los usuarios */}
-                    <MenuItem component={Link} to="/automated-reports" onClick={handleUserMenuClose} dense>
-                        <ListItemIcon>
-                            <EmailIcon fontSize="small" />
-                        </ListItemIcon>
-                        <ListItemText
-                            primary="Reportes Automatizados"
-                            primaryTypographyProps={{ fontSize: '0.85rem' }}
-                        />
-                    </MenuItem>
-
+                    {/* Reportes Automatizados - Solo ADMIN (redirige a /reports; managers sin acceso) */}
+                    {!isManager && (
+                        <MenuItem component={Link} to="/automated-reports" onClick={handleUserMenuClose} dense>
+                            <ListItemIcon>
+                                <EmailIcon fontSize="small" />
+                            </ListItemIcon>
+                            <ListItemText
+                                primary="Reportes Automatizados"
+                                primaryTypographyProps={{ fontSize: '0.85rem' }}
+                            />
+                        </MenuItem>
+                    )}
                     <MenuItem onClick={handleLogout} dense>
                         <ListItemIcon>
                             <LogoutIcon fontSize="small" />

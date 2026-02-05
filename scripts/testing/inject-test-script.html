@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>DobackSoft - Comprehensive Tests</title>
+</head>
+<body>
+    <h1>Cargando script de pruebas...</h1>
+    <script src="/comprehensive-tests.js"></script>
+    <script>
+        // Auto-ejecutar cuando el script esté listo
+        setTimeout(() => {
+            if (window.DobackSoftComprehensiveTests) {
+                console.log('✅ Script cargado, iniciando pruebas...');
+                window.DobackSoftComprehensiveTests.run().then(results => {
+                    console.log('✅ Pruebas completadas!', results);
+                }).catch(error => {
+                    console.error('❌ Error en pruebas:', error);
+                });
+            } else {
+                console.error('❌ Script no se cargó correctamente');
+            }
+        }, 2000);
+    </script>
+</body>
+</html>

@@ -17,9 +17,9 @@
  * Se recomienda migrar cualquier uso a UserService.
  */
 
-import { PrismaClient, UserRole } from '@prisma/client';
-import { prisma } from '../lib/prisma';
+import { UserRole } from '@prisma/client';
 import bcrypt from 'bcrypt';
+import { prisma } from '../lib/prisma';
 
 
 
@@ -41,7 +41,8 @@ export class UsuarioService {
                 name: data.name,
                 password: hash,
                 role: data.role,
-                organizationId: data.organizationId
+                Organization: { connect: { id: data.organizationId } },
+                updatedAt: new Date()
             }
         });
     }

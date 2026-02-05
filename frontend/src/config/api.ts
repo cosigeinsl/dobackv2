@@ -78,6 +78,12 @@ export const AI_ENDPOINTS = {
     SUGGESTION_EXPLAIN: (suggestionId: string) => `${API_BASE_URL}/api/ai/suggestions/${suggestionId}/explain`,
 } as const;
 
+// Endpoints de geocoding
+export const GEOCODING_ENDPOINTS = {
+    REVERSE: `${API_BASE_URL}/api/geocoding/reverse`,
+    REVERSE_BATCH: `${API_BASE_URL}/api/geocoding/reverse-batch`,
+} as const;
+
 // Configuración de headers por defecto
 export const DEFAULT_HEADERS = {
     'Content-Type': 'application/json',
@@ -123,7 +129,7 @@ export const MAP_CONFIG = {
 // Configuración de Google Maps APIs
 export const GOOGLE_MAPS_CONFIG = {
     API_KEY: process.env.REACT_APP_GOOGLE_MAPS_API_KEY || '',
-    
+
     // Endpoints de Google Maps APIs
     ROUTES_API: 'https://routes.googleapis.com/directions/v2:computeRoutes',
     ROADS_API: 'https://roads.googleapis.com/v1/snapToRoads',
@@ -133,11 +139,11 @@ export const GOOGLE_MAPS_CONFIG = {
     PLACES_API: 'https://places.googleapis.com/v1/places',
     PLACES_NEARBY_API: 'https://places.googleapis.com/v1/places:searchNearby',
     DISTANCE_MATRIX_API: 'https://maps.googleapis.com/maps/api/distancematrix/json',
-    
+
     // Configuraciones por defecto
     LANGUAGE: 'es',
     REGION: 'ES',
-    
+
     // Límites de rate limiting (requests por segundo)
     RATE_LIMITS: {
         GEOCODING: 50,  // 50 req/s
@@ -146,7 +152,7 @@ export const GOOGLE_MAPS_CONFIG = {
         ELEVATION: 100, // 100 req/s
         PLACES: 100,    // 100 req/s
     },
-    
+
     // Cache TTL (en milisegundos)
     CACHE_TTL: {
         GEOCODING: 7 * 24 * 60 * 60 * 1000,  // 7 días

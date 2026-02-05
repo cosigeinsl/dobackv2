@@ -119,7 +119,7 @@ export class UnifiedAlertsService {
    * Verifica que Prisma esté disponible
    */
   private isPrismaAvailable(): boolean {
-    return !!(prisma && prisma.vehicle && prisma.session && prisma.SpeedViolation && prisma.maintenanceRecord);
+    return !!(prisma && prisma.vehicle && prisma.session && prisma.speedViolation && prisma.maintenanceRecord);
   }
 
   /**
@@ -349,7 +349,7 @@ export class UnifiedAlertsService {
       const sevenDaysAgo = new Date();
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
-      const violations = await prisma.SpeedViolation.findMany({
+      const violations = await prisma.speedViolation.findMany({
         where: {
           organizationId,
           timestamp: { gte: sevenDaysAgo }
@@ -374,8 +374,10 @@ export class UnifiedAlertsService {
         }
         const data = violationsByVehicle.get(key)!;
         data.count++;
-        if (violation.lat && violation.lng) {
-          const location = `${violation.lat.toFixed(2)},${violation.lng.toFixed(2)}`;
+        const lat = (violation as { lat?: number; latitude?: number }).lat ?? (violation as { latitude?: number }).latitude;
+        const lng = (violation as { lng?: number; longitude?: number }).lng ?? (violation as { longitude?: number }).longitude;
+        if (lat != null && lng != null) {
+          const location = `${Number(lat).toFixed(2)},${Number(lng).toFixed(2)}`;
           if (!data.locations.includes(location)) {
             data.locations.push(location);
           }
@@ -623,6 +625,7 @@ export class UnifiedAlertsService {
             select: { name: true }
           });
 
+          const recommendedAction = this.getRecommendedAction(pattern);
           alerts.push({
             id: `pred_${vehicleId}_${Date.now()}`,
             vehicleId,
@@ -631,6 +634,8 @@ export class UnifiedAlertsService {
             severity: pattern.matchScore! >= 0.85 ? 'CRITICAL' : 'HIGH',
             confidence: Math.round(pattern.matchScore! * 100),
             prediction: `Posible ${pattern.name.toLowerCase()} detectado`,
+            message: `Posible ${pattern.name.toLowerCase()} detectado`,
+            action: recommendedAction,
             evidence: {
               patterns: pattern.signals,
               historicalComparison: trends,
@@ -640,7 +645,7 @@ export class UnifiedAlertsService {
                 kmSinceMaintenance: trends.kmSinceLastMaintenance
               }
             },
-            recommendedAction: this.getRecommendedAction(pattern),
+            recommendedAction,
             estimatedCost: this.estimateCosts(pattern),
             timeWindow: {
               start: new Date(),

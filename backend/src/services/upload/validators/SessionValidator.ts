@@ -8,6 +8,7 @@
 import { createLogger } from '../../../utils/logger';
 import { SESSION_VALIDITY_CRITERIA } from '../SessionCorrelationRules';
 import { CorrelatedSession } from '../types/CorrelatedSession';
+import { logAudit, AuditDecisionTypes } from '../../AuditService';
 
 const logger = createLogger('SessionValidator');
 
@@ -96,6 +97,32 @@ export class SessionValidator {
         if (warnings.length > 0) {
             logger.info(`Sesión ${session.sessionNumber} warnings: ${warnings.join(', ')}`);
         }
+
+        // ✅ PLASMA: Auditar decisión de validación
+        logAudit({
+            decision: AuditDecisionTypes.VALIDATE_SESSION,
+            who: 'SYSTEM',
+            what: {
+                sessionId: (session as { id?: string }).id ?? '',
+                sessionNumber: session.sessionNumber,
+                passed: isValid,
+                errors: errors,
+                warnings: warnings,
+                durationSeconds: session.durationSeconds,
+                hasGPS: !!session.gps,
+                hasEstabilidad: !!session.estabilidad,
+                hasRotativo: !!session.rotativo
+            },
+            why: isValid 
+                ? 'Session meets all criteria' 
+                : errors.join(', '),
+            confidence: isValid ? 1.0 : 0.0,
+            organizationId: (session as { organizationId?: string }).organizationId ?? '',
+            sessionId: (session as { id?: string }).id ?? ''
+        }).catch(err => {
+            // No crítico si falla auditoría
+            logger.debug(`Error en auditoría de validación: ${err.message}`);
+        });
 
         return { isValid, errors, warnings };
     }

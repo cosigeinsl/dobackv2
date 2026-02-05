@@ -373,6 +373,10 @@ export interface TimelineResult {
             east: number;
             west: number;
         };
+        eventosEstabilidad?: unknown[];
+        eventosVelocidad?: unknown[];
+        eventosGeocerca?: unknown[];
+        geocercas?: unknown[];
     };
 }
 
@@ -567,7 +571,7 @@ export async function generateTimelineFromSessions(
 
     // 6. Normalizar geocercas (similar a debug.ts)
     const geofencesDebug: GeofenceNormalizada[] = [];
-    const geofencesForMap: Array<{ id: string; name: string; polygon?: Array<[number, number]>; type?: string }> = [];
+    const geofencesForMap: Array<{ id: string; name: string; polygon?: Array<[number, number]>; type?: string; color?: string }> = [];
 
     // 6. Normalizar geocercas
     for (const gf of geofencesRaw) {
@@ -1024,12 +1028,11 @@ export async function generateTimelineFromSessions(
                     tipo: e.type,
                     severidad: e.severity,
                     si: details?.si,
-                    // ✅ NUEVO: Campos de dirección
-                turnDirection: e.turn_direction,
-                lateralAccel: e.lateral_accel,
-                longitudinalAccel: e.longitudinal_accel,
-                verticalAccel: e.vertical_accel
-                }
+                    turnDirection: e.turn_direction,
+                    lateralAccel: e.lateral_accel,
+                    longitudinalAccel: e.longitudinal_accel,
+                    verticalAccel: e.vertical_accel
+                } as { tipo: string; severidad: string; si?: number }
             };
         }
         

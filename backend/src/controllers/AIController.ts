@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
+import { AuthRequest } from '../types/auth';
 import { aiService } from '../services/AIService';
 import { AdvancedAIService } from '../services/AdvancedAIService';
 import { logger } from '../utils/logger';
@@ -148,7 +149,7 @@ export class AIController {
     };
 
     // Generar explicación
-    generateExplanation = async (req: Request, res: Response) => {
+    generateExplanation = async (req: AuthRequest, res: Response) => {
         try {
             const { module, context, data, filters, analysisType, depth, includeSuggestions, language } = req.body;
             const orgId = req.orgId!;
@@ -365,7 +366,7 @@ export class AIController {
     };
 
     // Obtener sesiones de chat
-    getChatSessions = async (req: Request, res: Response) => {
+    getChatSessions = async (req: AuthRequest, res: Response) => {
         try {
             const orgId = req.orgId!;
             const userId = req.user?.id!;
@@ -492,7 +493,7 @@ export class AIController {
     };
 
     // Crear nueva sesión de chat
-    createChatSession = async (req: Request, res: Response) => {
+    createChatSession = async (req: AuthRequest, res: Response) => {
         try {
             const { title, context } = req.body;
             const orgId = req.orgId!;

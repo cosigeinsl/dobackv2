@@ -151,8 +151,7 @@ export class ErrorTrackingService {
             await prisma.error_events.update({
                 where: { id: errorId },
                 data: {
-                    resolved: true,
-                    resolvedAt: new Date()
+                    resolved: true
                 }
             });
 

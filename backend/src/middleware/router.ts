@@ -110,11 +110,11 @@ export const apiVersionMiddleware = (supportedVersions: string[]) => {
         const version = req.get('api-version');
 
         if (!version) {
-            return next(new AppError(400, 'Versión de API requerida'));
+            return next(new AppError('Versión de API requerida', 400));
         }
 
         if (!supportedVersions.includes(version)) {
-            return next(new AppError(400, 'Versión de API no soportada'));
+            return next(new AppError('Versión de API no soportada', 400));
         }
 
         (req as any).apiVersion = version;
@@ -124,10 +124,10 @@ export const apiVersionMiddleware = (supportedVersions: string[]) => {
 
 // Middleware para rutas no encontradas
 export const notFoundMiddleware = (req: Request, res: Response, next: NextFunction) => {
-    next(new AppError(404, `Ruta no encontrada: ${req.method} ${req.path}`));
+    next(new AppError(`Ruta no encontrada: ${req.method} ${req.path}`, 404));
 };
 
 // Middleware para métodos no permitidos
 export const methodNotAllowedMiddleware = (req: Request, res: Response, next: NextFunction) => {
-    next(new AppError(405, `Método no permitido: ${req.method}`));
+    next(new AppError(`Método no permitido: ${req.method}`, 405));
 };

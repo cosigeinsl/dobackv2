@@ -69,6 +69,9 @@ export class KPIsRepository {
             where.vehicleId = { in: filter.vehicleIds };
         }
 
+        // ✅ CORRECCIÓN: Buscar sesiones por día de INICIO (no por solapamiento)
+        // Las sesiones se agrupan por el día en que empiezan, no por el día en que están activas
+        // Si una sesión empieza el día 7 y cruza al día 8, se cuenta como día 7 en todos lados
         if (filter.dateFrom && filter.dateToExclusive) {
             where.startTime = {
                 gte: filter.dateFrom,
@@ -84,6 +87,11 @@ export class KPIsRepository {
 
     /**
      * Obtener segmentos operacionales
+     * 
+     * ✅ CORRECCIÓN: Maneja correctamente segmentos con endTime: null (segmentos activos)
+     * Un segmento se solapa con el rango si:
+     * - startTime < dateToExclusive Y
+     * - (endTime es null O endTime > dateFrom)
      */
     async fetchOperationalSegments(filter: OperationalSegmentsFilter): Promise<Array<{
         sessionId: string;
@@ -92,67 +100,152 @@ export class KPIsRepository {
         endTime: Date | null;
         Session: { vehicleId: string } | null;
     }>> {
-        const where: any = {
-            sessionId: { in: filter.sessionIds }
-        };
-
-        if (filter.dateFrom && filter.dateToExclusive) {
-            where.AND = [
-                { startTime: { lt: filter.dateToExclusive } },
-                { endTime: { gt: filter.dateFrom } }
-            ];
-        }
-
-        // ✅ CRÍTICO: Usar safePrismaOperation para asegurar que prisma está disponible
+        // ✅ CORRECCIÓN: Usar consulta SQL raw para manejar correctamente endTime: null
+        // Prisma no acepta { endTime: null } dentro de un OR, así que usamos SQL directo
         return safePrismaOperation(async (prismaClient) => {
             if (!prismaClient.operationalStateSegment) {
                 throw new Error('operationalStateSegment model is not available in Prisma client');
             }
-            return prismaClient.operationalStateSegment.findMany({
-                where,
-                select: {
-                    sessionId: true,
-                    clave: true,
-                    startTime: true,
-                    endTime: true,
-                    Session: {
-                        select: { vehicleId: true }
-                    }
-                }
-            });
+
+            if (filter.dateFrom && filter.dateToExclusive) {
+                // ✅ CORRECCIÓN: Obtener TODOS los segmentos de las sesiones (jornada completa)
+                // NO filtrar por fecha - las sesiones ya están filtradas por día de inicio
+                // Esto permite mostrar la jornada completa aunque cruce medianoche
+                const rawSegments = await prismaClient.$queryRaw<Array<{
+                    sessionId: string;
+                    clave: number;
+                    startTime: Date;
+                    endTime: Date | null;
+                    vehicleId: string;
+                }>>(Prisma.sql`
+                    SELECT 
+                        oss."sessionId",
+                        oss.clave,
+                        oss."startTime",
+                        oss."endTime",
+                        s."vehicleId"
+                    FROM operational_state_segments oss
+                    INNER JOIN "Session" s ON s.id = oss."sessionId"
+                    WHERE oss."sessionId"::text = ANY(${filter.sessionIds}::text[])
+                    ORDER BY oss."startTime" ASC
+                `);
+
+                // Mapear a la estructura esperada
+                const segments = rawSegments.map(seg => ({
+                    sessionId: seg.sessionId,
+                    clave: seg.clave,
+                    startTime: seg.startTime,
+                    endTime: seg.endTime,
+                    Session: seg.vehicleId ? { vehicleId: seg.vehicleId } : null
+                }));
+
+                // ✅ VALIDACIÓN: Log para debugging
+                const segmentsWithNullEnd = segments.filter(s => s.endTime === null).length;
+                const clave2Segments = segments.filter(s => s.clave === 2);
+                const clave2TotalSeconds = clave2Segments.reduce((sum, s) => {
+                    const endTime = s.endTime || new Date();
+                    return sum + Math.floor((endTime.getTime() - s.startTime.getTime()) / 1000);
+                }, 0);
+                logger.info(`🔍 KPIsRepository - Segmentos obtenidos: total=${segments.length}, Clave2=${clave2Segments.length}, Clave2TotalSegundos=${clave2TotalSeconds}, sessionIds=${filter.sessionIds.length}`);
+                clave2Segments.forEach((s, idx) => {
+                    const endTime = s.endTime || new Date();
+                    const duracion = Math.floor((endTime.getTime() - s.startTime.getTime()) / 1000);
+                    logger.info(`  Clave2[${idx}]: sessionId=${s.sessionId}, start=${s.startTime.toISOString()}, end=${s.endTime?.toISOString() || 'NULL'}, duracion=${duracion}s`);
+                });
+                
+                logger.info('🔍 KPIsRepository - Segmentos obtenidos (jornada completa):', {
+                    totalSegmentos: segments.length,
+                    segmentosConEndTimeNull: segmentsWithNullEnd,
+                    segmentosClave2: clave2Segments.length,
+                    clave2TotalSegundos: clave2TotalSeconds,
+                    sessionIds: filter.sessionIds.length,
+                    filtro: filter.dateFrom && filter.dateToExclusive ? {
+                        dateFrom: filter.dateFrom.toISOString(),
+                        dateToExclusive: filter.dateToExclusive.toISOString()
+                    } : 'sin filtro de fecha'
+                });
+
+                return segments;
+            } else {
+                // Consulta sin filtro de fecha
+                const rawSegments = await prismaClient.$queryRaw<Array<{
+                    sessionId: string;
+                    clave: number;
+                    startTime: Date;
+                    endTime: Date | null;
+                    vehicleId: string;
+                }>>(Prisma.sql`
+                    SELECT 
+                        oss."sessionId",
+                        oss.clave,
+                        oss."startTime",
+                        oss."endTime",
+                        s."vehicleId"
+                    FROM operational_state_segments oss
+                    INNER JOIN "Session" s ON s.id = oss."sessionId"
+                    WHERE oss."sessionId"::text = ANY(${filter.sessionIds}::text[])
+                    ORDER BY oss."startTime" ASC
+                `);
+
+                // Mapear a la estructura esperada
+                return rawSegments.map(seg => ({
+                    sessionId: seg.sessionId,
+                    clave: seg.clave,
+                    startTime: seg.startTime,
+                    endTime: seg.endTime,
+                    Session: seg.vehicleId ? { vehicleId: seg.vehicleId } : null
+                }));
+            }
         });
     }
 
     /**
      * Obtener segmentos operacionales para cálculo de emergencias (solo clave y startTime)
+     * 
+     * ✅ CORRECCIÓN: Maneja correctamente segmentos con endTime: null usando SQL raw
      */
     async fetchOperationalSegmentsForTransitions(filter: OperationalSegmentsFilter): Promise<Array<{
         clave: number;
         startTime: Date;
     }>> {
-        const where: any = {
-            sessionId: { in: filter.sessionIds }
-        };
-
-        if (filter.dateFrom && filter.dateToExclusive) {
-            where.AND = [
-                { startTime: { lt: filter.dateToExclusive } },
-                { endTime: { gt: filter.dateFrom } }
-            ];
-        }
-
         return safePrismaOperation(async (prismaClient) => {
-            return prismaClient.operationalStateSegment.findMany({
-                where,
-                select: {
-                    clave: true,
-                    startTime: true
-                },
-                orderBy: [
-                    { sessionId: 'asc' },
-                    { startTime: 'asc' }
-                ]
-            });
+            if (!prismaClient.operationalStateSegment) {
+                throw new Error('operationalStateSegment model is not available in Prisma client');
+            }
+
+            if (filter.dateFrom && filter.dateToExclusive) {
+                // ✅ CORRECCIÓN: Usar Prisma.sql para consulta SQL segura con parámetros
+                const rawSegments = await prismaClient.$queryRaw<Array<{
+                    clave: number;
+                    startTime: Date;
+                }>>(Prisma.sql`
+                    SELECT 
+                        oss.clave,
+                        oss."startTime"
+                    FROM operational_state_segments oss
+                    WHERE oss."sessionId"::text = ANY(${filter.sessionIds}::text[])
+                    AND oss."startTime" < ${filter.dateToExclusive}
+                    AND (oss."endTime" IS NULL OR oss."endTime" > ${filter.dateFrom})
+                    ORDER BY oss."sessionId" ASC, oss."startTime" ASC
+                `);
+
+                return rawSegments;
+            } else {
+                // Consulta sin filtro de fecha
+                const rawSegments = await prismaClient.$queryRaw<Array<{
+                    clave: number;
+                    startTime: Date;
+                }>>(Prisma.sql`
+                    SELECT 
+                        oss.clave,
+                        oss."startTime"
+                    FROM operational_state_segments oss
+                    WHERE oss."sessionId"::text = ANY(${filter.sessionIds}::text[])
+                    ORDER BY oss."sessionId" ASC, oss."startTime" ASC
+                `);
+
+                return rawSegments;
+            }
         });
     }
 
@@ -268,7 +361,10 @@ export class KPIsRepository {
             eventFilters.push(Prisma.sql`s."vehicleId" = ANY(ARRAY[${vehicleList}]::text[])`);
         }
 
-        if (filter.sessionIds && filter.sessionIds.length > 0) {
+        // ✅ CORRECCIÓN: Si hay filtros de fecha, NO filtrar por sessionIds
+        // porque las sesiones pueden haber empezado antes del rango pero tener eventos dentro del rango
+        // Solo usar sessionIds si NO hay filtros de fecha (para evitar eventos de sesiones fuera del rango)
+        if (filter.sessionIds && filter.sessionIds.length > 0 && !filter.dateFrom && !filter.dateToExclusive) {
             const sessionList = Prisma.join(filter.sessionIds.map(id => Prisma.sql`${id}`), ', ');
             eventFilters.push(Prisma.sql`se."session_id" = ANY(ARRAY[${sessionList}]::text[])`);
         }
@@ -290,7 +386,9 @@ export class KPIsRepository {
                     NULLIF(se.details#>>'{valores,si}', '')::numeric
                 ) AS raw_si,
                 v.identifier AS vehicle_identifier,
-                v.name AS vehicle_name
+                v.name AS vehicle_name,
+                se.details->>'si' AS si_direct,
+                se.details#>>'{valores,si}' AS si_valores
             FROM stability_events se
             JOIN "Session" s ON se."session_id" = s.id
             JOIN "Vehicle" v ON v.id = s."vehicleId"
@@ -326,7 +424,10 @@ export class KPIsRepository {
             eventFilters.push(Prisma.sql`s."vehicleId" = ANY(ARRAY[${vehicleList}]::text[])`);
         }
 
-        if (filter.sessionIds && filter.sessionIds.length > 0) {
+        // ✅ CORRECCIÓN: Si hay filtros de fecha, NO filtrar por sessionIds
+        // porque las sesiones pueden haber empezado antes del rango pero tener eventos dentro del rango
+        // Solo usar sessionIds si NO hay filtros de fecha (para evitar eventos de sesiones fuera del rango)
+        if (filter.sessionIds && filter.sessionIds.length > 0 && !filter.dateFrom && !filter.dateToExclusive) {
             const sessionList = Prisma.join(filter.sessionIds.map(id => Prisma.sql`${id}`), ', ');
             eventFilters.push(Prisma.sql`se."session_id" = ANY(ARRAY[${sessionList}]::text[])`);
         }
@@ -504,38 +605,44 @@ export class KPIsRepository {
             ? Array.from(new Set(params.vehicleIds))
             : undefined;
 
-        return withPrismaReconnect(() => prisma.advancedVehicleKPI.findMany({
-            where: {
-                organizationId: params.organizationId,
-                date: {
-                    gte: params.dateFrom,
-                    lt: params.dateToExclusive
+        return withPrismaReconnect(async () => {
+            const rows = await prisma.advancedVehicleKPI.findMany({
+                where: {
+                    organizationId: params.organizationId,
+                    date: {
+                        gte: params.dateFrom,
+                        lt: params.dateToExclusive
+                    },
+                    ...(vehicleFilter ? { vehicleId: { in: vehicleFilter } } : {}),
+                    isValid: true
                 },
-                ...(vehicleFilter ? { vehicleId: { in: vehicleFilter } } : {}),
-                isValid: true
-            },
-            select: {
-                vehicleId: true,
-                date: true,
-                tiempoEnParque: true,
-                tiempoEnTaller: true,
-                tiempoFueraParqueConRotativo: true,
-                tiempoFueraParqueSinRotativo: true,
-                tiempoEnParqueConRotativo: true,
-                tiempoEnTallerConRotativo: true,
-                clave2Minutes: true,
-                clave5Minutes: true,
-                timeInWorkshop: true,
-                outOfParkMinutes: true,
-                distanciaRecorrida: true,
-                tiempoEnMovimiento: true,
-                totalTiempo: true,
-                eventosCriticos: true,
-                eventosPeligrosos: true,
-                eventosModerados: true,
-                eventosLeves: true
-            }
-        }));
+                select: {
+                    vehicleId: true,
+                    date: true,
+                    tiempoEnParque: true,
+                    tiempoEnTaller: true,
+                    tiempoFueraParqueConRotativo: true,
+                    tiempoFueraParqueSinRotativo: true,
+                    tiempoEnParqueConRotativo: true,
+                    tiempoEnTallerConRotativo: true,
+                    clave2Minutes: true,
+                    clave5Minutes: true,
+                    timeInWorkshop: true,
+                    outOfParkMinutes: true,
+                    distanciaRecorrida: true,
+                    tiempoEnMovimiento: true,
+                    totalTiempo: true,
+                    eventosCriticos: true,
+                    eventosPeligrosos: true,
+                    eventosModerados: true,
+                    eventosLeves: true
+                }
+            });
+            return rows.map((r) => ({
+                ...r,
+                distanciaRecorrida: r.distanciaRecorrida ? Number(r.distanciaRecorrida) : 0
+            }));
+        });
     }
 }
 

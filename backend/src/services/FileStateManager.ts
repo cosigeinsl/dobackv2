@@ -73,7 +73,7 @@ export class FileStateManager {
                     status: updatedFile.processingStatus
                 });
 
-                return updatedFile;
+                return { ...updatedFile, fileType: updatedFile.fileType as FileState['fileType'] } as FileState;
             } else {
                 // Crear nuevo registro
                 const newFile = await prisma.fileState.create({
@@ -97,7 +97,7 @@ export class FileStateManager {
                     type: fileInfo.fileType
                 });
 
-                return newFile;
+                return { ...newFile, fileType: newFile.fileType as FileState['fileType'] } as FileState;
             }
         } catch (error) {
             logger.error(`Error registrando archivo ${fileInfo.fileName}:`, error);
@@ -136,7 +136,7 @@ export class FileStateManager {
                 }, {} as Record<string, number>)
             });
 
-            return pendingFiles;
+            return pendingFiles.map(f => ({ ...f, fileType: f.fileType as FileState['fileType'] } as FileState));
         } catch (error) {
             logger.error('Error obteniendo archivos pendientes:', error);
             throw error;
@@ -169,7 +169,7 @@ export class FileStateManager {
                 vehicleId
             });
 
-            return canFiles;
+            return canFiles.map(f => ({ ...f, fileType: f.fileType as FileState['fileType'] } as FileState));
         } catch (error) {
             logger.error('Error obteniendo archivos CAN para decodificación:', error);
             throw error;
@@ -471,7 +471,7 @@ export class FileStateManager {
                 }
             });
 
-            return file;
+            return file ? ({ ...file, fileType: file.fileType as FileState['fileType'] } as FileState) : null;
         } catch (error) {
             logger.error(`Error buscando archivo por hash ${fileHash}:`, error);
             throw error;
@@ -505,7 +505,7 @@ export class FileStateManager {
                 take: criteria.limit || 100
             });
 
-            return files;
+            return files.map(f => ({ ...f, fileType: f.fileType as FileState['fileType'] } as FileState));
         } catch (error) {
             logger.error('Error obteniendo archivos por criterios:', error);
             throw error;

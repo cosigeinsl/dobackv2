@@ -9,6 +9,7 @@ import {
     parseRotativoFile,
     parseStabilityFile
 } from '../utils/sessionParsers';
+import { normalizeUploadedSi } from '../repositories/StabilityMeasurementRepository';
 
 
 
@@ -496,22 +497,19 @@ export class IndependentDataProcessor {
 
         // Crear nueva sesión
         const sessionNumber = await this.getNextSessionNumber();
+        const user = await prisma.user.findFirst({ where: { organizationId: this.config.organizationId } });
+        if (!user) throw new Error('No user found for organization');
 
         return await prisma.session.create({
             data: {
-                vehicleId: this.config.vehicleId,
-                organizationId: this.config.organizationId,
+                Vehicle: { connect: { id: this.config.vehicleId } },
+                Organization: { connect: { id: this.config.organizationId } },
+                User: { connect: { id: user.id } },
                 startTime: timeRange.start,
                 endTime: timeRange.end,
                 sessionNumber,
                 sequence: 1,
                 source: 'independent_processing',
-                metadata: {
-                    dataType,
-                    fileName,
-                    processingDate: this.config.date
-                },
-                createdAt: new Date(),
                 updatedAt: new Date()
             }
         });

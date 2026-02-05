@@ -210,13 +210,14 @@ export class RouteProcessorService {
             for (const event of geofenceEvents) {
                 await prisma.geofenceEvent.create({
                     data: {
-                        geofenceId: event.geofenceId,
-                        vehicleId: session.vehicleId, // Ya cargado
-                        organizationId: session.organizationId, // Ya cargado
+                        Geofence: { connect: { id: event.geofenceId } },
+                        Vehicle: { connect: { id: session.vehicleId } },
+                        Organization: { connect: { id: session.organizationId } },
                         type: event.type,
                         timestamp: event.timestamp,
                         latitude: event.lat,
-                        longitude: event.lon
+                        longitude: event.lon,
+                        updatedAt: new Date()
                     }
                 });
             }

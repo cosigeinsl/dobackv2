@@ -25,7 +25,7 @@ export class TomTomService {
         const url = new URL(`${this.baseUrl}${path}`);
         url.searchParams.set('key', this.apiKey as string);
 
-        const response = await fetch(url.toString(), init);
+        const response = await fetch(url.toString(), init as any);
         if (!response.ok) {
             const text = await response.text();
             logger.error('TomTom request failed', { path, status: response.status, body: text });

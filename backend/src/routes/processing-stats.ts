@@ -10,7 +10,8 @@
 
 import { PrismaClient } from '@prisma/client';
 import { Response, Router } from 'express';
-import { authenticate, AuthenticatedRequest } from '../middleware/auth';
+import { AuthRequest } from '../types/auth';
+import { authenticate } from '../middleware/auth';
 import { createLogger } from '../utils/logger';
 
 const router = Router();
@@ -21,7 +22,7 @@ const logger = createLogger('ProcessingStats');
  * GET /api/processing-stats/summary
  * Resumen general de procesamiento
  */
-router.get('/summary', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+router.get('/summary', authenticate, async (req: AuthRequest, res: Response) => {
     try {
         const organizationId = req.user?.organizationId;
 
@@ -139,7 +140,7 @@ router.get('/summary', authenticate, async (req: AuthenticatedRequest, res: Resp
  * GET /api/processing-stats/recent
  * Logs recientes de procesamiento (últimos 50)
  */
-router.get('/recent', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+router.get('/recent', authenticate, async (req: AuthRequest, res: Response) => {
     try {
         const organizationId = req.user?.organizationId;
         const limit = parseInt(req.query.limit as string) || 50;
@@ -209,7 +210,7 @@ router.get('/recent', authenticate, async (req: AuthenticatedRequest, res: Respo
  * GET /api/processing-stats/health
  * Health check del sistema de procesamiento
  */
-router.get('/health', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+router.get('/health', authenticate, async (req: AuthRequest, res: Response) => {
     try {
         const organizationId = req.user?.organizationId;
 
@@ -283,7 +284,7 @@ router.get('/health', authenticate, async (req: AuthenticatedRequest, res: Respo
  * GET /api/processing-stats/by-vehicle/:vehicleId
  * Estadísticas de procesamiento por vehículo
  */
-router.get('/by-vehicle/:vehicleId', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+router.get('/by-vehicle/:vehicleId', authenticate, async (req: AuthRequest, res: Response) => {
     try {
         const { vehicleId } = req.params;
         const organizationId = req.user?.organizationId;

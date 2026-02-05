@@ -51,6 +51,14 @@ export class CacheService {
     }
 
     /**
+     * Genera una clave de caché a partir de un prefijo y partes (rutas, query, token, etc.)
+     */
+    generateKey(prefix: string, ...parts: (string | Record<string, unknown>)[]): string {
+        const segments = [prefix, ...parts.map((p) => (typeof p === 'string' ? p : JSON.stringify(p)))];
+        return segments.join(':');
+    }
+
+    /**
      * Obtiene un valor del caché
      */
     get<T>(key: string): T | null {
@@ -104,6 +112,17 @@ export class CacheService {
         };
 
         this.cache.set(key, entry);
+    }
+
+    /**
+     * Obtiene un valor del caché o lo calcula y almacena (get-or-set)
+     */
+    async getOrSet<T>(key: string, factory: () => Promise<T>, ttl?: number): Promise<T> {
+        const existing = this.get<T>(key);
+        if (existing != null) return existing;
+        const data = await factory();
+        this.set(key, data, ttl);
+        return data;
     }
 
     /**

@@ -43,16 +43,46 @@ export function parseFilters(req: Request): ParsedFilters {
 
 /**
  * Convierte fechas string a Date
+ * ✅ CORRECCIÓN: Asegurar que las fechas se interpreten correctamente en UTC
+ * ✅ CORRECCIÓN: Validar y corregir fechas invertidas (from > to)
  */
 export function parseDates(from?: string, to?: string): ParsedDates {
     let dateFrom: Date | undefined;
     let dateToExclusive: Date | undefined;
 
     if (from && to) {
-        dateFrom = new Date(from);
-        const toDate = new Date(to);
+        // ✅ CORRECCIÓN: Validar y corregir fechas invertidas
+        // Si from > to, intercambiar (el frontend puede enviar fechas invertidas por error)
+        let fromDate: Date;
+        let toDate: Date;
+        
+        if (from.includes('T')) {
+            fromDate = new Date(from);
+        } else {
+            // YYYY-MM-DD -> interpretar como UTC
+            const [year, month, day] = from.split('-').map(Number);
+            fromDate = new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
+        }
+        
+        if (to.includes('T')) {
+            toDate = new Date(to);
+        } else {
+            // YYYY-MM-DD -> interpretar como UTC
+            const [year, month, day] = to.split('-').map(Number);
+            toDate = new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
+        }
+        
+        // ✅ CORRECCIÓN: Si from > to, intercambiar (fechas invertidas)
+        if (fromDate.getTime() > toDate.getTime()) {
+            // Intercambiar fechas
+            const temp = fromDate;
+            fromDate = toDate;
+            toDate = temp;
+        }
+        
+        dateFrom = fromDate;
         dateToExclusive = new Date(toDate.getTime());
-        dateToExclusive.setDate(dateToExclusive.getDate() + 1);
+        dateToExclusive.setUTCDate(dateToExclusive.getUTCDate() + 1);
     }
 
     return { dateFrom, dateToExclusive };

@@ -429,32 +429,22 @@ router.post('/process', async (req: Request, res: Response) => {
             bodyStringified: JSON.stringify(req.body)
         });
 
-        // ✅ CRÍTICO: No pasar límite por defecto - procesar TODOS los archivos disponibles
-        // Si el usuario quiere un límite, puede especificarlo explícitamente en el body
-        // Solo aceptar límite si es un número válido y mayor que 0
+        // ✅ Límite por defecto de grupos por petición: evita que un solo request dure 30+ min
+        // y sea cortado por reinicio del servidor (ts-node-dev al guardar archivos).
+        // Para procesar todos de una vez: enviar body { limit: 999 }.
+        const DEFAULT_GROUP_LIMIT = 25;
         let limit: number | undefined = undefined;
-        
-        // ✅ CRÍTICO: Verificar explícitamente si existe la propiedad limit
+
         if ('limit' in req.body && req.body.limit !== undefined && req.body.limit !== null) {
             const parsedLimit = parseInt(req.body.limit, 10);
             if (!isNaN(parsedLimit) && parsedLimit > 0) {
                 limit = parsedLimit;
-                logger.warn('⚠️⚠️⚠️ LÍMITE RECIBIDO EN REQUEST: Se aplicará límite', {
-                    receivedLimit: req.body.limit,
-                    parsedLimit,
-                    limitFinal: limit
-                });
-            } else {
-                logger.warn('⚠️ Límite inválido recibido, ignorando y procesando todos los archivos', {
-                    receivedLimit: req.body.limit,
-                    parsedLimit
-                });
+                logger.info('Límite recibido en request', { limit });
             }
-        } else {
-            logger.info('✅✅✅ NO HAY LÍMITE EN REQUEST: Procesando todos los archivos', {
-                bodyHasLimit: 'limit' in req.body,
-                limitValue: req.body?.limit
-            });
+        }
+        if (limit === undefined) {
+            limit = DEFAULT_GROUP_LIMIT;
+            logger.info(`Sin límite en request: usando ${DEFAULT_GROUP_LIMIT} grupos por petición (evita cortes por reinicio). Para todos: body { limit: 999 }`);
         }
 
         logger.info('🔧 Ejecutando procesamiento manual', { 
@@ -467,9 +457,15 @@ router.post('/process', async (req: Request, res: Response) => {
 
         const result = await ingestionService.processPendingJobs(limit);
 
+        const pendingJobsRemaining = await prisma.ingestionJob.count({
+            where: { status: 'PENDING' }
+        });
+
         res.json({
             success: true,
-            data: result
+            data: result,
+            pendingJobsRemaining,
+            suggestContinue: pendingJobsRemaining > 0
         });
     } catch (error: any) {
         logger.error('Error ejecutando procesamiento manual', error);
@@ -867,13 +863,16 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
             const vehicle = vehicleSummary.get(key)!;
             vehicle.uploadedFiles.push({
                 type: file.tipo,
-                filename: file.nombreArchivo,
+                filename: file.nombre,
                 uploadedAt: file.fechaSubida.toISOString()
             });
             if (file.fechaSubida.toISOString() > vehicle.lastActivity) {
                 vehicle.lastActivity = file.fechaSubida.toISOString();
             }
         });
+
+        // ✅ NUEVO: Crear un Set de IDs de sesiones existentes para validación rápida
+        const existingSessionIds = new Set(sessions.map(s => s.id));
 
         // Procesar sesiones creadas
         sessions.forEach(session => {
@@ -935,6 +934,30 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
                 return;
             }
             
+            // ✅ NUEVO: Validar que los sessionIds del job existen antes de incluirlos
+            const validSessionIds = (job.sessionIds || []).filter(sessionId => existingSessionIds.has(sessionId));
+            
+            // ✅ NUEVO: Solo agregar sessionIds válidos al resumen del vehículo
+            validSessionIds.forEach(sessionId => {
+                if (!vehicle.sessionIds.includes(sessionId)) {
+                    vehicle.sessionIds.push(sessionId);
+                }
+            });
+
+            // ✅ NUEVO: Si el job tiene sessionIds pero ninguno es válido, no contar como sesión exitosa
+            // Solo contar como exitoso si tiene sessionIds válidos Y el status es COMPLETED
+            if (job.status === 'COMPLETED' && validSessionIds.length > 0) {
+                // Las sesiones ya fueron contadas arriba, no duplicar
+            } else if (job.status === 'COMPLETED' && (job.sessionIds || []).length > 0 && validSessionIds.length === 0) {
+                // ✅ Job completado pero sus sesiones fueron borradas - no contar como exitoso
+                logger.debug('Job completado con sesiones borradas, no contando como exitoso', {
+                    jobId: job.id,
+                    fileName: job.fileName,
+                    originalSessionIds: job.sessionIds,
+                    validSessionIds: validSessionIds.length
+                });
+            }
+            
             vehicle.ingestionJobs.push({
                 id: job.id,
                 fileName: job.fileName,
@@ -942,7 +965,10 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
                 status: job.status,
                 errorMessage: job.errorMessage,
                 detectedAt: job.detectedAt.toISOString(),
-                completedAt: job.completedAt?.toISOString()
+                completedAt: job.completedAt?.toISOString(),
+                sessionIds: validSessionIds, // ✅ NUEVO: Solo incluir sessionIds válidos
+                originalSessionIdsCount: (job.sessionIds || []).length, // ✅ NUEVO: Para debugging
+                validSessionIdsCount: validSessionIds.length // ✅ NUEVO: Para debugging
             });
 
             if (job.status === 'FAILED') {
@@ -959,6 +985,12 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
         const requiredFileTypes = ['ESTABILIDAD', 'GPS', 'ROTATIVO'];
 
         for (const [vehicleId, vehicle] of vehicleSummary.entries()) {
+            // ✅ NUEVO: Filtrar sessionIds para asegurar que solo incluimos sesiones que existen
+            vehicle.sessionIds = vehicle.sessionIds.filter(sessionId => existingSessionIds.has(sessionId));
+            
+            // ✅ NUEVO: Recalcular successfulSessions basado solo en sessionIds válidos
+            vehicle.successfulSessions = vehicle.sessionIds.length;
+            
             const uploadedTypes = new Set(vehicle.uploadedFiles.map(f => f.type));
             const missing = requiredFileTypes.filter(type => !uploadedTypes.has(type));
 
@@ -975,7 +1007,7 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
         const summary = Array.from(vehicleSummary.values())
             .sort((a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime());
 
-        // Estadísticas generales del día
+        // ✅ Estadísticas generales del día - solo contar sesiones que existen
         const totalVehicles = summary.length;
         const totalSuccessfulSessions = summary.reduce((sum, v) => sum + v.successfulSessions, 0);
         const totalFailedUploads = summary.reduce((sum, v) => sum + v.failedUploads, 0);

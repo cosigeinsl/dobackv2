@@ -9,7 +9,8 @@ async function createTestUser() {
         const organization = await prisma.organization.create({
             data: {
                 name: 'Test Organization',
-                apiKey: 'test-api-key-' + Date.now()
+                apiKey: 'test-api-key-' + Date.now(),
+                updatedAt: new Date()
             }
         });
 

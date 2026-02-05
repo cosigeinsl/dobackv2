@@ -11,6 +11,10 @@
 - Revision completa del sistema de subida automatica de archivos
 - Creado sistema de cache (Redis)
 
+**Miercoles (2026-01-21):**
+
+- Creacion de sistema de observabilidad para detectar fallos en la aplicacion
+
 ---
 
-**Generado automaticamente el:** 2026-01-21 11:56:19
+**Generado automaticamente el:** 2026-01-21 12:01:20

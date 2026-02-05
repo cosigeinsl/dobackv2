@@ -144,13 +144,13 @@ export class ExecutiveDashboardService {
 
       // Objetivos (configurables)
       const target = {
-        active: Math.ceil(totalVehicles * 0.85), // 85% de la flota
+        activeVehicles: Math.ceil(totalVehicles * 0.85), // 85% de la flota
         availability: 95.0, // 95%
         avgResponseTime: 25 // 25 minutos
       };
 
       logger.info('Métricas de salud de flota calculadas', {
-        todayActive: todayMetrics.active,
+        todayActive: todayMetrics.activeVehicles,
         totalVehicles
       });
 
@@ -170,10 +170,10 @@ export class ExecutiveDashboardService {
       
       // Devolver datos por defecto en caso de error
       return {
-        today: { active: 12, total: 15, availability: 80.0, avgResponseTime: 23 },
-        yesterday: { active: 11, total: 15, availability: 73.3, avgResponseTime: 25 },
-        lastWeek: { active: 12, total: 15, availability: 80.0, avgResponseTime: 24 },
-        target: { active: 13, availability: 95.0, avgResponseTime: 25 }
+        today: { activeVehicles: 12, totalVehicles: 15, availability: 80.0, avgResponseTime: 23 },
+        yesterday: { activeVehicles: 11, totalVehicles: 15, availability: 73.3, avgResponseTime: 25 },
+        lastWeek: { activeVehicles: 12, totalVehicles: 15, availability: 80.0, avgResponseTime: 24 },
+        target: { activeVehicles: 13, availability: 95.0, avgResponseTime: 25 }
       };
     }
   }
@@ -202,8 +202,8 @@ export class ExecutiveDashboardService {
       : 0;
 
     return {
-      active: activeVehicles,
-      total: totalVehicles,
+      activeVehicles,
+      totalVehicles,
       availability: Math.round(availability * 10) / 10, // 1 decimal
       avgResponseTime: Math.round(avgResponseTime)
     };

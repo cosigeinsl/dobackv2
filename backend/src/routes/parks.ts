@@ -30,8 +30,8 @@ router.get('/', async (req: Request, res: Response) => {
                 include: {
                     _count: {
                         select: {
-                            vehicles: true,
-                            zones: true
+                            Vehicle: true,
+                            Zone: true
                         }
                     }
                 }
@@ -67,13 +67,13 @@ router.get('/:id', async (req: Request, res: Response) => {
                 organizationId
             },
             include: {
-                vehicles: true,
-                zones: true,
+                Vehicle: true,
+                Zone: true,
                 _count: {
                     select: {
-                        vehicles: true,
-                        zones: true,
-                        sessions: true
+                        Vehicle: true,
+                        Zone: true,
+                        Session: true
                     }
                 }
             }
@@ -136,8 +136,9 @@ router.post('/', async (req: Request, res: Response) => {
                 name,
                 identifier,
                 geometry,
-                geometry_postgis: geometryPostgis || JSON.stringify(geometry),
-                organizationId
+                geometry_postgis: geometryPostgis ?? undefined,
+                updatedAt: new Date(),
+                Organization: { connect: { id: organizationId } }
             }
         });
 

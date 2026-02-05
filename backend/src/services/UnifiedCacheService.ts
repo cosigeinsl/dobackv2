@@ -428,6 +428,10 @@ export class UnifiedCacheService {
         const lat = parseFloat(latStr);
         const lon = parseFloat(lonStr);
 
+        // ✅ CORRECCIÓN: Redondear a 4 decimales para coincidir con el formato del caché
+        const latRounded = Math.round(lat * 10000) / 10000;
+        const lonRounded = Math.round(lon * 10000) / 10000;
+
         try {
             const cached = await prisma.$queryRaw<Array<{
                 address: string;
@@ -435,8 +439,8 @@ export class UnifiedCacheService {
             }>>`
                 SELECT address, quality
                 FROM "GeocodeCache"
-                WHERE latitude = ${lat}
-                  AND longitude = ${lon}
+                WHERE latitude = ${latRounded}
+                  AND longitude = ${lonRounded}
                 LIMIT 1
             `;
 
@@ -453,7 +457,7 @@ export class UnifiedCacheService {
             return null;
 
         } catch (error: any) {
-            logger.error('Error en geocode cache', { error: error.message, key });
+            logger.error('Error en geocode cache', { error: error.message, key, lat: latRounded, lon: lonRounded });
             this.recordMiss('geocode');
             return null;
         }

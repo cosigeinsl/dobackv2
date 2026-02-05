@@ -25,6 +25,14 @@ export class StabilityAnalysisService {
     ) {}
 
     /**
+     * Analiza mediciones y devuelve solo métricas (para API de análisis)
+     */
+    public async analyzeStabilityData(measurements: StabilityMeasurements[]): Promise<StabilityMetrics> {
+        const result = await this.analyzeData(measurements);
+        return result.metrics;
+    }
+
+    /**
      * Analiza las mediciones de estabilidad y genera eventos si es necesario
      */
     public async analyzeData(measurements: StabilityMeasurements[]): Promise<AnalysisResult> {

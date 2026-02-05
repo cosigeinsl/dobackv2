@@ -1,13 +1,9 @@
 import { NextFunction, Request, Response } from 'express';
+import { RequestUser } from '../types/auth';
 import { logger } from '../utils/logger';
 
 export interface AuthenticatedRequest extends Request {
-    user?: {
-        id: string;
-        email: string;
-        organizationId: string;
-        role: string;
-    };
+    user?: RequestUser;
 }
 
 /**

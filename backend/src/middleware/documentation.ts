@@ -1,4 +1,4 @@
-import { EventSeverity, EventType } from '@prisma/client';
+import { EventSeverity, EventStatus, EventType } from '@prisma/client';
 import { NextFunction, Request, Response } from 'express';
 import fs from 'fs/promises';
 import path from 'path';
@@ -9,26 +9,26 @@ import { AppError } from './error';
 interface DocumentConfig {
     type: 'manual' | 'report' | 'maintenance';
     format: 'pdf' | 'json' | 'html';
-    vehicleId?: number;
-    organizationId?: number;
+    vehicleId?: string;
+    organizationId?: string;
 }
 
 interface DocumentMetadata {
     documentType: string;
     format: string;
     path: string;
-    vehicleId?: number;
-    organizationId?: number;
+    vehicleId?: string;
+    organizationId?: string;
 }
 
 interface DocumentEvent {
-    id: number;
+    id: string;
     type: EventType;
-    severity: EventSeverity;
-    description: string;
+    severity?: EventSeverity;
+    description?: string;
     metadata: DocumentMetadata;
-    vehicleId?: number;
-    organizationId?: number;
+    vehicleId?: string;
+    organizationId?: string;
 }
 
 // Generar nombre de archivo
@@ -62,7 +62,7 @@ export const documentGeneratorMiddleware = async (
 
         // Validar configuración
         if (!config.type || !config.format) {
-            throw new AppError(400, 'Configuración de documento inválida');
+            throw new AppError('Configuración de documento inválida', 400);
         }
 
         // Generar nombre de archivo
@@ -83,37 +83,38 @@ export const documentGeneratorMiddleware = async (
                 content = generateJsonDocument(data);
                 break;
             default:
-                throw new AppError(400, 'Formato no soportado');
+                throw new AppError('Formato no soportado', 400);
         }
 
         // Guardar documento
         await fs.mkdir(path.dirname(filePath), { recursive: true });
         await fs.writeFile(filePath, content);
 
-        // Registrar documento en la base de datos
+        const payload = {
+            documentType: config.type.toUpperCase(),
+            format: config.format.toUpperCase(),
+            path: filePath,
+            ...(config.vehicleId && { vehicleId: config.vehicleId }),
+            ...(config.organizationId && { organizationId: config.organizationId })
+        };
         const documentEvent = await prisma.event.create({
             data: {
-                type: EventType.OTHER,
-                severity: EventSeverity.LOW,
-                description: JSON.stringify({
-                    documentType: config.type.toUpperCase(),
-                    format: config.format.toUpperCase(),
-                    path: filePath,
-                    ...(config.vehicleId && { vehicleId: config.vehicleId }),
-                    ...(config.organizationId && { organizationId: config.organizationId })
-                }),
-                ...(config.vehicleId && { vehicleId: config.vehicleId }),
-                ...(config.organizationId && { organizationId: config.organizationId })
+                type: EventType.CUSTOM,
+                status: EventStatus.ACTIVE,
+                organizationId: config.organizationId || '',
+                timestamp: new Date(),
+                updatedAt: new Date(),
+                data: payload,
+                displayData: payload
             }
         });
 
-        // Almacenar referencia en la respuesta
         (req as any).document = {
             id: documentEvent.id,
             path: filePath,
             type: config.type,
             format: config.format,
-            metadata: JSON.parse(documentEvent.description || '{}')
+            metadata: payload
         };
 
         next();
@@ -125,20 +126,15 @@ export const documentGeneratorMiddleware = async (
 // Middleware para listar documentos
 export const documentListMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const vehicleId = req.query.vehicleId ? parseInt(req.query.vehicleId as string) : undefined;
-        const organizationId = req.query.organizationId
-            ? parseInt(req.query.organizationId as string)
-            : undefined;
+        const vehicleId = req.query.vehicleId != null ? String(req.query.vehicleId) : undefined;
+        const organizationId = req.query.organizationId != null ? String(req.query.organizationId) : undefined;
         const type = req.query.type as string;
 
-        // Buscar documentos
+        // Buscar documentos (Event: CUSTOM; documentType en data/displayData)
         const documentEvents = await prisma.event.findMany({
             where: {
-                type: EventType.OTHER,
-                description: {
-                    contains: '"documentType":'
-                },
-                ...(vehicleId && { vehicleId }),
+                type: EventType.CUSTOM,
+                ...(vehicleId && { EventVehicle: { some: { vehicleId } } }),
                 ...(organizationId && { organizationId })
             },
             orderBy: {
@@ -146,15 +142,17 @@ export const documentListMiddleware = async (req: Request, res: Response, next: 
             }
         });
 
-        // Verificar existencia de archivos
         const validDocuments = await Promise.all(
             documentEvents.map(async (doc) => {
                 try {
-                    const metadata = JSON.parse(doc.description || '{}');
-                    if (!metadata.path) return null;
+                    const raw = (doc.data as Record<string, unknown>) ?? (doc.displayData as Record<string, unknown>);
+                    const metadata = raw && typeof raw.documentType === 'string' ? (raw as unknown as DocumentMetadata) : null;
+                    if (!metadata?.path) return null;
                     await fs.access(metadata.path);
+                    const display = doc.displayData as Record<string, unknown> | null;
                     return {
                         ...doc,
+                        description: display?.description as string | undefined,
                         metadata
                     };
                 } catch {
@@ -174,40 +172,34 @@ export const documentListMiddleware = async (req: Request, res: Response, next: 
 // Middleware para eliminar documentos
 export const documentDeleteMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const documentId = parseInt(req.params.documentId);
-
-        if (isNaN(documentId)) {
-            throw new AppError(400, 'ID de documento inválido');
+        const documentId = req.params.documentId as string;
+        if (!documentId) {
+            throw new AppError('ID de documento inválido', 400);
         }
 
-        // Buscar documento
         const documentEvent = await prisma.event.findFirst({
             where: {
                 id: documentId,
-                type: EventType.OTHER,
-                description: {
-                    contains: '"documentType":'
-                }
+                type: EventType.CUSTOM
             }
         });
 
         if (!documentEvent) {
-            throw new AppError(404, 'Documento no encontrado');
+            throw new AppError('Documento no encontrado', 404);
         }
 
-        const metadata = JSON.parse(documentEvent.description || '{}');
-        if (!metadata.path) {
-            throw new AppError(404, 'Ruta del documento no encontrada');
+        const metadata = (documentEvent.data as Record<string, unknown>) || {};
+        const pathVal = metadata.path as string | undefined;
+        if (!pathVal) {
+            throw new AppError('Ruta del documento no encontrada', 404);
         }
 
-        // Eliminar archivo
         try {
-            await fs.unlink(metadata.path);
+            await fs.unlink(pathVal);
         } catch (error) {
-            logger.warn('Error eliminando archivo', { error, path: metadata.path });
+            logger.warn('Error eliminando archivo', { error, path: pathVal });
         }
 
-        // Eliminar registro
         await prisma.event.delete({
             where: { id: documentId }
         });

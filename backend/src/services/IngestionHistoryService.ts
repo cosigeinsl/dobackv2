@@ -31,8 +31,8 @@ export class IngestionHistoryService {
      */
     static async logOperation(data: IngestionLogData): Promise<void> {
         try {
-            // ✅ Verificar si el modelo ingestionHistory existe en Prisma
-            if (!prisma.ingestionHistory) {
+            const ingestionHistory = (prisma as any).ingestionHistory;
+            if (!ingestionHistory) {
                 logger.debug('📝 Historial de ingesta no disponible (modelo no existe en Prisma)', {
                     operationType: data.operationType,
                     vehicleId: data.vehicleId
@@ -40,7 +40,7 @@ export class IngestionHistoryService {
                 return;
             }
 
-            await prisma.ingestionHistory.create({
+            await ingestionHistory.create({
                 data: {
                     organizationId: data.organizationId,
                     vehicleId: data.vehicleId,
@@ -219,7 +219,9 @@ export class IngestionHistoryService {
         limit: number = 100
     ) {
         try {
-            const history = await prisma.ingestionHistory.findMany({
+            const ingestionHistory = (prisma as any).ingestionHistory;
+            if (!ingestionHistory) return [];
+            const history = await ingestionHistory.findMany({
                 where: {
                     vehicleId,
                     ...(startDate || endDate ? {
@@ -259,7 +261,11 @@ export class IngestionHistoryService {
         endDate: Date
     ) {
         try {
-            const stats = await prisma.ingestionHistory.groupBy({
+            const ingestionHistory = (prisma as any).ingestionHistory;
+            if (!ingestionHistory) {
+                return { totalOperations: 0, successfulOperations: 0, failedOperations: 0, successRate: 0, operationsByType: {} };
+            }
+            const stats = await ingestionHistory.groupBy({
                 by: ['operationType', 'status'],
                 where: {
                     organizationId,
@@ -309,7 +315,9 @@ export class IngestionHistoryService {
             const cutoffDate = new Date();
             cutoffDate.setDate(cutoffDate.getDate() - daysToKeep);
 
-            const result = await prisma.ingestionHistory.deleteMany({
+            const ingestionHistory = (prisma as any).ingestionHistory;
+            if (!ingestionHistory) return 0;
+            const result = await ingestionHistory.deleteMany({
                 where: {
                     createdAt: {
                         lt: cutoffDate

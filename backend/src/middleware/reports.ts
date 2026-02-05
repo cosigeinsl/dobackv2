@@ -6,65 +6,51 @@ import { AppError } from './error';
 interface ReportConfig {
     startDate: Date;
     endDate: Date;
-    vehicleId?: number;
-    organizationId?: number;
+    vehicleId?: string;
+    organizationId?: string;
     type: 'stability' | 'maintenance' | 'activity';
 }
 
-interface Vehicle {
-    id: number;
+interface VehicleInfo {
+    id: string;
     name: string;
 }
 
-interface Event {
-    id: number;
-    type: EventType;
-    severity: EventSeverity;
-    description: string | null;
-    createdAt: Date;
-    vehicleId: number;
-    vehicle: Vehicle;
-}
+type EventWithVehicle = Awaited<ReturnType<typeof prisma.event.findMany>>[number] & {
+    EventVehicle: { vehicleId: string; Vehicle: VehicleInfo }[];
+};
 
-interface Session {
-    id: number;
-    startTime: Date;
-    endTime: Date | null;
-    vehicleId: number;
-    vehicle: Vehicle;
-    events: Event[];
-}
-
-// Generar reporte de estabilidad
+// Generar reporte de estabilidad (Event: type STABILITY; vehículo/descripción vía EventVehicle y displayData)
 const generateStabilityReport = async (config: ReportConfig) => {
     const events = await prisma.event.findMany({
         where: {
-            type: EventType.STABILITY_WARNING,
+            type: EventType.STABILITY,
             createdAt: {
                 gte: config.startDate,
                 lte: config.endDate
             },
-            ...(config.vehicleId && { vehicleId: config.vehicleId }),
+            ...(config.vehicleId && { EventVehicle: { some: { vehicleId: config.vehicleId } } }),
             ...(config.organizationId && { organizationId: config.organizationId })
         },
         include: {
-            vehicle: true
+            EventVehicle: { include: { Vehicle: { select: { id: true, name: true } } } }
         },
-        orderBy: {
-            createdAt: 'asc'
-        }
+        orderBy: { createdAt: 'asc' }
     });
 
-    // Procesar eventos
-    const stabilityData = events
+    const stabilityData = (events as EventWithVehicle[])
         .map((event) => {
-            if (!event.description) return null;
-            const matches = event.description.match(/LTR: ([\d.]+), SSF: ([\d.]+), DRS: ([\d.]+)/);
+            const description =
+                (event.displayData as Record<string, unknown>)?.description as string | undefined;
+            if (!description) return null;
+            const matches = description.match(/LTR: ([\d.]+), SSF: ([\d.]+), DRS: ([\d.]+)/);
+            const vehicleId = event.EventVehicle[0]?.vehicleId ?? '';
+            const vehicleName = event.EventVehicle[0]?.Vehicle?.name ?? '';
             return matches
                 ? {
                     timestamp: event.createdAt,
-                    vehicleId: event.vehicleId,
-                    vehicleName: event.vehicle.name,
+                    vehicleId,
+                    vehicleName,
                     metrics: {
                         ltr: parseFloat(matches[1]),
                         ssf: parseFloat(matches[2]),
@@ -111,7 +97,7 @@ const generateStabilityReport = async (config: ReportConfig) => {
     };
 };
 
-// Generar reporte de mantenimiento
+// Generar reporte de mantenimiento (Event: EventVehicle + displayData)
 const generateMaintenanceReport = async (config: ReportConfig) => {
     const events = await prisma.event.findMany({
         where: {
@@ -120,33 +106,33 @@ const generateMaintenanceReport = async (config: ReportConfig) => {
                 gte: config.startDate,
                 lte: config.endDate
             },
-            ...(config.vehicleId && { vehicleId: config.vehicleId }),
+            ...(config.vehicleId && { EventVehicle: { some: { vehicleId: config.vehicleId } } }),
             ...(config.organizationId && { organizationId: config.organizationId })
         },
         include: {
-            vehicle: true
+            EventVehicle: { include: { Vehicle: { select: { id: true, name: true } } } }
         },
-        orderBy: {
-            createdAt: 'asc'
-        }
+        orderBy: { createdAt: 'asc' }
     });
 
-    // Agrupar por vehículo
-    const maintenanceByVehicle = events.reduce((acc, event) => {
-        const vehicleId = event.vehicleId;
+    const eventsWithV = events as (typeof events[number] & { EventVehicle: { vehicleId: string; Vehicle: VehicleInfo }[] })[];
+    const maintenanceByVehicle = eventsWithV.reduce((acc, event) => {
+        const vehicleId = event.EventVehicle[0]?.vehicleId ?? '';
+        if (!vehicleId) return acc;
         if (!acc[vehicleId]) {
             acc[vehicleId] = {
-                vehicleName: event.vehicle.name,
-                events: []
+                vehicleName: event.EventVehicle[0]?.Vehicle?.name ?? '',
+                events: [] as { timestamp: Date; description: string | null; severity: string | null }[]
             };
         }
+        const display = event.displayData as Record<string, unknown> | null;
         acc[vehicleId].events.push({
             timestamp: event.createdAt,
-            description: event.description,
-            severity: event.severity
+            description: (display?.description as string) ?? null,
+            severity: (display?.severity as string) ?? null
         });
         return acc;
-    }, {} as Record<number, { vehicleName: string; events: any[] }>);
+    }, {} as Record<string, { vehicleName: string; events: { timestamp: Date; description: string | null; severity: string | null }[] }>);
 
     return {
         period: {
@@ -154,13 +140,13 @@ const generateMaintenanceReport = async (config: ReportConfig) => {
             end: config.endDate
         },
         data: Object.entries(maintenanceByVehicle).map(([vehicleId, data]) => ({
-            vehicleId: parseInt(vehicleId),
+            vehicleId,
             ...data
         })),
         statistics: {
             totalEvents: events.length,
             byVehicle: Object.entries(maintenanceByVehicle).map(([vehicleId, data]) => ({
-                vehicleId: parseInt(vehicleId),
+                vehicleId,
                 vehicleName: data.vehicleName,
                 eventCount: data.events.length
             }))
@@ -168,9 +154,8 @@ const generateMaintenanceReport = async (config: ReportConfig) => {
     };
 };
 
-// Generar reporte de actividad
+// Generar reporte de actividad (Session tiene Vehicle; Event no tiene sessionId, se agrupa por timestamp/EventVehicle)
 const generateActivityReport = async (config: ReportConfig) => {
-    // Obtener sesiones y eventos por separado
     const sessions = await prisma.session.findMany({
         where: {
             startTime: {
@@ -180,55 +165,56 @@ const generateActivityReport = async (config: ReportConfig) => {
             ...(config.vehicleId && { vehicleId: config.vehicleId })
         },
         include: {
-            vehicle: true
+            Vehicle: { select: { id: true, name: true } }
         },
         orderBy: {
             startTime: 'asc'
         }
     });
 
-    // Obtener eventos para las sesiones
     const sessionIds = sessions.map((s) => s.id);
-    const events = await prisma.event.findMany({
+    const eventsInRange = await prisma.event.findMany({
         where: {
-            sessionId: {
-                in: sessionIds
-            }
-        }
+            timestamp: {
+                gte: config.startDate,
+                lte: config.endDate
+            },
+            ...(config.organizationId && { organizationId: config.organizationId }),
+            EventVehicle: config.vehicleId ? { some: { vehicleId: config.vehicleId } } : undefined
+        },
+        include: { EventVehicle: { select: { vehicleId: true } } }
     });
 
-    // Agrupar eventos por sesión
-    const eventsBySession = events.reduce((acc, event) => {
-        if (!acc[event.sessionId]) {
-            acc[event.sessionId] = [];
-        }
-        acc[event.sessionId].push(event);
-        return acc;
-    }, {} as Record<number, Event[]>);
+    const eventsByVehicleSession = new Map<string, typeof eventsInRange>();
+    for (const event of eventsInRange) {
+        const vid = event.EventVehicle[0]?.vehicleId ?? '';
+        if (!eventsByVehicleSession.has(vid)) eventsByVehicleSession.set(vid, []);
+        eventsByVehicleSession.get(vid)!.push(event);
+    }
 
-    // Procesar sesiones con sus eventos
-    const activityData = sessions.map((session) => ({
-        sessionId: session.id,
-        vehicleId: session.vehicleId,
-        vehicleName: session.vehicle.name,
-        startTime: session.startTime,
-        endTime: session.endTime,
-        duration: session.endTime
-            ? (session.endTime.getTime() - session.startTime.getTime()) / (1000 * 60 * 60) // horas
-            : null,
-        events: {
-            total: eventsBySession[session.id]?.length || 0,
-            byType: (eventsBySession[session.id] || []).reduce(
-                (acc: Record<string, number>, event: Event) => {
-                    acc[event.type] = (acc[event.type] || 0) + 1;
-                    return acc;
-                },
-                {}
-            )
-        }
-    }));
+    const activityData = sessions.map((session) => {
+        const vehicleId = session.vehicleId;
+        const vehicleEvents = eventsByVehicleSession.get(vehicleId) ?? [];
+        const byType = vehicleEvents.reduce((acc: Record<string, number>, e) => {
+            acc[e.type] = (acc[e.type] || 0) + 1;
+            return acc;
+        }, {});
+        return {
+            sessionId: session.id,
+            vehicleId,
+            vehicleName: session.Vehicle?.name ?? '',
+            startTime: session.startTime,
+            endTime: session.endTime,
+            duration: session.endTime
+                ? (session.endTime.getTime() - session.startTime.getTime()) / (1000 * 60 * 60)
+                : null,
+            events: {
+                total: vehicleEvents.length,
+                byType
+            }
+        };
+    });
 
-    // Calcular estadísticas
     const totalDuration = activityData.reduce((acc, session) => acc + (session.duration || 0), 0);
 
     return {
@@ -240,20 +226,23 @@ const generateActivityReport = async (config: ReportConfig) => {
         statistics: {
             totalSessions: sessions.length,
             totalDuration,
-            averageDuration: totalDuration / sessions.length,
-            byVehicle: activityData.reduce((acc, session) => {
-                const vehicleId = session.vehicleId;
-                if (!acc[vehicleId]) {
-                    acc[vehicleId] = {
-                        vehicleName: session.vehicleName,
-                        sessions: 0,
-                        totalDuration: 0
-                    };
-                }
-                acc[vehicleId].sessions++;
-                acc[vehicleId].totalDuration += session.duration || 0;
-                return acc;
-            }, {} as Record<number, { vehicleName: string; sessions: number; totalDuration: number }>)
+            averageDuration: sessions.length ? totalDuration / sessions.length : 0,
+            byVehicle: activityData.reduce(
+                (acc, session) => {
+                    const vehicleId = session.vehicleId;
+                    if (!acc[vehicleId]) {
+                        acc[vehicleId] = {
+                            vehicleName: session.vehicleName,
+                            sessions: 0,
+                            totalDuration: 0
+                        };
+                    }
+                    acc[vehicleId].sessions++;
+                    acc[vehicleId].totalDuration += session.duration || 0;
+                    return acc;
+                },
+                {} as Record<string, { vehicleName: string; sessions: number; totalDuration: number }>
+            )
         }
     };
 };
@@ -268,16 +257,15 @@ export const reportGeneratorMiddleware = async (
         const config: ReportConfig = {
             startDate: new Date(req.query.startDate as string),
             endDate: new Date(req.query.endDate as string),
-            vehicleId: req.query.vehicleId ? parseInt(req.query.vehicleId as string) : undefined,
-            organizationId: req.query.organizationId
-                ? parseInt(req.query.organizationId as string)
-                : undefined,
+            vehicleId: req.query.vehicleId != null ? String(req.query.vehicleId) : undefined,
+            organizationId:
+                req.query.organizationId != null ? String(req.query.organizationId) : undefined,
             type: req.query.type as 'stability' | 'maintenance' | 'activity'
         };
 
         // Validar fechas
         if (isNaN(config.startDate.getTime()) || isNaN(config.endDate.getTime())) {
-            throw new AppError(400, 'Fechas inválidas');
+            throw new AppError('Fechas inválidas', 400);
         }
 
         // Generar reporte según el tipo
@@ -293,7 +281,7 @@ export const reportGeneratorMiddleware = async (
                 report = await generateActivityReport(config);
                 break;
             default:
-                throw new AppError(400, 'Tipo de reporte inválido');
+                throw new AppError('Tipo de reporte inválido', 400);
         }
 
         // Almacenar reporte en la respuesta

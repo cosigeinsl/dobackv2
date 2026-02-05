@@ -141,12 +141,12 @@ export class IngestionController {
             // Agrupar archivos por vehículo y día
             const filesByVehicleDate = new Map<string, Set<string>>();
             uploadedFiles.forEach(file => {
-                const date = file.uploadedAt.toISOString().split('T')[0];
-                const key = `${file.vehicleId}_${date}`;
+                const date = (file as { fechaSubida: Date; vehiculoId: string; tipo: string }).fechaSubida.toISOString().split('T')[0];
+                const key = `${(file as { vehiculoId: string }).vehiculoId}_${date}`;
                 if (!filesByVehicleDate.has(key)) {
                     filesByVehicleDate.set(key, new Set());
                 }
-                filesByVehicleDate.get(key)!.add(file.fileType);
+                filesByVehicleDate.get(key)!.add((file as { tipo: string }).tipo);
             });
 
             // Calcular vehículos con datos completos vs incompletos
@@ -306,7 +306,7 @@ export class IngestionController {
                     });
 
                     // Determinar archivos subidos
-                    const uploadedTypes = [...new Set(uploadedFiles.map(f => f.fileType))];
+                    const uploadedTypes = [...new Set(uploadedFiles.map(f => (f as { tipo: string }).tipo))];
                     const expectedFiles = ['ROTATIVO', 'GPS', 'ESTABILIDAD']; // Archivos obligatorios para crear sesiones
                     const missingFiles = expectedFiles.filter(type => !uploadedTypes.includes(type));
 
@@ -327,7 +327,7 @@ export class IngestionController {
 
                     // Última actualización (más reciente entre archivos o sesión)
                     const lastFileUpdate = uploadedFiles.length > 0 ?
-                        new Date(Math.max(...uploadedFiles.map(f => f.uploadedAt.getTime()))) :
+                        new Date(Math.max(...uploadedFiles.map(f => (f as { fechaSubida: Date }).fechaSubida.getTime()))) :
                         null;
                     const lastSessionUpdate = session ? session.createdAt : null;
                     const lastUpdate = lastFileUpdate && lastSessionUpdate ?

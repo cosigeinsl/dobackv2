@@ -30,7 +30,7 @@ export class OperationalAlertEngine {
    * Verifica que prisma esté disponible
    */
   private isPrismaAvailable(): boolean {
-    return !!(prisma && prisma.vehicle && prisma.session && prisma.SpeedViolation);
+    return !!(prisma && prisma.vehicle && prisma.session && prisma.speedViolation);
   }
 
   /**
@@ -89,7 +89,7 @@ export class OperationalAlertEngine {
 
     try {
       const vehicles = await prisma.vehicle.findMany({
-        where: { 
+        where: {
           organizationId,
           active: true
         },
@@ -186,7 +186,7 @@ export class OperationalAlertEngine {
       const sevenDaysAgo = new Date();
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
-      const violations = await prisma.SpeedViolation.findMany({
+      const violations = await prisma.speedViolation.findMany({
         where: {
           organizationId,
           timestamp: { gte: sevenDaysAgo }
@@ -213,8 +213,8 @@ export class OperationalAlertEngine {
         const data = violationsByVehicle.get(key)!;
         data.count++;
         // Simplificación: agrupar por coordenadas redondeadas
-        if (violation.lat && violation.lng) {
-          const location = `${violation.lat.toFixed(2)},${violation.lng.toFixed(2)}`;
+        if (violation.lat && violation.lon) {
+          const location = `${violation.lat.toFixed(2)},${violation.lon.toFixed(2)}`;
           if (!data.locations.includes(location)) {
             data.locations.push(location);
           }
@@ -224,7 +224,7 @@ export class OperationalAlertEngine {
       // Generar alertas para vehículos con más de 5 violaciones
       for (const [vehicleId, data] of violationsByVehicle) {
         if (data.count > 5) {
-          const locationText = data.locations.length > 1 
+          const locationText = data.locations.length > 1
             ? `${data.locations.length} ubicaciones diferentes`
             : 'misma ubicación';
 
@@ -287,10 +287,10 @@ export class OperationalAlertEngine {
       });
 
       // Calcular tiempo de respuesta promedio por período
-      const thisWeekSessions = sessions.filter(s => 
+      const thisWeekSessions = sessions.filter(s =>
         s.startTime >= new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
       );
-      const lastWeekSessions = sessions.filter(s => 
+      const lastWeekSessions = sessions.filter(s =>
         s.startTime >= new Date(Date.now() - 14 * 24 * 60 * 60 * 1000) &&
         s.startTime < new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
       );
@@ -383,7 +383,7 @@ export class OperationalAlertEngine {
 
       for (const vehicle of vehicles) {
         const lastSession = vehicle.Session[0];
-        
+
         if (!lastSession || lastSession.startTime < threeDaysAgo) {
           const daysSinceLastSession = lastSession
             ? Math.floor((now.getTime() - lastSession.startTime.getTime()) / (24 * 60 * 60 * 1000))

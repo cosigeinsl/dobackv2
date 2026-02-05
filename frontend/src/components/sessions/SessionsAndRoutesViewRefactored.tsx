@@ -1,25 +1,21 @@
 import { ExpandMore as ExpandMoreIcon } from '@mui/icons-material';
-import { Accordion, AccordionDetails, AccordionSummary, Box, CircularProgress, Pagination, Snackbar, Typography } from '@mui/material';
+import { Accordion, AccordionDetails, AccordionSummary, Box, CircularProgress, Snackbar, Typography } from '@mui/material';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { useRouteExportFunction } from '../../hooks/useRouteExportFunction';
+import { useSessionRouteData } from '../../hooks/useSessionRouteData';
 import { useDailyReport, useSessionsData } from '../../hooks/useUnifiedDataLoader';
 import { useVehicles } from '../../hooks/useVehicles';
 import { logger } from '../../utils/logger';
-import { OperationalTimelinePlayer, OperationalTimelinePlayerRef } from '../debug/OperationalTimelinePlayer';
 import { NarrativeViewer } from '../debug/NarrativeViewer';
-import GlobalFiltersBar from '../filters/GlobalFiltersBar';
-import { DailySummaryPanel } from './DailySummaryPanel';
+import { OperationalTimelinePlayerRef } from '../debug/OperationalTimelinePlayer';
 import { DailyTimelineContainer } from './DailyTimelineContainer';
-import { MonthlyReportGenerator } from './MonthlyReportGenerator';
-import { SessionActions } from './components/SessionActions';
+import { generateSessionDayIdentifier, getCurrentDailySummary, getTimelineSessionIds, normalizeSessionData } from './SessionsUtils';
 import { DailySummaryDisplay } from './components/DailySummaryDisplay';
-import { PaginationControls } from './PaginationControls';
+import { SessionActions } from './components/SessionActions';
 import { SessionFilters } from './components/SessionFilters';
-import { useSessionRouteData } from '../../hooks/useSessionRouteData';
-import { normalizeSessionData, getTimelineSessionIds, getCurrentDailySummary, generateSessionDayIdentifier } from './SessionsUtils';
 
 interface SessionsAndRoutesViewProps {
     onSessionDataChange?: (session: any, routeData: any) => void;
@@ -231,31 +227,16 @@ export const SessionsAndRoutesViewRefactored: React.FC<SessionsAndRoutesViewProp
 
     return (
         <div className="space-y-3" id="sesiones-tab-content" style={{ padding: '0', backgroundColor: '#ffffff' }}>
-            {/* Barra de filtros unificada */}
+            {/* La barra de filtros ahora viene del MainLayout centralizado */}
+            {/* Filtros y paginación */}
             <div style={{ margin: '0 12px 12px 12px' }}>
-                <GlobalFiltersBar
-                    hideEndDate={true}
-                    hidePresets={true}
-                    hideParks={false}
-                    hidePDFButton={false}
-                    position="relative"
-                    singleVehicle={true}
-                    onGenerateMonthlyReports={handleMonthlyExport}
-                    generatingAllReports={generatingAllReports}
-                    reportGenerationProgress={reportGenerationProgress}
-                    selectedVehicleId={selectedVehicleId}
-                    dailySummaries={dailySummaries}
-                    sessions={sessions}
-                />
-
-                {/* Filtros y paginación */}
                 <SessionFilters
                     page={page}
                     limit={limit}
                     totalPages={pagination?.totalPages || 1}
                     totalItems={pagination?.total || sessions.length}
                     onPageChange={handlePageChange}
-                    onLimitChange={() => {}} // TODO: implementar cambio de límite
+                    onLimitChange={() => { }} // TODO: implementar cambio de límite
                     selectedVehicleId={selectedVehicleId}
                     selectedDay={selectedDay}
                     vehicleCount={vehicles.length}

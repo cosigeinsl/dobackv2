@@ -79,8 +79,14 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
 }) => {
     const [expandedSeverity, setExpandedSeverity] = useState<string | null>(null);
     const [selectedEventDetail, setSelectedEventDetail] = useState<EventDetail | null>(null);
-    const { address, loading: geocodingLoading } = useGeocoding(coordinates.lat, coordinates.lng, {
-        fallbackToCoords: true
+    
+    // ✅ CORRECCIÓN: Validar coordenadas antes de usar el hook
+    const validLat = coordinates?.lat != null && !isNaN(Number(coordinates.lat)) ? Number(coordinates.lat) : null;
+    const validLng = coordinates?.lng != null && !isNaN(Number(coordinates.lng)) ? Number(coordinates.lng) : null;
+    
+    const { address, loading: geocodingLoading } = useGeocoding(validLat, validLng, {
+        fallbackToCoords: true,
+        enabled: validLat != null && validLng != null
     });
 
     // Validar que events sea un array válido
@@ -95,21 +101,11 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
 
     const getSeverityColor = (severity: string) => {
         if (!severity) return '#757575';
-
-        switch (severity.toLowerCase()) {
-            case 'grave':
-            case 'critical':
-                return '#d32f2f';
-            // ✅ CORRECCIÓN P0: Estandarizar a 'moderada'
-            case 'moderada':
-            case 'high':
-                return '#f57c00';
-            case 'leve':
-            case 'low':
-                return '#fbc02d';
-            default:
-                return '#757575';
-        }
+        const s = severity.toLowerCase();
+        if (s === 'grave' || s === 'critical') return '#dc2626';
+        if (s === 'moderada' || s === 'high') return '#ea580c';
+        if (s === 'leve' || s === 'low') return '#ca8a04';
+        return '#757575';
     };
 
     const getSeverityIcon = (severity: string) => {
@@ -225,10 +221,14 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
             onClose={onClose}
             maxWidth="md"
             fullWidth
+            disableScrollLock
+            sx={{ zIndex: 1400 }}
             PaperProps={{
                 sx: {
                     borderRadius: 2,
-                    maxHeight: '90vh'
+                    maxHeight: '85vh',
+                    marginTop: '48px',
+                    margin: '24px'
                 }
             }}
         >
@@ -271,7 +271,9 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                             variant="outlined"
                         />
                         <Chip
-                            label={`${coordinates.lat.toFixed(4)}, ${coordinates.lng.toFixed(4)}`}
+                            label={validLat != null && validLng != null 
+                                ? `${validLat.toFixed(4)}, ${validLng.toFixed(4)}` 
+                                : 'Coordenadas no disponibles'}
                             color="default"
                             variant="outlined"
                             icon={<LocationIcon />}

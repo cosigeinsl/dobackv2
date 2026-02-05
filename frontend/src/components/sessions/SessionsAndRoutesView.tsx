@@ -32,14 +32,16 @@ import { formatDuration } from '../../utils/formatters';
 import { normalizeBackendViolations } from '../../utils/kpiTransformers';
 import { logger } from '../../utils/logger';
 import { NarrativeViewer } from '../debug/NarrativeViewer';
-import GlobalFiltersBar from '../filters/GlobalFiltersBar';
 import { useNarratives } from '../../hooks/useNarratives';
 import { DailyTimelineContainer } from './DailyTimelineContainer';
+import { DualTimelineViewer } from '../formacion/DualTimelineViewer';
 import { SaveCaseStudyModal } from '../formacion/SaveCaseStudyModal';
 import { EvaluateSessionModal } from '../formacion/EvaluateSessionModal';
 import { FormacionReportButton } from '../formacion/FormacionReportButton';
+import { StabilityHUD3D } from '../formacion/StabilityHUD3D';
 import { StabilityChartsPanel } from '../stability/StabilityChartsPanel';
 import { StabilityDataPoint } from '../../types/stability';
+import { formatDateForAPI } from '../../utils/dateFormatters';
 
 interface Session {
     id: string;
@@ -328,6 +330,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     // ✅ NUEVO: Estado para lazy loading de narrativas
     const [narrativesExpanded, setNarrativesExpanded] = useState(false);
+    
+    // ✅ NUEVO: Estado para toggle entre vista básica y avanzada del timeline
+    const [useAdvancedTimeline, setUseAdvancedTimeline] = useState(false);
 
     // ✅ CORRECCIÓN P2: Calcular sessionIds para timeline (movido a DailyTimelineContainer)
     const timelineSessionIds = useMemo(() => {
@@ -475,17 +480,18 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         }
         
         // Fallback: Usar datos del timeline si no hay datos completos disponibles
-        if (!timelineData?.siSeries || !timelineData?.timeline) {
+        const timelineDataTyped = timelineData as any;
+        if (!timelineDataTyped?.siSeries || !timelineDataTyped?.timeline) {
             return [];
         }
         
-        return timelineData.siSeries
+        return timelineDataTyped.siSeries
             .map((siPoint: { tMs: number; si: number | null }, idx: number) => {
                 if (siPoint.si === null || siPoint.si === undefined) {
                     return null;
                 }
                 
-                const timelinePoint = timelineData.timeline.find((p: any) => Math.abs(p.tMs - siPoint.tMs) < 100);
+                const timelinePoint = timelineDataTyped.timeline.find((p: any) => Math.abs(p.tMs - siPoint.tMs) < 100);
                 
                 return {
                     timestamp: timelinePoint?.timestamp || new Date(siPoint.tMs).toISOString(),
@@ -813,6 +819,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             // El backend devuelve: { success: true, data: { violations: [...], stats: {...}, summary: {...} } }
             // apiService.get devuelve: { success: true, data: { violations: [...], stats: {...}, summary: {...} }, error?: string }
             // Entonces response.data es { violations: [...], stats: {...}, summary: {...} }
+            // ✅ TEMPORAL: Agregar forceRefresh=true para evitar cache con datos vacíos
+            params.append('forceRefresh', 'true');
+            
             const response = await apiService.get<{
                 violations: any[];
                 stats?: any;
@@ -2431,49 +2440,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     return (
         <div className="space-y-0" id="sesiones-tab-content" style={{ padding: '0', margin: '0', backgroundColor: 'transparent', minHeight: '100%' }}>
-            {/* Barra de filtros unificada - Fija al header */}
-            <div style={{ 
-                margin: '0', 
-                padding: '8px 12px', 
-                backgroundColor: '#ffffff', 
-                borderBottom: '1px solid #e5e7eb',
-                position: 'fixed',
-                top: '64px',
-                left: 0,
-                right: 0,
-                zIndex: 999
-            }}>
-                <GlobalFiltersBar
-                    hideEndDate={true}
-                    hidePresets={true}
-                    hideParks={false}
-                    hidePDFButton={false}
-                    position="relative"
-                    singleVehicle={true}
-                    onGenerateMonthlyReports={generateMonthlyReports}
-                    generatingAllReports={generatingAllReports}
-                    reportGenerationProgress={reportGenerationProgress}
-                    selectedVehicleId={selectedVehicleId}
-                    dailySummaries={dailySummaries}
-                    sessions={sessions}
-                    showFormacionButtons={true}
-                    onCompareClick={() => {
-                        // Navegar a la página del comparador con parámetros
-                        const params = new URLSearchParams();
-                        if (selectedVehicleId) {
-                            params.set('vehicleIdA', selectedVehicleId);
-                        }
-                        if (currentDailySummary?.sessionIds?.[0]) {
-                            params.set('sessionIdA', currentDailySummary.sessionIds[0]);
-                        }
-                        navigate(`/formacion/comparador?${params.toString()}`);
-                    }}
-                    onSaveCaseClick={() => setSaveCaseModalOpen(true)}
-                />
-            </div>
-
-            {/* Contenedor del contenido con padding-top para compensar filtros fijos */}
-            <div style={{ paddingTop: '60px' }}>
+            {/* La barra de filtros ahora viene del MainLayout centralizado */}
+            {/* Contenedor del contenido - sin padding-top porque la barra está en el layout */}
+            <div>
 
             {/* ✅ MEJORA: Controles de paginación más visibles */}
             {sessions.length > 0 && pagination && (
@@ -2522,12 +2491,133 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
             {/* ✅ NUEVO: Reproducción Temporal Operativa (reemplaza mapa y ranking) */}
             <div style={{ margin: '0', padding: '0' }}>
-                <DailyTimelineContainer
-                    selectedVehicleId={selectedVehicleId}
-                    selectedDay={selectedDay}
-                    currentDailySummary={currentDailySummary}
-                    vehicles={vehicles}
-                />
+                {/* ✅ Toggle para elegir entre vista básica y avanzada */}
+                {selectedVehicleId && selectedDay && (
+                    <Box sx={{ mb: 1, px: 1, display: 'flex', justifyContent: 'flex-end' }}>
+                        <Button
+                            size="small"
+                            variant={useAdvancedTimeline ? 'contained' : 'outlined'}
+                            onClick={() => setUseAdvancedTimeline(!useAdvancedTimeline)}
+                            sx={{ fontSize: '0.75rem' }}
+                        >
+                            {useAdvancedTimeline ? '📊 Vista Básica' : '🎬 Vista Avanzada'}
+                        </Button>
+                    </Box>
+                )}
+                
+                {/* Vista básica (por defecto) */}
+                {!useAdvancedTimeline && (
+                    <DailyTimelineContainer
+                        selectedVehicleId={selectedVehicleId}
+                        selectedDay={selectedDay}
+                        currentDailySummary={currentDailySummary}
+                        vehicles={vehicles}
+                    />
+                )}
+                
+                {/* Vista avanzada con DualTimelineViewer */}
+                {useAdvancedTimeline && selectedVehicleId && selectedDay && (
+                    <Box sx={{ position: 'relative', height: 'calc(100vh - 300px)', minHeight: '500px' }}>
+                        {/* Visor 3D flotante (arriba a la derecha) - Solo en vista avanzada */}
+                        {(() => {
+                            // Calcular datos 3D desde timelineData (igual que VisorOperativoPage)
+                            const timeline = (timelineData as any)?.timeline;
+                            const stabilityEvents = (timelineData as any)?.stabilityEvents;
+                            
+                            if (!timeline || timeline.length === 0) {
+                                return null;
+                            }
+
+                            const midPoint = timeline[Math.floor(timeline.length / 2)];
+                            if (!midPoint) return null;
+
+                            const lastStabilityEvent = stabilityEvents?.[stabilityEvents.length - 1];
+                            
+                            const lateralAccel = lastStabilityEvent?.lateralAccel ?? midPoint.stability?.lateralAccel ?? 0;
+                            const roll = lateralAccel !== 0 
+                                ? Math.atan(lateralAccel / 9.81) * (180 / Math.PI)
+                                : 0;
+
+                            const longitudinalAccel = lastStabilityEvent?.longitudinalAccel ?? midPoint.stability?.longitudinalAccel ?? 0;
+                            const pitch = longitudinalAccel !== 0
+                                ? Math.atan(longitudinalAccel / 9.81) * (180 / Math.PI)
+                                : 0;
+
+                            const speed = midPoint.speedKmh ?? 0;
+                            const acceleration = longitudinalAccel;
+
+                            const currentIdx = Math.floor(timeline.length / 2);
+                            const nextIdx = Math.min(currentIdx + 1, timeline.length - 1);
+                            const currentPoint = timeline[currentIdx];
+                            const nextPoint = timeline[nextIdx];
+                            
+                            let yaw = 0;
+                            if (currentPoint && nextPoint && 
+                                currentPoint.lat && currentPoint.lon && 
+                                nextPoint.lat && nextPoint.lon) {
+                                const lat1 = currentPoint.lat * Math.PI / 180;
+                                const lat2 = nextPoint.lat * Math.PI / 180;
+                                const dLon = (nextPoint.lon - currentPoint.lon) * Math.PI / 180;
+                                
+                                const y = Math.sin(dLon) * Math.cos(lat2);
+                                const x = Math.cos(lat1) * Math.sin(lat2) - 
+                                          Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+                                
+                                const bearing = Math.atan2(y, x) * 180 / Math.PI;
+                                yaw = (bearing + 360) % 360;
+                            } else if (currentPoint?.heading !== undefined) {
+                                yaw = currentPoint.heading;
+                            }
+
+                            const vehicle3DData = {
+                                roll: Math.max(-45, Math.min(45, roll)),
+                                pitch: Math.max(-45, Math.min(45, pitch)),
+                                yaw,
+                                speed,
+                                acceleration
+                            };
+
+                            return (
+                                <Paper
+                                    elevation={4}
+                                    sx={{
+                                        position: 'absolute',
+                                        top: 16,
+                                        right: 16,
+                                        zIndex: 1000,
+                                        p: 2,
+                                        bgcolor: 'background.paper',
+                                        borderRadius: 2,
+                                        border: '1px solid',
+                                        borderColor: 'divider'
+                                    }}
+                                >
+                                    <Typography variant="caption" fontWeight="bold" sx={{ mb: 1, display: 'block' }}>
+                                        Visualización 3D
+                                    </Typography>
+                                    <StabilityHUD3D
+                                        roll={vehicle3DData.roll}
+                                        pitch={vehicle3DData.pitch}
+                                        yaw={vehicle3DData.yaw}
+                                        speed={vehicle3DData.speed}
+                                        acceleration={vehicle3DData.acceleration}
+                                        size="medium"
+                                        showValues={true}
+                                        vehicleName={selectedVehicleId}
+                                    />
+                                </Paper>
+                            );
+                        })()}
+
+                        <DualTimelineViewer
+                            mode="single"
+                            primaryVehicleId={selectedVehicleId}
+                            primaryDate={selectedDay}
+                            comparisonSessionId={null}
+                            onComparisonSelect={() => {}}
+                        />
+                    </Box>
+                )}
             </div>
 
             {/* ✅ NUEVO: Gráficas Avanzadas de Estabilidad */}
@@ -2621,13 +2711,12 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                     }
 
                                     // ✅ Navegar al punto del timeline
-                                    if (anchorIdx !== undefined && timelinePlayerRef.current) {
-                                        timelinePlayerRef.current.seekTo(anchorIdx);
-
-                                        // Scroll suave al player (opcional)
-                                        const playerElement = document.querySelector('[data-timeline-player]');
-                                        if (playerElement) {
-                                            playerElement.scrollIntoView({
+                                    // Nota: timelinePlayerRef se maneja dentro de DailyTimelineContainer
+                                    if (anchorIdx !== undefined) {
+                                        // Buscar el elemento del timeline player y hacer scroll
+                                        const timelinePlayerElement = document.querySelector('[data-timeline-player]');
+                                        if (timelinePlayerElement) {
+                                            timelinePlayerElement.scrollIntoView({
                                                 behavior: 'smooth',
                                                 block: 'start'
                                             });
@@ -2697,12 +2786,12 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         vehicleId: selectedVehicleId,
                         vehicleName: currentDailySummary.vehicleName,
                         date: selectedDay,
-                        duration: currentDailySummary.totalDuration || 0,
-                        distance: currentDailySummary.totalKm || 0,
+                        duration: currentDailySummary.totalDurationSeconds || 0,
+                        distance: currentDailySummary.totalDistanceKm || 0,
                         avgSpeed: currentDailySummary.avgSpeed || 0,
                         maxSpeed: currentDailySummary.maxSpeed || 0,
-                        eventCount: currentDailySummary.eventCount || 0,
-                        rotativoTime: currentDailySummary.rotativoTime
+                        eventCount: currentDailySummary.totalEvents || 0,
+                        rotativoTime: undefined // No disponible en DailySummary
                     }}
                     onSuccess={() => {
                         setSnackbar({
@@ -2728,8 +2817,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         distance: currentDailySummary.totalDistanceKm || 0,
                         avgSpeed: currentDailySummary.avgSpeed || 0,
                         maxSpeed: currentDailySummary.maxSpeed || 0,
-                        eventCount: currentDailySummary.eventCount || 0,
-                        rotativoTime: currentDailySummary.rotativoTime
+                        eventCount: currentDailySummary.totalEvents || 0,
+                        rotativoTime: undefined // No disponible en DailySummary
                     }}
                     onSuccess={() => {
                         setSnackbar({

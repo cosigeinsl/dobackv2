@@ -11,7 +11,7 @@
 import { createLogger } from '../../utils/logger';
 import { GPSParsingResult, parseGPSRobust } from '../parsers/RobustGPSParser';
 import { parseRotativoRobust, RotativoParsingResult } from '../parsers/RobustRotativoParser';
-import { EstabilidadParsingResult, parseEstabilidadRobust } from '../parsers/RobustStabilityParser';
+import { StabilityParsingResult, parseEstabilidadRobust } from '../parsers/RobustStabilityParser';
 import { OPERATIONAL_PERIOD_RULES } from './SessionCorrelationRules';
 import { DetectedSession } from './types/DetectedSession';
 
@@ -26,7 +26,7 @@ export class SessionDetectorV2 {
         baseDate: Date,
         fileName?: string
     ): DetectedSession[] {
-        const result: EstabilidadParsingResult = parseEstabilidadRobust(buffer, baseDate);
+        const result: StabilityParsingResult = parseEstabilidadRobust(buffer, baseDate);
 
         if (result.mediciones.length === 0) {
             logger.warn(`Archivo ESTABILIDAD sin mediciones válidas: ${fileName}`);

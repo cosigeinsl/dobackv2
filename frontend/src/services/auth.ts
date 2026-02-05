@@ -173,8 +173,12 @@ class AuthService {
   }
 
   async logout(): Promise<void> {
+    const hadToken = Boolean(this.getToken() || this.getRefreshToken());
     try {
-      await post('/api/auth/logout');
+      // Solo llamar al backend si tenemos sesión que invalidar; evita 401 en redirect por token expirado
+      if (hadToken) {
+        await post('/api/auth/logout');
+      }
     } catch (error) {
       logger.warn('Error cerrando sesion en el backend', error);
     } finally {

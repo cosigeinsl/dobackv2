@@ -29,7 +29,7 @@ const detailedFormat = winston.format.combine(
     winston.format.printf((info) => {
         const { timestamp, level, message, metadata, ...rest } = info;
 
-        const context = {
+        const context: Record<string, unknown> = {
             timestamp,
             level,
             message,
@@ -37,11 +37,12 @@ const detailedFormat = winston.format.combine(
         };
 
         // Añadir contexto adicional si está disponible
-        if (metadata) {
-            if (metadata.userId) context.userId = metadata.userId;
-            if (metadata.organizationId) context.organizationId = metadata.organizationId;
-            if (metadata.requestId) context.requestId = metadata.requestId;
-            if (metadata.stack) context.stack = metadata.stack;
+        const meta = metadata as Record<string, unknown> | undefined;
+        if (meta) {
+            if (meta.userId != null) context.userId = meta.userId;
+            if (meta.organizationId != null) context.organizationId = meta.organizationId;
+            if (meta.requestId != null) context.requestId = meta.requestId;
+            if (meta.stack != null) context.stack = meta.stack;
         }
 
         return JSON.stringify(context);
@@ -53,7 +54,10 @@ const consoleFormat = winston.format.combine(
     winston.format.colorize({ all: true }),
     winston.format.timestamp({ format: 'HH:mm:ss' }),
     winston.format.printf((info) => {
-        const { timestamp, level, message, userId, organizationId, requestId, ...rest } = info;
+        const { timestamp, level, message, ...rest } = info;
+        const userId = (info as Record<string, unknown>).userId;
+        const organizationId = (info as Record<string, unknown>).organizationId;
+        const requestId = (info as Record<string, unknown>).requestId;
 
         let output = `[${timestamp}] ${level}: ${message}`;
 

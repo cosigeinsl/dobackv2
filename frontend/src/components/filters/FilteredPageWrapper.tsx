@@ -1,29 +1,26 @@
 import React, { ReactNode } from 'react';
-import GlobalFiltersBar from './GlobalFiltersBar';
 
 interface FilteredPageWrapperProps {
     children: ReactNode;
-    showFilters?: boolean;
+    showFilters?: boolean; // Mantenido para compatibilidad, pero la barra ahora viene del layout
 }
 
+/**
+ * Wrapper simple para páginas con contenido filtrado.
+ * La barra de filtros ahora se renderiza centralmente desde MainLayout.
+ * Este componente solo maneja el layout del contenido.
+ */
 const FilteredPageWrapper: React.FC<FilteredPageWrapperProps> = ({
     children,
-    showFilters = true
+    showFilters = true // Mantenido para compatibilidad pero no se usa
 }) => {
     return (
         <div className="relative w-full" style={{ minHeight: 'auto', height: 'auto', margin: 0, padding: 0, backgroundColor: '#ffffff', position: 'relative' }}>
-            {/* Filtros globales - fijos en la parte superior */}
-            {showFilters && (
-                <div style={{ position: 'fixed', top: '60px', left: 0, right: 0, zIndex: 999, width: '100%', pointerEvents: 'auto' }}>
-                    <GlobalFiltersBar position="fixed" />
-                </div>
-            )}
-
             {/* Contenido de la página */}
             <div
                 className="w-full"
                 style={{
-                    paddingTop: showFilters ? '140px' : '80px', // 60px nav + 80px filters
+                    paddingTop: 0, // El padding lo maneja MainLayout con margin-top
                     backgroundColor: '#ffffff',
                     minHeight: 'auto',
                     height: 'auto',

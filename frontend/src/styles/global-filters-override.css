@@ -1,6 +1,17 @@
-/* Override global styles specifically for GlobalFiltersBar */
+/* Barra de filtros: Posicionamiento se maneja en global.css y MainLayout */
+/* Aquí solo estilos internos y dropdowns */
 .global-filters-bar {
     overflow: visible !important;
+    background-color: #ffffff !important;
+}
+
+.global-filters-bar .MuiAutocomplete-popper,
+.global-filters-bar .MuiAutocomplete-paper,
+.global-filters-bar .MuiPopover-root,
+.global-filters-bar .MuiMenu-paper,
+.global-filters-bar .MuiPickersPopper-root,
+.global-filters-bar .MuiPickersPopper-paper {
+    z-index: 10000 !important;
 }
 
 .global-filters-bar .MuiFormControl-root,
@@ -79,7 +90,7 @@
     -webkit-text-fill-color: #000000 !important;
 }
 
-.global-filters-bar .MuiSelect-select > * {
+.global-filters-bar .MuiSelect-select>* {
     display: inline-block !important;
     visibility: visible !important;
     opacity: 1 !important;
@@ -88,8 +99,8 @@
     font-size: 0.75rem !important;
 }
 
-.global-filters-bar .MuiSelect-select > div,
-.global-filters-bar .MuiSelect-select > span {
+.global-filters-bar .MuiSelect-select>div,
+.global-filters-bar .MuiSelect-select>span {
     display: inline-block !important;
     visibility: visible !important;
     opacity: 1 !important;
@@ -253,7 +264,7 @@
     overflow: hidden !important;
 }
 
-.global-filters-bar .MuiAutocomplete-root .MuiOutlinedInput-root > * {
+.global-filters-bar .MuiAutocomplete-root .MuiOutlinedInput-root>* {
     flex-shrink: 0 !important;
 }
 

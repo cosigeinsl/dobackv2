@@ -1,6 +1,6 @@
 
-import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
+import { logger } from '../utils/logger';
 
 
 
@@ -33,7 +33,8 @@ export class NotificacionService {
     };
 
     async crearNotificacion(data: any) {
-        return prisma.notification.create({ data });
+        const payload = { ...data, updatedAt: data.updatedAt ?? new Date() };
+        return prisma.notification.create({ data: payload });
     }
 
     async obtenerNotificacion(id: string) {
@@ -42,6 +43,47 @@ export class NotificacionService {
 
     async listar() {
         return prisma.notification.findMany();
+    }
+
+    async actualizarNotificacion(id: string, data: Record<string, unknown>) {
+        return prisma.notification.update({
+            where: { id },
+            data: { ...data, updatedAt: new Date() }
+        });
+    }
+
+    async eliminarNotificacion(id: string) {
+        return prisma.notification.delete({ where: { id } });
+    }
+
+    async listarNotificaciones(query: Record<string, unknown>) {
+        const where: Record<string, unknown> = {};
+        if (query?.userId) where.userId = query.userId;
+        if (query?.type) where.type = query.type;
+        if (query?.status) where.status = query.status;
+        return prisma.notification.findMany({ where });
+    }
+
+    async marcarComoEnviada(id: string) {
+        return prisma.notification.update({
+            where: { id },
+            data: { sentAt: new Date(), updatedAt: new Date() }
+        });
+    }
+
+    async marcarComoRecibida(id: string) {
+        return prisma.notification.update({
+            where: { id },
+            data: { receivedAt: new Date(), updatedAt: new Date() }
+        });
+    }
+
+    async listarPorUsuario(usuarioId: string) {
+        return prisma.notification.findMany({ where: { userId: usuarioId } });
+    }
+
+    async listarPorTipo(tipo: string) {
+        return prisma.notification.findMany({ where: { type: tipo as import('@prisma/client').NotificationType } });
     }
 
     async enviar(config: NotificacionConfig): Promise<void> {

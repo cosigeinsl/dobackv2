@@ -132,7 +132,7 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                         try {
                             // Eliminar segmentos existentes si se fuerza
                             if (options.force) {
-                                await prisma.operational_state_segments.deleteMany({
+                                await prisma.operationalStateSegment.deleteMany({
                                     where: { sessionId: session.id }
                                 });
                             }
@@ -152,7 +152,7 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                         try {
                             // Eliminar violaciones existentes si se fuerza
                             if (options.force) {
-                                await prisma.speed_violations.deleteMany({
+                                await prisma.speedViolation.deleteMany({
                                     where: { sessionId: session.id }
                                 });
                             }
@@ -215,7 +215,7 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                                     }
 
                                     if (speedViolationsData.length > 0) {
-                                        await prisma.speed_violations.createMany({
+                                        await prisma.speedViolation.createMany({
                                             data: speedViolationsData,
                                             skipDuplicates: true
                                         });

@@ -1,11 +1,9 @@
-
 import { Request, Response } from 'express';
+import { AuthRequest } from '../types/auth';
 import { logger } from '../utils/logger';
 
-
-
 export class MantenimientoController {
-    async crearMantenimiento(req: Request, res: Response) {
+    async crearMantenimiento(req: AuthRequest, res: Response) {
         try {
             const organizationId = req.user?.organizationId;
             if (!organizationId) {
@@ -29,7 +27,7 @@ export class MantenimientoController {
         }
     }
 
-    async actualizarMantenimiento(req: Request, res: Response) {
+    async actualizarMantenimiento(req: AuthRequest, res: Response) {
         try {
             const { id } = req.params;
             const organizationId = req.user?.organizationId;
@@ -54,7 +52,7 @@ export class MantenimientoController {
         }
     }
 
-    async eliminarMantenimiento(req: Request, res: Response) {
+    async eliminarMantenimiento(req: AuthRequest, res: Response) {
         try {
             const { id } = req.params;
             const organizationId = req.user?.organizationId;
@@ -79,7 +77,7 @@ export class MantenimientoController {
         }
     }
 
-    async obtenerMantenimiento(req: Request, res: Response) {
+    async obtenerMantenimiento(req: AuthRequest, res: Response) {
         try {
             const { id } = req.params;
             const organizationId = req.user?.organizationId;
@@ -104,7 +102,7 @@ export class MantenimientoController {
         }
     }
 
-    async listarMantenimientos(req: Request, res: Response) {
+    async listarMantenimientos(req: AuthRequest, res: Response) {
         try {
             const organizationId = req.user?.organizationId;
             if (!organizationId) {
@@ -128,7 +126,7 @@ export class MantenimientoController {
         }
     }
 
-    async asignarResponsable(req: Request, res: Response) {
+    async asignarResponsable(req: AuthRequest, res: Response) {
         try {
             const { id } = req.params;
             const organizationId = req.user?.organizationId;
@@ -153,7 +151,7 @@ export class MantenimientoController {
         }
     }
 
-    async agregarComentario(req: Request, res: Response) {
+    async agregarComentario(req: AuthRequest, res: Response) {
         try {
             const { id } = req.params;
             const organizationId = req.user?.organizationId;
@@ -178,7 +176,7 @@ export class MantenimientoController {
         }
     }
 
-    async agregarArchivo(req: Request, res: Response) {
+    async agregarArchivo(req: AuthRequest, res: Response) {
         try {
             const { id } = req.params;
             const organizationId = req.user?.organizationId;
@@ -203,7 +201,7 @@ export class MantenimientoController {
         }
     }
 
-    async listarPorVehiculo(req: Request, res: Response) {
+    async listarPorVehiculo(req: AuthRequest, res: Response) {
         try {
             const { vehiculoId } = req.params;
             const organizationId = req.user?.organizationId;
@@ -228,7 +226,7 @@ export class MantenimientoController {
         }
     }
 
-    async listarPorUsuario(req: Request, res: Response) {
+    async listarPorUsuario(req: AuthRequest, res: Response) {
         try {
             const { responsableId } = req.params;
             const organizationId = req.user?.organizationId;

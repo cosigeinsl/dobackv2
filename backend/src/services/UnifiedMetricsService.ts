@@ -172,7 +172,7 @@ export function classifySeverity(
  */
 export function normalizeSI(rawSi: unknown): number | null {
     if (rawSi === null || rawSi === undefined) return null;
-    
+
     const value = Number(rawSi);
     if (!Number.isFinite(value) || value < 0) return null;
 
@@ -237,7 +237,7 @@ export function formatDuration(seconds: number): string {
     const days = Math.floor(totalMinutes / (24 * 60));
     const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
     const minutes = totalMinutes % 60;
-    
+
     if (days > 0) {
         return `${days}d:${hours.toString().padStart(2, '0')}h:${minutes.toString().padStart(2, '0')}m`;
     }
@@ -291,16 +291,11 @@ class UnifiedMetricsService {
             conditions.push(Prisma.sql`se."timestamp" < ${dateTo}`);
         }
 
-        const whereClause = Prisma.join(conditions, Prisma.sql` AND `);
+        const whereClause = Prisma.join(conditions, ' AND ');
 
         // Query que usa la lógica UNIFICADA de clasificación
         // Prioriza SI, con fallback a severity string
-        const result = await withPrismaReconnect(() => this.prisma.$queryRaw<Array<{
-            total: bigint;
-            grave: bigint;
-            moderada: bigint;
-            leve: bigint;
-        }>>(Prisma.sql`
+        const rawQuery = Prisma.sql`
             WITH events_with_si AS (
                 SELECT 
                     se.id,
@@ -326,27 +321,30 @@ class UnifiedMetricsService {
                             CASE
                                 WHEN raw_si <= ${SEVERITY_THRESHOLDS.GRAVE_MAX} THEN 'grave'
                                 WHEN raw_si <= ${SEVERITY_THRESHOLDS.MODERADA_MAX} THEN 'moderada'
-                                ELSE 'leve'
+                                WHEN raw_si <= ${SEVERITY_THRESHOLDS.LEVE_MAX} THEN 'leve'
+                                ELSE NULL  -- SI > 0.50: fuera de rango, no contar
                             END
                         -- SI puede estar almacenado como porcentaje (0-100)
                         WHEN raw_si IS NOT NULL 
                              AND raw_si > 1 
                              AND raw_si <= 120 THEN
                             CASE
-                                WHEN raw_si / 100 <= ${SEVERITY_THRESHOLDS.GRAVE_MAX} THEN 'grave'
-                                WHEN raw_si / 100 <= ${SEVERITY_THRESHOLDS.MODERADA_MAX} THEN 'moderada'
-                                ELSE 'leve'
+                                WHEN (raw_si / 100) <= ${SEVERITY_THRESHOLDS.GRAVE_MAX} THEN 'grave'
+                                WHEN (raw_si / 100) <= ${SEVERITY_THRESHOLDS.MODERADA_MAX} THEN 'moderada'
+                                WHEN (raw_si / 100) <= ${SEVERITY_THRESHOLDS.LEVE_MAX} THEN 'leve'
+                                ELSE NULL  -- SI > 0.50: fuera de rango, no contar
                             END
                         -- SI puede estar almacenado como fracción pequeña (0.009 → 0.9)
                         WHEN raw_si IS NOT NULL 
                              AND raw_si > 0 
                              AND raw_si < 0.2 THEN
                             CASE
-                                WHEN raw_si * 100 <= ${SEVERITY_THRESHOLDS.GRAVE_MAX} THEN 'grave'
-                                WHEN raw_si * 100 <= ${SEVERITY_THRESHOLDS.MODERADA_MAX} THEN 'moderada'
-                                ELSE 'leve'
+                                WHEN (raw_si * 100) <= ${SEVERITY_THRESHOLDS.GRAVE_MAX} THEN 'grave'
+                                WHEN (raw_si * 100) <= ${SEVERITY_THRESHOLDS.MODERADA_MAX} THEN 'moderada'
+                                WHEN (raw_si * 100) <= ${SEVERITY_THRESHOLDS.LEVE_MAX} THEN 'leve'
+                                ELSE NULL  -- SI > 0.50: fuera de rango, no contar
                             END
-                        -- Fallback: usar severity string
+                        -- Fallback: usar severity string (solo si no hay SI válido)
                         WHEN UPPER(COALESCE(severity, '')) IN ('CRÍTICA', 'CRITICA', 'GRAVE', 'G', 'CRITICAL', 'HIGH') THEN 'grave'
                         WHEN UPPER(COALESCE(severity, '')) IN ('MODERADA', 'MODERADO', 'M', 'MODERATE', 'MEDIUM') THEN 'moderada'
                         ELSE 'leve'
@@ -359,7 +357,11 @@ class UnifiedMetricsService {
                 SUM(CASE WHEN classified_severity = 'moderada' THEN 1 ELSE 0 END)::bigint as moderada,
                 SUM(CASE WHEN classified_severity = 'leve' THEN 1 ELSE 0 END)::bigint as leve
             FROM classified
-        `));
+            WHERE classified_severity IS NOT NULL  -- ✅ FILTRAR eventos con SI > 0.50
+        `;
+        const result = await withPrismaReconnect(() =>
+            (this.prisma as { $queryRaw: (q: unknown) => Promise<Array<{ total: bigint; grave: bigint; moderada: bigint; leve: bigint }>> }).$queryRaw(rawQuery)
+        );
 
         const metrics: StabilityMetrics = {
             total: Number(result[0]?.total || 0),

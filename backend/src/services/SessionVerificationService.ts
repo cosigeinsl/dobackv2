@@ -66,7 +66,7 @@ export class SessionVerificationService {
 
             const sessions = await prisma.session.findMany({
                 where: {
-                    vehicle: {
+                    Vehicle: {
                         identifier: vehicleIdentifier
                     },
                     startTime: {
@@ -75,12 +75,12 @@ export class SessionVerificationService {
                     }
                 },
                 include: {
-                    vehicle: {
+                    Vehicle: {
                         select: {
                             identifier: true
                         }
                     },
-                    gpsMeasurements: {
+                    GpsMeasurement: {
                         select: {
                             id: true
                         }
@@ -108,9 +108,9 @@ export class SessionVerificationService {
                 let tipo: 'GPS' | 'ESTABILIDAD' | 'ROTATIVO' = 'ROTATIVO';
                 let measurements = session.RotativoMeasurement.length;
 
-                if (session.gpsMeasurements.length > 0) {
+                if (session.GpsMeasurement.length > 0) {
                     tipo = 'GPS';
-                    measurements = session.gpsMeasurements.length;
+                    measurements = session.GpsMeasurement.length;
                 } else if (session.StabilityMeasurement.length > 0) {
                     tipo = 'ESTABILIDAD';
                     measurements = session.StabilityMeasurement.length;
@@ -119,7 +119,7 @@ export class SessionVerificationService {
                 sessionInfo.push({
                     sessionId: session.id,
                     sessionNumber: session.sessionNumber,
-                    vehicleIdentifier: session.vehicle.identifier,
+                    vehicleIdentifier: session.Vehicle.identifier,
                     startTime: session.startTime,
                     endTime: session.endTime,
                     source: session.source,
@@ -150,7 +150,7 @@ export class SessionVerificationService {
             // Obtener todas las sesiones del día
             const sessions = await prisma.session.findMany({
                 where: {
-                    vehicle: {
+                    Vehicle: {
                         identifier: vehicleIdentifier
                     },
                     startTime: {
@@ -159,8 +159,8 @@ export class SessionVerificationService {
                     }
                 },
                 include: {
-                    vehicle: true,
-                    gpsMeasurements: true,
+                    Vehicle: true,
+                    GpsMeasurement: true,
                     StabilityMeasurement: true,
                     RotativoMeasurement: true
                 },
@@ -197,14 +197,14 @@ export class SessionVerificationService {
                 }
 
                 // Añadir datos según tipo
-                const hasGPS = session.gpsMeasurements.length > 0;
+                const hasGPS = session.GpsMeasurement.length > 0;
                 const hasEstabilidad = session.StabilityMeasurement.length > 0;
                 const hasRotativo = session.RotativoMeasurement.length > 0;
 
                 if (hasGPS) {
                     correlated.gps = {
                         sessionId: session.id,
-                        measurements: session.gpsMeasurements.length,
+                        measurements: session.GpsMeasurement.length,
                         startTime: session.startTime,
                         endTime: endTime
                     };

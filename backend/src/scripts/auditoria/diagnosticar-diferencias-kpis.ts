@@ -185,7 +185,7 @@ async function main() {
         logger.info(`   Diferencia: ${diferencia.toFixed(2)} km (${diferenciaPorcentaje.toFixed(2)}%)`);
 
         // 6. Analizar salidas de emergencia
-        const segmentsClave2 = await prisma.operational_state_segments.findMany({
+        const segmentsClave2 = await prisma.operationalStateSegment.findMany({
             where: {
                 sessionId: { in: sessionIds },
                 clave: 2
@@ -239,7 +239,7 @@ async function main() {
             });
 
         // 8. Verificar segmentos fuera de parque
-        const segmentosFueraParque = await prisma.operational_state_segments.findMany({
+        const segmentosFueraParque = await prisma.operationalStateSegment.findMany({
             where: {
                 sessionId: { in: sessionIds },
                 clave: { in: [2, 3, 5] }

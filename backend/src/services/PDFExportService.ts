@@ -10,6 +10,10 @@ import { fetchStaticMap } from '../utils/report/staticMap';
 import { formatDate, formatDateTime, formatDateTimeForCover } from '../utils/dateFormatters';
 // ✅ CORRECCIÓN P1: Importar límites unificados para PDFs
 import { PDF_EVENT_LIMITS, PDF_OPERATIONAL_KEY_LIMITS } from '../utils/pdfLimits';
+// ✅ CORRECCIÓN P1: Importar cache para gráficas y mapas
+import { chartMapCache } from '../utils/cache/chartMapCache';
+// ✅ CORRECCIÓN P2: Importar branding y estilos
+import { PDF_BRANDING, applyCoverBranding, applySectionStyle, applyTableStyle, applyFooter } from '../utils/pdfBranding';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore falta tipos
 import fetch from 'node-fetch';
@@ -62,7 +66,7 @@ async function generateSeverityDistributionChart(stats: { grave: number; moderad
         const chartConfig = {
             type: 'doughnut',
             data: {
-                labels: ['Graves', 'Moderadas', 'Leves'],
+                labels: ['Graves', 'Moderadas', 'Leves'], // ✅ CONSISTENCIA: Nomenclatura estándar
                 datasets: [{
                     data: [stats.grave, stats.moderada, stats.leve],
                     backgroundColor: ['rgba(220, 38, 38, 0.8)', 'rgba(251, 146, 60, 0.8)', 'rgba(234, 179, 8, 0.8)'],
@@ -78,6 +82,13 @@ async function generateSeverityDistributionChart(stats: { grave: number; moderad
             }
         };
 
+        // ✅ CORRECCIÓN P1: Verificar cache primero
+        const cached = chartMapCache.getChart(chartConfig);
+        if (cached) {
+            logger.debug('Gráfica de severidad servida desde cache');
+            return cached;
+        }
+
         const res = await fetch('https://quickchart.io/chart', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -86,6 +97,7 @@ async function generateSeverityDistributionChart(stats: { grave: number; moderad
                 height: 400,
                 format: 'png',
                 version: '3',
+                backgroundColor: 'white', // ✅ CORRECCIÓN: Fondo blanco para evitar gráficas negras
                 chart: chartConfig
             })
         });
@@ -95,7 +107,12 @@ async function generateSeverityDistributionChart(stats: { grave: number; moderad
             return null;
         }
 
-        return Buffer.from(await res.arrayBuffer());
+        const buffer = Buffer.from(await res.arrayBuffer());
+        
+        // ✅ CORRECCIÓN P1: Guardar en cache
+        chartMapCache.setChart(chartConfig, buffer);
+        
+        return buffer;
     } catch (error) {
         logger.error('Error generando gráfica de severidad', error);
         return null;
@@ -124,7 +141,7 @@ async function generateTemporalEvolutionChart(events: any[]): Promise<Buffer | n
         const chartConfig = {
             type: 'line',
             data: {
-                labels: labels.map(d => new Date(d).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' })),
+                labels: labels.map(d => formatDate(new Date(d)).split('/').slice(0, 2).join('/')), // ✅ CORRECCIÓN P1: Usar formateador estándar
                 datasets: [{
                     label: 'Eventos por día',
                     data: data,
@@ -136,14 +153,37 @@ async function generateTemporalEvolutionChart(events: any[]): Promise<Buffer | n
             },
             options: {
                 plugins: {
-                    legend: { display: true, position: 'bottom' },
-                    title: { display: true, text: 'Evolución Temporal de Eventos' }
+                    legend: { 
+                        display: true, 
+                        position: 'bottom',
+                        labels: { color: '#000000' } // ✅ CORRECCIÓN: Texto negro en leyenda
+                    },
+                    title: { 
+                        display: true, 
+                        text: 'Evolución Temporal de Eventos',
+                        color: '#000000' // ✅ CORRECCIÓN: Texto negro en título
+                    }
                 },
                 scales: {
-                    y: { beginAtZero: true }
+                    y: { 
+                        beginAtZero: true,
+                        ticks: { color: '#000000' }, // ✅ CORRECCIÓN: Texto negro en ejes
+                        grid: { color: '#e0e0e0' }
+                    },
+                    x: {
+                        ticks: { color: '#000000' }, // ✅ CORRECCIÓN: Texto negro en ejes
+                        grid: { color: '#e0e0e0' }
+                    }
                 }
             }
         };
+
+        // ✅ CORRECCIÓN P1: Verificar cache primero
+        const cached = chartMapCache.getChart(chartConfig);
+        if (cached) {
+            logger.debug('Gráfica temporal servida desde cache');
+            return cached;
+        }
 
         const res = await fetch('https://quickchart.io/chart', {
             method: 'POST',
@@ -153,6 +193,7 @@ async function generateTemporalEvolutionChart(events: any[]): Promise<Buffer | n
                 height: 400,
                 format: 'png',
                 version: '3',
+                backgroundColor: 'white', // ✅ CORRECCIÓN: Fondo blanco para evitar gráficas negras
                 chart: chartConfig
             })
         });
@@ -162,7 +203,12 @@ async function generateTemporalEvolutionChart(events: any[]): Promise<Buffer | n
             return null;
         }
 
-        return Buffer.from(await res.arrayBuffer());
+        const buffer = Buffer.from(await res.arrayBuffer());
+        
+        // ✅ CORRECCIÓN P1: Guardar en cache
+        chartMapCache.setChart(chartConfig, buffer);
+        
+        return buffer;
     } catch (error) {
         logger.error('Error generando gráfica temporal', error);
         return null;
@@ -202,10 +248,22 @@ async function generateSpeedByRoadTypeChart(events: any[]): Promise<Buffer | nul
             options: {
                 plugins: {
                     legend: { display: false },
-                    title: { display: true, text: 'Distribución por Tipo de Vía' }
+                    title: { 
+                        display: true, 
+                        text: 'Distribución por Tipo de Vía',
+                        color: '#000000' // ✅ CORRECCIÓN: Texto negro en título
+                    }
                 },
                 scales: {
-                    y: { beginAtZero: true }
+                    y: { 
+                        beginAtZero: true,
+                        ticks: { color: '#000000' }, // ✅ CORRECCIÓN: Texto negro en ejes
+                        grid: { color: '#e0e0e0' }
+                    },
+                    x: {
+                        ticks: { color: '#000000' }, // ✅ CORRECCIÓN: Texto negro en ejes
+                        grid: { color: '#e0e0e0' }
+                    }
                 }
             }
         };
@@ -218,6 +276,7 @@ async function generateSpeedByRoadTypeChart(events: any[]): Promise<Buffer | nul
                 height: 400,
                 format: 'png',
                 version: '3',
+                backgroundColor: 'white', // ✅ CORRECCIÓN: Fondo blanco para evitar gráficas negras
                 chart: chartConfig
             })
         });
@@ -255,8 +314,22 @@ async function generateEventsMap(events: any[]): Promise<Buffer | null> {
         const avgLat = validEvents.reduce((sum, e) => sum + Number(e.lat), 0) / validEvents.length;
         const avgLng = validEvents.reduce((sum, e) => sum + Number(e.lng), 0) / validEvents.length;
 
+        // ✅ CORRECCIÓN P1: Verificar cache primero
+        const cached = chartMapCache.getMap(avgLat, avgLng, 13, 800, 400);
+        if (cached) {
+            logger.debug('Mapa de eventos servido desde cache');
+            return cached;
+        }
+
         // Generar mapa estático centrado en el promedio
-        return await fetchStaticMap(avgLat, avgLng, 13, 800, 400);
+        const buffer = await fetchStaticMap(avgLat, avgLng, 13, 800, 400);
+        
+        // ✅ CORRECCIÓN P1: Guardar en cache
+        if (buffer) {
+            chartMapCache.setMap(avgLat, avgLng, 13, 800, 400, buffer);
+        }
+        
+        return buffer;
     } catch (error) {
         logger.error('Error generando mapa de eventos', error);
         return null;
@@ -562,7 +635,16 @@ export class PDFExportService {
                     fit: [500, 300],
                     align: 'center'
                 });
-        doc.moveDown();
+                doc.moveDown();
+            } else {
+                // ✅ CORRECCIÓN P2: Fallback visual cuando falla la generación de gráfica
+                doc.fontSize(12).text('Distribución de Eventos por Severidad:', { underline: true });
+                doc.moveDown(0.5);
+                doc.fontSize(10).fillColor('gray');
+                // ✅ CONSISTENCIA: Usar nomenclatura estándar (grave, moderada, leve)
+                doc.text(`Graves: ${eventStats.grave} | Moderadas: ${eventStats.moderada} | Leves: ${eventStats.leve}`, { align: 'center' });
+                doc.fillColor('black');
+                doc.moveDown();
             }
 
             // Obtener eventos para gráfica temporal
@@ -582,7 +664,7 @@ export class PDFExportService {
                 const events = await prisma.stability_events.findMany({
                     where: { session_id: { in: sessionIds } },
                     select: { timestamp: true },
-                    take: 1000 // Limitar para performance
+                    take: PDF_EVENT_LIMITS.MAX_EVENTS_FROM_DB // ✅ CORRECCIÓN P1: Usar límite unificado
                 });
 
                 if (events.length > 0) {
@@ -594,6 +676,14 @@ export class PDFExportService {
                             fit: [500, 300],
                             align: 'center'
                         });
+                        doc.moveDown();
+                    } else {
+                        // ✅ CORRECCIÓN P2: Fallback visual cuando falla la generación de gráfica
+                        doc.fontSize(12).text('Evolución Temporal de Eventos:', { underline: true });
+                        doc.moveDown(0.5);
+                        doc.fontSize(10).fillColor('gray');
+                        doc.text(`Total de eventos analizados: ${events.length}`, { align: 'center' });
+                        doc.fillColor('black');
                         doc.moveDown();
                     }
                 }
@@ -669,8 +759,9 @@ export class PDFExportService {
         // ✅ CORRECCIÓN P0: Calcular distribución real desde eventos proporcionados
         const speedStats = this.calculateSpeedStatisticsFromEvents(config.events);
 
+        // ✅ CONSISTENCIA: Usar nomenclatura estándar (grave, moderada, leve)
         doc.fontSize(12).text(`• Graves: ${speedStats.grave} eventos`);
-        doc.fontSize(12).text(`• Moderados: ${speedStats.moderada} eventos`);
+        doc.fontSize(12).text(`• Moderadas: ${speedStats.moderada} eventos`);
         doc.fontSize(12).text(`• Leves: ${speedStats.leve} eventos`);
         doc.moveDown(2);
     }
@@ -694,7 +785,15 @@ export class PDFExportService {
                     fit: [500, 300],
                     align: 'center'
                 });
-        doc.moveDown();
+                doc.moveDown();
+            } else {
+                // ✅ CORRECCIÓN P2: Fallback visual cuando falla la generación de gráfica
+                doc.fontSize(12).text('Distribución de Excesos por Severidad:', { underline: true });
+                doc.moveDown(0.5);
+                doc.fontSize(10).fillColor('gray');
+                doc.text(`Graves: ${speedStats.grave} | Moderadas: ${speedStats.moderada} | Leves: ${speedStats.leve}`, { align: 'center' });
+                doc.fillColor('black');
+                doc.moveDown();
             }
 
             // Gráfica de distribución por tipo de vía
@@ -719,6 +818,14 @@ export class PDFExportService {
                         fit: [500, 300],
                         align: 'center'
                     });
+                    doc.moveDown();
+                } else {
+                    // ✅ CORRECCIÓN P2: Fallback visual cuando falla la generación de gráfica
+                    doc.fontSize(12).text('Evolución Temporal de Excesos:', { underline: true });
+                    doc.moveDown(0.5);
+                    doc.fontSize(10).fillColor('gray');
+                    doc.text(`Total de eventos analizados: ${config.events.length}`, { align: 'center' });
+                    doc.fillColor('black');
                     doc.moveDown();
                 }
             }
@@ -754,7 +861,10 @@ export class PDFExportService {
                     });
                     doc.moveDown();
                 } else {
-                    doc.fontSize(12).text('No se pudo generar el mapa (sin coordenadas válidas)');
+                    // ✅ CORRECCIÓN P2: Mensaje más informativo cuando falla el mapa
+                    doc.fontSize(12).fillColor('gray');
+                    doc.text('Mapa no disponible: Los eventos no tienen coordenadas válidas o no se pudo generar el mapa estático.', { align: 'center' });
+                    doc.fillColor('black');
                     doc.moveDown();
                 }
             } else {
@@ -849,7 +959,12 @@ export class PDFExportService {
 
             doc.text(formatDate(event.timestamp || Date.now()), 50, doc.y);
             doc.text(event.type || 'Estabilidad', 150, doc.y);
-            doc.text(event.severity || 'M', 250, doc.y);
+            // ✅ CORRECCIÓN: Formatear severidad consistentemente
+            const severity = (event.severity || '').toString().toLowerCase();
+            const severityLabel = severity === 'grave' ? 'Grave' :
+                severity === 'moderada' ? 'Moderada' :
+                severity === 'leve' ? 'Leve' : severity || 'N/A';
+            doc.text(severityLabel, 250, doc.y);
             doc.text(event.location || 'N/A', 350, doc.y);
             doc.moveDown();
         });
@@ -877,7 +992,10 @@ export class PDFExportService {
                     });
                     doc.moveDown();
                 } else {
-                    doc.fontSize(12).text('No se pudo generar el mapa (sin coordenadas válidas)');
+                    // ✅ CORRECCIÓN P2: Mensaje más informativo cuando falla el mapa
+                    doc.fontSize(12).fillColor('gray');
+                    doc.text('Mapa no disponible: Los eventos no tienen coordenadas válidas o no se pudo generar el mapa estático.', { align: 'center' });
+                    doc.fillColor('black');
                     doc.moveDown();
                 }
             } else {
@@ -1028,7 +1146,7 @@ export class PDFExportService {
                 const events = await prisma.stability_events.findMany({
                     where: { session_id: { in: sessionIds } },
                     select: { timestamp: true },
-                    take: 1000 // Limitar para performance
+                    take: PDF_EVENT_LIMITS.MAX_EVENTS_FROM_DB // ✅ CORRECCIÓN P1: Usar límite unificado
                 });
 
                 if (events.length > 0) {
@@ -1040,7 +1158,15 @@ export class PDFExportService {
                             fit: [500, 300],
                             align: 'center'
                         });
-        doc.moveDown();
+                        doc.moveDown();
+                    } else {
+                        // ✅ CORRECCIÓN P2: Fallback visual cuando falla la generación de gráfica
+                        doc.fontSize(12).text('Evolución Temporal de Eventos (KPIs):', { underline: true });
+                        doc.moveDown(0.5);
+                        doc.fontSize(10).fillColor('gray');
+                        doc.text(`Total de eventos analizados: ${events.length}`, { align: 'center' });
+                        doc.fillColor('black');
+                        doc.moveDown();
                     }
                 }
             }

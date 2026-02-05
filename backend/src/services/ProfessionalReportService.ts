@@ -88,16 +88,16 @@ export class ProfessionalReportService {
         const session = await prisma.session.findUnique({
             where: { id: sessionId },
             include: {
-                vehicle: true,
-                gpsMeasurements: {
+                Vehicle: true,
+                GpsMeasurement: {
                     orderBy: { timestamp: 'asc' },
                     select: { timestamp: true, latitude: true, longitude: true, speed: true }
                 },
-                stabilityMeasurements: {
+                StabilityMeasurement: {
                     orderBy: { timestamp: 'asc' },
                     select: { timestamp: true, si: true }
                 },
-                canMeasurements: {
+                CanMeasurement: {
                     orderBy: { timestamp: 'asc' },
                     select: { timestamp: true, engineRpm: true }
                 }
@@ -153,7 +153,7 @@ export class ProfessionalReportService {
         const maxSpeed = speeds.length > 0 ? Math.max(...speeds) : 0;
 
         // Métricas de estabilidad
-        const stabilityValues = session.stabilityMeasurements.map((s: any) => s.si);
+        const stabilityValues = session.StabilityMeasurement.map((s: any) => s.si);
         const avgStabilityIndex =
             stabilityValues.length > 0
                 ? stabilityValues.reduce((a: number, b: number) => a + b, 0) /
@@ -533,7 +533,7 @@ export class ProfessionalReportService {
             .text(`Vehículo ID: ${data.session.vehicleId}`, 60, 305)
             .text(`Puntos GPS: ${data.session.gpsMeasurements?.length || 0}`, 60, 320)
             .text(
-                `Mediciones de estabilidad: ${data.session.stabilityMeasurements?.length || 0}`,
+                `Mediciones de estabilidad: ${data.session.StabilityMeasurement?.length || 0}`,
                 60,
                 335
             )

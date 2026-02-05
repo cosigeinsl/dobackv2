@@ -17,7 +17,8 @@ import { generateRouteMap } from '../utils/report/staticMap';
 import { getSystemVersion, generateReportId, formatFullDate } from '../utils/report/getSystemVersion';
 import { ReportCache } from '../utils/cache/ReportCache';
 import { calculateAdvancedStatistics } from '../utils/report/advancedStatistics';
-import { generateExecutiveSummary, generateAIRecommendations, detectPatternInsights } from '../utils/report/aiReportAnalysis';
+import { generateExecutiveSummary, generateAIRecommendations, detectPatternInsights, type AIRecommendations, type PatternInsights } from '../utils/report/aiReportAnalysis';
+import { PDF_EVENT_LIMITS } from '../utils/pdfLimits'; // ✅ CORRECCIÓN P1: Importar límites unificados
 
 export interface FormacionReportConfig {
     type: 'visor' | 'comparison';
@@ -172,6 +173,19 @@ export interface FormacionReportData {
             mostActiveDay: string;
             riskLevel: string;
         };
+    };
+    
+    // Análisis IA (si se generó)
+    aiAnalysis?: {
+        executiveSummary: {
+            overview?: string;
+            summary?: string;
+            keyFindings?: string[];
+            riskAssessment?: { level: string; description: string };
+            performance: { score: number; description?: string };
+        };
+        recommendations: AIRecommendations[];
+        patternInsights: PatternInsights[];
     };
 }
 
@@ -429,15 +443,15 @@ export class FormacionReportService {
                     limite: v.speedLimit || 0,
                     exceso: (v.speed || 0) - (v.speedLimit || 0),
                     tipoVia: v.roadType || undefined,
-                    lat: v.latitude || 0,
-                    lon: v.longitude || 0
+                    lat: v.lat ?? 0,
+                    lon: v.lon ?? 0
                 })),
                 geofenceEvents: geofenceEvents.map(e => ({
                     timestamp: e.timestamp.toISOString(),
                     type: e.type as 'ENTER' | 'EXIT',
-                    geofenceName: e.geofenceName || 'Geocerca',
-                    lat: e.latitude || 0,
-                    lon: e.longitude || 0
+                    geofenceName: e.Geofence?.name ?? 'Geocerca',
+                    lat: (e as { lat?: number; latitude?: number }).lat ?? (e as { lat?: number; latitude?: number }).latitude ?? 0,
+                    lon: (e as { lon?: number; longitude?: number }).lon ?? (e as { lon?: number; longitude?: number }).longitude ?? 0
                 }))
             });
 
@@ -518,6 +532,7 @@ export class FormacionReportService {
 
         // ✅ NUEVO: Calcular estadísticas avanzadas
         let advancedStatistics: FormacionReportData['advancedStatistics'] | undefined;
+        let aiAnalysis: FormacionReportData['aiAnalysis'] | undefined;
         if (config.options?.includeAnalysis) {
             try {
                 // Preparar todos los eventos en formato unificado
@@ -636,7 +651,7 @@ export class FormacionReportService {
                         const recommendations = generateAIRecommendations(stats, metrics, executiveSummary);
                         const patternInsights = detectPatternInsights(stats);
 
-                        (data as any).aiAnalysis = {
+                        aiAnalysis = {
                             executiveSummary,
                             recommendations,
                             patternInsights
@@ -666,7 +681,8 @@ export class FormacionReportService {
             events,
             stabilityData,
             comparison,
-            advancedStatistics
+            advancedStatistics,
+            aiAnalysis
         };
     }
 
@@ -1045,7 +1061,7 @@ export class FormacionReportService {
             },
             criticalPoints: data.events[0]?.stabilityEvents
                 .filter(e => e.severidad === 'GRAVE' || e.severidad === 'MODERADA')
-                .slice(0, 10)
+                .slice(0, PDF_EVENT_LIMITS.MAX_SAMPLE_EVENTS) // ✅ CORRECCIÓN P1: Usar límite unificado
                 .map(e => ({
                     timestamp: new Date(e.timestamp),
                     stability: e.si,
@@ -1170,7 +1186,7 @@ export class FormacionReportService {
                         longitude: true
                     },
                     orderBy: { timestamp: 'asc' },
-                    take: 1000 // Limitar para performance
+                    take: PDF_EVENT_LIMITS.MAX_EVENTS_FROM_DB // ✅ CORRECCIÓN P1: Usar límite unificado
                 });
 
                 if (gpsPoints.length > 0) {
@@ -1220,6 +1236,32 @@ export class FormacionReportService {
         const downloadUrl = `/api/files/download?path=${encodeURIComponent(filePath)}`;
 
         return { filePath, size, downloadUrl };
+    }
+
+    /**
+     * Renderiza tabla de eventos de estabilidad en el PDF
+     */
+    private static renderStabilityEventsTable(
+        doc: jsPDF,
+        events: Array<{ timestamp: string; tipo?: string; severidad?: string; si?: number; lat?: number; lon?: number }>,
+        margin: number,
+        pageWidth: number,
+        yPosition: number,
+        pageHeight: number,
+        lineHeight: number
+    ): number {
+        doc.setFontSize(9);
+        doc.setFont('helvetica', 'normal');
+        for (const e of events) {
+            if (yPosition > pageHeight - 25) {
+                doc.addPage();
+                yPosition = 20;
+            }
+            const line = `${e.timestamp} | ${e.tipo ?? '-'} | ${e.severidad ?? '-'} | SI: ${e.si ?? '-'}`;
+            doc.text(line, margin + 5, yPosition);
+            yPosition += lineHeight;
+        }
+        return yPosition;
     }
 
     /**
@@ -1517,7 +1559,8 @@ export class FormacionReportService {
 
                 doc.setFontSize(10);
                 doc.setFont('helvetica', 'normal');
-                const overviewLines = doc.splitTextToSize(data.aiAnalysis.executiveSummary.overview, pageWidth - (2 * margin));
+                const overviewText = data.aiAnalysis.executiveSummary.overview ?? data.aiAnalysis.executiveSummary.summary ?? '';
+                const overviewLines = doc.splitTextToSize(overviewText, pageWidth - (2 * margin));
                 doc.text(overviewLines, margin, yPosition);
                 yPosition += overviewLines.length * lineHeight + 5;
 
@@ -1528,7 +1571,7 @@ export class FormacionReportService {
                     yPosition += lineHeight;
                     doc.setFont('helvetica', 'normal');
                     
-                    data.aiAnalysis.executiveSummary.keyFindings.forEach(finding => {
+                    (data.aiAnalysis.executiveSummary.keyFindings ?? []).forEach(finding => {
                         if (yPosition > pageHeight - 20) {
                             doc.addPage();
                             yPosition = 20;
@@ -1546,16 +1589,18 @@ export class FormacionReportService {
                 yPosition += lineHeight;
                 doc.setFont('helvetica', 'normal');
                 
-                const riskColor = data.aiAnalysis.executiveSummary.riskAssessment.level === 'critical' ? [220, 38, 38] :
-                    data.aiAnalysis.executiveSummary.riskAssessment.level === 'high' ? [251, 146, 60] :
-                    data.aiAnalysis.executiveSummary.riskAssessment.level === 'medium' ? [234, 179, 8] : [34, 197, 94];
+                const riskLevel = data.aiAnalysis.executiveSummary.riskAssessment?.level ?? 'low';
+                const riskColor: [number, number, number] = riskLevel === 'critical' ? [220, 38, 38] :
+                    riskLevel === 'high' ? [251, 146, 60] :
+                    riskLevel === 'medium' ? [234, 179, 8] : [34, 197, 94];
                 
-                doc.setTextColor(...riskColor);
-                doc.text(`Nivel: ${data.aiAnalysis.executiveSummary.riskAssessment.level.toUpperCase()}`, margin + 10, yPosition);
+                doc.setTextColor(riskColor[0], riskColor[1], riskColor[2]);
+                doc.text(`Nivel: ${riskLevel.toUpperCase()}`, margin + 10, yPosition);
                 yPosition += lineHeight;
                 
                 doc.setTextColor(0, 0, 0);
-                const riskDescLines = doc.splitTextToSize(data.aiAnalysis.executiveSummary.riskAssessment.description, pageWidth - (2 * margin) - 10);
+                const riskDesc = data.aiAnalysis.executiveSummary.riskAssessment?.description ?? '';
+                const riskDescLines = doc.splitTextToSize(riskDesc, pageWidth - (2 * margin) - 10);
                 doc.text(riskDescLines, margin + 10, yPosition);
                 yPosition += riskDescLines.length * lineHeight + 5;
 
@@ -1568,7 +1613,8 @@ export class FormacionReportService {
                 doc.text(`Puntuación: ${data.aiAnalysis.executiveSummary.performance.score}/100`, margin + 10, yPosition);
                 yPosition += lineHeight;
                 
-                const perfDescLines = doc.splitTextToSize(data.aiAnalysis.executiveSummary.performance.description, pageWidth - (2 * margin) - 10);
+                const perfDesc = data.aiAnalysis.executiveSummary.performance.description ?? '';
+                const perfDescLines = doc.splitTextToSize(perfDesc, pageWidth - (2 * margin) - 10);
                 doc.text(perfDescLines, margin + 10, yPosition);
                 yPosition += perfDescLines.length * lineHeight + 10;
 
@@ -1593,14 +1639,14 @@ export class FormacionReportService {
                             yPosition = 20;
                         }
 
-                        const priorityColor = rec.priority === 'high' ? [220, 38, 38] :
+                        const priorityColor: [number, number, number] = rec.priority === 'high' ? [220, 38, 38] :
                             rec.priority === 'medium' ? [251, 146, 60] : [234, 179, 8];
 
-                        doc.setFillColor(...priorityColor);
+                        doc.setFillColor(priorityColor[0], priorityColor[1], priorityColor[2]);
                         doc.rect(margin, yPosition, pageWidth - (2 * margin), 6, 'F');
                         doc.setFont('helvetica', 'bold');
                         doc.setTextColor(255, 255, 255);
-                        doc.text(`${rec.priority.toUpperCase()} - ${rec.category.toUpperCase()}: ${rec.title}`, margin + 3, yPosition + 4);
+                        doc.text(`${String(rec.priority).toUpperCase()} - ${String(rec.category).toUpperCase()}: ${rec.title}`, margin + 3, yPosition + 4);
                         yPosition += 8;
 
                         doc.setTextColor(0, 0, 0);
@@ -1617,13 +1663,13 @@ export class FormacionReportService {
                         doc.text(impactLines, margin + 20, yPosition);
                         yPosition += impactLines.length * lineHeight + 3;
 
-                        if (rec.actionable.length > 0) {
+                        if ((rec.actionable?.length ?? 0) > 0) {
                             doc.setFont('helvetica', 'bold');
                             doc.text('Acciones:', margin + 10, yPosition);
                             yPosition += lineHeight;
                             doc.setFont('helvetica', 'normal');
                             
-                            rec.actionable.forEach(action => {
+                            (rec.actionable ?? []).forEach(action => {
                                 if (yPosition > pageHeight - 20) {
                                     doc.addPage();
                                     yPosition = 20;
@@ -1660,14 +1706,14 @@ export class FormacionReportService {
                         }
 
                         doc.setFont('helvetica', 'bold');
-                        doc.text(`${insight.type.toUpperCase()}: ${insight.description}`, margin + 10, yPosition);
+                        doc.text(`${(insight.type ?? 'insight').toUpperCase()}: ${insight.description}`, margin + 10, yPosition);
                         yPosition += lineHeight;
                         doc.setFont('helvetica', 'normal');
 
-                        if (insight.evidence.length > 0) {
+                        if ((insight.evidence?.length ?? 0) > 0) {
                             doc.text('Evidencia:', margin + 20, yPosition);
                             yPosition += lineHeight;
-                            insight.evidence.forEach(evidence => {
+                            (insight.evidence ?? []).forEach((evidence: string) => {
                                 const evidenceLines = doc.splitTextToSize(`  • ${evidence}`, pageWidth - (2 * margin) - 30);
                                 doc.text(evidenceLines, margin + 30, yPosition);
                                 yPosition += evidenceLines.length * lineHeight;
@@ -1675,7 +1721,7 @@ export class FormacionReportService {
                         }
 
                         doc.setFont('helvetica', 'italic');
-                        const recLines = doc.splitTextToSize(`Recomendación: ${insight.recommendation}`, pageWidth - (2 * margin) - 20);
+                        const recLines = doc.splitTextToSize(`Recomendación: ${insight.recommendation ?? ''}`, pageWidth - (2 * margin) - 20);
                         doc.text(recLines, margin + 20, yPosition);
                         yPosition += recLines.length * lineHeight + sectionSpacing;
                         doc.setFont('helvetica', 'normal');

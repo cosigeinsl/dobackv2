@@ -76,7 +76,7 @@ export interface EpisodioExceso {
     
     // Clasificación
     severidad: 'GRAVE' | 'MODERADA' | 'LEVE'; // Basada en el máximo exceso
-    violationType: 'grave' | 'moderado' | 'leve'; // Para compatibilidad con frontend
+    violationType: 'grave' | 'moderada' | 'leve'; // NormalizedSeverityLower, compatibilidad con frontend
     
     // Estado del vehículo
     rotativoOn: boolean; // Estado del rotativo (mayoría del episodio)
@@ -245,29 +245,51 @@ export async function detectarExcesosSesion(
         smoothingWindowSeconds = 1.0
     } = options || {};
 
-    const session = await prisma.session.findUnique({
-        where: { id: sessionId },
-        include: {
-            // cambio aquí: incluir TODOS los puntos GPS en rango (sin filtrar por speed) para poder calcular velocidad por Haversine
-            GpsMeasurement: {
-                where: {
-                    ...(dateFrom && dateTo ? { timestamp: { gte: dateFrom, lte: dateTo } } : {})
-                },
-                orderBy: { timestamp: 'asc' }
-            },
-            RotativoMeasurement: {
-                orderBy: { timestamp: 'asc' }
-            },
-            Vehicle: {
-                select: { id: true }
-            }
-        }
-    });
+    // ✅ Evitar prisma.session / gpsMeasurement / rotativoMeasurement (cliente puede tener columna 'existe' desincronizada).
+    // Cargar sesión y mediciones por SQL raw con solo columnas que existen en la BD.
+    const sessionRow = await prisma.$queryRaw<Array<{ id: string; vehicleId: string }>>`
+        SELECT id, "vehicleId" FROM "Session" WHERE id = ${sessionId} LIMIT 1
+    `.then(rows => rows[0] ?? null);
+    if (!sessionRow) return [];
 
-    if (!session) return [];
+    type GpsRow = { id: string; latitude: number; longitude: number; speed: number; timestamp: Date; sessionId: string };
+    type RotativoRow = { id: string; sessionId: string; timestamp: Date; state: string };
+
+    const gpsConditions = ['"sessionId" = $1'];
+    const gpsParams: (string | Date)[] = [sessionId];
+    if (dateFrom) {
+        gpsConditions.push('"timestamp" >= $' + (gpsParams.length + 1));
+        gpsParams.push(dateFrom);
+    }
+    if (dateTo) {
+        gpsConditions.push('"timestamp" <= $' + (gpsParams.length + 1));
+        gpsParams.push(dateTo);
+    }
+    const gpsWhereClause = gpsConditions.join(' AND ');
+
+    const [gpsRows, rotativoRows] = await Promise.all([
+        prisma.$queryRawUnsafe<GpsRow[]>(
+            `SELECT id, latitude, longitude, speed, timestamp, "sessionId" FROM "GpsMeasurement" WHERE ${gpsWhereClause} ORDER BY "timestamp" ASC`,
+            ...gpsParams
+        ),
+        prisma.$queryRawUnsafe<RotativoRow[]>(
+            'SELECT id, "sessionId", timestamp, state FROM "RotativoMeasurement" WHERE "sessionId" = $1 ORDER BY "timestamp" ASC',
+            sessionId
+        )
+    ]);
+
+    const GpsMeasurement = gpsRows as Array<{ id: string; latitude: number; longitude: number; speed: number; timestamp: Date; sessionId: string }>;
+    const RotativoMeasurement = rotativoRows as Array<{ id: string; sessionId: string; timestamp: Date; state: string }>;
+
+    const session = {
+        id: sessionRow.id,
+        Vehicle: { id: sessionRow.vehicleId },
+        GpsMeasurement,
+        RotativoMeasurement
+    };
 
     // Crear mapa de estado rotativo
-    const rotativoMap = new Map();
+    const rotativoMap = new Map<number, string>();
     session.RotativoMeasurement.forEach(r => {
         rotativoMap.set(r.timestamp.getTime(), r.state);
     });
@@ -276,7 +298,7 @@ export async function detectarExcesosSesion(
     const toRad = (deg: number) => (deg * Math.PI) / 180;
 
     // ✅ MEJORADO: Preparar datos para suavizado
-    const speedData: Array<{ timestamp: Date; speed: number; gps: typeof session.GpsMeasurement[0] }> = [];
+    const speedData: Array<{ timestamp: Date; speed: number; gps: (typeof session.GpsMeasurement)[0] }> = [];
 
     for (let i = 0; i < session.GpsMeasurement.length; i++) {
         const gps = session.GpsMeasurement[i];
@@ -317,9 +339,10 @@ export async function detectarExcesosSesion(
         // Actualizar velocidades suavizadas
         processedSpeedData = speedData.map((d, idx) => {
             const smoothedItem = smoothed[idx];
+            const speedVal = smoothedItem?.speed ?? d.speed;
             return {
                 ...d,
-                speed: smoothedItem?.speed ?? d.speed
+                speed: typeof speedVal === 'number' ? speedVal : d.speed
             };
         });
     }

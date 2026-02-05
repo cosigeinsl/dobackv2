@@ -5,11 +5,11 @@
  * Basado en el GENERADOR INFORMES (app.py)
  */
 
-import { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, ImageRun } from 'docx';
+import { Document, HeadingLevel, ImageRun, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { logger } from '../utils/logger';
-import { getSystemVersion, generateReportId, formatFullDate } from '../utils/report/getSystemVersion';
+import { formatFullDate, generateReportId, getSystemVersion } from '../utils/report/getSystemVersion';
 
 export interface WordReportConfig {
     title: string;
@@ -134,7 +134,7 @@ export class WordExportService {
             const doc = new Document({
                 sections: [
                     {
-                        children: [
+                        children: ([
                             // ✅ MEJORA: Portada profesional
                             new Paragraph({
                                 text: config.title,
@@ -231,7 +231,7 @@ export class WordExportService {
                                     ...narrativesElements
                                 ]
                                 : [])
-                        ]
+                        ] as any[])
                     }
                 ]
             });
@@ -682,11 +682,11 @@ export class WordExportService {
             new Paragraph({
                 children: [
                     new TextRun({ text: 'Nivel: ', bold: true }),
-                    new TextRun({ 
+                    new TextRun({
                         text: aiAnalysis.executiveSummary.riskAssessment.level.toUpperCase(),
                         color: aiAnalysis.executiveSummary.riskAssessment.level === 'critical' ? 'DC2626' :
                             aiAnalysis.executiveSummary.riskAssessment.level === 'high' ? 'FB923C' :
-                            aiAnalysis.executiveSummary.riskAssessment.level === 'medium' ? 'EAB308' : '22C55E'
+                                aiAnalysis.executiveSummary.riskAssessment.level === 'medium' ? 'EAB308' : '22C55E'
                     })
                 ],
                 spacing: { after: 100 }
@@ -731,7 +731,7 @@ export class WordExportService {
                 elements.push(
                     new Paragraph({
                         children: [
-                            new TextRun({ 
+                            new TextRun({
                                 text: `${rec.priority.toUpperCase()} - ${rec.category.toUpperCase()}: ${rec.title}`,
                                 bold: true,
                                 color: rec.priority === 'high' ? 'DC2626' :

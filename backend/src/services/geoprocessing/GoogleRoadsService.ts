@@ -365,8 +365,7 @@ export class GoogleRoadsService {
                     lat,
                     lon,
                     speed_limit: speedLimit,
-                    road_type: roadType,
-                    place_id: placeId,
+                    road_type: roadType ?? undefined,
                     source: 'google',
                 },
             });

@@ -27,7 +27,7 @@
  */
 
 import { prisma } from '../lib/prisma';
-import { Severity, clasificarSeveridadPorSI } from '../utils/severity';
+import { Severity, NormalizedSeverity, clasificarSeveridadPorSI, normalizeSI, classifySeverityFromSI } from '../utils/severity';
 import { createLogger } from '../utils/logger';
 
 const logger = createLogger('EventDetector');
@@ -104,13 +104,16 @@ export type TipoEvento =
     | 'IMPACTO_O_BACHE'                  // az > 1300 mg
     | 'PENDIENTE_O_CABECEO_BRUSCO'       // pitch > 12°
     | 'CARGA_DINAMICA_ELEVADA'           // accmag > 1300 mg
-    | 'RIESGO_VUELCO_GENERAL';           // SI < 0.50 pero no cumple otros criterios
+    | 'RIESGO_VUELCO_GENERAL'            // SI < 0.50 pero no cumple otros criterios
+    | 'RIESGO_VUELCO' | 'VUELCO_INMINENTE' | 'DERIVA_PELIGROSA' | 'MANIOBRA_BRUSCA'
+    | 'CURVA_ESTABLE' | 'CAMBIO_CARGA' | 'DERIVA_LATERAL_SIGNIFICATIVA' | 'ZONA_INESTABLE';
 
-// ✅ REMOVIDO: export type Severidad (ahora importado desde types/severity.ts)
+export type Severidad = Severity;
+export type SeveridadConNormal = Severity | 'NORMAL';
 
 export interface EventoDetectado {
     tipo: TipoEvento;
-    severidad: Severidad;
+    severidad: SeveridadConNormal;
     timestamp: Date;
     sessionId?: string;
     vehicleId?: string;
@@ -356,31 +359,28 @@ function clasificarSeveridadConDuracion(
 ): Severity {
     // 🔴 GRAVE: SI < 0.20 (DobackSoft) O SI < 0.60 mantenido > 4s (Generador)
     if (siMin < 0.20 || tiempoBajo60 > 4.0) {
-        return 'GRAVE';
+        return Severity.GRAVE;
     }
 
     // 🟡 MODERADA: SI 0.20-0.35 (DobackSoft) durante > 1s bajo 0.50 (Generador)
     if (siMin >= 0.20 && siMin < 0.35) {
         if (tiempoBajo50 > 1.0) {
-            return 'MODERADA';
+            return Severity.MODERADA;
         }
-        // Si no cumple duración mínima, aún es MODERADA por SI bajo
-        return 'MODERADA';
+        return Severity.MODERADA;
     }
 
     // 🟢 LEVE: SI 0.35-0.50 (DobackSoft) durante > 1s (Generador)
     if (siMin >= 0.35 && siMin < 0.50) {
         if (duracionS > 1.0) {
-            return 'LEVE';
+            return Severity.LEVE;
         }
-        // Si no cumple duración mínima, aún es LEVE por SI bajo
-        return 'LEVE';
+        return Severity.LEVE;
     }
 
-    // Por defecto: clasificar solo por SI (no debería llegar aquí con SI >= 0.50)
-    if (siMin < 0.20) return 'GRAVE';
-    if (siMin < 0.35) return 'MODERADA';
-    return 'LEVE';
+    if (siMin < 0.20) return Severity.GRAVE;
+    if (siMin < 0.35) return Severity.MODERADA;
+    return Severity.LEVE;
 }
 
 // ============================================================================
@@ -424,7 +424,7 @@ function detectarVuelcoInminente(measurement: any): EventoDetectado | null {
     if (si < 0.10 && (Math.abs(roll) > 10 || Math.abs(gx) > 30)) {
         return {
             tipo: 'VUELCO_INMINENTE',
-            severidad: 'GRAVE', // Forzado
+            severidad: Severity.GRAVE,
             timestamp: measurement.timestamp,
             valores: { si, roll, gx },
             descripcion: `⚠️ VUELCO INMINENTE: SI=${(si * 100).toFixed(1)}%, Roll=${roll.toFixed(1)}°, gx=${gx.toFixed(1)}°/s`
@@ -447,8 +447,7 @@ function detectarDerivaPeligrosa(measurement: any, sostenido: boolean = false): 
 
     // DERIVA PELIGROSA: giro lateral fuerte + estabilidad BAJA
     if (Math.abs(gx) > 45) {
-        // Clasificar por SI, pero forzar GRAVE si sostenido
-        let severidad = sostenido ? 'GRAVE' : clasificarSeveridadPorSI(si);
+        let severidad: Severity | null = sostenido ? Severity.GRAVE : clasificarSeveridadPorSI(si);
         if (!severidad) return null; // SI ≥ 0.50 → sin evento
 
         return {
@@ -544,7 +543,7 @@ function detectarCambioCarga(measurement: any, anterior: any): EventoDetectado |
     const cambioSI = Math.abs((si - siAnterior) / (siAnterior || 1)) * 100;
 
     if (cambioRoll > 10 && cambioSI > 10) {
-        const severidad: Severidad = cambioSI > 20 ? 'MODERADA' : 'LEVE';
+        const severidad: Severity = cambioSI > 20 ? Severity.MODERADA : Severity.LEVE;
 
         return {
             tipo: 'CAMBIO_CARGA',
@@ -583,10 +582,10 @@ function detectarDerivaLateral(measurement: any, velocity: number = 0): EventoDe
     const diferencia = Math.abs(gz - yaw_esperado);
 
     if (diferencia > 0.15) {
-        let severidad: Severidad;
-        if (si < 20) severidad = 'GRAVE';
-        else if (si >= 20 && si < 35) severidad = 'MODERADA';
-        else severidad = 'LEVE';
+        let severidad: Severity;
+        if (si < 20) severidad = Severity.GRAVE;
+        else if (si >= 20 && si < 35) severidad = Severity.MODERADA;
+        else severidad = Severity.LEVE;
 
         return {
             tipo: 'DERIVA_LATERAL_SIGNIFICATIVA',
@@ -626,7 +625,7 @@ function detectarZonaInestable(measurements: any[]): EventoDetectado | null {
     if (maxVariacionGz > 50 && picosGx >= 3) {
         return {
             tipo: 'ZONA_INESTABLE',
-            severidad: 'LEVE',
+            severidad: Severity.LEVE,
             timestamp: ultimaMedicion.timestamp,
             valores: { gz: ultimaMedicion.gz, gx: ultimaMedicion.gx, si: ultimaMedicion.si },
             descripcion: `Terreno irregular o vibraciones intensas (Δgz=${maxVariacionGz.toFixed(1)}°/s, SI=${si.toFixed(1)}%)`
@@ -718,7 +717,7 @@ export async function detectarEventosSesion(sessionId: string): Promise<EventoDe
             const dt = Math.abs(enriquecido.timestamp.getTime() - prev.timestamp.getTime());
             if (dt <= 3000) {
                 // 3s: reemplazar si severidad es mayor
-                const orden: Record<Severidad, number> = { GRAVE: 3, MODERADA: 2, LEVE: 1, NORMAL: 0 };
+                const orden: Record<SeveridadConNormal, number> = { GRAVE: 3, MODERADA: 2, LEVE: 1, NORMAL: 0 };
                 if (orden[enriquecido.severidad] > orden[prev.severidad]) {
                     // sustituir el último del mismo tipo
                     const idx = eventos.lastIndexOf(prev);
@@ -733,7 +732,7 @@ export async function detectarEventosSesion(sessionId: string): Promise<EventoDe
 
         // Prioridad: vuelco inminente > otros graves; aplicar deduplicación
         if (eventoVuelcoInminente) pushDeduplicado(eventoVuelcoInminente);
-        else if (eventoRiesgoVuelco && eventoRiesgoVuelco.severidad === 'GRAVE') pushDeduplicado(eventoRiesgoVuelco);
+        else if (eventoRiesgoVuelco && eventoRiesgoVuelco.severidad === Severity.GRAVE) pushDeduplicado(eventoRiesgoVuelco);
         else if (eventoDerivaPeligrosa) pushDeduplicado(eventoDerivaPeligrosa);
         else if (eventoManiobraBrusca && eventoManiobraBrusca.severidad !== 'NORMAL') pushDeduplicado(eventoManiobraBrusca);
         else if (eventoCambioCarga) pushDeduplicado(eventoCambioCarga);
@@ -797,7 +796,7 @@ export async function detectarEventosSesion(sessionId: string): Promise<EventoDe
 export async function detectarEventosMasivo(sessionIds: string[]): Promise<{
     total: number;
     por_tipo: Record<TipoEvento, number>;
-    por_severidad: Record<Severidad, number>;
+    por_severidad: Record<SeveridadConNormal, number>;
     eventos: EventoDetectado[];
 }> {
     const todosEventos: EventoDetectado[] = [];
@@ -809,7 +808,7 @@ export async function detectarEventosMasivo(sessionIds: string[]): Promise<{
 
     // Agrupar por tipo
     const porTipo: any = {};
-    const porSeveridad: any = { GRAVE: 0, MODERADA: 0, LEVE: 0, NORMAL: 0 };
+    const porSeveridad: Record<SeveridadConNormal, number> = { GRAVE: 0, MODERADA: 0, LEVE: 0, NORMAL: 0 };
 
     todosEventos.forEach(e => {
         porTipo[e.tipo] = (porTipo[e.tipo] || 0) + 1;
@@ -908,6 +907,13 @@ async function detectarYGuardarEventos(sessionId: string): Promise<{ total: numb
                 continue;
             }
 
+            // ✅ CRÍTICO: NO guardar eventos con SI > 0.50
+            const siNormalizado = normalizeSI(evento.valores.si);
+            if (siNormalizado === null || siNormalizado > 0.50) {
+                logger.debug(`⚠️ Evento con SI > 0.50, no se guardará: SI=${siNormalizado} en ${evento.timestamp}`);
+                continue; // NO guardar eventos con SI > 0.50
+            }
+
             // ✅ CRÍTICO: NO guardar eventos sin coordenadas GPS válidas
             if (!evento.lat || !evento.lon || evento.lat === 0 || evento.lon === 0) {
                 logger.warn(`⚠️ Evento sin GPS válido, no se guardará: ${evento.tipo} en ${evento.timestamp}`);
@@ -928,24 +934,15 @@ async function detectarYGuardarEventos(sessionId: string): Promise<{ total: numb
             }
 
             try {
-                // ✅ CORRECCIÓN: Convertir severidad de enum (GRAVE/MODERADA/LEVE) a minúsculas (grave/moderada/leve)
-                // para guardar en BD según estándar del sistema
-                const severityLower = evento.severidad.toLowerCase() as 'grave' | 'moderada' | 'leve';
-                
-                // ✅ CORRECCIÓN: Si no hay severidad, calcularla desde SI usando umbrales oficiales
-                let finalSeverity = severityLower;
-                if (!finalSeverity && evento.valores.si !== undefined && evento.valores.si !== null) {
-                    const si = normalizeMeasurementSi(evento.valores.si);
-                    if (si <= 0.20) {
-                        finalSeverity = 'grave';
-                    } else if (si <= 0.35) {
-                        finalSeverity = 'moderada';
-                    } else if (si <= 0.50) {
-                        finalSeverity = 'leve';
-                    } else {
-                        finalSeverity = 'leve'; // Por defecto
-                    }
+                // ✅ CORRECCIÓN: Clasificar severidad desde SI usando función canónica
+                const severidad = classifySeverityFromSI(siNormalizado);
+                if (!severidad) {
+                    // SI >= 0.50, no guardar (ya filtrado arriba, pero doble verificación)
+                    continue;
                 }
+                
+                // Convertir a minúsculas para guardar en BD
+                const finalSeverity = severidad.toLowerCase() as 'grave' | 'moderada' | 'leve';
                 
                 await prisma.stability_events.create({
                     data: {
@@ -1838,7 +1835,18 @@ export async function generateStabilityEventsForSession(
 
         logger.info(`🚫 Eventos filtrados: ${eventosConGPS.length} con GPS, ${eventosFueraGeocercas.length} fuera de geocercas (${descartadosPorGeocerca} descartados)`);
 
-        for (const e of eventosFueraGeocercas) {
+        // ✅ CRÍTICO: Filtrar eventos con SI > 0.50 ANTES de guardar
+        const eventosValidos = eventosFueraGeocercas.filter(e => {
+            const si = normalizeSI(e.valores?.si);
+            if (si === null || si > 0.50) {
+                return false; // Filtrar SI > 0.50
+            }
+            return true;
+        });
+
+        logger.info(`📊 Eventos filtrados por SI: ${eventosFueraGeocercas.length} total, ${eventosValidos.length} con SI <= 0.50`);
+
+        for (const e of eventosValidos) {
             // ✅ CORRECCIÓN: rotativoState solo tiene 2 estados: 0 (apagado) o 1 (encendido)
             // Si no se encontró correlación, usar 0 (apagado) como default
             const rotativoState = (e as any).rotativoState ?? 0;
@@ -1887,9 +1895,9 @@ export async function generateStabilityEventsForSession(
             totalDetectados: eventos.length,
             descartadosSinGPS: eventos.length - eventosConGPS.length,
             breakdown: {
-                critical: eventosConGPS.filter(e => e.severidad === 'GRAVE').length,
-                moderate: eventosConGPS.filter(e => e.severidad === 'MODERADA').length,
-                light: eventosConGPS.filter(e => e.severidad === 'LEVE').length
+                critical: eventosConGPS.filter(e => e.severidad === Severity.GRAVE).length,
+                moderate: eventosConGPS.filter(e => e.severidad === Severity.MODERADA).length,
+                light: eventosConGPS.filter(e => e.severidad === Severity.LEVE).length
             }
         });
 

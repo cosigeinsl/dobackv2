@@ -59,7 +59,8 @@ export class GeofenceService {
                     geometryRadius: data.geometryRadius,
                     disallowedPrecedingTagSubstrings: data.disallowedPrecedingTagSubstrings,
                     ip: data.ip,
-                    organizationId: data.organizationId
+                    Organization: { connect: { id: data.organizationId } },
+                    updatedAt: new Date()
                 }
             });
 
@@ -257,16 +258,17 @@ export class GeofenceService {
 
             const event = await prisma.geofenceEvent.create({
                 data: {
-                    geofenceId: data.geofenceId,
-                    vehicleId: data.vehicleId,
-                    organizationId: data.organizationId,
+                    Geofence: { connect: { id: data.geofenceId } },
+                    Vehicle: { connect: { id: data.vehicleId } },
+                    Organization: { connect: { id: data.organizationId } },
                     type: data.type,
-                    timestamp: data.timestamp,
+                    timestamp: data.timestamp ?? new Date(),
                     latitude: data.latitude,
                     longitude: data.longitude,
                     speed: data.speed,
                     heading: data.heading,
-                    data: data.data
+                    data: data.data ?? undefined,
+                    updatedAt: new Date()
                 }
             });
 
@@ -411,13 +413,15 @@ export class GeofenceService {
                 where: { vehicleId_organizationId: { vehicleId, organizationId } },
                 update: {
                     currentZones,
-                    lastUpdate: new Date()
+                    lastUpdate: new Date(),
+                    updatedAt: new Date()
                 },
                 create: {
                     vehicleId,
-                    organizationId,
+                    Organization: { connect: { id: organizationId } },
                     currentZones,
-                    lastUpdate: new Date()
+                    lastUpdate: new Date(),
+                    updatedAt: new Date()
                 }
             });
 

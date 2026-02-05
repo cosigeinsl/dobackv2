@@ -10,11 +10,11 @@ interface ExportConfig {
     format: 'csv' | 'json';
     startDate?: Date;
     endDate?: Date;
-    vehicleId?: number;
-    organizationId?: number;
+    vehicleId?: string;
+    organizationId?: string;
 }
 
-// Exportar datos de vehículos
+// Exportar datos de vehículos (Vehicle: _count Session/EventVehicle; licensePlate)
 const exportVehicles = async (config: ExportConfig) => {
     const vehicles = await prisma.vehicle.findMany({
         where: {
@@ -24,85 +24,77 @@ const exportVehicles = async (config: ExportConfig) => {
         include: {
             _count: {
                 select: {
-                    sessions: true,
-                    events: true
+                    Session: true,
+                    EventVehicle: true
                 }
             }
         }
     });
 
-    const data = vehicles.map((vehicle) => ({
+    return vehicles.map((vehicle) => ({
         id: vehicle.id,
         name: vehicle.name,
         model: vehicle.model,
-        plateNumber: vehicle.plateNumber,
+        plateNumber: vehicle.licensePlate,
         status: vehicle.status,
         organizationId: vehicle.organizationId,
-        sessionCount: vehicle._count.sessions,
-        eventCount: vehicle._count.events,
+        sessionCount: vehicle._count.Session,
+        eventCount: vehicle._count.EventVehicle,
         createdAt: vehicle.createdAt,
         updatedAt: vehicle.updatedAt
     }));
-
-    return data;
 };
 
-// Exportar datos de eventos
+// Exportar datos de eventos (Event sin vehicleId/severity/description; EventVehicle + displayData)
 const exportEvents = async (config: ExportConfig) => {
     const events = await prisma.event.findMany({
         where: {
             ...(config.startDate && { createdAt: { gte: config.startDate } }),
             ...(config.endDate && { createdAt: { lte: config.endDate } }),
-            ...(config.vehicleId && { vehicleId: config.vehicleId }),
+            ...(config.vehicleId && { EventVehicle: { some: { vehicleId: config.vehicleId } } }),
             ...(config.organizationId && { organizationId: config.organizationId })
         },
         include: {
-            vehicle: true
+            EventVehicle: { include: { Vehicle: true } }
         },
-        orderBy: {
-            createdAt: 'desc'
-        }
+        orderBy: { createdAt: 'desc' }
     });
 
-    const data = events.map((event) => ({
-        id: event.id,
-        type: event.type,
-        severity: event.severity,
-        description: event.description,
-        vehicleId: event.vehicleId,
-        vehicleName: event.vehicle.name,
-        organizationId: event.organizationId,
-        createdAt: event.createdAt
-    }));
-
-    return data;
+    return events.map((event) => {
+        const d = event.displayData as Record<string, unknown> | null;
+        const ev = event.EventVehicle?.[0];
+        return {
+            id: event.id,
+            type: event.type,
+            severity: d?.severity,
+            description: d?.description,
+            vehicleId: ev?.vehicleId,
+            vehicleName: ev?.Vehicle?.name,
+            organizationId: event.organizationId,
+            createdAt: event.createdAt
+        };
+    });
 };
 
-// Exportar datos de sesiones
+// Exportar datos de sesiones (Session: Vehicle en include/where)
 const exportSessions = async (config: ExportConfig) => {
     const sessions = await prisma.session.findMany({
         where: {
             ...(config.startDate && { startTime: { gte: config.startDate } }),
             ...(config.endDate && { startTime: { lte: config.endDate } }),
             ...(config.vehicleId && { vehicleId: config.vehicleId }),
-            vehicle: config.organizationId
-                ? {
-                    organizationId: config.organizationId
-                }
-                : undefined
+            ...(config.organizationId && { Vehicle: { organizationId: config.organizationId } })
         },
         include: {
-            vehicle: true
+            Vehicle: true
         },
-        orderBy: {
-            startTime: 'desc'
-        }
+        orderBy: { startTime: 'desc' }
     });
 
-    const data = sessions.map((session) => ({
+    return sessions.map((session) => ({
         id: session.id,
         vehicleId: session.vehicleId,
-        vehicleName: session.vehicle.name,
+        vehicleName: session.Vehicle?.name,
         status: session.status,
         startTime: session.startTime,
         endTime: session.endTime,
@@ -110,41 +102,40 @@ const exportSessions = async (config: ExportConfig) => {
             ? (session.endTime.getTime() - session.startTime.getTime()) / (1000 * 60 * 60)
             : null
     }));
-
-    return data;
 };
 
-// Exportar datos de estabilidad
+// Exportar datos de estabilidad (Event: type STABILITY, EventVehicle para vehicle)
 const exportStability = async (config: ExportConfig) => {
     const events = await prisma.event.findMany({
         where: {
-            type: EventType.STABILITY_WARNING,
+            type: EventType.STABILITY,
             ...(config.startDate && { createdAt: { gte: config.startDate } }),
             ...(config.endDate && { createdAt: { lte: config.endDate } }),
-            ...(config.vehicleId && { vehicleId: config.vehicleId }),
+            ...(config.vehicleId && { EventVehicle: { some: { vehicleId: config.vehicleId } } }),
             ...(config.organizationId && { organizationId: config.organizationId })
         },
         include: {
-            vehicle: true
+            EventVehicle: { include: { Vehicle: true } }
         },
-        orderBy: {
-            createdAt: 'desc'
-        }
+        orderBy: { createdAt: 'desc' }
     });
 
     const data = events
         .map((event) => {
-            const matches = event.description?.match(/LTR: ([\d.]+), SSF: ([\d.]+), DRS: ([\d.]+)/);
-            return matches
+            const d = event.displayData as Record<string, unknown> | null;
+            const desc = typeof d?.description === 'string' ? d.description : '';
+            const matches = desc.match(/LTR: ([\d.]+), SSF: ([\d.]+), DRS: ([\d.]+)/);
+            const ev = event.EventVehicle?.[0];
+            return matches && ev
                 ? {
                     id: event.id,
-                    vehicleId: event.vehicleId,
-                    vehicleName: event.vehicle.name,
+                    vehicleId: ev.vehicleId,
+                    vehicleName: ev.Vehicle?.name,
                     timestamp: event.createdAt,
                     ltr: parseFloat(matches[1]),
                     ssf: parseFloat(matches[2]),
                     drs: parseFloat(matches[3]),
-                    severity: event.severity
+                    severity: d?.severity
                 }
                 : null;
         })
@@ -159,16 +150,14 @@ export const exportMiddleware = async (req: Request, res: Response, next: NextFu
         const config: ExportConfig = {
             type: req.query.type as 'vehicle' | 'event' | 'session' | 'stability',
             format: req.query.format as 'csv' | 'json',
-            startDate: req.query.startDate ? new Date(req.query.startDate as string) : undefined,
-            endDate: req.query.endDate ? new Date(req.query.endDate as string) : undefined,
-            vehicleId: req.query.vehicleId ? parseInt(req.query.vehicleId as string) : undefined,
-            organizationId: req.query.organizationId
-                ? parseInt(req.query.organizationId as string)
-                : undefined
+            startDate: req.query.startDate ? new Date(String(req.query.startDate)) : undefined,
+            endDate: req.query.endDate ? new Date(String(req.query.endDate)) : undefined,
+            vehicleId: req.query.vehicleId != null ? String(req.query.vehicleId) : undefined,
+            organizationId: req.query.organizationId != null ? String(req.query.organizationId) : undefined
         };
 
         if (!config.type || !config.format) {
-            throw new AppError(400, 'Tipo y formato requeridos');
+            throw new AppError('Tipo y formato requeridos', 400);
         }
 
         // Obtener datos según el tipo
@@ -187,7 +176,7 @@ export const exportMiddleware = async (req: Request, res: Response, next: NextFu
                 data = await exportStability(config);
                 break;
             default:
-                throw new AppError(400, 'Tipo de exportación inválido');
+                throw new AppError('Tipo de exportación inválido', 400);
         }
 
         // Generar archivo según el formato

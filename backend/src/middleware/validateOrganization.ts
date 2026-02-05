@@ -14,7 +14,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { logger } from '../utils/logger';
-import { requireOrg, requireOrgExplicit } from './requireOrg';
+import { requireOrg } from './requireOrg';
 
 /**
  * @deprecated Usar requireOrg en su lugar
@@ -28,13 +28,13 @@ export const validateOrganization = (req: Request, res: Response, next: NextFunc
 };
 
 /**
- * @deprecated Usar requireOrgExplicit en su lugar
- * Variante estricta: Siempre requiere organizationId explícito
+ * @deprecated Usar requireOrg en su lugar
+ * Variante estricta: delega a requireOrg (organizationId explícito en query/body)
  */
 export const requireOrganizationId = (req: Request, res: Response, next: NextFunction) => {
-    logger.debug('⚠️ requireOrganizationId es deprecated, usando requireOrgExplicit internamente', {
+    logger.debug('⚠️ requireOrganizationId es deprecated, usando requireOrg internamente', {
         path: req.path
     });
-    return requireOrgExplicit(req, res, next);
+    return requireOrg(req, res, next);
 };
 

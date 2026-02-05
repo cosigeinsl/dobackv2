@@ -1,5 +1,4 @@
 import { Delete as DeleteIcon, PictureAsPdf as PdfIcon, Save as SaveIcon } from '@mui/icons-material';
-import { useEffect } from 'react';
 import {
     Autocomplete,
     Box,
@@ -19,7 +18,7 @@ import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { es } from 'date-fns/locale';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
@@ -32,8 +31,9 @@ interface GlobalFiltersBarProps {
     hidePresets?: boolean;
     hideParks?: boolean;
     hidePDFButton?: boolean;
-    position?: 'fixed' | 'relative';
     singleVehicle?: boolean; // Si es true, solo permite seleccionar un vehículo
+    hideVehicles?: boolean; // Si es true, oculta el selector de vehículos (para visor operativo)
+    hideVehiclesInfo?: boolean; // Si es true, oculta la información de vehículos seleccionados
     onGenerateMonthlyReports?: () => Promise<void>;
     generatingAllReports?: boolean;
     reportGenerationProgress?: {
@@ -55,8 +55,9 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     hidePresets = false,
     hideParks = false,
     hidePDFButton = false,
-    position = 'fixed',
     singleVehicle = false,
+    hideVehicles = false,
+    hideVehiclesInfo = false,
     onGenerateMonthlyReports,
     generatingAllReports = false,
     reportGenerationProgress = null,
@@ -82,7 +83,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
         applyPreset,
         activePreset
     } = useGlobalFilters();
-    
+
     // 🔍 DEBUG: Ver qué datos tenemos
     useEffect(() => {
         logger.info('🔍 GlobalFiltersBar - Estado actual:', {
@@ -195,117 +196,106 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
         return `Vehículos seleccionados (${selectedVehiclesList.length}): ${vehicleNames}${remaining}`;
     }, [filters.vehicles, vehicles]);
 
-    return (
+    // ✅ ESTILOS COMPARTIDOS - Centralizados para evitar repetición
+    const commonInputStyles = {
+        height: '32px',
+        minHeight: '32px',
+        maxHeight: '32px',
+        backgroundColor: '#ffffff',
+        borderRadius: '4px',
+        margin: 0,
+        padding: 0,
+        '& .MuiOutlinedInput-root': {
+            height: '32px',
+            margin: 0,
+            padding: 0,
+            backgroundColor: '#ffffff',
+            '& fieldset': {
+                borderColor: 'rgba(30, 58, 138, 0.3)',
+                height: '32px'
+            },
+            '&:hover fieldset': {
+                borderColor: 'rgba(30, 58, 138, 0.6)'
+            },
+            '&.Mui-focused fieldset': {
+                borderColor: '#1e3a8a',
+                borderWidth: '2px'
+            }
+        },
+        '& .MuiInputBase-input': {
+            padding: '4px 8px',
+            height: '32px',
+            fontSize: '0.75rem',
+            fontWeight: 600,
+            color: '#1e3a8a'
+        },
+        '& .MuiInputLabel-root': {
+            fontSize: '0.75rem',
+            fontWeight: 600,
+            color: '#1e3a8a',
+            transform: 'translate(14px, 10px) scale(0.75)',
+            backgroundColor: '#ffffff',
+            padding: '0 4px',
+            '&.MuiInputLabel-shrink': {
+                transform: 'translate(14px, -9px) scale(0.75)',
+                top: '0px'
+            }
+        }
+    };
+
+    const commonButtonStyles = {
+        fontSize: '0.75rem',
+        height: '32px',
+        minHeight: '32px',
+        textTransform: 'none',
+        fontWeight: 600
+    };
+
+    // La barra se renderiza desde MainLayout con position: fixed
+    // Aquí solo definimos el contenido y estilos internos
+    const filtersBarContent = (
         <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={es}>
             <Box
                 className="global-filters-bar"
+                component="div"
                 sx={{
-                    position: position,
-                    ...(position === 'fixed' && {
-                        top: '80px', // Separación del menú superior
-                        left: '0',
-                        width: '100%',
-                        zIndex: 999
-                    }),
-                    height: '60px',
+                    width: '100%',
                     minHeight: '60px',
-                    overflow: 'visible',
-                    maxHeight: '60px',
                     backgroundColor: '#ffffff',
                     borderBottom: '1px solid rgba(14, 165, 233, 0.2)',
                     boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
-                    display: 'flex !important',
-                    alignItems: 'center !important',
-                    justifyContent: position === 'relative' ? 'flex-start' : 'space-evenly',
-                    padding: position === 'relative' ? '4px 12px' : '4px 24px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '8px 24px',
                     boxSizing: 'border-box',
+                    gap: '12px',
+                    flexWrap: 'nowrap',
                     overflowX: 'auto',
                     overflowY: 'hidden',
-                    gap: position === 'relative' ? '8px' : '16px',
-                    flexWrap: position === 'relative' ? 'nowrap' : 'nowrap',
+                    margin: 0,
                     '& .MuiFormControl-root': {
-                        marginBottom: '0 !important',
-                        paddingBottom: '0 !important'
-                    },
-                    '& .MuiOutlinedInput-root': {
-                        marginBottom: '0 !important',
-                        paddingBottom: '0 !important',
-                        height: '32px !important'
-                    },
-                    '& .MuiInputLabel-root': {
-                        transform: 'translate(14px, 10px) scale(0.75) !important',
-                        top: '-1px !important',
-                        backgroundColor: 'white !important',
-                        padding: '0 4px !important',
-                        '&.MuiInputLabel-shrink': {
-                            transform: 'translate(14px, -9px) scale(0.75) !important',
-                            top: '0px !important'
-                        }
-                    },
-                    '& .MuiOutlinedInput-input': {
-                        padding: '4px 8px !important'
+                        margin: 0,
+                        padding: 0
                     }
                 }}
             >
-                {/* Desplegable de Presets */}
+                {/* ✅ GRUPO 1: Presets (Plantillas) */}
                 {!hidePresets && (
-                    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0, overflow: 'visible', gap: 0, marginBottom: 0, paddingBottom: 0, lineHeight: 1 }}>
-                        <FormControl size="small" sx={{
-                            minWidth: position === 'relative' ? '120px !important' : '140px !important',
-                            flexShrink: 0,
-                            backgroundColor: '#ffffff !important',
-                            borderRadius: '4px',
-                            margin: 0,
-                            padding: 0,
-                            marginBottom: 0,
-                            paddingBottom: 0,
-                            lineHeight: 1,
-                            '& .MuiFormControl-root': {
-                                marginBottom: 0,
-                                paddingBottom: 0,
-                                backgroundColor: '#ffffff !important',
-                                lineHeight: 1
-                            },
-                            '& .MuiInputBase-root': {
-                                backgroundColor: '#ffffff !important',
-                                borderRadius: '4px',
-                                margin: 0,
-                                padding: 0,
-                                marginBottom: 0,
-                                paddingBottom: 0,
-                                height: '32px !important',
-                                lineHeight: 1,
-                                '&::after': {
-                                    display: 'none'
-                                }
-                            },
-                            '& .MuiOutlinedInput-notchedOutline': {
-                                borderColor: 'rgba(30, 58, 138, 0.3)',
-                                backgroundColor: '#ffffff !important',
-                                marginBottom: 0,
-                                paddingBottom: 0,
-                                height: '32px !important'
-                            },
-                            '& .MuiOutlinedInput-root': {
-                                marginBottom: 0,
-                                paddingBottom: 0,
-                                height: '32px !important',
-                                backgroundColor: '#ffffff !important',
-                                '& fieldset': {
-                                    marginBottom: 0,
-                                    paddingBottom: 0,
-                                    height: '32px !important',
-                                    backgroundColor: '#ffffff !important'
-                                }
-                            },
-                            '&:hover .MuiOutlinedInput-notchedOutline': {
-                                borderColor: 'rgba(30, 58, 138, 0.6)'
-                            },
-                            '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-                                borderColor: '#1e3a8a',
-                                borderWidth: '2px'
-                            }
-                        }}>
+                    <Box sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        flexShrink: 0
+                    }}>
+                        <FormControl
+                            size="small"
+                            sx={{
+                                minWidth: '140px',
+                                flexShrink: 0,
+                                ...commonInputStyles
+                            }}
+                        >
                             <Select
                                 value={activePreset || ''}
                                 onChange={(e) => {
@@ -319,6 +309,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 MenuProps={{
                                     PaperProps: {
                                         sx: {
+                                            zIndex: 10000, // ✅ Z-index muy alto
                                             '& .MuiMenuItem-root': {
                                                 color: '#000000'
                                             }
@@ -333,91 +324,17 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     return preset?.name || selected;
                                 }}
                                 sx={{
-                                    fontSize: '0.7rem !important',
-                                    height: '32px !important',
-                                    backgroundColor: '#ffffff !important',
-                                    borderRadius: '4px',
-                                    margin: 0,
-                                    padding: 0,
-                                    marginBottom: 0,
-                                    paddingBottom: 0,
+                                    ...commonInputStyles,
                                     '& .MuiSelect-select': {
-                                        padding: '4px 8px !important',
-                                        paddingRight: '32px !important',
-                                        backgroundColor: '#ffffff !important',
-                                        color: '#000000 !important',
+                                        padding: '4px 32px 4px 8px',
+                                        color: '#000000',
                                         fontWeight: 700,
-                                        lineHeight: 1,
-                                        display: 'flex !important',
-                                        alignItems: 'center',
-                                        opacity: '1 !important',
-                                        visibility: 'visible !important',
-                                        position: 'relative !important',
-                                        zIndex: 10
-                                    },
-                                    '& .MuiSelect-nativeInput': {
-                                        zIndex: 0
-                                    },
-                                    '& .MuiOutlinedInput-notchedOutline': {
-                                        zIndex: 1,
-                                        marginBottom: 0,
-                                        paddingBottom: 0,
-                                        backgroundColor: '#ffffff !important',
-                                        height: '32px !important',
-                                        borderColor: 'rgba(30, 58, 138, 0.3) !important',
-                                        borderWidth: '1px !important',
-                                        borderStyle: 'solid !important',
-                                        boxSizing: 'border-box !important',
-                                        overflow: 'visible !important'
+                                        display: 'flex',
+                                        alignItems: 'center'
                                     },
                                     '& .MuiSelect-icon': {
-                                        color: '#000000 !important',
-                                        right: '8px',
-                                        zIndex: 11
-                                    },
-                                    '& .MuiOutlinedInput-root': {
-                                        marginBottom: 0,
-                                        paddingBottom: 0,
-                                        height: '32px !important',
-                                        backgroundColor: '#ffffff !important',
-                                        overflow: 'visible !important',
-                                        '& fieldset': {
-                                            marginBottom: 0,
-                                            paddingBottom: 0,
-                                            height: '32px !important',
-                                            backgroundColor: '#ffffff !important',
-                                            borderColor: 'rgba(30, 58, 138, 0.3) !important',
-                                            borderWidth: '1px !important',
-                                            borderStyle: 'solid !important',
-                                            boxSizing: 'border-box !important',
-                                            overflow: 'visible !important'
-                                        }
-                                    },
-                                    '&:hover .MuiOutlinedInput-notchedOutline': {
-                                        borderColor: 'rgba(30, 58, 138, 0.6) !important'
-                                    },
-                                    '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-                                        borderColor: '#1e3a8a !important',
-                                        borderWidth: '2px !important'
-                                    },
-                                    '& .MuiInputBase-input': {
-                                        backgroundColor: '#ffffff !important',
-                                        color: '#000000 !important',
-                                        lineHeight: 1,
-                                        fontWeight: 700,
-                                        opacity: '1 !important',
-                                        visibility: 'visible !important',
-                                        WebkitTextFillColor: '#000000 !important'
-                                    },
-                                    '& input': {
-                                        color: '#000000 !important',
-                                        WebkitTextFillColor: '#000000 !important'
-                                    },
-                                    '& *': {
-                                        color: '#000000 !important'
-                                    },
-                                    '&::after': {
-                                        display: 'none'
+                                        color: '#1e3a8a',
+                                        right: '8px'
                                     }
                                 }}
                             >
@@ -461,10 +378,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             size="small"
                             onClick={() => setShowSaveDialog(true)}
                             sx={{
-                                fontSize: '0.7rem',
-                                height: '32px',
+                                ...commonButtonStyles,
                                 minWidth: '60px',
-                                textTransform: 'none',
                                 borderColor: '#10b981',
                                 color: '#10b981',
                                 '&:hover': {
@@ -479,9 +394,16 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     </Box>
                 )}
 
-                {/* Filtros: Parque, Vehículos, Fechas */}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: position === 'relative' ? '8px' : '12px', flexShrink: 0, lineHeight: 1 }}>
-                    {/* Autocomplete Parque con búsqueda */}
+                {/* ✅ GRUPO 2: Filtros principales (Parque, Vehículos, Fechas) */}
+                <Box sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    flexShrink: 0,
+                    flex: 1,
+                    minWidth: 0
+                }}>
+                    {/* Autocomplete Parque */}
                     {!hideParks && (
                         <Autocomplete
                             value={fireStations.find((s: any) => s.id === selectedFireStation) || null}
@@ -490,78 +412,114 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             onChange={(_, newValue: any) => selectFireStation(newValue?.id || '')}
                             size="small"
                             sx={{
-                                minWidth: position === 'relative' ? '120px' : '140px',
+                                minWidth: '140px',
                                 flexShrink: 0,
                                 '& .MuiOutlinedInput-root': {
                                     height: '36px',
+                                    minHeight: '36px',
                                     fontSize: '0.75rem',
-                                    fontWeight: 700,
-                                    bgcolor: 'white',
-                                    padding: '0 !important'
+                                    fontWeight: 600,
+                                    bgcolor: 'white'
                                 },
                                 '& .MuiInputLabel-root': {
                                     fontSize: '0.75rem',
-                                    fontWeight: 600
+                                    fontWeight: 600,
+                                    color: '#1e3a8a'
+                                }
+                            }}
+                            slotProps={{
+                                popper: {
+                                    sx: {
+                                        zIndex: 10000, // ✅ Z-index muy alto para estar por encima de todo
+                                        '& .MuiAutocomplete-paper': {
+                                            zIndex: 10000
+                                        }
+                                    },
+                                    placement: 'bottom-start'
                                 }
                             }}
                             renderInput={(params) => (
-                                <TextField 
-                                    {...params} 
-                                    label="Parque" 
+                                <TextField
+                                    {...params}
+                                    label="Parque"
                                     placeholder="Buscar..."
                                 />
                             )}
                         />
                     )}
 
-                    {/* Autocomplete Vehículos con búsqueda */}
-                    <Autocomplete
-                        multiple={!singleVehicle}
-                        value={(() => {
-                            if (singleVehicle) {
-                                const vehicleId = filters.vehicles[0];
-                                return vehicles.find(v => v.id === vehicleId) || null;
-                            }
-                            return vehicles.filter(v => filters.vehicles.includes(v.id));
-                        })()}
-                        options={vehicles}
-                        getOptionLabel={(vehicle: any) => `${vehicle.name} ${vehicle.licensePlate ? `(${vehicle.licensePlate})` : ''}`}
-                        onChange={(_, newValue: any) => {
-                            if (singleVehicle) {
-                                const id = newValue ? newValue.id : '';
-                                updateFilters({ vehicles: id ? [id] : [] });
-                            } else {
-                                const ids = Array.isArray(newValue) ? newValue.map((v: any) => v.id) : [];
-                                updateFilters({ vehicles: ids });
-                            }
-                        }}
-                        limitTags={1}
-                        getLimitTagsText={(more) => `+${more}`}
-                        size="small"
-                        sx={{
-                            minWidth: position === 'relative' ? '140px' : '180px',
-                            flexShrink: 0,
-                            '& .MuiOutlinedInput-root': {
-                                minHeight: '36px',
-                                fontSize: '0.75rem',
-                                fontWeight: 700,
-                                bgcolor: 'white',
-                                padding: '0 !important'
-                            },
-                            '& .MuiInputLabel-root': {
-                                fontSize: '0.75rem',
-                                fontWeight: 600
-                            }
-                        }}
-                        renderInput={(params) => (
-                            <TextField 
-                                {...params} 
-                                label="Vehículos" 
-                                placeholder="Buscar..."
-                            />
-                        )}
-                    />
+                    {/* Autocomplete Vehículos - Oculto si hideVehicles es true */}
+                    {!hideVehicles && (
+                        <Autocomplete
+                            multiple={!singleVehicle}
+                            value={(() => {
+                                if (singleVehicle) {
+                                    const vehicleId = filters.vehicles[0];
+                                    return vehicles.find(v => v.id === vehicleId) || null;
+                                }
+                                return vehicles.filter(v => filters.vehicles.includes(v.id));
+                            })()}
+                            options={vehicles}
+                            getOptionLabel={(vehicle: any) => `${vehicle.name} ${vehicle.licensePlate ? `(${vehicle.licensePlate})` : ''}`}
+                            onChange={(_, newValue: any) => {
+                                if (singleVehicle) {
+                                    const id = newValue ? newValue.id : '';
+                                    updateFilters({ vehicles: id ? [id] : [] });
+                                } else {
+                                    const ids = Array.isArray(newValue) ? newValue.map((v: any) => v.id) : [];
+                                    updateFilters({ vehicles: ids });
+                                }
+                            }}
+                            limitTags={1}
+                            getLimitTagsText={(more) => `+${more}`}
+                            size="small"
+                            sx={{
+                                minWidth: '180px',
+                                flexShrink: 0,
+                                '& .MuiOutlinedInput-root': {
+                                    minHeight: '36px',
+                                    fontSize: '0.75rem',
+                                    fontWeight: 600,
+                                    bgcolor: 'white'
+                                },
+                                '& .MuiInputLabel-root': {
+                                    fontSize: '0.75rem',
+                                    fontWeight: 600,
+                                    color: '#1e3a8a'
+                                }
+                            }}
+                            slotProps={{
+                                popper: {
+                                    sx: {
+                                        zIndex: 10000, // ✅ Z-index muy alto para estar por encima de todo
+                                        '& .MuiAutocomplete-paper': {
+                                            zIndex: 10000,
+                                            backgroundColor: '#ffffff',
+                                            boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)'
+                                        }
+                                    },
+                                    placement: 'bottom-start',
+                                    modifiers: [
+                                        {
+                                            name: 'offset',
+                                            options: {
+                                                offset: [0, 4]
+                                            }
+                                        }
+                                    ]
+                                }
+                            }}
+                            renderInput={(params) => (
+                                <TextField
+                                    {...params}
+                                    label="Vehículos"
+                                    placeholder="Buscar..."
+                                />
+                            )}
+                        />
+                    )}
 
+                    {/* DatePicker Inicio */}
                     <DatePicker
                         label="Inicio"
                         value={startDateValue}
@@ -572,91 +530,14 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             textField: {
                                 size: 'small',
                                 sx: {
-                                    fontSize: '0.7rem !important',
-                                    height: '32px !important',
-                                    minWidth: position === 'relative' ? '120px !important' : '140px !important',
-                                    flexShrink: 0,
-                                    backgroundColor: '#ffffff !important',
-                                    borderRadius: '4px',
-                                    margin: 0,
-                                    padding: 0,
-                                    marginBottom: 0,
-                                    paddingBottom: 0,
-                                    color: '#1e3a8a !important',
-                                    '& .MuiInputBase-root': {
-                                        pointerEvents: 'auto',
-                                        height: '32px !important',
-                                        backgroundColor: '#ffffff !important',
-                                        borderRadius: '4px',
-                                        margin: 0,
-                                        padding: 0,
-                                        marginBottom: 0,
-                                        paddingBottom: 0,
-                                        color: '#1e3a8a !important',
-                                        '& .MuiOutlinedInput-notchedOutline': {
-                                            borderColor: 'rgba(30, 58, 138, 0.3)',
-                                            backgroundColor: '#ffffff !important',
-                                            marginBottom: 0,
-                                            paddingBottom: 0,
-                                            height: '32px !important'
-                                        },
-                                        '& .MuiOutlinedInput-root': {
-                                            marginBottom: 0,
-                                            paddingBottom: 0,
-                                            height: '32px !important',
-                                            backgroundColor: '#ffffff !important',
-                                            '& fieldset': {
-                                                marginBottom: 0,
-                                                paddingBottom: 0,
-                                                height: '32px !important',
-                                                backgroundColor: '#ffffff !important',
-                                                borderColor: 'rgba(30, 58, 138, 0.3) !important'
-                                            }
-                                        },
-                                        '&:hover .MuiOutlinedInput-notchedOutline': {
-                                            borderColor: 'rgba(30, 58, 138, 0.6)'
-                                        },
-                                        '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-                                            borderColor: '#1e3a8a',
-                                            borderWidth: '2px'
-                                        }
-                                    },
-                                    '& .MuiInputBase-input': {
-                                        padding: position === 'relative' ? '4px 8px !important' : '4px 12px !important',
-                                        height: '32px !important',
-                                        backgroundColor: '#ffffff !important',
-                                        color: '#1e3a8a !important',
-                                        lineHeight: 1,
-                                        fontWeight: 600
-                                    },
-                                    '& .MuiInputLabel-root': {
-                                        lineHeight: 1,
-                                        color: '#1e3a8a !important',
-                                        transform: 'translate(14px, 10px) scale(0.75)',
-                                        backgroundColor: '#ffffff !important',
-                                        padding: '0 4px',
-                                        top: '-1px',
-                                        fontWeight: 600,
-                                        '&.MuiInputLabel-shrink': {
-                                            transform: 'translate(14px, -9px) scale(0.75)',
-                                            backgroundColor: '#ffffff !important',
-                                            top: '0px'
-                                        }
-                                    },
-                                    '& .MuiInputLabel-formControl': {
-                                        top: '-1px',
-                                        left: 0,
-                                        lineHeight: 1,
-                                        backgroundColor: '#ffffff !important'
-                                    },
-                                    '& *': {
-                                        color: '#1e3a8a !important'
-                                    }
+                                    ...commonInputStyles,
+                                    minWidth: '140px',
+                                    flexShrink: 0
                                 }
                             },
                             popper: {
                                 sx: {
-                                    zIndex: 9999 // Por encima de filtros (999) y navegación (1000)
+                                    zIndex: 10000 // ✅ Z-index muy alto para estar por encima de todo
                                 },
                                 placement: 'bottom-start'
                             },
@@ -689,6 +570,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                         }}
                     />
 
+                    {/* DatePicker Fin */}
                     {!hideEndDate && (
                         <DatePicker
                             label="Fin"
@@ -700,91 +582,14 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 textField: {
                                     size: 'small',
                                     sx: {
-                                        fontSize: '0.7rem !important',
-                                        height: '32px !important',
-                                        minWidth: position === 'relative' ? '120px !important' : '140px !important',
-                                        flexShrink: 0,
-                                        backgroundColor: '#ffffff !important',
-                                        borderRadius: '4px',
-                                        margin: 0,
-                                        padding: 0,
-                                        marginBottom: 0,
-                                        paddingBottom: 0,
-                                        color: '#1e3a8a !important',
-                                        '& .MuiInputBase-root': {
-                                            pointerEvents: 'auto',
-                                            height: '32px !important',
-                                            backgroundColor: '#ffffff !important',
-                                            borderRadius: '4px',
-                                            margin: 0,
-                                            padding: 0,
-                                            marginBottom: 0,
-                                            paddingBottom: 0,
-                                            color: '#1e3a8a !important',
-                                            '& .MuiOutlinedInput-notchedOutline': {
-                                                borderColor: 'rgba(30, 58, 138, 0.3)',
-                                                backgroundColor: '#ffffff !important',
-                                                marginBottom: 0,
-                                                paddingBottom: 0,
-                                                height: '32px !important'
-                                            },
-                                            '& .MuiOutlinedInput-root': {
-                                                marginBottom: 0,
-                                                paddingBottom: 0,
-                                                height: '32px !important',
-                                                backgroundColor: '#ffffff !important',
-                                                '& fieldset': {
-                                                    marginBottom: 0,
-                                                    paddingBottom: 0,
-                                                    height: '32px !important',
-                                                    backgroundColor: '#ffffff !important',
-                                                    borderColor: 'rgba(30, 58, 138, 0.3) !important'
-                                                }
-                                            },
-                                            '&:hover .MuiOutlinedInput-notchedOutline': {
-                                                borderColor: 'rgba(30, 58, 138, 0.6)'
-                                            },
-                                            '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-                                                borderColor: '#1e3a8a',
-                                                borderWidth: '2px'
-                                            }
-                                        },
-                                        '& .MuiInputBase-input': {
-                                            padding: position === 'relative' ? '4px 8px !important' : '4px 12px !important',
-                                            height: '32px !important',
-                                            backgroundColor: '#ffffff !important',
-                                            color: '#1e3a8a !important',
-                                            lineHeight: 1,
-                                            fontWeight: 600
-                                        },
-                                        '& .MuiInputLabel-root': {
-                                            lineHeight: 1,
-                                            color: '#1e3a8a !important',
-                                            transform: 'translate(14px, 10px) scale(0.75)',
-                                            backgroundColor: '#ffffff !important',
-                                            padding: '0 4px',
-                                            top: '-1px',
-                                            fontWeight: 600,
-                                            '&.MuiInputLabel-shrink': {
-                                                transform: 'translate(14px, -9px) scale(0.75)',
-                                                backgroundColor: '#ffffff !important',
-                                                top: '0px'
-                                            }
-                                        },
-                                        '& .MuiInputLabel-formControl': {
-                                            top: '-1px',
-                                            left: 0,
-                                            lineHeight: 1,
-                                            backgroundColor: '#ffffff !important'
-                                        },
-                                        '& *': {
-                                            color: '#1e3a8a !important'
-                                        }
+                                        ...commonInputStyles,
+                                        minWidth: '140px',
+                                        flexShrink: 0
                                     }
                                 },
                                 popper: {
                                     sx: {
-                                        zIndex: 9999 // Por encima de filtros (999) y navegación (1000)
+                                        zIndex: 10000 // ✅ Z-index muy alto para estar por encima de todo
                                     },
                                     placement: 'bottom-start'
                                 },
@@ -819,40 +624,14 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     )}
                 </Box>
 
-                {/* Botones de limpieza de filtros y PDF */}
+                {/* ✅ GRUPO 3: Acciones (Limpiar, PDF, etc.) */}
                 {!hidePDFButton && (
-                    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexShrink: 0 }}>
-                        {/* Botón Limpiar fecha */}
-                        <Button
-                            variant="outlined"
-                            size="small"
-                            onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                logger.info('Limpiando fecha de filtros');
-                                updateFilters({
-                                    dateRange: {
-                                        start: '',
-                                        end: ''
-                                    }
-                                });
-                            }}
-                            sx={{
-                                fontSize: '0.7rem',
-                                height: '32px',
-                                minWidth: 'auto',
-                                textTransform: 'none',
-                                borderColor: '#f97316',
-                                color: '#f97316',
-                                '&:hover': {
-                                    borderColor: '#ea580c',
-                                    backgroundColor: '#fff7ed'
-                                }
-                            }}
-                        >
-                            Limpiar fecha
-                        </Button>
-
+                    <Box sx={{
+                        display: 'flex',
+                        gap: '8px',
+                        alignItems: 'center',
+                        flexShrink: 0
+                    }}>
                         {/* Botón Limpiar todo */}
                         <Button
                             variant="outlined"
@@ -860,8 +639,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             onClick={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
-                                logger.info('Limpiando todos los filtros (fechas y vehículos vacíos)');
-                                // ✅ Limpiar todo: fechas vacías y vehículos vacíos (no carga datos)
+                                logger.info('Limpiando todos los filtros');
                                 updateFilters({
                                     vehicles: [],
                                     dateRange: {
@@ -871,10 +649,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 });
                             }}
                             sx={{
-                                fontSize: '0.7rem',
-                                height: '32px',
-                                minWidth: 'auto',
-                                textTransform: 'none',
+                                ...commonButtonStyles,
                                 borderColor: '#ef4444',
                                 color: '#ef4444',
                                 '&:hover': {
@@ -898,10 +673,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             }}
                             disabled={isExporting}
                             sx={{
-                                fontSize: '0.7rem',
-                                height: '32px',
+                                ...commonButtonStyles,
                                 minWidth: '60px',
-                                textTransform: 'none',
                                 borderColor: '#3b82f6',
                                 color: '#3b82f6',
                                 '&:hover': {
@@ -934,10 +707,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 disabled={generatingAllReports}
                                 startIcon={<PdfIcon sx={{ fontSize: '0.9rem' }} />}
                                 sx={{
-                                    fontSize: '0.7rem',
-                                    height: '32px',
-                                    minWidth: 'auto',
-                                    textTransform: 'none',
+                                    ...commonButtonStyles,
                                     borderColor: '#10b981',
                                     color: '#10b981',
                                     '&:hover': {
@@ -992,33 +762,27 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     </Box>
                 )}
 
-                {/* ✅ BOTONES DE FORMACIÓN */}
+                {/* ✅ GRUPO 4: Botones de Formación */}
                 {showFormacionButtons && (
-                    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexShrink: 0 }}>
+                    <Box sx={{
+                        display: 'flex',
+                        gap: '8px',
+                        alignItems: 'center',
+                        flexShrink: 0
+                    }}>
                         <Button
                             variant="contained"
                             size="small"
                             onClick={onCompareClick}
                             disableRipple
                             sx={{
+                                ...commonButtonStyles,
                                 backgroundColor: '#9333ea',
                                 color: 'white',
-                                fontSize: '0.75rem',
-                                fontWeight: 600,
-                                height: '32px',
                                 px: 2,
-                                textTransform: 'none',
                                 boxShadow: 'none',
                                 '&:hover': {
-                                    backgroundColor: '#9333ea',
-                                    boxShadow: 'none'
-                                },
-                                '&:active': {
-                                    backgroundColor: '#9333ea',
-                                    boxShadow: 'none'
-                                },
-                                '&:focus': {
-                                    backgroundColor: '#9333ea',
+                                    backgroundColor: '#7e22ce',
                                     boxShadow: 'none'
                                 }
                             }}
@@ -1032,31 +796,19 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             onClick={onSaveCaseClick}
                             disableRipple
                             sx={{
+                                ...commonButtonStyles,
                                 backgroundColor: '#2563eb',
                                 color: 'white',
-                                fontSize: '0.75rem',
-                                fontWeight: 600,
-                                height: '32px',
                                 px: 2,
-                                textTransform: 'none',
                                 boxShadow: 'none',
                                 '&:hover': {
-                                    backgroundColor: '#2563eb',
-                                    boxShadow: 'none'
-                                },
-                                '&:active': {
-                                    backgroundColor: '#2563eb',
-                                    boxShadow: 'none'
-                                },
-                                '&:focus': {
-                                    backgroundColor: '#2563eb',
+                                    backgroundColor: '#1d4ed8',
                                     boxShadow: 'none'
                                 }
                             }}
                         >
                             🔵 Guardar Caso
                         </Button>
-
                     </Box>
                 )}
 
@@ -1156,6 +908,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
             </Box>
         </LocalizationProvider>
     );
+
+    return filtersBarContent;
 };
 
 export default GlobalFiltersBar;

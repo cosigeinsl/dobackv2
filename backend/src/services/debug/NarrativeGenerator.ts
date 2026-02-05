@@ -319,9 +319,9 @@ export class NarrativeGenerator {
             
             for (const seg of segmentosRelevantes) {
                 if (seg.rotativoOn) {
-                    tiempoRotativoSegundos += seg.duracionSegundos;
+                    tiempoRotativoSegundos += seg.durationSeconds;
                 } else {
-                    tiempoSinRotativoSegundos += seg.duracionSegundos;
+                    tiempoSinRotativoSegundos += seg.durationSeconds;
                 }
             }
             
@@ -673,7 +673,8 @@ export class NarrativeGenerator {
         // 4. Solo segmentos MUY significativos (> 5 min y > 2 km) o llegadas/salidas del parque
         for (const seg of segments) {
             const duracionMin = Math.round(seg.durationSeconds / 60);
-            const distanciaKm = seg.distanceMeters / 1000;
+            const distanceMeters = 'distanceMeters' in seg ? (seg as { distanceMeters?: number }).distanceMeters ?? 0 : 0;
+            const distanciaKm = distanceMeters / 1000;
             
             // Solo incluir si:
             // - Es salida del parque (departure)

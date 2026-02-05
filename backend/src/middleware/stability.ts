@@ -1,11 +1,11 @@
-import { EventSeverity, EventType } from '@prisma/client';
+import { EventStatus, EventType } from '@prisma/client';
 import { NextFunction, Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AppError } from './error';
 
 interface StabilityData {
-    vehicleId: number;
-    sessionId: number;
+    vehicleId: string;
+    sessionId: string;
     ltr: number;
     ssf: number;
     drs: number;
@@ -68,23 +68,27 @@ export const stabilityProcessorMiddleware = async (
         });
 
         if (!vehicle) {
-            throw new AppError(404, 'Vehículo no encontrado');
+            throw new AppError('Vehículo no encontrado', 404);
         }
 
-        // Guardar datos de estabilidad en la tabla de eventos
-        await prisma.event.create({
+        const displayData = {
+            severity: metrics.overallStatus === 'CRITICAL' ? 'GRAVE' : 'MODERADA',
+            description: `LTR: ${data.ltr.toFixed(2)}, SSF: ${data.ssf.toFixed(2)}, DRS: ${data.drs.toFixed(2)}`,
+            vehicleId: data.vehicleId
+        };
+        const event = await prisma.event.create({
             data: {
-                type: EventType.STABILITY_WARNING,
-                severity:
-                    metrics.overallStatus === 'CRITICAL'
-                        ? EventSeverity.HIGH
-                        : EventSeverity.MEDIUM,
-                description: `LTR: ${data.ltr.toFixed(2)}, SSF: ${data.ssf.toFixed(
-                    2
-                )}, DRS: ${data.drs.toFixed(2)}`,
-                vehicleId: data.vehicleId,
-                organizationId: vehicle.organizationId
+                type: EventType.STABILITY,
+                status: EventStatus.ACTIVE,
+                Organization: { connect: { id: vehicle.organizationId } },
+                timestamp: new Date(),
+                updatedAt: new Date(),
+                data: displayData as object,
+                displayData: displayData as object
             }
+        });
+        await prisma.eventVehicle.create({
+            data: { eventId: event.id, vehicleId: data.vehicleId, updatedAt: new Date() }
         });
 
         // Añadir métricas a la respuesta
@@ -102,10 +106,10 @@ export const stabilityLimitsMiddleware = async (
     next: NextFunction
 ) => {
     try {
-        const vehicleId = parseInt(req.params.vehicleId);
+        const vehicleId = req.params.vehicleId as string;
 
-        if (isNaN(vehicleId)) {
-            throw new AppError(400, 'ID de vehículo inválido');
+        if (!vehicleId) {
+            throw new AppError('ID de vehículo inválido', 400);
         }
 
         // Usar límites por defecto
@@ -128,37 +132,31 @@ export const stabilityHistoryMiddleware = async (
     next: NextFunction
 ) => {
     try {
-        const vehicleId = parseInt(req.params.vehicleId);
-        const days = parseInt(req.query.days as string) || 30;
+        const vehicleId = req.params.vehicleId as string;
+        const days = parseInt(String(req.query.days ?? 30), 10) || 30;
 
-        if (isNaN(vehicleId)) {
-            throw new AppError(400, 'ID de vehículo inválido');
+        if (!vehicleId) {
+            throw new AppError('ID de vehículo inválido', 400);
         }
 
-        // Obtener datos históricos
         const startDate = new Date();
         startDate.setDate(startDate.getDate() - days);
 
         const history = await prisma.event.findMany({
             where: {
-                vehicleId,
-                type: EventType.STABILITY_WARNING,
-                createdAt: {
-                    gte: startDate
-                }
+                type: EventType.STABILITY,
+                EventVehicle: { some: { vehicleId } },
+                createdAt: { gte: startDate }
             },
-            orderBy: {
-                createdAt: 'asc'
-            }
+            orderBy: { createdAt: 'asc' }
         });
 
-        // Extraer datos de estabilidad de la descripción
         const stabilityData = history
             .map((event) => {
-                if (!event.description) return null;
-                const matches = event.description.match(
-                    /LTR: ([\d.]+), SSF: ([\d.]+), DRS: ([\d.]+)/
-                );
+                const d = event.displayData as Record<string, unknown> | null;
+                const description = (d?.description as string) ?? '';
+                if (!description) return null;
+                const matches = description.match(/LTR: ([\d.]+), SSF: ([\d.]+), DRS: ([\d.]+)/);
                 return matches
                     ? {
                         ltr: parseFloat(matches[1]),

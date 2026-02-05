@@ -26,6 +26,8 @@ export interface VehicleSession<T = StabilityData | CANData | GPSData> {
 }
 
 export interface StabilityData {
+    /** Número de sesión (para filtrado por sessionId) */
+    sessionId?: number;
     timestamp: Date;
     ax: number;
     ay: number;
@@ -48,6 +50,8 @@ export interface StabilityData {
     isLateralGForceHigh: boolean;
     isLTRCritical: boolean;
     isDRSHigh: boolean;
+    /** SIF calculado en parser (opcional) */
+    sif?: number | null;
 }
 
 export interface CANData {
@@ -57,9 +61,13 @@ export interface CANData {
     engineLoad: number;
     engineTemp: number;
     alarms: string[];
+    /** Añadido al aplanar sesiones (parseSessionId) */
+    sessionId?: number;
 }
 
 export interface GPSData {
+    /** Número de sesión (para filtrado por sessionId) */
+    sessionId?: number;
     timestamp: Date;
     latitude: number;
     longitude: number;

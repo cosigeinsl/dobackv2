@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import { authenticateToken } from '../middleware/auth';
+import { authenticate } from '../middleware/auth';
 import { prisma } from '../utils/db';
 import { logger } from '../utils/logger';
 
 const router = Router();
 
-router.use(authenticateToken);
+router.use(authenticate);
 
 router.get('/', async (req, res) => {
     try {

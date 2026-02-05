@@ -7,7 +7,7 @@ import { logger } from '../utils/logger';
 
 export async function getVehicles(req: Request, res: Response) {
     try {
-        const organizationId = (req as any).organizationId;
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
         const userRole = (req as any).user?.role;
         const { parkId } = req.query;
 
@@ -67,8 +67,9 @@ export async function getVehicles(req: Request, res: Response) {
 
 export async function getVehicle(req: Request, res: Response) {
     try {
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
         const vehicle = await prisma.vehicle.findFirst({
-            where: { id: req.params.id, organizationId: (req as any).organizationId },
+            where: { id: req.params.id, organizationId },
         });
         if (!vehicle) return res.status(404).json({ error: 'Vehículo no encontrado' });
         res.json(vehicle);
@@ -79,10 +80,11 @@ export async function getVehicle(req: Request, res: Response) {
 
 export async function createVehicle(req: Request, res: Response) {
     try {
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
         const vehicle = await prisma.vehicle.create({
             data: {
                 ...req.body,
-                organizationId: (req as any).organizationId,
+                organizationId,
             },
         });
         res.status(201).json(vehicle);
@@ -93,11 +95,18 @@ export async function createVehicle(req: Request, res: Response) {
 
 export async function updateVehicle(req: Request, res: Response) {
     try {
-        const vehicle = await prisma.vehicle.update({
-            where: { id: req.params.id },
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+        const vehicle = await prisma.vehicle.updateMany({
+            where: { id: req.params.id, organizationId },
             data: req.body,
         });
-        res.json(vehicle);
+        if (vehicle.count === 0) {
+            return res.status(404).json({ error: 'Vehículo no encontrado' });
+        }
+        const updated = await prisma.vehicle.findUnique({
+            where: { id: req.params.id },
+        });
+        res.json(updated);
     } catch (err) {
         res.status(400).json({ error: 'Error al actualizar vehículo' });
     }
@@ -105,7 +114,13 @@ export async function updateVehicle(req: Request, res: Response) {
 
 export async function deleteVehicle(req: Request, res: Response) {
     try {
-        await prisma.vehicle.delete({ where: { id: req.params.id } });
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+        const deleted = await prisma.vehicle.deleteMany({
+            where: { id: req.params.id, organizationId },
+        });
+        if (deleted.count === 0) {
+            return res.status(404).json({ error: 'Vehículo no encontrado' });
+        }
         res.status(204).send();
     } catch (err) {
         res.status(400).json({ error: 'Error al eliminar vehículo' });

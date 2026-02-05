@@ -17,8 +17,8 @@
 import { Request, Response, Router } from 'express';
 import multer from 'multer';
 import { prisma } from '../lib/prisma';
-import { requireOrg } from '../middleware/requireOrg';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 
 // Parsers robustos para métricas detalladas
@@ -35,18 +35,29 @@ import { SessionValidator } from '../services/upload/validators/SessionValidator
 import { haversineDistance } from '../services/parsers/gpsUtils';
 
 // ✅ PRODUCCIÓN: Servicios reales de detección
-import { clasificarSeveridadPorSI } from '../utils/severity';
 
 // ✅ PRODUCCIÓN: Límites de velocidad para camiones
-import { LIMITES_CAMIONES } from '../services/speedAnalyzer';
-import { tomtomSpeedLimitsService } from '../services/TomTomSpeedLimitsService';
 
 // ✅ NUEVO: Servicios extraídos del analizador
-import { StabilityEventAnalyzer } from '../services/debug/StabilityEventAnalyzer';
-import { RouteBuilder } from '../services/debug/RouteBuilder';
+import { AnalysisPhase, GeocodingError, withRetry } from '../services/debug/DailyAnalysisErrors';
 import { NarrativeGenerator } from '../services/debug/NarrativeGenerator';
-import { AnalysisError, AnalysisPhase, GeocodingError, withRetry } from '../services/debug/DailyAnalysisErrors';
-import type { DebugMetrics, GPSPoint, StabilityMeasurement, RotativoMeasurement } from '../services/debug/types';
+import { RouteBuilder } from '../services/debug/RouteBuilder';
+import { StabilityEventAnalyzer } from '../services/debug/StabilityEventAnalyzer';
+import type { GPSPoint, RotativoMeasurement, StabilityMeasurement } from '../services/debug/types';
+
+// ✅ CORRECCIÓN: Importar servicios para usar la MISMA lógica que Panel de Control
+import { kpisRepository } from '../repositories/KPIsRepository';
+import { calcularTiemposPorClave } from '../services/keyCalculator';
+import { kpiTimelineService } from '../services/kpis/KPITimelineService';
+import { formatDuration } from '../utils/kpisTime';
+
+// Función helper para formatear tiempo (igual que keyCalculator)
+function formatearTiempo(segundos: number): string {
+    const horas = Math.floor(segundos / 3600);
+    const minutos = Math.floor((segundos % 3600) / 60);
+    const segs = Math.floor(segundos % 60);
+    return `${horas.toString().padStart(2, '0')}:${minutos.toString().padStart(2, '0')}:${segs.toString().padStart(2, '0')}`;
+}
 
 const router = Router();
 
@@ -121,36 +132,36 @@ async function geocodificarCoordenadas(lat: number, lng: number): Promise<string
     await throttleGeocode();
 
     return withRetry(async () => {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), GEOCODE_TIMEOUT_MS);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), GEOCODE_TIMEOUT_MS);
 
-    try {
-        const emailParam = 'contacto@dobacksoft.com';
-        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&email=${encodeURIComponent(emailParam)}`;
-        const response = await fetch(url, {
-            headers: {
-                'User-Agent': 'DobackSoft/1.0 (contacto@dobacksoft.com)',
-                'Accept': 'application/json',
-                'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
-            },
-            signal: controller.signal,
-        });
+        try {
+            const emailParam = 'contacto@dobacksoft.com';
+            const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&email=${encodeURIComponent(emailParam)}`;
+            const response = await fetch(url, {
+                headers: {
+                    'User-Agent': 'DobackSoft/1.0 (contacto@dobacksoft.com)',
+                    'Accept': 'application/json',
+                    'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
+                },
+                signal: controller.signal,
+            });
 
-        if (!response.ok) {
+            if (!response.ok) {
                 throw new GeocodingError(`Reverse geocode error ${response.status}`, lat, lng);
-        }
+            }
 
-        const data = await response.json() as { address?: Record<string, unknown>; display_name?: string };
-        const address = data?.address ?? {};
-        const result = composeStreetAddress(address, data?.display_name, lat, lng);
+            const data = await response.json() as { address?: Record<string, unknown>; display_name?: string };
+            const address = data?.address ?? {};
+            const result = composeStreetAddress(address, data?.display_name, lat, lng);
 
-        geocodeCache.set(cacheKey, {
-            address: result,
-            expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS,
-        });
+            geocodeCache.set(cacheKey, {
+                address: result,
+                expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS,
+            });
 
-        return result;
-    } catch (error) {
+            return result;
+        } catch (error) {
             if (error instanceof GeocodingError) {
                 throw error;
             }
@@ -159,9 +170,9 @@ async function geocodificarCoordenadas(lat: number, lng: number): Promise<string
                 lat,
                 lng
             );
-    } finally {
-        clearTimeout(timeout);
-    }
+        } finally {
+            clearTimeout(timeout);
+        }
     }, 3, 1000, AnalysisPhase.GEOCODING).catch((error) => {
         logger.warn('Error al geocodificar punto después de reintentos', {
             lat,
@@ -243,18 +254,12 @@ function validarTransicionClave(claveAnterior: number, claveNueva: number): bool
 }
 
 import {
-    processGPSRotativoArrays,
     normalizarGeocercas,
-    type NormalizedGeofence
+    processGPSRotativoArrays
 } from '../services/OperationalKeyCalculator';
 import {
-    processGPSArrayForSpeedAnalysis,
-    detectarTipoVia,
-    resolverLimiteVelocidad,
-    obtenerLimiteVelocidadOptimizado,
-    LIMITES_CAMIONES
+    processGPSArrayForSpeedAnalysis
 } from '../services/speedAnalyzer';
-import { haversineDistance } from '../services/parsers/gpsUtils';
 
 interface GeofenceNormalizada {
     id: string;
@@ -427,7 +432,8 @@ function findNearestIdxByTime(timeline: TimelinePoint[], timeMs: number): number
 async function calcularClavesOperativas(
     gpsMediciones: GPSPoint[],
     rotativoMediciones: RotativoMeasurement[],
-    geofences?: { parques: GeofenceNormalizada[]; talleres: GeofenceNormalizada[] }
+    geofences?: { parques: GeofenceNormalizada[]; talleres: GeofenceNormalizada[] },
+    organizationId?: string
 ): Promise<{
     segmentos: ClaveOperativa[];
     distribucion: Record<number, { cantidad: number; duracionTotal: number }>;
@@ -475,7 +481,7 @@ async function calcularClavesOperativas(
                 FROM "Geofence"
                 WHERE id = ANY(${geofenceIds})
             `;
-            
+
             for (const g of geofencesRaw) {
                 const dbGeofence = geofencesFromDB.find(db => db.id === g.id);
                 if (dbGeofence) {
@@ -502,20 +508,19 @@ async function calcularClavesOperativas(
     }));
 
     // ✅ USAR LA MISMA LÓGICA QUE PRODUCCIÓN
-    // Obtener organizationId de la sesión o geocercas
-    const organizationId =
+    // Obtener organizationId de la sesión, geocercas o parámetro
+    const resolvedOrgId =
+        organizationId ??
         (geofencesRaw.length > 0
             ? (await prisma.geofence.findUnique({ where: { id: geofencesRaw[0].id }, select: { organizationId: true } }))?.organizationId
-            : undefined) ||
-        (req as any).orgId ||
-        (req as any).user?.organizationId;
-    
+            : undefined);
+
     const segments = await processGPSRotativoArrays(
         gpsPoints,
         rotativoPoints,
         geofencesRaw as any,
         'debug-session',
-        organizationId
+        resolvedOrgId
     );
 
     // Convertir segmentos al formato esperado por debug
@@ -744,7 +749,11 @@ router.post('/daily-analysis', upload.fields([
 
         // ✅ REFACTORIZADO: Parsear archivos una sola vez y reutilizar resultados
         // ✅ TIPOS: Usar tipos estrictos en lugar de any
-        let gpsResult: { puntos?: GPSPoint[]; estadisticas?: { total?: number; validas?: number }; problemas?: Array<{ tipo: string; descripcion: string }> } | null = null;
+        let gpsResult: {
+            puntos?: GPSPoint[];
+            estadisticas?: { total?: number; validas?: number; sinSenal?: number; coordenadasInvalidas?: number; timestampsCorruptos?: number; saltosGPS?: number };
+            problemas?: Array<{ tipo: string; descripcion: string }>;
+        } | null = null;
         let estResult: { mediciones?: StabilityMeasurement[]; estadisticas?: { total?: number; validas?: number }; problemas?: Array<{ tipo: string; descripcion: string }> } | null = null;
         let rotResult: { mediciones?: RotativoMeasurement[]; estadisticas?: { total?: number; validas?: number }; problemas?: Array<{ tipo: string; descripcion: string }> } | null = null;
         let gpsPuntos: GPSPoint[] = [];
@@ -903,21 +912,21 @@ router.post('/daily-analysis', upload.fields([
             const gpsStart = Date.now();
             try {
                 const gpsBuffer = files.GPS[0].buffer;
-                gpsResult = parseGPSRobust(gpsBuffer, baseDate);
-                gpsPuntos = gpsResult.puntos || [];
+                gpsResult = parseGPSRobust(gpsBuffer, baseDate) as unknown as typeof gpsResult;
+                gpsPuntos = (gpsResult.puntos || []) as GPSPoint[];
 
                 debugMetrics.gps.parsing_time_ms = Date.now() - gpsStart;
                 // ✅ CORRECCIÓN: Usar estadisticas.total del parser
                 debugMetrics.gps.total_lines = gpsResult.estadisticas?.total || 0;
                 debugMetrics.gps.valid_lines = gpsResult.estadisticas?.validas || gpsResult.puntos?.length || 0;
                 debugMetrics.gps.invalid_lines = (gpsResult.estadisticas?.total || 0) - (gpsResult.estadisticas?.validas || 0);
-                
+
                 // ✅ MEJORADO: Agrupar problemas por tipo para mejor diagnóstico
                 const problemasPorTipo: Record<string, number> = {};
                 gpsResult.problemas?.forEach(p => {
                     problemasPorTipo[p.tipo] = (problemasPorTipo[p.tipo] || 0) + 1;
                 });
-                
+
                 debugMetrics.gps.warnings = [
                     ...Object.entries(problemasPorTipo).map(([tipo, count]) => `${tipo}: ${count} líneas`),
                     ...(gpsResult.estadisticas ? [
@@ -1142,148 +1151,388 @@ router.post('/daily-analysis', upload.fields([
         const clavesStart = Date.now();
         try {
             if (gpsPuntos.length > 0) {
-                // ✅ REFACTORIZADO: Usar datos ya parseados
+                // ✅ CORRECCIÓN: Intentar primero usar segmentos persistidos (igual que Panel de Control)
+                let usarSegmentosPersistidos = false;
+                let tiemposDesdePersistidos: any = null;
 
-                // ✅ NUEVO: Obtener geofences de la organización (si están disponibles)
-                let geofences: { parques: GeofenceNormalizada[]; talleres: GeofenceNormalizada[] } | undefined;
+                // Obtener sessionIds buscando sesiones en BD por vehículo y fecha
+                let sessionIds: string[] = [];
                 try {
                     const organizationId = (req as any).orgId || (req as any).user?.organizationId;
-                    if (organizationId) {
-                        // ✅ Cargar geocercas con geometry_postgis convertido a GeoJSON
-                        const geofencesRawWithGeo = await prisma.$queryRaw<Array<{
-                            id: string;
-                            name: string;
-                            tag: string | null;
-                            geometry: any;
-                            geometry_postgis_json: any;
-                            geometryCenter: any;
-                            geometryRadius: number | null;
-                        }>>`
-                            SELECT
-                                id,
-                                name,
-                                tag,
-                                geometry,
-                                ST_AsGeoJSON(geometry_postgis)::json AS geometry_postgis_json,
-                                "geometryCenter",
-                                "geometryRadius"
-                            FROM "Geofence"
-                            WHERE "organizationId" = ${organizationId}
-                              AND enabled = true
-                        `;
-                        
-                        // Preferir geometry_postgis si existe; si no, usar geometry
-                        const geofencesRaw = geofencesRawWithGeo.map(g => ({
-                            id: g.id,
-                            name: g.name,
-                            tag: g.tag,
-                            geometry: g.geometry_postgis_json || g.geometry,
-                            geometryCenter: g.geometryCenter,
-                            geometryRadius: g.geometryRadius
-                        }));
+                    const vehicleId = debugMetrics.vehicleId;
+                    const dateStr = debugMetrics.date; // Formato: YYYY-MM-DD
 
-                        // Normalizar geocercas (simplificado para Debug)
-                        let parques: GeofenceNormalizada[] = [];
-                        let talleres: GeofenceNormalizada[] = [];
+                    logger.info(`  🔍 Buscando sesiones persistidas: orgId=${organizationId}, vehicleId=${vehicleId}, date=${dateStr}`);
 
-                // ✅ Usar normalizarGeocercas oficial (adaptado a lat/lon para debug)
-                const normalizedGeofences = normalizarGeocercasShared(geofencesRaw);
-                        
-                        for (const normalized of normalizedGeofences) {
-                            // ✅ Filtro case-insensitive para tags
-                            const tagUpper = (normalized.tag ?? '').toUpperCase();
-                            if (tagUpper === 'PARQUE') {
-                                parques.push({
-                                    id: normalized.id,
-                                    name: normalized.name,
-                                    tag: normalized.tag,
-                                    centerLat: normalized.centerLat,
-                                    centerLon: normalized.centerLon,
-                                    radiusMeters: normalized.radiusMeters,
-                                    polygonCoordinates: normalized.polygonCoordinates // ✅ NUEVO: Incluir polígono
-                                });
-                            } else if (tagUpper === 'TALLER') {
-                                talleres.push({
-                                    id: normalized.id,
-                                    name: normalized.name,
-                                    tag: normalized.tag,
-                                    centerLat: normalized.centerLat,
-                                    centerLon: normalized.centerLon,
-                                    radiusMeters: normalized.radiusMeters,
-                                    polygonCoordinates: normalized.polygonCoordinates // ✅ NUEVO: Incluir polígono
+                    if (organizationId && vehicleId && dateStr) {
+                        // ✅ CORRECCIÓN: Usar MISMA lógica de fechas que Panel de Control
+                        // dateFrom: inicio del día (00:00:00)
+                        // dateToExclusive: inicio del día siguiente (exclusivo)
+                        const dateFrom = new Date(dateStr);
+                        dateFrom.setHours(0, 0, 0, 0);
+                        const toDate = new Date(dateStr);
+                        const dateToExclusive = new Date(toDate.getTime());
+                        dateToExclusive.setDate(dateToExclusive.getDate() + 1); // Día siguiente (exclusivo)
+
+                        // Primero intentar buscar por vehicleId exacto
+                        let sessionsInDB = await prisma.session.findMany({
+                            where: {
+                                organizationId,
+                                vehicleId,
+                                startTime: {
+                                    gte: dateFrom,
+                                    lt: dateToExclusive // ✅ Usar < (exclusivo) igual que Panel de Control
+                                }
+                            },
+                            select: {
+                                id: true,
+                                startTime: true,
+                                endTime: true,
+                                vehicleId: true
+                            }
+                        });
+
+                        // Si no se encontraron, intentar buscar por identifier o name
+                        if (sessionsInDB.length === 0) {
+                            const vehicle = await prisma.vehicle.findFirst({
+                                where: {
+                                    organizationId,
+                                    OR: [
+                                        { identifier: { equals: vehicleId, mode: 'insensitive' } },
+                                        { name: { equals: vehicleId, mode: 'insensitive' } },
+                                        { id: vehicleId }
+                                    ]
+                                },
+                                select: { id: true, identifier: true, name: true }
+                            });
+
+                            if (vehicle) {
+                                logger.info(`  🔍 Vehículo encontrado por identifier/name: "${vehicleId}" -> id=${vehicle.id} (identifier=${vehicle.identifier}, name=${vehicle.name})`);
+
+                                sessionsInDB = await prisma.session.findMany({
+                                    where: {
+                                        organizationId,
+                                        vehicleId: vehicle.id,
+                                        startTime: {
+                                            gte: dateFrom,
+                                            lt: dateToExclusive // ✅ Usar < (exclusivo)
+                                        }
+                                    },
+                                    select: {
+                                        id: true,
+                                        startTime: true,
+                                        endTime: true,
+                                        vehicleId: true
+                                    }
                                 });
                             } else {
-                                // Si no tiene tag, asumir parque para evitar 0% PARQUE
-                                parques.push({
-                                    id: normalized.id,
-                                    name: normalized.name,
-                                    tag: 'PARQUE',
-                                    centerLat: normalized.centerLat,
-                                    centerLon: normalized.centerLon,
-                                    radiusMeters: normalized.radiusMeters,
-                                    polygonCoordinates: normalized.polygonCoordinates
-                                });
+                                logger.warn(`  ⚠️ No se encontró vehículo con identifier/name/id="${vehicleId}" en organización ${organizationId}`);
                             }
                         }
 
-                        if (parques.length > 0 || talleres.length > 0) {
-                            geofences = { parques, talleres };
-                            logger.info(`📍 Geocercas cargadas para Debug: ${parques.length} parques, ${talleres.length} talleres`);
-                            geofencesDebug = [...parques, ...talleres];
-                            geofencesForMap = [
-                                ...parques.map(p => ({
-                                    id: p.id,
-                                    name: p.name,
-                                    type: 'PARQUE',
-                                    polygon: p.polygonCoordinates && p.polygonCoordinates[0] && p.polygonCoordinates[0].length > 2
-                                        ? p.polygonCoordinates[0]
-                                        : circleToPolygon(p.centerLat, p.centerLon, p.radiusMeters || 50)
-                                })),
-                                ...talleres.map(t => ({
-                                    id: t.id,
-                                    name: t.name,
-                                    type: 'TALLER',
-                                    polygon: t.polygonCoordinates && t.polygonCoordinates[0] && t.polygonCoordinates[0].length > 2
-                                        ? t.polygonCoordinates[0]
-                                        : circleToPolygon(t.centerLat, t.centerLon, t.radiusMeters || 50)
-                                }))
-                            ];
+                        sessionIds = sessionsInDB.map(s => s.id);
+
+                        if (sessionIds.length > 0) {
+                            logger.info(`  ✅ Encontradas ${sessionIds.length} sesiones en BD para usar segmentos persistidos:`, {
+                                sessionIds: sessionIds.slice(0, 5), // Mostrar solo los primeros 5
+                                total: sessionIds.length,
+                                vehicleIdUsed: sessionsInDB[0]?.vehicleId,
+                                dateRange: {
+                                    from: dateFrom.toISOString(),
+                                    toExclusive: dateToExclusive.toISOString()
+                                }
+                            });
+                        } else {
+                            logger.warn(`  ⚠️ No se encontraron sesiones en BD para vehicleId=${vehicleId}, date=${dateStr}. Se recalculará desde datos en bruto.`, {
+                                dateRange: {
+                                    from: dateFrom.toISOString(),
+                                    toExclusive: dateToExclusive.toISOString()
+                                }
+                            });
                         }
+                    } else {
+                        logger.warn(`  ⚠️ Faltan datos para buscar sesiones: orgId=${!!organizationId}, vehicleId=${!!vehicleId}, date=${!!dateStr}`);
                     }
                 } catch (error: any) {
-                    logger.warn(`⚠️ No se pudieron cargar geocercas para Debug: ${error.message}`);
-                    // Continuar sin geocercas (modo fallback)
+                    logger.warn(`⚠️ Error buscando sesiones en BD: ${error.message}`, { error: error.stack });
                 }
 
-                const clavesAnalisis = await calcularClavesOperativas(gpsPuntos, rotMediciones, geofences);
+                if (sessionIds.length > 0) {
+                    try {
+                        // ✅ CORRECCIÓN CRÍTICA: Usar EXACTAMENTE la misma lógica que Panel de Control
+                        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+                        const dateStr = debugMetrics.date;
 
-                // Calcular porcentajes
-                const distribucionConPorcentaje: Record<number, { cantidad: number; duracionTotal: number; porcentaje: number }> = {};
-                for (const [clave, datos] of Object.entries(clavesAnalisis.distribucion)) {
-                    const claveNum = parseInt(clave);
-                    distribucionConPorcentaje[claveNum] = {
-                        cantidad: datos.cantidad,
-                        duracionTotal: datos.duracionTotal,
-                        porcentaje: clavesAnalisis.tiempoTotal > 0
-                            ? Math.round((datos.duracionTotal / clavesAnalisis.tiempoTotal) * 1000) / 10
-                            : 0
+                        if (organizationId) {
+                            // ✅ CORRECCIÓN: Usar MISMA lógica de fechas que Panel de Control
+                            const dateFrom = dateStr ? (() => {
+                                const d = new Date(dateStr);
+                                d.setHours(0, 0, 0, 0);
+                                return d;
+                            })() : undefined;
+
+                            const dateToExclusive = dateStr ? (() => {
+                                const toDate = new Date(dateStr);
+                                const exclusive = new Date(toDate.getTime());
+                                exclusive.setDate(exclusive.getDate() + 1); // Día siguiente (exclusivo)
+                                return exclusive;
+                            })() : undefined;
+
+                            // Obtener vehicleId real si se encontró por identifier/name
+                            let realVehicleId: string | undefined = vehicleId;
+                            if (vehicleId && vehicleId !== 'DESCONOCIDO') {
+                                const vehicle = await prisma.vehicle.findFirst({
+                                    where: {
+                                        organizationId,
+                                        OR: [
+                                            { identifier: { equals: vehicleId, mode: 'insensitive' } },
+                                            { name: { equals: vehicleId, mode: 'insensitive' } },
+                                            { id: vehicleId }
+                                        ]
+                                    },
+                                    select: { id: true }
+                                });
+                                if (vehicle) {
+                                    realVehicleId = vehicle.id;
+                                }
+                            }
+
+                            // ✅ CORRECCIÓN: Para Visor de Formación, mostrar JORNADA COMPLETA de sesiones
+                            // NO recortar al día calendario - si una sesión cruza medianoche, mostrar toda la jornada
+                            // Esto es diferente del Panel de Control que recorta al día para estadísticas
+                            const timelineResult = await kpiTimelineService.getOperationalTimelineAggregation({
+                                organizationId,
+                                sessionIds,
+                                vehicleIds: realVehicleId ? [realVehicleId] : undefined,
+                                // ✅ NO pasar dateFrom/dateToExclusive para mostrar jornada completa
+                                dateFrom: undefined,
+                                dateToExclusive: undefined
+                            });
+
+                            const { durations, counts, totalSeconds } = timelineResult;
+
+                            // Verificar si hay datos válidos (no todos en 0)
+                            const totalSegundos = durations[0] + durations[1] + durations[2] + durations[3] + durations[5];
+
+                            if (totalSegundos > 0) {
+                                usarSegmentosPersistidos = true;
+                                tiemposDesdePersistidos = {
+                                    durations,
+                                    counts,
+                                    totalSeconds
+                                };
+                                logger.info(`  ✅ CLAVES: Usando MISMA lógica que Panel de Control (${sessionIds.length} sesiones, ${totalSegundos}s total)`);
+                            }
+                        }
+                    } catch (error: any) {
+                        logger.warn(`⚠️ No se pudieron obtener segmentos persistidos, recalculando desde datos en bruto: ${error.message}`, { error: error.stack });
+                    }
+                }
+
+                if (usarSegmentosPersistidos && tiemposDesdePersistidos) {
+                    // ✅ Usar datos desde timeline service (EXACTAMENTE igual que Panel de Control)
+                    const { durations, counts, totalSeconds } = tiemposDesdePersistidos;
+
+                    const distribucionConPorcentaje: Record<number, { cantidad: number; duracionTotal: number; porcentaje: number }> = {
+                        0: { cantidad: counts[0] || 0, duracionTotal: durations[0] || 0, porcentaje: 0 },
+                        1: { cantidad: counts[1] || 0, duracionTotal: durations[1] || 0, porcentaje: 0 },
+                        2: { cantidad: counts[2] || 0, duracionTotal: durations[2] || 0, porcentaje: 0 },
+                        3: { cantidad: counts[3] || 0, duracionTotal: durations[3] || 0, porcentaje: 0 },
+                        5: { cantidad: counts[5] || 0, duracionTotal: durations[5] || 0, porcentaje: 0 }
                     };
+
+                    const tiempoTotal = totalSeconds;
+                    for (const claveNum of [0, 1, 2, 3, 5]) {
+                        distribucionConPorcentaje[claveNum].porcentaje = tiempoTotal > 0
+                            ? Math.round((distribucionConPorcentaje[claveNum].duracionTotal / tiempoTotal) * 1000) / 10
+                            : 0;
+                    }
+
+                    // ✅ CORRECCIÓN: Obtener TODOS los segmentos de las sesiones (jornada completa)
+                    // NO filtrar por fecha para mostrar la jornada operativa completa
+                    const segmentosPersistidos = await kpisRepository.fetchOperationalSegments({
+                        sessionIds,
+                        // ✅ NO pasar dateFrom/dateToExclusive para obtener jornada completa
+                        dateFrom: undefined,
+                        dateToExclusive: undefined
+                    });
+
+                    const CLAVES_NOMBRES: Record<number, string> = {
+                        0: 'TALLER',
+                        1: 'PARQUE',
+                        2: 'EMERGENCIA',
+                        3: 'INCENDIO',
+                        5: 'REGRESO'
+                    };
+
+                    debugMetrics.claves = {
+                        segmentos: segmentosPersistidos.map(s => ({
+                            clave: s.clave,
+                            nombre: CLAVES_NOMBRES[s.clave] || `CLAVE_${s.clave}`,
+                            startTime: s.startTime.toISOString(),
+                            endTime: (s.endTime || s.startTime).toISOString(),
+                            duracionSegundos: Math.round(((s.endTime || s.startTime).getTime() - s.startTime.getTime()) / 1000)
+                        })),
+                        distribucion: distribucionConPorcentaje,
+                        tiempoTotal: tiempoTotal,
+                        analisis_time_ms: Date.now() - clavesStart
+                    };
+
+                    logger.info(`  🔑 CLAVES (desde timeline service - igual que Panel): ${segmentosPersistidos.length} segmentos`, {
+                        distribucion: distribucionConPorcentaje,
+                        detalles: {
+                            clave0: `${formatearTiempo(durations[0])} (${durations[0]}s)`,
+                            clave1: `${formatearTiempo(durations[1])} (${durations[1]}s)`,
+                            clave2: `${formatearTiempo(durations[2])} (${durations[2]}s)`,
+                            clave3: `${formatearTiempo(durations[3])} (${durations[3]}s)`,
+                            clave5: `${formatearTiempo(durations[5])} (${durations[5]}s)`,
+                            total: `${formatearTiempo(totalSeconds)} (${totalSeconds}s)`
+                        }
+                    });
+                } else {
+                    // ✅ Fallback: Recalcular desde datos en bruto (comportamiento original)
+                    // ✅ NUEVO: Obtener geofences de la organización (si están disponibles)
+                    let geofences: { parques: GeofenceNormalizada[]; talleres: GeofenceNormalizada[] } | undefined;
+                    try {
+                        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+                        if (organizationId) {
+                            // ✅ Cargar geocercas con geometry_postgis convertido a GeoJSON
+                            const geofencesRawWithGeo = await prisma.$queryRaw<Array<{
+                                id: string;
+                                name: string;
+                                tag: string | null;
+                                geometry: any;
+                                geometry_postgis_json: any;
+                                geometryCenter: any;
+                                geometryRadius: number | null;
+                            }>>`
+                                SELECT
+                                    id,
+                                    name,
+                                    tag,
+                                    geometry,
+                                    ST_AsGeoJSON(geometry_postgis)::json AS geometry_postgis_json,
+                                    "geometryCenter",
+                                    "geometryRadius"
+                                FROM "Geofence"
+                                WHERE "organizationId" = ${organizationId}
+                                  AND enabled = true
+                            `;
+
+                            // Preferir geometry_postgis si existe; si no, usar geometry
+                            const geofencesRaw = geofencesRawWithGeo.map(g => ({
+                                id: g.id,
+                                name: g.name,
+                                tag: g.tag,
+                                geometry: g.geometry_postgis_json || g.geometry,
+                                geometryCenter: g.geometryCenter,
+                                geometryRadius: g.geometryRadius
+                            }));
+
+                            // Normalizar geocercas (simplificado para Debug)
+                            let parques: GeofenceNormalizada[] = [];
+                            let talleres: GeofenceNormalizada[] = [];
+
+                            // ✅ Usar normalizarGeocercas oficial (adaptado a lat/lon para debug)
+                            const normalizedGeofences = normalizarGeocercasShared(geofencesRaw);
+
+                            for (const normalized of normalizedGeofences) {
+                                // ✅ Filtro case-insensitive para tags
+                                const tagUpper = (normalized.tag ?? '').toUpperCase();
+                                if (tagUpper === 'PARQUE') {
+                                    parques.push({
+                                        id: normalized.id,
+                                        name: normalized.name,
+                                        tag: normalized.tag,
+                                        centerLat: normalized.centerLat,
+                                        centerLon: normalized.centerLon,
+                                        radiusMeters: normalized.radiusMeters,
+                                        polygonCoordinates: normalized.polygonCoordinates // ✅ NUEVO: Incluir polígono
+                                    });
+                                } else if (tagUpper === 'TALLER') {
+                                    talleres.push({
+                                        id: normalized.id,
+                                        name: normalized.name,
+                                        tag: normalized.tag,
+                                        centerLat: normalized.centerLat,
+                                        centerLon: normalized.centerLon,
+                                        radiusMeters: normalized.radiusMeters,
+                                        polygonCoordinates: normalized.polygonCoordinates // ✅ NUEVO: Incluir polígono
+                                    });
+                                } else {
+                                    // Si no tiene tag, asumir parque para evitar 0% PARQUE
+                                    parques.push({
+                                        id: normalized.id,
+                                        name: normalized.name,
+                                        tag: 'PARQUE',
+                                        centerLat: normalized.centerLat,
+                                        centerLon: normalized.centerLon,
+                                        radiusMeters: normalized.radiusMeters,
+                                        polygonCoordinates: normalized.polygonCoordinates
+                                    });
+                                }
+                            }
+
+                            if (parques.length > 0 || talleres.length > 0) {
+                                geofences = { parques, talleres };
+                                logger.info(`📍 Geocercas cargadas para Debug: ${parques.length} parques, ${talleres.length} talleres`);
+                                geofencesDebug = [...parques, ...talleres];
+                                geofencesForMap = [
+                                    ...parques.map(p => ({
+                                        id: p.id,
+                                        name: p.name,
+                                        type: 'PARQUE',
+                                        polygon: p.polygonCoordinates && p.polygonCoordinates[0] && p.polygonCoordinates[0].length > 2
+                                            ? p.polygonCoordinates[0]
+                                            : circleToPolygon(p.centerLat, p.centerLon, p.radiusMeters || 50)
+                                    })),
+                                    ...talleres.map(t => ({
+                                        id: t.id,
+                                        name: t.name,
+                                        type: 'TALLER',
+                                        polygon: t.polygonCoordinates && t.polygonCoordinates[0] && t.polygonCoordinates[0].length > 2
+                                            ? t.polygonCoordinates[0]
+                                            : circleToPolygon(t.centerLat, t.centerLon, t.radiusMeters || 50)
+                                    }))
+                                ];
+                            }
+                        }
+                    } catch (error: any) {
+                        logger.warn(`⚠️ No se pudieron cargar geocercas para Debug: ${error.message}`);
+                        // Continuar sin geocercas (modo fallback)
+                    }
+
+                    const orgId = (req as any).orgId ?? (req as any).user?.organizationId as string | undefined;
+                    const clavesAnalisis = await calcularClavesOperativas(gpsPuntos, rotMediciones, geofences, orgId);
+
+                    // Calcular porcentajes
+                    const distribucionConPorcentaje: Record<number, { cantidad: number; duracionTotal: number; porcentaje: number }> = {};
+                    for (const [clave, datos] of Object.entries(clavesAnalisis.distribucion)) {
+                        const claveNum = parseInt(clave);
+                        distribucionConPorcentaje[claveNum] = {
+                            cantidad: datos.cantidad,
+                            duracionTotal: datos.duracionTotal,
+                            porcentaje: clavesAnalisis.tiempoTotal > 0
+                                ? Math.round((datos.duracionTotal / clavesAnalisis.tiempoTotal) * 1000) / 10
+                                : 0
+                        };
+                    }
+
+                    debugMetrics.claves = {
+                        segmentos: clavesAnalisis.segmentos.map(s => ({
+                            clave: s.clave,
+                            nombre: s.nombre,
+                            startTime: s.startTime.toISOString(),
+                            endTime: s.endTime.toISOString(),
+                            duracionSegundos: s.duracionSegundos
+                        })),
+                        distribucion: distribucionConPorcentaje,
+                        tiempoTotal: clavesAnalisis.tiempoTotal,
+                        analisis_time_ms: Date.now() - clavesStart
+                    };
+
+                    logger.info(`  🔑 CLAVES (recalculadas): ${clavesAnalisis.segmentos.length} segmentos`, clavesAnalisis.distribucion);
                 }
-
-                debugMetrics.claves = {
-                    segmentos: clavesAnalisis.segmentos.map(s => ({
-                        clave: s.clave,
-                        nombre: s.nombre,
-                        startTime: s.startTime.toISOString(),
-                        endTime: s.endTime.toISOString(),
-                        duracionSegundos: s.duracionSegundos
-                    })),
-                    distribucion: distribucionConPorcentaje,
-                    tiempoTotal: clavesAnalisis.tiempoTotal,
-                    analisis_time_ms: Date.now() - clavesStart
-                };
-
-                logger.info(`  🔑 CLAVES: ${clavesAnalisis.segmentos.length} segmentos`, clavesAnalisis.distribucion);
             }
         } catch (error: any) {
             debugMetrics.errors.push(`Error analizando claves: ${error.message}`);
@@ -1342,7 +1591,7 @@ router.post('/daily-analysis', upload.fields([
                 let lastRot: 'ON' | 'OFF' | 'UNKNOWN' = 'UNKNOWN';
                 let prevTime: Date | null = null;
                 let stationaryAccum = 0; // segundos parado
-                
+
                 // ✅ NUEVO: Acumulados por clave operativa
                 const accumulatedTimes: Record<number, number> = {
                     0: 0, // TALLER
@@ -1377,7 +1626,7 @@ router.post('/daily-analysis', upload.fields([
                     }
 
                     const speedKmh = p.speed ?? null;
-                    
+
                     // ✅ ALINEADO CON PRODUCCIÓN: Calcular distancia desde punto anterior
                     let distanceMeters = 0;
                     if (prevTime && timelinePoints.length > 0) {
@@ -1394,13 +1643,13 @@ router.post('/daily-analysis', upload.fields([
                         const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
                         distanceMeters = R * c;
                     }
-                    
+
                     // ✅ ALINEADO CON PRODUCCIÓN: Determinar estado de movimiento
                     // MOVEMENT_SPEED_THRESHOLD_KMH = 8, MOVEMENT_DISTANCE_THRESHOLD_METERS = 50
                     const movement: 'moving' | 'stationary' = (speedKmh !== null && speedKmh >= 8) || distanceMeters >= 50
                         ? 'moving'
                         : 'stationary';
-                    
+
                     prevTime = p.timestamp;
 
                     let inParque = false;
@@ -1426,7 +1675,7 @@ router.post('/daily-analysis', upload.fields([
 
                     // ✅ ALINEADO CON PRODUCCIÓN: Usar misma lógica que determineOperationalKeyFromContext
                     let opKey: 0 | 1 | 2 | 3 | 5 = 5;
-                    
+
                     // 1. Si está en parque, siempre PARQUE (clave 1)
                     if (inParque) {
                         opKey = 1;
@@ -1440,7 +1689,7 @@ router.post('/daily-analysis', upload.fields([
                         // ✅ ALINEADO: En producción, INCENDIO es cuando movement === 'stationary'
                         // Pero luego se corrige si speed >= 8 (línea 487-489 de OperationalKeyCalculator.ts)
                         opKey = movement === 'moving' ? 2 : 3;
-                        
+
                         // ✅ ALINEADO: Corrección adicional: si speed >= 8, forzar EMERGENCIA incluso si estaba parado
                         if (speedKmh !== null && speedKmh >= 8) {
                             opKey = 2;
@@ -1464,7 +1713,7 @@ router.post('/daily-analysis', upload.fields([
                     // ✅ NUEVO: Detectar transiciones de geocerca
                     const currentInGeofence = inParque || inTaller;
                     let geofenceEvent: { type: 'ENTER' | 'EXIT'; geofenceId: string; geofenceName?: string } | undefined = undefined;
-                    
+
                     if (i > 0) {
                         if (!prevInGeofence && currentInGeofence && geofenceHit) {
                             // ENTER
@@ -1482,7 +1731,7 @@ router.post('/daily-analysis', upload.fields([
                             };
                         }
                     }
-                    
+
                     prevInGeofence = currentInGeofence;
                     prevGeofenceId = geofenceHit?.id;
 
@@ -1533,28 +1782,28 @@ router.post('/daily-analysis', upload.fields([
                     const startIdx = idxByTime(startTs);
                     const endIdx = idxByTime(endTs);
                     const anchorIdx = startIdx ?? idxByTime(startTs);
-                    
+
                     // Generar labelHuman descriptivo
                     const nombreClave = s.nombre || `CLAVE_${s.clave}`;
                     let labelHuman = nombreClave;
-                    
+
                     // Buscar información del segmento en timeline para enriquecer label
                     if (startIdx !== undefined && startIdx < timelinePoints.length) {
                         const startPoint = timelinePoints[startIdx];
-                        const midIdx = startIdx !== undefined && endIdx !== undefined 
+                        const midIdx = startIdx !== undefined && endIdx !== undefined
                             ? Math.floor((startIdx + endIdx) / 2)
                             : startIdx;
-                        const midPoint = midIdx !== undefined && midIdx < timelinePoints.length 
-                            ? timelinePoints[midIdx] 
+                        const midPoint = midIdx !== undefined && midIdx < timelinePoints.length
+                            ? timelinePoints[midIdx]
                             : startPoint;
-                        
+
                         // Añadir información contextual
                         const parts: string[] = [nombreClave];
-                        
+
                         if (midPoint.inGeofence && midPoint.geofenceName) {
                             parts.push(`— ${midPoint.geofenceName}`);
                         }
-                        
+
                         if (midPoint.rotativo === 'ON') {
                             if (midPoint.speedKmh !== null && midPoint.speedKmh < 1) {
                                 parts.push('— Detenido con rotativo');
@@ -1566,16 +1815,16 @@ router.post('/daily-analysis', upload.fields([
                         } else {
                             parts.push('— Sin rotativo');
                         }
-                        
+
                         if (midPoint.speedKmh !== null) {
                             parts.push(`(${Math.round(midPoint.speedKmh)} km/h)`);
                         }
-                        
+
                         labelHuman = parts.join(' ');
                     }
-                    
-                    return { 
-                        ...s, 
+
+                    return {
+                        ...s,
                         anchorIdx,
                         startIdx: startIdx ?? undefined,
                         endIdx: endIdx ?? undefined,
@@ -1811,20 +2060,37 @@ router.post('/daily-analysis', upload.fields([
             debugMetrics.summary.calidad_general = 'EXCELENTE';
         }
 
-        // ✅ NUEVO: Resumen amigable (modo bomberos)
-        const minutos = (segundos: number) => Math.round((segundos || 0) / 60);
-        const clavesResumidas = Object.entries(debugMetrics.claves.distribucion).map(([clave, datos]) => ({
-            clave: Number(clave),
-            nombre: {
-                0: 'TALLER',
-                1: 'PARQUE',
-                2: 'EMERGENCIA',
-                3: 'INCENDIO',
-                5: 'REGRESO'
-            }[Number(clave)] || `CLAVE_${clave}`,
-            minutos: minutos(datos.duracionTotal),
-            porcentaje: datos.porcentaje || 0
-        })).sort((a, b) => b.minutos - a.minutos);
+        // ✅ CORRECCIÓN CRÍTICA: Resumen amigable (modo bomberos) - Usar EXACTAMENTE los mismos datos que Panel de Control
+        // ✅ IMPORTANTE: Usar duracionTotal directamente desde distribucion (ya viene del timeline service)
+        const clavesResumidas = Object.entries(debugMetrics.claves.distribucion).map(([clave, datos]) => {
+            const claveNum = Number(clave);
+            const duracionTotal = datos.duracionTotal || 0;
+            return {
+                clave: claveNum,
+                nombre: {
+                    0: 'TALLER',
+                    1: 'PARQUE',
+                    2: 'EMERGENCIA',
+                    3: 'INCENDIO',
+                    5: 'REGRESO'
+                }[claveNum] || `CLAVE_${clave}`,
+                minutos: Math.floor(duracionTotal / 60), // Minutos completos (sin redondear)
+                segundos: Math.floor(duracionTotal % 60), // Segundos restantes
+                duracionTotalSegundos: duracionTotal, // ✅ Segundos totales exactos (desde timeline service)
+                porcentaje: datos.porcentaje || 0
+            };
+        }).sort((a, b) => b.duracionTotalSegundos - a.duracionTotalSegundos);
+
+        // ✅ LOG: Verificar que los datos coinciden
+        logger.info('📊 Resumen de claves para visor de formación:', {
+            claves: clavesResumidas.map(c => ({
+                clave: c.clave,
+                nombre: c.nombre,
+                segundos: c.duracionTotalSegundos,
+                minutos: c.minutos,
+                segundosRestantes: c.segundos
+            }))
+        });
 
         // ✅ OPTIMIZADO: Limitar arrays grandes para evitar problemas de memoria
         const MAX_TOP_ITEMS = 5;
@@ -1856,8 +2122,8 @@ router.post('/daily-analysis', upload.fields([
             distanciaKm: debugMetrics.velocidad.distanciaTotal,
             velocidadMaxKmh: debugMetrics.velocidad.velocidadMaxima,
             velocidadMediaKmh: debugMetrics.velocidad.velocidadMedia,
-            tiempoEnMovimientoMin: minutos(debugMetrics.velocidad.tiempoEnMovimiento),
-            tiempoParadoMin: minutos(debugMetrics.velocidad.tiempoParado),
+            tiempoEnMovimientoMin: Math.round(debugMetrics.velocidad.tiempoEnMovimiento / 60),
+            tiempoParadoMin: Math.round(debugMetrics.velocidad.tiempoParado / 60),
             claves: clavesResumidas,
             excesos: {
                 total: debugMetrics.velocidad.violaciones.length,
@@ -2190,6 +2456,10 @@ interface DebugMetrics {
         excesosModerados: number;
         excesosGraves: number;
         limitesUsados: Record<string, number>; // ✅ NUEVO: Límites aplicados
+        velocidadMaximaContexto?: {
+            anterior?: { timestamp: string; velocidad: number; lat?: number; lon?: number };
+            posterior?: { timestamp: string; velocidad: number; lat?: number; lon?: number };
+        };
         analisis_time_ms: number;
     };
 
@@ -2224,6 +2494,7 @@ interface DebugMetrics {
             east: number;
             west: number;
         };
+        eventosGeocerca?: Array<{ timestamp: string; lat: number; lon: number; [k: string]: unknown }>;
     };
 
     // ✅ NUEVO: Narrativas explicativas de cada salida
@@ -2317,6 +2588,403 @@ interface TimelinePoint {
         [key: number]: number; // clave operativa -> segundos acumulados
     };
 }
+
+/**
+ * GET /api/debug/diagnostico-tiempos
+ * 
+ * Endpoint de diagnóstico para comparar tiempos calculados por diferentes métodos
+ * 
+ * Query params:
+ * - date: YYYY-MM-DD (requerido)
+ * - vehicleId: ID o identifier del vehículo (opcional)
+ * 
+ * Retorna comparación detallada entre:
+ * - calcularTiemposPorClave() (suma simple)
+ * - kpiTimelineService (Panel de Control, con recortes)
+ * - Consulta SQL directa (sin recortes)
+ */
+router.get('/diagnostico-tiempos', authenticate, requireOrg, async (req: Request, res: Response) => {
+    try {
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const dateStr = req.query.date as string; // YYYY-MM-DD
+        const vehicleId = req.query.vehicleId as string;
+
+        if (!dateStr) {
+            return res.status(400).json({
+                success: false,
+                error: 'Parámetro date requerido (YYYY-MM-DD)'
+            });
+        }
+
+        const dateFrom = new Date(dateStr);
+        dateFrom.setHours(0, 0, 0, 0);
+        const dateToExclusive = new Date(dateStr);
+        dateToExclusive.setDate(dateToExclusive.getDate() + 1);
+
+        logger.info('🔍 DIAGNÓSTICO: Iniciando comparación de tiempos', {
+            organizationId,
+            dateStr,
+            vehicleId,
+            dateFrom: dateFrom.toISOString(),
+            dateToExclusive: dateToExclusive.toISOString()
+        });
+
+        // 1. Buscar sesiones
+        const sessionsWhere: any = {
+            organizationId,
+            startTime: {
+                gte: dateFrom,
+                lt: dateToExclusive
+            }
+        };
+
+        if (vehicleId) {
+            // Intentar buscar por identifier/name primero
+            const vehicle = await prisma.vehicle.findFirst({
+                where: {
+                    organizationId,
+                    OR: [
+                        { identifier: { equals: vehicleId, mode: 'insensitive' } },
+                        { name: { equals: vehicleId, mode: 'insensitive' } },
+                        { id: vehicleId }
+                    ]
+                },
+                select: { id: true, identifier: true, name: true }
+            });
+
+            if (vehicle) {
+                sessionsWhere.vehicleId = vehicle.id;
+                logger.info(`✅ Vehículo encontrado: "${vehicleId}" -> ${vehicle.id} (${vehicle.identifier || vehicle.name})`);
+            } else {
+                sessionsWhere.vehicleId = vehicleId;
+            }
+        }
+
+        const sessions = await prisma.session.findMany({
+            where: sessionsWhere,
+            select: {
+                id: true,
+                vehicleId: true,
+                startTime: true,
+                endTime: true,
+                Vehicle: {
+                    select: {
+                        identifier: true,
+                        name: true
+                    }
+                }
+            },
+            orderBy: {
+                startTime: 'asc'
+            }
+        });
+
+        const sessionIds = sessions.map(s => s.id);
+
+        logger.info(`📋 Sesiones encontradas: ${sessions.length}`, {
+            sessionIds: sessionIds.slice(0, 5),
+            vehicles: [...new Set(sessions.map(s => s.Vehicle?.identifier || s.Vehicle?.name || s.vehicleId))]
+        });
+
+        if (sessionIds.length === 0) {
+            return res.json({
+                success: true,
+                data: {
+                    error: 'No se encontraron sesiones para esta fecha/vehículo',
+                    sessions: [],
+                    methods: {}
+                }
+            });
+        }
+
+        // 2. Método 1: calcularTiemposPorClave (suma simple)
+        const tiemposKeyCalculator = await calcularTiemposPorClave(sessionIds, dateFrom, dateToExclusive);
+
+        // 3. Método 2: kpiTimelineService (Panel de Control)
+        const vehicleIds = vehicleId ? [sessions[0].vehicleId] : [...new Set(sessions.map(s => s.vehicleId))];
+        const timelineResult = await kpiTimelineService.getOperationalTimelineAggregation({
+            organizationId,
+            sessionIds,
+            vehicleIds: vehicleIds.length > 0 ? vehicleIds : undefined,
+            dateFrom,
+            dateToExclusive
+        });
+
+        // 4. Método 3: Consulta directa SQL (sin recortes)
+        const segmentosDirectos = await prisma.$queryRaw<Array<{
+            clave: number;
+            startTime: Date;
+            endTime: Date;
+            duracion_segundos: number;
+        }>>`
+            SELECT 
+                CASE WHEN clave = 4 THEN 5 ELSE clave END as clave,
+                "startTime",
+                COALESCE("endTime", "startTime") as "endTime",
+                EXTRACT(EPOCH FROM (COALESCE("endTime", "startTime") - "startTime")) as duracion_segundos
+            FROM operational_state_segments
+            WHERE "sessionId"::text = ANY(${sessionIds}::text[])
+            ORDER BY "startTime" ASC
+        `;
+
+        const tiemposDirectos: Record<number, number> = { 0: 0, 1: 0, 2: 0, 3: 0, 5: 0 };
+        segmentosDirectos.forEach(seg => {
+            tiemposDirectos[seg.clave] += seg.duracion_segundos;
+        });
+
+        // 5. Comparación
+        const comparacion = {
+            metodo1_calcularTiemposPorClave: {
+                clave0: tiemposKeyCalculator.clave0_segundos,
+                clave1: tiemposKeyCalculator.clave1_segundos,
+                clave2: tiemposKeyCalculator.clave2_segundos,
+                clave3: tiemposKeyCalculator.clave3_segundos,
+                clave5: tiemposKeyCalculator.clave5_segundos,
+                total: tiemposKeyCalculator.total_segundos
+            },
+            metodo2_kpiTimelineService: {
+                clave0: timelineResult.durations[0],
+                clave1: timelineResult.durations[1],
+                clave2: timelineResult.durations[2],
+                clave3: timelineResult.durations[3],
+                clave5: timelineResult.durations[5],
+                total: timelineResult.totalSeconds
+            },
+            metodo3_directoSQL: {
+                clave0: tiemposDirectos[0],
+                clave1: tiemposDirectos[1],
+                clave2: tiemposDirectos[2],
+                clave3: tiemposDirectos[3],
+                clave5: tiemposDirectos[5],
+                total: Object.values(tiemposDirectos).reduce((a, b) => a + b, 0)
+            },
+            diferencias: {
+                metodo1_vs_metodo2: {
+                    clave0: tiemposKeyCalculator.clave0_segundos - timelineResult.durations[0],
+                    clave1: tiemposKeyCalculator.clave1_segundos - timelineResult.durations[1],
+                    clave2: tiemposKeyCalculator.clave2_segundos - timelineResult.durations[2],
+                    clave3: tiemposKeyCalculator.clave3_segundos - timelineResult.durations[3],
+                    clave5: tiemposKeyCalculator.clave5_segundos - timelineResult.durations[5],
+                    total: tiemposKeyCalculator.total_segundos - timelineResult.totalSeconds
+                },
+                metodo1_vs_metodo3: {
+                    clave0: tiemposKeyCalculator.clave0_segundos - tiemposDirectos[0],
+                    clave1: tiemposKeyCalculator.clave1_segundos - tiemposDirectos[1],
+                    clave2: tiemposKeyCalculator.clave2_segundos - tiemposDirectos[2],
+                    clave3: tiemposKeyCalculator.clave3_segundos - tiemposDirectos[3],
+                    clave5: tiemposKeyCalculator.clave5_segundos - tiemposDirectos[5],
+                    total: tiemposKeyCalculator.total_segundos - Object.values(tiemposDirectos).reduce((a, b) => a + b, 0)
+                },
+                metodo2_vs_metodo3: {
+                    clave0: timelineResult.durations[0] - tiemposDirectos[0],
+                    clave1: timelineResult.durations[1] - tiemposDirectos[1],
+                    clave2: timelineResult.durations[2] - tiemposDirectos[2],
+                    clave3: timelineResult.durations[3] - tiemposDirectos[3],
+                    clave5: timelineResult.durations[5] - tiemposDirectos[5],
+                    total: timelineResult.totalSeconds - Object.values(tiemposDirectos).reduce((a, b) => a + b, 0)
+                }
+            },
+            segmentos: {
+                total: segmentosDirectos.length,
+                porClave: {
+                    0: segmentosDirectos.filter(s => s.clave === 0).length,
+                    1: segmentosDirectos.filter(s => s.clave === 1).length,
+                    2: segmentosDirectos.filter(s => s.clave === 2).length,
+                    3: segmentosDirectos.filter(s => s.clave === 3).length,
+                    5: segmentosDirectos.filter(s => s.clave === 5).length
+                },
+                muestra: segmentosDirectos.slice(0, 20).map(s => ({
+                    clave: s.clave,
+                    startTime: s.startTime.toISOString(),
+                    endTime: s.endTime.toISOString(),
+                    duracion_segundos: s.duracion_segundos,
+                    duracion_formateado: formatearTiempo(s.duracion_segundos)
+                }))
+            }
+        };
+
+        // Formatear resultados para legibilidad
+        const resultadosFormateados = {
+            fecha: dateStr,
+            sesiones: {
+                total: sessions.length,
+                ids: sessionIds,
+                detalles: sessions.map(s => ({
+                    id: s.id,
+                    vehicleId: s.vehicleId,
+                    vehicleIdentifier: s.Vehicle?.identifier || s.Vehicle?.name,
+                    startTime: s.startTime.toISOString(),
+                    endTime: s.endTime?.toISOString() || null
+                }))
+            },
+            metodos: {
+                metodo1_calcularTiemposPorClave: {
+                    descripcion: 'Suma simple de segmentos (sin recortes por día)',
+                    tiempos: {
+                        clave0: {
+                            segundos: comparacion.metodo1_calcularTiemposPorClave.clave0,
+                            formateado: formatearTiempo(comparacion.metodo1_calcularTiemposPorClave.clave0),
+                            formateadoPanel: formatDuration(comparacion.metodo1_calcularTiemposPorClave.clave0)
+                        },
+                        clave1: {
+                            segundos: comparacion.metodo1_calcularTiemposPorClave.clave1,
+                            formateado: formatearTiempo(comparacion.metodo1_calcularTiemposPorClave.clave1),
+                            formateadoPanel: formatDuration(comparacion.metodo1_calcularTiemposPorClave.clave1)
+                        },
+                        clave2: {
+                            segundos: comparacion.metodo1_calcularTiemposPorClave.clave2,
+                            formateado: formatearTiempo(comparacion.metodo1_calcularTiemposPorClave.clave2),
+                            formateadoPanel: formatDuration(comparacion.metodo1_calcularTiemposPorClave.clave2)
+                        },
+                        clave3: {
+                            segundos: comparacion.metodo1_calcularTiemposPorClave.clave3,
+                            formateado: formatearTiempo(comparacion.metodo1_calcularTiemposPorClave.clave3),
+                            formateadoPanel: formatDuration(comparacion.metodo1_calcularTiemposPorClave.clave3)
+                        },
+                        clave5: {
+                            segundos: comparacion.metodo1_calcularTiemposPorClave.clave5,
+                            formateado: formatearTiempo(comparacion.metodo1_calcularTiemposPorClave.clave5),
+                            formateadoPanel: formatDuration(comparacion.metodo1_calcularTiemposPorClave.clave5)
+                        },
+                        total: {
+                            segundos: comparacion.metodo1_calcularTiemposPorClave.total,
+                            formateado: formatearTiempo(comparacion.metodo1_calcularTiemposPorClave.total),
+                            formateadoPanel: formatDuration(comparacion.metodo1_calcularTiemposPorClave.total)
+                        }
+                    }
+                },
+                metodo2_kpiTimelineService: {
+                    descripcion: 'Panel de Control (con recortes por día)',
+                    tiempos: {
+                        clave0: {
+                            segundos: comparacion.metodo2_kpiTimelineService.clave0,
+                            formateado: formatearTiempo(comparacion.metodo2_kpiTimelineService.clave0),
+                            formateadoPanel: formatDuration(comparacion.metodo2_kpiTimelineService.clave0),
+                            cantidad: timelineResult.counts[0]
+                        },
+                        clave1: {
+                            segundos: comparacion.metodo2_kpiTimelineService.clave1,
+                            formateado: formatearTiempo(comparacion.metodo2_kpiTimelineService.clave1),
+                            formateadoPanel: formatDuration(comparacion.metodo2_kpiTimelineService.clave1),
+                            cantidad: timelineResult.counts[1]
+                        },
+                        clave2: {
+                            segundos: comparacion.metodo2_kpiTimelineService.clave2,
+                            formateado: formatearTiempo(comparacion.metodo2_kpiTimelineService.clave2),
+                            formateadoPanel: formatDuration(comparacion.metodo2_kpiTimelineService.clave2),
+                            cantidad: timelineResult.counts[2]
+                        },
+                        clave3: {
+                            segundos: comparacion.metodo2_kpiTimelineService.clave3,
+                            formateado: formatearTiempo(comparacion.metodo2_kpiTimelineService.clave3),
+                            formateadoPanel: formatDuration(comparacion.metodo2_kpiTimelineService.clave3),
+                            cantidad: timelineResult.counts[3]
+                        },
+                        clave5: {
+                            segundos: comparacion.metodo2_kpiTimelineService.clave5,
+                            formateado: formatearTiempo(comparacion.metodo2_kpiTimelineService.clave5),
+                            formateadoPanel: formatDuration(comparacion.metodo2_kpiTimelineService.clave5),
+                            cantidad: timelineResult.counts[5]
+                        },
+                        total: {
+                            segundos: comparacion.metodo2_kpiTimelineService.total,
+                            formateado: formatearTiempo(comparacion.metodo2_kpiTimelineService.total),
+                            formateadoPanel: formatDuration(comparacion.metodo2_kpiTimelineService.total),
+                            gaps: timelineResult.totalGapSeconds
+                        }
+                    }
+                },
+                metodo3_directoSQL: {
+                    descripcion: 'Consulta SQL directa (sin recortes, sin filtros)',
+                    tiempos: {
+                        clave0: {
+                            segundos: comparacion.metodo3_directoSQL.clave0,
+                            formateado: formatearTiempo(comparacion.metodo3_directoSQL.clave0),
+                            formateadoPanel: formatDuration(comparacion.metodo3_directoSQL.clave0)
+                        },
+                        clave1: {
+                            segundos: comparacion.metodo3_directoSQL.clave1,
+                            formateado: formatearTiempo(comparacion.metodo3_directoSQL.clave1),
+                            formateadoPanel: formatDuration(comparacion.metodo3_directoSQL.clave1)
+                        },
+                        clave2: {
+                            segundos: comparacion.metodo3_directoSQL.clave2,
+                            formateado: formatearTiempo(comparacion.metodo3_directoSQL.clave2),
+                            formateadoPanel: formatDuration(comparacion.metodo3_directoSQL.clave2)
+                        },
+                        clave3: {
+                            segundos: comparacion.metodo3_directoSQL.clave3,
+                            formateado: formatearTiempo(comparacion.metodo3_directoSQL.clave3),
+                            formateadoPanel: formatDuration(comparacion.metodo3_directoSQL.clave3)
+                        },
+                        clave5: {
+                            segundos: comparacion.metodo3_directoSQL.clave5,
+                            formateado: formatearTiempo(comparacion.metodo3_directoSQL.clave5),
+                            formateadoPanel: formatDuration(comparacion.metodo3_directoSQL.clave5)
+                        },
+                        total: {
+                            segundos: comparacion.metodo3_directoSQL.total,
+                            formateado: formatearTiempo(comparacion.metodo3_directoSQL.total),
+                            formateadoPanel: formatDuration(comparacion.metodo3_directoSQL.total)
+                        }
+                    }
+                }
+            },
+            diferencias: {
+                metodo1_vs_metodo2: {
+                    descripcion: 'Diferencia entre suma simple y Panel de Control (debe ser por recortes)',
+                    diferencias: {
+                        clave0: {
+                            segundos: comparacion.diferencias.metodo1_vs_metodo2.clave0,
+                            formateado: formatearTiempo(Math.abs(comparacion.diferencias.metodo1_vs_metodo2.clave0))
+                        },
+                        clave1: {
+                            segundos: comparacion.diferencias.metodo1_vs_metodo2.clave1,
+                            formateado: formatearTiempo(Math.abs(comparacion.diferencias.metodo1_vs_metodo2.clave1))
+                        },
+                        clave2: {
+                            segundos: comparacion.diferencias.metodo1_vs_metodo2.clave2,
+                            formateado: formatearTiempo(Math.abs(comparacion.diferencias.metodo1_vs_metodo2.clave2))
+                        },
+                        clave3: {
+                            segundos: comparacion.diferencias.metodo1_vs_metodo2.clave3,
+                            formateado: formatearTiempo(Math.abs(comparacion.diferencias.metodo1_vs_metodo2.clave3))
+                        },
+                        clave5: {
+                            segundos: comparacion.diferencias.metodo1_vs_metodo2.clave5,
+                            formateado: formatearTiempo(Math.abs(comparacion.diferencias.metodo1_vs_metodo2.clave5))
+                        },
+                        total: {
+                            segundos: comparacion.diferencias.metodo1_vs_metodo2.total,
+                            formateado: formatearTiempo(Math.abs(comparacion.diferencias.metodo1_vs_metodo2.total))
+                        }
+                    }
+                }
+            },
+            segmentos: comparacion.segmentos
+        };
+
+        logger.info('✅ Diagnóstico completado', {
+            sesiones: sessions.length,
+            metodo1_total: comparacion.metodo1_calcularTiemposPorClave.total,
+            metodo2_total: comparacion.metodo2_kpiTimelineService.total,
+            metodo3_total: comparacion.metodo3_directoSQL.total,
+            diferencia_metodo1_vs_2: comparacion.diferencias.metodo1_vs_metodo2.total
+        });
+
+        return res.json({
+            success: true,
+            data: resultadosFormateados
+        });
+
+    } catch (error: any) {
+        logger.error('❌ Error en diagnóstico de tiempos:', error);
+        return res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+});
 
 export default router;
 

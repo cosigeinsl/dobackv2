@@ -22,6 +22,37 @@ import { haversineDistance } from './gpsUtils';
 
 const logger = createLogger('RobustGPSParser');
 
+/**
+ * ✅ PLASMA: Calcula la confianza de una medición GPS
+ * 
+ * @param satellites Número de satélites
+ * @param hdop HDOP (Horizontal Dilution of Precision)
+ * @param speed Velocidad en km/h
+ * @returns Confianza (0-1)
+ */
+function calculateGPSConfidence(satellites: number, hdop: number, speed: number): number {
+    let confidence = 0.5; // Base
+    
+    // Satélites: más = mejor (máximo 0.3)
+    if (satellites >= 8) confidence += 0.3;
+    else if (satellites >= 6) confidence += 0.2;
+    else if (satellites >= 4) confidence += 0.1;
+    else if (satellites < 4) confidence -= 0.1; // Penalizar si < 4 satélites
+    
+    // HDOP: menor = mejor (máximo 0.15)
+    if (hdop < 1.0) confidence += 0.15;
+    else if (hdop < 2.0) confidence += 0.1;
+    else if (hdop < 3.0) confidence += 0.05;
+    else if (hdop >= 5.0) confidence -= 0.1; // Penalizar si HDOP muy alto
+    
+    // Velocidad razonable (máximo 0.05)
+    if (speed >= 0 && speed <= 200) confidence += 0.05;
+    else if (speed > 200) confidence -= 0.2; // Penalizar velocidades imposibles
+    
+    // Asegurar rango [0, 1]
+    return Math.max(0.0, Math.min(1.0, confidence));
+}
+
 // ✅ Función local para parsear timestamps
 function parseDateTime(dateTimeStr: string): Date | null {
     try {
@@ -55,6 +86,7 @@ export interface GPSPoint {
     speed: number;
     horaRaspberry: string;
     horaGPS: string;
+    confidence?: number; // ✅ PLASMA: Confianza de la medición GPS (0-1)
 }
 
 export interface GPSParsingResult {
@@ -571,17 +603,22 @@ export function parseGPSRobust(buffer: Buffer, fechaSesion?: Date): GPSParsingRe
             ultimoTimestamp = timestamp;
 
             // Punto válido
+            const satellitesNum = isNaN(satellites) ? 0 : satellites;
+            const hdopNum = isNaN(hdop) ? 99.9 : hdop;
+            const speedNum = isNaN(speed) ? 0 : speed;
+            
             const puntoValido: GPSPoint = {
                 timestamp,
                 latitude: lat,
                 longitude: lon,
                 altitude: isNaN(altitude) ? 0 : altitude,
-                hdop: isNaN(hdop) ? 99.9 : hdop,
+                hdop: hdopNum,
                 fix,
-                satellites: isNaN(satellites) ? 0 : satellites,
-                speed: isNaN(speed) ? 0 : speed,
+                satellites: satellitesNum,
+                speed: speedNum,
                 horaRaspberry,
-                horaGPS
+                horaGPS,
+                confidence: calculateGPSConfidence(satellitesNum, hdopNum, speedNum) // ✅ PLASMA: Calcular confianza
             };
 
             puntos.push(puntoValido);

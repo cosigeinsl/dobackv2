@@ -442,15 +442,16 @@ export class ProcessingTrackingService {
                 fileName: event.fileName,
                 filePath: event.filePath,
                 fileType: event.fileType,
-                vehicleId: event.vehicleId,
-                organizationId: event.organizationId,
                 status: event.status,
                 dataPointsProcessed: event.dataPointsProcessed,
                 processingTime: event.processingTime,
                 errorMessage: event.errorMessage,
                 errorCode: event.errorCode,
                 metadata: event.metadata,
-                timestamp: event.timestamp
+                timestamp: event.timestamp,
+                Vehicle: { connect: { id: event.vehicleId } },
+                Organization: { connect: { id: event.organizationId } },
+                updatedAt: new Date()
             }
         });
     }
@@ -582,7 +583,7 @@ export class ProcessingTrackingService {
                 vehicleId: true,
                 status: true,
                 dataPointsProcessed: true,
-                vehicle: {
+                Vehicle: {
                     select: { name: true }
                 }
             }
@@ -599,7 +600,7 @@ export class ProcessingTrackingService {
             const vehicleId = event.vehicleId;
             if (!vehicleStats[vehicleId]) {
                 vehicleStats[vehicleId] = {
-                    vehicleName: event.vehicle?.name || 'Desconocido',
+                    vehicleName: event.Vehicle?.name || 'Desconocido',
                     total: 0,
                     successful: 0,
                     totalDataPoints: 0

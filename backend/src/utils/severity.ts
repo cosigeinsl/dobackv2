@@ -96,19 +96,21 @@ export function normalizeSI(rawSi: unknown): number | null {
     const value = Number(rawSi);
     if (!Number.isFinite(value) || value < 0) return null;
 
-    // Valores muy pequeños (0.009 → 0.9) se escalan cuando resultado permanece bajo 1.2
-    if (value > 0 && value < 0.2) {
-        const scaled = value * 100;
-        if (scaled <= 1.2) {
-            return Math.min(Math.max(scaled, 0), 1);
-        }
-    }
-
-    // Valores almacenados como porcentajes (90 → 0.9)
+    // ✅ CORRECCIÓN: Valores almacenados como porcentajes (90 → 0.9) - verificar PRIMERO
     if (value > 1 && value <= 120) {
         return Math.min(Math.max(value / 100, 0), 1);
     }
 
+    // ✅ CORRECCIÓN: Valores muy pequeños (0.009) pueden ser SI reales graves, NO escalar automáticamente
+    // Solo escalar si el valor escalado tiene sentido (ej: 0.009 → 0.9 solo si 0.9 es un SI válido)
+    // Pero si 0.009 es un SI real (muy grave), NO escalar
+    // Por ahora, NO escalar valores pequeños - usar directamente
+    // Si el valor está en [0, 1], usarlo directamente
+    if (value >= 0 && value <= 1) {
+        return value;
+    }
+
+    // Si está fuera de rango, clamp a [0, 1]
     return Math.min(Math.max(value, 0), 1);
 }
 

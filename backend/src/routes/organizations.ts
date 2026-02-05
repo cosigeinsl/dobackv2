@@ -13,50 +13,50 @@ const controller = new OrganizationController(organizationService);
 router.use(authenticate);
 
 // Rutas para administradores
-router.get('/', authorize(['admin']), controller.getOrganizations);
-router.get('/:id', authorize(['admin']), controller.getOrganizationById);
-router.post('/', authorize(['admin']), controller.createOrganization);
-router.put('/:id', authorize(['admin']), controller.updateOrganization);
-router.delete('/:id', authorize(['admin']), controller.deleteOrganization);
+router.get('/', authorize(['ADMIN']), controller.getOrganizations);
+router.get('/:id', authorize(['ADMIN']), controller.getOrganizationById);
+router.post('/', authorize(['ADMIN']), controller.createOrganization);
+router.put('/:id', authorize(['ADMIN']), controller.updateOrganization);
+router.delete('/:id', authorize(['ADMIN']), controller.deleteOrganization);
 
 // Rutas de configuración
-router.get('/:id/config', authorize(['admin']), controller.getOrganizationConfig);
-router.put('/:id/config', authorize(['admin']), controller.updateOrganizationConfig);
+router.get('/:id/config', authorize(['ADMIN']), controller.getOrganizationConfig);
+router.put('/:id/config', authorize(['ADMIN']), controller.updateOrganizationConfig);
 
 // Rutas de usuarios
-router.get('/:id/users', authorize(['admin']), controller.getOrganizationUsers);
-router.post('/:id/users', authorize(['admin']), controller.addOrganizationUser);
-router.delete('/:id/users/:userId', authorize(['admin']), controller.removeOrganizationUser);
+router.get('/:id/users', authorize(['ADMIN']), controller.getOrganizationUsers);
+router.post('/:id/users', authorize(['ADMIN']), controller.addOrganizationUser);
+router.delete('/:id/users/:userId', authorize(['ADMIN']), controller.removeOrganizationUser);
 
 // Rutas de vehículos
-router.get('/:id/vehicles', authorize(['admin']), controller.getOrganizationVehicles);
-router.get('/:id/vehicles/stats', authorize(['admin']), controller.getOrganizationVehicleStats);
+router.get('/:id/vehicles', authorize(['ADMIN']), controller.getOrganizationVehicles);
+router.get('/:id/vehicles/stats', authorize(['ADMIN']), controller.getOrganizationVehicleStats);
 
 // Rutas de eventos
-router.get('/:id/events', authorize(['admin']), controller.getOrganizationEvents);
-router.get('/:id/events/stats', authorize(['admin']), controller.getOrganizationEventStats);
+router.get('/:id/events', authorize(['ADMIN']), controller.getOrganizationEvents);
+router.get('/:id/events/stats', authorize(['ADMIN']), controller.getOrganizationEventStats);
 
 // Rutas de reportes
 router.get(
     '/:id/reports/stability',
-    authorize(['admin']),
+    authorize(['ADMIN']),
     controller.getOrganizationStabilityReport
 );
 router.get(
     '/:id/reports/performance',
-    authorize(['admin']),
+    authorize(['ADMIN']),
     controller.getOrganizationPerformanceReport
 );
 router.get(
     '/:id/reports/maintenance',
-    authorize(['admin']),
+    authorize(['ADMIN']),
     controller.getOrganizationMaintenanceReport
 );
-router.get('/:id/reports/custom', authorize(['admin']), controller.getOrganizationCustomReport);
+router.get('/:id/reports/custom', authorize(['ADMIN']), controller.getOrganizationCustomReport);
 
 // Rutas de facturación
-router.get('/:id/billing', authorize(['admin']), controller.getOrganizationBilling);
-router.get('/:id/billing/invoices', authorize(['admin']), controller.getOrganizationInvoices);
-router.get('/:id/billing/usage', authorize(['admin']), controller.getOrganizationUsage);
+router.get('/:id/billing', authorize(['ADMIN']), controller.getOrganizationBilling);
+router.get('/:id/billing/invoices', authorize(['ADMIN']), controller.getOrganizationInvoices);
+router.get('/:id/billing/usage', authorize(['ADMIN']), controller.getOrganizationUsage);
 
 export { router as organizationRoutes };

@@ -383,7 +383,7 @@ async function auditFase2Segmentos(
       // regenerar los segmentos o validar los existentes con GPS filtrado
       
       // 4. Obtener segmentos existentes
-      const segmentosExistentes = await prisma.operational_state_segments.findMany({
+      const segmentosExistentes = await prisma.operationalStateSegment.findMany({
         where: { sessionId: session.id },
         orderBy: { startTime: 'asc' },
         select: {

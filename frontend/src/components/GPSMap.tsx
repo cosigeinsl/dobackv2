@@ -5,6 +5,7 @@ import { divIcon, Icon, latLngBounds, LatLngBounds } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import React, { useEffect, useRef } from 'react';
 import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
+import { GEOCODING_ENDPOINTS } from '../config/api';
 import { EVENT_CONFIG, GEO_CONFIG, UI_CONFIG } from '../config/constants';
 import { StabilityIndexEvent } from '../hooks/useStabilityIndexEvents';
 import { t } from "../i18n";
@@ -233,15 +234,15 @@ const EventPopup: React.FC<{ evt: StabilityIndexEvent; nearest?: TelemetryData; 
                     const controller = new AbortController();
                     const fetchTimeoutId = setTimeout(() => controller.abort(), GEO_CONFIG.GEOCODING.TIMEOUT);
 
-                    const response = await fetch(
-                        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`,
-                        {
-                            signal: controller.signal,
-                            headers: {
-                                'User-Agent': GEO_CONFIG.GEOCODING.USER_AGENT
-                            }
-                        }
-                    );
+                    // ✅ Usar endpoint del backend con caché de BD
+                    const response = await fetch(GEOCODING_ENDPOINTS.REVERSE, {
+                        method: 'POST',
+                        signal: controller.signal,
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ lat, lng: lon })
+                    });
 
                     clearTimeout(fetchTimeoutId);
 
@@ -253,8 +254,8 @@ const EventPopup: React.FC<{ evt: StabilityIndexEvent; nearest?: TelemetryData; 
 
                     if (cancelled) return;
 
-                    const raw = data.display_name || data.address?.road || '';
-                    const short = raw.split(',').slice(0, 2).join(',').trim();
+                    // ✅ El backend ya devuelve la dirección formateada
+                    const short = data.address || '';
                     if (short) {
                         localStorage.setItem(cacheKey, short);
                         setStreet(short);

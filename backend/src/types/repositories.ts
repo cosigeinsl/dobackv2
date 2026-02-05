@@ -12,25 +12,25 @@ import {
     Vehicle
 } from './database';
 
-// Interfaz para el repositorio de usuarios
+// Interfaz para el repositorio de usuarios (ids string alineado con Prisma)
 export interface UserRepository {
     create(data: {
         email: string;
         password: string;
         name: string;
         role: UserRole;
-        organizationId: number;
+        organizationId: string | null;
     }): Promise<User>;
     update(
-        id: number,
+        id: string,
         data: {
             email?: string;
             name?: string;
             role?: UserRole;
         }
     ): Promise<User>;
-    delete(id: number): Promise<void>;
-    findById(id: number): Promise<User>;
+    delete(id: string): Promise<void>;
+    findById(id: string): Promise<User>;
     findByEmail(email: string): Promise<User>;
     findAll(options: {
         page?: number;
@@ -47,18 +47,15 @@ export interface UserRepository {
     }>;
 }
 
-// Interfaz para el repositorio de organizaciones
+// Interfaz para el repositorio de organizaciones (ids string)
 export interface OrganizationRepository {
-    create(data: { name: string; description: string }): Promise<Organization>;
+    create(data: { name: string; apiKey: string; updatedAt: Date }): Promise<Organization>;
     update(
-        id: number,
-        data: {
-            name?: string;
-            description?: string;
-        }
+        id: string,
+        data: { name?: string; apiKey?: string; updatedAt?: Date }
     ): Promise<Organization>;
-    delete(id: number): Promise<void>;
-    findById(id: number): Promise<Organization>;
+    delete(id: string): Promise<void>;
+    findById(id: string): Promise<Organization>;
     findAll(options: {
         page?: number;
         limit?: number;
@@ -74,26 +71,27 @@ export interface OrganizationRepository {
     }>;
 }
 
-// Interfaz para el repositorio de vehículos
+// Interfaz para el repositorio de vehículos (ids string, licensePlate)
 export interface VehicleRepository {
     create(data: {
         name: string;
         model: string;
-        plateNumber: string;
+        licensePlate: string;
+        identifier?: string;
         status: 'ACTIVE' | 'INACTIVE' | 'MAINTENANCE';
-        organizationId: number;
+        organizationId: string;
     }): Promise<Vehicle>;
     update(
-        id: number,
+        id: string,
         data: {
             name?: string;
             model?: string;
-            plateNumber?: string;
+            licensePlate?: string;
             status?: 'ACTIVE' | 'INACTIVE' | 'MAINTENANCE';
         }
     ): Promise<Vehicle>;
-    delete(id: number): Promise<void>;
-    findById(id: number): Promise<Vehicle>;
+    delete(id: string): Promise<void>;
+    findById(id: string): Promise<Vehicle>;
     findAll(options: {
         page?: number;
         limit?: number;
@@ -109,18 +107,18 @@ export interface VehicleRepository {
     }>;
 }
 
-// Interfaz para el repositorio de sesiones
+// Interfaz para el repositorio de sesiones (ids string)
 export interface SessionRepository {
-    create(data: { vehicleId: number }): Promise<Session>;
+    create(data: { vehicleId: string }): Promise<Session>;
     update(
-        id: number,
+        id: string,
         data: {
-            status?: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+            status?: string;
             endTime?: Date;
         }
     ): Promise<Session>;
-    delete(id: number): Promise<void>;
-    findById(id: number): Promise<Session>;
+    delete(id: string): Promise<void>;
+    findById(id: string): Promise<Session>;
     findAll(options: {
         page?: number;
         limit?: number;
@@ -136,25 +134,21 @@ export interface SessionRepository {
     }>;
 }
 
-// Interfaz para el repositorio de eventos
+// Interfaz para el repositorio de eventos (ids string)
 export interface EventRepository {
     create(data: {
         type: string;
-        severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-        description: string;
-        vehicleId: number;
-        organizationId: number;
+        organizationId: string;
+        timestamp: Date;
+        data: Record<string, unknown>;
+        displayData?: Record<string, unknown>;
     }): Promise<Event>;
     update(
-        id: number,
-        data: {
-            type?: string;
-            severity?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-            description?: string;
-        }
+        id: string,
+        data: { type?: string; data?: Record<string, unknown>; displayData?: Record<string, unknown> }
     ): Promise<Event>;
-    delete(id: number): Promise<void>;
-    findById(id: number): Promise<Event>;
+    delete(id: string): Promise<void>;
+    findById(id: string): Promise<Event>;
     findAll(options: {
         page?: number;
         limit?: number;
@@ -170,31 +164,18 @@ export interface EventRepository {
     }>;
 }
 
-// Interfaz para el repositorio de telemetría
+// Interfaz para el repositorio de telemetría (ids string)
 export interface TelemetryRepository {
     create(data: {
         latitude: number;
         longitude: number;
         speed: number;
-        acceleration: number;
-        temperature: number;
-        batteryLevel: number;
-        sessionId: number;
-        vehicleId: number;
+        sessionId: string;
+        vehicleId: string;
     }): Promise<Telemetry>;
-    update(
-        id: number,
-        data: {
-            latitude?: number;
-            longitude?: number;
-            speed?: number;
-            acceleration?: number;
-            temperature?: number;
-            batteryLevel?: number;
-        }
-    ): Promise<Telemetry>;
-    delete(id: number): Promise<void>;
-    findById(id: number): Promise<Telemetry>;
+    update(id: string, data: Partial<Telemetry>): Promise<Telemetry>;
+    delete(id: string): Promise<void>;
+    findById(id: string): Promise<Telemetry>;
     findAll(options: {
         page?: number;
         limit?: number;
@@ -210,32 +191,17 @@ export interface TelemetryRepository {
     }>;
 }
 
-// Interfaz para el repositorio de reglas
+// Interfaz para el repositorio de reglas (ids string)
 export interface RuleRepository {
     create(data: {
         name: string;
         description: string;
-        metric: 'ltr' | 'speed' | 'acceleration' | 'temperature' | 'batteryLevel';
-        threshold: number;
-        condition: '>' | '<' | '>=' | '<=' | '==' | '!=';
-        action: string;
-        organizationId: number;
-        vehicleId?: number;
+        organizationId: string;
+        vehicleId?: string | null;
     }): Promise<Rule>;
-    update(
-        id: number,
-        data: {
-            name?: string;
-            description?: string;
-            metric?: 'ltr' | 'speed' | 'acceleration' | 'temperature' | 'batteryLevel';
-            threshold?: number;
-            condition?: '>' | '<' | '>=' | '<=' | '==' | '!=';
-            action?: string;
-            isActive?: boolean;
-        }
-    ): Promise<Rule>;
-    delete(id: number): Promise<void>;
-    findById(id: number): Promise<Rule>;
+    update(id: string, data: Partial<Rule>): Promise<Rule>;
+    delete(id: string): Promise<void>;
+    findById(id: string): Promise<Rule>;
     findAll(options: {
         page?: number;
         limit?: number;
@@ -251,24 +217,17 @@ export interface RuleRepository {
     }>;
 }
 
-// Interfaz para el repositorio de alarmas
+// Interfaz para el repositorio de alarmas (ids string)
 export interface AlarmRepository {
     create(data: {
         type: string;
-        severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-        description: string;
-        ruleId: number;
-        vehicleId: number;
-        organizationId: number;
+        severity: string;
+        vehicleId: string;
+        organizationId: string;
     }): Promise<Alarm>;
-    update(
-        id: number,
-        data: {
-            status?: 'ACTIVE' | 'ACKNOWLEDGED' | 'RESOLVED';
-        }
-    ): Promise<Alarm>;
-    delete(id: number): Promise<void>;
-    findById(id: number): Promise<Alarm>;
+    update(id: string, data: { status?: string }): Promise<Alarm>;
+    delete(id: string): Promise<void>;
+    findById(id: string): Promise<Alarm>;
     findAll(options: {
         page?: number;
         limit?: number;
@@ -323,17 +282,17 @@ export interface MaintenanceRepository {
     }>;
 }
 
-// Interfaz para el repositorio de auditoría
+// Interfaz para el repositorio de auditoría (ids string)
 export interface AuditRepository {
     create(data: {
         action: string;
         entity: string;
-        entityId: number;
-        userId: number;
-        organizationId: number;
-        details?: any;
+        entityId: string;
+        userId: string;
+        organizationId: string;
+        details?: unknown;
     }): Promise<AuditLog>;
-    findById(id: number): Promise<AuditLog>;
+    findById(id: string): Promise<AuditLog>;
     findAll(options: {
         page?: number;
         limit?: number;

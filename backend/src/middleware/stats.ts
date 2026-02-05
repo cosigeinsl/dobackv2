@@ -1,11 +1,11 @@
-import { EventSeverity, EventType } from '@prisma/client';
+import { EventType } from '@prisma/client';
 import { NextFunction, Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 
 interface StatsConfig {
     period: number; // días
-    vehicleId?: number;
-    organizationId?: number;
+    vehicleId?: string;
+    organizationId?: string;
 }
 
 interface StatsResult {
@@ -77,15 +77,10 @@ const calculateStats = async (config: StatsConfig): Promise<StatsResult> => {
         return acc + duration;
     }, 0);
 
-    // Estadísticas de eventos
     const events = await prisma.event.findMany({
         where: {
-            vehicleId: {
-                in: vehicleIds
-            },
-            createdAt: {
-                gte: startDate
-            }
+            EventVehicle: { some: { vehicleId: { in: vehicleIds } } },
+            createdAt: { gte: startDate }
         }
     });
 
@@ -95,15 +90,18 @@ const calculateStats = async (config: StatsConfig): Promise<StatsResult> => {
     }, {} as Record<string, number>);
 
     const eventsBySeverity = events.reduce((acc, event) => {
-        acc[event.severity] = (acc[event.severity] || 0) + 1;
+        const d = event.displayData as Record<string, unknown> | null;
+        const sev = (d?.severity as string) ?? 'LEVE';
+        acc[sev] = (acc[sev] || 0) + 1;
         return acc;
     }, {} as Record<string, number>);
 
-    // Estadísticas de estabilidad
-    const stabilityEvents = events.filter((e) => e.type === EventType.STABILITY_WARNING);
+    const stabilityEvents = events.filter((e) => e.type === EventType.STABILITY);
     const stabilityMetrics = stabilityEvents
         .map((event) => {
-            const matches = event.description?.match(/LTR: ([\d.]+), SSF: ([\d.]+), DRS: ([\d.]+)/);
+            const d = event.displayData as Record<string, unknown> | null;
+            const description = (d?.description as string) ?? '';
+            const matches = description.match(/LTR: ([\d.]+), SSF: ([\d.]+), DRS: ([\d.]+)/);
             return matches
                 ? {
                     ltr: parseFloat(matches[1]),
@@ -153,9 +151,12 @@ const calculateStats = async (config: StatsConfig): Promise<StatsResult> => {
             bySeverity: eventsBySeverity
         },
         stability: {
-            criticalEvents: stabilityEvents.filter((e) => e.severity === EventSeverity.HIGH).length,
-            warningEvents: stabilityEvents.filter((e) => e.severity === EventSeverity.MEDIUM)
-                .length,
+            criticalEvents: stabilityEvents.filter(
+                (e) => ((e.displayData as Record<string, unknown>)?.severity as string) === 'GRAVE'
+            ).length,
+            warningEvents: stabilityEvents.filter(
+                (e) => ((e.displayData as Record<string, unknown>)?.severity as string) === 'MODERADA'
+            ).length,
             averageMetrics
         }
     };
@@ -165,11 +166,10 @@ const calculateStats = async (config: StatsConfig): Promise<StatsResult> => {
 export const statsMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const config: StatsConfig = {
-            period: parseInt(req.query.period as string) || 30,
-            vehicleId: req.query.vehicleId ? parseInt(req.query.vehicleId as string) : undefined,
-            organizationId: req.query.organizationId
-                ? parseInt(req.query.organizationId as string)
-                : undefined
+            period: parseInt(String(req.query.period ?? 30), 10) || 30,
+            vehicleId: req.query.vehicleId != null ? String(req.query.vehicleId) : undefined,
+            organizationId:
+                req.query.organizationId != null ? String(req.query.organizationId) : undefined
         };
 
         const stats = await calculateStats(config);

@@ -44,7 +44,7 @@ async function debugPorcentajeRotativoFinal() {
     }
 
     // 2. Obtener segmentos fuera de parque
-    const segmentosFueraParque = await prisma.operational_state_segments.findMany({
+    const segmentosFueraParque = await prisma.operationalStateSegment.findMany({
         where: {
             sessionId: { in: sessionIds },
             clave: { in: [2, 3, 5] }

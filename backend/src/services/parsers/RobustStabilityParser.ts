@@ -24,6 +24,34 @@ import { calculateSIF } from '../../utils/sifCalculator';
 
 const logger = createLogger('RobustStabilityParser');
 
+/**
+ * ✅ PLASMA: Calcula la confianza de una medición de estabilidad
+ * 
+ * @param si Valor de SI (Stability Index)
+ * @param siValidated Si el SI fue validado y normalizado
+ * @returns Confianza (0-1)
+ */
+function calculateStabilityConfidence(si: number, siValidated: boolean): number {
+    let confidence = 0.7; // Base
+    
+    // SI válido (0-1) y validado
+    if (siValidated && si >= 0 && si <= 1) {
+        confidence += 0.2; // SI validado es más confiable
+    } else if (si >= 0 && si <= 1) {
+        confidence += 0.1; // SI en rango pero no validado
+    } else {
+        confidence -= 0.2; // SI fuera de rango
+    }
+    
+    // SI en rango típico (0.5-1.0) aumenta confianza
+    if (si >= 0.5 && si <= 1.0) {
+        confidence += 0.1;
+    }
+    
+    // Asegurar rango [0, 1]
+    return Math.max(0.0, Math.min(1.0, confidence));
+}
+
 export interface StabilityMeasurement {
     timestamp: Date;
     ax: number;
@@ -46,6 +74,7 @@ export interface StabilityMeasurement {
     microsds: number;
     k3: number;
     sif?: number | null;  // ✅ NUEVO: Índice de Estabilidad Frontal
+    confidence?: number;  // ✅ PLASMA: Confianza de la medición de estabilidad (0-1)
 }
 
 export interface StabilityParsingResult {
@@ -63,11 +92,15 @@ export interface StabilityParsingResult {
 }
 
 /**
- * ✅ Parser streaming para archivos grandes (evita stack overflow)
- * Procesa línea por línea sin cargar todo en memoria
+ * ✅ Parser streaming REAL para archivos grandes (evita stack overflow)
+ * Procesa el buffer directamente en chunks pequeños sin cargar todo en memoria
  */
 function parseEstabilidadRobustStreaming(buffer: Buffer, fechaSesion?: Date): StabilityParsingResult {
-    const mediciones: StabilityMeasurement[] = [];
+    // ✅ OPTIMIZACIÓN CRÍTICA: Pre-estimar tamaño para reducir reasignaciones
+    // Estimación conservadora: ~100 bytes por medición, archivo de 55MB ≈ 339k mediciones
+    const ESTIMATED_MEASUREMENTS = Math.min(Math.ceil(buffer.length / 160), 500000);
+    const mediciones: StabilityMeasurement[] = new Array(ESTIMATED_MEASUREMENTS);
+    let medicionesIndex = 0; // Índice manual para evitar push() costoso
     const problemas: Array<{ tipo: string; linea: number; descripcion: string }> = [];
 
     let contadores = {
@@ -82,18 +115,41 @@ function parseEstabilidadRobustStreaming(buffer: Buffer, fechaSesion?: Date): St
     let fechaSesionDetectada: Date | null = fechaSesion || null;
     let ultimoMarcadorTemporal: Date | null = null;
     let lineasDesdeMarcador = 0;
+    let numeroLinea = 0;
 
-    // Procesar buffer en chunks para evitar stack overflow
-    const contenido = buffer.toString('utf-8');
-    const CHUNK_SIZE = 10000; // Procesar 10k líneas a la vez
-    const lineas = contenido.split('\n');
-    const totalLineas = lineas.length;
+    // ✅ CORRECCIÓN: Procesar buffer directamente en chunks pequeños (no cargar todo en memoria)
+    // ✅ OPTIMIZACIÓN: Chunks más pequeños y procesamiento incremental para evitar stack overflow
+    const CHUNK_SIZE = 32 * 1024; // 32KB chunks (reducido de 64KB para archivos muy grandes)
+    let bufferOffset = 0;
+    let lineBuffer = ''; // Buffer para líneas incompletas entre chunks
+    
+    // ✅ OPTIMIZACIÓN: Procesar en lotes para liberar memoria periódicamente
+    const BATCH_SIZE = 10000; // Procesar 10k mediciones antes de permitir GC
+    let batchCount = 0;
 
-    for (let chunkStart = 0; chunkStart < totalLineas; chunkStart += CHUNK_SIZE) {
-        const chunkEnd = Math.min(chunkStart + CHUNK_SIZE, totalLineas);
+    while (bufferOffset < buffer.length) {
+        const chunkEnd = Math.min(bufferOffset + CHUNK_SIZE, buffer.length);
+        const chunk = buffer.slice(bufferOffset, chunkEnd);
+        const chunkText = lineBuffer + chunk.toString('utf-8');
         
-        for (let i = chunkStart; i < chunkEnd; i++) {
-            const linea = lineas[i].trim();
+        // ✅ OPTIMIZACIÓN: Procesar líneas de forma incremental para evitar arrays muy grandes
+        // En lugar de split('\n') que crea un array completo, procesar línea por línea
+        let lineStart = 0;
+        
+        while (lineStart < chunkText.length) {
+            const newlineIndex = chunkText.indexOf('\n', lineStart);
+            if (newlineIndex === -1) {
+                // No hay más newlines, guardar el resto como buffer para el siguiente chunk
+                lineBuffer = chunkText.substring(lineStart);
+                break;
+            }
+            
+            // Procesar esta línea inmediatamente (no acumular en array)
+            const lineaRaw = chunkText.substring(lineStart, newlineIndex);
+            lineStart = newlineIndex + 1;
+            
+            numeroLinea++;
+            const linea = lineaRaw.trim();
             if (!linea) continue;
 
             // Detectar cabecera
@@ -161,7 +217,13 @@ function parseEstabilidadRobustStreaming(buffer: Buffer, fechaSesion?: Date): St
             const siRaw = valores[15];
             const si = siRaw > 1 ? siRaw / 100 : Math.max(0, Math.min(1, siRaw));
 
-            mediciones.push({
+            // ✅ OPTIMIZACIÓN: Usar asignación directa en lugar de push() para mejor rendimiento
+            if (medicionesIndex >= mediciones.length) {
+                // Si excedemos la estimación, extender el array (raro pero posible)
+                mediciones.length = Math.ceil(mediciones.length * 1.5);
+            }
+            
+            mediciones[medicionesIndex++] = {
                 timestamp,
                 ax, ay, az,
                 gx: valores[3] / SCALE_FACTOR,
@@ -180,13 +242,132 @@ function parseEstabilidadRobustStreaming(buffer: Buffer, fechaSesion?: Date): St
                 accmag: valores[16],
                 microsds: valores[17],
                 k3: valores[18],
-                sif: sifResult.sif
-            });
+                sif: sifResult.sif,
+                confidence: calculateStabilityConfidence(si, true) // ✅ PLASMA: SI ya normalizado (validated)
+            };
 
             contadores.validas++;
             lineasDesdeMarcador++;
+            
+            // ✅ OPTIMIZACIÓN: Permitir GC periódicamente para archivos muy grandes
+            batchCount++;
+            if (batchCount >= BATCH_SIZE) {
+                batchCount = 0;
+                // Forzar recolección de basura si está disponible (Node.js con --expose-gc)
+                if (global.gc) {
+                    global.gc();
+                }
+            }
+        }
+        
+        // Si procesamos todo el chunk, limpiar lineBuffer
+        if (lineStart >= chunkText.length) {
+            lineBuffer = '';
+        }
+        
+        bufferOffset = chunkEnd;
+    }
+    
+    // ✅ Procesar última línea si queda algo en el buffer
+    if (lineBuffer.trim()) {
+        numeroLinea++;
+        const linea = lineBuffer.trim();
+        
+        // Detectar cabecera
+        if (linea.startsWith('ESTABILIDAD;')) {
+            const match = linea.match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})/);
+            if (match) {
+                const [_, dia, mes, año, h, m, s] = match;
+                fechaSesionDetectada = new Date(
+                    parseInt(año), parseInt(mes) - 1, parseInt(dia),
+                    parseInt(h), parseInt(m), parseInt(s)
+                );
+                ultimoMarcadorTemporal = new Date(fechaSesionDetectada);
+                lineasDesdeMarcador = 0;
+            }
+        } else if (ultimoMarcadorTemporal) {
+            // Detectar marcador temporal
+            const marcadorMatch = linea.match(/^(\d{2}):(\d{2}):(\d{2})/);
+            if (marcadorMatch) {
+                if (fechaSesionDetectada && ultimoMarcadorTemporal) {
+                    const [_, h, m, s] = marcadorMatch;
+                    const nuevoMarcador = new Date(fechaSesionDetectada);
+                    nuevoMarcador.setHours(parseInt(h), parseInt(m), parseInt(s), 0);
+                    ultimoMarcadorTemporal = nuevoMarcador;
+                    lineasDesdeMarcador = 0;
+                    contadores.marcadoresDetectados++;
+                }
+            } else {
+                // Procesar línea de datos
+                const partes = linea.split(';').filter(p => p.trim());
+                if (partes.length >= 19) {
+                    contadores.total++;
+                    
+                    const valores = partes.slice(0, 19).map(v => parseFloat(v.trim()));
+                    if (!valores.some(v => isNaN(v))) {
+                        const SCALE_FACTOR = 100;
+                        const timestamp = new Date(ultimoMarcadorTemporal.getTime() + lineasDesdeMarcador * 100);
+                        
+                        const ax = valores[0] / SCALE_FACTOR;
+                        const ay = valores[1] / SCALE_FACTOR;
+                        const az = valores[2] / SCALE_FACTOR;
+                        
+                        const sifResult = calculateSIF({ ay, az, k1: 1.15, k4: 1.1, h: 1.3 });
+                        
+                        const siRaw = valores[15];
+                        const si = siRaw > 1 ? siRaw / 100 : Math.max(0, Math.min(1, siRaw));
+                        
+                        // ✅ OPTIMIZACIÓN: Usar asignación directa en lugar de push()
+                        if (medicionesIndex >= mediciones.length) {
+                            mediciones.length = Math.ceil(mediciones.length * 1.5);
+                        }
+                        
+                        mediciones[medicionesIndex++] = {
+                            timestamp,
+                            ax, ay, az,
+                            gx: valores[3] / SCALE_FACTOR,
+                            gy: valores[4] / SCALE_FACTOR,
+                            gz: valores[5] / SCALE_FACTOR,
+                            roll: valores[6],
+                            pitch: valores[7],
+                            yaw: valores[8],
+                            timeantwifi: valores[9],
+                            usciclo1: valores[10],
+                            usciclo2: valores[11],
+                            usciclo3: valores[12],
+                            usciclo4: valores[13],
+                            usciclo5: valores[14],
+                            si: si,
+                            accmag: valores[16],
+                            microsds: valores[17],
+                            k3: valores[18],
+                            sif: sifResult.sif,
+                            confidence: calculateStabilityConfidence(si, true) // ✅ PLASMA: SI ya normalizado (validated)
+                        };
+                        
+                        contadores.validas++;
+                        lineasDesdeMarcador++;
+                        
+                        // ✅ OPTIMIZACIÓN: Permitir GC periódicamente
+                        batchCount++;
+                        if (batchCount >= BATCH_SIZE) {
+                            batchCount = 0;
+                            if (global.gc) {
+                                global.gc();
+                            }
+                        }
+                    } else {
+                        contadores.valoresInvalidos++;
+                    }
+                } else {
+                    contadores.valoresInvalidos++;
+                }
+            }
         }
     }
+
+    // ✅ OPTIMIZACIÓN: Recortar array al tamaño real para liberar memoria
+    mediciones.length = medicionesIndex;
 
     const porcentajeValido = contadores.total > 0
         ? Math.min(100, Math.max(0, (contadores.validas / contadores.total) * 100))
@@ -196,7 +377,8 @@ function parseEstabilidadRobustStreaming(buffer: Buffer, fechaSesion?: Date): St
         total: contadores.total,
         validas: contadores.validas,
         marcadores: contadores.marcadoresDetectados,
-        porcentajeValido: porcentajeValido.toFixed(2)
+        porcentajeValido: porcentajeValido.toFixed(2),
+        medicionesIndex: medicionesIndex
     });
 
     return {

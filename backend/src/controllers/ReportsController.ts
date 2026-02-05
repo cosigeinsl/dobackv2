@@ -3,6 +3,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import puppeteer from 'puppeteer';
 import { v4 as uuidv4 } from 'uuid';
+import { AuthRequest } from '../types/auth';
 import { prisma } from '../utils/db';
 import { logger } from '../utils/logger';
 // Tipos locales para el controlador
@@ -48,7 +49,7 @@ export class ReportsController {
         try {
             const { module, template, params, options } = req.body;
             const orgId = req.orgId!;
-            const userId = req.user?.id!;
+            const userId = (req as AuthRequest).user?.id!;
 
             // Validar entrada
             if (!module || !template) {
@@ -78,11 +79,12 @@ export class ReportsController {
             await prisma.report.create({
                 data: {
                     id: jobId,
-                    organizationId: orgId,
-                    requestedById: userId,
+                    Organization: { connect: { id: orgId } },
+                    User: { connect: { id: userId } },
                     status: 'PENDING',
-                    params: JSON.stringify(reportJob.input),
-                    expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000) // 180 días
+                    params: reportJob.input as object,
+                    expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000), // 180 días
+                    updatedAt: new Date()
                 }
             });
 
@@ -108,7 +110,7 @@ export class ReportsController {
         try {
             const { module, template, params, options, schedule } = req.body;
             const orgId = req.orgId!;
-            const userId = req.user?.id!;
+            const userId = (req as AuthRequest).user?.id!;
 
             // Validar entrada
             if (!module || !template || !schedule) {
@@ -146,11 +148,12 @@ export class ReportsController {
             await prisma.report.create({
                 data: {
                     id: jobId,
-                    organizationId: orgId,
-                    requestedById: userId,
+                    Organization: { connect: { id: orgId } },
+                    User: { connect: { id: userId } },
                     status: 'PENDING',
-                    params: JSON.stringify(reportJob.input),
-                    expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000) // 180 días
+                    params: reportJob.input as object,
+                    expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000), // 180 días
+                    updatedAt: new Date()
                 }
             });
 
@@ -1166,15 +1169,15 @@ export class ReportsController {
         const sessions = await prisma.session.findMany({
             where,
             include: {
-                vehicle: true
+                Vehicle: true
             },
             orderBy: { startTime: 'desc' },
             take: 100 // Limitar para rendimiento
         });
 
         // Calcular estadísticas reales
-        const totalKm = sessions.reduce((sum, s) => sum + (s.distance || 0), 0);
-        const totalDuration = sessions.reduce((sum, s) => sum + (s.duration || 0), 0);
+        const totalKm = sessions.reduce((sum, s) => sum + (s.matcheddistance ?? 0), 0);
+        const totalDuration = sessions.reduce((sum, s) => sum + (s.matchedduration ?? 0), 0);
         const avgSpeed = totalDuration > 0 ? (totalKm / (totalDuration / 3600)) : 0;
 
         if (template === 'telemetry-executive') {
@@ -1219,14 +1222,14 @@ export class ReportsController {
             `;
 
             sessions.slice(0, 20).forEach(session => {
-                const duration = session.duration ? (session.duration / 3600).toFixed(1) : '0';
-                const distance = session.distance ? session.distance.toFixed(1) : '0';
-                const speed = session.duration && session.distance ?
-                    (session.distance / (session.duration / 3600)).toFixed(1) : '0';
+                const duration = session.matchedduration ? (session.matchedduration / 3600).toFixed(1) : '0';
+                const distance = session.matcheddistance ? session.matcheddistance.toFixed(1) : '0';
+                const speed = session.matchedduration && session.matcheddistance ?
+                    (session.matcheddistance / (session.matchedduration / 3600)).toFixed(1) : '0';
 
                 content += `
                     <tr>
-                        <td>${session.vehicle?.licensePlate || 'N/A'}</td>
+                        <td>${session.Vehicle?.licensePlate || 'N/A'}</td>
                         <td>${new Date(session.startTime).toLocaleString('es-ES')}</td>
                         <td>${duration} h</td>
                         <td>${distance} km</td>
@@ -1269,8 +1272,8 @@ export class ReportsController {
         const sessions = await prisma.session.findMany({
             where,
             include: {
-                vehicle: true,
-                stabilityMeasurements: true
+                Vehicle: true,
+                StabilityMeasurement: true
             },
             orderBy: { startTime: 'desc' },
             take: 50
@@ -1278,17 +1281,17 @@ export class ReportsController {
 
         // Calcular estadísticas de estabilidad
         const totalSessions = sessions.length;
-        const sessionsWithStability = sessions.filter(s => s.stabilityMeasurements && s.stabilityMeasurements.length > 0);
-        const totalMeasurements = sessions.reduce((sum, s) => sum + (s.stabilityMeasurements?.length || 0), 0);
+        const sessionsWithStability = sessions.filter(s => s.StabilityMeasurement && s.StabilityMeasurement.length > 0);
+        const totalMeasurements = sessions.reduce((sum, s) => sum + (s.StabilityMeasurement?.length || 0), 0);
 
         // Calcular métricas promedio de estabilidad
         let avgLTR = 0, avgSSF = 0, avgDRS = 0;
         if (sessionsWithStability.length > 0) {
-            const stabilityData = sessionsWithStability.flatMap(s => s.stabilityMeasurements || []);
+            const stabilityData = sessionsWithStability.flatMap(s => s.StabilityMeasurement || []);
             if (stabilityData.length > 0) {
-                avgLTR = stabilityData.reduce((sum, m) => sum + (m.ltr || 0), 0) / stabilityData.length;
-                avgSSF = stabilityData.reduce((sum, m) => sum + (m.ssf || 0), 0) / stabilityData.length;
-                avgDRS = stabilityData.reduce((sum, m) => sum + (m.drs || 0), 0) / stabilityData.length;
+                avgLTR = stabilityData.reduce((sum, m) => sum + ((m as { ltr?: number }).ltr || 0), 0) / stabilityData.length;
+                avgSSF = stabilityData.reduce((sum, m) => sum + ((m as { ssf?: number }).ssf || 0), 0) / stabilityData.length;
+                avgDRS = stabilityData.reduce((sum, m) => sum + ((m as { drs?: number }).drs || 0), 0) / stabilityData.length;
             }
         }
 
@@ -1328,15 +1331,15 @@ export class ReportsController {
                     </thead>
                     <tbody>
                         ${sessionsWithStability.slice(0, 10).map(session => {
-            const measurements = session.stabilityMeasurements || [];
+            const measurements = session.StabilityMeasurement || [];
             const avgSessionLTR = measurements.length > 0 ?
-                measurements.reduce((sum, m) => sum + (m.ltr || 0), 0) / measurements.length : 0;
+                measurements.reduce((sum, m) => sum + ((m as { ltr?: number }).ltr || 0), 0) / measurements.length : 0;
             const avgSessionSSF = measurements.length > 0 ?
-                measurements.reduce((sum, m) => sum + (m.ssf || 0), 0) / measurements.length : 0;
+                measurements.reduce((sum, m) => sum + ((m as { ssf?: number }).ssf || 0), 0) / measurements.length : 0;
 
             return `
                                 <tr>
-                                    <td>${session.vehicle?.licensePlate || 'N/A'}</td>
+                                    <td>${session.Vehicle?.licensePlate || 'N/A'}</td>
                                     <td>${new Date(session.startTime).toLocaleDateString('es-ES')}</td>
                                     <td>${measurements.length}</td>
                                     <td>${avgSessionLTR.toFixed(2)}</td>
@@ -1373,7 +1376,7 @@ export class ReportsController {
             prisma.session.findMany({
                 where,
                 include: {
-                    vehicle: true
+                    Vehicle: true
                 },
                 orderBy: { startTime: 'desc' },
                 take: 50
@@ -1385,15 +1388,15 @@ export class ReportsController {
             prisma.session.count({ where }),
             prisma.session.aggregate({
                 where,
-                _sum: { distance: true }
+                _sum: { matcheddistance: true }
             })
         ]);
 
         // Calcular estadísticas
         const activeVehicles = new Set(sessions.map(s => s.vehicleId)).size;
         const totalVehicles = vehicles.length;
-        const totalDistance = totalKm._sum.distance || 0;
-        const totalDuration = sessions.reduce((sum, s) => sum + (s.duration || 0), 0);
+        const totalDistance = totalKm._sum.matcheddistance || 0;
+        const totalDuration = sessions.reduce((sum, s) => sum + (s.matchedduration || 0), 0);
         const avgSpeed = totalDuration > 0 ? (totalDistance / (totalDuration / 3600)) : 0;
 
         return `
@@ -1440,13 +1443,13 @@ export class ReportsController {
                     </thead>
                     <tbody>
                         ${sessions.slice(0, 15).map(session => {
-            const duration = session.duration ? (session.duration / 3600).toFixed(1) : '0';
-            const distance = session.distance ? session.distance.toFixed(1) : '0';
+            const duration = session.matchedduration ? (session.matchedduration / 3600).toFixed(1) : '0';
+            const distance = session.matcheddistance ? session.matcheddistance.toFixed(1) : '0';
             const status = session.endTime ? 'Completada' : 'En curso';
 
             return `
                                 <tr>
-                                    <td>${session.vehicle?.licensePlate || 'N/A'}</td>
+                                    <td>${session.Vehicle?.licensePlate || 'N/A'}</td>
                                     <td>${new Date(session.startTime).toLocaleString('es-ES')}</td>
                                     <td>${duration} h</td>
                                     <td>${distance} km</td>
@@ -1500,8 +1503,8 @@ export class ReportsController {
                     })
                 ]);
 
-                const totalKm = sessions.reduce((sum, s) => sum + (s.distance || 0), 0);
-                const totalDuration = sessions.reduce((sum, s) => sum + (s.duration || 0), 0);
+                const totalKm = sessions.reduce((sum, s) => sum + (s.matcheddistance ?? 0), 0);
+                const totalDuration = sessions.reduce((sum, s) => sum + (s.matchedduration ?? 0), 0);
                 const avgSpeed = totalDuration > 0 ? (totalKm / (totalDuration / 3600)) : 0;
                 const activeVehicles = new Set(sessions.map(s => s.vehicleId)).size;
 
@@ -1605,7 +1608,7 @@ export class ReportsController {
                     })
                 },
                 include: {
-                    vehicle: true
+                    Vehicle: true
                 }
             });
 
@@ -1615,8 +1618,8 @@ export class ReportsController {
                 if (!acc[vehicleId]) {
                     acc[vehicleId] = {
                         id: vehicleId,
-                        licensePlate: session.vehicle?.licensePlate || 'N/A',
-                        model: session.vehicle?.model || 'N/A',
+                        licensePlate: session.Vehicle?.licensePlate || 'N/A',
+                        model: session.Vehicle?.model || 'N/A',
                         sessionsCount: 0
                     };
                 }
@@ -1671,7 +1674,7 @@ export class ReportsController {
             } = req.body;
 
             const orgId = req.orgId!;
-            const userId = req.user?.id!;
+            const userId = (req as AuthRequest).user?.id!;
 
             // Validar parámetros requeridos
             if (!startDate || !endDate) {
@@ -1713,7 +1716,7 @@ export class ReportsController {
                     })
                 },
                 include: {
-                    vehicle: true
+                    Vehicle: true
                 },
                 orderBy: {
                     startTime: 'desc'
@@ -1755,12 +1758,12 @@ export class ReportsController {
             await prisma.report.create({
                 data: {
                     id: reportId,
-                    organizationId: orgId,
-                    requestedById: userId,
+                    Organization: { connect: { id: orgId } },
+                    User: { connect: { id: userId } },
                     status: 'READY',
                     filePath: fileName,
                     sizeBytes: pdfBuffer.length,
-                    params: JSON.stringify({
+                    params: {
                         type: 'webfleet',
                         startDate,
                         endDate,
@@ -1770,8 +1773,9 @@ export class ReportsController {
                         includeCriticalEvents,
                         includeConsumptionAnalysis,
                         fuelReferenceBase
-                    }),
-                    expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000) // 180 días
+                    },
+                    expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000), // 180 días
+                    updatedAt: new Date()
                 }
             });
 
@@ -1886,11 +1890,11 @@ export class ReportsController {
                         <div class="kpi-label">Vehículos</div>
                     </div>
                     <div class="kpi-card">
-                        <div class="kpi-value">${sessions.reduce((sum: number, s: any) => sum + (s.distance || 0), 0).toFixed(1)} km</div>
+                        <div class="kpi-value">${sessions.reduce((sum: number, s: any) => sum + (s.matcheddistance ?? 0), 0).toFixed(1)} km</div>
                         <div class="kpi-label">Distancia Total</div>
                     </div>
                     <div class="kpi-card">
-                        <div class="kpi-value">${sessions.reduce((sum: number, s: any) => sum + (s.duration || 0), 0) / 3600} h</div>
+                        <div class="kpi-value">${sessions.reduce((sum: number, s: any) => sum + (s.matchedduration ?? 0), 0) / 3600} h</div>
                         <div class="kpi-label">Tiempo Total</div>
                     </div>
                 </div>
@@ -1902,7 +1906,7 @@ export class ReportsController {
             const vehicleId = session.vehicleId;
             if (!acc[vehicleId]) {
                 acc[vehicleId] = {
-                    vehicle: session.vehicle,
+                    vehicle: session.Vehicle,
                     sessions: [],
                     totalDistance: 0,
                     totalDuration: 0,
@@ -1910,8 +1914,8 @@ export class ReportsController {
                 };
             }
             acc[vehicleId].sessions.push(session);
-            acc[vehicleId].totalDistance += session.distance || 0;
-            acc[vehicleId].totalDuration += session.duration || 0;
+            acc[vehicleId].totalDistance += session.matcheddistance || 0;
+            acc[vehicleId].totalDuration += session.matchedduration || 0;
             // acc[vehicleId].events.push(...(session.events || []));
             return acc;
         }, {});

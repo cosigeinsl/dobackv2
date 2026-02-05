@@ -13,7 +13,7 @@ async function main() {
         data: {
             name: 'Org Demo',
             apiKey: 'demo-key',
-            description: 'Organización de prueba'
+            updatedAt: new Date()
         }
     });
     // ...

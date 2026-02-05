@@ -104,7 +104,7 @@ async function main() {
             ];
         }
 
-        const segments = await prisma.operational_state_segments.findMany({
+        const segments = await prisma.operationalStateSegment.findMany({
             where: whereClause,
             select: {
                 clave: true,
@@ -179,7 +179,7 @@ async function main() {
         logger.info(`   ${avgSpeed.toFixed(2)} km/h`);
 
         // 6. Calcular salidas de emergencia por transición
-        const segmentsClave2 = await prisma.operational_state_segments.findMany({
+        const segmentsClave2 = await prisma.operationalStateSegment.findMany({
             where: {
                 sessionId: { in: sessionIds },
                 ...(from && to ? {

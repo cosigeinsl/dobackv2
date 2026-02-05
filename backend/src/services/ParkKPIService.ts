@@ -180,7 +180,7 @@ export class ParkKPIService {
                 date: { gte: startOfDay, lte: endOfDay }
             },
             include: {
-                park: {
+                Park: {
                     select: { name: true }
                 }
             }

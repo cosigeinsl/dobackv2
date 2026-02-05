@@ -1,16 +1,16 @@
 import { PrismaClient } from '@prisma/client';
 import { Request, Response, Router } from 'express';
-import { authenticateToken } from '../middleware/auth';
+import { authenticate } from '../middleware/auth';
 import { logger } from '../utils/logger';
 
 const prisma = new PrismaClient();
 const router = Router();
 
-router.use(authenticateToken);
+router.use(authenticate);
 
 router.get('/', async (req: Request, res: Response) => {
     try {
-        const userId = req.user?.userId;
+        const userId = (req as any).user?.id;
         if (!userId) {
             return res.status(401).json({ error: 'Usuario no autenticado' });
         }
@@ -18,13 +18,13 @@ router.get('/', async (req: Request, res: Response) => {
         const user = await prisma.user.findUnique({
             where: { id: userId },
             include: {
-                organization: {
+                Organization: {
                     select: {
                         id: true,
                         name: true
                     }
                 },
-                config: {
+                UserConfig: {
                     select: {
                         language: true,
                         timezone: true
@@ -38,9 +38,9 @@ router.get('/', async (req: Request, res: Response) => {
         }
 
         const settings = {
-            language: user.config?.language ?? 'es',
+            language: user.UserConfig?.language ?? 'es',
             theme: 'light',
-            timezone: user.config?.timezone ?? 'Europe/Madrid'
+            timezone: user.UserConfig?.timezone ?? 'Europe/Madrid'
         };
 
         res.json({
@@ -49,7 +49,7 @@ router.get('/', async (req: Request, res: Response) => {
             name: user.name,
             role: user.role,
             status: user.status,
-            organization: user.organization,
+            organization: user.Organization ?? null,
             settings
         });
     } catch (error) {
