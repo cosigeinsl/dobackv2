@@ -7,6 +7,7 @@ import {
 import { requireOrg } from '../middleware/requireOrg';
 import adminRoutes from './admin';
 import aiRoutes from './ai';
+import analyticsRoutes from './analytics';
 import automatedReportsRoutes from './automatedReports';
 import automaticUploadRoutes from './automaticUpload';
 // import alertEscalationRoutes from './alertEscalation';
@@ -27,6 +28,8 @@ import geocodingRoutes from './geocoding';
 import gestorDeEventosRouter from './gestorDeEventos';
 import hotspotsRoutes from './hotspots';
 import ingestionRoutes from './ingestion';
+import knowledgeRoutes from './knowledge';
+import { deleteAllVehicleData } from '../services/VehicleDataDeletionService';
 // import intelligentAlertsRoutes from './intelligentAlerts';
 import kpiCalculationRoutes from './kpiCalculation';
 import kpiRoutes from './kpiRoutes';
@@ -46,6 +49,8 @@ import parksRoutes from './parks';
 // import pushNotificationsRoutes from './pushNotifications';
 import radarRoutes from './radar';
 import reportsRoutes from './reports';
+import routeAnalysisRoutes from './routeAnalysis';
+import settingsRoutes from './settings';
 import simpleReportsRoutes from './simple-reports';
 import speedAnalysisRoutes from './speedAnalysis';
 import stabilityFiltersRoutes from './stabilityFilters';
@@ -75,6 +80,7 @@ import { kpiCacheService } from '../services/KPICacheService';
 import { haversineDistance } from '../services/parsers/gpsUtils';
 import { generateTimelineFromSessions } from '../services/TimelineGeneratorService';
 import { logger } from '../utils/logger';
+import { deleteAllVehicleData } from '../services/VehicleDataDeletionService';
 import { normalizeSeverityLower } from '../utils/severity';
 import alertEscalationRoutes from './alertEscalation';
 // ❌ DESACTIVADO: Rutas de emergencias no utilizadas según reglas del proyecto
@@ -139,11 +145,44 @@ function formatDuration(totalSeconds: number): string {
     return parts.join(' ');
 }
 
+/**
+ * Severidad de evento de estabilidad: BD primero, luego SI, luego type+SI.
+ * Usado por summary-by-session y session-route para que lista y mapa coincidan.
+ */
+function resolveStabilitySeverityForEvent(event: { severity: string | null; details: any; type?: string }): 'grave' | 'moderada' | 'leve' {
+    const severityRaw = (event.severity || '').trim().toUpperCase();
+    const graveMatch = severityRaw === 'GRAVE' || severityRaw === 'CRITICAL' || severityRaw === 'HIGH' ||
+        severityRaw === 'CRITICA' || severityRaw === 'CRÍTICA' || /^CRITIC/.test(severityRaw);
+    if (graveMatch) return 'grave';
+    if (severityRaw === 'MODERADA' || severityRaw === 'MODERATE' || severityRaw === 'MEDIUM') return 'moderada';
+    const si = (event.details as any)?.valores?.si ?? (event.details as any)?.si;
+    if (si != null && typeof si === 'number') {
+        if (si < 0.20) return 'grave';
+        if (si < 0.35) return 'moderada';
+    }
+    const eventTypes = (event.type || '').toString().toUpperCase().split(',').map((t: string) => t.trim());
+    const hasCriticalType = eventTypes.some((t: string) =>
+        t === 'VUELCO_INMINENTE' || t === 'RIESGO_VUELCO' || t === 'DERIVA_PELIGROSA' ||
+        t === 'DANGEROUS_DRIFT' || t === 'ROLLOVER_IMMINENT' || t === 'ROLLOVER_RISK'
+    );
+    const hasModerateType = eventTypes.some((t: string) =>
+        t === 'MANIOBRA_BRUSCA' || t === 'HARSH_MANEUVER' || t === 'ABRUPT_MANEUVER'
+    );
+    if (hasCriticalType) return 'grave';
+    if (hasModerateType) return 'moderada';
+    if (si != null && typeof si === 'number') {
+        if (si <= 0.20) return 'grave';
+        if (si <= 0.35) return 'moderada';
+    }
+    return 'leve';
+}
+
 // Rutas de autenticación
 router.use('/auth', authRoutes);
 
 // Rutas de usuarios
 router.use('/users', userRoutes);
+router.use('/settings', settingsRoutes);
 
 // Rutas de eventos (REST principal)
 router.use('/events', eventRoutes);
@@ -185,8 +224,9 @@ router.use('/telemetry-v2', telemetryV2Routes);
 
 // Alias directo para /api/sessions -> /api/telemetry-v2/sessions
 // ✅ CORRECCIÓN 2026-01-05: Reemplazado attachOrg por requireOrg
+// ✅ OPTIMIZACIÓN CARGA: Cache en GET /sessions para reutilizar respuestas (mismo TTL que telemetry-v2)
 const telemetryV2Controller = new TelemetryV2Controller();
-router.get('/sessions', authenticate, requireOrg, telemetryV2Controller.getSessions);
+router.get('/sessions', authenticate, requireOrg, unifiedCacheMiddleware, telemetryV2Controller.getSessions);
 router.get('/sessions/ranking', authenticate, requireOrg, async (req, res) => {
     try {
         // ✅ CORRECCIÓN P1: Eliminar fallback a req.query.organizationId - usar solo req.user.organizationId
@@ -542,6 +582,145 @@ router.get('/sessions/ranking', authenticate, requireOrg, async (req, res) => {
 
     } catch (error: any) {
         logger.error('Error obteniendo ranking de sesiones:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Error interno del servidor',
+            details: error.message
+        });
+    }
+});
+
+// ✅ OPTIMIZACIÓN CARGA: Resumen por sesión (estabilidad + velocidad) para evitar N llamadas en frontend
+router.get('/sessions/summary-by-session', authenticate, requireOrg, unifiedCacheMiddleware, async (req, res) => {
+    try {
+        const orgId = (req as any).user?.organizationId || (req as any).orgId;
+        if (!orgId) {
+            return res.status(400).json({
+                success: false,
+                error: 'Organization ID requerido'
+            });
+        }
+
+        const vehicleIds = req.query.vehicleIds ? (req.query.vehicleIds as string).split(',').filter(Boolean) : undefined;
+        const startDate = req.query.startDate as string | undefined;
+        const endDate = req.query.endDate as string | undefined;
+        const sessionIdsParam = req.query.sessionIds as string | undefined;
+        const requestedSessionIds = sessionIdsParam ? sessionIdsParam.split(',').filter(Boolean) : undefined;
+
+        const whereClause: any = { organizationId: orgId };
+        if (requestedSessionIds && requestedSessionIds.length > 0) {
+            whereClause.id = { in: requestedSessionIds };
+        }
+        if (vehicleIds && vehicleIds.length > 0) {
+            whereClause.vehicleId = { in: vehicleIds };
+        }
+        if (startDate || endDate) {
+            whereClause.startTime = {};
+            if (startDate) whereClause.startTime.gte = new Date(startDate.includes('T') ? startDate : startDate + 'T00:00:00');
+            if (endDate) {
+                const endDateObj = new Date(endDate.includes('T') ? endDate : endDate + 'T00:00:00');
+                endDateObj.setHours(23, 59, 59, 999);
+                whereClause.startTime.lte = endDateObj;
+            }
+        }
+
+        const sessions = await prisma.session.findMany({
+            where: whereClause,
+            select: { id: true, vehicleId: true },
+            orderBy: { startTime: 'desc' },
+            take: requestedSessionIds?.length ? undefined : Math.min(parseInt(req.query.limit as string) || 500, 1000)
+        });
+
+        if (sessions.length === 0) {
+            return res.json({
+                success: true,
+                data: { bySession: [] }
+            });
+        }
+
+        const sessionIds = sessions.map(s => s.id);
+
+        const eventsWhere: { session_id: { in: string[] }; timestamp?: { gte?: Date; lte?: Date } } = { session_id: { in: sessionIds } };
+        if (!requestedSessionIds?.length && (startDate || endDate)) {
+            eventsWhere.timestamp = {};
+            if (startDate) eventsWhere.timestamp.gte = new Date(startDate.includes('T') ? startDate : startDate + 'T00:00:00');
+            if (endDate) {
+                const endDateObj = new Date(endDate.includes('T') ? endDate : endDate + 'T00:00:00');
+                endDateObj.setHours(23, 59, 59, 999);
+                eventsWhere.timestamp.lte = endDateObj;
+            }
+        }
+
+        const speedViolationWhere: any = { organizationId: orgId };
+        if (vehicleIds?.length) speedViolationWhere.vehicleId = { in: vehicleIds };
+        if (startDate || endDate) {
+            speedViolationWhere.timestamp = {};
+            if (startDate) speedViolationWhere.timestamp.gte = new Date(startDate.includes('T') ? startDate : startDate + 'T00:00:00');
+            if (endDate) {
+                const endDateObj = new Date(endDate.includes('T') ? endDate : endDate + 'T00:00:00');
+                endDateObj.setHours(23, 59, 59, 999);
+                speedViolationWhere.timestamp.lte = endDateObj;
+            }
+        }
+
+        const [allEvents, speedViolations] = await Promise.all([
+            prisma.stability_events.findMany({
+                where: eventsWhere,
+                select: { session_id: true, type: true, details: true, severity: true }
+            }),
+            prisma.speedViolation.findMany({
+                where: speedViolationWhere,
+                select: { sessionId: true, violationType: true }
+            })
+        ]);
+
+        const stabilityBySession = new Map<string, { totalEvents: number; grave: number; moderada: number; leve: number }>();
+        for (const sessionId of sessionIds) {
+            stabilityBySession.set(sessionId, { totalEvents: 0, grave: 0, moderada: 0, leve: 0 });
+        }
+        for (const event of allEvents) {
+            const entry = stabilityBySession.get(event.session_id);
+            if (!entry) continue;
+            entry.totalEvents += 1;
+            const sev = resolveStabilitySeverityForEvent(event);
+            if (sev === 'grave') entry.grave += 1;
+            else if (sev === 'moderada') entry.moderada += 1;
+            else entry.leve += 1;
+        }
+
+        const speedBySession = new Map<string, { total: number; grave: number; moderada: number; leve: number }>();
+        for (const sessionId of sessionIds) {
+            speedBySession.set(sessionId, { total: 0, grave: 0, moderada: 0, leve: 0 });
+        }
+        for (const v of speedViolations) {
+            if (!v.sessionId) continue;
+            const entry = speedBySession.get(v.sessionId);
+            if (!entry) continue;
+            const t = (v.violationType || '').toLowerCase();
+            if (t !== 'grave' && t !== 'moderada' && t !== 'leve') continue;
+            entry.total += 1;
+            if (t === 'grave') entry.grave += 1;
+            else if (t === 'moderada') entry.moderada += 1;
+            else entry.leve += 1;
+        }
+
+        const bySession = sessions.map(s => {
+            const stability = stabilityBySession.get(s.id) || { totalEvents: 0, grave: 0, moderada: 0, leve: 0 };
+            const speed = speedBySession.get(s.id) || { total: 0, grave: 0, moderada: 0, leve: 0 };
+            return {
+                sessionId: s.id,
+                vehicleId: s.vehicleId,
+                stability: { totalEvents: stability.totalEvents, grave: stability.grave, moderada: stability.moderada, leve: stability.leve },
+                speed: { total: speed.total, grave: speed.grave, moderada: speed.moderada, leve: speed.leve }
+            };
+        });
+
+        res.json({
+            success: true,
+            data: { bySession }
+        });
+    } catch (error: any) {
+        logger.error('Error en /sessions/summary-by-session:', error);
         res.status(500).json({
             success: false,
             error: 'Error interno del servidor',
@@ -1752,6 +1931,8 @@ function clusterEventsSpatialTemporal(events: any[], radiusMeters: number, timeW
 
 // Endpoint completo de sesión con ruta, eventos y estadísticas (compatible con backup)
 // ✅ CORRECCIÓN 2026-01-05: Reemplazado attachOrg por requireOrg
+// TODO [DEUDA TÉCNICA]: Extraer este handler (~890 líneas) a SessionRouteController.ts
+// Incluye: GPS sampling, limpieza de track, correlación eventos-GPS, deduplicación, formateo
 router.get('/session-route/:id', authenticate, requireOrg, async (req, res) => {
     type SessionGpsPoint = {
         latitude: number;
@@ -2239,51 +2420,8 @@ router.get('/session-route/:id', authenticate, requireOrg, async (req, res) => {
                 const gy = details.gy ?? valores.gy ?? 0;
                 const gz = details.gz ?? valores.gz ?? 0;
 
-                // ✅ CORRECCIÓN: Determinar severidad basándose en tipo Y SI (después de parsear details)
-                // Manejar tipos múltiples separados por coma (ej: "DERIVA_PELIGROSA,MANIOBRA_BRUSCA")
-                const eventTypes = (e.type || '').toString().toUpperCase().split(',').map(t => t.trim());
-                // ✅ CORRECCIÓN P0: Estandarizar severidad a 'grave', 'moderada', 'leve' (consistente con otros endpoints)
-                let severity = 'leve';
-
-                // Primero verificar por tipo de evento (más crítico)
-                // Tipos críticos: VUELCO_INMINENTE, RIESGO_VUELCO, DERIVA_PELIGROSA, dangerous_drift, rollover_imminent, rollover_risk
-                const hasCriticalType = eventTypes.some(t =>
-                    t === 'VUELCO_INMINENTE' ||
-                    t === 'RIESGO_VUELCO' ||
-                    t === 'DERIVA_PELIGROSA' ||
-                    t === 'DANGEROUS_DRIFT' ||
-                    t === 'ROLLOVER_IMMINENT' ||
-                    t === 'ROLLOVER_RISK'
-                );
-
-                // Tipos moderados: MANIOBRA_BRUSCA, HARSH_MANEUVER, abrupt_maneuver
-                const hasModerateType = eventTypes.some(t =>
-                    t === 'MANIOBRA_BRUSCA' ||
-                    t === 'HARSH_MANEUVER' ||
-                    t === 'ABRUPT_MANEUVER'
-                );
-
-                if (hasCriticalType) {
-                    severity = 'grave';
-                } else if (hasModerateType) {
-                    severity = 'moderada';
-                } else {
-                    // ✅ CORRECCIÓN: Clasificación según umbrales oficiales
-                    // SI <= 0.20 → grave
-                    // 0.20 < SI <= 0.35 → moderada
-                    // 0.35 < SI <= 0.50 → leve
-                    if (si <= 0.20) {
-                        severity = 'grave';
-                    } else if (si <= 0.35) {
-                        severity = 'moderada';
-                    } else if (si <= 0.50) {
-                        severity = 'leve';
-                    }
-                    // Si si > 0.50, severity ya es 'leve' (valor inicial)
-                }
-                // ... existing code ...
-                // ✅ Normalizar severidad a set oficial (grave/moderada/leve)
-                severity = normalizeSeverityLower(severity) || 'leve';
+                // ✅ Unificado con summary-by-session: priorizar severity de BD, luego SI, luego type+SI (lista y mapa coinciden)
+                const severity = resolveStabilitySeverityForEvent({ severity: e.severity, details, type: e.type });
 
                 // ✅ CORRECCIÓN: Validar y corregir gx si es inválido
                 if (Math.abs(gx) > 720) {
@@ -2688,13 +2826,50 @@ router.get('/session-route/:id', authenticate, requireOrg, async (req, res) => {
 });
 router.use('/panel', panelRoutes);
 router.use('/reports', reportsRoutes);
+router.use('/route-analysis', routeAnalysisRoutes);
 router.use('/simple-reports', simpleReportsRoutes);
 router.use('/uploads', uploadsRoutes);
+
+// POST /api/ingestion/delete-vehicle-all-data — DEBE ir ANTES de router.use('/ingestion', ...) para que no lo capture el submódulo
+router.post('/ingestion/delete-vehicle-all-data', authenticate, requireOrg, async (req: any, res: any) => {
+    try {
+        const user = req.user;
+        const orgId = req.orgId;
+        const { vehicleId } = req.body || {};
+        const isAdmin = user?.role === 'ADMIN';
+        const isManager = user?.role === 'MANAGER';
+        const isAllowedEmail = user?.email === 'ahermoso@rugexport.de';
+        if (!isAdmin && !(isManager && isAllowedEmail)) {
+            return res.status(403).json({ success: false, error: 'No tienes permisos para eliminar datos de vehículos' });
+        }
+        if (!vehicleId || typeof vehicleId !== 'string') {
+            return res.status(400).json({ success: false, error: 'vehicleId es obligatorio' });
+        }
+        if (!orgId) {
+            return res.status(400).json({ success: false, error: 'Organization ID requerido' });
+        }
+        const result = await deleteAllVehicleData(vehicleId.trim(), orgId);
+        if (!result.success) {
+            return res.status(400).json({ success: false, error: result.message });
+        }
+        return res.json({
+            success: true,
+            message: result.message,
+            vehicleName: result.vehicleName,
+            vehicleIdentifier: result.vehicleIdentifier,
+        });
+    } catch (error: any) {
+        logger.error('Error eliminando datos del vehículo', error);
+        return res.status(500).json({ success: false, error: error?.message || 'Error al eliminar datos del vehículo' });
+    }
+});
+
 router.use('/ingestion', ingestionRoutes); // Ruta de ingesta automática
 router.use('/automatic-upload', automaticUploadRoutes); // Ruta de subida automática
 router.use('/upload', uploadRoutes);
 router.use('/upload-unified', uploadUnifiedRoutes); // NUEVO: Sistema unificado de subida
 router.use('/ai', unifiedCacheMiddleware, aiRoutes);
+router.use('/analytics', analyticsRoutes);
 router.use('/admin', adminRoutes);
 // Ruta de debug (solo si el módulo está disponible)
 if (debugRoutes) {
@@ -2716,6 +2891,7 @@ import reprocessRoutes from './reprocess';
 router.use('/reprocess', reprocessRoutes);
 router.use('/geofences', geofencesRoutes);
 router.use('/geofence-alerts', geofenceAlertsRoutes);
+router.use('/knowledge', knowledgeRoutes);
 
 // Rutas de geocodificación
 router.use('/geocoding', geocodingRoutes);
@@ -2835,10 +3011,10 @@ router.get('/road-types', authenticate, requireOrg, (req, res) => {
     });
 });
 
-// Rutas de KPIs (con caché unificado)
-router.use('/kpi', unifiedCacheMiddleware, kpiRoutes);
-router.use('/kpi-calculation', unifiedCacheMiddleware, kpiCalculationRoutes);
-router.use('/kpis', kpisOperationalRoutes); // KPIs operativos (claves 0-5)
+// Rutas de KPIs (unificadas bajo /kpis)
+router.use('/kpis', unifiedCacheMiddleware, kpiRoutes); // Executive dashboard, heatmap, speeding
+router.use('/kpis', kpisOperationalRoutes); // KPIs operativos (summary, states, claves 0-5)
+router.use('/kpis-calculation', unifiedCacheMiddleware, kpiCalculationRoutes);
 router.use('/kpis-temp', kpisTempRoutes); // KPIs temporales (para resolver problema de importación)
 
 // 🚀 Rutas de caché Redis (NUEVO - 3 nov 2025)

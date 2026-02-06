@@ -5,14 +5,15 @@
 
 import { PrismaClient } from '@prisma/client';
 import express, { Request, Response } from 'express';
-import { requireAuth } from '../middleware/auth';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 
 const prisma = new PrismaClient();
 const router = express.Router();
 
-// Middleware de autenticación para todas las rutas
-router.use(requireAuth);
+// Autenticación + organización desde BD (consistente con vehicles y dashboard)
+router.use(authenticate, requireOrg);
 
 /**
  * GET /api/parks
@@ -20,7 +21,7 @@ router.use(requireAuth);
  */
 router.get('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
         const includeCount = req.query.includeCount === 'true';
 
         const parks = await prisma.park.findMany({
@@ -59,7 +60,7 @@ router.get('/', async (req: Request, res: Response) => {
 router.get('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
 
         const park = await prisma.park.findFirst({
             where: {
@@ -105,7 +106,7 @@ router.get('/:id', async (req: Request, res: Response) => {
  */
 router.post('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
         const { name, identifier, geometry, geometryPostgis } = req.body;
 
         // Validaciones
@@ -165,7 +166,7 @@ router.post('/', async (req: Request, res: Response) => {
 router.put('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
         const { name, identifier, geometry, geometryPostgis } = req.body;
 
         // Verificar que el parque existe y pertenece a la organización
@@ -233,7 +234,7 @@ router.put('/:id', async (req: Request, res: Response) => {
 router.delete('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
 
         // Verificar que el parque existe y pertenece a la organización
         const existing = await prisma.park.findFirst({

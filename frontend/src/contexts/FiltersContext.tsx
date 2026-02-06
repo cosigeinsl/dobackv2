@@ -93,45 +93,17 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
                     }
                 }
 
-                // Asignar parkId si no existe (compatibilidad)
-                const vehiclesWithPark = vehicleList.map((v: any) => {
-                    if (v.parkId) return v;
-                    const nombre = v.name?.toUpperCase() || '';
-                    if (nombre.includes('ALCOBENDAS')) return { ...v, parkId: 'p002' };
-                    if (nombre.includes('ROZAS')) return { ...v, parkId: 'p001' };
-                    return v;
-                });
+                // Usar parkId que ya devuelve el backend; no reasignar por nombre
+                setVehicles(vehicleList);
+                setAllVehicles(vehicleList);
+                logger.info('Vehículos actualizados en el contexto:', vehicleList.length);
 
-                setVehicles(vehiclesWithPark);
-                setAllVehicles(vehiclesWithPark);
-                logger.info('Vehículos actualizados en el contexto:', vehiclesWithPark.length);
-
-                // Cargar parques
+                // Cargar parques: todos los de la organización (backend ya filtra por organizationId)
                 try {
                     const parksResponse = await apiService.get('/api/parks');
                     if (parksResponse.success && Array.isArray(parksResponse.data)) {
-                        // ✅ CORREGIDO: Filtrar para mostrar solo Alcobendas y Las Rozas
-                        const validParks = parksResponse.data.filter((park: any) => {
-                            const name = (park.name || '').toUpperCase();
-                            const id = (park.id || '').toUpperCase();
-                            const identifier = (park.identifier || '').toUpperCase();
-
-                            // Incluir si el nombre contiene "ALCOBENDAS" o "ROZAS"
-                            const isValidByName = name.includes('ALCOBENDAS') || name.includes('ROZAS');
-
-                            // Incluir si el ID es uno de los válidos
-                            const isValidById = id === 'ALCOBENDAS' || id === 'LAS_ROZAS' ||
-                                id === 'P001' || id === 'P002' ||
-                                id.includes('ALCOBENDAS') || id.includes('ROZAS');
-
-                            // Incluir si el identifier contiene los valores válidos
-                            const isValidByIdentifier = identifier.includes('ALCOBENDAS') || identifier.includes('ROZAS');
-
-                            return isValidByName || isValidById || isValidByIdentifier;
-                        });
-
-                        setFireStations(validParks);
-                        logger.info(`✅ ${validParks.length} parques válidos cargados (solo Alcobendas y Las Rozas)`);
+                        setFireStations(parksResponse.data);
+                        logger.info(`✅ ${parksResponse.data.length} parques cargados (organización)`);
                     }
                 } catch (error) {
                     logger.warn('Error al cargar parques, usando array vacío:', error);
@@ -308,7 +280,7 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
             return () => clearTimeout(timeoutId);
         } else if (!authLoading && !isAuthenticated) {
-            logger.warn('⚠️ FiltersContext: Usuario no autenticado, no se cargarán datos de filtros', {
+            logger.debug('FiltersContext: Usuario no autenticado, no se cargarán datos de filtros', {
                 authLoading,
                 isAuthenticated,
                 hasUser: !!user
@@ -320,7 +292,7 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 hasUser: !!user
             });
         } else {
-            logger.warn('⚠️ FiltersContext: Usuario no autenticado o datos incompletos', {
+            logger.debug('FiltersContext: Usuario no autenticado o datos incompletos', {
                 hasUser: !!user,
                 isAuthenticated,
                 authLoading,

@@ -3,6 +3,7 @@ import {
     Autocomplete,
     Box,
     Button,
+    Chip,
     Dialog,
     DialogActions,
     DialogContent,
@@ -17,10 +18,14 @@ import {
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import { PickersDay, PickersDayProps } from '@mui/x-date-pickers/PickersDay';
 import { es } from 'date-fns/locale';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
+import { useVisorOperativo } from '../../contexts/VisorOperativoContext';
+import { useCalendarSessionDates } from '../../hooks/useCalendarSessionDates';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import '../../styles/global-filters-override.css';
 import { logger } from '../../utils/logger';
@@ -44,6 +49,8 @@ interface GlobalFiltersBarProps {
     selectedVehicleId?: string | null;
     dailySummaries?: Array<{ vehicleId: string; date: string }>;
     sessions?: Array<{ vehicleId: string; dateKey?: string }>;
+    /** Fechas (YYYY-MM-DD) con sesiones para marcar en el calendario (visor formación) */
+    daysWithSessions?: string[];
     // 🆕 Botones de formación
     onCompareClick?: () => void;
     onSaveCaseClick?: () => void;
@@ -64,6 +71,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     selectedVehicleId,
     dailySummaries = [],
     sessions = [],
+    daysWithSessions = [],
     onCompareClick,
     onSaveCaseClick,
     showFormacionButtons = false
@@ -99,6 +107,13 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
 
     // Hook para exportación PDF
     const { exportPDF, isExporting } = usePDFExportContext();
+    const { useAdvancedTimeline, setUseAdvancedTimeline, isVisorOperativoTab } = useVisorOperativo();
+    const location = useLocation();
+    // Mostrar botón Vista Básica/Avanzada en Visor Operativo (dashboard o formación)
+    const showVistaToggle = isVisorOperativoTab ||
+        location.pathname === '/dashboard/visor-operativo' ||
+        location.pathname === '/formacion/visor' ||
+        location.pathname === '/formacion/visor-operativo';
 
     const [showSaveDialog, setShowSaveDialog] = useState(false);
     const [presetName, setPresetName] = useState('');
@@ -162,6 +177,57 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     // ✅ CORREGIDO: Memoizar minDate y maxDate para evitar recrearlos en cada render
     const minDate = useMemo(() => new Date('2020-01-01'), []);
     const maxDate = useMemo(() => new Date('2100-12-31'), []);
+
+    // ✅ Hook que carga automáticamente fechas con sesiones para el calendario
+    // Funciona en TODAS las páginas donde se muestra el calendario
+    const {
+        daysWithSessions: autoFetchedDays,
+        handleMonthChange
+    } = useCalendarSessionDates({
+        vehicleIds: filters.vehicles || [],
+        selectedDate: filters.dateRange?.start || undefined,
+        externalDates: daysWithSessions
+    });
+
+    // Set de fechas con sesiones para marcar en el calendario
+    const daysWithSessionsSet = useMemo(
+        () => new Set(autoFetchedDays),
+        [autoFetchedDays]
+    );
+
+    // Componente de día personalizado con punto azul para fechas con sesiones
+    const renderSessionDay = useCallback((props: PickersDayProps<Date>) => {
+        const d = props.day as Date;
+        const key = d
+            ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+            : '';
+        const hasSessions = key && daysWithSessionsSet.has(key);
+        return (
+            <PickersDay
+                {...props}
+                sx={{
+                    ...(typeof props.sx === 'object' && props.sx ? props.sx : {}),
+                    ...(hasSessions
+                        ? {
+                            position: 'relative',
+                            '&::after': {
+                                content: '""',
+                                position: 'absolute',
+                                bottom: 2,
+                                left: '50%',
+                                transform: 'translateX(-50%)',
+                                width: 6,
+                                height: 6,
+                                borderRadius: '50%',
+                                bgcolor: '#1976d2',
+                                boxShadow: '0 0 0 1px rgba(0,0,0,0.1)'
+                            }
+                        }
+                        : {})
+                }}
+            />
+        );
+    }, [daysWithSessionsSet]);
 
     // Formatear vehículos seleccionados para mostrar
     const selectedVehiclesDisplay = useMemo(() => {
@@ -403,19 +469,19 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     flex: 1,
                     minWidth: 0
                 }}>
-                    {/* Autocomplete Parque */}
+                    {/* Autocomplete Parque - selector único, ancho cómodo */}
                     {!hideParks && (
                         <Autocomplete
+                            className="global-filters-park-autocomplete"
                             value={fireStations.find((s: any) => s.id === selectedFireStation) || null}
                             options={fireStations}
                             getOptionLabel={(option: any) => option?.name || ''}
                             onChange={(_, newValue: any) => selectFireStation(newValue?.id || '')}
                             size="small"
                             sx={{
-                                minWidth: '140px',
+                                minWidth: '200px',
                                 flexShrink: 0,
                                 '& .MuiOutlinedInput-root': {
-                                    height: '36px',
                                     minHeight: '36px',
                                     fontSize: '0.75rem',
                                     fontWeight: 600,
@@ -430,9 +496,10 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             slotProps={{
                                 popper: {
                                     sx: {
-                                        zIndex: 10000, // ✅ Z-index muy alto para estar por encima de todo
+                                        zIndex: 10000,
                                         '& .MuiAutocomplete-paper': {
-                                            zIndex: 10000
+                                            zIndex: 10000,
+                                            maxHeight: '70vh'
                                         }
                                     },
                                     placement: 'bottom-start'
@@ -442,39 +509,46 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 <TextField
                                     {...params}
                                     label="Parque"
-                                    placeholder="Buscar..."
+                                    placeholder="Buscar parque..."
                                 />
                             )}
                         />
                     )}
 
-                    {/* Autocomplete Vehículos - Oculto si hideVehicles es true */}
+                    {/* Autocomplete Vehículos: solo texto "Vehículo X +N", desplegable normal para elegir/quitar */}
                     {!hideVehicles && (
                         <Autocomplete
+                            className="global-filters-vehicles-autocomplete"
                             multiple={!singleVehicle}
                             value={(() => {
+                                const selectedIds = filters.vehicles || [];
+                                if (selectedIds.length === 0) return singleVehicle ? null : [];
+                                const match = (v: any, id: string) =>
+                                    String(v.id) === String(id) || String(v.identifier) === String(id) || String(v.dobackId) === String(id);
                                 if (singleVehicle) {
-                                    const vehicleId = filters.vehicles[0];
-                                    return vehicles.find(v => v.id === vehicleId) || null;
+                                    return vehicles.find(v => match(v, selectedIds[0])) || { id: selectedIds[0], name: `Vehículo ${selectedIds[0]}`, licensePlate: '' };
                                 }
-                                return vehicles.filter(v => filters.vehicles.includes(v.id));
+                                return selectedIds.map(id =>
+                                    vehicles.find(v => match(v, id)) || { id, name: `Vehículo ${id}`, licensePlate: '' }
+                                );
                             })()}
                             options={vehicles}
                             getOptionLabel={(vehicle: any) => `${vehicle.name} ${vehicle.licensePlate ? `(${vehicle.licensePlate})` : ''}`}
                             onChange={(_, newValue: any) => {
                                 if (singleVehicle) {
-                                    const id = newValue ? newValue.id : '';
+                                    const v = newValue;
+                                    const id = v ? (v.id ?? v.identifier ?? v.dobackId) : '';
                                     updateFilters({ vehicles: id ? [id] : [] });
                                 } else {
-                                    const ids = Array.isArray(newValue) ? newValue.map((v: any) => v.id) : [];
+                                    const ids = (Array.isArray(newValue) ? newValue : []).map((v: any) => v.id ?? v.identifier ?? v.dobackId).filter(Boolean);
                                     updateFilters({ vehicles: ids });
                                 }
                             }}
-                            limitTags={1}
-                            getLimitTagsText={(more) => `+${more}`}
+                            disableCloseOnSelect
+                            disableClearable
                             size="small"
                             sx={{
-                                minWidth: '180px',
+                                minWidth: '260px',
                                 flexShrink: 0,
                                 '& .MuiOutlinedInput-root': {
                                     minHeight: '36px',
@@ -482,50 +556,77 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     fontWeight: 600,
                                     bgcolor: 'white'
                                 },
+                                '& .MuiAutocomplete-input': {
+                                    minWidth: 0
+                                },
                                 '& .MuiInputLabel-root': {
                                     fontSize: '0.75rem',
                                     fontWeight: 600,
                                     color: '#1e3a8a'
                                 }
                             }}
+                            renderTags={(value) => {
+                                if (value.length === 0) return null;
+                                const first = value[0];
+                                const shortName = first.name || first.identifier || String(first.id);
+                                const label = value.length === 1 ? shortName : `${shortName} +${value.length - 1}`;
+                                return (
+                                    <Chip
+                                        size="small"
+                                        label={label}
+                                        onDelete={() => updateFilters({ vehicles: [] })}
+                                        sx={{
+                                            fontSize: '0.75rem',
+                                            fontWeight: 700,
+                                            maxWidth: '100%',
+                                            '& .MuiChip-label': { overflow: 'hidden', textOverflow: 'ellipsis' }
+                                        }}
+                                    />
+                                );
+                            }}
                             slotProps={{
                                 popper: {
                                     sx: {
-                                        zIndex: 10000, // ✅ Z-index muy alto para estar por encima de todo
+                                        zIndex: 10000,
                                         '& .MuiAutocomplete-paper': {
                                             zIndex: 10000,
                                             backgroundColor: '#ffffff',
-                                            boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)'
+                                            boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
+                                            minWidth: '260px',
+                                            maxHeight: '70vh'
                                         }
                                     },
                                     placement: 'bottom-start',
-                                    modifiers: [
-                                        {
-                                            name: 'offset',
-                                            options: {
-                                                offset: [0, 4]
-                                            }
-                                        }
-                                    ]
+                                    modifiers: [{ name: 'offset', options: { offset: [0, 4] } }]
                                 }
                             }}
                             renderInput={(params) => (
                                 <TextField
                                     {...params}
                                     label="Vehículos"
-                                    placeholder="Buscar..."
+                                    placeholder={filters.vehicles?.length ? '' : 'Seleccionar o buscar vehículo'}
+                                    inputProps={{
+                                        ...params.inputProps,
+                                        style: { ...(params.inputProps?.style as object), minWidth: 0 }
+                                    }}
                                 />
                             )}
                         />
                     )}
 
-                    {/* DatePicker Inicio */}
+                    {/* DatePicker Inicio - con puntos azules en días con sesiones */}
                     <DatePicker
                         label="Inicio"
                         value={startDateValue}
                         minDate={minDate}
                         maxDate={maxDate}
                         format="dd/MM/yyyy"
+                        onMonthChange={handleMonthChange}
+                        slots={
+                            daysWithSessionsSet.size > 0
+                                ? { day: renderSessionDay }
+                                : undefined
+                        }
                         slotProps={{
                             textField: {
                                 size: 'small',
@@ -570,7 +671,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                         }}
                     />
 
-                    {/* DatePicker Fin */}
+                    {/* DatePicker Fin - con puntos azules en días con sesiones */}
                     {!hideEndDate && (
                         <DatePicker
                             label="Fin"
@@ -578,6 +679,12 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             minDate={minDate}
                             maxDate={maxDate}
                             format="dd/MM/yyyy"
+                            onMonthChange={handleMonthChange}
+                            slots={
+                                daysWithSessionsSet.size > 0
+                                    ? { day: renderSessionDay }
+                                    : undefined
+                            }
                             slotProps={{
                                 textField: {
                                     size: 'small',
@@ -624,70 +731,87 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     )}
                 </Box>
 
-                {/* ✅ GRUPO 3: Acciones (Limpiar, PDF, etc.) */}
-                {!hidePDFButton && (
+                {/* ✅ GRUPO 3: Acciones (Vista Básica/Avanzada en Visor Operativo, Limpiar, PDF, etc.) */}
+                {(!hidePDFButton || showVistaToggle) && (
                     <Box sx={{
                         display: 'flex',
                         gap: '8px',
                         alignItems: 'center',
                         flexShrink: 0
                     }}>
+                        {/* Botón Vista Básica/Avanzada - En Visor Operativo (por contexto o ruta) */}
+                        {showVistaToggle && (
+                            <Button
+                                variant={useAdvancedTimeline ? 'contained' : 'outlined'}
+                                size="small"
+                                onClick={() => setUseAdvancedTimeline(!useAdvancedTimeline)}
+                                sx={{
+                                    ...commonButtonStyles,
+                                    fontSize: '0.75rem'
+                                }}
+                            >
+                                {useAdvancedTimeline ? '📊 Vista Básica' : '🎬 Vista Avanzada'}
+                            </Button>
+                        )}
                         {/* Botón Limpiar todo */}
-                        <Button
-                            variant="outlined"
-                            size="small"
-                            onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                logger.info('Limpiando todos los filtros');
-                                updateFilters({
-                                    vehicles: [],
-                                    dateRange: {
-                                        start: '',
-                                        end: ''
+                        {!hidePDFButton && (
+                            <Button
+                                variant="outlined"
+                                size="small"
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    logger.info('Limpiando todos los filtros');
+                                    updateFilters({
+                                        vehicles: [],
+                                        dateRange: {
+                                            start: '',
+                                            end: ''
+                                        }
+                                    });
+                                }}
+                                sx={{
+                                    ...commonButtonStyles,
+                                    borderColor: '#ef4444',
+                                    color: '#ef4444',
+                                    '&:hover': {
+                                        borderColor: '#dc2626',
+                                        backgroundColor: '#fef2f2'
                                     }
-                                });
-                            }}
-                            sx={{
-                                ...commonButtonStyles,
-                                borderColor: '#ef4444',
-                                color: '#ef4444',
-                                '&:hover': {
-                                    borderColor: '#dc2626',
-                                    backgroundColor: '#fef2f2'
-                                }
-                            }}
-                        >
-                            Limpiar todo
-                        </Button>
-
+                                }}
+                            >
+                                Limpiar todo
+                            </Button>
+                        )}
                         {/* Botón PDF */}
-                        <Button
-                            variant="outlined"
-                            size="small"
-                            onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                logger.info('🔵 Botón PDF clickeado, abriendo modal de exportación');
-                                setShowAdvancedExportModal(true);
-                            }}
-                            disabled={isExporting}
-                            sx={{
-                                ...commonButtonStyles,
-                                minWidth: '60px',
-                                borderColor: '#3b82f6',
-                                color: '#3b82f6',
-                                '&:hover': {
-                                    borderColor: '#2563eb',
-                                    backgroundColor: '#eff6ff'
-                                },
-                                '&:disabled': {
-                                    opacity: 0.5
-                                }
-                            }}
-                        >
-                            {isExporting ? '...' : 'PDF'}
-                        </Button>
+                        {!hidePDFButton && (
+                            <Button
+                                variant="outlined"
+                                size="small"
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    logger.info('🔵 Botón PDF clickeado, abriendo modal de exportación');
+                                    setShowAdvancedExportModal(true);
+                                }}
+                                disabled={isExporting}
+                                sx={{
+                                    ...commonButtonStyles,
+                                    minWidth: '60px',
+                                    borderColor: '#3b82f6',
+                                    color: '#3b82f6',
+                                    '&:hover': {
+                                        borderColor: '#2563eb',
+                                        backgroundColor: '#eff6ff'
+                                    },
+                                    '&:disabled': {
+                                        opacity: 0.5
+                                    }
+                                }}
+                            >
+                                {isExporting ? '...' : 'PDF'}
+                            </Button>
+                        )}
 
                         {/* Botón Reportes del Mes - Solo para ADMIN */}
                         {onGenerateMonthlyReports && selectedVehicleId && !isManager && (

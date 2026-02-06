@@ -12,6 +12,8 @@ export interface UnifiedDataOptions {
     startDate?: string;
     endDate?: string;
     vehicleIds?: string[];
+    /** Solo enviar force=true en refresco manual (Actualizar); carga normal usa caché */
+    force?: boolean;
     [key: string]: any;
 }
 
@@ -47,9 +49,9 @@ export function buildApiQuery(options: UnifiedDataOptions): Record<string, any> 
         query.vehicleIds = options.vehicleIds; // Compatibilidad
     }
 
-    // Agregar cualquier parámetro adicional
+    // Agregar cualquier parámetro adicional (excluyendo force, que se trata en loadKPIData)
     Object.keys(options).forEach(key => {
-        if (!['organizationId', 'startDate', 'endDate', 'vehicleIds'].includes(key)) {
+        if (!['organizationId', 'startDate', 'endDate', 'vehicleIds', 'force'].includes(key)) {
             query[key] = options[key];
         }
     });
@@ -92,14 +94,15 @@ export async function loadKPIData(options: UnifiedDataOptions): Promise<KPIData>
             }
         });
 
-        // ✅ CORRECCIÓN: Añadir force=true para invalidar cache y obtener datos frescos
-        // Esto asegura que siempre se obtengan los datos más recientes de la BD
-        params.append('force', 'true');
+        // Solo enviar force=true en refresco manual (Actualizar); carga normal usa caché del backend
+        if (options.force === true) {
+            params.append('force', 'true');
+        }
 
         const queryString = params.toString();
         const endpoint = `/api/kpis/summary${queryString ? `?${queryString}` : ''}`;
 
-        logger.info('Cargando KPIs desde endpoint unificado (force=true para invalidar cache)', { endpoint, options });
+        logger.info('Cargando KPIs desde endpoint unificado', { endpoint, options, useCache: !options.force });
 
         const response = await apiService.get<CompleteSummary>(endpoint);
 

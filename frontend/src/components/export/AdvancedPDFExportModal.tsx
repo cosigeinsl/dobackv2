@@ -20,34 +20,16 @@ import {
     Box,
     Divider,
     IconButton,
-    Alert,
-    CircularProgress,
-    Slider
+    Alert
 } from '@mui/material';
 import { Close as CloseIcon, PictureAsPdf as PDFIcon } from '@mui/icons-material';
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
+import type { PDFExportOptions } from '../../types/pdfExport';
 import { logger } from '../../utils/logger';
-
-interface ExportOptions {
-    includeKPIs: boolean;
-    includeCharts: boolean;
-    includeMaps: boolean;
-    includeEvents: boolean;
-    includeTables: boolean;
-    includeAllEvents: boolean; // Para incluir todos los eventos, no solo top 20
-    includeOperationalKeys: boolean;
-    includeEventDetails: boolean;
-    includeFullDayMap: boolean; // Para sesiones: mapa día completo
-    includeSessionAnalysis: boolean; // Para sesiones: análisis de cada salida
-    pageSpecific?: Record<string, any>; // Opciones específicas por página
-    // ✅ CORRECCIÓN P1: Opciones de optimización
-    lightMode?: boolean; // PDF ligero (menor calidad, menor tamaño)
-    imageQuality?: number; // Calidad de imágenes (0-1)
-    mapResolution?: 'high' | 'medium' | 'low'; // Resolución de mapas
-}
+import { toast } from 'react-hot-toast';
 
 interface AdvancedPDFExportModalProps {
     open: boolean;
@@ -86,7 +68,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
 }) => {
     const location = useLocation();
     const navigate = useNavigate();
-    const { exportPDF, isExporting } = usePDFExportContext();
+    const { exportPDF, isExporting, setIsExporting } = usePDFExportContext();
     const { setOptions: setExportOptions } = usePDFExportOptions();
 
     // Detectar página actual
@@ -101,21 +83,16 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
     const pageName = getCurrentPageName();
     
     // Estado de opciones de exportación
-    const [options, setOptions] = useState<ExportOptions>({
+    const [options, setOptions] = useState<PDFExportOptions>({
         includeKPIs: true,
         includeCharts: true,
         includeMaps: true,
         includeEvents: true,
         includeTables: true,
-        includeAllEvents: false, // Por defecto false, pero activado según la página
+        includeAllEvents: false,
         includeOperationalKeys: true,
-        includeEventDetails: true,
         includeFullDayMap: false,
-        includeSessionAnalysis: false,
-        // ✅ CORRECCIÓN P1: Opciones de optimización
-        lightMode: false,
-        imageQuality: 0.85,
-        mapResolution: 'high' as const
+        includeSessionAnalysis: false
     });
 
     // Actualizar opciones según la página
@@ -135,7 +112,6 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 includeTables: true,
                 includeAllEvents: true, // Todos los eventos
                 includeOperationalKeys: true,
-                includeEventDetails: true,
                 includeFullDayMap: false,
                 includeSessionAnalysis: false
             });
@@ -149,7 +125,6 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 includeTables: true,
                 includeAllEvents: true, // Ranking completo
                 includeOperationalKeys: false,
-                includeEventDetails: true,
                 includeFullDayMap: false,
                 includeSessionAnalysis: false
             });
@@ -163,7 +138,6 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 includeTables: true,
                 includeAllEvents: true, // Todos los excesos
                 includeOperationalKeys: false,
-                includeEventDetails: true,
                 includeFullDayMap: false,
                 includeSessionAnalysis: false
             });
@@ -177,9 +151,8 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 includeTables: true,
                 includeAllEvents: true,
                 includeOperationalKeys: false,
-                includeEventDetails: true,
-                includeFullDayMap: true, // Mapa día completo
-                includeSessionAnalysis: true // Análisis de cada salida
+                includeFullDayMap: true,
+                includeSessionAnalysis: true
             });
         } else {
             // Panel de Control (por defecto)
@@ -191,14 +164,13 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 includeTables: true,
                 includeAllEvents: true, // Todos los KPIs y eventos
                 includeOperationalKeys: true,
-                includeEventDetails: true,
                 includeFullDayMap: false,
                 includeSessionAnalysis: false
             });
         }
     }, [location]);
 
-    const handleOptionChange = (option: keyof ExportOptions) => {
+    const handleOptionChange = (option: keyof PDFExportOptions) => {
         setOptions(prev => ({
             ...prev,
             [option]: !prev[option]
@@ -214,18 +186,16 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 exportPDFType: typeof exportPDF
             });
 
-            // Guardar opciones en el contexto para que los componentes las usen
             setExportOptions(options);
 
-            // Ejecutar la función de exportación registrada
-            // Los componentes deberían leer las opciones del contexto
             if (!exportPDF) {
                 const errorMsg = 'No hay función de exportación registrada';
                 logger.error('❌ [MODAL] ' + errorMsg);
-                alert(`Error: ${errorMsg}. Por favor, recarga la página.`);
+                toast.error(`${errorMsg}. Por favor, recarga la página.`);
                 return;
             }
 
+            setIsExporting(true);
             logger.info('🔵 [MODAL] Llamando a exportPDF del contexto');
             await exportPDF();
             logger.info('✅ [MODAL] Exportación PDF avanzada completada');
@@ -249,17 +219,15 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 options
             });
             
-            // ✅ Mensaje más informativo
             let userMessage = `Error al exportar PDF: ${errorMessage}`;
             if (errorMessage.includes('ruta no tiene puntos GPS')) {
-                userMessage += '\n\nPor favor, asegúrate de que la ruta tenga puntos GPS válidos.';
+                userMessage += ' Asegúrate de que la ruta tenga puntos GPS válidos.';
             } else if (errorMessage.includes('sesión') || errorMessage.includes('ruta seleccionada')) {
-                userMessage += '\n\nPor favor, selecciona un vehículo y un día con datos disponibles.';
-            } else {
-                userMessage += '\n\nPor favor, revisa la consola (F12) para más detalles.';
+                userMessage += ' Selecciona un vehículo y un día con datos disponibles.';
             }
-            
-            alert(userMessage);
+            toast.error(userMessage);
+        } finally {
+            setIsExporting(false);
         }
     };
 
@@ -300,9 +268,8 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
             showEvents: true, // Siempre visible
             showAllEvents: true, // Siempre visible
             showTables: true, // Siempre visible
-            showOperationalKeys: isPanelControl || isEstadosTiempos, // Solo Panel de Control y Estados y Tiempos
-            showEventDetails: true, // Siempre visible
-            showFullDayMap: isSesiones, // Solo Sesiones
+            showOperationalKeys: isPanelControl || isEstadosTiempos,
+            showFullDayMap: isSesiones,
             showSessionAnalysis: isSesiones // Solo Sesiones
         };
     };
@@ -354,60 +321,6 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                         {getPageSpecificDescription()}
                     </Typography>
                 </Box>
-
-                <Divider sx={{ my: 3 }} />
-
-                {/* ✅ CORRECCIÓN P1: Opciones de Optimización */}
-                <Typography variant="subtitle1" gutterBottom sx={{ fontWeight: 600, mb: 1, mt: 2 }}>
-                    Opciones de Optimización
-                </Typography>
-
-                <FormControlLabel
-                    control={
-                        <Checkbox
-                            checked={options.lightMode ?? false}
-                            onChange={() => {
-                                const newLightMode = !(options.lightMode ?? false);
-                                setOptions({
-                                    ...options,
-                                    lightMode: newLightMode,
-                                    imageQuality: newLightMode ? 0.7 : 0.85,
-                                    mapResolution: newLightMode ? 'medium' : 'high'
-                                });
-                            }}
-                        />
-                    }
-                    label={
-                        <Box>
-                            <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                Modo Ligero
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                                Reduce calidad de imágenes y resolución de mapas para PDFs más pequeños y rápidos
-                            </Typography>
-                        </Box>
-                    }
-                    sx={{ mb: 2 }}
-                />
-
-                {!options.lightMode && (
-                    <Box sx={{ mb: 2, pl: 4 }}>
-                        <Typography variant="caption" color="text.secondary" sx={{ mb: 1, display: 'block' }}>
-                            Calidad de Imágenes: {Math.round((options.imageQuality ?? 0.85) * 100)}%
-                        </Typography>
-                        <Slider
-                            value={options.imageQuality ?? 0.85}
-                            min={0.5}
-                            max={1.0}
-                            step={0.05}
-                            onChange={(_, value) => setOptions({ ...options, imageQuality: value as number })}
-                            sx={{ width: '90%' }}
-                        />
-                        <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
-                            Resolución de Mapas: {options.mapResolution === 'high' ? 'Alta' : options.mapResolution === 'medium' ? 'Media' : 'Baja'}
-                        </Typography>
-                    </Box>
-                )}
 
                 <Divider sx={{ my: 3 }} />
 
@@ -570,28 +483,6 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                         />
                     )}
 
-                    {visibleOptions.showEventDetails && (
-                    <FormControlLabel
-                        control={
-                            <Checkbox
-                                checked={options.includeEventDetails}
-                                onChange={() => handleOptionChange('includeEventDetails')}
-                            />
-                        }
-                        label={
-                            <Box>
-                                <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                    Incluir Detalles de Eventos
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                    Información detallada de cada evento (ubicación, hora, severidad)
-                                </Typography>
-                            </Box>
-                        }
-                        sx={{ mb: 1.5 }}
-                    />
-                    )}
-
                     {visibleOptions.showFullDayMap && (
                             <FormControlLabel
                                 control={
@@ -655,7 +546,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                     startIcon={<PDFIcon />}
                     sx={{ minWidth: 140 }}
                 >
-                    {isExporting ? 'Generando...' : 'Exportar PDF'}
+                    {isExporting ? 'Generando PDF…' : 'Exportar PDF'}
                 </Button>
             </DialogActions>
         </Dialog>

@@ -4,10 +4,12 @@ import Drawer from '@mui/material/Drawer';
 import IconButton from '@mui/material/IconButton';
 import React, { useMemo, useState } from 'react';
 import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
+import { useAuth } from '../contexts/AuthContext';
 import { useVehicleContext } from '../contexts/VehicleContext';
 import { useEventClusters } from '../hooks/useEventClusters';
 import { useParks } from '../hooks/useParks';
 import { useVehicles } from '../hooks/useVehicles';
+import { authService } from '../services/auth';
 import { deletePark } from '../services/parks';
 import { deleteVehicle } from '../services/vehicles';
 import { deleteZone } from '../services/zones';
@@ -36,7 +38,10 @@ const tabLabels = [
     'Información', // nueva pestaña para la ficha del vehículo
 ];
 
-export const ManagementDashboard: React.FC<{ token: string; userRole: string }> = ({ token, userRole }) => {
+export const ManagementDashboard: React.FC = () => {
+    const { user } = useAuth();
+    const token = authService.getToken() ?? '';
+    const userRole = user?.role ?? '';
     const { selectedVehicle, setSelectedVehicle } = useVehicleContext();
     const [tab, setTab] = useState(0);
     const [showForm, setShowForm] = useState(false);
@@ -57,7 +62,8 @@ export const ManagementDashboard: React.FC<{ token: string; userRole: string }> 
     const handleDeleteVehicle = async (vehicle: any) => { try { await deleteVehicle(vehicle.id, token); setRefreshKey(k => k + 1); handleSnackbar('Vehículo eliminado', 'success'); } catch { handleSnackbar('Error al eliminar vehículo', 'error'); } };
 
     const { parks } = useParks(token);
-    const { vehicles } = useVehicles(token);
+    const { data: vehiclesData } = useVehicles();
+    const vehicles = Array.isArray(vehiclesData) ? vehiclesData : [];
     const emptyParams = useMemo(() => ({}), []);
     const { clusters: eventos, loading: loadingEventos, error: errorEventos } = useEventClusters(emptyParams, token);
 

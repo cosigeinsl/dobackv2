@@ -6,9 +6,6 @@ import { requireOrg } from '../middleware/requireOrg';
 const router = Router();
 const observabilityController = new ObservabilityController();
 
-// ✅ Ruta pública: Web Vitals (llamada desde frontend sin sesión; no requiere auth)
-router.post('/web-vitals', observabilityController.captureWebVital);
-
 // ✅ CORRECCIÓN 2026-01-05: Reemplazado attachOrg por requireOrg para seguridad cross-org
 // Aplicar middleware de autenticación y organización a todas las rutas
 router.use(authenticate);

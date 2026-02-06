@@ -51,10 +51,10 @@ export const SEVERITY_COLORS_SPEED: Record<SeverityKey, SeverityColorSet> = {
     },
 };
 
-/** Color principal por severidad (estabilidad). Para marcadores y leyenda. */
+/** Color principal por severidad (estabilidad). Para marcadores y leyenda. Alineado con backend (grave = crítico). */
 export function getStabilitySeverityColor(severity: string): string {
     const s = (severity || '').toLowerCase();
-    if (s === 'grave' || s === 'critical') return SEVERITY_COLORS_STABILITY.grave.main;
+    if (s === 'grave' || s === 'critical' || s === 'critica' || s === 'crítica') return SEVERITY_COLORS_STABILITY.grave.main;
     if (s === 'moderada' || s === 'high') return SEVERITY_COLORS_STABILITY.moderada.main;
     return SEVERITY_COLORS_STABILITY.leve.main;
 }

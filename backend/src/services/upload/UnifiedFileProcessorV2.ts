@@ -245,6 +245,9 @@ export class UnifiedFileProcessorV2 {
             const groupingStart = Date.now();
             let grupos = this.agruparArchivos(archivos);
             metrics.groupingTime = Date.now() - groupingStart;
+            // #region agent log - Grouping result (full flow debug)
+            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'UnifiedFileProcessorV2.ts:afterGrouping', message: 'After agruparArchivos', data: { archivosCount: archivos.length, gruposCount: grupos.length, firstGrupoVehiculo: grupos[0]?.vehiculo, firstGrupoFecha: grupos[0]?.fecha, fileNames: archivos.map(a => a.nombre).slice(0, 5) }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'H_upload' }) }).catch(() => {});
+            // #endregion
 
             // #region agent log - File grouping result
             debugLogAfter(
@@ -805,6 +808,9 @@ export class UnifiedFileProcessorV2 {
                 if (metrics) {
                     metrics.insertTime += Date.now() - saveStart;
                 }
+                // #region agent log - After guardarSesion (full flow debug)
+                fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'UnifiedFileProcessorV2.ts:afterGuardarSesion', message: 'After guardarSesion', data: { vehicleId: vehicleId?.slice(0, 12), sessionId: result.sessionId?.slice(0, 8), created: result.created, measurementCount: result.measurementCount, gpsCount: result.gps?.count, razonOmitida: result.razonOmitida?.slice(0, 80) }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'H_upload' }) }).catch(() => {});
+                // #endregion
 
                 // ✅ CORRECCIÓN: Solo agregar sessionId si la sesión fue creada
                 // Si fue rechazada (created: false), result.sessionId será vacío

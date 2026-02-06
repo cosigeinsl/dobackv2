@@ -1,52 +1,43 @@
 /**
  * PDFExportOptionsContext - Contexto para opciones de exportación PDF avanzada
- * 
- * Almacena las opciones de exportación seleccionadas por el usuario
- * para que los componentes las usen al generar PDFs
+ *
+ * Almacena las opciones seleccionadas por el usuario. getOptions() devuelve las opciones
+ * actuales en el momento de la llamada (ref) para evitar closure obsoleta al exportar.
  */
 
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useRef, useState, ReactNode } from 'react';
+import { PDFExportOptions, DEFAULT_PDF_EXPORT_OPTIONS } from '../types/pdfExport';
 
-export interface ExportOptions {
-    includeKPIs: boolean;
-    includeCharts: boolean;
-    includeMaps: boolean;
-    includeEvents: boolean;
-    includeTables: boolean;
-    includeAllEvents: boolean;
-    includeOperationalKeys: boolean;
-    includeEventDetails: boolean;
-    includeFullDayMap: boolean;
-    includeSessionAnalysis: boolean;
-    pageSpecific?: Record<string, any>;
-}
+/** Re-export para compatibilidad con consumidores que importan ExportOptions desde aquí */
+export type ExportOptions = PDFExportOptions;
 
 interface PDFExportOptionsContextType {
     options: ExportOptions;
     setOptions: (options: ExportOptions) => void;
     resetOptions: () => void;
+    getOptions: () => ExportOptions;
 }
 
-const defaultOptions: ExportOptions = {
-    includeKPIs: true,
-    includeCharts: true,
-    includeMaps: true,
-    includeEvents: true,
-    includeTables: true,
-    includeAllEvents: false,
-    includeOperationalKeys: true,
-    includeEventDetails: true,
-    includeFullDayMap: false,
-    includeSessionAnalysis: false
-};
+const defaultOptions: ExportOptions = { ...DEFAULT_PDF_EXPORT_OPTIONS };
 
 const PDFExportOptionsContext = createContext<PDFExportOptionsContextType | undefined>(undefined);
 
 export const PDFExportOptionsProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-    const [options, setOptions] = useState<ExportOptions>(defaultOptions);
+    const [options, setOptionsState] = useState<ExportOptions>(defaultOptions);
+    const optionsRef = useRef<ExportOptions>(defaultOptions);
+
+    const setOptions = (next: ExportOptions) => {
+        optionsRef.current = next;
+        setOptionsState(next);
+    };
 
     const resetOptions = () => {
-        setOptions(defaultOptions);
+        optionsRef.current = defaultOptions;
+        setOptionsState(defaultOptions);
+    };
+
+    const getOptions = (): ExportOptions => {
+        return optionsRef.current ?? options;
     };
 
     return (
@@ -54,7 +45,8 @@ export const PDFExportOptionsProvider: React.FC<{ children: ReactNode }> = ({ ch
             value={{
                 options,
                 setOptions,
-                resetOptions
+                resetOptions,
+                getOptions
             }}
         >
             {children}
@@ -68,7 +60,8 @@ export const usePDFExportOptions = () => {
         return {
             options: defaultOptions,
             setOptions: () => {},
-            resetOptions: () => {}
+            resetOptions: () => {},
+            getOptions: () => defaultOptions
         };
     }
     return context;

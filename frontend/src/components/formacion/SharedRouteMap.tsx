@@ -12,6 +12,7 @@ import React, { useMemo, useRef, useEffect } from 'react';
 import { Box, Typography } from '@mui/material';
 import L from 'leaflet';
 import { MapContainer, TileLayer, Polyline, CircleMarker, Marker, Popup, Tooltip, useMap } from 'react-leaflet';
+import { isPointInMadrid } from '../../utils/mapHelpers';
 import { logger } from '../../utils/logger';
 
 // Fix para iconos de Leaflet
@@ -173,7 +174,8 @@ export const SharedRouteMap: React.FC<SharedRouteMapProps> = ({
             : puntosFuente;
 
         const filtered = subsampled
-            .filter(p => p.lat !== 0 && p.lon !== 0 && !isNaN(p.lat) && !isNaN(p.lon));
+            .filter(p => p.lat !== 0 && p.lon !== 0 && !isNaN(p.lat) && !isNaN(p.lon))
+            .filter(p => isPointInMadrid(p.lat, p.lon));
 
         return filtered.map(p => [p.lat, p.lon] as [number, number]);
     }, [rutaA.puntos, timelineA]);
@@ -196,7 +198,8 @@ export const SharedRouteMap: React.FC<SharedRouteMapProps> = ({
             : puntosFuente;
 
         const filtered = subsampled
-            .filter(p => p.lat !== 0 && p.lon !== 0 && !isNaN(p.lat) && !isNaN(p.lon));
+            .filter(p => p.lat !== 0 && p.lon !== 0 && !isNaN(p.lat) && !isNaN(p.lon))
+            .filter(p => isPointInMadrid(p.lat, p.lon));
 
         return filtered.map(p => [p.lat, p.lon] as [number, number]);
     }, [rutaB.puntos, timelineB]);
@@ -225,10 +228,11 @@ export const SharedRouteMap: React.FC<SharedRouteMapProps> = ({
         );
     }, [polylinePositionsA, polylinePositionsB]);
 
-    // Posiciones actuales (marcadores)
+    // Posiciones actuales (marcadores) — solo si están en Madrid
     const currentPosA = useMemo(() => {
         if (currentIdxA !== undefined && timelineA && currentIdxA < timelineA.length) {
             const point = timelineA[currentIdxA];
+            if (!isPointInMadrid(point.lat, point.lon)) return null;
             return [point.lat, point.lon] as [number, number];
         }
         return null;
@@ -237,6 +241,7 @@ export const SharedRouteMap: React.FC<SharedRouteMapProps> = ({
     const currentPosB = useMemo(() => {
         if (currentIdxB !== undefined && timelineB && currentIdxB < timelineB.length) {
             const point = timelineB[currentIdxB];
+            if (!isPointInMadrid(point.lat, point.lon)) return null;
             return [point.lat, point.lon] as [number, number];
         }
         return null;
@@ -381,9 +386,9 @@ export const SharedRouteMap: React.FC<SharedRouteMapProps> = ({
                     </CircleMarker>
                 )}
 
-                {/* Eventos de estabilidad Sesión A */}
+                {/* Eventos de estabilidad Sesión A (solo Madrid) */}
                 {rutaA.eventosEstabilidad?.map((event, idx) => {
-                    if (!event.lat || !event.lon) return null;
+                    if (!event.lat || !event.lon || !isPointInMadrid(event.lat, event.lon)) return null;
                     return (
                         <CircleMarker
                             key={`event-a-${idx}`}
@@ -406,9 +411,9 @@ export const SharedRouteMap: React.FC<SharedRouteMapProps> = ({
                     );
                 })}
 
-                {/* Eventos de estabilidad Sesión B */}
+                {/* Eventos de estabilidad Sesión B (solo Madrid) */}
                 {rutaB.eventosEstabilidad?.map((event, idx) => {
-                    if (!event.lat || !event.lon) return null;
+                    if (!event.lat || !event.lon || !isPointInMadrid(event.lat, event.lon)) return null;
                     return (
                         <CircleMarker
                             key={`event-b-${idx}`}

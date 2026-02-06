@@ -219,8 +219,8 @@ router.get('/profile', authenticate, async (req: Request, res: Response) => {
             });
         }
 
-        // Consulta simple usando Prisma directamente
-        const user = await prisma.user.findUnique({
+        // Consulta con nombre de org (para menú demo / formación)
+        const userRow = await prisma.user.findUnique({
             where: { id: userId },
             select: {
                 id: true,
@@ -230,16 +230,19 @@ router.get('/profile', authenticate, async (req: Request, res: Response) => {
                 organizationId: true,
                 status: true,
                 createdAt: true,
-                updatedAt: true
+                updatedAt: true,
+                Organization: { select: { name: true } }
             }
         });
 
-        if (!user) {
+        if (!userRow) {
             return res.status(404).json({
                 success: false,
                 error: 'Usuario no encontrado'
             });
         }
+
+        const { Organization, ...user } = userRow;
 
         res.json({
             success: true,
@@ -249,6 +252,7 @@ router.get('/profile', authenticate, async (req: Request, res: Response) => {
                 name: user.name,
                 role: user.role,
                 organizationId: user.organizationId,
+                organizationName: Organization?.name ?? null,
                 status: user.status,
                 settings: {
                     language: 'es',
@@ -315,8 +319,8 @@ router.post('/refresh-profile', authenticate, async (req: Request, res: Response
 
         logger.info('🔄 Forzando actualización de perfil para usuario:', userId);
 
-        // Forzar recarga desde base de datos
-        const user = await prisma.user.findUnique({
+        // Forzar recarga desde base de datos (incluye nombre de org para menú demo)
+        const userRow = await prisma.user.findUnique({
             where: { id: userId },
             select: {
                 id: true,
@@ -326,23 +330,27 @@ router.post('/refresh-profile', authenticate, async (req: Request, res: Response
                 organizationId: true,
                 status: true,
                 createdAt: true,
-                updatedAt: true
+                updatedAt: true,
+                Organization: { select: { id: true, name: true } }
             }
         });
 
-        if (!user) {
+        if (!userRow) {
             return res.status(404).json({
                 success: false,
                 error: 'Usuario no encontrado'
             });
         }
 
+        const { Organization, ...user } = userRow;
+        const data = { ...user, organizationName: Organization?.name ?? null };
+
         logger.info('✅ Perfil actualizado forzosamente:', { email: user.email, role: user.role });
 
         res.json({
             success: true,
             message: 'Perfil actualizado exitosamente',
-            data: user
+            data
         });
 
     } catch (error) {

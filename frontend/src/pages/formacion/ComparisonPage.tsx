@@ -218,12 +218,22 @@ export const ComparisonPage: React.FC = () => {
     const bothSessionsReady = sessionA && sessionA.date && sessionB && sessionB.date;
 
     // Cargar timelines para ambas sesiones
-    const { data: primaryTimelineData, isLoading: primaryLoading } = useSessionsTimeline({
+    const {
+        data: primaryTimelineData,
+        isLoading: primaryLoading,
+        isError: primaryError,
+        error: primaryErrorDetail
+    } = useSessionsTimeline({
         sessionIds: sessionA?.sessionId ? [sessionA.sessionId] : [],
         enabled: !!sessionA?.sessionId
     });
 
-    const { data: comparisonTimelineData, isLoading: comparisonLoading } = useSessionsTimeline({
+    const {
+        data: comparisonTimelineData,
+        isLoading: comparisonLoading,
+        isError: comparisonError,
+        error: comparisonErrorDetail
+    } = useSessionsTimeline({
         sessionIds: sessionB?.sessionId ? [sessionB.sessionId] : [],
         enabled: !!sessionB?.sessionId
     });
@@ -238,8 +248,8 @@ export const ComparisonPage: React.FC = () => {
             (comparisonTimelineData.timeline?.length > 0 || comparisonTimelineData.ruta?.puntos?.length > 0)
         );
 
-        if (process.env.NODE_ENV === 'development') {
-            logger.info('🔍 canRenderMap check', {
+        if (import.meta.env.DEV) {
+            logger.debug('canRenderMap check', {
                 bothSessionsReady,
                 hasPrimaryData: !!primaryTimelineData,
                 hasComparisonData: !!comparisonTimelineData,
@@ -271,10 +281,10 @@ export const ComparisonPage: React.FC = () => {
 
     // Debug: Log estado de carga (solo en desarrollo y solo cuando cambian estados críticos)
     useEffect(() => {
-        if (process.env.NODE_ENV === 'development') {
+        if (import.meta.env.DEV) {
             const shouldLog = bothSessionsReady || primaryLoading || comparisonLoading;
             if (shouldLog) {
-                logger.info('🔍 ComparisonPage - Estado de carga', {
+                logger.debug('ComparisonPage - Estado de carga', {
                     bothSessionsReady,
                     sessionA: sessionA ? { date: sessionA.date, sessionId: sessionA.sessionId } : null,
                     sessionB: sessionB ? { date: sessionB.date, sessionId: sessionB.sessionId } : null,
@@ -449,7 +459,6 @@ export const ComparisonPage: React.FC = () => {
                     </Typography>
                     {bothSessionsReady && (
                         <>
-                            {/* ✅ NUEVO: Botón de exportación de informe comparativo */}
                             <FormacionReportButton
                                 type="comparison"
                                 sessionIds={[sessionA?.sessionId || '', sessionB?.sessionId || ''].filter(Boolean)}
@@ -492,6 +501,16 @@ export const ComparisonPage: React.FC = () => {
                 {error && (
                     <Alert severity="error" sx={{ mb: 0, flexShrink: 0, py: 0 }} onClose={() => setError(null)}>
                         {error}
+                    </Alert>
+                )}
+                {primaryError && (
+                    <Alert severity="error" sx={{ mb: 0, flexShrink: 0, py: 0 }}>
+                        Error cargando timeline de sesión A: {primaryErrorDetail instanceof Error ? primaryErrorDetail.message : 'Error desconocido'}
+                    </Alert>
+                )}
+                {comparisonError && (
+                    <Alert severity="error" sx={{ mb: 0, flexShrink: 0, py: 0 }}>
+                        Error cargando timeline de sesión B: {comparisonErrorDetail instanceof Error ? comparisonErrorDetail.message : 'Error desconocido'}
                     </Alert>
                 )}
 

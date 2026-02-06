@@ -28,7 +28,8 @@ import {
     Typography
 } from '@mui/material';
 import React, { useEffect, useState } from 'react';
-// import { api } from '../services/api'; // TODO: Implementar cuando el backend esté listo
+import { API_CONFIG } from '../config/api';
+import { apiService } from '../services/api';
 import { t } from "../i18n";
 
 const CATEGORIES = ['Todos', 'Estabilidad', 'Seguridad', 'Mecánica'];
@@ -37,7 +38,7 @@ const KnowledgeBase: React.FC = () => {
     const [selectedCategory, setSelectedCategory] = useState('Todos');
     const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
     const [documents, setDocuments] = useState<any[]>([]);
-    const [, setLoading] = useState(false); // Estado necesario para cuando se implemente el backend
+    const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
     const [file, setFile] = useState<File | null>(null);
@@ -45,13 +46,14 @@ const KnowledgeBase: React.FC = () => {
 
     const fetchDocuments = async () => {
         setLoading(true);
+        setError(null);
         try {
-            // TODO: Implementar endpoint /api/knowledge/documents en el backend
-            // const res = await api.get('/api/knowledge/documents');
-            // setDocuments(res.data || []);
-            setDocuments([]); // Temporalmente vacío hasta implementar backend
+            const res = await apiService.get<{ success: boolean; data: Array<{ id: string; name: string; type: string; createdAt: string; url: string }> }>('/api/knowledge');
+            const list = (res?.data ?? []) as Array<{ id: string; name: string; type: string; createdAt: string; url: string }>;
+            setDocuments(list.map(d => ({ ...d, url: d.url.startsWith('http') ? d.url : `${API_CONFIG.BASE_URL}${d.url}` })));
         } catch {
             setError('Error al cargar documentos');
+            setDocuments([]);
         } finally {
             setLoading(false);
         }
@@ -63,17 +65,13 @@ const KnowledgeBase: React.FC = () => {
 
     const handleUpload = async () => {
         if (!file) return;
-        setError('La funcionalidad de Base de Conocimiento está en desarrollo. Los endpoints del backend serán implementados próximamente.');
-        return;
-
-        // TODO: Implementar endpoint /api/knowledge/upload en el backend
-        /*
+        setError(null);
         try {
             const formData = new FormData();
             formData.append('file', file);
             formData.append('name', file.name);
-            formData.append('type', selectedCategory);
-            await api.post('/api/knowledge/upload', formData);
+            formData.append('type', selectedCategory === 'Todos' ? 'Estabilidad' : selectedCategory);
+            await apiService.post('/api/knowledge/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
             setSuccess('Documento subido exitosamente');
             setUploadDialogOpen(false);
             setFile(null);
@@ -81,23 +79,17 @@ const KnowledgeBase: React.FC = () => {
         } catch {
             setError('Error al subir documento');
         }
-        */
     };
 
-    const handleDelete = async (_id: string) => {
-        setError('La funcionalidad de Base de Conocimiento está en desarrollo. Los endpoints del backend serán implementados próximamente.');
-        return;
-
-        // TODO: Implementar endpoint /api/knowledge/documents/:id en el backend
-        /*
+    const handleDelete = async (id: string) => {
+        setError(null);
         try {
-            await api.delete(`/api/knowledge/documents/${_id}`);
+            await apiService.delete(`/api/knowledge/documents/${id}`);
             setSuccess('Documento eliminado');
             fetchDocuments();
         } catch {
             setError('Error al eliminar documento');
         }
-        */
     };
 
     const filteredDocuments = documents.filter(doc =>

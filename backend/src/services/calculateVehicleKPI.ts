@@ -327,8 +327,11 @@ export class KPIService {
      * Calcula los KPIs de todos los vehículos de una organización
      */
     async calculateAllVehiclesKPI(date: Date = new Date(), organizationId?: string) {
-        const where: any = organizationId ? { organizationId } : {};
-        const vehicles = await prisma.vehicle.findMany({ where });
+        if (!organizationId) {
+            logger.warn('[KPI] calculateAllVehiclesKPI llamado sin organizationId; no se devuelven datos');
+            return;
+        }
+        const vehicles = await prisma.vehicle.findMany({ where: { organizationId } });
 
         logger.info(`[KPI] Calculando KPIs para ${vehicles.length} vehículos`);
 

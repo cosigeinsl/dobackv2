@@ -81,6 +81,9 @@ router.post('/unified', upload.array('files', 20), async (req: Request, res: Res
             });
         }
 
+        // #region agent log - Unified upload entry (full flow debug)
+        fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'upload-unified.ts:unifiedEntry', message: 'Unified upload entry', data: { filesCount: files.length, fileNames: files.map((f: any) => f.originalname).slice(0, 10) }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'H_upload' }) }).catch(() => {});
+        // #endregion
         logger.info(`Recibidos ${files.length} archivos para procesar`, {
             organizationId,
             userId,

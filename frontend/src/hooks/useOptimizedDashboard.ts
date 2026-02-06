@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { logger } from '../utils/logger';
-import { useDashboardStats } from './useDashboardStats';
 import { useEmergencyDashboard } from './useEmergencyDashboard';
 
 interface OptimizedDashboardState {
@@ -61,41 +60,42 @@ export const useOptimizedDashboard = (config: DashboardConfig = {}): OptimizedDa
     const refreshTimerRef = useRef<NodeJS.Timeout | null>(null);
     const abortControllerRef = useRef<AbortController | null>(null);
     const lastRefreshRef = useRef<number>(0);
+    // Evitar múltiples inits por React Strict Mode (double-mount): solo una ejecución de loadDashboardData por montaje
+    const initialLoadDoneRef = useRef(false);
 
-    // Hooks existentes
-    const {
-        stats,
-        loading: statsLoading,
-        error: statsError
-    } = useDashboardStats();
-
+    // Una sola fuente: useEmergencyDashboard pide /api/dashboard/vehicles + /api/dashboard/stats (evita doble llamada a stats)
     const {
         vehicles,
         emergencyVehicles,
         availableVehicles,
-        stats: emergencyStats,
+        stats: dashboardStats,
         loading: emergencyLoading,
         error: emergencyError,
         loadDashboardData
     } = useEmergencyDashboard();
 
-    // Memoizar datos combinados para evitar recálculos innecesarios
-    const combinedData = useMemo(() => ({
-        stats: stats || {
-            totalVehicles: 0,
-            activeVehicles: 0,
-            totalAlerts: 0,
-            activeAlerts: 0
-        },
-        emergencyStats: emergencyStats || {
-            total: 0,
-            available: 0,
-            onEmergency: 0,
-            maintenance: 0,
-            offline: 0
-        },
-        vehicles: vehicles || []
-    }), [stats, emergencyStats, vehicles]);
+    // stats y emergencyStats comparten la misma respuesta de /api/dashboard/stats (totalVehicles, activeVehicles, totalAlerts, activeAlerts)
+    const combinedData = useMemo(() => {
+        const stats = dashboardStats && typeof dashboardStats === 'object'
+            ? {
+                totalVehicles: (dashboardStats as any).totalVehicles ?? 0,
+                activeVehicles: (dashboardStats as any).activeVehicles ?? 0,
+                totalAlerts: (dashboardStats as any).totalAlerts ?? 0,
+                activeAlerts: (dashboardStats as any).activeAlerts ?? 0
+            }
+            : { totalVehicles: 0, activeVehicles: 0, totalAlerts: 0, activeAlerts: 0 };
+        return {
+            stats,
+            emergencyStats: dashboardStats || {
+                total: 0,
+                available: 0,
+                onEmergency: 0,
+                maintenance: 0,
+                offline: 0
+            },
+            vehicles: vehicles || []
+        };
+    }, [dashboardStats, vehicles]);
 
     // Función para limpiar timers y abort controllers
     const cleanup = useCallback(() => {
@@ -149,30 +149,38 @@ export const useOptimizedDashboard = (config: DashboardConfig = {}): OptimizedDa
 
             logger.error('Error en refresh de datos:', error);
 
-            // Actualizar errores específicos
+            // Actualizar errores (stats y emergency comparten la misma fuente)
             setErrors(prev => ({
                 ...prev,
-                stats: statsError || null,
+                stats: emergencyError || null,
                 emergency: emergencyError || null
             }));
 
             // Incrementar contador de reintentos
             setRetryCount(prev => prev + 1);
         }
-    }, [loadDashboardData, statsError, emergencyError]);
+    }, [loadDashboardData, emergencyError]);
 
     // Función para forzar refresh
     const forceRefresh = useCallback(async () => {
         await refreshData(true);
     }, [refreshData]);
 
-    // Inicialización del dashboard
+    // Inicialización del dashboard (una sola ejecución de loadDashboardData por montaje; evita duplicados por Strict Mode)
     useEffect(() => {
         if (!isAuthenticated) {
             setIsInitializing(false);
             setIsReady(false);
             return;
         }
+
+        if (initialLoadDoneRef.current) {
+            // Segundo montaje (ej. React Strict Mode): no volver a pedir datos, solo marcar listo
+            setIsInitializing(false);
+            setIsReady(true);
+            return;
+        }
+        initialLoadDoneRef.current = true;
 
         const initializeDashboard = async () => {
             setIsInitializing(true);
@@ -187,6 +195,7 @@ export const useOptimizedDashboard = (config: DashboardConfig = {}): OptimizedDa
             } catch (error) {
                 logger.error('Error inicializando dashboard:', error);
                 setIsReady(false);
+                initialLoadDoneRef.current = false; // permitir reintento en siguiente mount
             } finally {
                 setIsInitializing(false);
             }

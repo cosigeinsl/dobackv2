@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { authService } from '../services/auth';
 import { apiService } from '../services/api';
+import { authService } from '../services/auth';
 import { AuthContextType, AuthState, RegisterPayload, UserRole } from '../types/auth';
 import { logger } from '../utils/logger';
 
@@ -78,7 +78,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           isInitialized
         });
 
-        // Si ya tenemos un usuario válido en localStorage, usarlo inmediatamente
+        // Si ya tenemos un usuario válido en localStorage, usarlo inmediatamente y refrescar perfil en segundo plano
         if (user && user.role && token) {
           logger.info('✅ Usuario válido encontrado, inicializando con datos locales');
           setState((prev) => ({
@@ -92,6 +92,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           // Configurar token en apiService
           apiService.setAuthToken(token);
           logger.info('🔑 Token configurado en apiService durante inicialización');
+
+          // Refrescar perfil desde BD para tener organizationId y datos actualizados (p. ej. tras cambio de org)
+          apiService.post('/api/auth/refresh-profile')
+            .then(profileResponse => {
+              if (profileResponse.success && profileResponse.data) {
+                authService['currentUser'] = profileResponse.data;
+                localStorage.setItem('auth_user', JSON.stringify(profileResponse.data));
+                setState((prev) => ({
+                  ...prev,
+                  user: profileResponse.data,
+                }));
+                logger.info('✅ Perfil actualizado desde backend (organizationId y datos al día)');
+              }
+            })
+            .catch(err => {
+              logger.debug('Refresh perfil al arranque falló (token puede haber expirado)', err);
+              // No limpiar sesión aquí: el token puede ser válido para otras rutas (p. ej. /api/dashboard/vehicles)
+              // y solo fallar refresh-profile por timing o configuración; si el token está realmente expirado,
+              // las peticiones posteriores devolverán 401 y el interceptor de api podrá actuar.
+            });
 
           return; // Salir temprano con usuario local válido
         }
@@ -186,7 +206,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               }));
             });
         } else {
-          logger.warn('⚠️ No hay token disponible');
+          logger.debug('No hay token disponible');
           setState((prev) => ({
             ...prev,
             isAuthenticated: false,
@@ -267,7 +287,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }));
 
       logger.info('Login exitoso', { userRole: user?.role, email: user?.email });
-      
+
       // ✅ Forzar un pequeño delay para asegurar que el estado se propague
       setTimeout(() => {
         logger.info('✅ AuthContext: Estado actualizado después del login', {

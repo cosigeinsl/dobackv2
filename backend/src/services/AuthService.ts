@@ -39,7 +39,8 @@ export class AuthService {
     public async login(credentials: LoginCredentials): Promise<AuthResponse> {
         try {
             const user = await prisma.user.findUnique({
-                where: { email: credentials.email }
+                where: { email: credentials.email },
+                include: { Organization: { select: { name: true } } }
             });
 
             if (!user) {
@@ -59,10 +60,13 @@ export class AuthService {
                 why: 'Login exitoso'
             });
 
+            const sanitized = this.sanitizeUser(user);
+            const userWithOrg = { ...sanitized, organizationName: user.Organization?.name ?? null };
+
             const result = {
                 success: true,
                 data: {
-                    user: this.sanitizeUser(user),
+                    user: userWithOrg,
                     access_token: tokens.accessToken,
                     refresh_token: tokens.refreshToken
                 }

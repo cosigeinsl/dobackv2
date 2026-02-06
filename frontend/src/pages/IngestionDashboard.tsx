@@ -41,8 +41,12 @@ import {
     DialogActions,
     DialogContent,
     DialogTitle,
+    FormControl,
     Grid,
+    InputLabel,
+    MenuItem,
     Paper,
+    Select,
     Snackbar,
     Table,
     TableBody,
@@ -157,6 +161,10 @@ const IngestionDashboard: React.FC = () => {
     const [fileWatcherLoading, setFileWatcherLoading] = useState(false);
     const [deletingSessions, setDeletingSessions] = useState(false);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+    const [vehiclesList, setVehiclesList] = useState<{ id: string; name: string; identifier: string }[]>([]);
+    const [vehicleToDeleteId, setVehicleToDeleteId] = useState<string>('');
+    const [deletingVehicleData, setDeletingVehicleData] = useState(false);
+    const [deleteVehicleConfirmOpen, setDeleteVehicleConfirmOpen] = useState(false);
 
     // Verificar que sea ADMIN o MANAGER (solo ahermoso@rugexport.de)
     useEffect(() => {
@@ -181,6 +189,7 @@ const IngestionDashboard: React.FC = () => {
             setAutoFindData(true);
             loadData();
             loadFileWatcherStatus();
+            loadVehicles();
             // ✅ CORRECCIÓN: NO usar setInterval automático - solo recargar manualmente
             // El auto-refresh cada 30s causaba problemas cuando el backend se reiniciaba
         }
@@ -207,6 +216,59 @@ const IngestionDashboard: React.FC = () => {
         } catch (err: any) {
             logger.warn('Error cargando estado de FileWatcher', err);
             // No es crítico, continuar sin estado
+        }
+    };
+
+    const loadVehicles = async () => {
+        try {
+            const res = await apiService.get<{ success: boolean; data?: { id: string; name: string; identifier: string }[] }>('/api/dashboard/vehicles');
+            if (res?.success && Array.isArray(res?.data)) {
+                setVehiclesList(res.data);
+                return;
+            }
+            const r2 = await apiService.get<{ success: boolean; data?: { id: string; name: string; identifier: string }[] }>('/api/vehicles');
+            if (r2?.success && Array.isArray(r2?.data)) {
+                setVehiclesList(r2.data);
+            }
+        } catch (err: unknown) {
+            logger.warn('Error cargando lista de vehículos', err);
+        }
+    };
+
+    const handleDeleteVehicleDataConfirm = async () => {
+        if (!vehicleToDeleteId) return;
+        try {
+            setDeletingVehicleData(true);
+            const response = await apiService.post<{ success: boolean; message?: string; error?: string }>(
+                '/api/ingestion/delete-vehicle-all-data',
+                { vehicleId: vehicleToDeleteId }
+            );
+            if (response?.success) {
+                setSnackbar({
+                    open: true,
+                    message: response.message || 'Datos del vehículo eliminados correctamente.',
+                    severity: 'success'
+                });
+                setVehicleToDeleteId('');
+                setDeleteVehicleConfirmOpen(false);
+                loadData();
+                loadVehicles();
+            } else {
+                setSnackbar({
+                    open: true,
+                    message: response?.error || 'Error al eliminar datos del vehículo.',
+                    severity: 'error'
+                });
+            }
+        } catch (err: any) {
+            logger.error('Error eliminando datos del vehículo', err);
+            setSnackbar({
+                open: true,
+                message: err?.message || 'Error al eliminar datos del vehículo.',
+                severity: 'error'
+            });
+        } finally {
+            setDeletingVehicleData(false);
         }
     };
 
@@ -480,7 +542,7 @@ const IngestionDashboard: React.FC = () => {
     };
 
     const handleForceRescanClick = () => {
-        setForceStartDate(getDefaultStartDate());
+        setForceStartDate(''); // Vacío = reprocesar todos los archivos; el usuario puede opcionalmente elegir una fecha
         setForceRescanDialogOpen(true);
     };
 
@@ -915,6 +977,58 @@ const IngestionDashboard: React.FC = () => {
                                 Actualizar Datos
                             </Button>
                         </Box>
+                    </CardContent>
+                </Card>
+
+                {/* Eliminar todos los datos de un vehículo */}
+                <Card sx={{ mb: 2, background: 'linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%)', border: '1px solid #FF9800' }}>
+                    <CardContent sx={{ p: 2 }}>
+                        <Typography variant="subtitle1" fontWeight="600" gutterBottom sx={{ display: 'flex', alignItems: 'center', mb: 1.5 }}>
+                            <DeleteIcon sx={{ mr: 1, color: '#E65100', fontSize: 20 }} />
+                            Eliminar todos los datos de un vehículo
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                            Se eliminarán de la BDD todas las sesiones, eventos, KPIs, archivos subidos y el propio vehículo. Esta acción es irreversible.
+                        </Typography>
+                        <Grid container spacing={2} alignItems="center">
+                            <Grid item xs={12} sm={6} md={4}>
+                                <FormControl fullWidth size="small">
+                                    <InputLabel id="vehicle-delete-select-label">Vehículo</InputLabel>
+                                    <Select
+                                        labelId="vehicle-delete-select-label"
+                                        value={vehicleToDeleteId}
+                                        label="Vehículo"
+                                        onChange={(e) => setVehicleToDeleteId(e.target.value)}
+                                        displayEmpty
+                                    >
+                                        <MenuItem value="">
+                                            <em>Seleccionar vehículo</em>
+                                        </MenuItem>
+                                        {vehiclesList.map((v) => (
+                                            <MenuItem key={v.id} value={v.id}>
+                                                {v.name} ({v.identifier})
+                                            </MenuItem>
+                                        ))}
+                                    </Select>
+                                </FormControl>
+                            </Grid>
+                            <Grid item xs={12} sm={6} md={4}>
+                                <Button
+                                    variant="contained"
+                                    color="error"
+                                    size="small"
+                                    startIcon={deletingVehicleData ? <CircularProgress size={16} /> : <DeleteIcon />}
+                                    onClick={() => setDeleteVehicleConfirmOpen(true)}
+                                    disabled={!vehicleToDeleteId || deletingVehicleData || scanning || processing}
+                                    sx={{
+                                        background: 'linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%)',
+                                        '&:hover': { background: 'linear-gradient(135deg, #b71c1c 0%, #8B0000 100%)' }
+                                    }}
+                                >
+                                    {deletingVehicleData ? 'Eliminando...' : 'Eliminar todos los datos'}
+                                </Button>
+                            </Grid>
+                        </Grid>
                     </CardContent>
                 </Card>
             </Box>
@@ -1500,10 +1614,10 @@ const IngestionDashboard: React.FC = () => {
                 </DialogTitle>
                 <DialogContent>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                        Selecciona el día a partir del cual buscar archivos. Solo se procesarán archivos con fecha igual o posterior a la seleccionada.
+                        Opcional: selecciona una fecha para procesar solo archivos desde ese día. Si dejas la fecha vacía, se procesarán todos los archivos de la carpeta.
                     </Typography>
                     <TextField
-                        label="Fecha de inicio"
+                        label="Fecha de inicio (opcional)"
                         type="date"
                         value={forceStartDate}
                         onChange={(e) => setForceStartDate(e.target.value)}
@@ -1525,7 +1639,7 @@ const IngestionDashboard: React.FC = () => {
                         onClick={handleForceRescan}
                         variant="contained"
                         color="warning"
-                        disabled={forceRescanning || !forceStartDate}
+                        disabled={forceRescanning}
                         startIcon={forceRescanning ? <CircularProgress size={20} /> : <RestartIcon />}
                     >
                         {forceRescanning ? 'Procesando...' : 'Forzar Reprocesamiento'}
@@ -1583,6 +1697,45 @@ const IngestionDashboard: React.FC = () => {
                         startIcon={deletingSessions ? <CircularProgress size={20} /> : <DeleteIcon />}
                     >
                         {deletingSessions ? 'Borrando...' : 'Sí, Borrar Todo'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* Dialog de confirmación para eliminar todos los datos de un vehículo */}
+            <Dialog
+                open={deleteVehicleConfirmOpen}
+                onClose={() => !deletingVehicleData && setDeleteVehicleConfirmOpen(false)}
+                maxWidth="sm"
+                fullWidth
+            >
+                <DialogTitle sx={{ color: 'error.main' }}>
+                    Eliminar todos los datos del vehículo
+                </DialogTitle>
+                <DialogContent>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                        Se eliminarán de la BDD todas las sesiones, eventos, KPIs, archivos subidos y el propio vehículo.
+                    </Typography>
+                    {vehicleToDeleteId && (
+                        <Typography variant="body2" fontWeight="600" sx={{ mb: 1 }}>
+                            Vehículo: {vehiclesList.find((v) => v.id === vehicleToDeleteId)?.name} ({vehiclesList.find((v) => v.id === vehicleToDeleteId)?.identifier})
+                        </Typography>
+                    )}
+                    <Typography variant="body2" color="error.main" fontWeight="600">
+                        Esta acción es irreversible. ¿Continuar?
+                    </Typography>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setDeleteVehicleConfirmOpen(false)} disabled={deletingVehicleData}>
+                        Cancelar
+                    </Button>
+                    <Button
+                        onClick={handleDeleteVehicleDataConfirm}
+                        variant="contained"
+                        color="error"
+                        disabled={deletingVehicleData}
+                        startIcon={deletingVehicleData ? <CircularProgress size={20} /> : <DeleteIcon />}
+                    >
+                        {deletingVehicleData ? 'Eliminando...' : 'Eliminar todo'}
                     </Button>
                 </DialogActions>
             </Dialog>

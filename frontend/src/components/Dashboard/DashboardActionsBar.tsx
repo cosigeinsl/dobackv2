@@ -1,6 +1,7 @@
 import React from 'react';
 import { Box, Button, useTheme } from '@mui/material';
 import { PictureAsPdf as PdfIcon } from '@mui/icons-material';
+import { toast } from 'react-hot-toast';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { logger } from '../../utils/logger';
 
@@ -23,7 +24,7 @@ const DashboardActionsBar: React.FC = () => {
             logger.info('DashboardActionsBar: PDF exportado exitosamente');
         } catch (error) {
             logger.error('DashboardActionsBar: Error en exportación PDF', { error });
-            alert('Error al exportar PDF. Por favor, inténtelo de nuevo.');
+            toast.error('Error al exportar PDF. Por favor, inténtelo de nuevo.');
         }
     };
 

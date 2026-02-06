@@ -25,10 +25,11 @@ export const securityHeaders = helmet({
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 });
 
-// Rate limiting para autenticación
+// Rate limiting para autenticación (en desarrollo más permisivo para evitar 429 al probar login)
+const authMaxAttempts = process.env.NODE_ENV === 'production' ? 10 : 30;
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutos
-  max: 5, // 5 intentos
+  max: authMaxAttempts,
   message: { error: 'Demasiados intentos de login, intenta de nuevo en 15 minutos' },
   standardHeaders: true,
   legacyHeaders: false,

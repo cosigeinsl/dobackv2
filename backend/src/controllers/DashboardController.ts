@@ -12,7 +12,7 @@ export class DashboardController {
 
     async getStats(req: AuthRequest, res: Response) {
         try {
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as any).orgId ?? req.user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso sin organizationId');
@@ -48,7 +48,7 @@ export class DashboardController {
 
     async getVehicleStats(req: AuthRequest, res: Response) {
         try {
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as any).orgId ?? req.user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso sin organizationId');
@@ -78,7 +78,7 @@ export class DashboardController {
 
     async getRecentSessions(req: AuthRequest, res: Response) {
         try {
-            const organizationId = req.user?.organizationId;
+            const organizationId = (req as any).orgId ?? req.user?.organizationId;
             const limit = parseInt(req.query.limit as string) || 5;
 
             if (!organizationId) {
@@ -93,24 +93,24 @@ export class DashboardController {
             const sessions = await this.dashboardService.getRecentSessions(organizationId, limit);
 
             logger.info('Sesiones recientes obtenidas exitosamente');
-            res.json(sessions);
+            res.json({ success: true, data: sessions });
         } catch (error) {
             logger.error('Error getting recent sessions:', error);
-            res.status(500).json({ error: 'Internal server error' });
+            res.status(500).json({ success: false, error: 'Error al obtener sesiones recientes' });
         }
     }
 
     async getAlarmsByType(req: Request, res: Response) {
         try {
-            const organizationId = (req as any).user?.organizationId;
+            const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
             if (!organizationId) {
-                return res.status(401).json({ error: 'Organization ID not found' });
+                return res.status(400).json({ success: false, error: 'Organization ID not found' });
             }
             const alarms = await this.dashboardService.getAlarmsByType(organizationId);
-            res.json(alarms);
+            res.json({ success: true, data: alarms });
         } catch (error) {
             logger.error('Error getting alarms by type:', error);
-            res.status(500).json({ error: 'Internal server error' });
+            res.status(500).json({ success: false, error: 'Error al obtener alarmas' });
         }
     }
 }

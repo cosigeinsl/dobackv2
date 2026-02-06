@@ -1,3 +1,8 @@
+/**
+ * API y tipos para KPIs y dashboard ejecutivo.
+ * Parte de las constantes (parques Alcobendas/Rozas, vehículos de ejemplo) son legacy/demo;
+ * para multi-org usar /api/parks y /api/vehicles con la organización del usuario.
+ */
 import { apiService } from '../services/api';
 import { ApiResponse } from '../types/api';
 import { logger } from '../utils/logger';
@@ -94,10 +99,10 @@ export const getDashboardKpis = () =>
     handleResponse<KpiDashboardResponse>(apiService.get('/api/kpis/summary'));
 
 export const getHeatmapData = () =>
-    handleResponse<HeatmapPoint[]>(apiService.get('/api/kpi/heatmap'));
+    handleResponse<HeatmapPoint[]>(apiService.get('/api/kpis/heatmap'));
 
 export const getSpeedingEvents = () =>
-    handleResponse<SpeedingEvent[]>(apiService.get('/api/kpi/speeding'));
+    handleResponse<SpeedingEvent[]>(apiService.get('/api/kpis/speeding'));
 
 // Nuevas APIs para el dashboard ejecutivo
 export const getExecutiveDashboard = (params?: {

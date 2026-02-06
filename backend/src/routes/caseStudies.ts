@@ -15,6 +15,7 @@
 
 import { Router, Request, Response } from 'express';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { CaseStudyService } from '../services/CaseStudyService';
 import pool from '../config/database';
 import { logger } from '../utils/logger';
@@ -22,8 +23,9 @@ import { logger } from '../utils/logger';
 const router = Router();
 const caseStudyService = new CaseStudyService(pool);
 
-// Middleware de autenticación para todas las rutas
+// Middleware de autenticación y organización para todas las rutas
 router.use(authenticate);
+router.use(requireOrg);
 
 /**
  * GET /api/case-studies/stats

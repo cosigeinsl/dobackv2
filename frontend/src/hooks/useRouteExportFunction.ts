@@ -25,10 +25,11 @@ interface Session {
  */
 export const useRouteExportFunction = () => {
     const { exportRouteReport, captureElementEnhanced } = usePDFExport();
-    const { options: exportOptions } = usePDFExportOptions();
+    const { getOptions } = usePDFExportOptions();
     const { vehicles = [] } = useGlobalFilters(); // ✅ CORRECCIÓN: Usar vehicles de useGlobalFilters como en BlackSpotsTab y SpeedAnalysisTab
 
     return useCallback(async (selectedSession: any, routeData: any, viewMode?: 'session' | 'day', allSessions?: Session[], eventDisplayMode?: 'none' | 'stability' | 'speed') => {
+        const exportOptions = getOptions();
         // ✅ CORRECCIÓN: Validación más robusta con logging detallado
         logger.info('🔍 [useRouteExportFunction] Validando datos para exportación', {
             hasSelectedSession: !!selectedSession,
@@ -654,12 +655,7 @@ export const useRouteExportFunction = () => {
                         eventsCount: session.events?.length || 0
                     }))
                 } : {}),
-                // ✅ MEJORA: Pasar opciones de exportación para optimización de imágenes
-                exportOptions: exportOptions ? {
-                    lightMode: exportOptions.lightMode,
-                    imageQuality: exportOptions.imageQuality,
-                    mapResolution: exportOptions.mapResolution
-                } : undefined
+                exportOptions: exportOptions ? { ...exportOptions } : undefined
             };
 
             logger.info('Llamando a exportRouteReport', {
@@ -707,6 +703,6 @@ export const useRouteExportFunction = () => {
             // Re-lanzar el error para que se muestre al usuario
             throw error;
         }
-    }, [captureElementEnhanced, exportRouteReport, exportOptions, vehicles]);
+    }, [captureElementEnhanced, exportRouteReport, getOptions, vehicles]);
 };
 

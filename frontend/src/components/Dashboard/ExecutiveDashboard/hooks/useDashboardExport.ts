@@ -3,6 +3,7 @@ import { useAuth } from '../../../../hooks/useAuth';
 import { useGlobalFilters } from '../../../../hooks/useGlobalFilters';
 import { useKPIsData } from '../../../../hooks/useUnifiedDataLoader';
 import { usePDFExport } from '../../../../hooks/usePDFExport';
+import { usePDFExportOptions } from '../../../../contexts/PDFExportOptionsContext';
 import { apiService } from '../../../../services/api';
 import {
     BlackSpotDetail,
@@ -22,6 +23,7 @@ import {
 } from '../../../../services/kpiService';
 import { logger } from '../../../../utils/logger';
 import { normalizeStabilityMetrics } from '../../../../utils/normalizeKPIs';
+import { PDF_BLACKSPOT_LIMITS, PDF_SPEED_VIOLATION_LIMITS, PDF_TABLE_LIMITS } from '../../../../utils/pdfLimits';
 import { BlackSpotsData, HeatmapData, ParksKPIs, SpeedViolation } from '../types';
 
 const TAB_LABELS: Record<number, string> = {
@@ -49,9 +51,6 @@ const EMPTY_PARKS_KPIS: ParksKPIs = {
     parkExitsToday: 0,
     parksData: []
 };
-
-const MAX_SPEED_ROWS = 40;
-const MAX_BLACKSPOT_ROWS = 15;
 
 const getOperationalKeyDetail = (key: number) => {
     return OPERATIONAL_KEY_DETAILS[key] ?? {
@@ -221,6 +220,7 @@ type KeyAggregate = {
  */
 export const useDashboardExport = () => {
     const { exportEnhancedTabToPDF } = usePDFExport();
+    const { getOptions } = usePDFExportOptions();
     const { data: kpisData } = useKPIsData();
     const states = kpisData?.states;
     const activity = kpisData?.activity;
@@ -506,6 +506,7 @@ export const useDashboardExport = () => {
 
                         try {
                             const response = await fetch(chartUrl);
+                            if (!response.ok) throw new Error(`QuickChart: ${response.status}`);
                             const blob = await response.blob();
                             const reader = new FileReader();
                             const base64Image = await new Promise<string>((resolve, reject) => {
@@ -518,10 +519,17 @@ export const useDashboardExport = () => {
                                 type: 'pie',
                                 title: 'Distribución de Eventos por Severidad',
                                 subtitle: `Total: ${formatNumber(totalIncidents)} eventos`,
+                                data: [],
                                 image: base64Image
                             });
                         } catch (fetchError) {
-                            logger.warn('Error generando gráfica de severidad', { fetchError });
+                            logger.warn('Error obteniendo gráfica de severidad (QuickChart)', { fetchError });
+                            charts.push({
+                                type: 'pie',
+                                title: 'Distribución de Eventos por Severidad',
+                                subtitle: 'Gráfica no disponible – comprobar conexión',
+                                data: []
+                            });
                         }
                     }
 
@@ -560,6 +568,7 @@ export const useDashboardExport = () => {
 
                         try {
                             const response = await fetch(chartUrl);
+                            if (!response.ok) throw new Error(`QuickChart: ${response.status}`);
                             const blob = await response.blob();
                             const reader = new FileReader();
                             const base64Image = await new Promise<string>((resolve, reject) => {
@@ -572,10 +581,17 @@ export const useDashboardExport = () => {
                                 type: 'bar',
                                 title: 'KPIs Principales del Periodo',
                                 subtitle: 'Resumen de métricas clave',
+                                data: [],
                                 image: base64Image
                             });
                         } catch (fetchError) {
-                            logger.warn('Error generando gráfica de KPIs', { fetchError });
+                            logger.warn('Error obteniendo gráfica de KPIs (QuickChart)', { fetchError });
+                            charts.push({
+                                type: 'bar',
+                                title: 'KPIs Principales del Periodo',
+                                subtitle: 'Gráfica no disponible – comprobar conexión',
+                                data: []
+                            });
                         }
                     }
                 } catch (error) {
@@ -645,7 +661,7 @@ export const useDashboardExport = () => {
                 }
             ];
 
-            const blackSpotDetails: BlackSpotDetail[] = clusters.slice(0, MAX_BLACKSPOT_ROWS).map((cluster, index) => {
+            const blackSpotDetails: BlackSpotDetail[] = clusters.slice(0, PDF_BLACKSPOT_LIMITS.MAX_BLACKSPOTS_IN_TABLE).map((cluster, index) => {
                 const severity = mapClusterSeverity(cluster.severity);
                 const matchingRank = ranking[index];
                 const location = matchingRank?.location ?? `${cluster.lat.toFixed(4)}, ${cluster.lng.toFixed(4)}`;
@@ -664,7 +680,7 @@ export const useDashboardExport = () => {
                 };
             });
 
-            const rankingRows = ranking.slice(0, MAX_BLACKSPOT_ROWS).map((entry, index) => {
+            const rankingRows = ranking.slice(0, PDF_BLACKSPOT_LIMITS.MAX_BLACKSPOTS_IN_TABLE).map((entry, index) => {
                 const cluster = clusters[index] ?? clusters.find(candidate => {
                     const location = `${candidate.lat.toFixed(4)}, ${candidate.lng.toFixed(4)}`;
                     return location === entry.location;
@@ -777,7 +793,7 @@ export const useDashboardExport = () => {
                 }
             ];
 
-            const violationDetails: SpeedViolationDetail[] = violations.slice(0, MAX_SPEED_ROWS).map(violation => {
+            const violationDetails: SpeedViolationDetail[] = violations.slice(0, PDF_SPEED_VIOLATION_LIMITS.MAX_VIOLATIONS_IN_TABLE).map(violation => {
                 const locationLabel = `${violation.location.lat.toFixed(4)}, ${violation.location.lng.toFixed(4)}`;
                 // ✅ CORRECCIÓN: Usar función helper para formatear vehículo - usar vehicleId real, no violation.id
                 const vehicleLabel = formatVehicleLabel({
@@ -811,7 +827,7 @@ export const useDashboardExport = () => {
                 footerText: `Total analizado: ${formatNumber(total)}`
             };
 
-            const topRows = violations.slice(0, Math.min(15, violations.length)).map((violation, index) => {
+            const topRows = violations.slice(0, Math.min(PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE, violations.length)).map((violation, index) => {
                 // ✅ CORRECCIÓN: Usar función helper para formatear vehículo - usar vehicleId real, no violation.id
                 const vehicleLabel = formatVehicleLabel({
                     vehicleName: violation.vehicleName,
@@ -1250,9 +1266,11 @@ export const useDashboardExport = () => {
             setError(null);
 
             const tabLabel = TAB_LABELS[tabIndex] ?? TAB_LABELS[0];
-            logger.info('Exportando pestaña del dashboard', { tabIndex, tabLabel });
+            const exportOptions = getOptions();
+            logger.info('Exportando pestaña del dashboard', { tabIndex, tabLabel, includeCharts: exportOptions.includeCharts });
 
-            const exportPayload = await buildExportData(tabIndex, data);
+            const exportPayload = await buildExportData(tabIndex, { ...data, exportOptions });
+            exportPayload.exportOptions = exportOptions;
             await exportEnhancedTabToPDF(exportPayload);
 
             logger.info('Pestaña exportada exitosamente', { tabLabel });
@@ -1264,7 +1282,7 @@ export const useDashboardExport = () => {
         } finally {
             setExporting(false);
         }
-    }, [buildExportData, exportEnhancedTabToPDF]);
+    }, [buildExportData, exportEnhancedTabToPDF, getOptions]);
 
     const exportFullDashboard = useCallback(async (data: ExportData) => {
         try {

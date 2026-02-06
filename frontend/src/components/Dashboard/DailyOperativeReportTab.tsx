@@ -124,7 +124,7 @@ export const DailyOperativeReportTab: React.FC = () => {
     const { data: vehiclesList = [] } = useVehicles();
     const { exportEnhancedTabToPDF } = usePDFExport();
     const { registerExportFunction, unregisterExportFunction } = usePDFExportContext();
-    const { options: exportOptions } = usePDFExportOptions();
+    const { getOptions } = usePDFExportOptions();
 
     const [activeSection, setActiveSection] = useState<number>(0);
     const [loading, setLoading] = useState(false);
@@ -604,6 +604,7 @@ export const DailyOperativeReportTab: React.FC = () => {
             return;
         }
 
+        const exportOptions = getOptions();
         try {
             logger.info('Exportando informe diario a PDF', {
                 vehicleId: selectedVehicleId,
@@ -794,19 +795,20 @@ export const DailyOperativeReportTab: React.FC = () => {
                 });
             }
 
-            // Preparar datos de exportación
+            // Preparar datos de exportación (respetar opciones de Exportación Avanzada)
             const exportData: any = {
                 tabName: 'Informe Diario Operativo',
                 tabIndex: 7,
                 subtitle: `${vehicleName} - ${dateStr}`,
                 description: `Informe operativo completo del día ${dateStr} para el vehículo ${vehicleName}`,
-                kpis: kpisForExport,
+                kpis: exportOptions.includeKPIs !== false ? kpisForExport : [],
                 sections: sections,
-                mapData: mapImage ? {
+                mapData: exportOptions.includeMaps !== false && mapImage ? {
                     image: mapImage,
                     title: 'Mapa Unificado del Día',
                     description: 'Recorridos y eventos del día'
                 } : undefined,
+                exportOptions,
                 filters: {
                     vehicle: vehicleName,
                     date: dateStr
@@ -819,7 +821,7 @@ export const DailyOperativeReportTab: React.FC = () => {
         } catch (err) {
             logger.error('Error exportando informe diario', { error: err });
         }
-    }, [selectedVehicleId, selectedDate, dailyKPIs, missions, aiAnalysis, vehiclesList, exportEnhancedTabToPDF, allRoutePoints, allEventPoints]);
+    }, [selectedVehicleId, selectedDate, dailyKPIs, missions, aiAnalysis, vehiclesList, exportEnhancedTabToPDF, getOptions, allRoutePoints, allEventPoints]);
 
     return (
         <Box sx={{ p: 0 }}>

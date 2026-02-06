@@ -600,19 +600,27 @@ export async function unifiedCacheMiddleware(req: Request, res: Response, next: 
             if (responseData && responseData.success && responseData.data) {
                 // ✅ Para violations: solo cachear si hay violaciones; evitar cache vacío que provoca BYPASSING CACHE
                 const isViolationsPath = req.path.includes('/violations');
-                let shouldSetCache = true;
-                if (isViolationsPath) {
-                    const violationsCount = Array.isArray(responseData.data)
+                // ✅ Para sesiones/visor: no cachear respuestas vacías (p. ej. día 8 enero sin cache previo) para permitir re-fetch
+                const isSessionsPath = req.path.includes('visor/bootstrap') || (req.path.includes('/sessions') && !req.path.includes('/sessions/'));
+                const sessionsCount = isSessionsPath
+                    ? (Array.isArray(responseData.data)
                         ? responseData.data.length
-                        : (responseData.data?.violations ? responseData.data.violations.length : 0);
-                    shouldSetCache = violationsCount > 0;
+                        : (responseData.data?.sessions ? responseData.data.sessions.length : 0))
+                    : 0;
+                const shouldSetCacheViolations = !isViolationsPath || (isViolationsPath && (Array.isArray(responseData.data) ? responseData.data.length : (responseData.data?.violations?.length ?? 0)) > 0);
+                const shouldSetCacheSessions = !isSessionsPath || sessionsCount > 0;
+                let shouldSetCache = shouldSetCacheViolations && shouldSetCacheSessions;
+                if (isViolationsPath) {
                     logger.info('🔍 unifiedCacheMiddleware - Guardando en cache para violations', {
                         key: cacheKey,
                         endpoint: req.path,
-                        violationsCount: violationsCount,
+                        violationsCount: Array.isArray(responseData.data) ? responseData.data.length : (responseData.data?.violations?.length ?? 0),
                         willCache: shouldSetCache,
                         ttl: config.ttl
                     });
+                }
+                if (isSessionsPath && sessionsCount === 0) {
+                    logger.debug('Cache omitido para respuesta sin sesiones (evitar cache vacío por día)', { path: req.path, query: req.query });
                 }
                 if (shouldSetCache) {
                     cacheInstance.set(cacheKey, responseData.data, config.ttl);

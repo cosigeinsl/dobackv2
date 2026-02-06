@@ -134,13 +134,15 @@ const searchSessions = async (config: SearchConfig): Promise<SearchResult> => {
     };
 };
 
-// Middleware de búsqueda
+// Middleware de búsqueda. En rutas autenticadas usar req.orgId/req.user; no confiar en query para organizationId.
 export const searchMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
+        const organizationId =
+            (req as any).orgId ?? (req as any).user?.organizationId ?? (req.query.organizationId != null ? String(req.query.organizationId) : undefined);
         const config: SearchConfig = {
             query: String(req.query.q ?? ''),
             type: req.query.type as 'vehicle' | 'event' | 'session' | 'all',
-            organizationId: req.query.organizationId != null ? String(req.query.organizationId) : undefined,
+            organizationId,
             limit: req.query.limit != null ? parseInt(String(req.query.limit), 10) : 10,
             offset: req.query.offset != null ? parseInt(String(req.query.offset), 10) : 0
         };

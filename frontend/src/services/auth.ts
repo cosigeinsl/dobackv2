@@ -33,16 +33,12 @@ class AuthService {
       if (userStr) {
         this.currentUser = JSON.parse(userStr) as User;
       }
-
-      const token = this.getToken();
-      if (token) {
-        apiService.setAuthToken(token);
-      }
-
+      // No llamar apiService aquí: evita dependencia circular (api.ts importa authService).
+      // AuthContext configura el token en apiService al arrancar.
       this.isInitialized = true;
     } catch (error) {
       logger.error('Error al inicializar AuthService', error);
-      this.clearAuth();
+      this.clearAuth(true);
     }
   }
 
@@ -51,13 +47,18 @@ class AuthService {
     localStorage.setItem(this.USER_KEY, JSON.stringify(user));
   }
 
-  private clearAuth() {
+  private clearAuth(deferApiService = false) {
     localStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.REFRESH_TOKEN_KEY);
     localStorage.removeItem(this.USER_KEY);
     this.currentUser = null;
-    apiService.removeAuthToken();
     this.isInitialized = true;
+    // Diferir removeAuthToken para evitar uso de apiService durante carga (dependencia circular)
+    if (deferApiService) {
+      setTimeout(() => { try { apiService.removeAuthToken(); } catch { /* api puede no estar listo */ } }, 0);
+    } else {
+      apiService.removeAuthToken();
+    }
   }
 
   private buildRegisterPayload(payload: RegisterPayload) {
@@ -293,7 +294,7 @@ class AuthService {
           this.clearAuth();
         }
       } else {
-        logger.warn('⚠️ No hay usuario en localStorage');
+        logger.debug('No hay usuario en localStorage');
       }
     } else {
       logger.debug('✅ Usuario ya en memoria:', this.currentUser);

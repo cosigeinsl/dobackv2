@@ -67,6 +67,8 @@ const FILE_TYPES: Omit<FileSelection, 'file'>[] = [
 
 const steps = ['Seleccionar vehículo y archivos', 'Procesar datos'];
 
+const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
+
 const MASS_UPLOAD_FIELD_MAP: Record<'stability' | 'gps' | 'rotativo', 'GPS' | 'ROTATIVO' | 'ESTABILIDAD'> = {
     stability: 'ESTABILIDAD',
     gps: 'GPS',
@@ -179,6 +181,11 @@ export const SubidaManualPage = () => {
     };
 
     const handleFileChange = (type: 'stability' | 'gps' | 'rotativo', file: File | null) => {
+        if (file && file.size > MAX_FILE_SIZE_BYTES) {
+            const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
+            setError(`El archivo "${file.name}" (${sizeMB} MB) supera el límite de 100 MB.`);
+            return;
+        }
         setSelectedFiles(prev => prev.map(item => 
             item.type === type ? { ...item, file } : item
         ));
@@ -186,8 +193,12 @@ export const SubidaManualPage = () => {
     };
 
     const handleCreateVehicle = async () => {
-        if (!newVehicleData.name || !newVehicleData.licensePlate) {
-            setError('El nombre y la matricula son obligatorios.');
+        if (!newVehicleData.name.trim()) {
+            setError('El nombre del vehículo es obligatorio.');
+            return;
+        }
+        if (!newVehicleData.licensePlate.trim()) {
+            setError('La matrícula es obligatoria.');
             return;
         }
 
@@ -288,7 +299,7 @@ export const SubidaManualPage = () => {
                         { file: null, ...FILE_TYPES[2] }
                     ]);
                     setActiveStep(0);
-                }, 3000);
+                }, 8000);
             } else {
                 setError(response.error ?? response.message ?? 'Error al subir los archivos.');
             }
@@ -598,7 +609,7 @@ export const SubidaManualPage = () => {
                     <Button 
                         onClick={handleCreateVehicle} 
                         variant="contained" 
-                        disabled={creatingVehicle || !newVehicleData.name || !newVehicleData.licensePlate}
+                        disabled={creatingVehicle || !newVehicleData.name.trim()}
                     >
                         {creatingVehicle ? 'Creando...' : 'Crear'}
                     </Button>

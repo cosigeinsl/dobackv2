@@ -2,11 +2,17 @@ import { prisma } from '../lib/prisma';
 import type { Vehicle } from '../types/vehicle';
 import { VehicleStatus } from '../types/enums';
 
+/**
+ * Repositorio de vehículos. Multi-tenant: en rutas por organización pasar siempre organizationId
+ * para no exponer datos de otras organizaciones. No usar findAll/findById/update/delete sin
+ * organizationId en APIs autenticadas por org.
+ */
 export class VehicleRepository {
-    async findAll(): Promise<Vehicle[]> {
+    async findAll(organizationId?: string): Promise<Vehicle[]> {
         const rows = await prisma.vehicle.findMany({
             where: {
-                active: true
+                active: true,
+                ...(organizationId != null && { organizationId })
             },
             orderBy: {
                 name: 'asc'
@@ -19,9 +25,12 @@ export class VehicleRepository {
         })) as Vehicle[];
     }
 
-    async findById(id: string): Promise<Vehicle | null> {
-        const v = await prisma.vehicle.findUnique({
-            where: { id }
+    async findById(id: string, organizationId?: string): Promise<Vehicle | null> {
+        const v = await prisma.vehicle.findFirst({
+            where: {
+                id,
+                ...(organizationId != null && { organizationId })
+            }
         });
         if (!v) return null;
         return { ...v, isActive: v.active, status: v.status as VehicleStatus } as Vehicle;
@@ -38,22 +47,28 @@ export class VehicleRepository {
         }) as Promise<Vehicle>;
     }
 
-    async update(id: string, data: Partial<Vehicle>): Promise<Vehicle> {
+    async update(id: string, data: Partial<Vehicle>, organizationId?: string): Promise<Vehicle> {
         const payload = { ...data } as Record<string, unknown>;
         if (payload.isActive !== undefined) {
             payload.active = payload.isActive;
             delete payload.isActive;
         }
         const v = await prisma.vehicle.update({
-            where: { id },
+            where: {
+                id,
+                ...(organizationId != null && { organizationId })
+            },
             data: payload as never
         });
         return { ...v, isActive: v.active, status: v.status as VehicleStatus } as Vehicle;
     }
 
-    async delete(id: string): Promise<Vehicle> {
+    async delete(id: string, organizationId?: string): Promise<Vehicle> {
         const v = await prisma.vehicle.update({
-            where: { id },
+            where: {
+                id,
+                ...(organizationId != null && { organizationId })
+            },
             data: { active: false, updatedAt: new Date() }
         });
         return { ...v, isActive: v.active, status: v.status as VehicleStatus } as Vehicle;

@@ -59,6 +59,7 @@ router.get('/metrics/vehicles/:vehicleId', async (req, res) => {
 // ✅ FASE 4 - PUNTO 9: Endurecer endpoint OFICIAL
 // Ruta para obtener estadísticas generales con filtros globales
 router.get('/stats', async (req, res) => {
+    const tStart = Date.now();
     try {
         // ✅ CORRECCIÓN P9: Eliminar req.query.organizationId - el controlador usa req.user.organizationId
         // Aplicar filtros globales si están presentes
@@ -75,6 +76,8 @@ router.get('/stats', async (req, res) => {
 
         logger.info('Dashboard stats with filters:', filters);
         await dashboardController.getStats(req, res);
+        const totalMs = Date.now() - tStart;
+        logger.info('⏱️ /api/dashboard/stats', { totalMs });
     } catch (error) {
         logger.error('Error en ruta /stats:', error);
         res.status(500).json({
@@ -87,8 +90,11 @@ router.get('/stats', async (req, res) => {
 
 // Ruta para obtener estadísticas de vehículos
 router.get('/vehicles', async (req, res) => {
+    const tStart = Date.now();
     try {
         await dashboardController.getVehicleStats(req, res);
+        const totalMs = Date.now() - tStart;
+        logger.info('⏱️ /api/dashboard/vehicles', { totalMs });
     } catch (error) {
         logger.error('Error en ruta /vehicles:', error);
         res.status(500).json({

@@ -27,19 +27,16 @@
 import {
     Build as BuildIcon,
     DirectionsCar as CarIcon,
+    Fence as FenceIcon,
     LocalFireDepartment as FireIcon,
     Home as HomeIcon,
-    Map as MapIcon,
     Speed as SpeedIcon,
-    Warning as WarningIcon,
-    LocationOn as LocationIcon,
-    Fence as FenceIcon
+    Warning as WarningIcon
 } from '@mui/icons-material';
 import {
     Box,
     Chip,
     Grid,
-    Paper,
     Typography,
     useMediaQuery,
     useTheme
@@ -51,17 +48,15 @@ import '../../styles/timeline-visual-improvements.css';
 import { logger } from '../../utils/logger';
 import { BeepEngine } from '../../utils/stabilometre/BeepEngine';
 import { calculateStabilometreState } from '../../utils/stabilometre/domain';
-import { RouteMap } from './RouteMap';
-import { StabilometreHUD } from './StabilometreHUD';
-import { TimelineControls } from './TimelineControls';
-import { TimelineControlsEnhanced } from './TimelineControlsEnhanced';
-import { TimelineScrubber } from './TimelineScrubber';
-import { RealtimeStats } from './RealtimeStats';
-import { UpcomingEvents } from './UpcomingEvents';
-import { StabilometreExpanded } from './StabilometreExpanded';
 import { CurrentInstantCard } from './CurrentInstantCard';
-import { TimelineSkeleton } from './TimelineSkeleton';
+import { RealtimeStats } from './RealtimeStats';
+import { RouteMap } from './RouteMap';
 import { ScreenReaderAnnouncer } from './ScreenReaderAnnouncer';
+import { StabilometreExpanded } from './StabilometreExpanded';
+import { StabilometreHUD } from './StabilometreHUD';
+import { TimelineScrubber } from './TimelineScrubber';
+import { TimelineSkeleton } from './TimelineSkeleton';
+import { UpcomingEvents } from './UpcomingEvents';
 
 interface TimelinePoint {
     idx: number;
@@ -214,6 +209,8 @@ interface OperationalTimelinePlayerProps {
     onInstantClick?: (anchorIdx: number) => void;
     onCurrentIdxChange?: (currentIdx: number) => void; // ✅ NUEVO: Callback para cambios de currentIdx
     onPlayingChange?: (isPlaying: boolean) => void; // ✅ NUEVO: Callback para cambios de isPlaying
+    /** Cuando true, el root no usa overflow:auto (evita scroll interno en visor embebido) */
+    noRootScroll?: boolean;
 }
 
 // ✅ NUEVO: Interface para métodos imperativos (ref)
@@ -264,7 +261,8 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
     onInstantClick,
     hideMap = false,
     onCurrentIdxChange,
-    onPlayingChange
+    onPlayingChange,
+    noRootScroll = false
 }, ref) => {
     const [currentIdx, setCurrentIdx] = useState(0);
     const [isPlaying, setIsPlaying] = useState(false);
@@ -408,7 +406,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                 const R = 6371; // Radio de la Tierra en km
                 const dLat = (lat2 - lat1) * Math.PI / 180;
                 const dLon = (lon2 - lon1) * Math.PI / 180;
-                const a = 
+                const a =
                     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
                     Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
                     Math.sin(dLon / 2) * Math.sin(dLon / 2);
@@ -439,7 +437,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
 
         // Velocidad promedio: usar oficial si está disponible, sino calcular
         let avgSpeedKmh = officialMetrics?.avgSpeed || 0;
-        
+
         if (!officialMetrics) {
             let totalSpeed = 0;
             let speedCount = 0;
@@ -587,11 +585,11 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
         const fiveMinutesAgo = currentTime - (5 * 60 * 1000);
 
         const history: Array<{ timestamp: string; si: number | null }> = [];
-        
+
         for (let i = Math.max(0, currentIdx - 300); i <= currentIdx; i++) {
             const point = timeline[i];
             const siData = siSeries[i];
-            
+
             if (point && siData && new Date(point.timestamp).getTime() >= fiveMinutesAgo) {
                 history.push({
                     timestamp: point.timestamp,
@@ -778,7 +776,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                         intervalIdRef.current = null;
                         return timeline.length - 1; // Mantenerse en el último punto
                     }
-                    
+
                     // ✅ NUEVO: Verificar si hay evento de estabilidad en el punto que vamos a alcanzar
                     if (pauseOnEventsRef.current && timeline[nextIdx]?.stability) {
                         logger.info('⏸️ Auto-pausa activada por evento de estabilidad en punto:', nextIdx);
@@ -821,7 +819,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                 if (deltaTimeMs > 0) {
                     // ✅ ARREGLO: Leer velocidad directamente del ref en cada frame
                     const currentSpeed = playSpeedRef.current;
-                    
+
                     // En modo tiempo real, el deltaTime es en milisegundos de JS (performance.now())
                     // pero representa tiempo "real" que pasó. Para simular velocidades, necesitamos
                     // multiplicar por la velocidad para que el playhead avance más rápido
@@ -842,7 +840,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                             setCurrentIdx(nextIdx);
                             // Actualizar playhead al timestamp del siguiente punto para evitar quedarse atascado
                             playheadMsRef.current = Math.max(playheadMsRef.current, timeline[nextIdx]?.tMs || playheadMsRef.current);
-                            
+
                             // ✅ NUEVO: Verificar si hay evento de estabilidad en el punto que acabamos de alcanzar
                             if (pauseOnEventsRef.current && timeline[nextIdx]?.stability) {
                                 logger.info('⏸️ Auto-pausa activada por evento de estabilidad en punto:', nextIdx);
@@ -854,7 +852,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                         // Solo actualizar si el nuevo índice es diferente y mayor (avanzar, no retroceder)
                         currentIdxRef.current = newIdx;
                         setCurrentIdx(newIdx);
-                        
+
                         // ✅ NUEVO: Verificar si hay evento de estabilidad en el punto que acabamos de alcanzar
                         if (pauseOnEventsRef.current && timeline[newIdx]?.stability) {
                             logger.info('⏸️ Auto-pausa activada por evento de estabilidad en punto:', newIdx);
@@ -1054,385 +1052,385 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
     }
 
     return (
-        <Box 
-            className="timeline-player-root" 
+        <Box
+            className="timeline-player-root"
             role="region"
             aria-label="Reproductor de Timeline Operativo"
             aria-live="polite"
-            sx={{ width: '100%', height: '100%', boxSizing: 'border-box', overflow: 'auto', m: 0, p: 0 }}
+            sx={{ width: '100%', height: '100%', boxSizing: 'border-box', overflow: noRootScroll ? 'hidden' : 'auto', m: 0, p: 0 }}
         >
             {/* Screen Reader Announcements */}
             <ScreenReaderAnnouncer
                 currentSpeed={currentInstant?.speedKmh}
                 currentEvent={
-                    eventsAtCurrent.stability?.tipo || 
+                    eventsAtCurrent.stability?.tipo ||
                     (eventsAtCurrent.speed ? 'Exceso de velocidad' : null) ||
                     (eventsAtCurrent.geofence ? `Geocerca: ${eventsAtCurrent.geofence.type === 'ENTER' ? 'Entrada' : 'Salida'}` : null)
                 }
                 currentSegment={activeSegment?.labelHuman || activeSegment?.nombre}
                 isPlaying={isPlaying}
             />
-            
-        <Grid container spacing={0} sx={{ 
-            width: '100%', 
-            maxWidth: '100%',
-            minHeight: '100%',
-            m: 0,
-            p: isMobile ? '1px' : '2px',
-            boxSizing: 'border-box',
-            gap: isMobile ? '1px' : '2px',
-            flexDirection: isMobile ? 'column' : 'row',
-            '& > .MuiGrid-item': { 
-                p: 0,
+
+            <Grid container spacing={0} sx={{
+                width: '100%',
+                maxWidth: '100%',
+                minHeight: '100%',
                 m: 0,
-                boxSizing: 'border-box'
-            } 
-        }}>
-            {/* 🔵 COLUMNA IZQUIERDA: Controles + Timeline + Datos (ocupa todo si hideMap=true) */}
-            <Grid item xs={12} md={hideMap ? 12 : 6} sx={{
-                p: 0,
-                m: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 0,
+                p: isMobile ? '1px' : '2px',
                 boxSizing: 'border-box',
-                alignItems: 'stretch',
-                order: isMobile ? 1 : 0
+                gap: isMobile ? '1px' : '2px',
+                flexDirection: isMobile ? 'column' : 'row',
+                '& > .MuiGrid-item': {
+                    p: 0,
+                    m: 0,
+                    boxSizing: 'border-box'
+                }
             }}>
-                {/* 1. Timeline Scrubber con Controles Integrados */}
-                <TimelineScrubber
-                    timeline={timeline}
-                    segments={segments}
-                    stabilityEvents={stabilityEvents}
-                    speedViolations={speedViolations}
-                    geofenceEvents={geofenceEvents}
-                    currentIdx={currentIdx}
-                    onScrub={handleScrub}
-                    onSegmentClick={handleSegmentClick}
-                    onEventClick={handleEventClick}
-                    isPlaying={isPlaying}
-                    playSpeed={playSpeed}
-                    playMode={playMode}
-                    pauseOnEvents={pauseOnEvents}
-                    highlightMode={highlightMode}
-                    onPlayPause={handlePlayPause}
-                    onStepBack={handleStepBack}
-                    onStepForward={handleStepForward}
-                    onSpeedChange={handleSpeedChange}
-                    onModeChange={handleModeChange}
-                    onPauseOnEventsChange={handlePauseOnEventsChange}
-                    onHighlightModeChange={handleHighlightModeChange}
-                    onJumpToNextEvent={jumpToNextEvent}
-                />
-
-                {/* Leyenda en dos líneas */}
-                <Box sx={{ 
-                    px: 0.5,
-                    py: 0.25,
-                    mb: 0.25,
-                    borderRadius: 1,
-                    bgcolor: 'background.paper',
-                    border: '1px solid',
-                    borderColor: 'divider'
+                {/* 🔵 COLUMNA IZQUIERDA: Controles + Timeline + Datos (ocupa todo si hideMap=true) */}
+                <Grid item xs={12} md={hideMap ? 12 : 6} sx={{
+                    p: 0,
+                    m: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 0,
+                    boxSizing: 'border-box',
+                    alignItems: 'stretch',
+                    order: isMobile ? 1 : 0
                 }}>
-                    {/* Primera línea: Estados */}
-                    <Box sx={{ 
-                        display: 'flex', 
-                        gap: 0.25, 
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                        mb: 0.25
+                    {/* 1. Timeline Scrubber con Controles Integrados */}
+                    <TimelineScrubber
+                        timeline={timeline}
+                        segments={segments}
+                        stabilityEvents={stabilityEvents}
+                        speedViolations={speedViolations}
+                        geofenceEvents={geofenceEvents}
+                        currentIdx={currentIdx}
+                        onScrub={handleScrub}
+                        onSegmentClick={handleSegmentClick}
+                        onEventClick={handleEventClick}
+                        isPlaying={isPlaying}
+                        playSpeed={playSpeed}
+                        playMode={playMode}
+                        pauseOnEvents={pauseOnEvents}
+                        highlightMode={highlightMode}
+                        onPlayPause={handlePlayPause}
+                        onStepBack={handleStepBack}
+                        onStepForward={handleStepForward}
+                        onSpeedChange={handleSpeedChange}
+                        onModeChange={handleModeChange}
+                        onPauseOnEventsChange={handlePauseOnEventsChange}
+                        onHighlightModeChange={handleHighlightModeChange}
+                        onJumpToNextEvent={jumpToNextEvent}
+                    />
+
+                    {/* Leyenda en dos líneas */}
+                    <Box sx={{
+                        px: 0.5,
+                        py: 0.25,
+                        mb: 0.25,
+                        borderRadius: 1,
+                        bgcolor: 'background.paper',
+                        border: '1px solid',
+                        borderColor: 'divider'
                     }}>
-                        <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'text.secondary', mr: 0.25, fontWeight: 600 }}>
-                            Estados:
-                        </Typography>
-                        {Object.entries(OP_KEY_INFO).map(([key, info]) => {
-                            const label = key === '0' ? 'Taller' : info.name;
-                            return (
-                                <Chip
-                                    key={key}
-                                    icon={React.cloneElement(info.icon, { sx: { fontSize: '0.7rem' } })}
-                                    label={label}
-                                    size="small"
-                                    sx={{
-                                        height: '20px',
-                                        fontSize: '0.65rem',
-                                        bgcolor: `${info.color}15`,
-                                        color: info.color,
-                                        border: `1px solid ${info.color}40`,
-                                        '& .MuiChip-icon': {
-                                            fontSize: '0.7rem',
-                                            color: info.color,
-                                            marginLeft: '2px'
-                                        },
-                                    '& .MuiChip-label': { 
-                                        padding: '0 3px',
-                                        fontWeight: 500
-                                    }
-                                    }}
-                                />
-                            );
-                        })}
-                    </Box>
-
-                    {/* Segunda línea: Eventos */}
-                    <Box sx={{ 
-                        display: 'flex', 
-                        gap: 0.25, 
-                        flexWrap: 'wrap',
-                        alignItems: 'center'
-                    }}>
-                        <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'text.secondary', mr: 0.25, fontWeight: 600 }}>
-                            Eventos:
-                        </Typography>
-                        {/* Eventos de estabilidad */}
-                        <Chip
-                            icon={<WarningIcon sx={{ fontSize: '0.7rem' }} />}
-                            label="Grave"
-                            size="small"
-                            sx={{
-                                height: '20px',
-                                fontSize: '0.65rem',
-                                bgcolor: '#dc262615',
-                                color: '#dc2626',
-                                border: '1px solid #dc262640',
-                                '& .MuiChip-icon': { fontSize: '0.7rem', color: '#dc2626', marginLeft: '2px' },
-                                '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
-                            }}
-                        />
-                        <Chip
-                            icon={<WarningIcon sx={{ fontSize: '0.7rem' }} />}
-                            label="Moderada"
-                            size="small"
-                            sx={{
-                                height: '20px',
-                                fontSize: '0.65rem',
-                                bgcolor: '#ea580c15',
-                                color: '#ea580c',
-                                border: '1px solid #ea580c40',
-                                '& .MuiChip-icon': { fontSize: '0.7rem', color: '#ea580c', marginLeft: '2px' },
-                                '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
-                            }}
-                        />
-                        <Chip
-                            icon={<WarningIcon sx={{ fontSize: '0.7rem' }} />}
-                            label="Leve"
-                            size="small"
-                            sx={{
-                                height: '20px',
-                                fontSize: '0.65rem',
-                                bgcolor: '#facc1515',
-                                color: '#b45309',
-                                border: '1px solid #facc1540',
-                                '& .MuiChip-icon': { fontSize: '0.7rem', color: '#b45309', marginLeft: '2px' },
-                                '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
-                            }}
-                        />
-                        {/* Evento de velocidad */}
-                        <Chip
-                            icon={<SpeedIcon sx={{ fontSize: '0.7rem' }} />}
-                            label="Velocidad"
-                            size="small"
-                            sx={{
-                                height: '20px',
-                                fontSize: '0.65rem',
-                                bgcolor: '#8b5cf615',
-                                color: '#8b5cf6',
-                                border: '1px solid #8b5cf640',
-                                '& .MuiChip-icon': { fontSize: '0.7rem', color: '#8b5cf6', marginLeft: '2px' },
-                                '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
-                            }}
-                        />
-                        {/* Eventos de geofencia */}
-                        <Chip
-                            icon={<FenceIcon sx={{ fontSize: '0.7rem' }} />}
-                            label="Entrada"
-                            size="small"
-                            sx={{
-                                height: '20px',
-                                fontSize: '0.65rem',
-                                bgcolor: '#22c55e15',
-                                color: '#16a34a',
-                                border: '1px solid #22c55e40',
-                                '& .MuiChip-icon': { fontSize: '0.7rem', color: '#16a34a', marginLeft: '2px' },
-                                '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
-                            }}
-                        />
-                        <Chip
-                            icon={<FenceIcon sx={{ fontSize: '0.7rem' }} />}
-                            label="Salida"
-                            size="small"
-                            sx={{
-                                height: '20px',
-                                fontSize: '0.65rem',
-                                bgcolor: '#1e40af15',
-                                color: '#1e40af',
-                                border: '1px solid #1e40af40',
-                                '& .MuiChip-icon': { fontSize: '0.7rem', color: '#1e40af', marginLeft: '2px' },
-                                '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
-                            }}
-                        />
-                    </Box>
-                </Box>
-
-                {/* 2. Estado Actual + Eventos (Componente Unificado) */}
-                <CurrentInstantCard
-                    currentInstant={currentInstant}
-                    activeSegment={activeSegment}
-                    eventsAtCurrent={eventsAtCurrent}
-                    onInstantClick={onInstantClick}
-                />
-
-                {/* 3. Tiempos Acumulados */}
-                {currentInstant?.accumulatedTimes && (
-                    <>
-                        <Box sx={{ 
-                            display: 'flex', 
-                            alignItems: 'center', 
+                        {/* Primera línea: Estados */}
+                        <Box sx={{
+                            display: 'flex',
                             gap: 0.25,
                             flexWrap: 'wrap',
-                            p: '2px',
-                            m: 0,
-                            mb: '2px',
-                            borderRadius: '2px',
-                            bgcolor: '#ffffff',
-                            border: '1px solid #e5e7eb',
-                            transition: 'all 0.2s ease',
-                            '&:hover': {
-                                bgcolor: '#f9fafb',
-                                borderColor: '#d1d5db'
-                            }
+                            alignItems: 'center',
+                            mb: 0.25
                         }}>
+                            <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'text.secondary', mr: 0.25, fontWeight: 600 }}>
+                                Estados:
+                            </Typography>
                             {Object.entries(OP_KEY_INFO).map(([key, info]) => {
-                                const seconds = currentInstant.accumulatedTimes![Number(key)] || 0;
-                                if (seconds === 0) return null;
-
+                                const label = key === '0' ? 'Taller' : info.name;
                                 return (
                                     <Chip
                                         key={key}
-                                        icon={info.icon as React.ReactElement}
-                                        label={`${info.name}: ${formatDuration(seconds)}`}
+                                        icon={React.cloneElement(info.icon, { sx: { fontSize: '0.7rem' } })}
+                                        label={label}
                                         size="small"
                                         sx={{
+                                            height: '20px',
+                                            fontSize: '0.65rem',
                                             bgcolor: `${info.color}15`,
                                             color: info.color,
                                             border: `1px solid ${info.color}40`,
-                                            height: '18px',
-                                            fontSize: '0.65rem',
-                                            fontWeight: 500,
                                             '& .MuiChip-icon': {
                                                 fontSize: '0.7rem',
-                                                marginLeft: '3px',
-                                                color: info.color
+                                                color: info.color,
+                                                marginLeft: '2px'
                                             },
-                                            '& .MuiChip-label': { padding: '0 2px' },
-                                            transition: 'all 0.2s ease',
-                                            '&:hover': {
-                                                bgcolor: `${info.color}25`,
-                                                transform: 'translateY(-1px)',
-                                                boxShadow: `0 2px 4px ${info.color}30`
+                                            '& .MuiChip-label': {
+                                                padding: '0 3px',
+                                                fontWeight: 500
                                             }
                                         }}
                                     />
                                 );
                             })}
                         </Box>
-                    </>
-                )}
 
-                {/* 4. Estadísticas en Tiempo Real */}
-                <RealtimeStats
-                    distanceKm={realtimeStats.distanceKm}
-                    totalDistanceKm={realtimeStats.totalDistanceKm}
-                    avgSpeedKmh={realtimeStats.avgSpeedKmh}
-                    eventsCount={realtimeStats.eventsCount}
-                    totalEventsCount={realtimeStats.totalEventsCount}
-                />
+                        {/* Segunda línea: Eventos */}
+                        <Box sx={{
+                            display: 'flex',
+                            gap: 0.25,
+                            flexWrap: 'wrap',
+                            alignItems: 'center'
+                        }}>
+                            <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'text.secondary', mr: 0.25, fontWeight: 600 }}>
+                                Eventos:
+                            </Typography>
+                            {/* Eventos de estabilidad */}
+                            <Chip
+                                icon={<WarningIcon sx={{ fontSize: '0.7rem' }} />}
+                                label="Grave"
+                                size="small"
+                                sx={{
+                                    height: '20px',
+                                    fontSize: '0.65rem',
+                                    bgcolor: '#dc262615',
+                                    color: '#dc2626',
+                                    border: '1px solid #dc262640',
+                                    '& .MuiChip-icon': { fontSize: '0.7rem', color: '#dc2626', marginLeft: '2px' },
+                                    '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
+                                }}
+                            />
+                            <Chip
+                                icon={<WarningIcon sx={{ fontSize: '0.7rem' }} />}
+                                label="Moderada"
+                                size="small"
+                                sx={{
+                                    height: '20px',
+                                    fontSize: '0.65rem',
+                                    bgcolor: '#ea580c15',
+                                    color: '#ea580c',
+                                    border: '1px solid #ea580c40',
+                                    '& .MuiChip-icon': { fontSize: '0.7rem', color: '#ea580c', marginLeft: '2px' },
+                                    '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
+                                }}
+                            />
+                            <Chip
+                                icon={<WarningIcon sx={{ fontSize: '0.7rem' }} />}
+                                label="Leve"
+                                size="small"
+                                sx={{
+                                    height: '20px',
+                                    fontSize: '0.65rem',
+                                    bgcolor: '#facc1515',
+                                    color: '#b45309',
+                                    border: '1px solid #facc1540',
+                                    '& .MuiChip-icon': { fontSize: '0.7rem', color: '#b45309', marginLeft: '2px' },
+                                    '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
+                                }}
+                            />
+                            {/* Evento de velocidad */}
+                            <Chip
+                                icon={<SpeedIcon sx={{ fontSize: '0.7rem' }} />}
+                                label="Velocidad"
+                                size="small"
+                                sx={{
+                                    height: '20px',
+                                    fontSize: '0.65rem',
+                                    bgcolor: '#8b5cf615',
+                                    color: '#8b5cf6',
+                                    border: '1px solid #8b5cf640',
+                                    '& .MuiChip-icon': { fontSize: '0.7rem', color: '#8b5cf6', marginLeft: '2px' },
+                                    '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
+                                }}
+                            />
+                            {/* Eventos de geofencia */}
+                            <Chip
+                                icon={<FenceIcon sx={{ fontSize: '0.7rem' }} />}
+                                label="Entrada"
+                                size="small"
+                                sx={{
+                                    height: '20px',
+                                    fontSize: '0.65rem',
+                                    bgcolor: '#22c55e15',
+                                    color: '#16a34a',
+                                    border: '1px solid #22c55e40',
+                                    '& .MuiChip-icon': { fontSize: '0.7rem', color: '#16a34a', marginLeft: '2px' },
+                                    '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
+                                }}
+                            />
+                            <Chip
+                                icon={<FenceIcon sx={{ fontSize: '0.7rem' }} />}
+                                label="Salida"
+                                size="small"
+                                sx={{
+                                    height: '20px',
+                                    fontSize: '0.65rem',
+                                    bgcolor: '#1e40af15',
+                                    color: '#1e40af',
+                                    border: '1px solid #1e40af40',
+                                    '& .MuiChip-icon': { fontSize: '0.7rem', color: '#1e40af', marginLeft: '2px' },
+                                    '& .MuiChip-label': { padding: '0 3px', fontWeight: 500 }
+                                }}
+                            />
+                        </Box>
+                    </Box>
 
-                {/* 5. Próximos Eventos */}
-                <UpcomingEvents
-                    timeline={timeline}
-                    currentIdx={currentIdx}
-                    maxEvents={3}
-                    onEventClick={handleScrub}
-                />
+                    {/* 2. Estado Actual + Eventos (Componente Unificado) */}
+                    <CurrentInstantCard
+                        currentInstant={currentInstant}
+                        activeSegment={activeSegment}
+                        eventsAtCurrent={eventsAtCurrent}
+                        onInstantClick={onInstantClick}
+                    />
 
-            </Grid>
+                    {/* 3. Tiempos Acumulados */}
+                    {currentInstant?.accumulatedTimes && (
+                        <>
+                            <Box sx={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 0.25,
+                                flexWrap: 'wrap',
+                                p: '2px',
+                                m: 0,
+                                mb: '2px',
+                                borderRadius: '2px',
+                                bgcolor: '#ffffff',
+                                border: '1px solid #e5e7eb',
+                                transition: 'all 0.2s ease',
+                                '&:hover': {
+                                    bgcolor: '#f9fafb',
+                                    borderColor: '#d1d5db'
+                                }
+                            }}>
+                                {Object.entries(OP_KEY_INFO).map(([key, info]) => {
+                                    const seconds = currentInstant.accumulatedTimes![Number(key)] || 0;
+                                    if (seconds === 0) return null;
 
-            {/* 🟢 COLUMNA DERECHA: Stabilometre + Mapa (oculto si hideMap=true) */}
-            {!hideMap && (
-                <Grid item xs={12} md={6} sx={{ 
-                    p: 0,
-                    m: 0,
-                    display: 'flex', 
-                    flexDirection: 'column',
-                    gap: 0,
-                    boxSizing: 'border-box',
-                    alignItems: 'stretch',
-                    order: isMobile ? 2 : 0,
-                    minHeight: isMobile ? '400px' : '600px'
-                }}>
-                {/* 1. Stabilometre HUD */}
-                {stabilometreSettings.enabled && (
-                    stabilometreMode === 'compact' ? (
-                        <StabilometreHUD
-                            state={stabilometreState}
-                            isPlaying={isPlaying}
-                            onMute={toggleMuted}
-                            maxGapMsUsed={maxGapMsUsed}
-                            enabled={stabilometreSettings.enabled}
-                            muted={stabilometreSettings.muted}
-                            onToggleEnabled={toggleEnabled}
-                            hasStabilityEvent={!!eventsAtCurrent.stability}
-                            onToggleExpanded={() => setStabilometreMode('expanded')}
-                            siHistory={siHistory}
-                            // ✅ NUEVO: Pasar dirección y aceleración lateral desde evento actual
-                            turnDirection={currentInstant?.stability?.turnDirection}
-                            lateralAccel={currentInstant?.stability?.lateralAccel}
-                        />
-                    ) : (
-                        <StabilometreExpanded
-                            state={stabilometreState}
-                            isPlaying={isPlaying}
-                            onMute={toggleMuted}
-                            onToggleMode={() => setStabilometreMode('compact')}
-                            maxGapMsUsed={maxGapMsUsed}
-                            muted={stabilometreSettings.muted}
-                            siHistory={siHistory}
-                        />
-                    )
-                )}
+                                    return (
+                                        <Chip
+                                            key={key}
+                                            icon={info.icon as React.ReactElement}
+                                            label={`${info.name}: ${formatDuration(seconds)}`}
+                                            size="small"
+                                            sx={{
+                                                bgcolor: `${info.color}15`,
+                                                color: info.color,
+                                                border: `1px solid ${info.color}40`,
+                                                height: '18px',
+                                                fontSize: '0.65rem',
+                                                fontWeight: 500,
+                                                '& .MuiChip-icon': {
+                                                    fontSize: '0.7rem',
+                                                    marginLeft: '3px',
+                                                    color: info.color
+                                                },
+                                                '& .MuiChip-label': { padding: '0 2px' },
+                                                transition: 'all 0.2s ease',
+                                                '&:hover': {
+                                                    bgcolor: `${info.color}25`,
+                                                    transform: 'translateY(-1px)',
+                                                    boxShadow: `0 2px 4px ${info.color}30`
+                                                }
+                                            }}
+                                        />
+                                    );
+                                })}
+                            </Box>
+                        </>
+                    )}
 
-                {/* Mapa */}
-                <Box
-                    sx={{
-                        flex: 1,
-                        minHeight: isMobile ? 300 : 200,
-                        height: isMobile ? '400px' : '100%',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        overflow: 'hidden',
-                        m: 0,
-                        p: 0
-                    }}
-                >
-                    <RouteMap
-                        ruta={ruta}
+                    {/* 4. Estadísticas en Tiempo Real */}
+                    <RealtimeStats
+                        distanceKm={realtimeStats.distanceKm}
+                        totalDistanceKm={realtimeStats.totalDistanceKm}
+                        avgSpeedKmh={realtimeStats.avgSpeedKmh}
+                        eventsCount={realtimeStats.eventsCount}
+                        totalEventsCount={realtimeStats.totalEventsCount}
+                    />
+
+                    {/* 5. Próximos Eventos */}
+                    <UpcomingEvents
                         timeline={timeline}
                         currentIdx={currentIdx}
-                        showRouteUntilCurrent={true}
-                        highlightActiveSegment={true}
-                        onPointClick={(anchorIdx) => handleScrub(anchorIdx)}
-                        onEventClick={(type, anchorIdx) => {
-                            if (anchorIdx !== undefined) {
-                                handleScrub(anchorIdx);
-                            }
-                        }}
+                        maxEvents={3}
+                        onEventClick={handleScrub}
                     />
-                </Box>
+
+                </Grid>
+
+                {/* 🟢 COLUMNA DERECHA: Stabilometre + Mapa (oculto si hideMap=true) */}
+                {!hideMap && (
+                    <Grid item xs={12} md={6} sx={{
+                        p: 0,
+                        m: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 0,
+                        boxSizing: 'border-box',
+                        alignItems: 'stretch',
+                        order: isMobile ? 2 : 0,
+                        minHeight: isMobile ? '400px' : '600px'
+                    }}>
+                        {/* 1. Stabilometre HUD */}
+                        {stabilometreSettings.enabled && (
+                            stabilometreMode === 'compact' ? (
+                                <StabilometreHUD
+                                    state={stabilometreState}
+                                    isPlaying={isPlaying}
+                                    onMute={toggleMuted}
+                                    maxGapMsUsed={maxGapMsUsed}
+                                    enabled={stabilometreSettings.enabled}
+                                    muted={stabilometreSettings.muted}
+                                    onToggleEnabled={toggleEnabled}
+                                    hasStabilityEvent={!!eventsAtCurrent.stability}
+                                    onToggleExpanded={() => setStabilometreMode('expanded')}
+                                    siHistory={siHistory}
+                                    // ✅ NUEVO: Pasar dirección y aceleración lateral desde evento actual
+                                    turnDirection={currentInstant?.stability?.turnDirection}
+                                    lateralAccel={currentInstant?.stability?.lateralAccel}
+                                />
+                            ) : (
+                                <StabilometreExpanded
+                                    state={stabilometreState}
+                                    isPlaying={isPlaying}
+                                    onMute={toggleMuted}
+                                    onToggleMode={() => setStabilometreMode('compact')}
+                                    maxGapMsUsed={maxGapMsUsed}
+                                    muted={stabilometreSettings.muted}
+                                    siHistory={siHistory}
+                                />
+                            )
+                        )}
+
+                        {/* Mapa */}
+                        <Box
+                            sx={{
+                                flex: 1,
+                                minHeight: isMobile ? 300 : 200,
+                                height: isMobile ? '400px' : '100%',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                overflow: 'hidden',
+                                m: 0,
+                                p: 0
+                            }}
+                        >
+                            <RouteMap
+                                ruta={ruta}
+                                timeline={timeline}
+                                currentIdx={currentIdx}
+                                showRouteUntilCurrent={true}
+                                highlightActiveSegment={true}
+                                onPointClick={(anchorIdx) => handleScrub(anchorIdx)}
+                                onEventClick={(type, anchorIdx) => {
+                                    if (anchorIdx !== undefined) {
+                                        handleScrub(anchorIdx);
+                                    }
+                                }}
+                            />
+                        </Box>
+                    </Grid>
+                )}
             </Grid>
-            )}
-        </Grid>
         </Box>
     );
 });

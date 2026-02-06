@@ -36,12 +36,15 @@ const validateTelemetryData = (data: any): TelemetryData => {
     };
 };
 
-// Procesar datos de telemetría
-const processTelemetryData = async (data: TelemetryData) => {
+// Procesar datos de telemetría (organizationId opcional para restricción multi-tenant)
+const processTelemetryData = async (data: TelemetryData, organizationId?: string) => {
     try {
         // Verificar si el vehículo existe
-        const vehicle = await prisma.vehicle.findUnique({
-            where: { id: data.vehicleId }
+        const vehicle = await prisma.vehicle.findFirst({
+            where: {
+                id: data.vehicleId,
+                ...(organizationId != null && { organizationId })
+            }
         });
 
         if (!vehicle) {
@@ -123,7 +126,8 @@ const processTelemetryData = async (data: TelemetryData) => {
 export const telemetryMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const telemetryData = validateTelemetryData(req.body);
-        await processTelemetryData(telemetryData);
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+        await processTelemetryData(telemetryData, organizationId);
         next();
     } catch (error) {
         next(error);

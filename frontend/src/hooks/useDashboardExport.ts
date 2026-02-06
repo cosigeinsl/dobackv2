@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { toast } from 'react-hot-toast';
 import { usePDFExport } from './usePDFExport';
 import { usePDFExportOptions } from '../contexts/PDFExportOptionsContext';
 import { useRouteExportFunction } from '../components/sessions/SessionsAndRoutesView';
@@ -33,14 +34,15 @@ export const useDashboardExport = ({
     selectedSessionData
 }: UseDashboardExportProps) => {
     const { exportEnhancedTabToPDF, captureElementEnhanced, isExporting } = usePDFExport();
-    const { options: exportOptions } = usePDFExportOptions();
+    const { getOptions } = usePDFExportOptions();
     const exportRouteFunction = useRouteExportFunction();
     const { filters } = useGlobalFilters();
     const { user } = useAuth();
 
     const handleExportEnhancedPDF = useCallback(async () => {
         try {
-            logger.info('Iniciando exportación de PDF mejorado', { activeTab, filters });
+            const exportOptions = getOptions();
+            logger.info('Iniciando exportación de PDF mejorado', { activeTab, filters, includeCharts: exportOptions.includeCharts });
 
             const appliedFilters = {
                 vehicles: filters.vehicles && filters.vehicles.length > 0
@@ -111,7 +113,7 @@ export const useDashboardExport = ({
                         // ✅ NUEVO: Metadatos del reporte
                         reportId: generateReportId(),
                         generatedAt: new Date(),
-                        generatedBy: user?.email || 'Sistema',
+                        generatedBy: user?.name || user?.email || 'Sistema',
                         organizationName: user?.organizationName || undefined
                     };
                     break;
@@ -159,7 +161,7 @@ export const useDashboardExport = ({
                         // ✅ NUEVO: Metadatos del reporte
                         reportId: generateReportId(),
                         generatedAt: new Date(),
-                        generatedBy: user?.email || 'Sistema',
+                        generatedBy: user?.name || user?.email || 'Sistema',
                         organizationName: user?.organizationName || undefined
                     };
                     break;
@@ -216,7 +218,7 @@ export const useDashboardExport = ({
                         // ✅ NUEVO: Metadatos del reporte
                         reportId: generateReportId(),
                         generatedAt: new Date(),
-                        generatedBy: user?.email || 'Sistema',
+                        generatedBy: user?.name || user?.email || 'Sistema',
                         organizationName: user?.organizationName || undefined
                     };
                     break;
@@ -241,7 +243,7 @@ export const useDashboardExport = ({
             logger.error('Error exportando PDF:', error);
             throw error;
         }
-    }, [activeTab, kpisData, heatmapData, speedViolations, blackSpotsData, vehicleFilterLabel, filters, exportEnhancedTabToPDF, exportOptions]);
+    }, [activeTab, kpisData, heatmapData, speedViolations, blackSpotsData, vehicleFilterLabel, filters, exportEnhancedTabToPDF, getOptions]);
 
     const handleExportRoute = useCallback(async () => {
         try {
@@ -258,11 +260,11 @@ export const useDashboardExport = ({
             logger.info('Sesión exportada exitosamente');
         } else {
             logger.warn('No hay sesión seleccionada para exportar');
-            alert('Por favor, selecciona una sesión o recorrido para exportar.');
+            toast.error('Por favor, selecciona una sesión o recorrido para exportar.');
         }
         } catch (error) {
             logger.error('Error exportando sesión desde dashboard', { error });
-            alert(`Error al exportar: ${error instanceof Error ? error.message : 'Error desconocido'}`);
+            toast.error(`Error al exportar: ${error instanceof Error ? error.message : 'Error desconocido'}`);
         }
     }, [selectedSessionData, exportRouteFunction]);
 

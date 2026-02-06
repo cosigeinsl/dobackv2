@@ -28,7 +28,7 @@ import {
 import React, { useMemo } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { FormacionProvider } from '../../contexts/FormacionContext';
+import { FormacionProvider, useFormacionContext } from '../../contexts/FormacionContext';
 import GlobalFiltersBar from '../filters/GlobalFiltersBar';
 
 const theme = createTheme({
@@ -41,9 +41,10 @@ const theme = createTheme({
 
 const HEADER_HEIGHT = 64; // Header fijo con espacio para filtros sticky
 
-// Componente interno
+// Componente interno (debe estar dentro de FormacionProvider para usar useFormacionContext)
 const FormacionLayoutContent: React.FC = () => {
     const { user, logout } = useAuth();
+    const { daysWithSessions } = useFormacionContext();
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -182,6 +183,7 @@ const FormacionLayoutContent: React.FC = () => {
                         hideVehiclesInfo={true}
                         hideEndDate={true}
                         singleVehicle={true}
+                        daysWithSessions={daysWithSessions}
                     />
                 </Box>
             )}

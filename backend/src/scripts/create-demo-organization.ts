@@ -19,6 +19,24 @@ const DEMO_USER_NAME = 'Usuario Demo';
 const DEMO_USER_PASSWORD = 'demo123';
 const DEMO_USER_ROLE = 'MANAGER' as const;
 
+/** Crea un parque con geometry_postgis para que el trigger de la BD rellene geometry (evita NULL). */
+async function createParkWithPostgis(organizationId: string, identifier: string): Promise<string> {
+    const result = await prisma.$queryRaw<[{ id: string }]>`
+        INSERT INTO "Park" (id, name, identifier, "organizationId", "createdAt", "updatedAt", geometry_postgis)
+        VALUES (
+            gen_random_uuid(),
+            'Parque 1',
+            ${identifier},
+            ${organizationId}::uuid,
+            NOW(),
+            NOW(),
+            ST_SetSRID(ST_GeomFromText('POINT(0 0)'), 4326)
+        )
+        RETURNING id
+    `;
+    return result[0]?.id ?? '';
+}
+
 async function main() {
     const existingOrg = await prisma.organization.findFirst({
         where: { name: { equals: DEMO_ORG_NAME, mode: 'insensitive' } }
@@ -27,6 +45,15 @@ async function main() {
     if (existingOrg) {
         // eslint-disable-next-line no-console -- script CLI
         console.log('La organización "demo" ya existe:', existingOrg.id);
+        const parkId = `ingestion-default-${existingOrg.id}`;
+        const park = await prisma.park.findFirst({
+            where: { organizationId: existingOrg.id, identifier: parkId }
+        });
+        if (!park) {
+            await createParkWithPostgis(existingOrg.id, parkId);
+            // eslint-disable-next-line no-console -- script CLI
+            console.log('Parque 1 creado para org demo existente');
+        }
         const existingUser = await prisma.user.findFirst({
             where: { organizationId: existingOrg.id, email: DEMO_USER_EMAIL }
         });
@@ -46,6 +73,19 @@ async function main() {
     });
     // eslint-disable-next-line no-console -- script CLI
     console.log('Organización "demo" creada:', organization.id);
+
+    // Parque por defecto para demo (mismo identifier que usará la ingesta)
+    const parkIdentifier = `ingestion-default-${organization.id}`;
+    let demoPark = await prisma.park.findFirst({
+        where: { organizationId: organization.id, identifier: parkIdentifier },
+        select: { id: true }
+    });
+    if (!demoPark) {
+        const parkId = await createParkWithPostgis(organization.id, parkIdentifier);
+        demoPark = { id: parkId };
+        // eslint-disable-next-line no-console -- script CLI
+        console.log('Parque 1 creado para org demo');
+    }
 
     const existingUser = await prisma.user.findUnique({
         where: { email: DEMO_USER_EMAIL }
@@ -75,8 +115,8 @@ async function main() {
     }
 
     const vehicles = [
-        { name: 'Vehículo Demo 1', model: 'Ford Transit', licensePlate: 'DEM-001', brand: 'Ford', identifier: 'DEMO_001', type: 'CAR' as const },
-        { name: 'Vehículo Demo 2', model: 'Volkswagen Crafter', licensePlate: 'DEM-002', brand: 'Volkswagen', identifier: 'DEMO_002', type: 'TRUCK' as const }
+        { name: 'Vehículo 1', model: 'Ejemplo', licensePlate: 'DEM-001', brand: 'Demo', identifier: 'DEMO_001', type: 'CAR' as const },
+        { name: 'Vehículo 2', model: 'Ejemplo', licensePlate: 'DEM-002', brand: 'Demo', identifier: 'DEMO_002', type: 'TRUCK' as const }
     ];
 
     for (const v of vehicles) {
@@ -88,6 +128,7 @@ async function main() {
                 data: {
                     ...v,
                     status: 'ACTIVE',
+                    parkId: demoPark.id,
                     Organization: { connect: { id: organization.id } },
                     updatedAt: new Date()
                 }

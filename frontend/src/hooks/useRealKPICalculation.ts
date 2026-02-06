@@ -76,7 +76,7 @@ export const useRealKPICalculation = (options: UseRealKPICalculationOptions = {}
 
             logger.info('Calculando KPIs reales', { params });
 
-            const response = await apiService.get('/api/kpi/calculate', { params });
+            const response = await apiService.get('/api/kpis-calculation/calculate', { params });
 
             if (response.success && response.data) {
                 setKpis(response.data as KPICalculationResult);
@@ -138,7 +138,7 @@ export const useKPISummary = (vehicleIds?: string[]) => {
                 params.vehicleIds = vehicleIds;
             }
 
-            const response = await apiService.get('/api/kpi/calculate/summary', { params });
+            const response = await apiService.get('/api/kpis-calculation/calculate/summary', { params });
 
             if (response.success && response.data) {
                 setSummary(response.data as any[]);

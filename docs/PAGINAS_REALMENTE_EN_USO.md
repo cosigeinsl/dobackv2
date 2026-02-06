@@ -3,6 +3,8 @@
 **Fecha:** 15 de Enero, 2026  
 **Estado:** ✅ **DOCUMENTADO**
 
+> **Complementado por:** Para un inventario actualizado por ruta, estado funcional (Funcional/Parcial/Mock/No implementado), vista por rol (MANAGER vs ADMIN) y recomendaciones de mejoras, ver **[Análisis detallado de páginas y roles](00-GENERAL/ANALISIS-PAGINAS-Y-ROLES.md)**. Este documento se mantiene como referencia de pestañas y endpoints de las páginas principales; el análisis de estado y roles está centralizado en el documento enlazado.
+
 ---
 
 ## 🎯 PÁGINAS PRINCIPALES EN USO

@@ -177,6 +177,78 @@ export class TelemetryAPI {
     }
 
     /**
+     * Bootstrap del visor: sesiones + resúmenes diarios en una sola petición
+     */
+    static async getVisorBootstrap(params: {
+        from?: string;
+        to?: string;
+        vehicleId?: string;
+        page?: number;
+        limit?: number;
+    } = {}): Promise<{
+        sessions: TelemetrySessionDTO[];
+        pagination: { page: number; limit: number; total: number; totalPages: number; hasMore: boolean };
+        dailySummary: Array<{
+            vehicleId: string;
+            vehicleName: string;
+            vehicleIdentifier: string;
+            date: string;
+            sessionIds: string[];
+            totalDistanceKm: number;
+            totalDurationSeconds: number;
+            avgSpeed: number;
+            maxSpeed: number;
+            totalEvents: number;
+            severity: { grave: number; moderada: number; leve: number };
+        }>;
+    }> {
+        try {
+            const response = await apiService.get<{
+                success: boolean;
+                data: {
+                    sessions: TelemetrySessionDTO[];
+                    pagination: { page: number; limit: number; total: number; totalPages: number; hasMore: boolean };
+                    dailySummary: Array<{
+                        vehicleId: string;
+                        vehicleName: string;
+                        vehicleIdentifier: string;
+                        date: string;
+                        sessionIds: string[];
+                        totalDistanceKm: number;
+                        totalDurationSeconds: number;
+                        avgSpeed: number;
+                        maxSpeed: number;
+                        totalEvents: number;
+                        severity: { grave: number; moderada: number; leve: number };
+                    }>;
+                };
+            }>('/api/telemetry-v2/visor/bootstrap', {
+                params: {
+                    from: params.from,
+                    to: params.to,
+                    vehicleId: params.vehicleId,
+                    page: params.page ?? 1,
+                    limit: params.limit ?? 50
+                }
+            });
+
+            if (!response.success || !response.data) {
+                throw new Error((response as any).error || 'No se pudo obtener el bootstrap del visor');
+            }
+
+            const data = response.data as any;
+            return {
+                sessions: data.sessions ?? [],
+                pagination: data.pagination ?? { page: 1, limit: 50, total: 0, totalPages: 0, hasMore: false },
+                dailySummary: data.dailySummary ?? []
+            };
+        } catch (error) {
+            logger.error('Error obteniendo bootstrap del visor', { error, params });
+            throw error;
+        }
+    }
+
+    /**
      * Obtiene puntos de una sesión con opción de downsample
      */
     static async getSessionPoints(

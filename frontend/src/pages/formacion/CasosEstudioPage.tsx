@@ -931,15 +931,15 @@ export const CasosEstudioPage: React.FC = () => {
                 open={Boolean(menuAnchor)}
                 onClose={handleMenuClose}
             >
-                <MenuItem onClick={handleMenuClose}>
+                <MenuItem onClick={handleEdit}>
                     <ListItemIcon><EditIcon fontSize="small" /></ListItemIcon>
                     <ListItemText>Editar</ListItemText>
                 </MenuItem>
-                <MenuItem onClick={handleMenuClose}>
+                <MenuItem onClick={handleShare}>
                     <ListItemIcon><ShareIcon fontSize="small" /></ListItemIcon>
                     <ListItemText>Compartir</ListItemText>
                 </MenuItem>
-                <MenuItem onClick={handleMenuClose}>
+                <MenuItem onClick={handleDownload}>
                     <ListItemIcon><DownloadIcon fontSize="small" /></ListItemIcon>
                     <ListItemText>Descargar</ListItemText>
                 </MenuItem>

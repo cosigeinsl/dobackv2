@@ -533,26 +533,48 @@ export class StabilityController {
         }
     };
 
-    // Obtener métricas de estabilidad
+    // Obtener métricas de estabilidad (datos reales)
     getStabilityMetrics = async (req: Request, res: Response) => {
         try {
-            const mockMetrics = {
-                overall: {
-                    averageStability: 88.5,
-                    totalSessions: 24,
-                    criticalEvents: 15,
-                    riskDistribution: { low: 60, medium: 30, high: 8, critical: 2 }
-                },
-                trends: {
-                    stabilityTrend: 'improving',
-                    weeklyChange: +5.2,
-                    monthlyChange: +12.8
-                }
-            };
+            const orgId = req.orgId!;
+
+            const totalSessions = await prisma.session.count({
+                where: { organizationId: orgId }
+            });
+
+            const events = await prisma.stability_events.groupBy({
+                by: ['severity'],
+                where: { Session: { organizationId: orgId } },
+                _count: { id: true }
+            });
+
+            const riskDistribution = { low: 0, medium: 0, high: 0, critical: 0 };
+            let totalEvents = 0;
+            for (const e of events) {
+                const count = e._count.id;
+                totalEvents += count;
+                const sev = (e.severity || 'low').toLowerCase();
+                if (sev === 'critical') riskDistribution.critical += count;
+                else if (sev === 'high') riskDistribution.high += count;
+                else if (sev === 'medium' || sev === 'moderate') riskDistribution.medium += count;
+                else riskDistribution.low += count;
+            }
 
             res.json({
                 success: true,
-                data: mockMetrics
+                data: {
+                    overall: {
+                        averageStability: totalEvents > 0 ? Math.max(0, 100 - (riskDistribution.critical * 10 + riskDistribution.high * 5 + riskDistribution.medium * 2 + riskDistribution.low * 0.5) / Math.max(totalSessions, 1)) : 100,
+                        totalSessions,
+                        criticalEvents: riskDistribution.critical + riskDistribution.high,
+                        riskDistribution
+                    },
+                    trends: {
+                        stabilityTrend: 'stable',
+                        weeklyChange: 0,
+                        monthlyChange: 0
+                    }
+                }
             });
 
         } catch (error) {
@@ -564,22 +586,44 @@ export class StabilityController {
         }
     };
 
-    // Obtener estadísticas de estabilidad
+    // Obtener estadísticas de estabilidad (datos reales)
     getStabilityStats = async (req: Request, res: Response) => {
         try {
-            const mockStats = {
-                summary: {
-                    totalSessions: 24,
-                    averageStability: 88.5,
-                    totalEvents: 156,
-                    criticalEvents: 15
-                },
-                performance: { excellent: 45, good: 35, fair: 15, poor: 5 }
-            };
+            const orgId = req.orgId!;
+
+            const totalSessions = await prisma.session.count({
+                where: { organizationId: orgId }
+            });
+
+            const totalEvents = await prisma.stability_events.count({
+                where: { Session: { organizationId: orgId } }
+            });
+
+            const criticalEvents = await prisma.stability_events.count({
+                where: {
+                    Session: { organizationId: orgId },
+                    severity: { in: ['critical', 'high'] }
+                }
+            });
+
+            const avgEventsPerSession = totalSessions > 0 ? totalEvents / totalSessions : 0;
 
             res.json({
                 success: true,
-                data: mockStats
+                data: {
+                    summary: {
+                        totalSessions,
+                        averageStability: totalEvents > 0 ? Math.max(0, 100 - avgEventsPerSession * 2) : 100,
+                        totalEvents,
+                        criticalEvents
+                    },
+                    performance: {
+                        excellent: 0,
+                        good: 0,
+                        fair: 0,
+                        poor: 0
+                    }
+                }
             });
 
         } catch (error) {
@@ -868,17 +912,36 @@ export class StabilityController {
         }
     };
 
-    // Obtener vehículos con datos de estabilidad
+    // Obtener vehículos con datos de estabilidad (datos reales)
     getVehiclesWithStability = async (req: Request, res: Response) => {
         try {
-            const mockVehicles = [
-                { id: 'vehicle-1', name: 'Vehículo 001', averageStability: 85, sessionsCount: 12 },
-                { id: 'vehicle-2', name: 'Vehículo 002', averageStability: 92, sessionsCount: 8 }
-            ];
+            const orgId = req.orgId!;
+
+            const vehicles = await prisma.vehicle.findMany({
+                where: { organizationId: orgId },
+                select: {
+                    id: true,
+                    name: true,
+                    _count: {
+                        select: {
+                            Session: true
+                        }
+                    }
+                }
+            });
+
+            const vehiclesWithStability = vehicles
+                .filter(v => v._count.Session > 0)
+                .map(v => ({
+                    id: v.id,
+                    name: v.name,
+                    averageStability: 0,
+                    sessionsCount: v._count.Session
+                }));
 
             res.json({
                 success: true,
-                data: mockVehicles
+                data: vehiclesWithStability
             });
 
         } catch (error) {
@@ -890,22 +953,35 @@ export class StabilityController {
         }
     };
 
-    // Obtener datos en tiempo real
+    // Obtener datos en tiempo real (no disponible - sin streaming activo)
     getRealtimeData = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
 
-            const mockRealtimeData = {
-                sessionId: id,
-                currentStability: 87,
-                currentRiskLevel: 'medium',
-                lastUpdate: new Date().toISOString(),
-                recentEvents: []
-            };
+            // Retornar los eventos mas recientes de la sesion como aproximacion
+            const recentEvents = await prisma.stability_events.findMany({
+                where: { session_id: id },
+                orderBy: { timestamp: 'desc' },
+                take: 10,
+                select: {
+                    id: true,
+                    type: true,
+                    severity: true,
+                    timestamp: true,
+                    lat: true,
+                    lon: true
+                }
+            });
 
             res.json({
                 success: true,
-                data: mockRealtimeData
+                data: {
+                    sessionId: id,
+                    currentStability: 0,
+                    currentRiskLevel: 'unknown',
+                    lastUpdate: recentEvents.length > 0 ? recentEvents[0].timestamp?.toISOString() : null,
+                    recentEvents
+                }
             });
 
         } catch (error) {

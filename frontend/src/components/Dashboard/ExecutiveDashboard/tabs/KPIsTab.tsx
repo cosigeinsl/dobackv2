@@ -8,6 +8,7 @@ import {
 import { Alert, Box, Button, Card, CardContent, Chip, Grid, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from 'react-hot-toast';
 import { Bar, Pie } from 'react-chartjs-2';
 import { useAuth } from '../../../../contexts/AuthContext';
 import { usePDFExportContext } from '../../../../contexts/PDFExportContext';
@@ -21,7 +22,8 @@ import { ActivityMetrics, EventDetail, StatesSummary } from '../../../../service
 import { NormalizedStabilityMetrics, normalizeStabilityMetrics } from '../../../../utils/normalizeKPIs';
 import { KPICard } from '../components/KPICard';
 import { logger } from '../../../../utils/logger';
-import SelectedFiltersBar from '../../../../components/filters/SelectedFiltersBar';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 const OPERATIONAL_KEY_DETAILS: Record<number, { label: string; description: string; formula: string }> = {
     0: { 
@@ -322,9 +324,9 @@ const buildKPIsExportData = async (
         }
     }
 
-    // Capturar gráficas si se solicitan
+    // Incluir gráficas si la opción no está desactivada (por defecto sí)
     const charts: any[] = [];
-    if (exportOptions?.includeCharts && captureElementEnhanced) {
+    if (exportOptions?.includeCharts !== false && captureElementEnhanced) {
         await waitForChartRendering();
         try {
             // Capturar gráfica de pastel de claves operacionales
@@ -375,12 +377,13 @@ export const KPIsTab: React.FC = () => {
     const { user } = useAuth();
     const { filters, updateTrigger, vehicles, selectedFireStation } = useGlobalFilters();
     
-    // Usar hook unificado para cargar KPIs
+    // Usar hook unificado para cargar KPIs (refetchWithForce para Actualizar/Reintentar y bypass de caché)
     const {
         data: kpisData,
         isLoading: loading,
         error: queryError,
-        refetch: reload
+        refetch: reload,
+        refetchWithForce
     } = useKPIsData({
         enabled: !!user?.organizationId
     });
@@ -416,7 +419,7 @@ export const KPIsTab: React.FC = () => {
     // Hook para exportación PDF
     const { exportEnhancedTabToPDF, captureElementEnhanced } = usePDFExport();
     const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
-    const { options: exportOptions } = usePDFExportOptions();
+    const { getOptions } = usePDFExportOptions();
 
     // ✅ OPTIMIZACIÓN: Memoizar velocidad promedio
     const avgSpeed = useMemo(() => (activity as any)?.average_speed || 0, [activity]);
@@ -667,6 +670,7 @@ export const KPIsTab: React.FC = () => {
     // Registrar función de exportar en el contexto
     useEffect(() => {
         const handleExport = async () => {
+            const exportOptions = getOptions();
             setContextExporting(true);
             try {
                 const exportData = await buildKPIsExportData(
@@ -683,7 +687,7 @@ export const KPIsTab: React.FC = () => {
                 logger.info('PDF de KPIs ejecutivos exportado exitosamente');
             } catch (error) {
                 logger.error('Error exportando PDF de KPIs ejecutivos', { error });
-                alert('Error al exportar PDF. Por favor, inténtelo de nuevo.');
+                toast.error('Error al exportar PDF. Por favor, inténtelo de nuevo.');
             } finally {
                 setContextExporting(false);
             }
@@ -693,7 +697,7 @@ export const KPIsTab: React.FC = () => {
         return () => {
             unregisterExportFunction();
         };
-    }, [activity, states, stabilityNormalized, avgSpeed, exportOptions, exportEnhancedTabToPDF, captureElementEnhanced, registerExportFunction, unregisterExportFunction, setContextExporting]);
+    }, [activity, states, stabilityNormalized, avgSpeed, getOptions, exportEnhancedTabToPDF, captureElementEnhanced, registerExportFunction, unregisterExportFunction, setContextExporting]);
 
     // Función para manejar clic en incidencias
     const handleIncidentClick = (severity: 'critical' | 'moderate' | 'light') => {
@@ -834,8 +838,8 @@ export const KPIsTab: React.FC = () => {
                             color="inherit" 
                             size="small" 
                             onClick={() => {
-                                logger.info('Reintentando cargar KPIs después de error');
-                                reload();
+                                logger.info('Reintentando cargar KPIs después de error (force para bypass caché)');
+                                refetchWithForce();
                             }}
                         >
                             Reintentar
@@ -851,26 +855,89 @@ export const KPIsTab: React.FC = () => {
                 </Alert>
             )}
 
-            {/* Barra de vehículos y filtros seleccionados */}
-            <SelectedFiltersBar className="mb-4" />
+            {/* ✅ Barra compacta unificada: vehículos + fechas + estado datos */}
+            {(() => {
+                // Calcular info de vehículos
+                const vehicleCount = vehicles.length;
+                const selectedCount = filters.vehicles?.length || 0;
+                const vehicleText = selectedCount === 0 || selectedCount === vehicleCount
+                    ? `Todos los vehículos (${vehicleCount})`
+                    : (() => {
+                        const selected = vehicles.filter(v => 
+                            filters.vehicles.includes(v.id) || 
+                            filters.vehicles.includes(v.identifier) || 
+                            filters.vehicles.includes(v.dobackId)
+                        );
+                        if (selected.length === 1) {
+                            const v = selected[0];
+                            return v.name || v.identifier || v.id;
+                        }
+                        return `${selected.length} vehículos seleccionados`;
+                    })();
 
-            {/* ✅ Mensaje compacto exactamente como en Puntos Negros */}
-            {!loading && !error && kpis && (
-                ((!activity || (activity.km_total === 0 && activity.driving_hours === 0)) && 
-                 (!states || states.states.length === 0) && 
-                 (!stability || stability.total_incidents === 0)) ? (
-                    <div className="border border-blue-200 rounded-lg p-4" style={{ backgroundColor: '#ffffff' }}>
-                        <div className="flex items-center gap-2 text-blue-700">
-                            <svg className="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                            <p className="text-sm">
-                                No hay datos disponibles. No se encontraron datos para el rango de fechas y filtros seleccionados. Intenta cambiar los filtros o seleccionar un rango de fechas diferente.
-                            </p>
-                        </div>
+                // Calcular info de fechas
+                let dateText = '';
+                try {
+                    if (filters.dateRange?.start) {
+                        const startFormatted = format(new Date(filters.dateRange.start), 'dd/MM/yyyy', { locale: es });
+                        if (filters.dateRange?.end && filters.dateRange.end !== filters.dateRange.start) {
+                            const endFormatted = format(new Date(filters.dateRange.end), 'dd/MM/yyyy', { locale: es });
+                            dateText = `${startFormatted} - ${endFormatted}`;
+                        } else {
+                            dateText = startFormatted;
+                        }
+                    }
+                } catch { /* fecha inválida */ }
+
+                // Detectar si no hay datos
+                const hasNoData = !loading && !error && kpis && (
+                    ((!activity || (activity.km_total === 0 && activity.driving_hours === 0)) && 
+                     (!states || states.states.length === 0) && 
+                     (!stability || stability.total_incidents === 0))
+                );
+
+                return (
+                    <div 
+                        className="border border-blue-200 rounded-lg mx-4 mt-2"
+                        style={{ 
+                            backgroundColor: '#ffffff', 
+                            padding: '6px 12px',
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            gap: '4px 16px',
+                            fontSize: '0.75rem',
+                            lineHeight: '1.5'
+                        }}
+                    >
+                        {/* Vehículos */}
+                        {vehicleCount > 0 && (
+                            <span style={{ display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
+                                <span style={{ fontWeight: 700, color: '#1e40af' }}>Vehículos:</span>
+                                <span style={{ fontWeight: 500, color: '#1e3a8a' }}>{vehicleText}</span>
+                            </span>
+                        )}
+
+                        {/* Fechas */}
+                        {dateText && (
+                            <span style={{ display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
+                                <span style={{ fontWeight: 700, color: '#1e40af' }}>Fechas:</span>
+                                <span style={{ fontWeight: 500, color: '#1e3a8a' }}>{dateText}</span>
+                            </span>
+                        )}
+
+                        {/* No hay datos */}
+                        {hasNoData && (
+                            <span style={{ color: '#2563eb', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                <svg style={{ width: '14px', height: '14px', flexShrink: 0 }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                No hay datos disponibles. No se encontraron datos para el rango de fechas y filtros seleccionados.
+                            </span>
+                        )}
                     </div>
-                ) : null
-            )}
+                );
+            })()}
 
             {/* Grid de cajas de KPIs */}
             <div 

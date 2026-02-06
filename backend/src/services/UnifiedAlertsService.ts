@@ -577,7 +577,7 @@ export class UnifiedAlertsService {
       const BATCH_SIZE = 3;
       for (let i = 0; i < vehicles.length; i += BATCH_SIZE) {
         const batch = vehicles.slice(i, i + BATCH_SIZE);
-        const batchPromises = batch.map(v => this.getPredictiveAlertsForVehicle(v.id));
+        const batchPromises = batch.map(v => this.getPredictiveAlertsForVehicle(v.id, organizationId));
         const batchResults = await Promise.all(batchPromises);
         for (const alerts of batchResults) {
           allAlerts.push(...alerts);
@@ -604,7 +604,7 @@ export class UnifiedAlertsService {
   /**
    * Obtiene alertas predictivas para un vehículo específico
    */
-  private async getPredictiveAlertsForVehicle(vehicleId: string): Promise<PredictiveAlert[]> {
+  private async getPredictiveAlertsForVehicle(vehicleId: string, organizationId?: string): Promise<PredictiveAlert[]> {
     try {
       const sessions = await this.getHistoricalSessions(vehicleId, 30);
 
@@ -620,8 +620,11 @@ export class UnifiedAlertsService {
 
       for (const pattern of matchedPatterns) {
         if (pattern.matchScore! >= 0.7) {
-          const vehicle = await prisma.vehicle.findUnique({
-            where: { id: vehicleId },
+          const vehicle = await prisma.vehicle.findFirst({
+            where: {
+              id: vehicleId,
+              ...(organizationId != null && { organizationId })
+            },
             select: { name: true }
           });
 

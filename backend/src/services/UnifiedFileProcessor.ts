@@ -352,8 +352,16 @@ export class UnifiedFileProcessor {
      * Busca o crea un vehículo en la BD
      */
     private async buscarOCrearVehiculo(identifier: string, organizationId: string) {
+        const idUpper = identifier.toUpperCase();
         let vehiculo = await prisma.vehicle.findFirst({
-            where: { identifier }
+            where: {
+                organizationId,
+                OR: [
+                    { identifier },
+                    { identifier: idUpper },
+                    { brand: idUpper }
+                ]
+            }
         });
 
         if (!vehiculo) {

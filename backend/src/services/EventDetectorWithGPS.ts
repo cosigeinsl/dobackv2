@@ -538,6 +538,10 @@ export class EventDetectorWithGPS {
             }
             
             const { estabilidadConGPS, gpsConRotativo, estabilidadSinGPS = [] } = correlationResult;
+
+            // #region agent log - After correlation (H3)
+            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'EventDetectorWithGPS.ts:afterCorrelation', message: 'After correlation', data: { sessionId: sessionId.slice(0, 8), estabilidadConGPSCount: Array.isArray(estabilidadConGPS) ? estabilidadConGPS.length : 0, estabilidadSinGPSCount: Array.isArray(estabilidadSinGPS) ? estabilidadSinGPS.length : 0 }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'H3' }) }).catch(() => {});
+            // #endregion
             
             // ✅ CORRECCIÓN: Validar que estabilidadConGPS sea un array
             if (!Array.isArray(estabilidadConGPS)) {
@@ -715,6 +719,10 @@ export class EventDetectorWithGPS {
 
             // ✅ FASE 2: Construir episodios por continuidad (Event-Based) usando lente
             const episodios = buildEpisodes(estabilidadConGPS, lens);
+
+            // #region agent log - After buildEpisodes (H2)
+            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'EventDetectorWithGPS.ts:afterEpisodes', message: 'After buildEpisodes', data: { sessionId: sessionId.slice(0, 8), episodiosCount: episodios.length, muestrasCount: estabilidadConGPS.length }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'H2' }) }).catch(() => {});
+            // #endregion
             
             logger.info(`📊 Episodios detectados: ${episodios.length} episodios de ${estabilidadConGPS.length} muestras totales`);
 
@@ -1361,6 +1369,10 @@ export class EventDetectorWithGPS {
             let guardados = 0;
             const eventosGuardados: Array<{ timestamp: Date; lat: number | null; lon: number | null }> = [];
 
+            // #region agent log - Before save loop (H4)
+            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'EventDetectorWithGPS.ts:beforeSave', message: 'Before save loop', data: { sessionId: sessionId.slice(0, 8), eventosCount: eventos.length }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'H4' }) }).catch(() => {});
+            // #endregion
+
             for (const evento of eventos) {
                 try {
                     // #region agent log - Individual event save
@@ -1537,7 +1549,8 @@ export class EventDetectorWithGPS {
             );
             // #endregion
 
-            // #region agent log - Function exit
+            // #region agent log - Function exit + debug ingest (H4)
+            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'EventDetectorWithGPS.ts:afterSave', message: 'After save loop', data: { sessionId: sessionId.slice(0, 8), total: eventos.length, guardados }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'H4' }) }).catch(() => {});
             debugLogExit(
                 'EventDetectorWithGPS.ts',
                 'detectarYGuardarEventos',

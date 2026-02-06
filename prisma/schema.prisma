@@ -742,6 +742,21 @@ model Organization {
   students              students[]
   Lens                  Lens[] // ✅ PLASMA: Lentes de interpretación de la organización
   AuditLog              AuditLog[] // ✅ PLASMA: Auditoría de decisiones de la organización
+  KnowledgeDocument     KnowledgeDocument[] // Base de conocimiento por organización
+}
+
+model KnowledgeDocument {
+  id             String       @id @default(dbgenerated("gen_random_uuid()"))
+  name           String
+  type           String       // categoría: Estabilidad, Seguridad, Mecánica
+  organizationId String
+  filePath       String       // ruta relativa al archivo en disco
+  mimeType       String?      @default("application/pdf")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime
+  Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
 }
 
 model OrganizationConfig {

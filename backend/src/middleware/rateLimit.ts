@@ -1,3 +1,4 @@
+import express from 'express';
 import rateLimit from 'express-rate-limit';
 import { logger } from '../utils/logger';
 
@@ -22,16 +23,15 @@ export const generalLimiter = rateLimit({
     }
 });
 
-// Límite para autenticación
-export const authLimiter = rateLimit({
-    windowMs: 60 * 60 * 1000, // 1 hora
-    max: process.env.NODE_ENV === 'development' ? 1000 : 5, // 1000 intentos en desarrollo, 5 en producción
+// Límite para autenticación (solo en producción; en desarrollo no se limita)
+const authLimiterMiddleware = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutos
+    max: 20,
     message: {
         error: 'Too many login attempts, please try again later.'
     },
     ...({ trustProxy: true } as Record<string, unknown>),
     keyGenerator: (req) => {
-        // Usar IP del request o una clave por defecto si no está disponible
         return req.ip || req.socket.remoteAddress || 'unknown';
     },
     handler: (req, res, next, options) => {
@@ -44,6 +44,13 @@ export const authLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false
 });
+
+export const authLimiter: express.RequestHandler = (req, res, next) => {
+    if (process.env.NODE_ENV === 'development') {
+        return next();
+    }
+    return authLimiterMiddleware(req, res, next);
+};
 
 // Límite para API
 export const apiLimiter = rateLimit({

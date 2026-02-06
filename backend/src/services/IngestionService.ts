@@ -15,9 +15,9 @@ import { getIngestionDataFolder } from '../config/paths';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { emailService } from './EmailService';
+import { FileInfo, FileWatcherService } from './FileWatcherService';
 import { IngestionHistoryService } from './IngestionHistoryService';
 import { UnifiedFileProcessorV2 } from './upload/UnifiedFileProcessorV2';
-import { FileWatcherService, FileInfo } from './FileWatcherService';
 
 interface ParsedFileName {
     type: ProcessingFileType;
@@ -136,12 +136,7 @@ export class IngestionService {
                         continue;
                     }
 
-                    // Mapeo especial: "Bomberos Madrid" -> "CMadrid"
-                    // Si el nombre es "Bomberos Madrid", buscar en "CMadrid"
-                    let folderName = orgData.name;
-                    if (orgData.name === 'Bomberos Madrid') {
-                        folderName = 'CMadrid';
-                    }
+                    const folderName = this.getFolderNameForOrganization(orgData.name);
 
                     // Buscar carpeta con el nombre de la carpeta
                     // Estructura: datosDoback/{nombreCarpeta}/vehiculo/archivos
@@ -224,12 +219,7 @@ export class IngestionService {
                         continue;
                     }
 
-                    // Mapeo especial: "Bomberos Madrid" -> "CMadrid"
-                    let folderName = orgData.name;
-                    if (orgData.name === 'Bomberos Madrid') {
-                        folderName = 'CMadrid';
-                    }
-
+                    const folderName = this.getFolderNameForOrganization(orgData.name);
                     const orgFolder = path.join(targetFolder, folderName);
 
                     if (!fs.existsSync(orgFolder)) {
@@ -263,6 +253,117 @@ export class IngestionService {
     }
 
     /**
+     * Mapeo nombre organización (BD) -> nombre de carpeta bajo datosDoback.
+     * Carpetas existentes: CMadrid, demo, "CMadrid 28".
+     */
+    private getFolderNameForOrganization(orgName: string): string {
+        const n = (orgName ?? '').trim();
+        if (n.toLowerCase() === 'demo') return 'demo';
+        if (n === 'Bomberos Madrid' || n.toLowerCase() === 'cmadrid') return 'CMadrid';
+        if (n === 'CMadrid 28') return 'CMadrid 28';
+        return n || 'CMadrid';
+    }
+
+    private async isDemoOrganization(organizationId: string): Promise<boolean> {
+        const org = await prisma.organization.findUnique({
+            where: { id: organizationId },
+            select: { name: true }
+        });
+        return (org?.name ?? '').toLowerCase() === 'demo';
+    }
+
+    /**
+     * Obtiene o crea un parque por defecto para la organización (para vehículos creados desde ingesta).
+     * En org demo se muestra como "Parque 1".
+     */
+    private async getOrCreateDefaultPark(organizationId: string): Promise<{ id: string } | null> {
+        const identifier = `ingestion-default-${organizationId}`;
+        let park = await prisma.park.findFirst({
+            where: { organizationId, identifier },
+            select: { id: true }
+        });
+        if (park) return park;
+        const isDemo = await this.isDemoOrganization(organizationId);
+        const parkName = isDemo ? 'Parque 1' : 'Parque por defecto (ingesta)';
+        try {
+            park = await prisma.park.create({
+                data: {
+                    name: parkName,
+                    identifier,
+                    geometry: { type: 'Point', coordinates: [0, 0] },
+                    organizationId,
+                    updatedAt: new Date()
+                },
+                select: { id: true }
+            });
+            logger.info('Parque por defecto creado para ingesta', { organizationId, parkId: park.id, name: parkName });
+            return park;
+        } catch (e: any) {
+            logger.warn('No se pudo crear parque por defecto', { organizationId, error: e?.message });
+            return null;
+        }
+    }
+
+    /**
+     * Obtiene o crea el vehículo por identifier en la organización (y parque por defecto si hace falta).
+     * En org demo: nombre visible "Vehículo 1", "Vehículo 2", etc.; origen interno en brand (p. ej. DOBACK024).
+     */
+    private async getOrCreateVehicle(organizationId: string, identifier: string): Promise<{ id: string }> {
+        const idUpper = identifier.toUpperCase();
+        const orgScopedId = `${organizationId}-${idUpper}`;
+        let vehicle = await prisma.vehicle.findFirst({
+            where: {
+                organizationId,
+                OR: [
+                    { identifier: idUpper },
+                    { identifier: orgScopedId },
+                    { brand: idUpper }
+                ]
+            },
+            select: { id: true }
+        });
+        if (vehicle) return vehicle;
+        const park = await this.getOrCreateDefaultPark(organizationId);
+        const isDemo = await this.isDemoOrganization(organizationId);
+        const count = await prisma.vehicle.count({ where: { organizationId } });
+        const displayName = isDemo ? `Vehículo ${count + 1}` : `Vehículo ${idUpper}`;
+        const licensePlate = `INGEST-${idUpper}-${Date.now().toString(36)}`;
+        const createData = {
+            name: displayName,
+            model: 'Ingesta automática',
+            licensePlate,
+            identifier: idUpper,
+            organizationId,
+            type: 'TRUCK' as const,
+            status: 'ACTIVE' as const,
+            active: true,
+            parkId: park?.id ?? undefined,
+            updatedAt: new Date(),
+            ...(isDemo ? { brand: idUpper } : {})
+        };
+        try {
+            vehicle = await prisma.vehicle.create({
+                data: createData,
+                select: { id: true }
+            });
+        } catch (e: any) {
+            if (e?.code === 'P2002' && e?.meta?.target?.includes?.('identifier')) {
+                vehicle = await prisma.vehicle.create({
+                    data: {
+                        ...createData,
+                        identifier: orgScopedId
+                    },
+                    select: { id: true }
+                });
+            } else {
+                throw e;
+            }
+        }
+        logger.info('Vehículo creado desde ingesta', { organizationId, identifier: idUpper, name: displayName, vehicleId: vehicle.id });
+        return vehicle;
+    }
+
+    /**
      * Escanea carpeta de una organización específica
      * @param orgFolder - Ruta de la carpeta de la organización
      * @param organizationId - ID de la organización
@@ -288,24 +389,24 @@ export class IngestionService {
             for (const filePath of files) {
                 try {
                     const fileName = path.basename(filePath);
-                    
+
                     // ✅ FILTRAR COMPLETAMENTE ANTES DE CUALQUIER OPERACIÓN (no se procesan):
                     // 1. Archivos CAN
                     if (fileName.toUpperCase().includes('CAN_')) {
                         continue; // Ignorar completamente, sin ningún proceso
                     }
-                    
+
                     // 2. Archivos con secuencia _YYYYMMDD_N.txt
                     const hasSequencePattern = /^(GPS|ESTABILIDAD|ROTATIVO)_(DOBACK\d+)_(\d{8})_\d+\.txt$/i.test(fileName);
                     if (hasSequencePattern) {
                         continue; // Ignorar completamente, sin ningún proceso
                     }
-                    
+
                     // 3. Archivos con formato _AUTO.txt (ej: ESTABILIDAD_DOBACK023_20250722_1_AUTO.txt)
                     if (fileName.toUpperCase().includes('_AUTO.TXT') || fileName.match(/_\d+_AUTO\.txt$/i)) {
                         continue; // Ignorar completamente, sin ningún proceso
                     }
-                    
+
                     // 4. Archivos realTime/REALTIME (ej: ESTABILIDAD_DOBACK022_realTime.txt)
                     if (fileName.toLowerCase().includes('realtime')) {
                         continue; // Ignorar completamente, sin ningún proceso
@@ -369,34 +470,37 @@ export class IngestionService {
                     //     });
                     //     continue;
                     // }
-                    
+
                     // Solo aplicar filtro si se proporciona startDate explícitamente
                     if (startDate) {
                         const minDate = this.parseStartDate(startDate);
-                    if (!this.isOnOrAfterMinProcessingDate(parsed.date, minDate)) {
+                        if (!this.isOnOrAfterMinProcessingDate(parsed.date, minDate)) {
                             logger.info('Archivo ignorado por estar antes de la fecha de inicio especificada', {
-                            fileName,
-                            parsedDate: this.formatParsedDate(parsed.date),
+                                fileName,
+                                parsedDate: this.formatParsedDate(parsed.date),
                                 minProcessingDate: startDate
-                        });
-                        continue;
+                            });
+                            continue;
                         }
                     }
 
-                    // Buscar vehículo por identifier
-                    const vehicle = await prisma.vehicle.findFirst({
+                    // Buscar vehículo por identifier; si no existe, crear vehículo (y parque por defecto si hace falta)
+                    let vehicle = await prisma.vehicle.findFirst({
                         where: {
                             identifier: parsed.vehicleId.toUpperCase(),
                             organizationId
                         },
                         select: { id: true }
                     });
+                    if (!vehicle) {
+                        vehicle = await this.getOrCreateVehicle(organizationId, parsed.vehicleId.toUpperCase());
+                    }
 
-                    // Crear job PENDING
+                    // Crear job PENDING (siempre con vehicleId)
                     await prisma.ingestionJob.create({
                         data: {
                             organizationId,
-                            vehicleId: vehicle?.id,
+                            vehicleId: vehicle.id,
                             filePath,
                             fileName,
                             fileType: parsed.type,
@@ -411,14 +515,14 @@ export class IngestionService {
                     result.jobsCreated++;
                     logger.info(`Job creado: ${fileName}`, {
                         organizationId,
-                        vehicleId: vehicle?.id,
+                        vehicleId: vehicle.id,
                         fileType: parsed.type
                     });
                 } catch (error: any) {
                     // ✅ Mejorar el manejo de errores para identificar problemas con prisma
                     const errorMessage = error?.message || 'Error desconocido';
                     const isPrismaError = errorMessage.includes('findUnique') || errorMessage.includes('prisma') || errorMessage.includes('undefined');
-                    
+
                     if (isPrismaError) {
                         logger.error(`Error de Prisma al procesar archivo ${filePath}`, {
                             error: errorMessage,
@@ -442,7 +546,7 @@ export class IngestionService {
     async processPendingJobs(limit?: number): Promise<ProcessResult> {
         // ✅ CRÍTICO: Verificación explícita del límite (declarar UNA SOLA VEZ al inicio)
         const hasLimit = limit !== undefined && limit !== null && limit > 0;
-        
+
         // ✅ CRÍTICO: Log explícito del límite recibido + stack trace para identificar origen
         const stackTrace = new Error().stack;
         logger.info('🚀 INICIANDO processPendingJobs', {
@@ -500,7 +604,7 @@ export class IngestionService {
 
             logger.info(`📊 Total de jobs pendientes encontrados: ${pendingJobs.length} (TODOS los disponibles)`);
             addLog(`📊 Total de jobs pendientes encontrados: ${pendingJobs.length} (TODOS los disponibles)`);
-            
+
             // ✅ hasLimit ya está declarado al inicio del método
             if (hasLimit) {
                 logger.warn(`⚠️⚠️⚠️ LÍMITE ACTIVO: Se procesarán máximo ${limit} grupos ⚠️⚠️⚠️`);
@@ -543,7 +647,7 @@ export class IngestionService {
             // ✅ CRÍTICO: Si hay un límite, procesar solo los primeros N grupos
             // Si NO hay límite (undefined), procesar TODOS los grupos
             let gruposAProcesar: Array<[string, Array<{ job: typeof pendingJobs[0]; parsed: NonNullable<ReturnType<typeof this.parseFileName>> }>]>;
-            
+
             // ✅ VERIFICACIÓN EXPLÍCITA DEL LÍMITE (reutilizando hasLimit ya declarado arriba)
             logger.info('🔍 VERIFICANDO LÍMITE', {
                 limit,
@@ -553,7 +657,7 @@ export class IngestionService {
                 isGreaterThanZero: limit !== undefined && limit !== null ? limit > 0 : false,
                 hasLimit
             });
-            
+
             if (hasLimit) {
                 // Hay un límite explícito
                 gruposAProcesar = Array.from(groupedJobs.entries()).slice(0, limit);
@@ -616,7 +720,7 @@ export class IngestionService {
                             logger.debug(`Error actualizando jobs CAN: ${err?.message || 'Error desconocido'}`);
                         }
                     }
-                    
+
                     // Filtrar jobs CAN del array
                     jobsWithoutCAN = jobsWithParsed.filter(item => item.parsed.type !== 'CAN');
 
@@ -892,18 +996,18 @@ export class IngestionService {
                     // ✅ NUEVO: Detalle de sesiones rechazadas con razones específicas
                     if (processingResult.sesionesRechazadasPorFiltro > 0) {
                         const rejectedDetails = processingResult.problemas?.filter((p) => (p as ProblemDetail).tipo === 'RECHAZADA_FILTRO_AUTOMATICO') || [];
-                        
+
                         // ✅ MEJORA: Si hay sesiones rechazadas pero no están en problemas, buscar en sessionDetails
                         let rejectedSessionsFromDetails: any[] = [];
                         if (rejectedDetails.length === 0 && processingResult.sessionDetails) {
                             // Buscar sesiones con estado "OMITIDA" o que no tengan sessionId
-                            rejectedSessionsFromDetails = processingResult.sessionDetails.filter((s: any) => 
+                            rejectedSessionsFromDetails = processingResult.sessionDetails.filter((s: any) =>
                                 s.status === 'OMITIDA' || !s.sessionId || s.reason?.includes('Filtro automático')
                             );
                         }
-                        
+
                         const totalRejected = rejectedDetails.length > 0 ? rejectedDetails.length : processingResult.sesionesRechazadasPorFiltro;
-                        
+
                         addLog(`  ⚠️ Sesiones rechazadas por filtro automático (${totalRejected}):`, {
                             total_rechazadas: totalRejected,
                             contador_sistema: processingResult.sesionesRechazadasPorFiltro,
@@ -938,17 +1042,17 @@ export class IngestionService {
 
                     // ✅ NUEVO: Detalle de sesiones inválidas con razones específicas
                     const invalidDetails = processingResult.problemas?.filter((p) => (p as ProblemDetail).tipo === 'INVALIDA_ESTRUCTURA') || [];
-                    
+
                     // ✅ MEJORA: También buscar sesiones omitidas en sessionDetails
                     let invalidSessionsFromDetails: any[] = [];
                     if (processingResult.sessionDetails) {
-                        invalidSessionsFromDetails = processingResult.sessionDetails.filter((s: any) => 
+                        invalidSessionsFromDetails = processingResult.sessionDetails.filter((s: any) =>
                             s.status === 'OMITIDA' && s.reason && !s.reason.includes('Filtro automático')
                         );
                     }
-                    
+
                     const totalInvalid = invalidDetails.length > 0 ? invalidDetails.length : invalidSessionsFromDetails.length;
-                    
+
                     if (totalInvalid > 0) {
                         addLog(`  ❌ Sesiones inválidas por estructura (${totalInvalid}):`, {
                             total_invalidas: totalInvalid,
@@ -1013,7 +1117,7 @@ export class IngestionService {
                         const totalGPS = stats.gpsValido + stats.gpsSinSenal;
                         const porcentajeGPSValido = totalGPS > 0 ? ((stats.gpsValido / totalGPS) * 100).toFixed(2) : '0.00';
                         const puntosDescartados = stats.gpsSinSenal || 0;
-                        
+
                         addLog(`  📊 Estadísticas detalladas de parsing:`, {
                             gps: {
                                 total_procesado: totalGPS,
@@ -1113,10 +1217,10 @@ export class IngestionService {
                                 sessionIds: processingResult.sessionIds
                             });
                             addLog(`🔄 [${vehicleId}] [${dateFormatted}] Iniciando post-procesamiento para ${processingResult.sessionIds.length} sesiones...`);
-                            
+
                             const { UploadPostProcessor } = await import('./upload/UploadPostProcessor');
                             const postProcessResult = await UploadPostProcessor.process(processingResult.sessionIds);
-                            
+
                             // ✅ NUEVO: Obtener información detallada de eventos por sesión
                             const sessionDetails: Array<{
                                 sessionId: string;
@@ -1195,7 +1299,7 @@ export class IngestionService {
                                     addLog(`  ⚠️ Error obteniendo detalles de sesión ${sessionId}: ${detailError.message}`);
                                 }
                             }
-                            
+
                             logger.info(`✅ [${vehicleId}] [${dateFormatted}] Post-procesamiento completado: ${postProcessResult.eventsGenerated} eventos, ${postProcessResult.segmentsGenerated} segmentos`, {
                                 vehicleId,
                                 date: dateFormatted,
@@ -1237,12 +1341,12 @@ export class IngestionService {
                     // ✅ NUEVO: Capturar razones de descarte de sesiones
                     const rejectedSessionsDetails = processingResult.problemas?.filter(p => (p as ProblemDetail).tipo === 'RECHAZADA_FILTRO_AUTOMATICO') || [];
                     const invalidSessionsDetails = processingResult.problemas?.filter(p => (p as ProblemDetail).tipo === 'INVALIDA_ESTRUCTURA') || [];
-                    
+
                     // ✅ NUEVO: Capturar sesiones omitidas desde sessionDetails
-                    const omittedSessionsFromDetails = processingResult.sessionDetails?.filter((s: any) => 
+                    const omittedSessionsFromDetails = processingResult.sessionDetails?.filter((s: any) =>
                         s.status === 'OMITIDA' || (!s.sessionId && s.reason?.includes('ya existe'))
                     ) || [];
-                    
+
                     if (rejectedSessionsDetails.length > 0 || invalidSessionsDetails.length > 0) {
                         addLog(`  ⚠️ Sesiones descartadas:`, {
                             rechazadas_por_filtro: rejectedSessionsDetails.map(s => {
@@ -1255,7 +1359,7 @@ export class IngestionService {
                             })
                         });
                     }
-                    
+
                     // ✅ NUEVO: Log de sesiones omitidas
                     if (sessionsOmitted > 0 || omittedSessionsFromDetails.length > 0) {
                         const totalOmitted = sessionsOmitted || omittedSessionsFromDetails.length;
@@ -1269,10 +1373,10 @@ export class IngestionService {
                             }))
                         });
                     }
-                    
+
                     // ✅ Definir summaryKey antes de usarlo
                     const summaryKey = `${vehicleId}_${parsed.date}`;
-                    
+
                     if (!vehicleSummaryMap.has(summaryKey)) {
                         vehicleSummaryMap.set(summaryKey, {
                             vehicleId,
@@ -1324,7 +1428,7 @@ export class IngestionService {
                 } catch (error: any) {
                     // ✅ Usar jobsToProcess si está definido, sino usar jobsWithParsed original
                     const jobsForError = jobsToProcess.length > 0 ? jobsToProcess : jobsWithParsed.map(item => item.job);
-                    
+
                     // Marcar todos los jobs del grupo (sin CAN) como FAILED
                     result.jobsFailed += jobsForError.length;
                     gruposFallidosReal++;
@@ -1349,7 +1453,7 @@ export class IngestionService {
                     // ✅ NUEVO: Actualizar resumen por vehículo (error)
                     if (parsed && vehicleId) {
                         const summaryKey = `${vehicleId}_${parsed.date}`;
-                        
+
                         if (!vehicleSummaryMap.has(summaryKey)) {
                             vehicleSummaryMap.set(summaryKey, {
                                 vehicleId,
@@ -1482,7 +1586,7 @@ export class IngestionService {
             logLines.push(`Grupos completados: ${gruposCompletados}`);
             logLines.push(`Grupos fallidos: ${gruposFallidos}`);
             logLines.push('');
-            
+
             // ✅ NUEVO: Sección de errores detallados con stack traces
             if (result.errors.length > 0) {
                 logLines.push('='.repeat(80));
@@ -1492,11 +1596,11 @@ export class IngestionService {
                     logLines.push(`  ${idx + 1}. ${error}`);
                 });
                 logLines.push('');
-                
+
                 // ✅ NUEVO: Buscar stack traces en los logs detallados
-                const errorStacks = detailedLogs.filter(log => 
-                    log.includes('error_stack') || 
-                    log.includes('ERROR CRÍTICO') || 
+                const errorStacks = detailedLogs.filter(log =>
+                    log.includes('error_stack') ||
+                    log.includes('ERROR CRÍTICO') ||
                     log.includes('ERROR EN POST-PROCESAMIENTO')
                 );
                 if (errorStacks.length > 0) {
@@ -1532,7 +1636,7 @@ export class IngestionService {
             logLines.push('='.repeat(80));
             logLines.push('📋 RESUMEN POR VEHÍCULO Y FECHA');
             logLines.push('='.repeat(80));
-            
+
             // Agrupar por vehículo para mejor legibilidad
             const byVehicle = new Map<string, VehicleProcessingSummary[]>();
             for (const summary of vehicleSummary) {
@@ -1547,7 +1651,7 @@ export class IngestionService {
                 logLines.push('');
                 logLines.push(`🚚 VEHÍCULO: ${vehicleName} (${vehicleId})`);
                 logLines.push('-'.repeat(80));
-                
+
                 let vehicleTotalFiles = 0;
                 let vehicleTotalSessions = 0;
                 let vehicleTotalRejected = 0;
@@ -1576,7 +1680,7 @@ export class IngestionService {
                     }
                     if (summary.sessionIds.length > 0) {
                         logLines.push(`     IDs de sesiones: ${summary.sessionIds.join(', ')}`);
-                        
+
                         // ✅ NUEVO: Información detallada de eventos por sesión
                         logLines.push(`     Detalle de eventos por sesión:`);
                         for (const sessionId of summary.sessionIds) {
@@ -1613,8 +1717,8 @@ export class IngestionService {
                                 try {
                                     if (prisma.operationalStateSegment) {
                                         segmentsCount = await prisma.operationalStateSegment.count({
-                                    where: { sessionId }
-                                });
+                                            where: { sessionId }
+                                        });
                                     } else {
                                         // Fallback a $queryRaw
                                         const result = await prisma.$queryRaw<Array<{ count: bigint }>>`
@@ -1668,9 +1772,9 @@ export class IngestionService {
                 });
                 logLines.push('');
             }
-            
+
             // ✅ NUEVO: Buscar errores detallados en los logs (solo errores reales, no campos de estadísticas)
-            const errorLogs = detailedLogs.filter(log => 
+            const errorLogs = detailedLogs.filter(log =>
                 (log.includes('❌') && !log.includes('Estadísticas')) ||
                 (log.includes('ERROR CRÍTICO')) ||
                 (log.includes('ERROR EN POST-PROCESAMIENTO')) ||
@@ -1778,19 +1882,19 @@ export class IngestionService {
             logger.info(`Grupos completados: ${gruposCompletados}`);
             logger.info(`Grupos fallidos: ${gruposFallidos}`);
             logger.info('');
-            
+
             // ✅ NUEVO: Resumen de eventos de estabilidad
             if (totalSesiones > 0) {
                 try {
                     const allSessionIds = Array.from(byVehicle.values())
                         .flat()
                         .flatMap(s => s.sessionIds || []);
-                    
+
                     if (allSessionIds.length > 0) {
                         const totalEvents = await prisma.stability_events.count({
                             where: { session_id: { in: allSessionIds } }
                         });
-                        
+
                         const eventsBySeverity = await prisma.$queryRaw<Array<{
                             severity: string;
                             count: bigint;
@@ -1800,20 +1904,20 @@ export class IngestionService {
                             WHERE session_id = ANY(${allSessionIds})
                             GROUP BY severity
                         `;
-                        
+
                         const eventsSummary: Record<string, number> = {
                             GRAVE: 0,
                             MODERADA: 0,
                             LEVE: 0,
                             total: totalEvents
                         };
-                        
+
                         for (const evt of eventsBySeverity) {
                             if (evt.severity) {
                                 eventsSummary[evt.severity] = Number(evt.count);
                             }
                         }
-                        
+
                         logger.info('📊 EVENTOS DE ESTABILIDAD:');
                         logger.info(`  Total detectados: ${eventsSummary.total}`);
                         logger.info(`  GRAVE: ${eventsSummary.GRAVE}`);
@@ -1826,22 +1930,22 @@ export class IngestionService {
                     logger.warn(`⚠️ Error obteniendo resumen de eventos: ${eventsError.message}`);
                 }
             }
-            
+
             logger.info('📋 RESUMEN POR VEHÍCULO:');
             for (const [vehicleId, summaries] of byVehicle.entries()) {
                 const vehicleName = summaries[0].vehicleName || vehicleId;
                 const vehicleTotalSessions = summaries.reduce((sum, s) => sum + s.sessionsCreated, 0);
                 const vehicleTotalRejected = summaries.reduce((sum, s) => sum + s.sessionsRejected, 0);
                 const vehicleTotalFailed = summaries.reduce((sum, s) => sum + s.sessionsFailed, 0);
-                
+
                 // ✅ NUEVO: Incluir detalles de sesiones rechazadas
                 const rejectedDetails = summaries
                     .filter(s => s.sessionsRejected > 0)
                     .map(s => `    - ${s.date}: ${s.sessionsRejected} rechazada(s)`)
                     .join('\n');
-                
+
                 const vehicleTotalOmitted = summaries.reduce((sum, s) => sum + (s.sessionsOmitted || 0), 0);  // ✅ NUEVO
-                
+
                 logger.info(`  🚚 ${vehicleName} (${vehicleId}):`);
                 logger.info(`     ✅ Creadas: ${vehicleTotalSessions}`);
                 logger.info(`     ❌ Rechazadas: ${vehicleTotalRejected}`);
@@ -1928,12 +2032,12 @@ export class IngestionService {
         if (fileName.toUpperCase().includes('CAN_')) {
             return null;
         }
-        
+
         // 2. Archivos realTime/REALTIME
         if (fileName.toLowerCase().includes('realtime')) {
             return null;
         }
-        
+
         // 3. Archivos con formato _AUTO.txt
         if (fileName.toUpperCase().includes('_AUTO.TXT') || fileName.match(/_\d+_AUTO\.txt$/i)) {
             return null;
@@ -1974,15 +2078,38 @@ export class IngestionService {
         };
     }
 
+    /** UUID v4 pattern para detectar si se pasó organizationId por error como primer argumento */
+    private static readonly UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    /** Identificador de vehículo tipo DOBACK### (2-3 dígitos) */
+    private static readonly DOBACK_ID_REGEX = /^DOBACK\d{2,3}$/i;
+
     /**
      * Obtiene o crea un vehículo
      */
     async getOrCreateVehicle(identifier: string, organizationId: string): Promise<any> {
-        // Buscar vehículo existente
+        // Corregir si se invocó con argumentos invertidos (organizationId, identifier)
+        const a = (identifier ?? '').trim();
+        const b = (organizationId ?? '').trim();
+        if (IngestionService.UUID_REGEX.test(a) && IngestionService.DOBACK_ID_REGEX.test(b)) {
+            identifier = b;
+            organizationId = a;
+            logger.warn('getOrCreateVehicle: argumentos invertidos corregidos (identifier/organizationId)', {
+                identifierNow: identifier,
+                organizationIdNow: organizationId
+            });
+        }
+        const idUpper = identifier.toUpperCase();
+        const orgScopedId = `${organizationId}-${idUpper}`;
+
+        // Buscar vehículo existente: por identifier, identifier con prefijo de org o por brand (p. ej. demo con identifier "demo27" y brand "DOBACK027")
         let vehicle = await prisma.vehicle.findFirst({
             where: {
-                identifier: identifier.toUpperCase(),
-                organizationId
+                organizationId,
+                OR: [
+                    { identifier: idUpper },
+                    { identifier: orgScopedId },
+                    { brand: idUpper }
+                ]
             }
         });
 
@@ -1990,32 +2117,63 @@ export class IngestionService {
             return vehicle;
         }
 
-        // Crear vehículo automáticamente
-        logger.info(`Creando vehículo automáticamente: ${identifier}`, { organizationId });
+        // Crear vehículo automáticamente. identifier es único global: si ya existe en otra org, usamos identifier con prefijo de org.
+        // En org demo: nombre visible "Vehículo 1", "Vehículo 2"; origen interno en brand (p. ej. DOBACK024).
+        const isDemo = await this.isDemoOrganization(organizationId);
+        const count = await prisma.vehicle.count({ where: { organizationId } });
+        const displayName = isDemo ? `Vehículo ${count + 1}` : `Vehículo ${idUpper}`;
+        // Usar organizationId directo (evita "nested connect" que falla si los argumentos se pasaron invertidos)
+        const baseData = {
+            name: displayName,
+            model: 'Desconocido',
+            licensePlate: `INGEST-${idUpper}-${Date.now().toString(36)}`,
+            organizationId,
+            type: 'FIRE_TRUCK' as const,
+            status: 'ACTIVE' as const,
+            active: true,
+            updatedAt: new Date(),
+            ...(isDemo ? { brand: idUpper } : {})
+        };
+        logger.info(`Creando vehículo automáticamente: ${identifier}`, { organizationId, displayName: isDemo ? displayName : undefined });
 
-        vehicle = await prisma.vehicle.create({
-            data: {
-                name: `Vehículo ${identifier}`,
-                model: 'Desconocido',
-                licensePlate: identifier,
-                identifier: identifier.toUpperCase(),
-                Organization: { connect: { id: organizationId } },
-                type: 'FIRE_TRUCK',
-                status: 'ACTIVE',
-                active: true,
-                updatedAt: new Date()
+        try {
+            vehicle = await prisma.vehicle.create({
+                data: {
+                    ...baseData,
+                    identifier: idUpper
+                }
+            });
+        } catch (e: any) {
+            if (e?.code === 'P2002' && e?.meta?.target?.includes('identifier')) {
+                const existing = await prisma.vehicle.findFirst({
+                    where: { identifier: idUpper }
+                });
+                if (existing && existing.organizationId === organizationId) {
+                    vehicle = existing;
+                    logger.info(`Vehículo ya existente (condición de carrera): ${identifier}`, { organizationId });
+                    return vehicle;
+                }
+                vehicle = await prisma.vehicle.create({
+                    data: {
+                        ...baseData,
+                        identifier: orgScopedId
+                    }
+                });
+                logger.info(`Vehículo creado con identifier con prefijo de org (otra org ya usa ${idUpper}): ${orgScopedId}`, { organizationId });
+            } else {
+                throw e;
             }
-        });
+        }
 
-        // Enviar alerta informativa
-        await emailService.sendIngestionAlert({
-            alertType: 'VEHICLE_CREATED',
-            message: `Vehículo ${identifier} creado automáticamente durante el procesamiento de archivos`,
-            vehicleName: vehicle.name,
-            vehicleId: vehicle.id,
-            severity: 'INFO'
-        });
-
+        if (vehicle) {
+            await emailService.sendIngestionAlert({
+                alertType: 'VEHICLE_CREATED',
+                message: `Vehículo ${identifier} creado automáticamente durante el procesamiento de archivos`,
+                vehicleName: vehicle.name,
+                vehicleId: vehicle.id,
+                severity: 'INFO'
+            });
+        }
         return vehicle;
     }
 
@@ -2212,8 +2370,8 @@ export class IngestionService {
                     // Filtrar por fecha del nombre de archivo
                     const completedInSameGroup = completedJobs.filter(completedJob => {
                         const completedParsed = this.parseFileName(completedJob.fileName);
-                        return completedParsed?.date === parsed.date && 
-                               completedParsed?.vehicleId === parsed.vehicleId;
+                        return completedParsed?.date === parsed.date &&
+                            completedParsed?.vehicleId === parsed.vehicleId;
                     });
 
                     // Si hay al menos 2 archivos COMPLETED del mismo grupo, marcar los PENDING como COMPLETED
@@ -2304,7 +2462,7 @@ export class IngestionService {
                     try {
                         // Escanear y crear jobs
                         await this.scanAndEnqueue();
-                        
+
                         // Procesar jobs pendientes (sin límite)
                         await this.processPendingJobs();
                     } catch (error: any) {

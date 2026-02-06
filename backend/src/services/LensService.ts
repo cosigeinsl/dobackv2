@@ -82,9 +82,33 @@ export async function getDefaultLens(organizationId?: string): Promise<any> {
             return globalLens;
         }
         
-        // Si no existe, crear uno con valores por defecto (hardcodeados actuales)
+        // Si no existe, usar find-or-create para no disparar unique constraint (name, version)
         logger.warn('No se encontró lente por defecto, creando uno con valores actuales');
-        return await createDefaultLens(organizationId);
+        const existingSameNameVersion = await prisma.lens.findFirst({
+            where: {
+                name: 'STABILITY_LENS_V1',
+                version: '1.0',
+                organizationId: organizationId ?? null
+            },
+            orderBy: { createdAt: 'desc' }
+        });
+        if (existingSameNameVersion) {
+            logger.debug('Lente por defecto ya existía, usando el existente');
+            return existingSameNameVersion;
+        }
+        try {
+            return await createDefaultLens(organizationId);
+        } catch (createError: any) {
+            const anyDefault = await prisma.lens.findFirst({
+                where: { name: 'STABILITY_LENS_V1', version: '1.0' },
+                orderBy: { createdAt: 'desc' }
+            });
+            if (anyDefault) {
+                logger.debug('Lente por defecto ya existía tras fallo de creación, usando el existente');
+                return anyDefault;
+            }
+            throw createError;
+        }
         
     } catch (error: any) {
         const msg = error?.message ?? String(error);
@@ -94,7 +118,7 @@ export async function getDefaultLens(organizationId?: string): Promise<any> {
         } else {
             logger.error(`Error obteniendo lente por defecto: ${msg}`);
         }
-        // Fallback: retornar lente con valores hardcodeados actuales
+        // Fallback: retornar lente con valores hardcodeados actuales (sin id de BD; puede fallar FK en stability_events)
         return {
             id: 'default-hardcoded',
             name: 'STABILITY_LENS_V1',

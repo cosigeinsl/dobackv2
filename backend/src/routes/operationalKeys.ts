@@ -18,6 +18,7 @@ import { Request, Response, Router } from 'express';
 import { Prisma } from '@prisma/client';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
+import { unifiedCacheMiddleware } from '../middleware/optimization';
 import { unifiedMetricsService } from '../services/UnifiedMetricsService';
 import { createLogger } from '../utils/logger';
 
@@ -30,7 +31,8 @@ const logger = createLogger('OperationalKeysAPI');
 // ⚠️ DEBE IR ANTES DE /:sessionId
 // ✅ CORRECCIÓN 2026-01-05: Añadido requireOrg para consistencia
 // ============================================================================
-router.get('/estados-summary', authenticate, requireOrg, async (req: Request, res: Response) => {
+router.get('/estados-summary', authenticate, requireOrg, unifiedCacheMiddleware, async (req: Request, res: Response) => {
+    const t0 = Date.now();
     try {
         // ✅ Obtener prisma dinámicamente en runtime
         const prismaModule = require('../lib/prisma');
@@ -75,14 +77,18 @@ router.get('/estados-summary', authenticate, requireOrg, async (req: Request, re
         }
 
         // Obtener sesiones
+        const tBeforeSessions = Date.now();
         const sesiones = await prisma.session.findMany({
             where: sessionFilters,
             select: { id: true }
         });
+        const timeSessionsMs = Date.now() - tBeforeSessions;
 
         const sessionIds = sesiones.map(s => s.id);
 
         if (sessionIds.length === 0) {
+            res.setHeader('X-Time-Sessions-ms', String(timeSessionsMs));
+            res.setHeader('X-Time-Total-ms', String(Date.now() - t0));
             return res.json({
                 success: true,
                 data: {
@@ -105,41 +111,62 @@ router.get('/estados-summary', authenticate, requireOrg, async (req: Request, re
             return d;
         })() : undefined;
 
-        // ✅ Obtener claves de esas sesiones (usando operational_state_segments, NO OperationalKey)
-        // ✅ P0 CRÍTICO: Filtrar segmentos que se solapan con el rango de fechas
-        // ✅ CORRECCIÓN: Usar consulta SQL raw para manejar endTime: null correctamente
-        let clavesRaw: Array<{
-            sessionId: string;
-            clave: number;
-            startTime: Date;
-            endTime: Date | null;
-        }>;
-        
-        if (dateFrom && dateToExclusive) {
-            clavesRaw = (await prisma.$queryRaw(Prisma.sql`
+        // ✅ Paralelizar: segmentos y eventos solo dependen de sessionIds
+        const tBeforeDb = Date.now();
+        const [clavesRawResult, eventsRawResult] = await Promise.all([
+            dateFrom && dateToExclusive
+                ? prisma.$queryRaw(Prisma.sql`
+                    SELECT 
+                        oss."sessionId",
+                        oss.clave,
+                        oss."startTime",
+                        oss."endTime"
+                    FROM operational_state_segments oss
+                    WHERE oss."sessionId"::text = ANY(${sessionIds}::text[])
+                    AND oss."startTime" < ${dateToExclusive}
+                    AND (oss."endTime" IS NULL OR oss."endTime" > ${dateFrom})
+                    ORDER BY oss."startTime" ASC
+                `) as Promise<Array<{ sessionId: string; clave: number; startTime: Date; endTime: Date | null }>>
+                : prisma.$queryRaw(Prisma.sql`
+                    SELECT 
+                        oss."sessionId",
+                        oss.clave,
+                        oss."startTime",
+                        oss."endTime"
+                    FROM operational_state_segments oss
+                    WHERE oss."sessionId"::text = ANY(${sessionIds}::text[])
+                    ORDER BY oss."startTime" ASC
+                `) as Promise<Array<{ sessionId: string; clave: number; startTime: Date; endTime: Date | null }>>,
+            prisma.$queryRaw(Prisma.sql`
                 SELECT 
+                    oss.id,
                     oss."sessionId",
                     oss.clave,
                     oss."startTime",
-                    oss."endTime"
+                    oss."endTime",
+                    oss."durationSeconds",
+                    s."vehicleId",
+                    v.name as "vehicleName"
                 FROM operational_state_segments oss
+                INNER JOIN "Session" s ON s.id = oss."sessionId"
+                INNER JOIN "Vehicle" v ON v.id = s."vehicleId"
                 WHERE oss."sessionId"::text = ANY(${sessionIds}::text[])
-                AND oss."startTime" < ${dateToExclusive}
-                AND (oss."endTime" IS NULL OR oss."endTime" > ${dateFrom})
-                ORDER BY oss."startTime" ASC
-            `)) as Array<{ sessionId: string; clave: number; startTime: Date; endTime: Date | null }>;
-        } else {
-            clavesRaw = (await prisma.$queryRaw(Prisma.sql`
-                SELECT 
-                    oss."sessionId",
-                    oss.clave,
-                    oss."startTime",
-                    oss."endTime"
-                FROM operational_state_segments oss
-                WHERE oss."sessionId"::text = ANY(${sessionIds}::text[])
-                ORDER BY oss."startTime" ASC
-            `)) as Array<{ sessionId: string; clave: number; startTime: Date; endTime: Date | null }>;
-        }
+                ORDER BY oss."startTime" DESC
+                LIMIT 100
+            `) as Promise<Array<{
+                id: string;
+                sessionId: string;
+                clave: number;
+                startTime: Date;
+                endTime: Date | null;
+                durationSeconds: number;
+                vehicleId: string;
+                vehicleName: string;
+            }>>
+        ]);
+        const timeDbMs = Date.now() - tBeforeDb;
+        const tAfterDb = Date.now();
+        const clavesRaw = clavesRawResult;
 
         // ✅ P0 CRÍTICO: Función para recortar segmento al rango de fechas
         const clipSegmentToRange = (segment: any, rangeStart: Date, rangeEnd: Date): number => {
@@ -292,35 +319,22 @@ router.get('/estados-summary', authenticate, requireOrg, async (req: Request, re
         const timeDistribution = Object.values(timeDistributionMap).sort((a: any, b: any) =>
             a.date.localeCompare(b.date)
         );
+        const timeCalcMs = Date.now() - tAfterDb;
 
-        // ✅ Obtener eventos detallados con información de sesión (desde operational_state_segments)
-        // ✅ CORRECCIÓN: Usar consulta SQL raw porque el modelo tiene guiones bajos
-        const eventsRaw = (await prisma.$queryRaw(Prisma.sql`
-            SELECT 
-                oss.id,
-                oss."sessionId",
-                oss.clave,
-                oss."startTime",
-                oss."endTime",
-                oss."durationSeconds",
-                s."vehicleId",
-                v.name as "vehicleName"
-            FROM operational_state_segments oss
-            INNER JOIN "Session" s ON s.id = oss."sessionId"
-            INNER JOIN "Vehicle" v ON v.id = s."vehicleId"
-            WHERE oss."sessionId"::text = ANY(${sessionIds}::text[])
-            ORDER BY oss."startTime" DESC
-            LIMIT 100
-        `)) as Array<{
-            id: string;
-            sessionId: string;
-            clave: number;
-            startTime: Date;
-            endTime: Date | null;
-            durationSeconds: number;
-            vehicleId: string;
-            vehicleName: string;
-        }>;
+        const eventsRaw = eventsRawResult;
+
+        const timeTotalMs = Date.now() - t0;
+        res.setHeader('X-Time-Sessions-ms', String(timeSessionsMs));
+        res.setHeader('X-Time-DB-ms', String(timeDbMs));
+        res.setHeader('X-Time-Calc-ms', String(timeCalcMs));
+        res.setHeader('X-Time-Total-ms', String(timeTotalMs));
+        logger.info('estados-summary duraciones (ms)', {
+            sessions: timeSessionsMs,
+            db: timeDbMs,
+            calc: timeCalcMs,
+            total: timeTotalMs,
+            sessionIdsCount: sessionIds.length
+        });
 
         res.json({
             success: true,
@@ -349,6 +363,7 @@ router.get('/estados-summary', authenticate, requireOrg, async (req: Request, re
 
     } catch (error: any) {
         logger.error('Error obteniendo resumen de estados', { error: error.message });
+        res.setHeader('X-Time-Total-ms', String(Date.now() - t0));
         res.status(500).json({ error: 'Error obteniendo resumen de estados' });
     }
 });

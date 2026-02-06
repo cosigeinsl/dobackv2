@@ -1,10 +1,12 @@
 import { API_CONFIG } from '@/config/api';
 import { NotificationsActive as AlertIcon, Settings as SettingsIcon, PersonOutline as UserIcon } from '@mui/icons-material';
 import {
+    Alert,
     Box,
     Button,
     Card,
     CardContent,
+    CircularProgress,
     Divider,
     FormControl,
     FormControlLabel,
@@ -15,6 +17,7 @@ import {
     Paper,
     Select,
     SelectChangeEvent,
+    Snackbar,
     Switch,
     Tab,
     Tabs,
@@ -22,8 +25,9 @@ import {
     Typography,
     useTheme
 } from '@mui/material';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import BackButton from '../components/BackButton';
+import { apiService } from '../services/api';
 import { t } from "../i18n";
 import { logger } from '../utils/logger';
 
@@ -49,21 +53,39 @@ const SettingsSection = ({ title, children, icon }: { title: string, children: R
     );
 };
 
+type FormValues = {
+    language: string;
+    unitsSystem: string;
+    darkMode: boolean;
+    notifications: boolean;
+    dataRefreshRate: string;
+    defaultVehicle: string;
+    alertThreshold: string;
+    rollAlertThreshold: string;
+    speedAlertThreshold: string;
+    accelerationAlertThreshold: string;
+};
+
+const defaultFormValues: FormValues = {
+    language: 'es',
+    unitsSystem: 'metric',
+    darkMode: true,
+    notifications: true,
+    dataRefreshRate: '30',
+    defaultVehicle: '1',
+    alertThreshold: 'medium',
+    rollAlertThreshold: '8',
+    speedAlertThreshold: '80',
+    accelerationAlertThreshold: '0.3',
+};
+
 const Settings = () => {
     const theme = useTheme();
     const [tabValue, setTabValue] = useState(0);
-    const [formValues, setFormValues] = useState({
-        language: 'es',
-        unitsSystem: 'metric',
-        darkMode: true,
-        notifications: true,
-        dataRefreshRate: '30',
-        defaultVehicle: '1',
-        alertThreshold: 'medium',
-        rollAlertThreshold: '8',
-        speedAlertThreshold: '80',
-        accelerationAlertThreshold: '0.3',
-    });
+    const [formValues, setFormValues] = useState<FormValues>(defaultFormValues);
+    const [loading, setLoading] = useState(true);
+    const [saveSuccess, setSaveSuccess] = useState(false);
+    const [saveError, setSaveError] = useState<string | null>(null);
 
     // Manejador de cambio de pestaña
     const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
@@ -88,18 +110,68 @@ const Settings = () => {
         });
     };
 
-    // Manejador de envío del formulario
+    useEffect(() => {
+        let cancelled = false;
+        setLoading(true);
+        apiService
+            .get<{ success: boolean; data: FormValues }>('/api/settings/preferences')
+            .then((res) => {
+                const payload = (res as any)?.data ?? res;
+                const data = payload?.data;
+                if (cancelled || !data) return;
+                setFormValues({
+                    language: data.language ?? defaultFormValues.language,
+                    unitsSystem: data.unitsSystem ?? defaultFormValues.unitsSystem,
+                    darkMode: data.darkMode ?? defaultFormValues.darkMode,
+                    notifications: data.notifications ?? defaultFormValues.notifications,
+                    dataRefreshRate: data.dataRefreshRate ?? defaultFormValues.dataRefreshRate,
+                    defaultVehicle: data.defaultVehicle ?? defaultFormValues.defaultVehicle,
+                    alertThreshold: data.alertThreshold ?? defaultFormValues.alertThreshold,
+                    rollAlertThreshold: data.rollAlertThreshold ?? defaultFormValues.rollAlertThreshold,
+                    speedAlertThreshold: data.speedAlertThreshold ?? defaultFormValues.speedAlertThreshold,
+                    accelerationAlertThreshold: data.accelerationAlertThreshold ?? defaultFormValues.accelerationAlertThreshold,
+                });
+            })
+            .catch(() => {
+                if (!cancelled) setFormValues(defaultFormValues);
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => { cancelled = true; };
+    }, []);
+
     const handleSubmit = (event: React.FormEvent) => {
         event.preventDefault();
-        logger.info('Configuración actualizada:', formValues);
-        // Aquí iría la lógica para guardar la configuración
+        setSaveError(null);
+        setSaveSuccess(false);
+        apiService
+            .put('/api/settings/preferences', formValues)
+            .then(() => {
+                setSaveSuccess(true);
+                logger.info('Configuración guardada');
+            })
+            .catch(() => {
+                setSaveError(t('error_al_guardar', 'Error al guardar preferencias'));
+            });
     };
 
     return (
         <Box sx={{ p: 3, maxWidth: '1200px', mx: 'auto' }}>
+            <Snackbar open={saveSuccess} autoHideDuration={3000} onClose={() => setSaveSuccess(false)}>
+                <Alert severity="success" onClose={() => setSaveSuccess(false)}>{t('preferencias_guardadas', 'Preferencias guardadas')}</Alert>
+            </Snackbar>
+            <Snackbar open={!!saveError} autoHideDuration={5000} onClose={() => setSaveError(null)}>
+                <Alert severity="error" onClose={() => setSaveError(null)}>{saveError}</Alert>
+            </Snackbar>
             <BackButton sx={{ mb: 2 }} />
             <Typography variant="h4" gutterBottom fontWeight="bold">
                 {t('configuracion')}</Typography>
+            {loading && (
+                <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
+                    <CircularProgress size={24} />
+                </Box>
+            )}
 
             <Paper sx={{ mb: 3 }}>
                 <Tabs

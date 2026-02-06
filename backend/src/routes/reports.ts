@@ -1,25 +1,26 @@
 import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import { authenticate } from '../middleware/auth';
-import { organizationMiddleware } from '../middleware/organizationMiddleware';
+import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 
 const router = Router();
 const prisma = new PrismaClient();
-// const pdfController = new PDFExportController(prisma);
 
-// Middleware de autenticación y organización
-router.use(authenticate);
-router.use(organizationMiddleware);
+// Autenticación y organización (requireOrg asigna req.orgId)
+router.use(authenticate, requireOrg);
 
 // Obtener lista de reportes
 router.get('/', async (req, res) => {
     try {
-        const { organizationId } = req.user!;
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+        if (!organizationId) {
+            return res.json({ success: true, data: [] });
+        }
         const { limit = 50, offset = 0, type, status } = req.query;
 
         const where: any = {
-            organizationId: organizationId
+            organizationId
         };
 
         if (status) {

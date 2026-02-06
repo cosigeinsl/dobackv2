@@ -18,14 +18,17 @@ import {
     useTheme
 } from '@mui/material';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { toast } from 'react-hot-toast';
 import { SESSION_ENDPOINTS, SPEED_ENDPOINTS } from '../../config/api';
 import { getOrganizationId } from '../../config/organization';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
+import { useFormacionContext } from '../../contexts/FormacionContext';
+import { useVisorOperativo } from '../../contexts/VisorOperativoContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { useRouteExportFunction } from '../../hooks/useRouteExportFunction';
-import { useDailyReport, useSessionsData, useSessionsRanking, useSessionsTimeline, useStabilityDataForSession } from '../../hooks/useUnifiedDataLoader';
+import { useDailyReport, useSessionsData, useSessionsRanking, useSessionsTimeline, useStabilityDataForSession, useStabilityMeasurementsForSessions, useVisorBootstrap } from '../../hooks/useUnifiedDataLoader';
 import { useVehicles } from '../../hooks/useVehicles';
 import { apiService } from '../../services/api';
 import { formatDuration } from '../../utils/formatters';
@@ -88,13 +91,47 @@ interface SessionsAndRoutesViewProps {
     onSessionDataChange?: (session: any, routeData: any) => void;
 }
 
+const FORMACION_VEHICLE_KEY = 'formacion_vehicleId';
+const FORMACION_DATE_KEY = 'formacion_date';
+
 export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ onSessionDataChange }) => {
     const navigate = useNavigate();
+    const location = useLocation();
     const theme = useTheme();
     const { user } = useAuth();
     // ✅ CORRECCIÓN P0: Usar hook unificado con paginación
     const exportFunction = useRouteExportFunction();  // ✅ Usar función de exportar
     const { filters, updateFilters, isLoading: filtersLoading, vehicles: globalVehicles } = useGlobalFilters();
+    const formacionSyncDoneRef = useRef(false);
+
+    // ✅ Sincronizar filtros desde localStorage en formacion/visor para habilitar bootstrap desde el primer render
+    useEffect(() => {
+        if (!location.pathname.includes('/formacion/visor') && !location.pathname.includes('/formacion/visor-operativo')) return;
+        if (formacionSyncDoneRef.current) return;
+        formacionSyncDoneRef.current = true;
+        const storedVehicle = typeof localStorage !== 'undefined' ? localStorage.getItem(FORMACION_VEHICLE_KEY) : null;
+        const storedDate = typeof localStorage !== 'undefined' ? localStorage.getItem(FORMACION_DATE_KEY) : null;
+        const updates: Partial<{ vehicles: string[]; dateRange: { start: string; end: string } }> = {};
+        if (storedVehicle && (!filters.vehicles || filters.vehicles.length === 0)) {
+            updates.vehicles = [storedVehicle];
+        }
+        if (storedDate && (!filters.dateRange?.start || filters.dateRange.start === '')) {
+            updates.dateRange = { start: storedDate, end: storedDate };
+        }
+        if (Object.keys(updates).length > 0) {
+            updateFilters(updates);
+        }
+    }, [location.pathname, updateFilters, filters.vehicles?.length, filters.dateRange?.start]);
+
+    // Persistir vehículo y fecha en localStorage cuando cambien en el visor (para restaurar en próxima visita)
+    useEffect(() => {
+        if (!location.pathname.includes('/formacion/visor') && !location.pathname.includes('/formacion/visor-operativo')) return;
+        const vid = filters.vehicles?.[0];
+        const start = filters.dateRange?.start;
+        if (vid && typeof localStorage !== 'undefined') localStorage.setItem(FORMACION_VEHICLE_KEY, vid);
+        if (start && typeof localStorage !== 'undefined') localStorage.setItem(FORMACION_DATE_KEY, start);
+    }, [location.pathname, filters.vehicles?.[0], filters.dateRange?.start]);
+
     const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
     const { data: vehicles = [] } = useVehicles(); // ✅ Obtener lista de vehículos para nombres
     
@@ -156,20 +193,61 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     const [page, setPage] = useState(1);
     const limit = 50;
 
-    // ✅ CORRECCIÓN P0: Usar hook unificado con paginación
-    // Nota: useSessionsData ya usa getApiQuery() que incluye filtros globales automáticamente
-    // Los additionalParams solo se usan para parámetros adicionales específicos
+    // ✅ Bootstrap: una sola petición cuando hay vehículo y fecha (menos round-trips)
+    const useBootstrap = !!(selectedVehicleId && filters.dateRange?.start);
+    // ✅ FIX: Pedir solo el día seleccionado (from=to=selectedDay) para que las 50 sesiones sean de ese día y no de un rango amplio donde solo 2-3 días caben en la primera página
+    const requestDay = filters.dateRange?.start || '';
     const {
-        data: sessionsDataRaw,
-        isLoading: sessionsLoading,
-        pagination,
-        hasMore
+        sessions: bootstrapSessions,
+        pagination: bootstrapPagination,
+        dailySummary: bootstrapDailySummary,
+        data: bootstrapData,
+        isLoading: bootstrapLoading
+    } = useVisorBootstrap({
+        vehicleId: selectedVehicleId,
+        from: requestDay,
+        to: requestDay,
+        page,
+        limit,
+        enabled: !!user?.organizationId && useBootstrap
+    });
+
+    // ✅ useSessionsData siempre habilitado cuando hay org: si bootstrap falla (401, etc.) usamos API como fallback
+    const {
+        data: sessionsDataFromApi,
+        isLoading: sessionsLoadingFromApi,
+        pagination: paginationFromApi,
+        hasMore: hasMoreFromApi
     } = useSessionsData({
         page,
         limit,
-        enabled: !!user?.organizationId
-        // ✅ Los filtros globales (vehicles, dateRange) se aplican automáticamente desde getApiQuery()
+        enabled: !!user?.organizationId,
+        // ✅ FIX: Mismo día único para que la API devuelva sesiones del día seleccionado, no de un rango amplio
+        additionalParams: selectedVehicleId && requestDay
+            ? {
+                vehicleId: selectedVehicleId,
+                startDate: requestDay,
+                endDate: requestDay
+            }
+            : undefined
     });
+
+    // Preferir bootstrap cuando hay datos; si bootstrap falla o no ha cargado, usar API
+    // ✅ FIX (logs): cuando la fuente es API, useSessionsData devuelve { sessions, pagination }; usar .sessions para que downstream reciba siempre un array
+    const sessionsDataRaw = useBootstrap && bootstrapData && (bootstrapSessions?.length !== undefined)
+        ? bootstrapSessions
+        : (Array.isArray(sessionsDataFromApi)
+            ? sessionsDataFromApi
+            : (sessionsDataFromApi?.sessions ?? []));
+    // #region agent log
+    useEffect(() => {
+        const rawLen = Array.isArray(sessionsDataRaw) ? sessionsDataRaw.length : (sessionsDataRaw ? -1 : 0);
+        fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.tsx:sessionsDataRaw',message:'visor data source',data:{useBootstrap,from:filters.dateRange?.start,to:filters.dateRange?.end||filters.dateRange?.start,vehicleId:selectedVehicleId,sessionsDataRawLength:rawLen,source:useBootstrap&&bootstrapData&&(bootstrapSessions?.length!==undefined)?'bootstrap':'api',bootstrapSessionsLength:bootstrapSessions?.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
+    }, [useBootstrap, filters.dateRange?.start, filters.dateRange?.end, selectedVehicleId, sessionsDataRaw, bootstrapData, bootstrapSessions]);
+    // #endregion
+    const sessionsLoading = useBootstrap && bootstrapLoading ? bootstrapLoading : sessionsLoadingFromApi;
+    const pagination = useBootstrap && bootstrapPagination ? bootstrapPagination : paginationFromApi;
+    const hasMore = useBootstrap && bootstrapPagination ? (bootstrapPagination.hasMore ?? false) : hasMoreFromApi;
 
     // ✅ CORRECCIÓN: Asegurar que sessionsData siempre sea un array
     const sessionsData = useMemo(() => {
@@ -210,23 +288,25 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         if (!Array.isArray(sessionsData)) {
             return [];
         }
+        const t = (s: any) => s.startTime ?? s.startedAt;
+        const e = (s: any) => s.endTime ?? s.endedAt;
         return sessionsData.map((s: any) => ({
             id: s.id || s.sessionId,
             vehicleId: s.vehicleId,
-            vehicleName: s.vehicleName || 'Vehículo',
-            startTime: s.startTime,
-            endTime: s.endTime,
-            startDateIso: s.startDateIso || (s.startTime ? new Date(s.startTime).toISOString().split('T')[0] : ''),
-            endDateIso: s.endDateIso || (s.endTime ? new Date(s.endTime).toISOString().split('T')[0] : ''),
-            dateKey: s.dateKey || (s.startTime ? new Date(s.startTime).toISOString().split('T')[0] : ''),
-            duration: s.duration || '00:00:00',
-            durationSeconds: s.durationSeconds || 0,
-            distance: s.distance || 0,
+            vehicleName: s.vehicleName || (s.Vehicle?.name) || 'Vehículo',
+            startTime: t(s),
+            endTime: e(s),
+            startDateIso: s.startDateIso || (t(s) ? new Date(t(s)).toISOString().split('T')[0] : ''),
+            endDateIso: s.endDateIso || (e(s) ? new Date(e(s)).toISOString().split('T')[0] : ''),
+            dateKey: s.dateKey || (t(s) ? new Date(t(s)).toISOString().split('T')[0] : ''),
+            duration: s.duration || s.summary?.duration || '00:00:00',
+            durationSeconds: s.durationSeconds ?? s.summary?.durationSeconds ?? 0,
+            distance: s.distance ?? s.summary?.distanceKm ?? 0,
             status: s.status || 'completed',
             route: s.route || [],
             events: s.events || [],
-            avgSpeed: s.avgSpeed || 0,
-            maxSpeed: s.maxSpeed || 0
+            avgSpeed: s.avgSpeed ?? s.summary?.avgSpeed ?? 0,
+            maxSpeed: s.maxSpeed ?? s.summary?.maxSpeed ?? 0
         } as Session));
     }, [sessionsData]);
 
@@ -328,11 +408,35 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     const [calendarDate, setCalendarDate] = useState<Date | null>(null);
     const viewMode: 'day' = 'day'; // Siempre modo día completo
 
+    // ✅ Sincronizar dailySummaries desde bootstrap cuando usamos bootstrap
+    useEffect(() => {
+        if (!useBootstrap || !bootstrapDailySummary?.length) return;
+        const summaries: DailySummary[] = bootstrapDailySummary.map(s => ({
+            vehicleId: s.vehicleId,
+            vehicleName: s.vehicleName,
+            date: s.date,
+            displayDate: new Date(`${s.date}T00:00:00`).toLocaleDateString('es-ES'),
+            sessionIds: s.sessionIds,
+            totalDistanceKm: s.totalDistanceKm,
+            totalDurationSeconds: s.totalDurationSeconds,
+            totalEvents: s.totalEvents,
+            severity: s.severity,
+            avgSpeed: s.avgSpeed,
+            maxSpeed: s.maxSpeed
+        })).sort((a, b) => {
+            if (a.date === b.date) return a.vehicleName.localeCompare(b.vehicleName);
+            return new Date(b.date).getTime() - new Date(a.date).getTime();
+        });
+        setDailySummaries(summaries);
+    }, [useBootstrap, bootstrapDailySummary]);
+
     // ✅ NUEVO: Estado para lazy loading de narrativas
     const [narrativesExpanded, setNarrativesExpanded] = useState(false);
     
-    // ✅ NUEVO: Estado para toggle entre vista básica y avanzada del timeline
-    const [useAdvancedTimeline, setUseAdvancedTimeline] = useState(false);
+    // ✅ Estado vista básica/avanzada (compartido con barra de filtros vía VisorOperativoContext)
+    const { useAdvancedTimeline, setUseAdvancedTimeline } = useVisorOperativo();
+    /** Índice actual del timeline principal (vista avanzada), para sincronizar HUD 3D con scrubber/reproducción */
+    const [primaryTimelineCurrentIdx, setPrimaryTimelineCurrentIdx] = useState<number | null>(null);
 
     // ✅ CORRECCIÓN P2: Calcular sessionIds para timeline (movido a DailyTimelineContainer)
     const timelineSessionIds = useMemo(() => {
@@ -384,17 +488,27 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             return sessionsForDay.map(s => s.id);
         }
 
-        // ⚠️ Log de depuración si no se encuentran sesiones
-        logger.warn('⚠️ timelineSessionIds: No se encontraron sesiones', {
-            selectedVehicleId,
-            selectedDay,
-            dailySummariesCount: dailySummaries.length,
-            dailySummariesDates: dailySummaries.map(s => s.date).slice(0, 10),
-            sessionsCount: sessions.length,
-            sessionsDateKeys: [...new Set(sessions.map(s => s.dateKey))].slice(0, 10),
-            matchingSummaries: dailySummaries.filter(s => s.vehicleId === selectedVehicleId).map(s => ({ date: s.date, sessionIdsCount: s.sessionIds?.length || 0 })),
-            matchingSessions: sessions.filter(s => s.vehicleId === selectedVehicleId).map(s => ({ dateKey: s.dateKey, id: s.id })).slice(0, 5)
-        });
+        // Estado de carga (sin dailySummaries ni sessions) → debug; si ya hay datos pero no coinciden → warn
+        const isLikelyLoading = dailySummaries.length === 0 && sessions.length === 0;
+        if (isLikelyLoading) {
+            logger.debug('⚠️ timelineSessionIds: Sin sesiones (posible carga)', {
+                selectedVehicleId,
+                selectedDay,
+                dailySummariesCount: dailySummaries.length,
+                sessionsCount: sessions.length
+            });
+        } else {
+            logger.warn('⚠️ timelineSessionIds: No se encontraron sesiones para el día seleccionado', {
+                selectedVehicleId,
+                selectedDay,
+                dailySummariesCount: dailySummaries.length,
+                dailySummariesDates: dailySummaries.map(s => s.date).slice(0, 10),
+                sessionsCount: sessions.length,
+                sessionsDateKeys: [...new Set(sessions.map(s => s.dateKey))].slice(0, 10),
+                matchingSummaries: dailySummaries.filter(s => s.vehicleId === selectedVehicleId).map(s => ({ date: s.date, sessionIdsCount: s.sessionIds?.length || 0 })),
+                matchingSessions: sessions.filter(s => s.vehicleId === selectedVehicleId).map(s => ({ dateKey: s.dateKey, id: s.id })).slice(0, 5)
+            });
+        }
 
         return [];
     }, [selectedVehicleId, selectedDay, dailySummaries, sessions]);
@@ -414,6 +528,33 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             });
         }
     }, [dailySummaries, selectedVehicleId, selectedDay]);
+
+    // ✅ Sincronizar días con sesiones al contexto para marcar el calendario (solo en rutas de formación).
+    // Actualizar siempre que tengamos más días que los actuales (o no haya fecha): así no pisamos el rango de 5 meses con el mes del día elegido.
+    const { setDaysWithSessions, daysWithSessions: currentDaysInCalendar } = useFormacionContext();
+    useEffect(() => {
+        if (!location.pathname.includes('/formacion/visor') && !location.pathname.includes('/formacion/visor-operativo')) return;
+        if (!selectedVehicleId || !dailySummaries.length) {
+            setDaysWithSessions([]);
+            // #region agent log
+            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.daysWithSessions',message:'set empty',data:{selectedVehicleId,dailySummariesLen:dailySummaries.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'load-flow'})}).catch(()=>{});
+            // #endregion
+            return;
+        }
+        const dates = dailySummaries
+            .filter(s => s.vehicleId === selectedVehicleId)
+            .map(s => s.date)
+            .filter(Boolean)
+            .sort();
+        const hasDateSelected = !!filters.dateRange?.start;
+        if (hasDateSelected && dates.length <= (currentDaysInCalendar?.length ?? 0)) {
+            return;
+        }
+        setDaysWithSessions(dates);
+        // #region agent log
+        fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.daysWithSessions',message:'set dates',data:{selectedVehicleId,datesLen:dates.length,datesSample:dates.slice(0,5)},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'load-flow'})}).catch(()=>{});
+        // #endregion
+    }, [location.pathname, selectedVehicleId, dailySummaries, setDaysWithSessions, filters.dateRange?.start, currentDaysInCalendar?.length]);
 
     // ✅ CORRECCIÓN P2: Usar hook unificado para timeline
     // ✅ DEBUG: Log cuando timelineSessionIds cambia
@@ -437,14 +578,26 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         sessionIds: timelineSessionIds,
         enabled: timelineSessionIds.length > 0
     });
-    
+
+    // Reset índice del timeline cuando cambia vehículo o día (HUD 3D usa punto medio hasta que el player reporte)
+    useEffect(() => {
+        setPrimaryTimelineCurrentIdx(null);
+    }, [selectedVehicleId, selectedDay]);
+
     // ✅ NUEVO: Obtener datos completos de estabilidad para gráficas avanzadas
     // Usar la primera sesión del día para obtener datos completos
     const firstSessionId = timelineSessionIds.length > 0 ? timelineSessionIds[0] : undefined;
     const { stabilityData: fullStabilityData, isLoading: loadingStabilityData } = useStabilityDataForSession({
         sessionId: firstSessionId,
-        enabled: !!firstSessionId && chartsExpanded, // Solo cargar cuando se expande el accordion
+        enabled: !!firstSessionId && (chartsExpanded || useAdvancedTimeline), // Gráficas o HUD 3D en vista avanzada
         limit: 5000 // Limitar a 5000 puntos para performance
+    });
+
+    // Mediciones de estabilidad de TODAS las sesiones del timeline (para HUD 3D en vista avanzada)
+    const { measurements: mergedStabilityMeasurements } = useStabilityMeasurementsForSessions({
+        sessionIds: timelineSessionIds,
+        enabled: useAdvancedTimeline && timelineSessionIds.length > 0,
+        limitPerSession: 5000
     });
     
     // ✅ NUEVO: Convertir datos completos de estabilidad a StabilityDataPoint[]
@@ -601,12 +754,20 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     // ✅ ELIMINADO: sessionsDataHash - no necesario con React Query
 
     // ✅ Cargar resúmenes diarios cuando cambian las sesiones o el vehículo
-    // Usar useRef para rastrear la última llamada y evitar llamadas duplicadas
+    // Carga inicial: sessions (useSessionsData) + daily-summary (este efecto). Valorar bootstrap único que devuelva ambos en una respuesta.
     const lastLoadRef = useRef<string>('');
     const isLoadingRef = useRef<boolean>(false);
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+    /** Caché por vehículo (máx. 5) para no refetch al cambiar entre 4–5 vehículos cuando no hay fecha seleccionada */
+    const dailySummaryCacheRef = useRef<Map<string, { from: string; to: string; summaries: DailySummary[] }>>(new Map());
     useEffect(() => {
         const loadDailySummaries = async () => {
+            // #region agent log
+            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.loadDailySummaries',message:'entry',data:{selectedVehicleId,dateRangeStart:filters.dateRange?.start,dateRangeEnd:filters.dateRange?.end,useBootstrap,hasBootstrapData:!!bootstrapData,bootstrapDailySummaryLen:bootstrapDailySummary?.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'load-flow'})}).catch(()=>{});
+            // #endregion
+            // ✅ Saltar getDailySummary solo cuando bootstrap ya devolvió dailySummary; si bootstrap falla, cargar por API
+            if (useBootstrap && bootstrapData && (bootstrapDailySummary?.length !== undefined)) return;
+
             if (!selectedVehicleId) {
                 // ✅ CORRECCIÓN: No limpiar dailySummaries si ya hay datos válidos
                 // Solo limpiar si realmente no hay vehículo seleccionado
@@ -624,11 +785,28 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             let from: string | undefined = filters.dateRange?.start || undefined;
             let to: string | undefined = filters.dateRange?.end || undefined;
 
-            // ✅ CORRECCIÓN CRÍTICA: En modo "día único" (hideEndDate), siempre usar la misma fecha para from y to
-            // Esto es necesario porque el GlobalFiltersBar tiene hideEndDate={true}, pero filters.dateRange?.end
-            // puede tener un valor por defecto (hoy) que NO queremos usar
-            if (from) {
-                to = from; // Forzar que to sea igual a from para buscar SOLO ese día
+            // ✅ FIX "la mayoría de días dicen que no hay sesiones": pedir resumen por RANGO (mes).
+            // Si hay día seleccionado: pedir todo ese mes. Si no hay fecha pero sí vehículo: pedir mes actual
+            // para que el calendario muestre qué días tienen sesiones (dots).
+            const isSingleDayMode = !to || to === from;
+            if (from && isSingleDayMode) {
+                const [y, m] = from.split('-').map(Number);
+                const firstDay = `${y}-${String(m).padStart(2, '0')}-01`;
+                const lastDayOfMonth = new Date(y, m, 0);
+                to = `${lastDayOfMonth.getFullYear()}-${String(lastDayOfMonth.getMonth() + 1).padStart(2, '0')}-${String(lastDayOfMonth.getDate()).padStart(2, '0')}`;
+                from = firstDay;
+            } else if (!from && selectedVehicleId) {
+                // Sin fecha seleccionada pero sí vehículo: cargar últimos 5 meses hasta fin del mes actual
+                // (optimizado para 4–5 vehículos: menos payload y caché por vehículo evita refetch)
+                const now = new Date();
+                const toY = now.getFullYear();
+                const toM = now.getMonth() + 1;
+                const lastDayCur = new Date(toY, toM, 0);
+                to = `${toY}-${String(toM).padStart(2, '0')}-${String(lastDayCur.getDate()).padStart(2, '0')}`;
+                const fromDate = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+                const fromY = fromDate.getFullYear();
+                const fromM = fromDate.getMonth() + 1;
+                from = `${fromY}-${String(fromM).padStart(2, '0')}-01`;
             }
 
             // Si no hay fechas, no hacer la llamada
@@ -648,6 +826,24 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
             // Crear clave única para esta llamada (usando las fechas ya determinadas)
             const loadKey = `${selectedVehicleId}-${from}-${to}`;
+            const isNoDateMode = !filters.dateRange?.start;
+            // #region agent log
+            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.loadDailySummaries',message:'range',data:{from,to,loadKey,isNoDateMode,cacheSize:dailySummaryCacheRef.current.size},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'load-flow'})}).catch(()=>{});
+            // #endregion
+
+            // Sin fecha: usar caché por vehículo para no refetch al cambiar entre 4–5 vehículos
+            if (isNoDateMode) {
+                const cached = dailySummaryCacheRef.current.get(selectedVehicleId);
+                if (cached && cached.from === from && cached.to === to) {
+                    // #region agent log
+                    fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.loadDailySummaries',message:'cache hit',data:{selectedVehicleId,from,to,cachedCount:cached.summaries.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'load-flow'})}).catch(()=>{});
+                    // #endregion
+                    setDailySummaries(cached.summaries);
+                    lastLoadRef.current = loadKey;
+                    isLoadingRef.current = false;
+                    return;
+                }
+            }
 
             // Evitar llamadas duplicadas o en progreso
             if (lastLoadRef.current === loadKey || isLoadingRef.current) {
@@ -659,8 +855,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             isLoadingRef.current = true;
 
             try {
-                // 🔍 DEBUG: Log de parámetros que se envían al backend
-                logger.info('🚨 DEBUG: Parámetros para getDailySummary', {
+                logger.debug('Parámetros getDailySummary', {
                     from,
                     to,
                     selectedVehicleId,
@@ -668,19 +863,20 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     filtersVehicles: filters.vehicles,
                     filterVersion: (filters as any).filterVersion
                 });
+                // #region agent log
+                fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.loadDailySummaries',message:'api call start',data:{from,to,vehicleId:selectedVehicleId},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'load-flow'})}).catch(()=>{});
+                // #endregion
 
                 // Obtener resúmenes diarios del backend
                 const { TelemetryAPI } = await import('../../api/telemetry-v2');
                 const backendSummaries = await TelemetryAPI.getDailySummary({
                     from,
                     to,
-                    vehicleId: selectedVehicleId || undefined,
-                    refresh: true, // ✅ Forzar bypass del caché para obtener datos frescos
-                    _t: Date.now() // ✅ Timestamp único para evitar caché del navegador
+                    vehicleId: selectedVehicleId || undefined
+                    // Sin refresh en carga inicial; usar caché. Pasar refresh: true solo en "Actualizar"
                 });
 
-                // 🔍 DEBUG: Log de respuesta del backend
-                logger.info('🚨 DEBUG: Respuesta de getDailySummary', {
+                logger.debug('Respuesta getDailySummary', {
                     count: backendSummaries.length,
                     summaries: backendSummaries.map(s => ({
                         vehicleId: s.vehicleId,
@@ -691,13 +887,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     selectedVehicleId,
                     selectedDay
                 });
-
-                logger.info('✅ Resúmenes diarios cargados', {
-                    count: backendSummaries.length,
-                    dates: backendSummaries.map(s => s.date),
-                    selectedDay,
-                    selectedVehicleId
-                });
+                // #region agent log
+                fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.loadDailySummaries',message:'api response',data:{count:backendSummaries.length,dates:backendSummaries.slice(0,10).map(s=>s.date),vehicleId:selectedVehicleId},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'load-flow'})}).catch(()=>{});
+                // #endregion
 
                 // Convertir a formato DailySummary
                 const summaries: DailySummary[] = backendSummaries.map(summary => ({
@@ -719,24 +911,30 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     return new Date(b.date).getTime() - new Date(a.date).getTime();
                 });
 
-                logger.info('✅ Estableciendo dailySummaries', {
+                logger.debug('Estableciendo dailySummaries', {
                     count: summaries.length,
                     dates: summaries.map(s => s.date),
                     selectedVehicleId,
-                    selectedDay,
-                    summariesForVehicle: summaries.filter(s => s.vehicleId === selectedVehicleId).map(s => ({
-                        date: s.date,
-                        sessionIdsCount: s.sessionIds?.length || 0
-                    }))
+                    selectedDay
                 });
                 setDailySummaries(summaries);
-                // ✅ DEBUG: Verificar que se estableció correctamente
-                // ✅ FIX: Limpiar timeout anterior si existe
+                // Guardar en caché por vehículo (máx. 5) cuando no hay fecha para optimizar cambio entre 4–5 vehículos
+                if (isNoDateMode && selectedVehicleId) {
+                    const cache = dailySummaryCacheRef.current;
+                    cache.set(selectedVehicleId, { from, to, summaries });
+                    if (cache.size > 5) {
+                        const firstKey = cache.keys().next().value;
+                        if (firstKey !== undefined) cache.delete(firstKey);
+                    }
+                    // #region agent log
+                    fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.loadDailySummaries',message:'cache set',data:{vehicleId:selectedVehicleId,cacheSize:cache.size,summariesCount:summaries.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'load-flow'})}).catch(()=>{});
+                    // #endregion
+                }
                 if (timeoutRef.current) {
                     clearTimeout(timeoutRef.current);
                 }
                 timeoutRef.current = setTimeout(() => {
-                    logger.info('🔍 Verificación post-setDailySummaries', {
+                    logger.debug('Post-setDailySummaries', {
                         dailySummariesCount: summaries.length,
                         selectedVehicleId,
                         selectedDay
@@ -819,9 +1017,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             // El backend devuelve: { success: true, data: { violations: [...], stats: {...}, summary: {...} } }
             // apiService.get devuelve: { success: true, data: { violations: [...], stats: {...}, summary: {...} }, error?: string }
             // Entonces response.data es { violations: [...], stats: {...}, summary: {...} }
-            // ✅ TEMPORAL: Agregar forceRefresh=true para evitar cache con datos vacíos
-            params.append('forceRefresh', 'true');
-            
+            // Sin forceRefresh en carga inicial; usar caché. Añadir forceRefresh solo en "Actualizar"
             const response = await apiService.get<{
                 violations: any[];
                 stats?: any;
@@ -1101,20 +1297,17 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             return;
         }
 
-        // Solo actualizar fecha si no está en la lista de summaries disponibles
-        // Esto evita loops infinitos
-        if (!selectedDay || !summariesForVehicle.some(summary => summary.date === selectedDay)) {
+        // Solo auto-marcar fecha cuando NO hay día seleccionado; nunca pisar un día que ya eligió el usuario
+        if (!selectedDay) {
             const firstAvailableDate = summariesForVehicle[0]?.date;
-            if (firstAvailableDate && firstAvailableDate !== selectedDay) {
+            if (firstAvailableDate) {
                 const updateKey = `${selectedVehicleId}-${firstAvailableDate}`;
-                // Solo actualizar si no se actualizó ya con este valor
                 if (lastDateUpdateRef.current !== updateKey) {
                     lastDateUpdateRef.current = updateKey;
                     updateFilters({ dateRange: { start: firstAvailableDate, end: filters.dateRange?.end || firstAvailableDate } });
                 }
             }
-        } else {
-            // Resetear el ref si la fecha es válida
+        } else if (summariesForVehicle.some(summary => summary.date === selectedDay)) {
             lastDateUpdateRef.current = '';
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1160,6 +1353,10 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         // ✅ Usar sesiones del ref para evitar dependencias directas
         const currentSessions = sessionsRef.current;
 
+        // #region agent log
+        fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.tsx:effectRoute',message:'effect entry',data:{selectedVehicleId,selectedDay,currentSessionsLength:currentSessions.length,summarySessionIdsLength:summary?.sessionIds?.length ?? 0},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
+        // #endregion
+
         let sessionsForDay: Session[] = [];
 
         // Intentar usar sessionIds del resumen diario si está disponible
@@ -1179,9 +1376,15 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 summarySessionIds: summary.sessionIds
             });
 
+            // Comparar IDs insensible a mayúsculas (UUIDs pueden variar entre backend/frontend)
+            const summaryIdSet = new Set((summary.sessionIds || []).map((id: string) => String(id).toLowerCase()));
             sessionsForDay = currentSessions.filter(session =>
-                summary.sessionIds.includes(session.id) && session.vehicleId === selectedVehicleId
+                summaryIdSet.has(String(session.id).toLowerCase()) && session.vehicleId === selectedVehicleId
             );
+
+            // #region agent log
+            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.tsx:afterFilterSessionIds',message:'after filter by sessionIds',data:{sessionsForDayLength:sessionsForDay.length,summarySessionIdsLength:summary.sessionIds.length,totalSessionsReceived:currentSessions.length,expectedVsShown:summary.sessionIds.length+' vs '+sessionsForDay.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
+            // #endregion
 
             logger.info('Sesiones encontradas usando sessionIds del resumen', {
                 sessionIdsFromSummary: summary.sessionIds.length,
@@ -1197,19 +1400,12 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 })).slice(0, 5)
             });
 
-            // ✅ Si no se encontraron sesiones con sessionIds, hacer fallback a dateKey
+            // ✅ Si no se encontraron sesiones con sessionIds, hacer fallback a dateKey (luego sesiones virtuales si hace falta)
             if (sessionsForDay.length === 0) {
-                logger.warn('⚠️ No se encontraron sesiones con sessionIds, usando fallback a dateKey', {
+                logger.debug('⚠️ No se encontraron sesiones con sessionIds, usando fallback a dateKey', {
                     sessionIdsFromSummary: summary.sessionIds.length,
                     totalSessions: currentSessions.length,
-                    sessionsForVehicle: currentSessions.filter(s => s.vehicleId === selectedVehicleId).length,
-                    selectedDay,
-                    // ✅ Log de ejemplo de IDs para comparar formato
-                    exampleSummaryId: summary.sessionIds[0],
-                    exampleSessionId: currentSessions.find(s => s.vehicleId === selectedVehicleId)?.id,
-                    idsMatchFormat: summary.sessionIds.length > 0 && currentSessions.length > 0
-                        ? summary.sessionIds[0] === currentSessions.find(s => s.vehicleId === selectedVehicleId)?.id
-                        : false
+                    selectedDay
                 });
 
                 sessionsForDay = currentSessions.filter(session => {
@@ -1526,7 +1722,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return () => {
             cancelled = true;
         };
-    }, [viewMode, selectedVehicleId, selectedDay, dailySessionsHash, currentSummary]); // ✅ OPTIMIZADO: Usar dailySessionsHash para detectar cambios reales
+    }, [viewMode, selectedVehicleId, selectedDay, dailySessionsHash, currentSummary, sessions.length]); // ✅ sessions.length para re-ejecutar cuando las sesiones lleguen (evita WARN con ref vacío)
 
     // ✅ ELIMINADO: useEffect para loadTimeline - ahora se usa useSessionsTimeline hook
 
@@ -1748,7 +1944,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     errorMessage += ' Por favor, seleccione un vehículo y un día.';
                 }
 
-                alert(errorMessage);
+                toast.error(errorMessage);
                 return;
             }
 
@@ -1924,7 +2120,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         hasCurrentDailySummary: !!dailySummaryForExport,
                         hasSelectedSession: !!sessionForExport
                     });
-                    alert('Error: No se pudo construir el contexto de exportación. Por favor, seleccione un vehículo y un día.');
+                    toast.error('No se pudo construir el contexto de exportación. Seleccione un vehículo y un día.');
                     return;
                 }
 
@@ -1953,7 +2149,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     error: errorMsg,
                     stack: error?.stack
                 });
-                alert(`Error al exportar PDF: ${errorMsg}`);
+                toast.error(`Error al exportar PDF: ${errorMsg}`);
             } finally {
                 setContextExporting(false);
             }
@@ -2439,9 +2635,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     }
 
     return (
-        <div className="space-y-0" id="sesiones-tab-content" style={{ padding: '0', margin: '0', backgroundColor: 'transparent', minHeight: '100%' }}>
-            {/* La barra de filtros ahora viene del MainLayout centralizado */}
-            {/* Contenedor del contenido - sin padding-top porque la barra está en el layout */}
+        <div className="space-y-0" id="sesiones-tab-content" style={{ padding: '24px 0 0 0', margin: 0, backgroundColor: 'transparent', minHeight: '100%' }}>
+            {/* Espacio superior para que el botón Vista Básica/Avanzada no se corte con la barra de filtros/tabs */}
             <div>
 
             {/* ✅ MEJORA: Controles de paginación más visibles */}
@@ -2491,22 +2686,31 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
             {/* ✅ NUEVO: Reproducción Temporal Operativa (reemplaza mapa y ranking) */}
             <div style={{ margin: '0', padding: '0' }}>
-                {/* ✅ Toggle para elegir entre vista básica y avanzada */}
-                {selectedVehicleId && selectedDay && (
-                    <Box sx={{ mb: 1, px: 1, display: 'flex', justifyContent: 'flex-end' }}>
-                        <Button
-                            size="small"
-                            variant={useAdvancedTimeline ? 'contained' : 'outlined'}
-                            onClick={() => setUseAdvancedTimeline(!useAdvancedTimeline)}
-                            sx={{ fontSize: '0.75rem' }}
-                        >
-                            {useAdvancedTimeline ? '📊 Vista Básica' : '🎬 Vista Avanzada'}
-                        </Button>
-                    </Box>
+                {/* ✅ Aviso visible cuando no hay sesiones para el día seleccionado (tras terminar la carga) */}
+                {selectedVehicleId && selectedDay && !sessionsLoading && timelineSessionIds.length === 0 && (
+                    <Alert
+                        severity="warning"
+                        sx={{
+                            mx: 1,
+                            mb: 1,
+                            '&.MuiAlert-root': {
+                                borderLeft: 'none',
+                                backgroundColor: 'transparent',
+                                backgroundImage: 'none'
+                            },
+                            '& .MuiAlert-icon': { display: 'none' },
+                            '& .MuiAlert-message': { whiteSpace: 'normal', overflow: 'visible', wordBreak: 'normal', color: 'text.primary' }
+                        }}
+                    >
+                        <Typography component="span" variant="body2">
+                            No se encontraron sesiones para el día seleccionado ({selectedDay}). Compruebe la fecha o intente actualizar.
+                        </Typography>
+                    </Alert>
                 )}
-                
-                {/* Vista básica (por defecto) */}
-                {!useAdvancedTimeline && (
+                {/* Botón Vista Básica/Avanzada movido a la barra de filtros (GlobalFiltersBar) */}
+
+                {/* Vista básica (por defecto): no montar cuando no hay sesiones para evitar "Cargando resúmenes diarios..." */}
+                {!useAdvancedTimeline && (timelineSessionIds.length > 0 || sessionsLoading) && (
                     <DailyTimelineContainer
                         selectedVehicleId={selectedVehicleId}
                         selectedDay={selectedDay}
@@ -2514,41 +2718,125 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         vehicles={vehicles}
                     />
                 )}
+                {/* Estado vacío centrado en el área de contenido cuando no hay sesiones (visible en la zona blanca) */}
+                {selectedVehicleId && selectedDay && !sessionsLoading && timelineSessionIds.length === 0 && !useAdvancedTimeline && (
+                    <Box
+                        sx={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minHeight: 280,
+                            py: 4,
+                            px: 2,
+                            bgcolor: 'background.paper',
+                            borderRadius: 2,
+                            border: '1px solid',
+                            borderColor: 'warning.light',
+                            mx: 1,
+                            mt: 1
+                        }}
+                    >
+                        <Typography variant="h6" color="text.secondary" sx={{ textAlign: 'center', mb: 1 }}>
+                            No se encontraron sesiones para el día seleccionado
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', whiteSpace: 'normal' }}>
+                            Fecha: {selectedDay}. Compruebe la fecha o intente actualizar.
+                        </Typography>
+                    </Box>
+                )}
                 
-                {/* Vista avanzada con DualTimelineViewer */}
+                {/* Vista avanzada: layout en fila para que el 3D no se superponga al hacer scroll */}
                 {useAdvancedTimeline && selectedVehicleId && selectedDay && (
-                    <Box sx={{ position: 'relative', height: 'calc(100vh - 300px)', minHeight: '500px' }}>
-                        {/* Visor 3D flotante (arriba a la derecha) - Solo en vista avanzada */}
+                    <Box sx={{
+                        minHeight: '920px',
+                        height: 'auto',
+                        display: 'flex',
+                        flexDirection: 'row',
+                        gap: 2,
+                        overflow: 'visible',
+                        alignItems: 'flex-start'
+                    }}>
+                        {/* Columna principal: timeline + mapa */}
+                        <Box sx={{ flex: 1, minWidth: 0, minHeight: 700, display: 'flex', flexDirection: 'column', overflow: 'visible' }}>
+                            <DualTimelineViewer
+                                mode="single"
+                                primaryVehicleId={selectedVehicleId}
+                                primaryDate={selectedDay}
+                                comparisonSessionId={null}
+                                onComparisonSelect={() => {}}
+                                onPrimaryCurrentIdxChange={setPrimaryTimelineCurrentIdx}
+                            />
+                        </Box>
+                        {/* Columna derecha: Visualización 3D en el flujo (no superpuesta) */}
                         {(() => {
-                            // Calcular datos 3D desde timelineData (igual que VisorOperativoPage)
+                            // Calcular datos 3D desde timelineData; índice sincronizado con posición del timeline (scrub/reproducción)
                             const timeline = (timelineData as any)?.timeline;
-                            const stabilityEvents = (timelineData as any)?.stabilityEvents;
-                            
                             if (!timeline || timeline.length === 0) {
                                 return null;
                             }
 
-                            const midPoint = timeline[Math.floor(timeline.length / 2)];
-                            if (!midPoint) return null;
+                            const currentIdx = primaryTimelineCurrentIdx !== null && primaryTimelineCurrentIdx >= 0 && primaryTimelineCurrentIdx < timeline.length
+                                ? primaryTimelineCurrentIdx
+                                : Math.floor(timeline.length / 2);
+                            const currentPoint = timeline[currentIdx];
+                            if (!currentPoint) return null;
 
-                            const lastStabilityEvent = stabilityEvents?.[stabilityEvents.length - 1];
-                            
-                            const lateralAccel = lastStabilityEvent?.lateralAccel ?? midPoint.stability?.lateralAccel ?? 0;
-                            const roll = lateralAccel !== 0 
-                                ? Math.atan(lateralAccel / 9.81) * (180 / Math.PI)
-                                : 0;
+                            const currentTMs = (currentPoint as { tMs?: number }).tMs ?? new Date((currentPoint as { timestamp?: string }).timestamp ?? 0).getTime();
+                            const MEASUREMENT_WINDOW_MS = 5000;   // ventana preferente
+                            const MEASUREMENT_MAX_MS = 30000;    // usar medición más cercana hasta 30 s
 
-                            const longitudinalAccel = lastStabilityEvent?.longitudinalAccel ?? midPoint.stability?.longitudinalAccel ?? 0;
-                            const pitch = longitudinalAccel !== 0
-                                ? Math.atan(longitudinalAccel / 9.81) * (180 / Math.PI)
-                                : 0;
+                            let roll = 0;
+                            let pitch = 0;
+                            let longitudinalAccel = 0;
 
-                            const speed = midPoint.speedKmh ?? 0;
+                            const measurements = mergedStabilityMeasurements.length > 0 ? mergedStabilityMeasurements : fullStabilityData?.measurements ?? [];
+                            if (measurements.length > 0) {
+                                let nearest = { diff: Infinity, m: measurements[0] };
+                                for (let i = 0; i < measurements.length; i++) {
+                                    const m = measurements[i];
+                                    const t = new Date(m.timestamp).getTime();
+                                    const diff = Math.abs(t - currentTMs);
+                                    if (diff < nearest.diff) {
+                                        nearest = { diff, m };
+                                    }
+                                }
+                                if (nearest.diff <= MEASUREMENT_MAX_MS) {
+                                    const m = nearest.m;
+                                    const ax = m.ax ?? 0;
+                                    const ay = m.ay ?? 0;
+                                    roll = (m.roll != null && m.roll !== 0) ? m.roll : (ay !== 0 ? Math.atan(ay / 9.81) * (180 / Math.PI) : 0);
+                                    pitch = (m.pitch != null && m.pitch !== 0) ? m.pitch : (ax !== 0 ? Math.atan(ax / 9.81) * (180 / Math.PI) : 0);
+                                    longitudinalAccel = ax;
+                                }
+                            }
+
+                            if (roll === 0 && pitch === 0) {
+                                const stabilityEvents = (timelineData as any)?.stabilityEvents ?? [];
+                                let lateralAccel = currentPoint.stability?.lateralAccel ?? 0;
+                                let longAccel = currentPoint.stability?.longitudinalAccel ?? 0;
+                                if (lateralAccel === 0 && longAccel === 0 && stabilityEvents.length > 0) {
+                                    const withAnchor = stabilityEvents
+                                        .filter((e: { anchorIdx?: number }) => e.anchorIdx != null)
+                                        .map((e: { anchorIdx?: number; lateralAccel?: number; longitudinalAccel?: number }) => ({
+                                            e,
+                                            d: Math.abs((e.anchorIdx ?? 0) - currentIdx)
+                                        }))
+                                        .sort((a, b) => a.d - b.d)[0];
+                                    if (withAnchor?.e) {
+                                        lateralAccel = withAnchor.e.lateralAccel ?? 0;
+                                        longAccel = withAnchor.e.longitudinalAccel ?? 0;
+                                    }
+                                }
+                                roll = lateralAccel !== 0 ? Math.atan(lateralAccel / 9.81) * (180 / Math.PI) : 0;
+                                pitch = longAccel !== 0 ? Math.atan(longAccel / 9.81) * (180 / Math.PI) : 0;
+                                longitudinalAccel = longAccel;
+                            }
+
+                            const speed = currentPoint.speedKmh ?? 0;
                             const acceleration = longitudinalAccel;
 
-                            const currentIdx = Math.floor(timeline.length / 2);
                             const nextIdx = Math.min(currentIdx + 1, timeline.length - 1);
-                            const currentPoint = timeline[currentIdx];
                             const nextPoint = timeline[nextIdx];
                             
                             let yaw = 0;
@@ -2579,12 +2867,10 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
                             return (
                                 <Paper
-                                    elevation={4}
+                                    elevation={2}
                                     sx={{
-                                        position: 'absolute',
-                                        top: 16,
-                                        right: 16,
-                                        zIndex: 1000,
+                                        width: 280,
+                                        flexShrink: 0,
                                         p: 2,
                                         bgcolor: 'background.paper',
                                         borderRadius: 2,
@@ -2603,19 +2889,11 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                         acceleration={vehicle3DData.acceleration}
                                         size="medium"
                                         showValues={true}
-                                        vehicleName={selectedVehicleId}
+                                        vehicleName={dailySummaries.find(s => s.vehicleId === selectedVehicleId)?.vehicleName ?? selectedVehicleId}
                                     />
                                 </Paper>
                             );
                         })()}
-
-                        <DualTimelineViewer
-                            mode="single"
-                            primaryVehicleId={selectedVehicleId}
-                            primaryDate={selectedDay}
-                            comparisonSessionId={null}
-                            onComparisonSelect={() => {}}
-                        />
                     </Box>
                 )}
             </div>
@@ -2645,7 +2923,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                 )}
                             </Box>
                         </AccordionSummary>
-                        <AccordionDetails>
+                        <AccordionDetails sx={{ overflow: 'visible', display: 'block' }}>
                             {loadingStabilityData ? (
                                 <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
                                     <CircularProgress />
@@ -2673,7 +2951,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 </Box>
             )}
 
-            {/* ✅ NUEVO: Reporte narrativo cronológico del día (lazy loading) */}
+            {/* ✅ NUEVO: Reporte narrativo cronológico del día (lazy loading) - sin scroll, todo visible */}
             {timelineData && timelineSessionIds.length > 0 && (
                 <Box sx={{ mx: 1, my: 1 }}>
                     <Accordion
@@ -2699,7 +2977,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                 )}
                             </Box>
                         </AccordionSummary>
-                        <AccordionDetails>
+                        <AccordionDetails sx={{ overflow: 'visible', display: 'block' }}>
                             {/* ✅ MEJORADO: Usar nuevo componente con indicador de progreso integrado */}
                             <NarrativeViewer
                                 narrativas={narrativas || null}
