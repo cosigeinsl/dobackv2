@@ -386,11 +386,11 @@ export class KPIsSummaryService {
             }
         });
 
-        // 2. Calcular actividad
-        // #region agent log - Activity calculation start
+        // 2–4. Calcular actividad, estabilidad y quality en paralelo (tras timeline)
+        // #region agent log - Activity/Stability/Quality parallel start
         debugLogBefore(
             'KPIsSummaryService.ts:155',
-            'Activity calculation',
+            'Activity + Stability + Quality (parallel)',
             {
                 sessionIdsCount: sessionIds.length,
                 movementSeconds,
@@ -400,20 +400,69 @@ export class KPIsSummaryService {
         );
         // #endregion
 
-        logger.info('📈 Calculando métricas de actividad');
-        const activity = await kpiActivityService.computeActivity({
-            organizationId,
-            sessionIds,
-            vehicleIds,
-            dateFrom,
-            dateToExclusive,
-            durations,
-            counts,
-            movementSeconds,
-            timeOutside
-        });
+        const stabilityFallback = {
+            total_incidents: 0,
+            critical: 0,
+            moderate: 0,
+            light: 0,
+            por_tipo: {},
+            eventos_detallados: {
+                critical: [],
+                moderate: [],
+                light: []
+            }
+        };
+        const qualityFallback = {
+            indice_promedio: 0,
+            calificacion: 'N/A',
+            estrellas: '',
+            total_muestras: 0
+        };
 
-        // #region agent log - Activity calculation result
+        logger.info('📈 Calculando métricas de actividad, estabilidad y quality en paralelo');
+        const [activity, stabilityResult, qualityResult] = await Promise.all([
+            kpiActivityService.computeActivity({
+                organizationId,
+                sessionIds,
+                vehicleIds,
+                dateFrom,
+                dateToExclusive,
+                durations,
+                counts,
+                movementSeconds,
+                timeOutside
+            }),
+            kpiStabilityService.computeStability({
+                organizationId,
+                sessionIds,
+                vehicleIds,
+                dateFrom,
+                dateToExclusive
+            }).catch((e: any) => {
+                debugLogError(
+                    'KPIsSummaryService.ts:179',
+                    e,
+                    { organizationId, sessionIdsCount: sessionIds.length },
+                    'G'
+                );
+                logger.error('❌ Error calculando métricas de estabilidad:', e);
+                return stabilityFallback;
+            }),
+            kpiQualityService.computeQuality({ sessionIds }).catch((e: any) => {
+                debugLogError(
+                    'KPIsSummaryService.ts:200',
+                    e,
+                    { sessionIdsCount: sessionIds.length },
+                    'H'
+                );
+                logger.error('❌ Error calculando quality metrics:', e);
+                return qualityFallback;
+            })
+        ]);
+        const stability = stabilityResult;
+        const quality = qualityResult;
+
+        // #region agent log - Activity/Stability/Quality results
         debugLogAfter(
             'KPIsSummaryService.ts:165',
             'Activity calculation',
@@ -427,122 +476,29 @@ export class KPIsSummaryService {
             },
             'F'
         );
-        // #endregion
-
-        // 3. Calcular estabilidad
-        // #region agent log - Stability calculation start
-        debugLogBefore(
-            'KPIsSummaryService.ts:169',
+        debugLogAfter(
+            'KPIsSummaryService.ts:178',
             'Stability calculation',
             {
-                sessionIdsCount: sessionIds.length
+                totalIncidents: stability.total_incidents,
+                critical: stability.critical,
+                moderate: stability.moderate,
+                light: stability.light,
+                tiposCount: Object.keys(stability.por_tipo).length
             },
             'G'
         );
-        // #endregion
-
-        logger.info('⚖️ Calculando métricas de estabilidad');
-        let stability;
-        try {
-            stability = await kpiStabilityService.computeStability({
-                organizationId,
-                sessionIds,
-                vehicleIds,
-                dateFrom,
-                dateToExclusive
-            });
-
-            // #region agent log - Stability calculation result
-            debugLogAfter(
-                'KPIsSummaryService.ts:178',
-                'Stability calculation',
-                {
-                    totalIncidents: stability.total_incidents,
-                    critical: stability.critical,
-                    moderate: stability.moderate,
-                    light: stability.light,
-                    tiposCount: Object.keys(stability.por_tipo).length
-                },
-                'G'
-            );
-            // #endregion
-        } catch (e: any) {
-            // #region agent log - Stability calculation error
-            debugLogError(
-                'KPIsSummaryService.ts:179',
-                e,
-                {
-                    organizationId,
-                    sessionIdsCount: sessionIds.length
-                },
-                'G'
-            );
-            // #endregion
-
-            logger.error('❌ Error calculando métricas de estabilidad:', e);
-            stability = {
-                total_incidents: 0,
-                critical: 0,
-                moderate: 0,
-                light: 0,
-                por_tipo: {},
-                eventos_detallados: {
-                    critical: [],
-                    moderate: [],
-                    light: []
-                }
-            };
-        }
-
-        // 4. Calcular quality
-        // #region agent log - Quality calculation start
-        debugLogBefore(
-            'KPIsSummaryService.ts:196',
+        debugLogAfter(
+            'KPIsSummaryService.ts:199',
             'Quality calculation',
             {
-                sessionIdsCount: sessionIds.length
+                indicePromedio: quality.indice_promedio,
+                calificacion: quality.calificacion,
+                total_muestras: quality.total_muestras
             },
             'H'
         );
         // #endregion
-
-        logger.info('📊 Calculando quality metrics');
-        let quality;
-        try {
-            quality = await kpiQualityService.computeQuality({ sessionIds });
-
-            // #region agent log - Quality calculation result
-            debugLogAfter(
-                'KPIsSummaryService.ts:199',
-                'Quality calculation',
-                {
-                    indicePromedio: quality.indice_promedio,
-                    calificacion: quality.calificacion,
-                    totalMuestras: quality.total_muestras
-                },
-                'H'
-            );
-            // #endregion
-        } catch (e: any) {
-            // #region agent log - Quality calculation error
-            debugLogError(
-                'KPIsSummaryService.ts:200',
-                e,
-                {
-                    sessionIdsCount: sessionIds.length
-                },
-                'H'
-            );
-            // #endregion
-
-            logger.error('❌ Error calculando quality metrics:', e);
-            quality = {
-                indice_promedio: 0,
-                calificacion: 'N/A',
-                estrellas: '',
-                total_muestras: 0
-            };
-        }
 
         // 5. Construir respuesta
         // #region agent log - Summary construction start

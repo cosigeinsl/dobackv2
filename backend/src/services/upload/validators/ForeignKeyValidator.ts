@@ -122,41 +122,41 @@ export class ForeignKeyValidator {
     }
 
     /**
-     * Busca o crea un vehículo por identificador
-     * ✅ MEJORA: Validación estricta del formato del identificador
+     * Busca o crea un vehículo por identificador.
+     * Si el identifier ya existe en otra organización, crea uno con identifier con prefijo de org (único global).
      */
     static async getOrCreateVehicle(
         identifier: string,
         organizationId: string
     ): Promise<string> {
-        // ✅ MEJORA: Validar formato del identificador antes de buscar/crear
-        // Formato esperado: DOBACK### (ej: DOBACK023, DOBACK028)
-        const identifierPattern = /^DOBACK\d{3}$/i;
+        const identifierPattern = /^DOBACK\d{2,3}$/i;
         if (!identifierPattern.test(identifier)) {
-            const error = `Identificador de vehículo inválido: "${identifier}". Formato esperado: DOBACK### (ej: DOBACK023)`;
+            const error = `Identificador de vehículo inválido: "${identifier}". Formato esperado: DOBACK## o DOBACK###`;
             logger.error(`❌ ${error}`);
             throw new Error(error);
         }
 
-        // Normalizar a mayúsculas para consistencia
         const normalizedIdentifier = identifier.toUpperCase();
+        const orgScopedId = `${organizationId}-${normalizedIdentifier}`;
 
-        // ✅ MEJORA: Buscar o crear con manejo de race condition
-        try {
-            // Primero buscar (con filtro por organización para seguridad)
-            let vehicle = await prisma.vehicle.findFirst({
-                where: {
-                    identifier: normalizedIdentifier,
-                    organizationId: organizationId // ✅ MEJORA: Filtrar por organización
-                }
-            });
-
-            if (vehicle) {
-                logger.info(`✅ Vehículo encontrado: ${normalizedIdentifier} (${vehicle.id})`);
-                return vehicle.id;
+        // Buscar por identifier, identifier con prefijo de org o por brand (vehículos demo con identifier custom y brand DOBACK###)
+        let vehicle = await prisma.vehicle.findFirst({
+            where: {
+                organizationId,
+                OR: [
+                    { identifier: normalizedIdentifier },
+                    { identifier: orgScopedId },
+                    { brand: normalizedIdentifier }
+                ]
             }
+        });
 
-            // Si no existe, intentar crear
+        if (vehicle) {
+            logger.info(`✅ Vehículo encontrado: ${normalizedIdentifier} (${vehicle.id})`);
+            return vehicle.id;
+        }
+
+        try {
             logger.warn(`⚠️ Vehículo ${normalizedIdentifier} no existe, creando automáticamente...`, {
                 identifier: normalizedIdentifier,
                 organizationId,
@@ -168,33 +168,44 @@ export class ForeignKeyValidator {
                     identifier: normalizedIdentifier,
                     name: normalizedIdentifier,
                     model: 'UNKNOWN',
-                    licensePlate: `PENDING-${normalizedIdentifier}`,
+                    licensePlate: `PENDING-${normalizedIdentifier}-${Date.now().toString(36)}`,
                     organizationId,
                     type: 'OTHER',
                     status: 'ACTIVE',
-                    updatedAt: new Date() // ✅ REQUERIDO: Campo updatedAt obligatorio
+                    updatedAt: new Date()
                 }
             });
 
             logger.info(`✅ Vehículo creado automáticamente: ${normalizedIdentifier} (${vehicle.id})`);
             return vehicle.id;
         } catch (error: any) {
-            // ✅ CRÍTICO: Manejar race condition (P2002 = unique constraint violation)
-            if (error.code === 'P2002' && error.meta?.target?.includes('identifier')) {
-                // Otro request creó el vehículo simultáneamente, buscar de nuevo
-                logger.debug(`Race condition detectada al crear vehículo ${normalizedIdentifier}, buscando de nuevo...`);
-                const vehicle = await prisma.vehicle.findFirst({
+            if (error?.code === 'P2002' && error?.meta?.target?.includes?.('identifier')) {
+                // Identifier ya existe (otra org): buscar en esta org o crear con identifier con prefijo de org
+                const existing = await prisma.vehicle.findFirst({
                     where: {
                         identifier: normalizedIdentifier,
-                        organizationId: organizationId
+                        organizationId
                     }
                 });
-                if (vehicle) {
-                    logger.info(`✅ Vehículo encontrado después de race condition: ${normalizedIdentifier} (${vehicle.id})`);
-                    return vehicle.id;
+                if (existing) {
+                    logger.info(`✅ Vehículo encontrado después de P2002 (misma org): ${normalizedIdentifier} (${existing.id})`);
+                    return existing.id;
                 }
+                vehicle = await prisma.vehicle.create({
+                    data: {
+                        identifier: orgScopedId,
+                        name: normalizedIdentifier,
+                        model: 'UNKNOWN',
+                        licensePlate: `PENDING-${normalizedIdentifier}-${Date.now().toString(36)}`,
+                        organizationId,
+                        type: 'OTHER',
+                        status: 'ACTIVE',
+                        updatedAt: new Date()
+                    }
+                });
+                logger.info(`✅ Vehículo creado con identifier con prefijo de org (otra org ya usa ${normalizedIdentifier}): ${orgScopedId}`, { organizationId });
+                return vehicle.id;
             }
-            // Si no es P2002 o no se encontró, lanzar error
             logger.error(`❌ Error creando/buscando vehículo ${normalizedIdentifier}:`, error);
             throw error;
         }

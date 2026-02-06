@@ -18,6 +18,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { Box, Card, CardContent, CircularProgress, Grid, Tab, Tabs, Typography, useTheme } from '@mui/material';
 import React, { useEffect, useState, useCallback } from 'react';
+import { toast } from 'react-hot-toast';
 import { Bar, Pie } from 'react-chartjs-2';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
@@ -93,7 +94,7 @@ const EstadosYTiemposTab: React.FC = () => {
     const { exportEnhancedTabToPDF, isExporting, captureElementEnhanced } = usePDFExport();
     
     // Hook para opciones de exportación (el hook ya tiene fallback si no está disponible)
-    const { options: exportOptions } = usePDFExportOptions();
+    const { getOptions } = usePDFExportOptions();
     
     const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
 
@@ -362,19 +363,19 @@ const EstadosYTiemposTab: React.FC = () => {
         ? tiempoTotalEmergencias / numEmergencias 
         : 0;
 
-    // Función para construir datos de exportación mejorada
-    const buildEstadosTiemposExportData = useCallback(async (): Promise<EnhancedTabExportData> => {
-        // Asegurar que exportOptions tenga valores válidos
-        const options = exportOptions || {
-            includeKPIs: true,
-            includeCharts: true,
-            includeMaps: true,
-            includeEvents: true,
-            includeTables: true,
-            includeAllEvents: true,
-            includeOperationalKeys: true,
-            includeEventDetails: true
-        };
+    const defaultExportOptions = {
+        includeKPIs: true,
+        includeCharts: true,
+        includeMaps: true,
+        includeEvents: true,
+        includeTables: true,
+        includeAllEvents: true,
+        includeOperationalKeys: true
+    };
+
+    // Función para construir datos de exportación mejorada (opciones pasadas al llamar para evitar closure obsoleta)
+    const buildEstadosTiemposExportData = useCallback(async (optionsOverride?: typeof defaultExportOptions): Promise<EnhancedTabExportData> => {
+        const options = optionsOverride ?? defaultExportOptions;
 
         // ✅ FASE 4 - PUNTO 8: Usar formateadores globales (eliminadas funciones locales duplicadas)
         // KPIs principales
@@ -438,7 +439,7 @@ const EstadosYTiemposTab: React.FC = () => {
         }
 
         // Tabla de distribución temporal (si hay datos)
-        if (hasTimeDistribution && data.timeDistribution && options.includeCharts) {
+        if (hasTimeDistribution && data.timeDistribution && options.includeCharts !== false) {
             const timeDistributionRows = data.timeDistribution.map(d => {
                 const date = new Date(d.date);
                 const dateStr = date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -461,9 +462,9 @@ const EstadosYTiemposTab: React.FC = () => {
             });
         }
 
-        // Capturar gráficas si se solicitan
+        // Incluir gráficas si la opción no está desactivada (por defecto sí)
         const charts: any[] = [];
-        if (options.includeCharts) {
+        if (options.includeCharts !== false) {
             try {
                 // Capturar gráfica de pastel
                 const pieChartImage = await captureElementEnhanced('estados-pie-chart-canvas', 2);
@@ -519,21 +520,21 @@ const EstadosYTiemposTab: React.FC = () => {
             tables,
             charts
         };
-    }, [data, numEmergencias, tiempoTotalEmergencias, tiempoPromedioIncidencia, statesInData, stateNames, hasTimeDistribution, exportOptions, captureElementEnhanced, emergenciasState]);
+    }, [data, numEmergencias, tiempoTotalEmergencias, tiempoPromedioIncidencia, statesInData, stateNames, hasTimeDistribution, captureElementEnhanced, emergenciasState]);
 
     // Registrar función de exportación en el contexto
     useEffect(() => {
         const handleExport = async () => {
+            const exportOptions = getOptions();
             setContextExporting(true);
             try {
-                const exportData = await buildEstadosTiemposExportData();
-                // ✅ CORRECCIÓN: Pasar opciones de exportación al exportData
+                const exportData = await buildEstadosTiemposExportData(exportOptions);
                 exportData.exportOptions = exportOptions;
                 await exportEnhancedTabToPDF(exportData);
                 logger.info('PDF de estados y tiempos exportado exitosamente');
             } catch (error) {
                 logger.error('Error exportando PDF de estados y tiempos', { error });
-                alert('Error al exportar PDF. Por favor, inténtelo de nuevo.');
+                toast.error('Error al exportar PDF. Por favor, inténtelo de nuevo.');
             } finally {
                 setContextExporting(false);
             }
@@ -543,7 +544,7 @@ const EstadosYTiemposTab: React.FC = () => {
         return () => {
             unregisterExportFunction();
         };
-    }, [buildEstadosTiemposExportData, exportEnhancedTabToPDF, registerExportFunction, unregisterExportFunction, setContextExporting]);
+    }, [buildEstadosTiemposExportData, exportEnhancedTabToPDF, getOptions, registerExportFunction, unregisterExportFunction, setContextExporting]);
 
     return (
         <Box sx={{ 
@@ -557,16 +558,16 @@ const EstadosYTiemposTab: React.FC = () => {
             <div className="mb-4 flex justify-end">
                 <button
                     onClick={async () => {
+                        const exportOptions = getOptions();
                         setContextExporting(true);
                         try {
-                            const exportData = await buildEstadosTiemposExportData();
-                            // ✅ CORRECCIÓN: Pasar opciones de exportación al exportData
+                            const exportData = await buildEstadosTiemposExportData(exportOptions);
                             exportData.exportOptions = exportOptions;
                             await exportEnhancedTabToPDF(exportData);
                             logger.info('PDF de estados y tiempos exportado exitosamente');
                         } catch (error) {
                             logger.error('Error exportando PDF de estados y tiempos', { error });
-                            alert('Error al exportar PDF. Por favor, inténtelo de nuevo.');
+                            toast.error('Error al exportar PDF. Por favor, inténtelo de nuevo.');
                         } finally {
                             setContextExporting(false);
                         }

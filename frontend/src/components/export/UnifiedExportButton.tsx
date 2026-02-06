@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { toast } from 'react-hot-toast';
 import {
     Button,
     Menu,
@@ -75,7 +76,7 @@ export const UnifiedExportButton: React.FC<UnifiedExportButtonProps> = ({
                 await onPDFExport();
             } catch (error: any) {
                 logger.error('Error exportando PDF', { error: error.message });
-                alert(`Error al generar PDF: ${error.message}`);
+                toast.error(`Error al generar PDF: ${error.message}`);
             }
         }
     };
@@ -90,7 +91,7 @@ export const UnifiedExportButton: React.FC<UnifiedExportButtonProps> = ({
             });
         } catch (error: any) {
             logger.error('Error generando Word', { error: error.message });
-            alert(`Error al generar Word: ${error.message}`);
+            toast.error(`Error al generar Word: ${error.message}`);
         }
     };
 

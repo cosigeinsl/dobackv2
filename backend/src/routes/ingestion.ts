@@ -11,12 +11,13 @@
  * @date 2025-01-15
  */
 
-import { Router, Request, Response } from 'express';
+import { Request, Response, Router } from 'express';
+import { IngestionController } from '../controllers/IngestionController';
+import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { ingestionService } from '../services/IngestionService';
-import { IngestionController } from '../controllers/IngestionController';
-import { prisma } from '../lib/prisma';
+import { deleteAllVehicleData } from '../services/VehicleDataDeletionService';
 import { logger } from '../utils/logger';
 
 const router = Router();
@@ -66,7 +67,7 @@ router.get('/summary', async (req: Request, res: Response) => {
             await prisma.ingestionJob.findFirst({ take: 1 });
         } catch (tableError: any) {
             // Si la tabla no existe, devolver datos vacíos
-            if (tableError.message?.includes('does not exist') || 
+            if (tableError.message?.includes('does not exist') ||
                 tableError.message?.includes('Unknown model') ||
                 tableError.code === 'P2021') {
                 logger.warn('Tabla IngestionJob no existe aún, devolviendo datos vacíos');
@@ -197,9 +198,9 @@ router.get('/summary', async (req: Request, res: Response) => {
             code: error.code,
             stack: error.stack
         });
-        
+
         // Si es error de tabla no existe, devolver datos vacíos
-        if (error.message?.includes('does not exist') || 
+        if (error.message?.includes('does not exist') ||
             error.message?.includes('Unknown model') ||
             error.code === 'P2021' ||
             error.code === 'P2001') {
@@ -221,7 +222,7 @@ router.get('/summary', async (req: Request, res: Response) => {
                 message: 'Tabla IngestionJob no existe. Ejecuta la migración de Prisma.'
             });
         }
-        
+
         res.status(500).json({
             success: false,
             error: error.message,
@@ -263,7 +264,7 @@ router.get('/jobs', async (req: Request, res: Response) => {
         try {
             await prisma.ingestionJob.findFirst({ take: 1 });
         } catch (tableError: any) {
-            if (tableError.message?.includes('does not exist') || 
+            if (tableError.message?.includes('does not exist') ||
                 tableError.message?.includes('Unknown model') ||
                 tableError.code === 'P2021') {
                 logger.warn('Tabla IngestionJob no existe aún, devolviendo lista vacía');
@@ -332,9 +333,9 @@ router.get('/jobs', async (req: Request, res: Response) => {
             code: error.code,
             stack: error.stack
         });
-        
+
         // Si es error de tabla no existe, devolver lista vacía
-        if (error.message?.includes('does not exist') || 
+        if (error.message?.includes('does not exist') ||
             error.message?.includes('Unknown model') ||
             error.code === 'P2021' ||
             error.code === 'P2001') {
@@ -349,7 +350,7 @@ router.get('/jobs', async (req: Request, res: Response) => {
                 message: 'Tabla IngestionJob no existe. Ejecuta la migración de Prisma.'
             });
         }
-        
+
         res.status(500).json({
             success: false,
             error: error.message,
@@ -365,12 +366,12 @@ router.get('/jobs', async (req: Request, res: Response) => {
 router.post('/scan', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
-        
+
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
         const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
-        
+
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
                 success: false,
@@ -379,7 +380,8 @@ router.post('/scan', async (req: Request, res: Response) => {
         }
 
         const orgId = (req as any).orgId;
-        const { folderPath, startDate } = req.body;
+        let { folderPath, startDate } = req.body;
+        if (typeof startDate === 'string' && startDate.trim() === '') startDate = undefined;
 
         logger.info('Ejecutando escaneo manual', { userId: user.id, orgId, folderPath, startDate });
 
@@ -405,12 +407,12 @@ router.post('/scan', async (req: Request, res: Response) => {
 router.post('/process', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
-        
+
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
         const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
-        
+
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
                 success: false,
@@ -447,12 +449,12 @@ router.post('/process', async (req: Request, res: Response) => {
             logger.info(`Sin límite en request: usando ${DEFAULT_GROUP_LIMIT} grupos por petición (evita cortes por reinicio). Para todos: body { limit: 999 }`);
         }
 
-        logger.info('🔧 Ejecutando procesamiento manual', { 
+        logger.info('🔧 Ejecutando procesamiento manual', {
             userId: user.id,
             bodyReceived: req.body,
             limitValue: limit,
             limitType: typeof limit,
-            limitFinal: limit !== undefined ? `LÍMITE: ${limit} grupos` : 'SIN LÍMITE (procesar todos)' 
+            limitFinal: limit !== undefined ? `LÍMITE: ${limit} grupos` : 'SIN LÍMITE (procesar todos)'
         });
 
         const result = await ingestionService.processPendingJobs(limit);
@@ -483,12 +485,12 @@ router.post('/process', async (req: Request, res: Response) => {
 router.post('/force-rescan', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
-        
+
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
         const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
-        
+
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
                 success: false,
@@ -497,7 +499,9 @@ router.post('/force-rescan', async (req: Request, res: Response) => {
         }
 
         const orgId = (req as any).orgId;
-        const { folderPath, startDate } = req.body;
+        let { folderPath, startDate } = req.body;
+        // Si startDate viene vacío o solo espacios, no aplicar filtro de fecha (reprocesar todos los archivos)
+        if (typeof startDate === 'string' && startDate.trim() === '') startDate = undefined;
 
         logger.info('Ejecutando force rescan', { userId: user.id, orgId, folderPath, startDate });
 
@@ -562,12 +566,12 @@ router.delete('/cleanup-can', async (req: Request, res: Response) => {
 router.post('/fix-pending', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
-        
+
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
         const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
-        
+
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
                 success: false,
@@ -592,6 +596,66 @@ router.post('/fix-pending', async (req: Request, res: Response) => {
             success: false,
             error: error.message,
             details: process.env.NODE_ENV === 'development' ? error.stack : undefined
+        });
+    }
+});
+
+/**
+ * POST /api/ingestion/delete-vehicle-all-data
+ * Elimina de la BDD todo lo asociado a un vehículo (sesiones, eventos, KPIs, etc.) y el propio vehículo.
+ * Solo ADMIN o MANAGER con email permitido.
+ */
+router.post('/delete-vehicle-all-data', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        const orgId = (req as any).orgId;
+        const { vehicleId } = req.body;
+
+        const isAdmin = user.role === 'ADMIN';
+        const isManager = user.role === 'MANAGER';
+        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+
+        if (!isAdmin && !(isManager && isAllowedEmail)) {
+            return res.status(403).json({
+                success: false,
+                error: 'No tienes permisos para eliminar datos de vehículos'
+            });
+        }
+
+        if (!vehicleId || typeof vehicleId !== 'string') {
+            return res.status(400).json({
+                success: false,
+                error: 'vehicleId es obligatorio'
+            });
+        }
+
+        if (!orgId) {
+            return res.status(400).json({
+                success: false,
+                error: 'Organization ID requerido'
+            });
+        }
+
+        const result = await deleteAllVehicleData(vehicleId.trim(), orgId);
+
+        if (!result.success) {
+            return res.status(400).json({
+                success: false,
+                error: result.message
+            });
+        }
+
+        return res.json({
+            success: true,
+            message: result.message,
+            vehicleName: result.vehicleName,
+            vehicleIdentifier: result.vehicleIdentifier
+        });
+    } catch (error: any) {
+        logger.error('Error eliminando datos del vehículo', error);
+        return res.status(500).json({
+            success: false,
+            error: error.message || 'Error al eliminar datos del vehículo'
         });
     }
 });
@@ -709,7 +773,7 @@ router.get('/filewatcher/status', async (req: Request, res: Response) => {
 router.get('/daily-summary', async (req: Request, res: Response) => {
     try {
         const orgId = (req as any).orgId;
-        
+
         // ✅ Validar que orgId existe
         if (!orgId) {
             logger.error('Organization ID no encontrado en request');
@@ -718,7 +782,7 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
                 error: 'Organization ID requerido'
             });
         }
-        
+
         const { date } = req.query;
 
         // Usar fecha proporcionada o fecha de hoy
@@ -910,7 +974,7 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
                 logger.warn('Job de ingestion sin vehicleId, saltando', { jobId: job.id, fileName: job.fileName });
                 return; // Saltar este job si no tiene vehicleId
             }
-            
+
             const key = vehicleId;
 
             if (!vehicleSummary.has(key)) {
@@ -933,10 +997,10 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
                 logger.warn('No se pudo obtener resumen de vehículo', { vehicleId, jobId: job.id });
                 return;
             }
-            
+
             // ✅ NUEVO: Validar que los sessionIds del job existen antes de incluirlos
             const validSessionIds = (job.sessionIds || []).filter(sessionId => existingSessionIds.has(sessionId));
-            
+
             // ✅ NUEVO: Solo agregar sessionIds válidos al resumen del vehículo
             validSessionIds.forEach(sessionId => {
                 if (!vehicle.sessionIds.includes(sessionId)) {
@@ -957,7 +1021,7 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
                     validSessionIds: validSessionIds.length
                 });
             }
-            
+
             vehicle.ingestionJobs.push({
                 id: job.id,
                 fileName: job.fileName,
@@ -987,10 +1051,10 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
         for (const [vehicleId, vehicle] of vehicleSummary.entries()) {
             // ✅ NUEVO: Filtrar sessionIds para asegurar que solo incluimos sesiones que existen
             vehicle.sessionIds = vehicle.sessionIds.filter(sessionId => existingSessionIds.has(sessionId));
-            
+
             // ✅ NUEVO: Recalcular successfulSessions basado solo en sessionIds válidos
             vehicle.successfulSessions = vehicle.sessionIds.length;
-            
+
             const uploadedTypes = new Set(vehicle.uploadedFiles.map(f => f.type));
             const missing = requiredFileTypes.filter(type => !uploadedTypes.has(type));
 

@@ -10,7 +10,8 @@
  */
 
 import { MapIcon } from '@heroicons/react/24/outline';
-import { CircularProgress, Typography } from '@mui/material';
+import { Button, CircularProgress, Typography } from '@mui/material';
+import { useQuery } from '@tanstack/react-query';
 import React, { useEffect, useMemo, useState } from 'react';
 import { FixedSizeList } from 'react-window';
 import { SEVERITY_COLORS_SPEED, SEVERITY_COLORS_STABILITY } from '../../constants/severityColors';
@@ -47,12 +48,13 @@ interface Session {
 
 type SortOption = 'default' | 'duration' | 'distance' | 'stability' | 'speed';
 
+const SESSIONS_PAGE_LIMIT = 50;
+
 export const SessionsSimpleView: React.FC = () => {
     const { user } = useAuth();
     const { filters, vehicles } = useGlobalFilters();
-    const [sessions, setSessions] = useState<Session[]>([]);
     const [selectedSessionId, setSelectedSessionId] = useState<string>('');
-    const [sessionsLoading, setSessionsLoading] = useState(false);
+    const [page, setPage] = useState(1);
     const [sortBy, setSortBy] = useState<SortOption>('default');
     const [routeData, setRouteData] = useState<{
         route: Array<{ lat: number; lng: number; speed: number; timestamp: Date }>;
@@ -84,265 +86,113 @@ export const SessionsSimpleView: React.FC = () => {
         return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
     };
 
-    // Cargar sesiones cuando cambien los filtros
-    useEffect(() => {
-        let cancelled = false;
-        const loadSessions = async () => {
-            const vehicleIds = filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : [];
-            let startDate = filters.dateRange?.start;
-            let endDate = filters.dateRange?.end;
-            // Si solo hay fecha inicio (ej. un día concreto), usar el mismo día como fin para no cargar sesiones de días posteriores
-            if (startDate && !endDate) {
-                endDate = startDate;
+    const vehicleIds = filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : [];
+    let startDate = filters.dateRange?.start;
+    let endDate = filters.dateRange?.end;
+    if (startDate && !endDate) endDate = startDate;
+    const enabled = vehicleIds.length > 0 || !!startDate;
+
+    const { data: sessionsData, isFetching: sessionsLoading } = useQuery({
+        queryKey: ['sessions', 'simple', filters.dateRange?.start, filters.dateRange?.end, filters.vehicles, page, vehicleMap],
+        queryFn: async (): Promise<{ sessions: Session[]; paginationTotal: number }> => {
+            let start = startDate;
+            let end = endDate;
+            let queryParams = '';
+            if (vehicleIds.length === 1) queryParams += `vehicleId=${vehicleIds[0]}`;
+            else if (vehicleIds.length > 1) queryParams += `vehicleIds=${vehicleIds.join(',')}`;
+            if (start) queryParams += `${queryParams ? '&' : ''}startDate=${start}`;
+            if (end) queryParams += `${queryParams ? '&' : ''}endDate=${end}`;
+            queryParams += `${queryParams ? '&' : ''}limit=${SESSIONS_PAGE_LIMIT}&page=${page}`;
+
+            logger.info('🔍 Cargando sesiones:', { vehicleIds, start, end, page });
+            const response = await apiService.get(`/api/sessions?${queryParams}`);
+
+            if (!response.success || !response.data || !Array.isArray(response.data)) {
+                return { sessions: [], paginationTotal: 0 };
             }
 
-            if (vehicleIds.length === 0 && !startDate) {
-                setSessions([]);
-                return;
-            }
+            const rawSessions = response.data as any[];
+            const listSessionIds = rawSessions.map((s: any) => s.id).filter(Boolean);
 
-            setSessionsLoading(true);
-            try {
-                let queryParams = '';
-                if (vehicleIds.length === 1) {
-                    queryParams += `vehicleId=${vehicleIds[0]}`;
-                } else if (vehicleIds.length > 1) {
-                    queryParams += `vehicleIds=${vehicleIds.join(',')}`;
-                }
-                if (startDate) queryParams += `${queryParams ? '&' : ''}startDate=${startDate}`;
-                if (endDate) queryParams += `${queryParams ? '&' : ''}endDate=${endDate}`;
-                queryParams += `${queryParams ? '&' : ''}limit=300`;
-
-                logger.info('🔍 Cargando sesiones:', { vehicleIds, startDate, endDate });
-                const response = await apiService.get(`/api/sessions?${queryParams}`);
-
-                if (response.success && response.data && Array.isArray(response.data)) {
-                    // Incluir todas las sesiones (también con 0 GPS) para no perder eventos de estabilidad en sesiones sin ruta
-                    const rawSessions = (response.data as any[]);
-                    const listSessionIds = rawSessions.map((s: any) => s.id).filter(Boolean);
-
-                    // Pedir estabilidad solo para las sesiones que vamos a mostrar (misma lista que getSessions)
-                    let rankingResponse: any = { success: false, data: null };
-                    if (listSessionIds.length > 0) {
-                        const rankParams = new URLSearchParams();
-                        rankParams.set('sessionIds', listSessionIds.join(','));
-                        if (vehicleIds.length === 1) rankParams.set('vehicleIds', vehicleIds[0]);
-                        else if (vehicleIds.length > 1) rankParams.set('vehicleIds', vehicleIds.join(','));
-                        if (startDate) rankParams.set('startDate', startDate);
-                        if (endDate) rankParams.set('endDate', endDate);
-                        rankingResponse = await apiService.get(`/api/sessions/ranking?${rankParams.toString()}`).catch(() => ({ success: false, data: null }));
+            let summaryBySession: Array<{ sessionId: string; vehicleId: string; stability: { totalEvents: number; grave: number; moderada: number; leve: number }; speed: { total: number; grave: number; moderada: number; leve: number } }> = [];
+            if (listSessionIds.length > 0) {
+                let from = start;
+                let to = end;
+                if (!from || !to) {
+                    const dates = rawSessions
+                        .map((s: any) => (s.startedAt || s.startTime) ? new Date(s.startedAt || s.startTime) : null)
+                        .filter(Boolean) as Date[];
+                    if (dates.length > 0) {
+                        const min = new Date(Math.min(...dates.map(d => d.getTime())));
+                        const max = new Date(Math.max(...dates.map(d => d.getTime())));
+                        from = min.toISOString().split('T')[0];
+                        to = max.toISOString().split('T')[0];
                     }
-
-                    const stabilityBySessionId = new Map<string, { totalEvents: number; grave: number; moderada: number; leve: number }>();
-                    const rankingOk = rankingResponse && (rankingResponse as any).success !== false;
-                    const rankingData = rankingOk ? ((rankingResponse as any)?.data ?? rankingResponse) : null;
-                    const rankingList = Array.isArray(rankingData?.ranking) ? rankingData.ranking : [];
-                    rankingList.forEach((r: any) => {
-                        const sid = r.sessionId ?? r.session_id;
-                        if (sid) {
-                            stabilityBySessionId.set(sid, {
-                                totalEvents: r.totalEvents ?? 0,
-                                grave: r.grave ?? 0,
-                                moderada: r.moderada ?? 0,
-                                leve: r.leve ?? 0
-                            });
-                        }
-                    });
-                    const usedRanking = rankingList.length > 0 && stabilityBySessionId.size > 0;
-                    logger.info('📊 Estabilidad:', { fromRanking: usedRanking, listSessionIds: listSessionIds.length, totalRankingEntries: rankingList.length, sessionsWithStability: stabilityBySessionId.size });
-
-                    // Procesar sesiones (misma lista que rawSessions, ya filtrada por pointsCount)
-                    const processedSessions: Session[] = rawSessions.map((session: any) => {
-                            const startTime = session.startedAt || session.startTime;
-                            const endTime = session.endedAt || session.endTime;
-
-                            // Calcular duración
-                            let durationSeconds = 0;
-                            if (session.summary?.durationMinutes) {
-                                durationSeconds = session.summary.durationMinutes * 60;
-                            } else if (startTime && endTime) {
-                                const start = new Date(startTime);
-                                const end = new Date(endTime);
-                                if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && end > start) {
-                                    durationSeconds = Math.floor((end.getTime() - start.getTime()) / 1000);
-                                }
-                            }
-
-                            // Obtener nombre del vehículo
-                            const vehicleName = vehicleMap.get(session.vehicleId) ||
-                                `Vehículo ${session.vehicleId?.substring(0, 8) || 'N/A'}`;
-
-                            const stabilityFromRanking = stabilityBySessionId.get(session.id);
-                            const stabilityEventsCount = stabilityFromRanking?.totalEvents ?? 0;
-                            const stabilityBySeverity = stabilityFromRanking
-                                ? { grave: stabilityFromRanking.grave, moderada: stabilityFromRanking.moderada, leve: stabilityFromRanking.leve }
-                                : { grave: 0, moderada: 0, leve: 0 };
-
-                            return {
-                                id: session.id,
-                                vehicleId: session.vehicleId,
-                                vehicleName: vehicleName,
-                                startTime: startTime || '',
-                                endTime: endTime || '',
-                                duration: formatDuration(durationSeconds),
-                                distance: session.summary?.km ?? 0,
-                                status: session.status || 'completed',
-                                stabilityEventsCount,
-                                stabilityBySeverity,
-                                speedEventsCount: 0,
-                                _needStabilityFallback: !usedRanking
-                            };
-                        });
-
-                    // Cargar velocidad y, si el ranking no devolvió datos, obtener estabilidad por session-route (fallback)
-                    const sessionsWithEvents = await Promise.all(
-                        processedSessions.map(async (session) => {
-                            try {
-                                let stabilityCount = session.stabilityEventsCount;
-                                let stabilityBySeverity = session.stabilityBySeverity ?? { grave: 0, moderada: 0, leve: 0 };
-                                if ((session as any)._needStabilityFallback) {
-                                    try {
-                                        const routeRes = await apiService.get(`/api/session-route/${session.id}`).catch(() => null);
-                                        const payload = routeRes?.data ?? routeRes;
-                                        const routePayloadData = payload?.data ?? payload;
-                                        const events = Array.isArray(routePayloadData?.events)
-                                            ? routePayloadData.events
-                                            : Array.isArray(routePayloadData?.stabilityEvents)
-                                                ? routePayloadData.stabilityEvents
-                                                : [];
-                                        if (events.length > 0) {
-                                            stabilityCount = events.length;
-                                            stabilityBySeverity = { grave: 0, moderada: 0, leve: 0 };
-                                            events.forEach((e: any) => {
-                                                const sev = (e.severity || '').toLowerCase();
-                                                if (sev === 'grave' || sev === 'critical') stabilityBySeverity.grave++;
-                                                else if (sev === 'moderada' || sev === 'high' || sev === 'moderate') stabilityBySeverity.moderada++;
-                                                else stabilityBySeverity.leve++;
-                                            });
-                                        }
-                                    } catch {
-                                        // mantener 0
-                                    }
-                                }
-
-                                // Para velocidad, usar fecha de la sesión y filtrar por sessionId
-                                let sessionDate = '';
-                                try {
-                                    const d = new Date(session.startTime);
-                                    sessionDate = !isNaN(d.getTime()) ? d.toISOString().split('T')[0] : '';
-                                } catch {
-                                    sessionDate = '';
-                                }
-                                let speedCount = 0;
-                                const speedBySeverity = { grave: 0, moderada: 0, leve: 0 };
-
-                                try {
-                                    if (!sessionDate || !session.vehicleId) {
-                                        logger.debug('Omitiendo violaciones de velocidad (fecha o vehicleId inválidos)', { sessionId: session.id, sessionDate, vehicleId: session.vehicleId });
-                                    } else {
-                                    // Intentar primero con sessionId específico si es posible
-                                    const orgId = user?.organizationId ? encodeURIComponent(user.organizationId) : '';
-                                    const speedUrl = `/api/speed/violations?vehicleIds=${encodeURIComponent(session.vehicleId)}&startDate=${sessionDate}&endDate=${sessionDate}&limit=1000${orgId ? `&organizationId=${orgId}` : ''}`;
-                                    const speedRes: any = await apiService.get(speedUrl);
-
-                                    if (speedRes?.success) {
-                                        const violations = speedRes.data?.violations || speedRes.data?.data?.violations || [];
-                                        
-                                        logger.info('🔍 Violaciones recibidas para sesión:', {
-                                            sessionId: session.id,
-                                            totalViolations: violations.length,
-                                            conSessionId: violations.filter((v: any) => v.sessionId).length,
-                                            sinSessionId: violations.filter((v: any) => !v.sessionId).length
-                                        });
-                                        
-                                        // Filtrar por sessionId si está disponible, sino incluir todas de la misma fecha/vehículo
-                                        const sessionViolations = violations.filter((v: any) => {
-                                            // Si tiene sessionId, debe coincidir exactamente
-                                            // Si no tiene sessionId, incluirlo si está en el rango de tiempo de la sesión
-                                            if (v.sessionId) {
-                                                return v.sessionId === session.id;
-                                            }
-                                            // Si no tiene sessionId, verificar que esté en el rango de tiempo de la sesión
-                                            if (session.startTime && session.endTime) {
-                                                const eventTime = new Date(v.timestamp);
-                                                const sessionStart = new Date(session.startTime);
-                                                const sessionEnd = new Date(session.endTime);
-                                                return eventTime >= sessionStart && eventTime <= sessionEnd;
-                                            }
-                                            // Si no tenemos tiempos de sesión, incluir todas (el backend ya filtró por fecha/vehículo)
-                                            return true;
-                                        });
-                                        
-                                        speedCount = sessionViolations.length || 0;
-                                        
-                                        // Contar por severidad (violationType)
-                                        sessionViolations.forEach((v: any) => {
-                                            const violationType = (v.violationType || '').toLowerCase();
-                                            if (violationType === 'grave' || violationType === 'critical') {
-                                                speedBySeverity.grave++;
-                                            } else if (violationType === 'moderada' || violationType === 'moderate' || violationType === 'high') {
-                                                speedBySeverity.moderada++;
-                                            } else {
-                                                speedBySeverity.leve++;
-                                            }
-                                        });
-                                        
-                                        logger.info('✅ Eventos de velocidad procesados para ranking:', {
-                                            sessionId: session.id,
-                                            totalViolations: violations.length,
-                                            sessionViolations: sessionViolations.length,
-                                            speedCount,
-                                            speedBySeverity
-                                        });
-                                    }
-                                    }
-                                } catch (speedError: any) {
-                                    // Una sesión puede fallar (timeout, 429, etc.): se muestra con 0 eventos de velocidad
-                                    const status = speedError?.response?.status;
-                                    const data = speedError?.response?.data;
-                                    logger.warn('Eventos de velocidad no disponibles para esta sesión:', {
-                                        sessionId: session.id,
-                                        vehicleId: session.vehicleId,
-                                        sessionDate,
-                                        message: speedError?.message ?? String(speedError),
-                                        ...(status != null && { status, statusText: speedError?.response?.statusText }),
-                                        ...(data != null && { responseData: typeof data === 'object' ? (data?.message ?? data) : data })
-                                    });
-                                    speedCount = 0;
-                                }
-
-                                const { _needStabilityFallback, ...sessionRest } = session as any;
-                                return {
-                                    ...sessionRest,
-                                    stabilityEventsCount: stabilityCount,
-                                    stabilityBySeverity,
-                                    speedEventsCount: speedCount,
-                                    speedBySeverity
-                                };
-                            } catch (error) {
-                                logger.warn('Error cargando eventos para sesión:', session.id);
-                                const { _needStabilityFallback, ...sessionRest } = session as any;
-                                return { ...sessionRest, stabilityEventsCount: session.stabilityEventsCount, stabilityBySeverity: session.stabilityBySeverity };
-                            }
-                        })
-                    );
-
-                    logger.info('✅ Sesiones procesadas:', sessionsWithEvents.length);
-                    if (!cancelled) setSessions(sessionsWithEvents);
-                } else {
-                    if (!cancelled) setSessions([]);
                 }
-            } catch (error) {
-                logger.error('❌ Error cargando sesiones:', error);
-                if (!cancelled) setSessions([]);
-            } finally {
-                if (!cancelled) setSessionsLoading(false);
+                if (from && to) {
+                    const summaryParams = new URLSearchParams();
+                    summaryParams.set('sessionIds', listSessionIds.join(','));
+                    if (vehicleIds.length === 1) summaryParams.set('vehicleIds', vehicleIds[0]);
+                    else if (vehicleIds.length > 1) summaryParams.set('vehicleIds', vehicleIds.join(','));
+                    summaryParams.set('startDate', from);
+                    summaryParams.set('endDate', to);
+                    const summaryRes: any = await apiService.get(`/api/sessions/summary-by-session?${summaryParams.toString()}`).catch(() => ({ success: false, data: null }));
+                    if (summaryRes?.success && summaryRes?.data?.bySession) {
+                        summaryBySession = summaryRes.data.bySession;
+                    }
+                }
             }
-        };
 
-        loadSessions();
-        return () => { cancelled = true; };
-    }, [filters.dateRange?.start, filters.dateRange?.end, filters.vehicles, vehicleMap]);
+            const summaryMap = new Map(summaryBySession.map(s => [s.sessionId, s]));
+            logger.info('📊 Resumen por sesión (estabilidad + velocidad):', { sessions: rawSessions.length, summaryEntries: summaryBySession.length });
+
+            const sessionsWithEvents: Session[] = rawSessions.map((session: any) => {
+                const startTime = session.startedAt || session.startTime;
+                const endTime = session.endedAt || session.endTime;
+                let durationSeconds = 0;
+                if (session.summary?.durationMinutes) durationSeconds = session.summary.durationMinutes * 60;
+                else if (startTime && endTime) {
+                    const start = new Date(startTime);
+                    const end = new Date(endTime);
+                    if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && end > start) {
+                        durationSeconds = Math.floor((end.getTime() - start.getTime()) / 1000);
+                    }
+                }
+                const vehicleName = vehicleMap.get(session.vehicleId) || `Vehículo ${session.vehicleId?.substring(0, 8) || 'N/A'}`;
+                const summary = summaryMap.get(session.id);
+                const stability = summary?.stability ?? { totalEvents: 0, grave: 0, moderada: 0, leve: 0 };
+                const speed = summary?.speed ?? { total: 0, grave: 0, moderada: 0, leve: 0 };
+                return {
+                    id: session.id,
+                    vehicleId: session.vehicleId,
+                    vehicleName,
+                    startTime: startTime || '',
+                    endTime: endTime || '',
+                    duration: formatDuration(durationSeconds),
+                    distance: session.summary?.km ?? 0,
+                    status: session.status || 'completed',
+                    stabilityEventsCount: stability.totalEvents,
+                    stabilityBySeverity: { grave: stability.grave, moderada: stability.moderada, leve: stability.leve },
+                    speedEventsCount: speed.total,
+                    speedBySeverity: { grave: speed.grave, moderada: speed.moderada, leve: speed.leve }
+                };
+            });
+
+            const pagination = (response as any).pagination;
+            const paginationTotal = pagination ? Number(pagination.total) || 0 : sessionsWithEvents.length;
+            return { sessions: sessionsWithEvents, paginationTotal };
+        },
+        enabled: enabled,
+        staleTime: 60 * 1000,
+        gcTime: 5 * 60 * 1000
+    });
+
+    const sessions = enabled ? (sessionsData?.sessions ?? []) : [];
+    const paginationTotal = enabled ? (sessionsData?.paginationTotal ?? 0) : 0;
+
+    useEffect(() => {
+        setPage(1);
+    }, [filters.dateRange?.start, filters.dateRange?.end, filters.vehicles]);
 
     // Cargar datos de la ruta cuando cambie la sesión seleccionada
     useEffect(() => {
@@ -962,6 +812,34 @@ export const SessionsSimpleView: React.FC = () => {
                                         );
                                     }}
                                 </FixedSizeList>
+                            </div>
+                        )}
+
+                        {paginationTotal > SESSIONS_PAGE_LIMIT && (
+                            <div className="mt-2 pt-2 border-t border-slate-200 flex flex-col gap-2">
+                                <Typography variant="caption" sx={{ fontSize: '0.75rem', color: '#64748b' }}>
+                                    Mostrando {((page - 1) * SESSIONS_PAGE_LIMIT) + 1}-{Math.min(page * SESSIONS_PAGE_LIMIT, paginationTotal)} de {paginationTotal} sesiones
+                                </Typography>
+                                <div className="flex gap-2">
+                                    <Button
+                                        size="small"
+                                        variant="outlined"
+                                        disabled={page <= 1 || sessionsLoading}
+                                        onClick={() => setPage(p => Math.max(1, p - 1))}
+                                        sx={{ fontSize: '0.75rem', textTransform: 'none' }}
+                                    >
+                                        Anterior
+                                    </Button>
+                                    <Button
+                                        size="small"
+                                        variant="outlined"
+                                        disabled={page * SESSIONS_PAGE_LIMIT >= paginationTotal || sessionsLoading}
+                                        onClick={() => setPage(p => p + 1)}
+                                        sx={{ fontSize: '0.75rem', textTransform: 'none' }}
+                                    >
+                                        Siguiente
+                                    </Button>
+                                </div>
                             </div>
                         )}
                     </div>

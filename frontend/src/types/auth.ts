@@ -13,6 +13,8 @@ export interface User {
   name: string;
   role: UserRole;  // ✅ Usar enum consistente
   organizationId: string | null;
+  /** Nombre de la organización (p. ej. para menú full en org demo) */
+  organizationName?: string | null;
   status: string;
   createdAt: string;
   updatedAt: string;

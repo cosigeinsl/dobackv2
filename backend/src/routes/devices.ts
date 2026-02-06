@@ -1,8 +1,13 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 
 const router = Router();
+
+// Autenticación y organización (no confiar en query.organizationId sin validación)
+router.use(authenticate, requireOrg);
 
 // Interface para el estado de archivos de un vehículo
 interface VehicleFileStatus {
@@ -35,11 +40,7 @@ interface DeviceControlResponse {
  */
 router.get('/status', async (req, res) => {
     try {
-        // Intentar obtener organizationId de múltiples fuentes
-        const organizationId = req.query.organizationId as string ||
-            (req as any).user?.organizationId ||
-            (req as any).orgId;
-
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
         if (!organizationId) {
             return res.status(400).json({
                 success: false,
@@ -47,11 +48,7 @@ router.get('/status', async (req, res) => {
             });
         }
 
-        logger.info('Obteniendo estado de dispositivos', {
-            organizationId,
-            fromQuery: req.query.organizationId,
-            fromUser: (req as any).user?.organizationId
-        });
+        logger.info('Obteniendo estado de dispositivos', { organizationId });
 
         // Obtener todos los vehículos de la organización
         const vehicles = await prisma.vehicle.findMany({
@@ -194,10 +191,7 @@ router.get('/status', async (req, res) => {
 router.get('/status/:vehicleId', async (req, res) => {
     try {
         const { vehicleId } = req.params;
-        const organizationId = req.query.organizationId as string ||
-            (req as any).user?.organizationId ||
-            (req as any).orgId;
-
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
         if (!organizationId) {
             return res.status(400).json({
                 success: false,

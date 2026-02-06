@@ -3,6 +3,8 @@ export interface TelemetrySessionDTO {
     id: string;
     orgId: string;
     vehicleId: string;
+    /** Fecha del día en zona Europe/Madrid (YYYY-MM-DD), para alinear con resúmenes diarios */
+    dateKey?: string;
     startedAt: string;
     endedAt?: string;
     pointsCount: number;

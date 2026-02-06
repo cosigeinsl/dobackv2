@@ -11,6 +11,9 @@ import {
     Chip,
     CircularProgress,
     Container,
+    Dialog,
+    DialogContent,
+    DialogTitle,
     Grid,
     Paper,
     Snackbar,
@@ -24,6 +27,7 @@ import { GeofenceEventsTable } from '../components/geofences/GeofenceEventsTable
 import { GeofenceFilters } from '../components/geofences/GeofenceFilters';
 import { GeofenceMap } from '../components/geofences/GeofenceMap';
 import { GeofenceStats } from '../components/geofences/GeofenceStats';
+import { GeofenceForm } from '../components/geofences/GeofenceForm';
 import { GeofenceTable } from '../components/geofences/GeofenceTable';
 import { useGeofenceHelpers } from '../hooks/useGeofenceHelpers';
 import { apiService } from '../services/api';
@@ -97,6 +101,7 @@ const GeofencesManager: React.FC = () => {
     // Estados principales
     const [geofences, setGeofences] = useState<Geofence[]>([]);
     const [geofenceEvents, setGeofenceEvents] = useState<GeofenceEvent[]>([]);
+    const [editingGeofence, setEditingGeofence] = useState<Geofence | null>(null);
 
     // Estados de carga y errores
     const [loading, setLoading] = useState(false);
@@ -294,8 +299,7 @@ const GeofencesManager: React.FC = () => {
     };
 
     const handleEditGeofence = (geofence: Geofence) => {
-        // TODO: Implementar diálogo de edición de geofence
-        logger.info('Editar geofence', { id: geofence.id });
+        setEditingGeofence(geofence);
     };
 
     const handleDeleteGeofence = async (geofenceId: string) => {
@@ -528,6 +532,22 @@ const GeofencesManager: React.FC = () => {
                     {success}
                 </Alert>
             </Snackbar>
+
+            <Dialog open={editingGeofence !== null} onClose={() => setEditingGeofence(null)} maxWidth="sm" fullWidth>
+                <DialogTitle>Editar geocerca</DialogTitle>
+                <DialogContent>
+                    {editingGeofence && (
+                        <GeofenceForm
+                            geofence={editingGeofence}
+                            onClose={() => setEditingGeofence(null)}
+                            onSuccess={() => {
+                                setEditingGeofence(null);
+                                loadData();
+                            }}
+                        />
+                    )}
+                </DialogContent>
+            </Dialog>
         </Container>
     );
 };

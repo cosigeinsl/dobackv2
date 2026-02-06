@@ -1,4 +1,5 @@
 import {
+    ArrowPathIcon,
     MapIcon
 } from '@heroicons/react/24/outline';
 import L from 'leaflet';
@@ -22,10 +23,20 @@ import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { usePDFExport } from '../../hooks/usePDFExport';
 import { useBlackSpotsData } from '../../hooks/useUnifiedDataLoader';
 import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData } from '../../services/enhancedPDFExportService';
+import { captureMapElement } from '../../services/mapCaptureService';
 import { staticMapService } from '../../services/staticMapService';
+import { toast } from 'react-hot-toast';
 import { getSeverityColor } from '../../utils/formatters';
 import { logger } from '../../utils/logger';
 import { getVehicleParkCenter } from '../../utils/mapHelpers';
+import { PDF_BLACKSPOT_LIMITS } from '../../utils/pdfLimits';
+
+/** Simple coordinate validity check (replaces isValidCoordinate) */
+const isValidCoordinate = (lat: number, lng: number): boolean =>
+    typeof lat === 'number' && typeof lng === 'number' &&
+    !isNaN(lat) && !isNaN(lng) &&
+    lat >= -90 && lat <= 90 &&
+    lng >= -180 && lng <= 180;
 import ClusterPopup from '../ClusterPopup';
 import EventDetailsErrorBoundary from '../EventDetailsErrorBoundary';
 import EventDetailsModal from '../EventDetailsModal';
@@ -162,11 +173,12 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     // Estados para desglose de incidencias
     const [expandedCategory, setExpandedCategory] = useState<'grave' | 'moderada' | 'leve' | null>(null);
     const [showIncidentsModal, setShowIncidentsModal] = useState(false);
+    const [doForceRefresh, setDoForceRefresh] = useState(false);
 
     // Hook para exportación PDF
     const { exportEnhancedTabToPDF, isExporting, captureElementEnhanced } = usePDFExport();
     const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
-    const { options: exportOptions } = usePDFExportOptions();
+    const { getOptions } = usePDFExportOptions();
 
     // ✅ SIMPLIFICACIÓN: Valores fijos sin debounce (como velocidad)
     const filtersState = useMemo<FiltersSnapshot>(() => ({
@@ -180,30 +192,38 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         eventType: eventTypeFilter
     }), [severityFilter, rotativoFilter, turnDirectionFilter, eventTypeFilter]);
 
-    // Usar hook unificado para cargar datos
+    // Usar hook unificado para cargar datos (forceRefresh solo en refetch manual para usar caché en carga normal)
     const {
         clusters: clustersData,
         ranking: rankingData,
         statistics: rankingStatistics,
         apiTotals,
         isLoading: loading,
+        isFetching,
         error: queryError,
+        refetch,
         eventsWithoutCoords, // ✅ MEJORA: Eventos sin coordenadas
         totalEventsIncludingNoCoords, // ✅ MEJORA: Total incluyendo eventos sin coordenadas
         eventsWithoutCoordsList // ✅ MEJORA: Lista de eventos sin coordenadas GPS válidas
     } = useBlackSpotsData({
         enabled: !!user?.organizationId,
+        forceRefresh: doForceRefresh,
         additionalParams: {
             severity: filtersState.severity,
             minFrequency: filtersState.minFrequency.toString(),
             rotativoOn: filtersState.rotativo,
             clusterRadius: filtersState.clusterRadius.toString(),
             mode: filtersState.individualMode ? 'single' : 'cluster',
-            // ✅ NUEVO: Filtros de dirección y tipo
             turnDirection: filtersState.turnDirection,
             eventType: filtersState.eventType
         }
     });
+
+    useEffect(() => {
+        if (!isFetching && doForceRefresh) {
+            setDoForceRefresh(false);
+        }
+    }, [isFetching, doForceRefresh]);
 
     // Extraer datos del hook
     const clusters = clustersData || [];
@@ -473,6 +493,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
     // Exportar reporte detallado a PDF
     const handleExportPDF = useCallback(async () => {
+        const exportOptions = getOptions();
         try {
             // ✅ Permitir exportación aunque no haya datos (mostrar 0 en métricas)
             logger.info('Exportando PDF de puntos negros', {
@@ -487,10 +508,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 filters: { severity: severityFilter, rotativo: rotativoFilter }
             });
 
-            // ✅ CORRECCIÓN P1: Usar estadísticas del backend directamente (evitar cálculos redundantes)
-            const totalEventsRaw = rankingStatisticsFromHook?.totalEvents ?? ranking.reduce((sum, spot) => sum + (spot.totalEvents || 0), 0);
-            // ✅ CORRECCIÓN: Asegurar que totalEvents sea un número válido (no null, undefined, o NaN)
-            const totalEvents = (typeof totalEventsRaw === 'number' && !isNaN(totalEventsRaw)) ? totalEventsRaw : 0;
+            const totalEvents = (typeof stats.totalEvents === 'number' && !isNaN(stats.totalEvents)) ? stats.totalEvents : 0;
             const graveSpots = ranking.filter(spot => spot.grave > 0).length;
 
             // ✅ LOG adicional para debug
@@ -531,7 +549,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
             // ✅ CORRECCIÓN: Solo generar eventos si la opción está habilitada
             const spotsToInclude = exportOptions?.includeEvents !== false
-                ? (exportOptions?.includeAllEvents === true ? ranking : ranking.slice(0, 50))
+                ? (exportOptions?.includeAllEvents === true ? ranking : ranking.slice(0, PDF_BLACKSPOT_LIMITS.MAX_BLACKSPOTS_IN_TABLE))
                 : [];
 
             const blackSpotsDetails = spotsToInclude.map(spot => {
@@ -566,11 +584,10 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     return `${value.toFixed(1)} %`;
                 };
 
-                // Tabla resumen por severidad
-                const totalGraveEvents = blackSpotsDetails.reduce((sum, spot) => sum + spot.grave, 0);
-                const totalModeradaEvents = blackSpotsDetails.reduce((sum, spot) => sum + spot.moderada, 0);
-                const totalLeveEvents = blackSpotsDetails.reduce((sum, spot) => sum + spot.leve, 0);
-                const totalAllEvents = totalGraveEvents + totalModeradaEvents + totalLeveEvents;
+                const totalAllEvents = stats.totalEvents;
+                const totalGraveEvents = stats.graveCount;
+                const totalModeradaEvents = stats.moderadaCount;
+                const totalLeveEvents = stats.leveCount;
 
                 tables.push({
                     title: 'Resumen de Eventos por Severidad',
@@ -656,14 +673,13 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 }
             }
 
-            // ✅ NUEVO: Generar gráficas si se solicitan
+            // Incluir gráficas si la opción no está desactivada (por defecto sí)
             const charts: any[] = [];
-            if (exportOptions?.includeCharts && ranking.length > 0) {
+            if (exportOptions?.includeCharts !== false && ranking.length > 0) {
                 try {
-                    // Gráfica de distribución por severidad
-                    const graveCount = ranking.reduce((sum, spot) => sum + (spot.grave || 0), 0);
-                    const moderadaCount = ranking.reduce((sum, spot) => sum + (spot.moderada || 0), 0);
-                    const leveCount = ranking.reduce((sum, spot) => sum + (spot.leve || 0), 0);
+                    const graveCount = stats.graveCount;
+                    const moderadaCount = stats.moderadaCount;
+                    const leveCount = stats.leveCount;
 
                     if (graveCount > 0 || moderadaCount > 0 || leveCount > 0) {
                         // Generar gráfica de pastel usando QuickChart.io
@@ -697,6 +713,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                         // ✅ CORRECCIÓN: Convertir URL de QuickChart a base64
                         try {
                             const response = await fetch(chartUrl);
+                            if (!response.ok) throw new Error(`QuickChart: ${response.status}`);
                             const blob = await response.blob();
                             const reader = new FileReader();
                             const base64Image = await new Promise<string>((resolve, reject) => {
@@ -709,10 +726,17 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 type: 'pie',
                                 title: 'Distribución de Eventos por Severidad',
                                 subtitle: `Total: ${graveCount + moderadaCount + leveCount} eventos`,
+                                data: [],
                                 image: base64Image
                             });
                         } catch (fetchError) {
-                            logger.warn('Error convirtiendo gráfica de pastel a base64', { fetchError });
+                            logger.warn('Error obteniendo gráfica de pastel (QuickChart)', { fetchError });
+                            charts.push({
+                                type: 'pie',
+                                title: 'Distribución de Eventos por Severidad',
+                                subtitle: 'Gráfica no disponible – comprobar conexión',
+                                data: []
+                            });
                         }
                     }
 
@@ -772,6 +796,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                         // ✅ CORRECCIÓN: Convertir URL de QuickChart a base64
                         try {
                             const response = await fetch(chartUrl);
+                            if (!response.ok) throw new Error(`QuickChart: ${response.status}`);
                             const blob = await response.blob();
                             const reader = new FileReader();
                             const base64Image = await new Promise<string>((resolve, reject) => {
@@ -784,10 +809,17 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 type: 'bar',
                                 title: 'Top 10 Puntos Negros por Frecuencia',
                                 subtitle: 'Zonas con mayor concentración de eventos',
+                                data: [],
                                 image: base64Image
                             });
                         } catch (fetchError) {
-                            logger.warn('Error convirtiendo gráfica de barras a base64', { fetchError });
+                            logger.warn('Error obteniendo gráfica de barras (QuickChart)', { fetchError });
+                            charts.push({
+                                type: 'bar',
+                                title: 'Top 10 Puntos Negros por Frecuencia',
+                                subtitle: 'Gráfica no disponible – comprobar conexión',
+                                data: []
+                            });
                         }
                     }
                 } catch (error) {
@@ -798,7 +830,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             // Capturar mapa si se solicita: primero mapa estático (backend), luego html2canvas como fallback
             let mapImage: string | null = null;
             let mapZoomForExport = ranking.length > 0 ? 13 : 12;
-            const validSpotsForMap = ranking.filter((s: any) => s.lat && s.lng && !isNaN(s.lat) && !isNaN(s.lng));
+            const validSpotsForMap = ranking.filter((s: any) => s.lat && s.lng && !isNaN(s.lat) && !isNaN(s.lng) && isValidCoordinate(s.lat, s.lng));
             const mapCenter: [number, number] = validSpotsForMap.length > 0
                 ? [
                     validSpotsForMap.reduce((a: number, s: any) => a + s.lat, 0) / validSpotsForMap.length,
@@ -853,41 +885,23 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 }
 
                 if (!mapImage) {
-                    try {
-                        if (mapRef.current && ranking.length > 0 && validSpots.length > 0) {
-                            const bounds = L.latLngBounds(
-                                validSpots.map((spot: any) => [spot.lat, spot.lng] as [number, number])
-                            );
-                            const expandedBounds = bounds.pad(0.15);
-                            if (bounds.isValid()) {
-                                mapRef.current.fitBounds(expandedBounds, {
-                                    padding: [50, 50],
-                                    maxZoom: 15,
-                                    animate: false
-                                });
-                                await new Promise(resolve => setTimeout(resolve, 1500));
-                            }
-                        }
-                        const mapElement = document.querySelector('.leaflet-container');
-                        if (mapElement) {
-                            const html2canvas = (await import('html2canvas')).default;
-                            await new Promise(resolve => setTimeout(resolve, 1000));
-                            const canvas = await html2canvas(mapElement as HTMLElement, {
-                                scale: 2,
-                                useCORS: true,
-                                allowTaint: true,
-                                backgroundColor: '#ffffff',
-                                logging: false
+                    if (mapRef.current && ranking.length > 0 && validSpots.length > 0) {
+                        const bounds = L.latLngBounds(
+                            validSpots.map((spot: any) => [spot.lat, spot.lng] as [number, number])
+                        );
+                        const expandedBounds = bounds.pad(0.15);
+                        if (bounds.isValid()) {
+                            mapRef.current.fitBounds(expandedBounds, {
+                                padding: [50, 50],
+                                maxZoom: 15,
+                                animate: false
                             });
-                            mapImage = canvas.toDataURL('image/png');
-                            logger.info('Mapa de puntos negros capturado con html2canvas');
+                            await new Promise(resolve => setTimeout(resolve, 1500));
                         }
-                    } catch (error: any) {
-                        logger.error('Error capturando mapa para PDF de puntos negros', {
-                            error: error?.message || String(error),
-                            stack: error?.stack
-                        });
                     }
+                    const mapElement = document.querySelector('.leaflet-container') as HTMLElement | null;
+                    mapImage = await captureMapElement(mapElement, { waitMs: 1000 });
+                    if (mapImage) logger.info('Mapa de puntos negros capturado con servicio de captura');
                 }
             }
 
@@ -898,7 +912,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             const calculateMapCenterFromHotspots = (): [number, number] => {
                 // 1. Si hay puntos negros, calcular centro basado en ellos
                 if (ranking.length > 0) {
-                    const validSpots = ranking.filter((spot: any) => spot.lat && spot.lng && !isNaN(spot.lat) && !isNaN(spot.lng));
+                    const validSpots = ranking.filter((spot: any) => spot.lat && spot.lng && !isNaN(spot.lat) && !isNaN(spot.lng) && isValidCoordinate(spot.lat, spot.lng));
                     if (validSpots.length > 0) {
                         const avgLat = validSpots.reduce((sum: number, spot: any) => sum + spot.lat, 0) / validSpots.length;
                         const avgLng = validSpots.reduce((sum: number, spot: any) => sum + spot.lng, 0) / validSpots.length;
@@ -1001,9 +1015,9 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 rankingLength: ranking?.length,
                 hasExportEnhancedTabToPDF: !!exportEnhancedTabToPDF
             });
-            alert(`Error al exportar PDF: ${errorMessage}\n\nPor favor, revisa la consola para más detalles.`);
+            toast.error(`Error al exportar PDF: ${errorMessage}`);
         }
-    }, [ranking, exportEnhancedTabToPDF, exportOptions, captureElementEnhanced]);
+    }, [ranking, exportEnhancedTabToPDF, getOptions, captureElementEnhanced]);
 
     useEffect(() => {
         const exportHandler = async () => {
@@ -1021,10 +1035,12 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         };
     }, [handleExportPDF, registerExportFunction, unregisterExportFunction, setIsExporting]);
 
-    // Estadísticas - ✅ CORRECCIÓN P1: Usar estadísticas del backend directamente (evitar cálculos redundantes)
+    // Estadísticas: prioridad backend (statistics con grave/moderada/leve), fallback mínimo en frontend
     const stats = useMemo(() => {
-        // ✅ CORRECCIÓN P1: Usar estadísticas del backend si están disponibles (evitar cálculos redundantes)
-        if (rankingStatisticsFromHook) {
+        if (rankingStatisticsFromHook && (
+            rankingStatisticsFromHook.totalEvents !== undefined ||
+            (rankingStatisticsFromHook.grave !== undefined && rankingStatisticsFromHook.moderada !== undefined && rankingStatisticsFromHook.leve !== undefined)
+        )) {
             const statsResult = {
                 totalClusters: rankingStatisticsFromHook.totalClusters ?? 0,
                 totalEvents: rankingStatisticsFromHook.totalEvents ?? 0,
@@ -1036,77 +1052,33 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             return statsResult;
         }
 
-        // ✅ Fallback: Calcular desde ranking si no hay estadísticas del backend (usar severity_counts si no hay top-level grave/moderada/leve)
         if (ranking && ranking.length > 0) {
             const totalClusters = ranking.length;
-            const totalEvents = ranking.reduce((sum, spot) => sum + (spot.totalEvents ?? spot.frequency ?? 0), 0);
+            const totalEvents = apiTotalsFromHook?.totalEvents ?? ranking.reduce((sum, spot) => sum + (spot.totalEvents ?? spot.frequency ?? 0), 0);
             const graveCount = ranking.reduce((sum, spot) => sum + (spot.grave ?? spot.severity_counts?.grave ?? 0), 0);
             const moderadaCount = ranking.reduce((sum, spot) => sum + (spot.moderada ?? spot.severity_counts?.moderada ?? 0), 0);
             const leveCount = ranking.reduce((sum, spot) => sum + (spot.leve ?? spot.severity_counts?.leve ?? 0), 0);
-
-            return {
-                totalClusters,
-                totalEvents,
-                graveCount,
-                moderadaCount,
-                leveCount
-            };
+            return { totalClusters, totalEvents, graveCount, moderadaCount, leveCount };
         }
 
-        // ✅ CORRECCIÓN CRÍTICA: Fallback a clusters - contar eventos totales, no solo clusters por severidad
         const totalClusters = apiTotalsFromHook?.totalClusters ?? clusters.length;
-
-        // ✅ Contar eventos totales desde clusters (sumar frequency, no solo contar clusters)
         const totalEvents = apiTotalsFromHook?.totalEvents ?? clusters.reduce((sum, c) => sum + (c.frequency || c.totalEvents || 0), 0);
-
-        // ✅ Contar eventos por severidad desde severity_counts de cada cluster (sumar, no solo contar clusters)
-        let graveCount = 0;
-        let moderadaCount = 0;
-        let leveCount = 0;
-
-        clusters.forEach(cluster => {
-            const counts = cluster.severity_counts || {};
+        let graveCount = 0, moderadaCount = 0, leveCount = 0;
+        clusters.forEach(c => {
+            const counts = c.severity_counts || {};
             graveCount += counts.grave || 0;
             moderadaCount += counts.moderada || 0;
             leveCount += counts.leve || 0;
         });
-
-        logger.debug('📊 Estadísticas calculadas desde clusters', {
-            totalClusters,
-            totalEvents,
-            graveCount,
-            moderadaCount,
-            leveCount,
-            clustersSample: clusters.slice(0, 3).map(c => ({
-                id: c.id,
-                frequency: c.frequency,
-                dominantSeverity: c.dominantSeverity,
-                severity_counts: c.severity_counts
-            }))
-        });
-
-        // ✅ Si los conteos no suman el total, ajustar proporcionalmente
-        const currentSum = graveCount + moderadaCount + leveCount;
-        if (currentSum !== totalEvents && totalEvents > 0 && currentSum > 0) {
-            // Mantener proporciones pero escalar al total
-            const graveRatio = graveCount / currentSum;
-            const moderadaRatio = moderadaCount / currentSum;
-
-            graveCount = Math.round(totalEvents * graveRatio);
-            moderadaCount = Math.round(totalEvents * moderadaRatio);
+        const sum = graveCount + moderadaCount + leveCount;
+        if (sum !== totalEvents && totalEvents > 0 && sum > 0) {
+            graveCount = Math.round(totalEvents * (graveCount / sum));
+            moderadaCount = Math.round(totalEvents * (moderadaCount / sum));
             leveCount = totalEvents - graveCount - moderadaCount;
-        } else if (currentSum === 0 && totalEvents > 0) {
-            // Si no hay conteos, asumir todos leves
+        } else if (sum === 0 && totalEvents > 0) {
             leveCount = totalEvents;
         }
-
-        return {
-            totalClusters,
-            totalEvents,
-            graveCount,
-            moderadaCount,
-            leveCount
-        };
+        return { totalClusters, totalEvents, graveCount, moderadaCount, leveCount };
     }, [clusters, apiTotalsFromHook, ranking, rankingStatisticsFromHook]);
 
     // ... existing code ...
@@ -1134,14 +1106,19 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
     // Calcular marcadores para el mapa (igual que velocidad)
     const mapMarkers = useMemo(() => {
-        const filteredClusters = clusters.filter(cluster => cluster.lat && cluster.lng);
+        const filteredClusters = clusters.filter(cluster => cluster.lat && cluster.lng && isValidCoordinate(cluster.lat, cluster.lng));
 
         if (filteredClusters.length > 0 && filteredClusters[0].events) {
-            const firstClusterEvents = Array.isArray(filteredClusters[0].events)
-                ? filteredClusters[0].events
-                : (typeof filteredClusters[0].events === 'string'
-                    ? JSON.parse(filteredClusters[0].events)
-                    : []);
+            let firstClusterEvents: any[] = [];
+            try {
+                firstClusterEvents = Array.isArray(filteredClusters[0].events)
+                    ? filteredClusters[0].events
+                    : (typeof filteredClusters[0].events === 'string'
+                        ? JSON.parse(filteredClusters[0].events)
+                        : []);
+            } catch {
+                firstClusterEvents = [];
+            }
             logger.debug('🔵 Primer cluster tiene', firstClusterEvents.length, 'eventos', {
                 firstEvent: firstClusterEvents[0],
                 hasLatLng: firstClusterEvents[0]?.lat && (firstClusterEvents[0]?.lng || firstClusterEvents[0]?.lon)
@@ -1163,18 +1140,9 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 }
             }
 
-            // ✅ VALIDACIÓN: Solo renderizar si las coordenadas son válidas (dentro de España)
-            const isValidCoordinate = (lat: number, lng: number): boolean => {
-                return lat && lng &&
-                    !isNaN(lat) && !isNaN(lng) &&
-                    lat >= 36 && lat <= 44 &&
-                    lng >= -10 && lng <= 5 &&
-                    lat !== 0 && lng !== 0;
-            };
-
+            // ✅ VALIDACIÓN: Solo renderizar si las coordenadas están en la Comunidad de Madrid
             // Si no hay eventos individuales, crear un marcador para el cluster
             if (clusterEvents.length === 0) {
-                // Validar coordenadas antes de renderizar
                 if (!isValidCoordinate(cluster.lat, cluster.lng)) {
                     logger.warn('Cluster con coordenadas inválidas omitido', {
                         clusterId: cluster.id,
@@ -1397,6 +1365,19 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 </button>
                             ))}
                         </div>
+                    </div>
+
+                    {/* Botón Actualizar: refetch con forceRefresh para recálculo en backend */}
+                    <div className="flex items-end justify-end md:col-span-1">
+                        <button
+                            type="button"
+                            onClick={() => setDoForceRefresh(true)}
+                            disabled={loading || isFetching}
+                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            <ArrowPathIcon className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
+                            {isFetching ? 'Actualizando…' : 'Actualizar'}
+                        </button>
                     </div>
 
                 </div>

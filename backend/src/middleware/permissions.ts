@@ -96,8 +96,11 @@ export const requireVehicleAccess = () => {
             }
 
             // Verificar si el vehículo pertenece a la organización del usuario
-            const vehicle = await prisma.vehicle.findUnique({
-                where: { id: vehicleId }
+            const vehicle = await prisma.vehicle.findFirst({
+                where: {
+                    id: vehicleId,
+                    ...(user.role !== 'ADMIN' && user.organizationId ? { organizationId: user.organizationId } : {})
+                }
             });
 
             if (!vehicle) {

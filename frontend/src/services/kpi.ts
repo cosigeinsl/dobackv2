@@ -1,4 +1,4 @@
-const API_URL = '/api/kpi';
+const API_URL = '/api/kpis';
 
 export async function getVehicleKPI(vehicleId: string, token: string, date?: string) {
     const url = date ? `${API_URL}/vehicle?vehicleId=${vehicleId}&date=${date}` : `${API_URL}/vehicle?vehicleId=${vehicleId}`;

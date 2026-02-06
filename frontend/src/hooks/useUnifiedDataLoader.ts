@@ -1,5 +1,7 @@
 import { useQuery, UseQueryOptions } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { TelemetryAPI } from '../api/telemetry-v2';
+import { SPEED_ENDPOINTS } from '../config/api';
 import { useAuth } from '../contexts/AuthContext';
 import { apiService } from '../services/api';
 import {
@@ -12,7 +14,8 @@ import { logger } from '../utils/logger';
 import { useGlobalFilters } from './useGlobalFilters';
 
 /**
- * Hook unificado para cargar datos de KPIs con React Query
+ * Hook unificado para cargar datos de KPIs con React Query.
+ * Carga normal usa caché del backend; use refetchWithForce() para refresco manual (Actualizar).
  */
 export function useKPIsData(options?: {
     enabled?: boolean;
@@ -21,22 +24,38 @@ export function useKPIsData(options?: {
 }) {
     const { user } = useAuth();
     const { filters, getApiQuery, filterVersion, updateTrigger } = useGlobalFilters();
+    const forceNextRefetchRef = useRef(false);
 
     const apiQuery = getApiQuery();
+    const vehicleIdsFromArray = apiQuery['vehicleIds[]'];
+    const vehicleIdsFromField = apiQuery.vehicleIds ? (Array.isArray(apiQuery.vehicleIds) ? apiQuery.vehicleIds : [apiQuery.vehicleIds]) : undefined;
+    const vehicleIdsFromVehicles = apiQuery.vehicles ? apiQuery.vehicles.split(',').map((s: string) => s.trim()).filter(Boolean) : undefined;
+    const vehicleIds = vehicleIdsFromArray || vehicleIdsFromField || vehicleIdsFromVehicles;
     const queryOptions: UnifiedDataOptions = {
         organizationId: user?.organizationId,
         startDate: apiQuery.startDate || apiQuery.from,
         endDate: apiQuery.endDate || apiQuery.to,
-        vehicleIds: apiQuery['vehicleIds[]'] || (apiQuery.vehicleIds ? (Array.isArray(apiQuery.vehicleIds) ? apiQuery.vehicleIds : [apiQuery.vehicleIds]) : undefined)
+        vehicleIds
     };
-
-    const queryKey = ['kpis', 'unified', queryOptions, filterVersion, updateTrigger];
+    const startDate = apiQuery.startDate || apiQuery.from;
+    const endDate = apiQuery.endDate || apiQuery.to;
+    const vehicleIdsStr = (vehicleIds ?? []).slice().sort().join(',');
+    // Clave estable por valores (evita refetch en cada render por referencia nueva de queryOptions)
+    const queryKey = useMemo(
+        () => ['kpis', 'unified', startDate, endDate, vehicleIdsStr, filterVersion, updateTrigger],
+        [startDate, endDate, vehicleIdsStr, filterVersion, updateTrigger]
+    );
 
     const queryConfig: UseQueryOptions<KPIData, Error> = {
         queryKey,
         queryFn: async () => {
-            logger.info('Cargando KPIs desde hook unificado', { queryOptions });
-            return await loadKPIData(queryOptions);
+            const force = forceNextRefetchRef.current;
+            if (force) {
+                forceNextRefetchRef.current = false;
+            }
+            const optionsWithForce = { ...queryOptions, force };
+            if (import.meta.env.DEV) logger.info('Cargando KPIs desde hook unificado', { queryOptions: optionsWithForce });
+            return await loadKPIData(optionsWithForce);
         },
         enabled: options?.enabled !== false && !!user?.organizationId,
         staleTime: options?.staleTime ?? 60 * 1000, // 1 minuto por defecto
@@ -47,6 +66,11 @@ export function useKPIsData(options?: {
 
     const query = useQuery(queryConfig);
 
+    const refetchWithForce = useCallback(() => {
+        forceNextRefetchRef.current = true;
+        return query.refetch();
+    }, [query.refetch]);
+
     // Transformar datos a formato CompleteSummary para compatibilidad
     const transformedData = query.data ? transformKPIDataToCompleteSummary(query.data) : undefined;
 
@@ -54,7 +78,8 @@ export function useKPIsData(options?: {
         ...query,
         data: transformedData,
         kpisData: query.data, // Datos en formato unificado
-        kpis: transformedData // Alias para compatibilidad
+        kpis: transformedData, // Alias para compatibilidad
+        refetchWithForce
     };
 }
 
@@ -66,6 +91,8 @@ export function useBlackSpotsData(options?: {
     enabled?: boolean;
     staleTime?: number;
     additionalParams?: Record<string, any>;
+    /** Solo en refetch manual (ej. botón Actualizar); no enviar en carga normal para usar caché backend */
+    forceRefresh?: boolean;
 }) {
     const { user } = useAuth();
     const { getApiQuery, filterVersion, updateTrigger } = useGlobalFilters();
@@ -82,12 +109,12 @@ export function useBlackSpotsData(options?: {
             : {})
     };
 
-    const queryKey = ['blackSpots', 'unified', baseParams, options?.additionalParams, filterVersion, updateTrigger];
+    const queryKey = ['blackSpots', 'unified', baseParams, options?.additionalParams, options?.forceRefresh, filterVersion, updateTrigger];
 
     const query = useQuery({
         queryKey,
         queryFn: async () => {
-            logger.info('Cargando puntos negros desde hook unificado', { baseParams, additionalParams: options?.additionalParams });
+            if (import.meta.env.DEV) logger.info('Cargando puntos negros desde hook unificado', { baseParams, additionalParams: options?.additionalParams });
 
             // Construir parámetros para critical-points (baseParams + additionalParams)
             const criticalPointsParams = new URLSearchParams();
@@ -115,10 +142,42 @@ export function useBlackSpotsData(options?: {
             // Construir parámetros para ranking (similar pero con limit; más clusters para no cortar datos)
             const rankingParams = new URLSearchParams(criticalPointsParams);
             rankingParams.append('limit', '200');
-            // forceRefresh se añade en la llamada API para consistencia
 
-            // ✅ DEBUG: Log de llamadas a hotspots con parámetros detallados
-            logger.info('🔍 Calling hotspots APIs:', {
+            const forceRefresh = options?.forceRefresh === true;
+            const summaryParams = new URLSearchParams(criticalPointsParams);
+            summaryParams.append('limit', '200');
+            const summarySuffix = forceRefresh ? '&forceRefresh=true' : '';
+
+            // ✅ Bootstrap único: 1 request a /summary (clusters + ranking + statistics)
+            try {
+                const summaryUrl = `/api/hotspots/summary?${summaryParams.toString()}${summarySuffix}`;
+                const summaryRaw = await apiService.get(summaryUrl) as any;
+                const summaryResponse = summaryRaw?.data ?? summaryRaw;
+                if (summaryResponse && Array.isArray(summaryResponse.clusters)) {
+                    const stats = summaryResponse.statistics || {};
+                    if (import.meta.env.DEV) logger.info('✅ Puntos negros desde GET /summary (1 request)', {
+                        clustersCount: summaryResponse.clusters?.length ?? 0,
+                        rankingCount: summaryResponse.ranking?.length ?? 0
+                    });
+                    return {
+                        clusters: summaryResponse.clusters || [],
+                        ranking: summaryResponse.ranking || [],
+                        statistics: stats,
+                        apiTotals: stats.totalEvents !== undefined ? { totalEvents: stats.totalEvents ?? 0, totalClusters: stats.totalClusters ?? 0 } : null,
+                        eventsWithoutCoords: stats.eventsWithoutCoords ?? 0,
+                        totalEventsIncludingNoCoords: stats.totalEventsIncludingNoCoords ?? stats.totalEvents ?? 0,
+                        eventsWithoutCoordsList: summaryResponse.eventsWithoutCoordsList || []
+                    };
+                }
+            } catch (summaryErr) {
+                logger.warn('Summary fallback a critical-points + ranking', { error: summaryErr });
+            }
+
+            const criticalPointsSuffix = forceRefresh ? '&forceRefresh=true' : '';
+            const rankingSuffix = forceRefresh ? '&forceRefresh=true&force=true' : '';
+
+            // Fallback: 2 requests (critical-points + ranking)
+            if (import.meta.env.DEV) logger.info('🔍 Calling hotspots APIs (fallback):', {
                 criticalPoints: {
                     url: `/api/hotspots/critical-points?${criticalPointsParams.toString()}`,
                     params: Object.fromEntries(criticalPointsParams),
@@ -147,20 +206,21 @@ export function useBlackSpotsData(options?: {
                 }
             });
 
-            // Cargar ambos endpoints en paralelo (forceRefresh=true para debugging)
+            // Cargar ambos endpoints en paralelo (sin forceRefresh en carga normal para usar caché backend)
             let clustersResponse: any;
             let rankingResponse: any;
 
             try {
-                const criticalPointsUrl = `/api/hotspots/critical-points?${criticalPointsParams.toString()}&forceRefresh=true`;
-                logger.info('🚀 Iniciando petición critical-points', {
+                const criticalPointsUrl = `/api/hotspots/critical-points?${criticalPointsParams.toString()}${criticalPointsSuffix}`;
+                if (import.meta.env.DEV) logger.info('🚀 Iniciando petición critical-points', {
                     url: criticalPointsUrl,
-                    params: Object.fromEntries(criticalPointsParams)
+                    params: Object.fromEntries(criticalPointsParams),
+                    forceRefresh
                 });
 
                 const clustersPromise = apiService.get(criticalPointsUrl)
                     .then(response => {
-                        logger.info('✅ Critical-points response recibida en then', {
+                        if (import.meta.env.DEV) logger.info('✅ Critical-points response recibida en then', {
                             type: typeof response,
                             hasSuccess: 'success' in (response || {}),
                             success: (response as any)?.success,
@@ -185,9 +245,9 @@ export function useBlackSpotsData(options?: {
                         return { success: false, error: err?.message || 'Error desconocido', data: null };
                     });
 
-                const rankingPromise = apiService.get(`/api/hotspots/ranking?${rankingParams.toString()}&forceRefresh=true`)
+                const rankingPromise = apiService.get(`/api/hotspots/ranking?${rankingParams.toString()}${rankingSuffix}`)
                     .then(response => {
-                        logger.info('✅ Ranking response recibida', {
+                        if (import.meta.env.DEV) logger.info('✅ Ranking response recibida', {
                             type: typeof response,
                             hasSuccess: 'success' in (response || {}),
                             success: (response as any)?.success,
@@ -221,7 +281,7 @@ export function useBlackSpotsData(options?: {
             }
 
             // 🔍 DEBUG CRÍTICO: Log completo de respuestas sin procesar
-            logger.info('🔍 Hotspots API responses RAW:', {
+            if (import.meta.env.DEV) logger.info('🔍 Hotspots API responses RAW:', {
                 clustersResponseType: typeof clustersResponse,
                 clustersResponseKeys: clustersResponse ? Object.keys(clustersResponse as any) : 'null/undefined',
                 clustersResponseSuccess: (clustersResponse as any)?.success,
@@ -255,7 +315,7 @@ export function useBlackSpotsData(options?: {
                 // Formato: { success: true, data: { clusters: [...], statistics: {...} } }
                 if (clustersResp.success && clustersResp.data) {
                     clustersData = clustersResp.data;
-                    logger.info('✅ Clusters data extraído (formato success/data)', {
+                    if (import.meta.env.DEV) logger.info('✅ Clusters data extraído (formato success/data)', {
                         hasClusters: !!clustersData.clusters,
                         clustersLength: Array.isArray(clustersData.clusters) ? clustersData.clusters.length : 'not array',
                         hasStatistics: !!clustersData.statistics
@@ -278,7 +338,7 @@ export function useBlackSpotsData(options?: {
             } else if (clustersResp?.clusters !== undefined) {
                 // Formato: { clusters: [...], statistics: {...} } (sin wrapper success/data)
                 clustersData = clustersResp;
-                logger.info('✅ Clusters data extraído (formato directo)', {
+                if (import.meta.env.DEV) logger.info('✅ Clusters data extraído (formato directo)', {
                     hasClusters: !!clustersData.clusters,
                     clustersLength: Array.isArray(clustersData.clusters) ? clustersData.clusters.length : 'not array'
                 });
@@ -301,7 +361,7 @@ export function useBlackSpotsData(options?: {
                 // Formato: { success: true, data: { ranking: [...], statistics: {...} } }
                 if (rankingResp.success && rankingResp.data) {
                     rankingData = rankingResp.data;
-                    logger.info('✅ Ranking data extraído (formato success/data)', {
+                    if (import.meta.env.DEV) logger.info('✅ Ranking data extraído (formato success/data)', {
                         hasRanking: !!rankingData.ranking,
                         rankingLength: Array.isArray(rankingData.ranking) ? rankingData.ranking.length : 'not array',
                         hasStatistics: !!rankingData.statistics
@@ -319,7 +379,7 @@ export function useBlackSpotsData(options?: {
             } else if (rankingResp?.ranking !== undefined) {
                 // Formato: { ranking: [...], statistics: {...} } (sin wrapper success/data)
                 rankingData = rankingResp;
-                logger.info('✅ Ranking data extraído (formato directo)', {
+                if (import.meta.env.DEV) logger.info('✅ Ranking data extraído (formato directo)', {
                     hasRanking: !!rankingData.ranking,
                     rankingLength: Array.isArray(rankingData.ranking) ? rankingData.ranking.length : 'not array'
                 });
@@ -335,7 +395,7 @@ export function useBlackSpotsData(options?: {
             // Extraer ranking de la respuesta (usar rankingData que ya está procesado)
             const ranking = Array.isArray(rankingData?.ranking) ? rankingData.ranking : [];
 
-            logger.info('🔍 HOTSPOTS DEBUG - Final extraction summary:', {
+            if (import.meta.env.DEV) logger.info('🔍 HOTSPOTS DEBUG - Final extraction summary:', {
                 clustersDataKeys: clustersData ? Object.keys(clustersData) : 'null/undefined',
                 clustersArray: Array.isArray(clustersData?.clusters),
                 clustersLength: Array.isArray(clustersData?.clusters) ? clustersData.clusters.length : 0,
@@ -375,7 +435,7 @@ export function useBlackSpotsData(options?: {
                     }
                 }));
 
-            logger.info('🔍 HOTSPOTS DEBUG - Final data extraction:', {
+            if (import.meta.env.DEV) logger.info('🔍 HOTSPOTS DEBUG - Final data extraction:', {
                 clustersArrayLength: clustersArray.length,
                 rankingArrayLength: rankingArray.length,
                 finalClustersForMapLength: finalClustersForMap.length,
@@ -421,7 +481,7 @@ export function useBlackSpotsData(options?: {
 
 /**
  * Hook específico para datos de velocidad
- * Carga violaciones y zonas críticas en paralelo
+ * Una sola petición a GET /api/speed/summary (bootstrap: violations + stats + summary + criticalZones)
  */
 export function useSpeedData(options?: {
     enabled?: boolean;
@@ -433,7 +493,6 @@ export function useSpeedData(options?: {
 
     const apiQuery = getApiQuery();
 
-    // Construir parámetros de query base (SIN additionalParams para evitar duplicación)
     const baseParams: Record<string, any> = {
         organizationId: user?.organizationId,
         ...(apiQuery.startDate || apiQuery.from ? { startDate: apiQuery.startDate || apiQuery.from } : {}),
@@ -448,102 +507,45 @@ export function useSpeedData(options?: {
     const query = useQuery({
         queryKey,
         queryFn: async () => {
-            logger.info('Cargando datos de velocidad desde hook unificado', { baseParams, additionalParams: options?.additionalParams });
+            if (import.meta.env.DEV) logger.info('Cargando datos de velocidad desde hook unificado (bootstrap)', { baseParams, additionalParams: options?.additionalParams });
 
-            // Construir parámetros para violations (baseParams + additionalParams)
-            const violationsParams = new URLSearchParams();
-
-            // Agregar parámetros base
+            const params = new URLSearchParams();
             Object.keys(baseParams).forEach(key => {
                 const value = baseParams[key];
                 if (value !== undefined && value !== null) {
-                    violationsParams.append(key, String(value));
+                    params.append(key, String(value));
                 }
             });
-
-            // Agregar parámetros adicionales específicos (solo una vez, omitir 'all')
             if (options?.additionalParams) {
                 Object.keys(options.additionalParams).forEach(key => {
                     const value = options.additionalParams![key];
                     if (value !== undefined && value !== null && value !== 'all') {
-                        violationsParams.append(key, String(value));
+                        params.append(key, String(value));
                     }
                 });
             }
 
-            // Construir parámetros para critical-zones (mismos que violations)
-            const zonesParams = new URLSearchParams(violationsParams);
+            const url = `${SPEED_ENDPOINTS.SUMMARY}?${params.toString()}`;
+            if (import.meta.env.DEV) logger.info('🔍 Calling speed bootstrap:', { url, params: Object.fromEntries(params) });
 
-            // ✅ DEBUG: Log de llamadas a speed
-            logger.info('🔍 Calling speed APIs:', {
-                violations: {
-                    url: `/api/speed/violations?${violationsParams.toString()}`,
-                    params: Object.fromEntries(violationsParams)
-                },
-                zones: {
-                    url: `/api/speed/critical-zones?${zonesParams.toString()}`,
-                    params: Object.fromEntries(zonesParams)
-                }
-            });
-
-            // Cargar ambos endpoints en paralelo
-            // ✅ Sin forceRefresh: usar datos guardados en BD para carga rápida (evitar "Cargando análisis de velocidad..." infinito)
-            // Timeout 3 min por si el backend debe recalcular (sin datos guardados) y tarda varios minutos
             const speedTimeout = 180000;
-            const [violationsResponse, zonesResponse] = await Promise.all([
-                apiService.get(`/api/speed/violations?${violationsParams.toString()}`, { timeout: speedTimeout }),
-                apiService.get(`/api/speed/critical-zones?${zonesParams.toString()}`, { timeout: speedTimeout })
-            ]);
+            const response = await apiService.get(url, { timeout: speedTimeout });
 
-            logger.info('🔍 Speed API responses:', {
-                violations: {
-                    success: (violationsResponse as any).success,
-                    dataLength: (violationsResponse as any).data ? Array.isArray((violationsResponse as any).data) ? (violationsResponse as any).data.length : 'not array' : 'no data',
-                    error: (violationsResponse as any).error || (violationsResponse as any).message
-                },
-                zones: {
-                    success: (zonesResponse as any).success,
-                    dataLength: (zonesResponse as any).data ? Array.isArray((zonesResponse as any).data) ? (zonesResponse as any).data.length : 'not array' : 'no data',
-                    error: (zonesResponse as any).error || (zonesResponse as any).message
-                }
-            });
-
-            // Extraer datos de violations
-            let violationsData: any;
-            if ((violationsResponse as any).success !== undefined) {
-                const resp = violationsResponse as unknown as { success: boolean; data: any };
-                if (resp.success && resp.data) {
-                    violationsData = resp.data;
-                } else {
-                    throw new Error('Invalid violations response format');
-                }
-            } else {
-                violationsData = violationsResponse as unknown as any;
+            const resp = response as { success?: boolean; data?: any };
+            if (resp.success !== undefined && !resp.success) {
+                throw new Error((response as any).error || (response as any).message || 'Invalid speed summary response');
             }
-
-            // Extraer datos de zones
-            let zonesData: any;
-            if ((zonesResponse as any).success !== undefined) {
-                const resp = zonesResponse as unknown as { success: boolean; data: any };
-                if (resp.success && resp.data) {
-                    const root: any = resp as any;
-                    zonesData = (root.data && root.data.data) ? root.data.data : resp.data;
-                } else {
-                    throw new Error('Invalid zones response format');
-                }
-            } else {
-                zonesData = zonesResponse as unknown as any;
-            }
-
-            // Extraer ranking de zonas críticas
-            const zonesResponseData = zonesResponse as any;
-            const ranking = zonesData?.ranking || zonesData?.data?.ranking || zonesResponseData?.data?.ranking || [];
+            const data = resp.data ?? response;
+            const violations = data.violations ?? [];
+            const stats = data.stats ?? {};
+            const summary = data.summary ?? {};
+            const criticalZones = Array.isArray(data.criticalZones) ? data.criticalZones : [];
 
             return {
-                violations: violationsData.violations || [],
-                stats: violationsData.stats || {},
-                summary: violationsData.summary || {},
-                criticalZones: Array.isArray(ranking) ? ranking : []
+                violations,
+                stats,
+                summary,
+                criticalZones
             };
         },
         enabled: options?.enabled !== false && !!user?.organizationId,
@@ -560,6 +562,46 @@ export function useSpeedData(options?: {
         stats: query.data?.stats || {},
         summary: query.data?.summary || {},
         criticalZones: query.data?.criticalZones || []
+    };
+}
+
+/**
+ * Bootstrap del visor: sesiones + resúmenes diarios en una sola petición
+ */
+export function useVisorBootstrap(options?: {
+    vehicleId?: string;
+    from?: string;
+    to?: string;
+    page?: number;
+    limit?: number;
+    enabled?: boolean;
+    staleTime?: number;
+}) {
+    const { user } = useAuth();
+    const vehicleId = options?.vehicleId;
+    const from = options?.from;
+    const to = options?.to ?? from;
+    const page = options?.page ?? 1;
+    const limit = options?.limit ?? 50;
+
+    const queryKey = ['visor', 'bootstrap', user?.organizationId, vehicleId, from, to, page, limit];
+
+    const query = useQuery({
+        queryKey,
+        queryFn: () => TelemetryAPI.getVisorBootstrap({ from, to, vehicleId, page, limit }),
+        // enabled: requiere vehicleId y from; orgId lo aporta el backend desde el token (req.orgId)
+        enabled: (options?.enabled !== false) && !!vehicleId && !!from,
+        staleTime: options?.staleTime ?? 60 * 1000,
+        gcTime: 5 * 60 * 1000,
+        retry: 2,
+        retryDelay: 1000
+    });
+
+    return {
+        ...query,
+        sessions: query.data?.sessions ?? [],
+        pagination: query.data?.pagination ?? null,
+        dailySummary: query.data?.dailySummary ?? []
     };
 }
 
@@ -612,7 +654,7 @@ export function useSessionsData(options?: {
     const query = useQuery({
         queryKey,
         queryFn: async () => {
-            logger.info('Cargando sesiones desde hook unificado', { queryParams });
+            if (import.meta.env.DEV) logger.info('Cargando sesiones desde hook unificado', { queryParams });
 
             const params = new URLSearchParams();
             Object.keys(queryParams).forEach(key => {
@@ -623,7 +665,7 @@ export function useSessionsData(options?: {
             });
 
             const url = `/api/telemetry-v2/sessions?${params.toString()}`;
-            logger.info('🔍 useSessionsData - URL de petición:', {
+            if (import.meta.env.DEV) logger.info('🔍 useSessionsData - URL de petición:', {
                 url,
                 queryParams,
                 hasVehicleId: !!queryParams.vehicleId,
@@ -832,7 +874,7 @@ export function useTimeDistribution(options?: {
     const query = useQuery({
         queryKey,
         queryFn: async () => {
-            logger.info('Cargando distribución temporal desde hook unificado', { queryParams });
+            if (import.meta.env.DEV) logger.info('Cargando distribución temporal desde hook unificado', { queryParams });
 
             const params = new URLSearchParams();
             Object.keys(queryParams).forEach(key => {
@@ -916,7 +958,7 @@ export function useSessionsRanking(options?: {
     const query = useQuery({
         queryKey,
         queryFn: async () => {
-            logger.info('Cargando ranking de sesiones desde hook unificado', { queryParams });
+            if (import.meta.env.DEV) logger.info('Cargando ranking de sesiones desde hook unificado', { queryParams });
 
             const params = new URLSearchParams();
             Object.keys(queryParams).forEach(key => {
@@ -999,7 +1041,7 @@ export function useSessionsTimeline(options?: {
         queryKey,
         queryFn: async () => {
             if (!sessionIds || sessionIds.length === 0) {
-                logger.debug('⚠️ useSessionsTimeline: sessionIds vacío, retornando null');
+                if (import.meta.env.DEV) logger.debug('⚠️ useSessionsTimeline: sessionIds vacío, retornando null');
                 return null;
             }
 
@@ -1110,7 +1152,7 @@ export function useSessionRoute(options?: {
                 return null;
             }
 
-            logger.info('Cargando ruta de sesión desde hook unificado', {
+            if (import.meta.env.DEV) logger.info('Cargando ruta de sesión desde hook unificado', {
                 sessionId,
                 mode: useOverview ? 'overview (optimizado)' : 'legacy'
             });
@@ -1187,7 +1229,7 @@ export function useSessionRouteRange(options?: {
                 return null;
             }
 
-            logger.info('Cargando ruta detallada por rango', { sessionId, from, to });
+            if (import.meta.env.DEV) logger.info('Cargando ruta detallada por rango', { sessionId, from, to });
 
             const { TelemetryAPI } = await import('../api/telemetry-v2');
             const range = await TelemetryAPI.getRouteRange(sessionId, { from, to });
@@ -1242,7 +1284,7 @@ export function useStabilityDataForSession(options?: {
                 return null;
             }
 
-            logger.info('Cargando datos completos de estabilidad para sesión', { sessionId, limit });
+            if (import.meta.env.DEV) logger.info('Cargando datos completos de estabilidad para sesión', { sessionId, limit });
 
             const { STABILITY_ENDPOINTS } = await import('../config/api');
             const url = `${STABILITY_ENDPOINTS.SESSION_DATA(sessionId)}?limit=${limit}`;
@@ -1307,6 +1349,72 @@ export function useStabilityDataForSession(options?: {
     };
 }
 
+type StabilityMeasurementItem = {
+    timestamp: string;
+    ax: number;
+    ay: number;
+    az: number;
+    roll: number;
+    pitch: number;
+    yaw: number;
+    [key: string]: unknown;
+};
+
+/**
+ * Carga mediciones de estabilidad de varias sesiones y las une por timestamp.
+ * Usado en vista avanzada para que el HUD 3D tenga datos de todas las sesiones del timeline.
+ */
+export function useStabilityMeasurementsForSessions(options?: {
+    sessionIds?: string[];
+    enabled?: boolean;
+    limitPerSession?: number;
+}) {
+    const { user } = useAuth();
+    const sessionIds = options?.sessionIds ?? [];
+    const limitPerSession = options?.limitPerSession ?? 5000;
+
+    const queryKey = ['stabilityMeasurements', 'sessions', sessionIds.slice().sort().join(','), limitPerSession];
+
+    const query = useQuery({
+        queryKey,
+        queryFn: async () => {
+            if (!sessionIds.length) {
+                return { measurements: [] as StabilityMeasurementItem[] };
+            }
+
+            const { STABILITY_ENDPOINTS } = await import('../config/api');
+            const responses = await Promise.all(
+                sessionIds.map((id) =>
+                    apiService.get<{ data?: { measurements?: StabilityMeasurementItem[] } }>(
+                        `${STABILITY_ENDPOINTS.SESSION_DATA(id)}?limit=${limitPerSession}`
+                    )
+                )
+            );
+
+            const allMeasurements: StabilityMeasurementItem[] = [];
+            for (const response of responses) {
+                if (response.success && response.data?.measurements?.length) {
+                    allMeasurements.push(...response.data.measurements);
+                }
+            }
+            allMeasurements.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+
+            return { measurements: allMeasurements };
+        },
+        enabled: options?.enabled !== false && !!user?.organizationId && sessionIds.length > 0,
+        staleTime: 5 * 60 * 1000,
+        gcTime: 10 * 60 * 1000,
+        retry: 2,
+        retryDelay: 1000
+    });
+
+    return {
+        ...query,
+        measurements: query.data?.measurements ?? [],
+        isLoadingMeasurements: query.isLoading
+    };
+}
+
 /**
  * Hook opcional para reporte diario
  * Usado en SessionsAndRoutesView para mostrar reportes diarios
@@ -1331,7 +1439,7 @@ export function useDailyReport(options?: {
                 return null;
             }
 
-            logger.info('Cargando reporte diario desde hook unificado', { vehicleId, date });
+            if (import.meta.env.DEV) logger.info('Cargando reporte diario desde hook unificado', { vehicleId, date });
 
             const params = new URLSearchParams({
                 vehicleId,

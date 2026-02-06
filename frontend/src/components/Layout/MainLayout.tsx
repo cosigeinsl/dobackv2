@@ -2,6 +2,7 @@ import { Box, CircularProgress, useMediaQuery, useTheme } from '@mui/material';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
+import { VisorOperativoProvider } from '../../contexts/VisorOperativoContext';
 import { useShouldShowFiltersBar } from '../../hooks/useShouldShowFiltersBar';
 import Navigation from '../Navigation';
 import GlobalFiltersBar from '../filters/GlobalFiltersBar';
@@ -53,55 +54,57 @@ export const MainLayout: React.FC = () => {
     const mainContentMarginTop = shouldShowFiltersBar ? 120 : 60;
 
     return (
-        <div className="app-layout" style={{ gap: 0, margin: 0, padding: 0 }}>
-            {/* Navegación fija */}
-            <div className="navigation-container" style={{ margin: 0, padding: 0 }}>
-                <Navigation
-                    isMobile={isMobile}
-                    isOpen={isNavigationOpen}
-                    onToggle={handleNavigationToggle}
-                />
-            </div>
-
-            {/* Barra de filtros global - Centralizada en el layout */}
-            {/* El selector de vehículos debe ser visible en todas las rutas */}
-            {shouldShowFiltersBar && (
-                <div style={{
-                    position: 'fixed',
-                    top: '60px',
-                    left: 0,
-                    right: 0,
-                    width: '100%',
-                    zIndex: 999
-                }}>
-                    <GlobalFiltersBar
-                        hideVehicles={false}
-                        hideVehiclesInfo={location.pathname === '/dashboard/sesiones' ||
-                            location.pathname === '/formacion/visor-operativo' ||
-                            location.pathname === '/formacion/visor'}
-                        hideEndDate={location.pathname === '/dashboard/sesiones' ||
-                            location.pathname === '/formacion/visor-operativo' ||
-                            location.pathname === '/formacion/visor'}
-                        singleVehicle={location.pathname === '/dashboard/sesiones' ||
-                            location.pathname === '/formacion/visor-operativo' ||
-                            location.pathname === '/formacion/visor'}
+        <VisorOperativoProvider>
+            <div className="app-layout" style={{ gap: 0, margin: 0, padding: 0 }}>
+                {/* Navegación fija */}
+                <div className="navigation-container" style={{ margin: 0, padding: 0 }}>
+                    <Navigation
+                        isMobile={isMobile}
+                        isOpen={isNavigationOpen}
+                        onToggle={handleNavigationToggle}
                     />
                 </div>
-            )}
 
-            {/* Contenido principal: margin-top dinámico según si hay barra de filtros */}
-            <div
-                className="main-content"
-                style={{
-                    marginTop: `${mainContentMarginTop}px`,
-                    padding: 0,
-                    width: '100%',
-                    backgroundColor: '#ffffff'
-                }}
-                role="main"
-            >
-                <Outlet key={outletKey} />
+                {/* Barra de filtros global - Centralizada en el layout */}
+                {/* El selector de vehículos debe ser visible en todas las rutas */}
+                {shouldShowFiltersBar && (
+                    <div style={{
+                        position: 'fixed',
+                        top: '60px',
+                        left: 0,
+                        right: 0,
+                        width: '100%',
+                        zIndex: 999
+                    }}>
+                        <GlobalFiltersBar
+                            hideVehicles={false}
+                            hideVehiclesInfo={location.pathname === '/dashboard/sesiones' ||
+                                location.pathname === '/formacion/visor-operativo' ||
+                                location.pathname === '/formacion/visor'}
+                            hideEndDate={location.pathname === '/dashboard/sesiones' ||
+                                location.pathname === '/formacion/visor-operativo' ||
+                                location.pathname === '/formacion/visor'}
+                            singleVehicle={location.pathname === '/dashboard/sesiones' ||
+                                location.pathname === '/formacion/visor-operativo' ||
+                                location.pathname === '/formacion/visor'}
+                        />
+                    </div>
+                )}
+
+                {/* Contenido principal: margin-top dinámico según si hay barra de filtros */}
+                <div
+                    className="main-content"
+                    style={{
+                        marginTop: `${mainContentMarginTop}px`,
+                        padding: 0,
+                        width: '100%',
+                        backgroundColor: '#ffffff'
+                    }}
+                    role="main"
+                >
+                    <Outlet key={outletKey} />
+                </div>
             </div>
-        </div>
+        </VisorOperativoProvider>
     );
 };

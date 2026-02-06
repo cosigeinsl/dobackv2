@@ -2,7 +2,11 @@ import { API_CONFIG } from '@/config/api';
 import axios, { AxiosError, AxiosHeaders, AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
 import { ApiResponse } from '../types/api.js';
 import { logger } from '../utils/logger.js';
-import { authService } from './auth.js';
+import { tokenStore } from './tokenStore.js';
+
+// Lazy import de authService para operaciones que requieren lógica de negocio (refresh, logout)
+// Esto rompe la dependencia circular: api.ts ya NO importa auth.ts directamente
+const getAuthService = () => import('./auth.js').then(m => m.authService);
 
 interface ExtendedAxiosRequestConfig extends AxiosRequestConfig {
     retry?: number;
@@ -57,7 +61,7 @@ class ApiService {
                     }
                     // Usar timeout específico para autenticación
                     config.timeout = API_CONFIG.TIMEOUTS.AUTH;
-                    if (this.shouldLog()) {
+                    if (import.meta.env.DEV && this.shouldLog()) {
                         logger.info('Request configurada para auth', {
                             url: config.url,
                             method: config.method,
@@ -85,14 +89,14 @@ class ApiService {
                 };
 
                 // ✅ CORRECCIÓN: Siempre intentar obtener el token y organización más recientes
-                const token = authService.getToken();
-                const currentUser = authService.getCurrentUser();
+                const token = tokenStore.getToken();
+                const currentUser = tokenStore.getCurrentUser();
                 const organizationId = currentUser?.organizationId;
 
                 if (token) {
                     this.authToken = token;
                     applyHeader('Authorization', `Bearer ${token}`);
-                    if (this.shouldLog()) {
+                    if (import.meta.env.DEV && this.shouldLog()) {
                         logger.info('Request configurada con token', {
                             url: config.url,
                             method: config.method,
@@ -100,12 +104,13 @@ class ApiService {
                         });
                     }
                 } else {
-                    // ✅ SIEMPRE loggear cuando no hay token (importante para debugging)
-                    logger.warn('⚠️ Request sin token - Usuario probablemente no autenticado', {
-                        url: config.url,
-                        method: config.method,
-                        hasAuthToken: !!this.authToken
-                    });
+                    // Solo log a nivel debug para rutas públicas (web-vitals, etc.) y evitar ruido
+                    const isPublicPath = config.url?.includes('/api/observability/web-vitals') ||
+                        config.url?.includes('/api/auth/login') ||
+                        config.url?.includes('/api/health');
+                    if (!isPublicPath && import.meta.env.DEV) {
+                        logger.debug('Request sin token', { url: config.url, method: config.method });
+                    }
                 }
 
                 if (organizationId) {
@@ -130,25 +135,27 @@ class ApiService {
 
         this.api.interceptors.response.use(
             (response: AxiosResponse) => {
-                // ✅ DEBUG: Log detallado para endpoints de hotspots
-                if (response.config.url?.includes('/hotspots/')) {
-                    logger.info('🔍 Interceptor - Hotspots response', {
-                        url: response.config.url,
-                        status: response.status,
-                        statusText: response.statusText,
-                        hasData: !!response.data,
-                        dataType: typeof response.data,
-                        dataKeys: response.data ? Object.keys(response.data) : [],
-                        dataIsEmpty: response.data && typeof response.data === 'object' && Object.keys(response.data).length === 0,
-                        dataSuccess: (response.data as any)?.success,
-                        fullData: JSON.stringify(response.data).substring(0, 500)
-                    });
-                } else if (this.shouldLog()) {
-                    logger.info('Respuesta del servidor', {
-                        url: response.config.url,
-                        status: response.status,
-                        requestCount: this.requestCount
-                    });
+                if (import.meta.env.DEV) {
+                    // DEBUG: Log detallado para endpoints de hotspots
+                    if (response.config.url?.includes('/hotspots/')) {
+                        logger.info('🔍 Interceptor - Hotspots response', {
+                            url: response.config.url,
+                            status: response.status,
+                            statusText: response.statusText,
+                            hasData: !!response.data,
+                            dataType: typeof response.data,
+                            dataKeys: response.data ? Object.keys(response.data) : [],
+                            dataIsEmpty: response.data && typeof response.data === 'object' && Object.keys(response.data).length === 0,
+                            dataSuccess: (response.data as any)?.success,
+                            fullData: JSON.stringify(response.data).substring(0, 500)
+                        });
+                    } else if (this.shouldLog()) {
+                        logger.info('Respuesta del servidor', {
+                            url: response.config.url,
+                            status: response.status,
+                            requestCount: this.requestCount
+                        });
+                    }
                 }
                 return response;
             },
@@ -161,7 +168,7 @@ class ApiService {
                 }
 
                 if (originalRequest.url?.includes('/auth/login') || originalRequest.url?.includes('/auth/refresh')) {
-                    if (this.shouldLog()) {
+                    if (import.meta.env.DEV && this.shouldLog()) {
                         logger.info('Error en request de auth', {
                             url: originalRequest.url,
                             status: error.response?.status
@@ -173,9 +180,11 @@ class ApiService {
                 if (error.response?.status === 401) {
                     // Si ya estamos refrescando el token, encolar esta petición para procesarla después
                     if (this.isRefreshing) {
-                        logger.info('Token expirado - encolando petición mientras se refresca el token', {
-                            url: originalRequest.url
-                        });
+                        if (import.meta.env.DEV) {
+                            logger.info('Token expirado - encolando petición mientras se refresca el token', {
+                                url: originalRequest.url
+                            });
+                        }
                         return new Promise((resolve, reject) => {
                             this.failedQueue.push({
                                 resolve,
@@ -186,15 +195,16 @@ class ApiService {
                     }
 
                     // Si no estamos refrescando, iniciar el proceso de refresh
-                    logger.info('Iniciando refresh de token');
+                    if (import.meta.env.DEV) logger.info('Iniciando refresh de token');
                     this.isRefreshing = true;
 
                     try {
-                        await authService.refreshToken();
-                        const token = this.authToken ?? authService.getToken();
+                        const authSvc = await getAuthService();
+                        await authSvc.refreshToken();
+                        const token = this.authToken ?? tokenStore.getToken();
 
                         if (token) {
-                            logger.info('Token refrescado');
+                            if (import.meta.env.DEV) logger.info('Token refrescado');
                             if (originalRequest.headers) {
                                 originalRequest.headers.Authorization = `Bearer ${token}`;
                             } else {
@@ -236,11 +246,13 @@ class ApiService {
     }
 
     private processQueue(error: Error | null, token: string | null) {
-        logger.info('Procesando cola de peticiones', {
-            queueSize: this.failedQueue.length,
-            hasError: Boolean(error),
-            hasToken: Boolean(token)
-        });
+        if (import.meta.env.DEV) {
+            logger.info('Procesando cola de peticiones', {
+                queueSize: this.failedQueue.length,
+                hasError: Boolean(error),
+                hasToken: Boolean(token)
+            });
+        }
 
         this.failedQueue.forEach((prom) => {
             if (error) {
@@ -282,14 +294,14 @@ class ApiService {
         }
 
         // Intentar logout en el backend (sin esperar, ya que redirigimos inmediatamente)
-        authService.logout().catch((error) => {
+        getAuthService().then(svc => svc.logout()).catch((error) => {
             logger.warn('Error al hacer logout durante redireccion (no crítico)', error);
         });
 
         // Redirigir al login usando window.location para asegurar que se limpia todo el estado
         // Solo redirigir si no estamos ya en la página de login
         if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
-            logger.info('🔄 Redirigiendo al login por token invalido');
+            if (import.meta.env.DEV) logger.info('🔄 Redirigiendo al login por token invalido');
             // Usar window.location.href para recargar completamente la página y limpiar todo el estado
             window.location.href = '/login';
         } else {
@@ -326,7 +338,7 @@ class ApiService {
 
     getAuthToken(): string | null {
 
-        return this.authToken ?? authService.getToken();
+        return this.authToken ?? tokenStore.getToken();
 
     }
 
@@ -336,9 +348,9 @@ class ApiService {
         try {
             const response = await this.api.get<ApiResponse<T>>(url, config);
 
-            // ✅ DEBUG: Log detallado para endpoints de hotspots
-            if (url.includes('/hotspots/')) {
-                logger.info('🔍 apiService.get - Procesando respuesta', {
+            // DEBUG: Log detallado para endpoints de hotspots
+            if (import.meta.env.DEV && url.includes('/hotspots/')) {
+                logger.debug('🔍 apiService.get - Procesando respuesta', {
                     url,
                     status: response.status,
                     statusText: response.statusText,

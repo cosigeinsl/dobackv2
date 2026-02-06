@@ -204,6 +204,8 @@ export interface UserWithoutPassword {
     name: string;
     role: UserRole;
     organizationId: string | null;
+    /** Nombre de la organización (p. ej. para menú full en org demo) */
+    organizationName?: string | null;
     status: string;
     createdAt: Date;
     updatedAt: Date;

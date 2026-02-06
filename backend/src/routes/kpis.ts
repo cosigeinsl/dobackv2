@@ -44,6 +44,7 @@ router.get('/test', authenticate, requireOrg, async (req: Request, res: Response
  * Retorna resumen completo con todos los KPIs
  */
 router.get('/summary', authenticate, requireOrg, async (req: Request, res: Response) => {
+    const tRouteStart = Date.now();
     try {
         const orgId = getOrgId(req);
         if (!orgId) {
@@ -67,9 +68,12 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
         };
 
         if (!force) {
+            const tCache = Date.now();
             const cached = await kpiCacheService.get(cacheFilters);
+            const cacheMs = Date.now() - tCache;
             if (cached) {
-                logger.info('♻️ Respondiendo con KPIs desde cache');
+                const totalMsCache = Date.now() - tRouteStart;
+                logger.info('♻️ KPIs desde cache', { cacheMs, totalMs: totalMsCache });
                 return sendSuccess(res, cached);
             }
         }
@@ -80,39 +84,28 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
         }
 
         // Obtener sesiones
+        const tFetch = Date.now();
         const sessions = await kpisRepository.fetchSessions({
             organizationId: orgId,
             vehicleIds,
             dateFrom,
             dateToExclusive
         });
+        const fetchSessionsMs = Date.now() - tFetch;
 
         const sessionIds = sessions.map(s => s.id);
 
-        // ✅ LOG: Verificar qué se está consultando
         logger.info('📊 Panel de Control - Consultando KPIs', {
             organizationId: orgId,
             from,
             to,
-            dateFrom: dateFrom?.toISOString(),
-            dateToExclusive: dateToExclusive?.toISOString(),
             vehicleIds: vehicleIds?.length || 0,
-            vehicleIdsList: vehicleIds,
             sessionsFound: sessions.length,
-            sessionIds: sessionIds.slice(0, 3),
             force
-        });
-        
-        // ✅ LOG ADICIONAL: Mostrar valores en formato legible
-        console.log('📊 Panel de Control - Parámetros de consulta:', {
-            fecha: `${from} a ${to}`,
-            dateFrom: dateFrom?.toISOString(),
-            dateToExclusive: dateToExclusive?.toISOString(),
-            vehicleIds: vehicleIds,
-            sessions: sessions.length
         });
 
         // Calcular resumen completo (usa precomputados si están disponibles y KPI_USE_PRECOMPUTED=true)
+        const tSummary = Date.now();
         const summary = await kpisSummaryService.getSummary({
             organizationId: orgId,
             vehicleIds,
@@ -120,29 +113,28 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
             dateToExclusive,
             sessionIds
         });
-
-        // ✅ LOG: Verificar qué se está devolviendo
-        logger.info('📊 Panel de Control - KPIs calculados (RESUMEN FINAL):', {
-            fecha: `${from} a ${to}`,
-            sesiones: sessionIds.length,
-            estados: summary.states?.states?.map((s: any) => ({
-                clave: s.key,
-                nombre: s.name,
-                segundos: s.duration_seconds,
-                formateado: s.duration_formatted
-            })),
-            total_segundos: summary.states?.total_time_seconds,
-            total_formateado: summary.states?.total_time_formatted
-        });
+        const getSummaryMs = Date.now() - tSummary;
 
         // Guardar en cache
+        let cacheSetMs = 0;
         if (!force) {
             try {
+                const tSet = Date.now();
                 await kpiCacheService.set(cacheFilters, summary);
+                cacheSetMs = Date.now() - tSet;
             } catch (cacheError: any) {
                 logger.warn('⚠️ No se pudo almacenar KPIs en cache', { error: cacheError?.message });
             }
         }
+
+        const totalMs = Date.now() - tRouteStart;
+        logger.info('⏱️ KPIs /summary timings', {
+            totalMs,
+            fetchSessionsMs,
+            getSummaryMs,
+            cacheSetMs,
+            sessions: sessionIds.length
+        });
 
         return sendSuccess(res, summary);
     } catch (error: any) {

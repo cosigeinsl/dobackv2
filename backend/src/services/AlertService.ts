@@ -57,19 +57,25 @@ export class AlertService {
                 isToday: checkDate.toDateString() === new Date().toDateString()
             });
 
-            // Obtener todos los vehículos activos
-            const vehicles = await prisma.vehicle.findMany({
-                where: {
-                    active: true,
-                    status: 'ACTIVE'
-                },
-                include: {
-                    Organization: true
-                }
-            });
-
             const alerts: any[] = [];
             const expectedFileTypes = ['ROTATIVO', 'ESTABILIDAD', 'GPS']; // Archivos obligatorios
+
+            // Iterar por organización para aislamiento multi-tenant
+            const organizations = await prisma.organization.findMany({
+                select: { id: true }
+            });
+
+            for (const org of organizations) {
+                const vehicles = await prisma.vehicle.findMany({
+                    where: {
+                        organizationId: org.id,
+                        active: true,
+                        status: 'ACTIVE'
+                    },
+                    include: {
+                        Organization: true
+                    }
+                });
 
             for (const vehicle of vehicles) {
                 // Verificar archivos subidos en la fecha objetivo
@@ -154,9 +160,10 @@ export class AlertService {
                     }
                 }
             }
+            }
 
             logger.info('✅ Verificación de archivos completada', {
-                totalVehicles: vehicles.length,
+                organizationsChecked: organizations.length,
                 alertsCreated: alerts.length,
                 date: checkDate.toISOString()
             });

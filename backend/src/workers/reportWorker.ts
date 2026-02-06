@@ -206,14 +206,19 @@ worker.on('failed', (job: Job | undefined, err: Error) => {
 
 // Evitar spam cuando Redis no está disponible (solo primer error de conexión a nivel warn)
 let reportWorkerConnectionErrorLogged = false;
-function isConnectionError(err: Error): boolean {
-    const msg = (err?.message || '').toLowerCase();
+function isConnectionError(err: Error | { error?: string }): boolean {
+    const msg = (err && 'message' in err ? (err as Error).message : '').toLowerCase();
+    const errStr = String(err).toLowerCase();
+    const errProp = (err && typeof (err as any).error === 'string' ? (err as any).error : '').toLowerCase();
     return (
         !msg ||
         msg === 'connection is closed.' ||
         msg.includes('econnrefused') ||
         msg.includes('max retries') ||
-        msg.includes('connection closed')
+        msg.includes('connection closed') ||
+        msg.includes('write epipe') ||
+        errStr.includes('write epipe') ||
+        errProp.includes('write epipe')
     );
 }
 

@@ -150,8 +150,11 @@ export class ParkKPIService {
      * Calcula los KPIs de todos los parques de una organización
      */
     async calculateAllParksKPI(date: Date = new Date(), organizationId?: string) {
-        const where: any = organizationId ? { organizationId } : {};
-        const parks = await prisma.park.findMany({ where });
+        if (!organizationId) {
+            logger.warn('[ParkKPI] calculateAllParksKPI llamado sin organizationId; no se devuelven datos');
+            return;
+        }
+        const parks = await prisma.park.findMany({ where: { organizationId } });
 
         logger.info(`[ParkKPI] Calculando KPIs para ${parks.length} parques`);
 

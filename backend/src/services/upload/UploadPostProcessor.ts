@@ -115,6 +115,11 @@ export class UploadPostProcessor {
             return results;
         }
 
+        // #region agent log - Post-process batch entry (H5)
+        const firstSession = await prisma.session.findUnique({ where: { id: sessionIds[0] }, select: { vehicleId: true } });
+        fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'UploadPostProcessor.ts:process', message: 'Post-process batch entry', data: { sessionIdsCount: sessionIds.length, firstSessionId: sessionIds[0]?.slice(0, 8), vehicleId: firstSession?.vehicleId?.slice(0, 8) }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'H5' }) }).catch(() => {});
+        // #endregion
+
         // Procesar cada sesión
         for (const sessionId of sessionIds) {
             try {
@@ -274,6 +279,9 @@ export class UploadPostProcessor {
             const detector = new EventDetectorWithGPS();
             const detectionResult = await detector.detectarYGuardarEventos(sessionId);
             const eventsCount = detectionResult.guardados;
+            // #region agent log - After detector per session (H1, H4)
+            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'UploadPostProcessor.ts:processSession', message: 'After detector', data: { sessionId: sessionId.slice(0, 8), stabilityMeasurements: summary.stabilityMeasurements, gpsPoints: summary.gpsPoints, totalDetected: detectionResult.total, guardados: detectionResult.guardados }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'H1' }) }).catch(() => {});
+            // #endregion
             results.eventsGenerated += eventsCount;
             summary.eventsGenerated = eventsCount;
 

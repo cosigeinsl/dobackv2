@@ -106,12 +106,12 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
             return res.status(401).json({ error: 'Usuario inactivo' });
         }
 
-        // Establecer la información del usuario en el request
+        // Establecer la información del usuario en el request (org siempre desde BD, no desde JWT para evitar org obsoleta)
         req.user = {
             id: user.id,
             email: user.email,
             role: user.role,
-            organizationId: user.organizationId || decoded.organizationId
+            organizationId: user.organizationId ?? null
         };
 
         logger.info(`✅ AUTH: Usuario autenticado correctamente para ${req.method} ${req.path}`, {

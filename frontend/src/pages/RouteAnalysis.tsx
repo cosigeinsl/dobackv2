@@ -37,6 +37,7 @@ import 'leaflet/dist/leaflet.css';
 import React, { useEffect, useState } from 'react';
 import { MapContainer, Marker, Polyline, Popup, TileLayer } from 'react-leaflet';
 import { useNavigate } from 'react-router-dom';
+import { apiService } from '../services/api';
 
 // Tipos
 interface RouteData {
@@ -92,123 +93,10 @@ const RouteAnalysis: React.FC = () => {
     const [timeRange, setTimeRange] = useState<'week' | 'month' | 'quarter'>('month');
     const [selectedRoute, setSelectedRoute] = useState<string>('all');
 
-    // Datos simulados (en producción vendrían del backend)
-    const [routes, setRoutes] = useState<RouteData[]>([
-        {
-            id: 'route-1',
-            name: 'Estación Central → Zona Centro',
-            startPoint: [40.4168, -3.7038],
-            endPoint: [40.4200, -3.7100],
-            waypoints: [
-                [40.4180, -3.7050],
-                [40.4190, -3.7080]
-            ],
-            frequency: 45,
-            averageTime: 8.5,
-            averageSpeed: 35.2,
-            lastUsed: '2025-01-15 14:30:00',
-            efficiency: 85
-        },
-        {
-            id: 'route-2',
-            name: 'Estación Norte → Zona Industrial',
-            startPoint: [40.4250, -3.6800],
-            endPoint: [40.4300, -3.6750],
-            waypoints: [
-                [40.4270, -3.6780]
-            ],
-            frequency: 32,
-            averageTime: 12.3,
-            averageSpeed: 28.7,
-            lastUsed: '2025-01-15 13:45:00',
-            efficiency: 72
-        },
-        {
-            id: 'route-3',
-            name: 'Estación Sur → Zona Residencial',
-            startPoint: [40.4100, -3.7200],
-            endPoint: [40.4050, -3.7300],
-            waypoints: [
-                [40.4075, -3.7250],
-                [40.4060, -3.7280]
-            ],
-            frequency: 28,
-            averageTime: 15.8,
-            averageSpeed: 22.1,
-            lastUsed: '2025-01-15 12:15:00',
-            efficiency: 68
-        }
-    ]);
-
-    const [bottlenecks, setBottlenecks] = useState<BottleneckArea[]>([
-        {
-            id: 'bottleneck-1',
-            name: 'Intersección Gran Vía - Alcalá',
-            location: [40.4180, -3.7050],
-            severity: 'HIGH',
-            delayMinutes: 4.2,
-            frequency: 38,
-            suggestions: [
-                'Coordinación con semáforos inteligentes',
-                'Ruta alternativa por calles paralelas',
-                'Horarios de mayor congestión: 8:00-10:00, 18:00-20:00'
-            ]
-        },
-        {
-            id: 'bottleneck-2',
-            name: 'Acceso M-30 Norte',
-            location: [40.4280, -3.6780],
-            severity: 'MEDIUM',
-            delayMinutes: 2.8,
-            frequency: 25,
-            suggestions: [
-                'Uso de carril BUS-VAO',
-                'Coordinación con DGT para paso prioritario'
-            ]
-        }
-    ]);
-
-    const [responseAnalysis, setResponseAnalysis] = useState<ResponseAnalysis[]>([
-        {
-            vehicleId: 'DOBACK022',
-            vehicleName: 'Bomba Escalera 1',
-            averageResponseTime: 6.8,
-            fastestTime: 4.2,
-            slowestTime: 12.1,
-            efficiency: 88,
-            improvements: ['Optimizar ruta de salida', 'Mejorar comunicación con central']
-        },
-        {
-            vehicleId: 'DOBACK023',
-            vehicleName: 'Bomba Escalera 2',
-            averageResponseTime: 8.2,
-            fastestTime: 5.1,
-            slowestTime: 15.3,
-            efficiency: 75,
-            improvements: ['Revisar ubicación de estación', 'Capacitación adicional del conductor']
-        }
-    ]);
-
-    const [suggestions, setSuggestions] = useState<OptimizationSuggestion[]>([
-        {
-            id: 'suggestion-1',
-            type: 'ROUTE',
-            priority: 'HIGH',
-            title: 'Optimizar Ruta Centro',
-            description: 'Implementar algoritmo de rutas dinámicas para zona centro',
-            impact: 15,
-            effort: 'MEDIUM'
-        },
-        {
-            id: 'suggestion-2',
-            type: 'VEHICLE',
-            priority: 'MEDIUM',
-            title: 'Reubicar Bomba Escalera 2',
-            description: 'Mover vehículo a posición más estratégica',
-            impact: 12,
-            effort: 'HIGH'
-        }
-    ]);
+    const [routes, setRoutes] = useState<RouteData[]>([]);
+    const [bottlenecks, setBottlenecks] = useState<BottleneckArea[]>([]);
+    const [responseAnalysis, setResponseAnalysis] = useState<ResponseAnalysis[]>([]);
+    const [suggestions, setSuggestions] = useState<OptimizationSuggestion[]>([]);
 
     // Configuración del mapa (Madrid)
     const mapCenter: [number, number] = [40.4168, -3.7038];
@@ -248,21 +136,36 @@ const RouteAnalysis: React.FC = () => {
         }
     };
 
-    // Simular carga de datos
     useEffect(() => {
-        const loadData = async () => {
-            setLoading(true);
-            try {
-                // Simular delay de API
-                await new Promise(resolve => setTimeout(resolve, 1000));
-                setLoading(false);
-            } catch (err) {
-                setError('Error cargando datos de análisis de rutas');
-                setLoading(false);
-            }
-        };
-
-        loadData();
+        let cancelled = false;
+        setLoading(true);
+        setError(null);
+        apiService
+            .get<{ success: boolean; data: { routes: RouteData[]; bottlenecks: BottleneckArea[]; responseAnalysis: ResponseAnalysis[]; suggestions: OptimizationSuggestion[] } }>(
+                `/api/route-analysis/summary?timeRange=${timeRange}`
+            )
+            .then((res) => {
+                const payload = (res as any)?.data ?? res;
+                const data = payload?.data;
+                if (cancelled || !data) return;
+                setRoutes(data.routes ?? []);
+                setBottlenecks(data.bottlenecks ?? []);
+                setResponseAnalysis(data.responseAnalysis ?? []);
+                setSuggestions(data.suggestions ?? []);
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setError('Error cargando datos de análisis de rutas');
+                    setRoutes([]);
+                    setBottlenecks([]);
+                    setResponseAnalysis([]);
+                    setSuggestions([]);
+                }
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => { cancelled = true; };
     }, [timeRange]);
 
     if (loading) {

@@ -1359,7 +1359,7 @@ export class ReportsController {
         // Obtener datos reales del panel
         const { from, to, organizationId } = params;
 
-        // Construir filtros para la consulta
+        // Construir filtros para la consulta (multi-tenant: sin organizationId no devolver datos de otras orgs)
         const where: any = {};
         if (from && to) {
             where.startTime = {
@@ -1369,6 +1369,9 @@ export class ReportsController {
         }
         if (organizationId) {
             where.organizationId = organizationId;
+        } else {
+            // Evitar where vacío: filtro que no coincide con ninguna fila
+            where.organizationId = '00000000-0000-0000-0000-000000000000';
         }
 
         // Obtener estadísticas generales
@@ -1382,7 +1385,7 @@ export class ReportsController {
                 take: 50
             }),
             prisma.vehicle.findMany({
-                where: organizationId ? { organizationId } : {},
+                where: organizationId ? { organizationId } : { organizationId: '00000000-0000-0000-0000-000000000000' },
                 take: 100
             }),
             prisma.session.count({ where }),

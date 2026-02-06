@@ -10,8 +10,11 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 interface FormacionContextType {
     selectedVehicleId: string;
     selectedDate: string;
+    /** Fechas (YYYY-MM-DD) que tienen sesiones para el vehículo seleccionado; se usan para marcar el calendario */
+    daysWithSessions: string[];
     setSelectedVehicleId: (id: string) => void;
     setSelectedDate: (date: string) => void;
+    setDaysWithSessions: (dates: string[]) => void;
 }
 
 const FormacionContext = createContext<FormacionContextType | undefined>(undefined);
@@ -30,6 +33,8 @@ export const FormacionProvider: React.FC<FormacionProviderProps> = ({ children }
         return localStorage.getItem('formacion_date') || new Date().toISOString().split('T')[0];
     });
 
+    const [daysWithSessions, setDaysWithSessions] = useState<string[]>([]);
+
     // Guardar en localStorage cuando cambian
     useEffect(() => {
         if (selectedVehicleId) {
@@ -46,8 +51,10 @@ export const FormacionProvider: React.FC<FormacionProviderProps> = ({ children }
     const value: FormacionContextType = {
         selectedVehicleId,
         selectedDate,
+        daysWithSessions,
         setSelectedVehicleId,
-        setSelectedDate
+        setSelectedDate,
+        setDaysWithSessions
     };
 
     return (

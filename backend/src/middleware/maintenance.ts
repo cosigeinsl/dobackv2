@@ -14,10 +14,13 @@ interface MaintenanceCheck {
 const since30Days = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
 // Verificar necesidad de mantenimiento (Vehicle: EventVehicle+Event, Session; IDs string)
-const checkMaintenanceNeeded = async (vehicleId: string): Promise<MaintenanceCheck[]> => {
+const checkMaintenanceNeeded = async (vehicleId: string, organizationId?: string): Promise<MaintenanceCheck[]> => {
     try {
-        const vehicle = await prisma.vehicle.findUnique({
-            where: { id: vehicleId },
+        const vehicle = await prisma.vehicle.findFirst({
+            where: {
+                id: vehicleId,
+                ...(organizationId != null && { organizationId })
+            },
             include: {
                 EventVehicle: { include: { Event: true } },
                 Session: true
@@ -77,16 +80,20 @@ export const maintenanceCheckMiddleware = async (
 ) => {
     try {
         const vehicleId = req.params.vehicleId as string;
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
         if (!vehicleId) {
             throw new AppError('ID de vehículo inválido', 400);
         }
 
-        const checks = await checkMaintenanceNeeded(vehicleId);
+        const checks = await checkMaintenanceNeeded(vehicleId, organizationId);
         const maintenanceNeeded = checks.some((check) => check.result);
 
         if (maintenanceNeeded) {
-            const vehicle = await prisma.vehicle.findUnique({
-                where: { id: vehicleId },
+            const vehicle = await prisma.vehicle.findFirst({
+                where: {
+                    id: vehicleId,
+                    ...(organizationId != null && { organizationId })
+                },
                 select: { organizationId: true }
             });
 

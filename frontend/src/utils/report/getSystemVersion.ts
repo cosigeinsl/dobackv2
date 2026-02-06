@@ -15,12 +15,11 @@ export interface SystemVersion {
  */
 export function getSystemVersion(): SystemVersion {
     const frontendVersion = packageJson.version || '0.1.0';
-    const backendVersion = '3.0.0'; // Backend version (from backend/package.json)
-    
+    const backendVersion = '3.0.0';
     return {
         frontend: frontendVersion,
         backend: backendVersion,
-        full: `DobackSoft V3.0.0 (Frontend: ${frontendVersion}, Backend: ${backendVersion})`
+        full: 'DobackSoft V3.2'
     };
 }
 

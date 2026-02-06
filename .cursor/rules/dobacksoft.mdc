@@ -40,6 +40,13 @@
 - ✅ **Usar rutas Windows** (`\` no `/`)
 - ✅ **Comandos compatibles con PowerShell**
 
+### **Modo Debug (Cursor):**
+- ✅ **Modo Debug** = el modo del agente en Cursor para bugs con evidencia en tiempo de ejecución (no confundir con el nivel `logger.debug` de la app).
+- ✅ **Activar:** `Ctrl+.` (o `Cmd+.` en Mac) → en el desplegable elegir **Debug** → describir el bug y pasos para reproducir.
+- ✅ **Flujo:** el agente instrumenta código → el usuario reproduce el fallo → el agente revisa los logs y propone la corrección → el usuario verifica y el agente retira la instrumentación.
+- ✅ **Ver logs de Cursor:** `Ctrl+Shift+P` → **Developer: Open Logs Folder** (`%APPDATA%\Cursor\logs` en Windows); o **Cursor** > **Terminal** > **Output** → **Window** / **Cursor Tab**; o **Help** > **Toggle Developer Tools** > **Console**.
+- ✅ Cuando el usuario pida depurar con evidencia en tiempo de ejecución, indicar que use **Modo Debug** (Ctrl+. → Debug) para que el agente pueda instrumentar y analizar logs.
+
 ## 📖 BÚSQUEDAS Y ANÁLISIS
 
 ### **Reglas de Búsqueda:**

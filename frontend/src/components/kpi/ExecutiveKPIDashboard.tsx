@@ -1,3 +1,8 @@
+/**
+ * Dashboard ejecutivo KPI (legacy/demo).
+ * Usa datos fijos de vehículos y parques (Bomberos Madrid, Alcobendas/Rozas).
+ * Para una versión multi-org, cargar vehículos y parques desde API con user.organizationId.
+ */
 import {
     BellAlertIcon,
     BoltIcon,
@@ -102,10 +107,8 @@ export const ExecutiveKPIDashboard: React.FC = () => {
     const [heatmapData, setHeatmapData] = useState<any>(null);
     const [heatmapLoading, setHeatmapLoading] = useState(false);
 
-    // Cargar vehículos desde el dashboard (se cargarán junto con los datos)
+    // Demo/legacy: lista fija de vehículos (Bomberos Madrid). Multi-org: usar apiService.get('/api/vehicles').
     useEffect(() => {
-        // Los vehículos se cargarán automáticamente cuando se carguen los datos del dashboard
-        // Fallback inicial con vehículos conocidos
         setVehicles([
             { id: 'doback022', name: 'ESCALA ROZAS 4780KWM', licensePlate: '4780KWM' },
             { id: 'doback023', name: 'FORESTAL ROZAS 3377JNJ', licensePlate: '3377JNJ' },
@@ -225,7 +228,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                     vehicle_ids: selectedVehicles
                 });
 
-                const response = await apiService.get('/api/kpi/dashboard', {
+                const response = await apiService.get('/api/kpis/dashboard', {
                     params: {
                         period: selectedPeriod,
                         filter: selectedFilter,

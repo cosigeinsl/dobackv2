@@ -2,6 +2,44 @@
  * Utilidades para mapas - Centrado según parque del vehículo
  */
 
+/** Límites WGS84 de la Comunidad de Madrid (no mostrar puntos fuera) */
+export const MADRID_BOUNDS = {
+    minLat: 39.85,
+    maxLat: 41.15,
+    minLon: -4.49,
+    maxLon: -3.11
+} as const;
+
+/**
+ * Indica si un punto (lat, lon/lng) está dentro de la Comunidad de Madrid.
+ * Usar en mapas y comparador para no mostrar puntos fuera de Madrid.
+ */
+export const isPointInMadrid = (lat: number, lonOrLng: number): boolean => {
+    if (lat == null || lonOrLng == null || isNaN(lat) || isNaN(lonOrLng)) return false;
+    return (
+        lat >= MADRID_BOUNDS.minLat &&
+        lat <= MADRID_BOUNDS.maxLat &&
+        lonOrLng >= MADRID_BOUNDS.minLon &&
+        lonOrLng <= MADRID_BOUNDS.maxLon
+    );
+};
+
+/**
+ * Filtra un array de puntos con lat/lng para quedarse solo con los que están en Madrid.
+ */
+export const filterPointsInMadridLatLng = <T extends { lat: number; lng: number }>(points: T[]): T[] => {
+    if (!Array.isArray(points)) return [];
+    return points.filter((p) => isPointInMadrid(p.lat, p.lng));
+};
+
+/**
+ * Filtra un array de puntos con lat/lon para quedarse solo con los que están en Madrid.
+ */
+export const filterPointsInMadridLatLon = <T extends { lat: number; lon: number }>(points: T[]): T[] => {
+    if (!Array.isArray(points)) return [];
+    return points.filter((p) => isPointInMadrid(p.lat, p.lon));
+};
+
 // Coordenadas de los parques de bomberos
 export const PARK_COORDINATES = {
     // Alcobendas - Coordenadas desde import-real-geofences-radar.ts

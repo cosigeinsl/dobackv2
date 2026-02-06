@@ -58,10 +58,43 @@ app.use((req, res, next) => {
     next();
 });
 
-// ✅ Ruta pública: Web Vitals (sin auth; llamada desde frontend sin sesión)
-import { ObservabilityController } from './controllers/ObservabilityController';
-const observabilityController = new ObservabilityController();
-app.post('/api/observability/web-vitals', observabilityController.captureWebVital.bind(observabilityController));
+// Ruta explícita para eliminar todos los datos de un vehículo (evita 404 por orden de rutas en /api)
+import { authenticate } from './middleware/auth';
+import { requireOrg } from './middleware/requireOrg';
+import { deleteAllVehicleData } from './services/VehicleDataDeletionService';
+
+app.post('/api/ingestion/delete-vehicle-all-data', authenticate, requireOrg, async (req: any, res: any) => {
+    try {
+        const user = req.user;
+        const orgId = req.orgId;
+        const { vehicleId } = req.body || {};
+        const isAdmin = user?.role === 'ADMIN';
+        const isManager = user?.role === 'MANAGER';
+        const isAllowedEmail = user?.email === 'ahermoso@rugexport.de';
+        if (!isAdmin && !(isManager && isAllowedEmail)) {
+            return res.status(403).json({ success: false, error: 'No tienes permisos para eliminar datos de vehículos' });
+        }
+        if (!vehicleId || typeof vehicleId !== 'string') {
+            return res.status(400).json({ success: false, error: 'vehicleId es obligatorio' });
+        }
+        if (!orgId) {
+            return res.status(400).json({ success: false, error: 'Organization ID requerido' });
+        }
+        const result = await deleteAllVehicleData(vehicleId.trim(), orgId);
+        if (!result.success) {
+            return res.status(400).json({ success: false, error: result.message });
+        }
+        return res.json({
+            success: true,
+            message: result.message,
+            vehicleName: result.vehicleName,
+            vehicleIdentifier: result.vehicleIdentifier,
+        });
+    } catch (error: any) {
+        logger.error('Error eliminando datos del vehículo', error);
+        return res.status(500).json({ success: false, error: error?.message || 'Error al eliminar datos del vehículo' });
+    }
+});
 
 // Rutas
 import routes from './routes';

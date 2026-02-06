@@ -71,7 +71,7 @@ export class GeofenceAlertService {
             // Obtener información del vehículo y geocerca
             const [vehicle, geofence] = await Promise.all([
                 prisma.vehicle.findFirst({
-                    where: { id: vehicleId },
+                    where: { id: vehicleId, organizationId },
                     include: { Park: true }
                 }),
                 prisma.geofence.findFirst({

@@ -42,10 +42,6 @@ import './utils/createSuperAdmin';
 // Importar función para crear organización de prueba
 import './utils/createTestOrganization';
 
-// Inicializar monitoreo de performance
-import { initPerformanceMonitoring } from './utils/performance';
-initPerformanceMonitoring();
-
 // Manejar errores globales de window que no deben romper la aplicación
 window.addEventListener('error', (event) => {
     const errorMessage = event.message || '';

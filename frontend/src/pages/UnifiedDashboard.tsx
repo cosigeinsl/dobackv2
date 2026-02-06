@@ -1,11 +1,11 @@
-import { Alert, Box, Tab, Tabs, useMediaQuery, useTheme } from '@mui/material';
+import { Alert, Box, useMediaQuery, useTheme } from '@mui/material';
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { DashboardErrorBoundary } from '../components/Dashboard/DashboardErrorBoundary';
 import FilteredPageWrapper from '../components/filters/FilteredPageWrapper';
 import { OptimizedLoadingSpinner } from '../components/ui/OptimizedLoadingSpinner';
 import { useAuth } from '../contexts/AuthContext';
-import { useFilteredDashboardData } from '../hooks/useFilteredData';
+import { useVisorOperativo } from '../contexts/VisorOperativoContext';
 import { useOptimizedDashboard } from '../hooks/useOptimizedDashboard';
 import { usePermissions } from '../hooks/usePermissions';
 import { Permission } from '../types/permissions';
@@ -74,12 +74,19 @@ const UnifiedDashboard: React.FC = () => {
     const [searchParams, setSearchParams] = useSearchParams();
 
     const [activeTab, setActiveTab] = useState(0);
-    const shouldFetchSummary = activeTab === 0;
+    const { setIsVisorOperativoTab } = useVisorOperativo();
+    // ✅ Índice del tab Visor Operativo (solo existe para ADMIN)
+    const visorOperativoTabIndex = isManager() ? 4 : 5;
     // ✅ CORRECCIÓN: Ocultar filtros del FilteredPageWrapper en Visor Operativo tanto para ADMIN (index 4) como para MANAGER (index 3)
     const visorOperativoIndex = isManager() ? 3 : 4;
     const shouldShowFilters = activeTab !== visorOperativoIndex;
 
-    // Usar hooks optimizados - SIN AUTO REFRESH
+    // Sincronizar contexto para mostrar botón Vista Básica/Avanzada en la barra de filtros
+    useEffect(() => {
+        setIsVisorOperativoTab(isAdmin() && activeTab === visorOperativoTabIndex);
+    }, [activeTab, isAdmin, visorOperativoTabIndex, setIsVisorOperativoTab]);
+
+    // Usar hooks optimizados - SIN AUTO REFRESH. Datos del Panel (tab 0) los carga KPIsTab vía useKPIsData (una sola fuente).
     const {
         isInitializing,
         isReady
@@ -88,11 +95,6 @@ const UnifiedDashboard: React.FC = () => {
         refreshInterval: 0,
         enableOptimisticUpdates: false
     });
-
-    // Usar datos filtrados del dashboard únicamente cuando se necesitan los KPIs
-    const {
-        error: dashboardError
-    } = useFilteredDashboardData(shouldFetchSummary);
 
     // Estados
     const [isVerifying, setIsVerifying] = useState(true);
@@ -266,20 +268,7 @@ const UnifiedDashboard: React.FC = () => {
         );
     }
 
-    // Mostrar error del dashboard si existe
-    if (dashboardError && shouldFetchSummary) {
-        return (
-            <FilteredPageWrapper showFilters={shouldShowFilters}>
-                <Box sx={{ p: 3 }}>
-                    <Alert severity="error">
-                        Error cargando datos del dashboard: {dashboardError instanceof Error ? dashboardError.message : String(dashboardError)}
-                    </Alert>
-                </Box>
-            </FilteredPageWrapper>
-        );
-    }
-
-    // ✅ TODOS los usuarios (ADMIN y MANAGER) ven el dashboard con pestañas
+    // ✅ TODOS los usuarios (ADMIN y MANAGER) ven el dashboard con pestañas. Errores de KPIs se muestran en KPIsTab.
     return (
         <FilteredPageWrapper showFilters={shouldShowFilters}>
             <DashboardErrorBoundary>
@@ -295,33 +284,8 @@ const UnifiedDashboard: React.FC = () => {
                     width: '100%',
                     backgroundColor: '#ffffff'
                 }}>
-                    {/* Pestañas solo para ADMIN (MANAGER las tiene en el menú superior) */}
-                    {!isManager && (
-                        <Tabs
-                            value={activeTab}
-                            onChange={handleTabChange}
-                            aria-label="dashboard tabs"
-                            variant={isMobile ? "scrollable" : "standard"}
-                            scrollButtons={isMobile ? "auto" : false}
-                            sx={{
-                                borderBottom: 1,
-                                borderColor: 'divider',
-                                mb: 2,
-                                '& .MuiTab-root': {
-                                    minWidth: isMobile ? 120 : 'auto',
-                                    fontSize: isMobile ? '0.75rem' : '0.875rem',
-                                    padding: isMobile ? theme.spacing(1, 1.5) : theme.spacing(1.5, 2)
-                                }
-                            }}
-                        >
-                            <Tab label={isMobile ? "KPIs" : "Panel de Control"} />
-                            {!isManager && <Tab label={isMobile ? "Estados" : "Estados & Tiempos"} />}
-                            <Tab label={isMobile ? "Puntos" : "Puntos Negros"} />
-                            <Tab label="Velocidad" />
-                            <Tab label={isMobile ? "Sesiones" : "Sesiones y Recorridos"} />
-                            {user?.email === 'ahermoso@rugexport.de' && <Tab label={isMobile ? "Visor" : "Visor Operativo"} />}
-                        </Tabs>
-                    )}
+                    {/* ✅ Pestañas eliminadas: la navegación principal ya gestiona las secciones.
+                         Las TabPanel siguen funcionando por rutas (DASHBOARD_ROUTES). */}
 
                     {/* Panel 1: Panel de Control (interfaz tipo Grafana) */}
                     <TabPanel value={activeTab} index={0}>
@@ -331,7 +295,7 @@ const UnifiedDashboard: React.FC = () => {
                     </TabPanel>
 
                     {/* Panel 2: Estados & Tiempos (gráficos) - SOLO ADMIN */}
-                    {!isManager && (
+                    {!isManager() && (
                         <TabPanel value={activeTab} index={1}>
                             <Suspense fallback={<OptimizedLoadingSpinner message="Cargando estados..." variant="skeleton" />}>
                                 <EstadosYTiemposTab />
@@ -340,27 +304,27 @@ const UnifiedDashboard: React.FC = () => {
                     )}
 
                     {/* Panel 2/3: Puntos Negros */}
-                    <TabPanel value={activeTab} index={isManager ? 1 : 2}>
+                    <TabPanel value={activeTab} index={isManager() ? 1 : 2}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando puntos negros..." variant="skeleton" />}>
                             <BlackSpotsTab />
                         </Suspense>
                     </TabPanel>
 
                     {/* Panel 3/4: Velocidad */}
-                    <TabPanel value={activeTab} index={isManager ? 2 : 3}>
+                    <TabPanel value={activeTab} index={isManager() ? 2 : 3}>
                         <Suspense fallback={<OptimizedLoadingSpinner message="Cargando análisis de velocidad..." variant="skeleton" />}>
                             <SpeedAnalysisTab />
                         </Suspense>
                     </TabPanel>
 
                     {/* Panel 4/5: Sesiones y Recorridos (Simple) */}
-                    <TabPanel value={activeTab} index={isManager ? 3 : 4}>
+                    <TabPanel value={activeTab} index={isManager() ? 3 : 4}>
                         <SessionsSimpleView />
                     </TabPanel>
 
-                    {/* Panel 5/6: Visor Operativo - SOLO ahermoso@rugexport.de */}
-                    {user?.email === 'ahermoso@rugexport.de' && (
-                        <TabPanel value={activeTab} index={isManager ? 4 : 5}>
+                    {/* Panel 5/6: Visor Operativo - SOLO ADMIN */}
+                    {isAdmin() && (
+                        <TabPanel value={activeTab} index={isManager() ? 4 : 5}>
                             <SessionsAndRoutesView onSessionDataChange={() => { }} />
                         </TabPanel>
                     )}

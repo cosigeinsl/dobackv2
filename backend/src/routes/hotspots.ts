@@ -53,7 +53,7 @@ function mapSeverityFilter(filter?: string): string | undefined {
 }
 
 function buildHotspotCacheKey(
-    type: 'critical' | 'ranking',
+    type: 'critical' | 'ranking' | 'summary',
     params: {
         organizationId: string;
         from?: string;
@@ -1285,6 +1285,7 @@ function clusterEventsFallback(events: any[], radiusMeters: number = 20, timeWin
  * 06/Nov/2025: Añadida validación organizationId (ChatGPT P0 CRÍTICO)
  */
 router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware, async (req, res) => {
+    const t0Critical = Date.now();
     try {
         // ✅ CORRECCIÓN P0: Usar organizationId validado por middleware (sin fallback)
         const organizationId = (req as any).orgId || (req as any).user?.organizationId;
@@ -2485,6 +2486,7 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
         
         // ✅ CORRECCIÓN P1: Usar formato estandarizado
         try {
+            logger.info('[Hotspots] critical-points timing', { elapsedMs: Date.now() - t0Critical, clustersCount: responsePayload.data?.clusters?.length ?? 0 });
             if (responsePayload.success && responsePayload.data) {
                 sendSuccess(res, responsePayload.data);
             } else {
@@ -2511,6 +2513,7 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
  * 06/Nov/2025: Añadida validación organizationId (ChatGPT P0 CRÍTICO)
  */
 router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (req, res) => {
+    const t0Ranking = Date.now();
     try {
         // ✅ CORRECCIÓN P0: Usar organizationId validado por middleware (sin fallback)
         const organizationId = (req as any).orgId || (req as any).user?.organizationId;
@@ -2540,7 +2543,7 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
         const vehicleIds = normalizeVehicleIdsParam(req.query.vehicleIds);
         const startDate = req.query.startDate as string | undefined;
         const endDate = req.query.endDate as string | undefined;
-        const forceRefresh = (req.query.force as string) === 'true';
+        const forceRefresh = (req.query.force as string) === 'true' || (req.query.forceRefresh as string) === 'true';
         // ✅ NUEVO: Filtros de dirección y tipo de evento
         // ✅ Normalizar valores del query (pueden ser string o array en Express)
         // Asegurar que siempre sean strings válidos, nunca objetos
@@ -2611,24 +2614,32 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
 
         let clusters: any[] = [];
         let clustersFromCache = false;
+        let statisticsFromCriticalCache: { totalEvents?: number; totalClusters?: number; grave?: number; moderada?: number; leve?: number } | null = null;
+        // Declarado en scope del handler para evitar ReferenceError si se referencia fuera del bloque
+        let cachedCritical: { success: boolean; data: any } | null = null;
 
-        // Intentar obtener desde cache de critical-points (get es async en UnifiedCacheService)
-        const cachedCritical = await mapDataCache.get<{ success: boolean; data: any }>(criticalPointsCacheKey);
-        if (cachedCritical && cachedCritical.data && cachedCritical.data.clusters && Array.isArray(cachedCritical.data.clusters)) {
-            clusters = cachedCritical.data.clusters;
-            clustersFromCache = true;
-            logger.info(`✅ Reutilizando ${clusters.length} clusters desde cache de critical-points`, {
-                cacheKey: criticalPointsCacheKey,
-                clustersCount: clusters.length,
-                firstCluster: clusters[0] ? {
-                    id: clusters[0].id,
-                    frequency: clusters[0].frequency,
-                    totalEvents: clusters[0].totalEvents || clusters[0].frequency
-                } : null
-            });
+        if (!forceRefresh) {
+            cachedCritical = await mapDataCache.get<{ success: boolean; data: any }>(criticalPointsCacheKey);
+            if (cachedCritical && cachedCritical.data && cachedCritical.data.clusters && Array.isArray(cachedCritical.data.clusters)) {
+                clusters = cachedCritical.data.clusters;
+                clustersFromCache = true;
+                if (cachedCritical.data.statistics) {
+                    statisticsFromCriticalCache = cachedCritical.data.statistics;
+                }
+                logger.info(`✅ Reutilizando ${clusters.length} clusters desde cache de critical-points`, {
+                    cacheKey: criticalPointsCacheKey,
+                    clustersCount: clusters.length,
+                    firstCluster: clusters[0] ? {
+                        id: clusters[0].id,
+                        frequency: clusters[0].frequency,
+                        totalEvents: clusters[0].totalEvents || clusters[0].frequency
+                    } : null
+                });
+            }
+        } else {
+            logger.debug('[Hotspots] Force refresh activado en ranking, ignorando cache de critical-points', { cacheKey: criticalPointsCacheKey });
         }
 
-        // Si no hay cache, generar clusters igual que critical-points
         if (!clustersFromCache) {
             try {
                 // ✅ Usar exactamente la misma función que critical-points
@@ -3042,21 +3053,16 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
         let totalModerada = 0;
         let totalLeve = 0;
         
-        if (cachedCritical && cachedCritical.data && cachedCritical.data.statistics) {
-            // Usar estadísticas del cache de critical-points (total real de eventos)
-            totalEvents = cachedCritical.data.statistics.totalEvents || 0;
-            totalGrave = cachedCritical.data.statistics.grave || 0;
-            totalModerada = cachedCritical.data.statistics.moderada || 0;
-            totalLeve = cachedCritical.data.statistics.leve || 0;
+        if (statisticsFromCriticalCache) {
+            totalEvents = statisticsFromCriticalCache.totalEvents || 0;
+            totalGrave = statisticsFromCriticalCache.grave || 0;
+            totalModerada = statisticsFromCriticalCache.moderada || 0;
+            totalLeve = statisticsFromCriticalCache.leve || 0;
             logger.info('✅ Usando estadísticas desde cache de critical-points', {
                 totalEvents,
                 totalGrave,
                 totalModerada,
-                totalLeve,
-                cacheStatistics: cachedCritical.data.statistics,
-                hasCache: !!cachedCritical,
-                hasData: !!cachedCritical.data,
-                hasStatistics: !!cachedCritical.data.statistics
+                totalLeve
             });
         } else {
             // Fallback: sumar eventos de todos los clusters (no solo del ranking)
@@ -3099,6 +3105,7 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
         };
         mapDataCache.set(cacheKey, responsePayload, 5 * 60 * 1000);
         // ✅ CORRECCIÓN P1: Usar formato estandarizado
+        logger.info('[Hotspots] ranking timing', { elapsedMs: Date.now() - t0Ranking, rankingCount: responsePayload.data?.ranking?.length ?? 0 });
         if (responsePayload.success && responsePayload.data) {
             sendSuccess(res, responsePayload.data);
         } else {
@@ -3108,6 +3115,131 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
     } catch (error) {
         logger.error('Error obteniendo ranking de hotspots:', error);
         sendError(res, (error as Error).message || 'Error interno del servidor', 500, 'RANKING_ERROR');
+    }
+});
+
+/**
+ * GET /api/hotspots/summary
+ * Bootstrap único: devuelve clusters + ranking + statistics en una respuesta.
+ * Reduce a 1 request en lugar de critical-points + ranking.
+ */
+router.get('/summary', authenticate, requireOrg, unifiedCacheMiddleware, async (req, res) => {
+    const t0Summary = Date.now();
+    try {
+        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        if (!organizationId) {
+            return sendValidationError(res, 'Organization ID requerido');
+        }
+        const vehicleIds = normalizeVehicleIdsParam(req.query.vehicleIds);
+        const severityFilter = (req.query.severity as string) || 'all';
+        const minFrequency = Number.isFinite(parseInt(req.query.minFrequency as string)) ? parseInt(req.query.minFrequency as string) : 1;
+        const rotativoFilter = (req.query.rotativoOn as string) || 'all';
+        const clusterRadius = Number.isFinite(parseFloat(req.query.clusterRadius as string)) ? parseFloat(req.query.clusterRadius as string) : 30;
+        const timeWindowSeconds = 10;
+        const from = (req.query.from as string) || (req.query.startDate as string);
+        const to = (req.query.to as string) || (req.query.endDate as string);
+        const limit = Math.min(500, Math.max(1, parseInt(req.query.limit as string) || 200));
+        const forceRefresh = (req.query.force as string) === 'true' || (req.query.forceRefresh as string) === 'true';
+
+        let turnDirectionFilter = 'all';
+        const turnDirectionRaw = req.query.turnDirection;
+        if (turnDirectionRaw) {
+            const first = Array.isArray(turnDirectionRaw) ? turnDirectionRaw[0] : turnDirectionRaw;
+            turnDirectionFilter = (typeof first === 'string' && first.trim().length > 0) ? first.trim() : 'all';
+        }
+        let eventTypeFilter = 'all';
+        const eventTypeRaw = req.query.eventType;
+        if (eventTypeRaw) {
+            const first = Array.isArray(eventTypeRaw) ? eventTypeRaw[0] : eventTypeRaw;
+            eventTypeFilter = (typeof first === 'string' && first.trim().length > 0) ? first.trim() : 'all';
+        }
+
+        const cacheKey = buildHotspotCacheKey('summary', {
+            organizationId,
+            from,
+            to,
+            severity: severityFilter,
+            rotativo: rotativoFilter,
+            vehicleIds,
+            clusterRadius,
+            minFrequency,
+            mode: 'cluster',
+            limit,
+            turnDirection: turnDirectionFilter,
+            eventType: eventTypeFilter
+        });
+
+        if (!forceRefresh) {
+            const cached = await mapDataCache.get<{ clusters: any[]; ranking: any[]; statistics: any }>(cacheKey);
+            if (cached && Array.isArray(cached.clusters)) {
+                logger.info('[Hotspots] summary cache hit', { cacheKey, clustersCount: cached.clusters?.length ?? 0 });
+                logger.info('[Hotspots] summary timing', { elapsedMs: Date.now() - t0Summary, source: 'cache' });
+                return sendSuccess(res, cached);
+            }
+        }
+
+        const clusters = await clusterEventsPostGIS(organizationId, clusterRadius, minFrequency, timeWindowSeconds, {
+            from,
+            to,
+            vehicleIds,
+            severity: severityFilter !== 'all' ? severityFilter : undefined,
+            rotativo: rotativoFilter,
+            turnDirection: turnDirectionFilter !== 'all' ? turnDirectionFilter : undefined,
+            eventType: eventTypeFilter !== 'all' ? eventTypeFilter : undefined
+        });
+
+        const normalizedClusters = clusters.map((cluster: any) => {
+            const eventList = cluster.event_list || cluster.events || [];
+            if (!cluster.severity_counts && eventList.length > 0) {
+                const grave = eventList.filter((e: any) => /grave|crítica|critica/i.test(String(e.severity || ''))).length;
+                const moderada = eventList.filter((e: any) => /moderada|moderado/i.test(String(e.severity || ''))).length;
+                const leve = Math.max(0, (cluster.frequency || 0) - grave - moderada);
+                cluster.severity_counts = { grave, moderada, leve };
+            }
+            cluster.totalEvents = cluster.frequency || cluster.totalEvents || 0;
+            return cluster;
+        });
+
+        const totalEvents = normalizedClusters.reduce((sum: number, c: any) => sum + (c.totalEvents || c.frequency || 0), 0);
+        const totalGrave = normalizedClusters.reduce((sum: number, c: any) => sum + (c.severity_counts?.grave || 0), 0);
+        const totalModerada = normalizedClusters.reduce((sum: number, c: any) => sum + (c.severity_counts?.moderada || 0), 0);
+        const totalLeve = normalizedClusters.reduce((sum: number, c: any) => sum + (c.severity_counts?.leve || 0), 0);
+
+        const statistics = {
+            totalEvents,
+            totalClusters: normalizedClusters.length,
+            grave: totalGrave,
+            moderada: totalModerada,
+            leve: totalLeve,
+            eventsWithoutCoords: 0,
+            totalEventsIncludingNoCoords: totalEvents
+        };
+
+        const sortedByFrequency = [...normalizedClusters].sort((a: any, b: any) => (b.totalEvents || b.frequency || 0) - (a.totalEvents || a.frequency || 0));
+        const ranking = sortedByFrequency.slice(0, limit).map((cluster: any, idx: number) => ({
+            rank: idx + 1,
+            id: cluster.id,
+            lat: cluster.lat,
+            lng: cluster.lng,
+            totalEvents: cluster.totalEvents || cluster.frequency || 0,
+            frequency: cluster.frequency || cluster.totalEvents || 0,
+            grave: cluster.severity_counts?.grave ?? 0,
+            moderada: cluster.severity_counts?.moderada ?? 0,
+            leve: cluster.severity_counts?.leve ?? 0,
+            severity_counts: cluster.severity_counts,
+            dominantSeverity: cluster.dominantSeverity,
+            events: cluster.event_list || cluster.events || [],
+            vehicleIds: cluster.vehicleIds || [],
+            location: cluster.location
+        }));
+
+        const payload = { clusters: normalizedClusters, ranking, statistics };
+        mapDataCache.set(cacheKey, payload, 5 * 60 * 1000);
+        logger.info('[Hotspots] summary timing', { elapsedMs: Date.now() - t0Summary, clustersCount: normalizedClusters.length, rankingCount: ranking.length });
+        sendSuccess(res, payload);
+    } catch (error) {
+        logger.error('Error obteniendo summary de hotspots:', error);
+        sendError(res, (error as Error).message || 'Error interno del servidor', 500, 'HOTSPOTS_SUMMARY_ERROR');
     }
 });
 

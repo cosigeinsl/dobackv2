@@ -90,53 +90,34 @@ export const useGlobalFilters = () => {
                     }
                 }
 
-                // WORKAROUND: Asignar parkId basándose en el nombre del vehículo si no viene del backend
-                const vehiclesWithPark = vehicleList.map((v: any) => {
-                    // Si ya tiene parkId, usarlo
-                    if (v.parkId) return v;
-
-                    // Si no, asignar basándose en el nombre del vehículo
-                    const nombre = v.name?.toUpperCase() || '';
-                    if (nombre.includes('ALCOBENDAS')) {
-                        return { ...v, parkId: 'p002' };
-                    } else if (nombre.includes('ROZAS')) {
-                        return { ...v, parkId: 'p001' };
-                    }
-                    return v;
-                });
-
-                logger.info('Ejemplo de vehículo COMPLETO:', JSON.stringify(vehiclesWithPark[0], null, 2));
-                logger.info('parkId del primer vehículo:', vehiclesWithPark[0]?.parkId);
-                logger.info('Todos los parkIds:', vehiclesWithPark.map((v: any) => ({ name: v.name, parkId: v.parkId })));
-                logger.info('🔍 DEBUG: Vehículos disponibles:', vehiclesWithPark.map((v: any) => ({ id: v.id, name: v.name, parkId: v.parkId })));
-
+                // Usar parkId que ya devuelve el backend; no reasignar por nombre
                 logger.info('🔄 useGlobalFilters: Actualizando estado de vehículos', {
-                    count: vehiclesWithPark.length,
-                    vehicleIds: vehiclesWithPark.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean)
+                    count: vehicleList.length,
+                    vehicleIds: vehicleList.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean)
                 });
 
-                setVehicles(vehiclesWithPark);
-                setAllVehicles(vehiclesWithPark); // Guardar todos los vehículos
+                setVehicles(vehicleList);
+                setAllVehicles(vehicleList);
 
                 // ✅ Marcar como cargado si se cargaron vehículos
-                if (vehiclesWithPark.length > 0) {
+                if (vehicleList.length > 0) {
                     hasLoadedRef.current = true;
                     const cacheKey = `vehicles_loaded_${user?.id}_${user?.organizationId}`;
                     localStorage.setItem(cacheKey, 'true');
                     logger.info('✅ Vehículos cargados y marcados como listos:', {
-                        count: vehiclesWithPark.length,
+                        count: vehicleList.length,
                         cacheKey
                     });
                 } else {
                     logger.warn('⚠️ useGlobalFilters: No se cargaron vehículos');
                 }
 
-                // ✅ NUEVO: Si no hay vehículos seleccionados, seleccionar todos automáticamente
+                // ✅ Si no hay vehículos seleccionados, seleccionar todos automáticamente
                 setState(prev => {
                     const currentVehicles = prev.filters.vehicles || [];
-                    if (currentVehicles.length === 0 && vehiclesWithPark.length > 0) {
+                    if (currentVehicles.length === 0 && vehicleList.length > 0) {
                         // Obtener todos los IDs de vehículos disponibles
-                        const allVehicleIds = vehiclesWithPark.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean);
+                        const allVehicleIds = vehicleList.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean);
                         logger.info('✅ Auto-seleccionando todos los vehículos:', allVehicleIds.length);
                         return {
                             ...prev,
@@ -149,34 +130,12 @@ export const useGlobalFilters = () => {
                     return prev;
                 });
 
-                // Cargar parques
+                // Cargar parques: todos los de la organización (backend ya filtra por organizationId)
                 try {
                     const parksResponse = await apiService.get('/api/parks');
                     if (parksResponse.success && Array.isArray(parksResponse.data)) {
-                        logger.info('Parques cargados (sin filtrar):', parksResponse.data);
-
-                        // ✅ CORREGIDO: Filtrar para mostrar solo Alcobendas y Las Rozas
-                        const validParks = parksResponse.data.filter((park: any) => {
-                            const name = (park.name || '').toUpperCase();
-                            const id = (park.id || '').toUpperCase();
-                            const identifier = (park.identifier || '').toUpperCase();
-
-                            // Incluir si el nombre contiene "ALCOBENDAS" o "ROZAS"
-                            const isValidByName = name.includes('ALCOBENDAS') || name.includes('ROZAS');
-
-                            // Incluir si el ID es uno de los válidos
-                            const isValidById = id === 'ALCOBENDAS' || id === 'LAS_ROZAS' ||
-                                id === 'P001' || id === 'P002' ||
-                                id.includes('ALCOBENDAS') || id.includes('ROZAS');
-
-                            // Incluir si el identifier contiene los valores válidos
-                            const isValidByIdentifier = identifier.includes('ALCOBENDAS') || identifier.includes('ROZAS');
-
-                            return isValidByName || isValidById || isValidByIdentifier;
-                        });
-
-                        logger.info('✅ Parques filtrados (solo Alcobendas y Las Rozas):', validParks);
-                        setFireStations(validParks);
+                        setFireStations(parksResponse.data);
+                        logger.info('✅ Parques cargados (organización):', parksResponse.data.length);
                     } else {
                         logger.warn('No se pudieron cargar parques - respuesta inesperada');
                         setFireStations([]);

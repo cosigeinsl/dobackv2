@@ -1,7 +1,8 @@
 import { Box, CircularProgress } from '@mui/material';
 import React, { Suspense, lazy } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { FormacionProvider } from './contexts/FormacionContext';
 import { useAuth } from './contexts/AuthContext';
 
 // Layouts
@@ -43,8 +44,7 @@ import AutomatedReportsPage from './pages/AutomatedReportsPage';
 // 🆕 Visor para Formación (legacy)
 const VisorPage = lazy(() => import('./pages/VisorPage'));
 
-// 🎓 Aplicación de Formación para Emergencias
-const FormacionLayout = lazy(() => import('./components/formacion/FormacionLayout').then(m => ({ default: m.FormacionLayout })));
+// 🎓 Aplicación de Formación (rutas bajo MainLayout para mantener menú consistente)
 const LoginFormacion = lazy(() => import('./pages/formacion/LoginFormacion').then(m => ({ default: m.LoginFormacion })));
 const VisorFormacionPage = lazy(() => import('./pages/formacion/VisorFormacionPage').then(m => ({ default: m.VisorFormacionPage })));
 const CasosEstudioPage = lazy(() => import('./pages/formacion/CasosEstudioPage').then(m => ({ default: m.CasosEstudioPage })));
@@ -53,6 +53,9 @@ const EstudiantesPage = lazy(() => import('./pages/formacion/EstudiantesPage').t
 const VisorOperativoPage = lazy(() => import('./pages/formacion/VisorOperativoPage').then(m => ({ default: m.VisorOperativoPage })));
 const ComparisonPage = lazy(() => import('./pages/formacion/ComparisonPage').then(m => ({ default: m.ComparisonPage })));
 const SubidaManualPage = lazy(() => import('./pages/formacion/SubidaManualPage').then(m => ({ default: m.SubidaManualPage })));
+
+// Directory page (admin landing)
+const DirectoryPage = lazy(() => import('./pages/DirectoryPage'));
 
 // Regular imports for frequently used pages
 import { ObservabilityPage } from './components/observability/ObservabilityPage';
@@ -64,6 +67,13 @@ import Perfil from './pages/Perfil';
 import Settings from './pages/Settings';
 import UploadData from './pages/UploadData';
 import UploadPage from './pages/UploadPage';
+
+// Wrapper para rutas de formación dentro de MainLayout (mantiene menú principal y provee FormacionContext)
+const FormacionRoutesWrapper: React.FC = () => (
+    <FormacionProvider>
+        <Outlet />
+    </FormacionProvider>
+);
 
 // Loading component
 const PageLoadingSpinner = () => (
@@ -126,11 +136,18 @@ export const AppRoutes: React.FC = () => {
             <Route element={<MainLayout />}>
                 <Route path="/gestion-flota" element={
                     <ProtectedRoute>
-                        <ManagementDashboard token={localStorage.getItem('auth_token') || ''} userRole={JSON.parse(localStorage.getItem('auth_user') || '{}').role || ''} />
+                        <ManagementDashboard />
                     </ProtectedRoute>
                 } />
                 <Route path="/" element={
                     isAuthenticated ? <Navigate to="/dashboard" replace /> : <Navigate to="/login" replace />
+                } />
+                <Route path="/inicio" element={
+                    <ProtectedRoute>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <DirectoryPage />
+                        </Suspense>
+                    </ProtectedRoute>
                 } />
                 <Route path="/dashboard" element={
                     <ProtectedRoute>
@@ -373,10 +390,53 @@ export const AppRoutes: React.FC = () => {
                         </Suspense>
                     </ProtectedRoute>
                 } />
+
+                {/* Rutas de formación dentro de MainLayout: mismo menú (Panel, Puntos negros, etc.) sin cambiar a menú formación */}
+                <Route path="/formacion" element={
+                    <ProtectedRoute>
+                        <FormacionRoutesWrapper />
+                    </ProtectedRoute>
+                }>
+                    <Route index element={<Navigate to="/formacion/visor" replace />} />
+                    <Route path="visor" element={
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <VisorFormacionPage />
+                        </Suspense>
+                    } />
+                    <Route path="casos" element={
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <CasosEstudioPage />
+                        </Suspense>
+                    } />
+                    <Route path="evaluacion" element={
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <EvaluacionPage />
+                        </Suspense>
+                    } />
+                    <Route path="estudiantes" element={
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <EstudiantesPage />
+                        </Suspense>
+                    } />
+                    <Route path="visor-operativo" element={
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <VisorOperativoPage />
+                        </Suspense>
+                    } />
+                    <Route path="comparador" element={
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <ComparisonPage />
+                        </Suspense>
+                    } />
+                    <Route path="subida-manual" element={
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <SubidaManualPage />
+                        </Suspense>
+                    } />
+                </Route>
             </Route>
 
-            {/* 🎓 APLICACIÓN DE FORMACIÓN PARA EMERGENCIAS */}
-            {/* Login de formación (ruta pública) */}
+            {/* Login de formación (ruta pública); tras login redirige a /formacion/visor con MainLayout */}
             <Route path="/login-formacion" element={
                 isAuthenticated ? <Navigate to="/formacion/visor" replace /> : (
                     <Suspense fallback={<PageLoadingSpinner />}>
@@ -384,52 +444,6 @@ export const AppRoutes: React.FC = () => {
                     </Suspense>
                 )
             } />
-
-            {/* Rutas de formación (protegidas con layout propio) */}
-            <Route path="/formacion" element={
-                <ProtectedRoute>
-                    <Suspense fallback={<PageLoadingSpinner />}>
-                        <FormacionLayout />
-                    </Suspense>
-                </ProtectedRoute>
-            }>
-                <Route index element={<Navigate to="/formacion/visor" replace />} />
-                <Route path="visor" element={
-                    <Suspense fallback={<PageLoadingSpinner />}>
-                        <VisorFormacionPage />
-                    </Suspense>
-                } />
-                <Route path="casos" element={
-                    <Suspense fallback={<PageLoadingSpinner />}>
-                        <CasosEstudioPage />
-                    </Suspense>
-                } />
-                <Route path="evaluacion" element={
-                    <Suspense fallback={<PageLoadingSpinner />}>
-                        <EvaluacionPage />
-                    </Suspense>
-                } />
-                <Route path="estudiantes" element={
-                    <Suspense fallback={<PageLoadingSpinner />}>
-                        <EstudiantesPage />
-                    </Suspense>
-                } />
-                <Route path="visor-operativo" element={
-                    <Suspense fallback={<PageLoadingSpinner />}>
-                        <VisorOperativoPage />
-                    </Suspense>
-                } />
-                <Route path="comparador" element={
-                    <Suspense fallback={<PageLoadingSpinner />}>
-                        <ComparisonPage />
-                    </Suspense>
-                } />
-                <Route path="subida-manual" element={
-                    <Suspense fallback={<PageLoadingSpinner />}>
-                        <SubidaManualPage />
-                    </Suspense>
-                } />
-            </Route>
 
             {/* Ruta 404 - Redirigir según estado de autenticación */}
             <Route path="*" element={

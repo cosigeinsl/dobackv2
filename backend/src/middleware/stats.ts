@@ -162,14 +162,15 @@ const calculateStats = async (config: StatsConfig): Promise<StatsResult> => {
     };
 };
 
-// Middleware para obtener estadísticas
+// Middleware para obtener estadísticas. En rutas autenticadas inyectar org desde req.orgId/req.user.
 export const statsMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
+        const organizationId =
+            (req as any).orgId ?? (req as any).user?.organizationId ?? (req.query.organizationId != null ? String(req.query.organizationId) : undefined);
         const config: StatsConfig = {
             period: parseInt(String(req.query.period ?? 30), 10) || 30,
             vehicleId: req.query.vehicleId != null ? String(req.query.vehicleId) : undefined,
-            organizationId:
-                req.query.organizationId != null ? String(req.query.organizationId) : undefined
+            organizationId
         };
 
         const stats = await calculateStats(config);

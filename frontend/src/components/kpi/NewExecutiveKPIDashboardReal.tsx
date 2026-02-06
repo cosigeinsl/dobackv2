@@ -144,7 +144,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                 logger.info('🔄 Cargando datos reales desde PostgreSQL...');
 
                 // 1. Obtener datos reales del dashboard desde PostgreSQL
-                const dashboardResponse = await fetch('/api/kpi/dashboard', {
+                const dashboardResponse = await fetch('/api/kpis/dashboard', {
                     method: 'GET',
                     headers: {
                         'Content-Type': 'application/json',

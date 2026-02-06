@@ -7,7 +7,10 @@ const LOG_LEVELS = {
     ERROR: 3
 };
 
-const CURRENT_LOG_LEVEL = LOG_LEVELS.INFO;
+// En desarrollo mostrar DEBUG; en producción INFO (Vite: import.meta.env.DEV)
+const CURRENT_LOG_LEVEL = typeof import.meta !== 'undefined' && import.meta.env?.DEV
+    ? LOG_LEVELS.DEBUG
+    : LOG_LEVELS.INFO;
 
 const CONSOLE_METHODS: Record<keyof typeof LOG_LEVELS, (message?: any, ...optional: any[]) => void> = {
     DEBUG: console.debug.bind(console),

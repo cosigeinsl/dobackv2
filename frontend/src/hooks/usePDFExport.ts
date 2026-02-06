@@ -156,12 +156,23 @@ export const usePDFExport = () => {
     /**
      * Exporta una pestaña con el servicio mejorado
      */
+    const BIG_PDF_THRESHOLD = 500;
+
     const exportEnhancedTabToPDF = useCallback(async (exportData: EnhancedTabExportData) => {
         try {
+            if (exportData.exportOptions?.includeAllEvents) {
+                const totalItems =
+                    (exportData.speedViolations?.length ?? 0) +
+                    (exportData.blackSpots?.length ?? 0) +
+                    (exportData.timelineEvents?.length ?? 0);
+                if (totalItems > BIG_PDF_THRESHOLD && !window.confirm('El PDF puede ser muy grande y tardar varios minutos. ¿Continuar?')) {
+                    return;
+                }
+            }
+
             setIsExporting(true);
             setExportError(null);
 
-            // Agregar filtros globales y usuario al exportData
             exportData.filters = {
                 ...exportData.filters,
                 vehicle: vehicleFilterLabel,
@@ -171,7 +182,7 @@ export const usePDFExport = () => {
                 } : undefined
             };
 
-            exportData.generatedBy = user?.username || 'Usuario';
+            exportData.generatedBy = user?.name || user?.email || 'Usuario';
 
             await enhancedPDFExportService.generateEnhancedTabPDF(exportData);
 

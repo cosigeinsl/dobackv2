@@ -20,7 +20,7 @@ const getApiBaseUrl = (): string => {
 };
 
 const API_BASE_URL = getApiBaseUrl();
-const API_TIMEOUT = parseInt(process.env.REACT_APP_API_TIMEOUT || '30000', 10);
+const API_TIMEOUT = parseInt((import.meta.env.VITE_API_TIMEOUT as string) || '30000', 10);
 
 // Endpoints del dashboard
 export const DASHBOARD_ENDPOINTS = {
@@ -54,6 +54,8 @@ export const DEVICE_ENDPOINTS = {
 export const SPEED_ENDPOINTS = {
     VIOLATIONS: `${API_BASE_URL}/api/speed/violations`,
     CRITICAL_ZONES: `${API_BASE_URL}/api/speed/critical-zones`,
+    /** Bootstrap: violations + stats + summary + criticalZones en una respuesta */
+    SUMMARY: `${API_BASE_URL}/api/speed/summary`,
 } as const;
 
 // Endpoints de puntos negros
@@ -121,14 +123,14 @@ export const createOrgHeaders = (token: string, organizationId: string) => ({
 
 // Configuración de proveedores de mapas
 export const MAP_CONFIG = {
-    TOMTOM_KEY: process.env.REACT_APP_TOMTOM_API_KEY || 'u8wN3BM4AMzDGGC76lLF14vHblDP37HG',
-    RADAR_KEY: process.env.REACT_APP_RADAR_API_KEY || '',
-    GOOGLE_MAPS_KEY: process.env.REACT_APP_GOOGLE_MAPS_API_KEY || '',
+    TOMTOM_KEY: (import.meta.env.VITE_TOMTOM_API_KEY as string) || 'u8wN3BM4AMzDGGC76lLF14vHblDP37HG',
+    RADAR_KEY: (import.meta.env.VITE_RADAR_API_KEY as string) || '',
+    GOOGLE_MAPS_KEY: (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string) || '',
 } as const;
 
 // Configuración de Google Maps APIs
 export const GOOGLE_MAPS_CONFIG = {
-    API_KEY: process.env.REACT_APP_GOOGLE_MAPS_API_KEY || '',
+    API_KEY: (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string) || '',
 
     // Endpoints de Google Maps APIs
     ROUTES_API: 'https://routes.googleapis.com/directions/v2:computeRoutes',

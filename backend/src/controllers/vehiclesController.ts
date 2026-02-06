@@ -11,8 +11,8 @@ export async function getVehicles(req: Request, res: Response) {
         const userRole = (req as any).user?.role;
         const { parkId } = req.query;
 
-        // Para usuarios ADMIN sin organización, devolver lista vacía
-        if (!organizationId && userRole === 'ADMIN') {
+        // Sin organizationId no devolver vehículos (evitar where vacío / filtraje omitido por Prisma)
+        if (!organizationId) {
             return res.json({
                 success: true,
                 data: []
@@ -71,10 +71,10 @@ export async function getVehicle(req: Request, res: Response) {
         const vehicle = await prisma.vehicle.findFirst({
             where: { id: req.params.id, organizationId },
         });
-        if (!vehicle) return res.status(404).json({ error: 'Vehículo no encontrado' });
-        res.json(vehicle);
+        if (!vehicle) return res.status(404).json({ success: false, error: 'Vehículo no encontrado' });
+        res.json({ success: true, data: vehicle });
     } catch (err) {
-        res.status(500).json({ error: 'Error al obtener vehículo' });
+        res.status(500).json({ success: false, error: 'Error al obtener vehículo' });
     }
 }
 
@@ -87,9 +87,9 @@ export async function createVehicle(req: Request, res: Response) {
                 organizationId,
             },
         });
-        res.status(201).json(vehicle);
+        res.status(201).json({ success: true, data: vehicle });
     } catch (err) {
-        res.status(400).json({ error: 'Error al crear vehículo' });
+        res.status(400).json({ success: false, error: 'Error al crear vehículo' });
     }
 }
 
@@ -101,14 +101,14 @@ export async function updateVehicle(req: Request, res: Response) {
             data: req.body,
         });
         if (vehicle.count === 0) {
-            return res.status(404).json({ error: 'Vehículo no encontrado' });
+            return res.status(404).json({ success: false, error: 'Vehículo no encontrado' });
         }
         const updated = await prisma.vehicle.findUnique({
             where: { id: req.params.id },
         });
-        res.json(updated);
+        res.json({ success: true, data: updated });
     } catch (err) {
-        res.status(400).json({ error: 'Error al actualizar vehículo' });
+        res.status(400).json({ success: false, error: 'Error al actualizar vehículo' });
     }
 }
 
@@ -119,10 +119,10 @@ export async function deleteVehicle(req: Request, res: Response) {
             where: { id: req.params.id, organizationId },
         });
         if (deleted.count === 0) {
-            return res.status(404).json({ error: 'Vehículo no encontrado' });
+            return res.status(404).json({ success: false, error: 'Vehículo no encontrado' });
         }
-        res.status(204).send();
+        res.json({ success: true, data: null, message: 'Vehículo eliminado' });
     } catch (err) {
-        res.status(400).json({ error: 'Error al eliminar vehículo' });
+        res.status(400).json({ success: false, error: 'Error al eliminar vehículo' });
     }
 } 

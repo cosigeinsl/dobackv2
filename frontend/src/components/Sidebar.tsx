@@ -33,6 +33,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useColorMode } from '../contexts/ThemeModeContext';
+import { apiService } from '../services/api';
 
 interface Vehicle {
     id: string;
@@ -53,17 +54,13 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
     const [vehicles, setVehicles] = useState<Vehicle[]>([]);
     const [selectedVehicle, setSelectedVehicle] = useState<string>('');
 
-    // Obtener vehículos de la organización del usuario
+    // Obtener vehículos de la organización del usuario (apiService envía token y usa respuesta estándar)
     useEffect(() => {
         const fetchVehicles = async () => {
             try {
-                const response = await fetch('/api/vehicles', {
-                    credentials: 'include'
-                });
-                if (response.ok) {
-                    const data = await response.json();
-                    setVehicles(data);
-                }
+                const response = await apiService.get<{ success?: boolean; data?: Vehicle[] }>('/api/vehicles');
+                const list = response?.data ?? [];
+                setVehicles(Array.isArray(list) ? list : []);
             } catch (err) {
                 logger.error('Error fetching vehicles:', err);
             }

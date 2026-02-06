@@ -3,6 +3,15 @@
 
 ---
 
+## 🏗️ ARQUITECTURA ACTUAL (actualizado 2026)
+
+- **Exportación Avanzada (modal PDF):** Generación en **cliente** mediante `enhancedPDFExportService.ts`. Los tabs (KPIs, Velocidad, Puntos Negros, etc.) registran una función que construye `exportData` y llama a `exportEnhancedTabToPDF`. Las opciones del modal se leen con `getOptions()` desde `PDFExportOptionsContext` (vía ref para evitar closures obsoletas).
+- **Exportación desde useExport (telemetría/sesiones/eventos):** Parte de los PDFs se generan en **servidor** (rutas como `/api/reports/dashboard-pdf`, `/api/telemetry-v2/.../export/pdf`); el frontend usa `pdfExport.ts` para llamar a esas rutas. Las opciones no están unificadas con el modal avanzado.
+- **Límites:** `frontend/src/utils/pdfLimits.ts` define MAX_EVENTS_IN_TABLE, MAX_VIOLATIONS_IN_TABLE, MAX_BLACKSPOTS_IN_TABLE, MAX_ROWS_IN_TABLE, etc. Se aplican en los builders de cada tab y de nuevo en el servicio como red de seguridad.
+- **Módulos de render:** Portada y fallback de mapa están extraídos en `frontend/src/services/pdfExport/` (renderCover, renderMap, theme, utils).
+
+---
+
 ## 📋 CONTEXTO DEL SISTEMA
 
 ### **¿Qué es DobackSoft?**
@@ -43,17 +52,18 @@ DobackSoft (StabilSafe V3) es un **sistema de análisis de estabilidad vehicular
 - Muestra opciones específicas según la página
 - Permite configurar qué incluir en el PDF
 
-**Opciones disponibles:**
+**Opciones disponibles (tipo unificado en `frontend/src/types/pdfExport.ts`):**
 - ✅ `includeKPIs` - Incluir KPIs
 - ✅ `includeCharts` - Incluir gráficas
 - ✅ `includeMaps` - Incluir mapas
 - ✅ `includeEvents` - Incluir eventos
 - ✅ `includeTables` - Incluir tablas
-- ✅ `includeAllEvents` - Incluir todos los eventos (no solo top 20/50/100)
+- ✅ `includeAllEvents` - Incluir todos los eventos (respetando límites de `pdfLimits.ts`)
 - ✅ `includeOperationalKeys` - Claves operacionales (solo Panel/Estados)
-- ✅ `includeEventDetails` - Detalles de eventos
 - ✅ `includeFullDayMap` - Mapa día completo (solo Sesiones)
 - ✅ `includeSessionAnalysis` - Análisis de sesiones (solo Sesiones)
+
+**Nota:** No se exponen en la UI "Modo Ligero" ni "Incluir Detalles de Eventos"; el servicio aplica valores por defecto de calidad/resolución internamente.
 
 **Al confirmar (línea 198-222):**
 ```typescript

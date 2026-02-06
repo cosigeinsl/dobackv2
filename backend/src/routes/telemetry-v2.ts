@@ -28,6 +28,9 @@ router.get('/test', (req, res) => {
 router.get('/sessions', unifiedCacheMiddleware, telemetryController.getSessions);
 router.get('/sessions/all', telemetryController.getAllSessions);
 router.get('/sessions/daily-summary', unifiedCacheMiddleware, telemetryController.getDailySummary);
+router.get('/sessions/available-dates', unifiedCacheMiddleware, telemetryController.getAvailableDates);
+// Bootstrap del visor: sesiones + daily-summary en una sola respuesta (menos round-trips)
+router.get('/visor/bootstrap', unifiedCacheMiddleware, telemetryController.getVisorBootstrap);
 router.get('/sessions/:id', telemetryController.getSession);
 router.get('/sessions/:id/points', telemetryController.getSessionPoints);
 // ✅ NUEVO: Endpoints de ruta paginada para mejor UX

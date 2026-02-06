@@ -60,6 +60,8 @@ interface DualTimelineViewerProps {
     primarySessionId?: string; // ✅ ID de sesión directo (tiene prioridad sobre búsqueda por fecha/vehículo)
     comparisonSessionId: string | null;
     onComparisonSelect: (sessionId: string | null) => void;
+    /** Callback con el índice actual del timeline principal (para sincronizar HUD 3D en vista avanzada) */
+    onPrimaryCurrentIdxChange?: (currentIdx: number) => void;
 }
 
 export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
@@ -68,7 +70,8 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
     primaryDate,
     primarySessionId,
     comparisonSessionId,
-    onComparisonSelect
+    onComparisonSelect,
+    onPrimaryCurrentIdxChange
 }) => {
     const primaryTimelineRef = useRef<OperationalTimelinePlayerRef>(null);
     const comparisonTimelineRef = useRef<OperationalTimelinePlayerRef>(null);
@@ -449,6 +452,7 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                                             puntos: primaryTimelineData.ruta?.puntos || [],
                                             bounds: primaryTimelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
                                         }}
+                                        onCurrentIdxChange={onPrimaryCurrentIdxChange}
                                     />
                                 </Box>
                             </Box>
@@ -510,9 +514,9 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                         </Box>
                     </Box>
                 ) : (
-                    // Modo single: un solo timeline
-                    <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                        <Box sx={{ flex: 1, overflow: 'auto' }}>
+                    // Modo single: sin scroll, timeline con altura mínima para ver mapa completo
+                    <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 680, overflow: 'visible' }}>
+                        <Box sx={{ flex: 1, minHeight: 680, overflow: 'hidden' }}>
                             <OperationalTimelinePlayer
                                 ref={primaryTimelineRef}
                                 timeline={primaryTimelineData.timeline || []}
@@ -527,12 +531,14 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                                     puntos: primaryTimelineData.ruta?.puntos || [],
                                     bounds: primaryTimelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
                                 }}
+                                onCurrentIdxChange={onPrimaryCurrentIdxChange}
+                                noRootScroll
                             />
                         </Box>
 
-                        {/* Narrativas (solo en modo single) */}
+                        {/* Narrativas (solo en modo single) - sin scroll, todo visible */}
                         {primaryNarratives && (
-                            <Box sx={{ maxHeight: 200, overflow: 'auto', borderTop: '1px solid', borderColor: 'divider' }}>
+                            <Box sx={{ borderTop: '1px solid', borderColor: 'divider', overflow: 'visible' }}>
                                 <NarrativeViewer
                                     narrativas={primaryNarratives}
                                     isLoading={narrativesLoading}

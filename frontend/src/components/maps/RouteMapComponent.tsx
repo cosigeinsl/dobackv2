@@ -18,6 +18,7 @@ import {
 } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
 import { getStabilitySeverityColor, getSpeedSeverityColor } from '../../constants/severityColors';
+import { filterPointsInMadridLatLng, isPointInMadrid } from '../../utils/mapHelpers';
 import { logger } from '../../utils/logger';
 import ClusterPopup from '../ClusterPopup';
 import EventDetailsErrorBoundary from '../EventDetailsErrorBoundary';
@@ -224,6 +225,13 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
     events,
     vehicleName
 }) => {
+    // Solo puntos dentro de la Comunidad de Madrid (ni mapa ni comparador muestran puntos fuera)
+    const routeMadrid = useMemo(() => filterPointsInMadridLatLng(route || []), [route]);
+    const eventsMadrid = useMemo(() =>
+        (events || []).filter((e) => e.lat != null && e.lng != null && isPointInMadrid(e.lat, e.lng)),
+        [events]
+    );
+
     // ✅ SOLUCIÓN DEFINITIVA: Estado para el Canvas Renderer
     // Se creará dentro del contexto del mapa usando CanvasRendererProvider
     const [canvasRenderer, setCanvasRenderer] = React.useState<any>(undefined);
@@ -301,12 +309,12 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
         };
     }, []);
 
-    // Agrupar puntos por sesión
+    // Agrupar puntos por sesión (solo Madrid)
     const sessionPointsMap = useMemo(() => {
         const map = new Map<string, RoutePoint[]>();
-        if (route.length > 0) {
-            route.forEach(point => {
-                const sessionId = (point as any).sessionId || (route[0] as any).sessionId || 'default';
+        if (routeMadrid.length > 0) {
+            routeMadrid.forEach(point => {
+                const sessionId = (point as any).sessionId || (routeMadrid[0] as any).sessionId || 'default';
                 if (!map.has(sessionId)) {
                     map.set(sessionId, []);
                 }
@@ -323,7 +331,7 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
             });
         }
         return map;
-    }, [route]);
+    }, [routeMadrid]);
 
     // Paleta de colores para recorridos
     const palette = [
@@ -332,9 +340,9 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
         '#7c3aed', '#f43f5e', '#10b981', '#3b82f6', '#f59e0b', '#ec4899'
     ];
 
-    // Crear marcadores de eventos (igual que Puntos Negros)
+    // Crear marcadores de eventos (solo Madrid)
     const eventMarkers = useMemo(() => {
-        const filteredEvents = events.filter(event => event.lat && event.lng);
+        const filteredEvents = eventsMadrid.filter(event => event.lat && event.lng);
 
         return filteredEvents.map((event, index) => {
             const isCluster = (event.clusterFrequency && event.clusterFrequency > 1) || (event.groupedCount && event.groupedCount > 1);
@@ -698,14 +706,14 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                 </CircleMarker>
             );
         });
-    }, [events]);
+    }, [eventsMadrid]);
 
     // Crear polylines y marcadores de inicio/fin
     // ✅ Incluir canvasRenderer en las dependencias para re-renderizar cuando esté disponible
     const routeElements = useMemo(() => {
         const elements: React.ReactNode[] = [];
 
-        if (route.length < 2 || sessionPointsMap.size === 0) {
+        if (routeMadrid.length < 2 || sessionPointsMap.size === 0) {
             return elements;
         }
 
@@ -733,13 +741,13 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
             };
 
             // Verificar si hay eventos en las posiciones de inicio/fin
-            const hasEventAtStartPoint = events.some((e: any) =>
+            const hasEventAtStartPoint = eventsMadrid.some((e: any) =>
                 e.lat && e.lng &&
                 Math.abs(e.lat - firstPoint.lat) < 0.0001 &&
                 Math.abs(e.lng - firstPoint.lng) < 0.0001
             );
 
-            const hasEventAtEndPoint = events.some((e: any) =>
+            const hasEventAtEndPoint = eventsMadrid.some((e: any) =>
                 e.lat && e.lng &&
                 Math.abs(e.lat - lastPoint.lat) < 0.0001 &&
                 Math.abs(e.lng - lastPoint.lng) < 0.0001
@@ -868,11 +876,11 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
         });
 
         return elements;
-    }, [route, sessionPointsMap, events, vehicleName, palette, canvasRenderer]);
+    }, [routeMadrid, sessionPointsMap, eventsMadrid, vehicleName, palette, canvasRenderer]);
 
-    // Calcular bounds para fitBounds - ESPERAR a que el Polyline se renderice
+    // Calcular bounds para fitBounds - ESPERAR a que el Polyline se renderice (solo Madrid)
     React.useEffect(() => {
-        if (route.length > 0 && mapRef.current) {
+        if (routeMadrid.length > 0 && mapRef.current) {
             // ✅ CORRECCIÓN: Esperar a que el Polyline se renderice antes de hacer fitBounds
             // Esto evita que el mapa se desplace cuando el Polyline se renderiza después
             const waitForPolylineAndFitBounds = async () => {
@@ -885,7 +893,7 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                 
                 if (mapRef.current) {
                     const bounds = L.latLngBounds(
-                        route.map(p => [p.lat, p.lng] as [number, number])
+                        routeMadrid.map(p => [p.lat, p.lng] as [number, number])
                     );
                     
                     // Invalidar tamaño antes de fitBounds
@@ -903,9 +911,9 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
             
             waitForPolylineAndFitBounds();
         }
-    }, [route]);
+    }, [routeMadrid]);
 
-    if (!route || route.length === 0) {
+    if (!routeMadrid || routeMadrid.length === 0) {
         return (
             <div className="h-full flex items-center justify-center" style={{ backgroundColor: '#ffffff' }}>
                 <div className="flex flex-col items-center gap-2 text-slate-600 p-3">

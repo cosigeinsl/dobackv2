@@ -8,8 +8,7 @@ import { logger } from '../utils/logger';
 export const getExecutiveDashboardHandler = async (req: Request, res: Response) => {
     try {
         const { period = 'day', vehicle_id, vehicle_ids, fire_station_id } = req.query;
-        const user = req.user as any;
-        const organizationId = user?.organizationId || req.query.organizationId as string;
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
 
         // Usar fechas del frontend o calcular según el período
         const startDateParam = req.query.startDate as string;
