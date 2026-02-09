@@ -7,7 +7,7 @@ import {
     retryReportHandler
 } from '../controllers/reportController';
 import { authenticate, extractOrganizationId } from '../middleware/auth';
-import { ReportService } from '../services/ReportService';
+import { ReportService } from '../services/reportService';
 
 const router = Router();
 
