@@ -2,16 +2,16 @@
  * Botón de exportación de informes para formación
  */
 
-import { Download as DownloadIcon, PictureAsPdf as PdfIcon, Description as WordIcon } from '@mui/icons-material';
-import {
-    Button,
-    Menu,
-    MenuItem,
-    ListItemIcon,
-    ListItemText,
-    CircularProgress,
-    Tooltip
-} from '@mui/material';
+import WordIcon from '@mui/icons-material/Description';
+import DownloadIcon from '@mui/icons-material/Download';
+import PdfIcon from '@mui/icons-material/PictureAsPdf';
+import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Tooltip from '@mui/material/Tooltip';
 import React, { useState } from 'react';
 import { useFormacionReport } from '../../hooks/useFormacionReport';
 import { logger } from '../../utils/logger';

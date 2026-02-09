@@ -6,8 +6,8 @@ import { config } from './config/env';
 import { prisma } from './lib/prisma';
 import { apiLimiter, attackDetector, authLimiter, requestSizeLimiter, securityHeaders, uploadLimiter } from './middleware/security';
 import { DatabaseOptimizationService } from './services/DatabaseOptimizationService';
-import { realTimeGPSService } from './services/realTimeGPSService';
 import { WebSocketService } from './services/WebSocketService';
+import { sendError } from './utils/apiResponse';
 import { logger } from './utils/logger';
 
 const app = express();
@@ -35,8 +35,8 @@ app.use(compression({
 // CORS
 app.use(cors(config.cors));
 
-// Rate limiting
-app.use('/api/auth/login', authLimiter);
+// Rate limiting (M6-2: login y register bajo el mismo límite)
+app.use('/api/auth', authLimiter);
 app.use('/api/upload', uploadLimiter);
 app.use('/api', apiLimiter);
 
@@ -46,55 +46,6 @@ app.use(requestSizeLimiter('50MB'));
 // Parsing
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
-
-// Logging de requests
-app.use((req, res, next) => {
-    logger.info('Request recibido', {
-        method: req.method,
-        url: req.url,
-        ip: req.ip,
-        userAgent: req.get('User-Agent'),
-    });
-    next();
-});
-
-// Ruta explícita para eliminar todos los datos de un vehículo (evita 404 por orden de rutas en /api)
-import { authenticate } from './middleware/auth';
-import { requireOrg } from './middleware/requireOrg';
-import { deleteAllVehicleData } from './services/VehicleDataDeletionService';
-
-app.post('/api/ingestion/delete-vehicle-all-data', authenticate, requireOrg, async (req: any, res: any) => {
-    try {
-        const user = req.user;
-        const orgId = req.orgId;
-        const { vehicleId } = req.body || {};
-        const isAdmin = user?.role === 'ADMIN';
-        const isManager = user?.role === 'MANAGER';
-        const isAllowedEmail = user?.email === 'ahermoso@rugexport.de';
-        if (!isAdmin && !(isManager && isAllowedEmail)) {
-            return res.status(403).json({ success: false, error: 'No tienes permisos para eliminar datos de vehículos' });
-        }
-        if (!vehicleId || typeof vehicleId !== 'string') {
-            return res.status(400).json({ success: false, error: 'vehicleId es obligatorio' });
-        }
-        if (!orgId) {
-            return res.status(400).json({ success: false, error: 'Organization ID requerido' });
-        }
-        const result = await deleteAllVehicleData(vehicleId.trim(), orgId);
-        if (!result.success) {
-            return res.status(400).json({ success: false, error: result.message });
-        }
-        return res.json({
-            success: true,
-            message: result.message,
-            vehicleName: result.vehicleName,
-            vehicleIdentifier: result.vehicleIdentifier,
-        });
-    } catch (error: any) {
-        logger.error('Error eliminando datos del vehículo', error);
-        return res.status(500).json({ success: false, error: error?.message || 'Error al eliminar datos del vehículo' });
-    }
-});
 
 // Rutas
 import routes from './routes';
@@ -109,15 +60,28 @@ app.get('/health', (req, res) => {
     });
 });
 
-// Error handling
-app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
-    logger.error('Error no manejado', { error: err.message, stack: err.stack });
-    res.status(500).json({ error: 'Error interno del servidor' });
+// Error handling (unificado: formato api-response con requestId/path/method; logging por severidad)
+app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    if (res.headersSent) return;
+    const statusCode = err?.statusCode ?? err?.status ?? 500;
+    const code = err?.code ?? err?.name ?? 'INTERNAL_ERROR';
+    const message = statusCode >= 500 && process.env.NODE_ENV === 'production'
+        ? 'Error interno del servidor'
+        : (err?.message || 'Error interno del servidor');
+    const requestId = (req as any).requestId ?? (req.headers['x-request-id'] as string) ?? undefined;
+    const context = { requestId, path: req.path, method: req.method, details: err?.details };
+    if (statusCode >= 500) {
+        logger.error('Error no manejado', { error: err?.message, stack: err?.stack, path: req.path, method: req.method, requestId });
+    } else {
+        logger.warn('Error cliente', { error: err?.message, code, statusCode, path: req.path, requestId });
+    }
+    sendError(res, message, statusCode, code, context);
 });
 
-// 404 handler
+// 404 handler (formato estándar con requestId/path/method)
 app.use('*', (req, res) => {
-    res.status(404).json({ error: 'Endpoint no encontrado' });
+    const requestId = (req as any).requestId ?? (req.headers['x-request-id'] as string) ?? undefined;
+    sendError(res, 'Endpoint no encontrado', 404, 'NOT_FOUND', { requestId, path: req.path, method: req.method });
 });
 
 // ❌ DESACTIVADO: Servicio GPS en tiempo real para Bomberos Madrid

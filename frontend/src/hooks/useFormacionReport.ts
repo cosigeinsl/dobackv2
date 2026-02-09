@@ -2,7 +2,8 @@
  * Hook para generar informes avanzados de formación
  */
 
-import { useState, useCallback } from 'react';
+import { useCallback, useState } from 'react';
+import { FORMATION_REPORT_ENDPOINTS } from '../config/api';
 import { apiService } from '../services/api';
 import { logger } from '../utils/logger';
 
@@ -52,7 +53,7 @@ export const useFormacionReport = (): UseFormacionReportResult => {
                 filePath: string;
                 size: number;
                 downloadUrl: string;
-            }>('/api/formacion/reports/generate', {
+            }>(FORMATION_REPORT_ENDPOINTS.GENERATE, {
                 type,
                 sessionIds,
                 format,

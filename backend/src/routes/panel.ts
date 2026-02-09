@@ -11,6 +11,26 @@ const panelController = new PanelController();
 router.use(authenticate);
 router.use(requireOrg);
 
+// GET /api/panel — raíz (Swagger / clientes que llaman a la base)
+router.get('/', (_req, res) => {
+    res.json({
+        success: true,
+        data: {
+            message: 'Panel API',
+            links: {
+                kpis: '/api/panel/kpis',
+                vehiclesStats: '/api/panel/vehicles/stats',
+                timeStats: '/api/panel/time/stats',
+                speedStats: '/api/panel/speed/stats',
+                geofenceStats: '/api/panel/geofence/stats',
+                alerts: '/api/panel/alerts',
+                realtime: '/api/panel/realtime',
+                executiveSummary: '/api/panel/executive-summary'
+            }
+        }
+    });
+});
+
 // Rutas de KPIs
 router.get('/kpis', panelController.getKPIs);
 router.get('/vehicles/stats', panelController.getVehicleStats);

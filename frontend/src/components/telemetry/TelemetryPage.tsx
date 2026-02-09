@@ -1,34 +1,30 @@
-import {
-    Assessment,
-    Download,
-    FilterList,
-    Pause,
-    PlayArrow,
-    Stop,
-    Timeline
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    FormControl,
-    FormControlLabel,
-    Grid,
-    IconButton,
-    InputLabel,
-    MenuItem,
-    Select,
-    Slider,
-    Stack,
-    Switch,
-    Tab,
-    Tabs,
-    Typography
-} from '@mui/material';
+import Assessment from '@mui/icons-material/Assessment';
+import Download from '@mui/icons-material/Download';
+import FilterList from '@mui/icons-material/FilterList';
+import Pause from '@mui/icons-material/Pause';
+import PlayArrow from '@mui/icons-material/PlayArrow';
+import Stop from '@mui/icons-material/Stop';
+import Timeline from '@mui/icons-material/Timeline';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import FormControl from '@mui/material/FormControl';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import Slider from '@mui/material/Slider';
+import Stack from '@mui/material/Stack';
+import Switch from '@mui/material/Switch';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
 import { useEffect, useMemo, useState } from 'react';
 import { useReplay } from '../../hooks/useReplay';
 import { useTelemetryData } from '../../hooks/useTelemetryData';
@@ -39,7 +35,7 @@ import {
     TelemetryPointDTO
 } from '../../types/telemetry';
 import { logger } from '../../utils/logger';
-import { TelemetryMapAdvanced } from './TelemetryMapAdvanced';
+import TelemetryMapAdvanced from './TelemetryMapAdvanced';
 
 interface TelemetryPageProps {
     initialSessionId?: string;
@@ -364,7 +360,7 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({ initialSessionId }
                         <Button
                             variant="contained"
                             startIcon={<Download />}
-                            onClick={() => handleExport('CSV', { format: 'CSV', includePoints: true, includeEvents: true, dateRange: { from: '', to: '' } })}
+                            onClick={() => handleExport('CSV', { format: 'CSV', includePoints: true, includeEvents: true, includeHeatmap: false, dateRange: { from: '', to: '' } })}
                             disabled={!selectedSessionId}
                         >
                             Exportar CSV
@@ -373,7 +369,7 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({ initialSessionId }
                         <Button
                             variant="contained"
                             startIcon={<Download />}
-                            onClick={() => handleExport('PDF', { format: 'PDF', includeHeatmap: true, includeEvents: true, includeKPIs: true })}
+                            onClick={() => handleExport('PDF', { format: 'PDF', includeHeatmap: true, includeEvents: true, includePoints: true, dateRange: { from: '', to: '' } })}
                             disabled={!selectedSessionId}
                         >
                             Exportar PDF

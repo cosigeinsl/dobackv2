@@ -1,10 +1,13 @@
-import {
-    CheckCircle as CheckIcon,
-    LocationOn as LocationIcon,
-    Timeline as TimelineIcon,
-    Warning as WarningIcon
-} from '@mui/icons-material';
-import { Box, Card, CardContent, Grid, Stack, Typography } from '@mui/material';
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import LocationIcon from '@mui/icons-material/LocationOn';
+import TimelineIcon from '@mui/icons-material/Timeline';
+import WarningIcon from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Grid from '@mui/material/Grid';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 import { Geofence } from '../../types/geofence';
 

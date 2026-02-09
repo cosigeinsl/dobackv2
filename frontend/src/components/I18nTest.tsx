@@ -17,13 +17,13 @@ const I18nTest: React.FC = () => {
 
             <h4>🔍 Pruebas de traducción:</h4>
             <ul>
-                <li><strong>doback_soft_v2:</strong> "{t('doback_soft_v2')}"</li>
-                <li><strong>estabilidad:</strong> "{t('estabilidad')}"</li>
-                <li><strong>telemetria_1:</strong> "{t('telemetria_1')}"</li>
-                <li><strong>modo_oscuro:</strong> "{t('modo_oscuro')}"</li>
-                <li><strong>perfil:</strong> "{t('perfil')}"</li>
-                <li><strong>ajustes:</strong> "{t('ajustes')}"</li>
-                <li><strong>cargando_2:</strong> "{t('cargando_2')}"</li>
+                <li><strong>doback_soft_v2:</strong> &quot;{t('doback_soft_v2')}&quot;</li>
+                <li><strong>estabilidad:</strong> &quot;{t('estabilidad')}&quot;</li>
+                <li><strong>telemetria_1:</strong> &quot;{t('telemetria_1')}&quot;</li>
+                <li><strong>modo_oscuro:</strong> &quot;{t('modo_oscuro')}&quot;</li>
+                <li><strong>perfil:</strong> &quot;{t('perfil')}&quot;</li>
+                <li><strong>ajustes:</strong> &quot;{t('ajustes')}&quot;</li>
+                <li><strong>cargando_2:</strong> &quot;{t('cargando_2')}&quot;</li>
             </ul>
 
             <h4>🌍 Idiomas disponibles:</h4>

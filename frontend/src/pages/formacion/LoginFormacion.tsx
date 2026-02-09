@@ -17,30 +17,26 @@
  * - Estados de carga mejorados
  */
 
-import React, { useEffect, useState, useRef } from 'react';
-import {
-    Alert,
-    Box,
-    Button,
-    Checkbox,
-    CircularProgress,
-    Container,
-    FormControlLabel,
-    IconButton,
-    InputAdornment,
-    Paper,
-    TextField,
-    Typography
-} from '@mui/material';
-import {
-    Email as EmailIcon,
-    Lock as LockIcon,
-    Visibility as VisibilityIcon,
-    VisibilityOff as VisibilityOffIcon,
-    LocalFireDepartment as FireIcon,
-    School as SchoolIcon
-} from '@mui/icons-material';
-import { useNavigate, useLocation } from 'react-router-dom';
+import EmailIcon from '@mui/icons-material/Email';
+import FireIcon from '@mui/icons-material/LocalFireDepartment';
+import LockIcon from '@mui/icons-material/Lock';
+import SchoolIcon from '@mui/icons-material/School';
+import VisibilityIcon from '@mui/icons-material/Visibility';
+import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import CircularProgress from '@mui/material/CircularProgress';
+import Container from '@mui/material/Container';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import IconButton from '@mui/material/IconButton';
+import InputAdornment from '@mui/material/InputAdornment';
+import Paper from '@mui/material/Paper';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import React, { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { authService } from '../../services/auth';
 import { logger } from '../../utils/logger';
@@ -94,7 +90,7 @@ export const LoginFormacion: React.FC = () => {
     const [rememberMe, setRememberMe] = useState(true);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    
+
     // Estados de validación
     const [emailError, setEmailError] = useState<string | null>(null);
     const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -130,7 +126,7 @@ export const LoginFormacion: React.FC = () => {
                     const remainingTime = Math.ceil((LOCKOUT_DURATION - timeSinceLastAttempt) / 1000);
                     setIsLocked(true);
                     setLockoutTime(remainingTime);
-                    
+
                     // Actualizar contador cada segundo
                     const interval = setInterval(() => {
                         const newRemaining = Math.ceil((LOCKOUT_DURATION - (Date.now() - attempts.timestamp)) / 1000);
@@ -143,7 +139,7 @@ export const LoginFormacion: React.FC = () => {
                             setLockoutTime(newRemaining);
                         }
                     }, 1000);
-                    
+
                     return () => clearInterval(interval);
                 } else {
                     clearFailedAttempts();
@@ -152,7 +148,7 @@ export const LoginFormacion: React.FC = () => {
                 }
             }
         };
-        
+
         checkLockout();
     }, []);
 
@@ -171,24 +167,24 @@ export const LoginFormacion: React.FC = () => {
         // Solo redirigir si está autenticado Y tiene organizationId
         if (isAuthenticated && user?.organizationId) {
             const from = (location.state as any)?.from?.pathname || '/formacion/visor';
-            logger.info('✅ Usuario autenticado y listo, redirigiendo', { 
+            logger.info('✅ Usuario autenticado y listo, redirigiendo', {
                 organizationId: user.organizationId,
                 userId: user.id,
                 hasLoginSuccessFlag: loginSuccessRef.current,
                 targetPath: from
             });
-            
+
             // Reset flag si estaba activo
             if (loginSuccessRef.current) {
                 loginSuccessRef.current = false;
             }
-            
+
             // Pequeño delay para asegurar que todos los contextos estén actualizados
             const timeoutId = setTimeout(() => {
                 logger.info('🚀 Ejecutando navegación a:', from);
                 navigate(from, { replace: true });
             }, 300);
-            
+
             return () => {
                 clearTimeout(timeoutId);
                 logger.info('🧹 Limpiando timeout de redirección');
@@ -209,7 +205,7 @@ export const LoginFormacion: React.FC = () => {
         const value = e.target.value.trim();
         setEmail(value);
         setError(null);
-        
+
         if (value && !validateEmail(value)) {
             setEmailError('Por favor, introduce un email válido');
         } else {
@@ -222,7 +218,7 @@ export const LoginFormacion: React.FC = () => {
         const value = e.target.value;
         setPassword(value);
         setError(null);
-        
+
         if (value && value.length < MIN_PASSWORD_LENGTH) {
             setPasswordError(`La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres`);
         } else {
@@ -234,7 +230,7 @@ export const LoginFormacion: React.FC = () => {
     const handleRememberMeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const checked = e.target.checked;
         setRememberMe(checked);
-        
+
         if (!checked) {
             localStorage.removeItem(REMEMBERED_EMAIL_KEY);
         }
@@ -283,17 +279,17 @@ export const LoginFormacion: React.FC = () => {
             logger.info('Iniciando login de formación', { email: email.trim() });
             await login(email.trim(), password);
             logger.info('Login exitoso, verificando usuario');
-            
+
             // Guardar email si "Recordar sesión" está activado
             if (rememberMe) {
                 localStorage.setItem(REMEMBERED_EMAIL_KEY, email.trim());
             } else {
                 localStorage.removeItem(REMEMBERED_EMAIL_KEY);
             }
-            
+
             // Limpiar intentos fallidos en caso de éxito
             clearFailedAttempts();
-            
+
             // ✅ CORRECCIÓN: Obtener usuario directamente de authService después del login
             // Esto asegura que tenemos el usuario más reciente, incluso si el contexto no se ha actualizado
             const currentUser = authService.getCurrentUser();
@@ -303,12 +299,12 @@ export const LoginFormacion: React.FC = () => {
                 organizationId: currentUser?.organizationId,
                 userKeys: currentUser ? Object.keys(currentUser) : []
             });
-            
+
             // ✅ MEJORA: Si el usuario ya tiene organizationId, esperar a que se carguen los datos iniciales
             if (currentUser?.organizationId) {
                 logger.info('✅ Usuario con organizationId disponible, esperando carga de datos iniciales');
                 loginSuccessRef.current = true;
-                
+
                 // ✅ CORRECCIÓN: Esperar 2.5 segundos para que FiltersContext cargue los vehículos
                 // Este tiempo es suficiente para que el useEffect de FiltersContext se ejecute y cargue los datos
                 setTimeout(() => {
@@ -322,7 +318,7 @@ export const LoginFormacion: React.FC = () => {
                 // Si no tiene organizationId aún, marcar flag y esperar al useEffect
                 logger.info('⏳ Usuario sin organizationId aún, esperando actualización del contexto');
                 loginSuccessRef.current = true;
-                
+
                 // Verificar periódicamente si el usuario se actualiza (máximo 3 segundos)
                 let attempts = 0;
                 const checkInterval = setInterval(() => {
@@ -344,15 +340,15 @@ export const LoginFormacion: React.FC = () => {
             }
         } catch (err: any) {
             logger.error('Error en login de formación', { error: err });
-            
+
             // Incrementar contador de intentos fallidos
             const attempts = getFailedAttempts();
             const newCount = attempts.count + 1;
             saveFailedAttempts(newCount);
-            
+
             // Mensajes de error más específicos
             let errorMessage = 'Error al iniciar sesión. Verifica tus credenciales.';
-            
+
             if (err.message) {
                 const lowerMessage = err.message.toLowerCase();
                 if (lowerMessage.includes('credenciales') || lowerMessage.includes('incorrect') || lowerMessage.includes('invalid')) {
@@ -367,14 +363,14 @@ export const LoginFormacion: React.FC = () => {
                     errorMessage = err.message;
                 }
             }
-            
+
             // Mostrar advertencia si quedan pocos intentos
             if (newCount >= MAX_LOGIN_ATTEMPTS - 2) {
                 errorMessage += ` (${MAX_LOGIN_ATTEMPTS - newCount} intentos restantes antes del bloqueo)`;
             }
-            
+
             setError(errorMessage);
-            
+
             // Si se alcanza el límite, activar bloqueo
             if (newCount >= MAX_LOGIN_ATTEMPTS) {
                 setIsLocked(true);
@@ -905,7 +901,7 @@ export const LoginFormacion: React.FC = () => {
                                 >
                                     Beneficios
                                 </Typography>
-                                    {[
+                                {[
                                     { icon: '📈', text: 'Aprendizaje operativo guiado con ejemplos reales.' },
                                     { icon: '🧪', text: 'Analisis objetivo con comparativas y feedback.' }
                                 ].map((item, index) => (
@@ -927,15 +923,15 @@ export const LoginFormacion: React.FC = () => {
                                         <Box component="span" sx={{ fontSize: '1.1rem', lineHeight: 1.2 }}>
                                             {item.icon}
                                         </Box>
-                                            <Typography
-                                                variant="body2"
-                                                sx={{
+                                        <Typography
+                                            variant="body2"
+                                            sx={{
                                                 fontSize: '0.82rem',
-                                                    color: '#3b3b3b',
-                                                    lineHeight: 1.35,
-                                                    wordBreak: 'break-word'
-                                                }}
-                                            >
+                                                color: '#3b3b3b',
+                                                lineHeight: 1.35,
+                                                wordBreak: 'break-word'
+                                            }}
+                                        >
                                             {item.text}
                                         </Typography>
                                     </Box>

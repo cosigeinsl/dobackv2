@@ -320,7 +320,8 @@ export const FEATURE_FLAGS = {
     KNOWLEDGE_BASE: true,
     STABILITY_COMPARISON: true,
     EXECUTIVE_KPIS: true,
-    ADVANCED_ANALYTICS: true
+    ADVANCED_ANALYTICS: true,
+    SIDECHAT_AI: true
 } as const;
 
 // ============================================================================

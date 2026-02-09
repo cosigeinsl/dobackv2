@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { StabilityController } from '../controllers/StabilityController';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
+import stabilityEventsRoutes from './stabilityEvents';
 
 const router = Router();
 const stabilityController = new StabilityController();
@@ -29,6 +30,9 @@ router.get('/events/heatmap', stabilityController.getHeatmapData);
 
 // ⭐ NUEVO: Endpoint para exportar mapa de calor a PDF
 router.get('/events/heatmap/export', stabilityController.exportHeatmapPDF);
+
+// GET /api/stability/events — listado de eventos (mismo contrato que /api/stability-events)
+router.use('/events', stabilityEventsRoutes);
 
 // Rutas para métricas y estadísticas
 router.get('/metrics', stabilityController.getStabilityMetrics);

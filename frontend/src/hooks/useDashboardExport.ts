@@ -2,13 +2,13 @@ import { useCallback } from 'react';
 import { toast } from 'react-hot-toast';
 import { usePDFExport } from './usePDFExport';
 import { usePDFExportOptions } from '../contexts/PDFExportOptionsContext';
-import { useRouteExportFunction } from '../components/sessions/SessionsAndRoutesView';
+import { useRouteExportFunction } from './useRouteExportFunction';
 import { useGlobalFilters } from './useGlobalFilters';
 import { useAuth } from './useAuth';
 import { formatSelectedVehicleLabel } from '../components/kpi/utils/kpiAnalysis';
 import { generateKPIAnalysisComment } from '../components/kpi/utils/kpiAnalysis';
 import { logger } from '../utils/logger';
-import { EnhancedTabExportData } from '../services/enhancedPDFExportService';
+import { EnhancedKPIData, EnhancedTabExportData } from '../services/enhancedPDFExportService';
 import { generateReportId } from '../utils/report/getSystemVersion';
 
 interface UseDashboardExportProps {
@@ -69,7 +69,7 @@ export const useDashboardExport = ({
                         ? (activity.km_total / activity.driving_hours).toFixed(2)
                         : '0';
 
-                    const kpisEstados = [
+                    const kpisEstados: EnhancedKPIData[] = [
                         { title: 'Horas de Conducción', value: activity?.driving_hours_formatted || '00:00', category: 'info' },
                         { title: 'Kilómetros Recorridos', value: `${activity?.km_total || 0} km`, category: 'success' },
                         { title: 'Tiempo en Parque', value: activity?.time_in_park_formatted || '00:00', category: 'info' },
@@ -123,17 +123,17 @@ export const useDashboardExport = ({
                     const totalBlackSpotsEvents = ranking.reduce((sum: number, spot: any) => sum + (spot.totalEvents || 0), 0);
                     const graveSpots = ranking.filter((spot: any) => spot.grave > 0).length;
 
-                    const kpisPuntosNegros = [
+                    const kpisPuntosNegros: EnhancedKPIData[] = [
                         {
                             title: 'Zonas Críticas Identificadas',
                             value: ranking.length,
-                            category: ranking.length > 10 ? 'warning' : 'success',
+                            category: (ranking.length > 10 ? 'warning' : 'success') as 'success' | 'warning',
                             description: 'Número total de zonas identificadas como puntos negros.'
                         },
                         {
                             title: 'Total de Eventos Registrados',
                             value: totalBlackSpotsEvents,
-                            category: totalBlackSpotsEvents > 100 ? 'danger' : 'success',
+                            category: (totalBlackSpotsEvents > 100 ? 'danger' : 'success') as 'success' | 'danger',
                             description: 'Suma total de eventos de inestabilidad registrados en todas las zonas críticas.'
                         },
                         {
@@ -174,11 +174,11 @@ export const useDashboardExport = ({
                         ? speedViolations.reduce((sum: number, v: any) => sum + (v.speed - v.speedLimit), 0) / speedViolations.length
                         : 0;
 
-                    const kpisVelocidad = [
+                    const kpisVelocidad: EnhancedKPIData[] = [
                         {
                             title: 'Total Excesos Detectados',
                             value: speedViolations.length,
-                            category: speedViolations.length > 20 ? 'danger' : 'success',
+                            category: (speedViolations.length > 20 ? 'danger' : 'success') as 'success' | 'danger',
                             description: 'Total de excesos de velocidad detectados durante el periodo.'
                         },
                         {

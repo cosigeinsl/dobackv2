@@ -1,21 +1,21 @@
-import { Box, Flex } from '@chakra-ui/react';
-import React from 'react';
+import Box from '@mui/material/Box';
+import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import Header from '../Header';
 import Sidebar from '../Sidebar';
-import { t } from "../../i18n";
 
 const Layout: React.FC = () => {
+    const [sidebarOpen, setSidebarOpen] = useState(true);
     return (
-        <Flex h="100vh">
-            <Sidebar />
-            <Box flex="1" overflow="auto">
+        <Box sx={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>
+            <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+            <Box sx={{ flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column' }}>
                 <Header />
-                <Box p={6}>
+                <Box component="main" sx={{ p: 3, flex: 1 }}>
                     <Outlet />
                 </Box>
             </Box>
-        </Flex>
+        </Box>
     );
 };
 

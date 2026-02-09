@@ -20,9 +20,9 @@ const theme = createTheme();
 
 const MockProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <ThemeProvider theme={theme}>
-        // <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={{}}>
+        {/* <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={{}}> */}
             {children}
-        // </LocalizationProvider>
+        {/* </LocalizationProvider> */}
     </ThemeProvider>
 );
 
@@ -163,7 +163,7 @@ describe('TelemetryKPIGrid', () => {
     });
 
     it('should show loading state', () => {
-        (fetch as jest.Mock).mockImplementation(() => new Promise(() => { })); // Never resolves
+        (fetch as jest.Mock).mockImplementation(() => new Promise(() => { /* never resolves */ })); // Never resolves
 
         render(
             <MockProviders>

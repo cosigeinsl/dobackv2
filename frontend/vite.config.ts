@@ -83,6 +83,11 @@ export default defineConfig({
         secure: false,
         ws: true,
       },
+      '/api-docs': {
+        target: 'http://localhost:9998',
+        changeOrigin: true,
+        secure: false,
+      },
       '/sesion': {
         target: 'http://localhost:9998',
         changeOrigin: true,

@@ -7,13 +7,15 @@
  * @date 2025-12-09
  */
 
-import { Map as MapIcon, Route as RouteIcon, Speed as SpeedIcon, Warning as WarningIcon } from '@mui/icons-material';
-import { Box, Chip, Typography } from '@mui/material';
+import { logger } from '@/utils/logger';
+import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
 import L from 'leaflet';
 import React, { memo, useCallback, useMemo } from 'react';
 import { CircleMarker, MapContainer, Marker, Polygon, Polyline, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet';
-import type { RouteMetrics } from '../../../backend/src/services/debug/types';
-import { logger } from '@/utils/logger';
+import type { RouteMetrics } from '../../types/debug';
+
+type RoutePoint = RouteMetrics['puntos'][0];
 
 // Fix para iconos de Leaflet
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -22,6 +24,67 @@ L.Icon.Default.mergeOptions({
     iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
     shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
 });
+
+/** Invalida tamaño del mapa al montar y al cambiar tamaño del contenedor. Definido a nivel de módulo para evitar remounts. */
+function MapSizeHandler(props: {
+    mapRef: React.MutableRefObject<L.Map | null>;
+    containerRef: React.RefObject<HTMLDivElement | null>;
+}) {
+    const { mapRef, containerRef } = props;
+    const map = useMap();
+
+    React.useEffect(() => {
+        mapRef.current = map;
+
+        const invalidateSize = () => {
+            if (map) map.invalidateSize();
+        };
+
+        const timers: NodeJS.Timeout[] = [];
+        timers.push(setTimeout(invalidateSize, 0));
+        timers.push(setTimeout(invalidateSize, 50));
+        timers.push(setTimeout(invalidateSize, 100));
+        timers.push(setTimeout(invalidateSize, 200));
+        timers.push(setTimeout(invalidateSize, 500));
+
+        const resizeObserver = new ResizeObserver((entries) => {
+            for (const entry of entries) {
+                const { width, height } = entry.contentRect;
+                if (width > 0 && height > 0) {
+                    requestAnimationFrame(() => invalidateSize());
+                }
+            }
+        });
+
+        const mapContainer = map.getContainer();
+        if (mapContainer) {
+            resizeObserver.observe(mapContainer);
+            const parentContainer = mapContainer.parentElement;
+            if (parentContainer) resizeObserver.observe(parentContainer);
+        }
+        if (containerRef.current) resizeObserver.observe(containerRef.current);
+
+        return () => {
+            timers.forEach(timer => clearTimeout(timer));
+            resizeObserver.disconnect();
+        };
+    }, [map, mapRef, containerRef]);
+
+    return null;
+}
+
+/** Centra el mapa cuando cambia currentIdx. Definido a nivel de módulo para evitar remounts. */
+function MapCenterHandler(props: { center: [number, number]; onMapReady?: (map: L.Map) => void }) {
+    const { center, onMapReady } = props;
+    const map = useMap();
+
+    React.useEffect(() => {
+        map.setView(center, map.getZoom());
+        if (onMapReady) onMapReady(map);
+    }, [center, map, onMapReady]);
+
+    return null;
+}
 
 interface RouteMapProps {
     ruta: RouteMetrics;
@@ -68,10 +131,10 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
         }
         // Si hay puntos GPS, calcular centro desde los puntos
         if (ruta.puntos && ruta.puntos.length > 0) {
-            const validPoints = ruta.puntos.filter(p => p.lat !== 0 && p.lon !== 0);
+            const validPoints = ruta.puntos.filter((p: RoutePoint) => p.lat !== 0 && p.lon !== 0);
             if (validPoints.length > 0) {
-                const avgLat = validPoints.reduce((sum, p) => sum + p.lat, 0) / validPoints.length;
-                const avgLon = validPoints.reduce((sum, p) => sum + p.lon, 0) / validPoints.length;
+                const avgLat = validPoints.reduce((sum: number, p: RoutePoint) => sum + p.lat, 0) / validPoints.length;
+                const avgLon = validPoints.reduce((sum: number, p: RoutePoint) => sum + p.lon, 0) / validPoints.length;
                 return [avgLat, avgLon];
             }
         }
@@ -86,42 +149,53 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
         return [40.4168, -3.7038];
     }, [ruta.bounds, ruta.puntos, currentIdx, timeline]);
 
-    // Polyline hasta currentIdx si showRouteUntilCurrent está activo
-    const polylinePositions = useMemo(() => {
-        // Si showRouteUntilCurrent está activo Y currentIdx es significativo (> 10), mostrar hasta ese punto
-        // Si currentIdx es 0 o muy pequeño, mostrar toda la ruta para que se vea el mapa completo
+    // Segmentos de polyline (partidos por hueco temporal para no dibujar línea recta entre sesiones)
+    const MAX_GAP_MS = 15 * 60 * 1000; // 15 minutos
+    const polylineSegments = useMemo(() => {
+        type PointWithTime = { lat: number; lon: number; tMs: number };
+        const toSegments = (points: PointWithTime[]): [number, number][][] => {
+            const filtered = points.filter(p => p.lat !== 0 && p.lon !== 0 && !isNaN(p.lat) && !isNaN(p.lon));
+            if (filtered.length === 0) return [];
+            const segments: [number, number][][] = [];
+            let current: PointWithTime[] = [filtered[0]];
+            for (let i = 1; i < filtered.length; i++) {
+                const p = filtered[i];
+                const prev = current[current.length - 1];
+                if (p.tMs - prev.tMs > MAX_GAP_MS) {
+                    if (current.length > 0) segments.push(current.map(pt => [pt.lat, pt.lon] as [number, number]));
+                    current = [p];
+                } else current.push(p);
+            }
+            if (current.length > 0) segments.push(current.map(pt => [pt.lat, pt.lon] as [number, number]));
+            return segments;
+        };
+
+        // Si showRouteUntilCurrent está activo, mostrar hasta currentIdx
         if (showRouteUntilCurrent && currentIdx !== undefined && timeline && currentIdx > 10 && currentIdx < timeline.length) {
-            // Subsampling: cada 10 puntos si hay muchos
             const points = timeline.slice(0, currentIdx + 1);
             const subsampled = points.length > 1000
-                ? points.filter((_, idx) => idx % 10 === 0 || idx === points.length - 1)
+                ? points.filter((_: unknown, idx: number) => idx % 10 === 0 || idx === points.length - 1)
                 : points;
-            const filtered = subsampled
-                .filter(p => p.lat !== 0 && p.lon !== 0 && !isNaN(p.lat) && !isNaN(p.lon));
-            return filtered.map(p => [p.lat, p.lon] as [number, number]);
+            const withTime: PointWithTime[] = subsampled.map((p: { lat: number; lon: number; tMs: number }) => ({ lat: p.lat, lon: p.lon, tMs: p.tMs }));
+            return toSegments(withTime);
         }
-        // Usar puntos de ruta (todos o desde timeline si está disponible), filtrando coordenadas inválidas
-        let puntosFuente = ruta.puntos;
 
-        // Si hay timeline y es más completo que ruta.puntos, usar timeline
+        // Usar puntos de ruta (todos o desde timeline)
+        let puntosFuente: PointWithTime[] = ruta.puntos.map((p: { lat: number; lon: number; timestamp?: string }) => ({
+            lat: p.lat,
+            lon: p.lon,
+            tMs: (p as { timestamp?: string }).timestamp ? new Date((p as { timestamp: string }).timestamp).getTime() : 0
+        }));
+
         if (timeline && timeline.length > 0 && timeline.length >= ruta.puntos.length) {
-            puntosFuente = timeline.map(tp => ({
-                lat: tp.lat,
-                lon: tp.lon,
-                timestamp: tp.timestamp,
-                speed: tp.speedKmh
-            }));
+            puntosFuente = timeline.map(tp => ({ lat: tp.lat, lon: tp.lon, tMs: tp.tMs }));
         }
 
-        // Subsampling: si hay muchos puntos, mostrar cada N puntos para rendimiento
         const subsampled = puntosFuente.length > 2000
             ? puntosFuente.filter((_, idx) => idx % 5 === 0 || idx === puntosFuente.length - 1)
             : puntosFuente;
 
-        const filtered = subsampled
-            .filter(p => p.lat !== 0 && p.lon !== 0 && !isNaN(p.lat) && !isNaN(p.lon));
-
-        return filtered.map(p => [p.lat, p.lon] as [number, number]);
+        return toSegments(subsampled);
     }, [ruta.puntos, showRouteUntilCurrent, currentIdx, timeline]);
 
     // Función para encontrar índice en timeline por timestamp
@@ -157,88 +231,7 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
         }
     }, [onPointClick, timeline, findTimelineIdx]);
 
-    // Componente interno para invalidar el tamaño del mapa cuando se monte o cambie el tamaño
-    const MapSizeHandler: React.FC = () => {
-        const map = useMap();
-
-        React.useEffect(() => {
-            // Guardar referencia del mapa
-            mapRef.current = map;
-
-            // Función para invalidar tamaño - siempre invalidar, no verificar
-            const invalidateSize = () => {
-                if (map) {
-                    map.invalidateSize();
-                }
-            };
-
-            // Invalidar tamaño múltiples veces para asegurar que se ajuste correctamente
-            const timers: NodeJS.Timeout[] = [];
-
-            // Primera invalidación inmediata
-            timers.push(setTimeout(invalidateSize, 0));
-
-            // Segunda invalidación después de un breve delay
-            timers.push(setTimeout(invalidateSize, 50));
-
-            // Tercera invalidación después de un delay más largo
-            timers.push(setTimeout(invalidateSize, 100));
-            timers.push(setTimeout(invalidateSize, 200));
-            timers.push(setTimeout(invalidateSize, 500));
-
-            // Observar cambios de tamaño del contenedor del mapa
-            const resizeObserver = new ResizeObserver((entries) => {
-                for (const entry of entries) {
-                    const { width, height } = entry.contentRect;
-                    if (width > 0 && height > 0) {
-                        // Usar requestAnimationFrame para asegurar que el DOM esté actualizado
-                        requestAnimationFrame(() => {
-                            invalidateSize();
-                        });
-                    }
-                }
-            });
-
-            const mapContainer = map.getContainer();
-            if (mapContainer) {
-                resizeObserver.observe(mapContainer);
-
-                // También observar el contenedor padre si existe
-                const parentContainer = mapContainer.parentElement;
-                if (parentContainer) {
-                    resizeObserver.observe(parentContainer);
-                }
-            }
-
-            // También observar el contenedor externo si existe
-            if (containerRef.current) {
-                resizeObserver.observe(containerRef.current);
-            }
-
-            return () => {
-                timers.forEach(timer => clearTimeout(timer));
-                resizeObserver.disconnect();
-            };
-        }, [map]);
-
-        return null;
-    };
-
-    // Componente interno para centrar el mapa cuando cambie currentIdx
-    const MapCenterHandler: React.FC<{ center: [number, number]; onMapReady?: (map: L.Map) => void }> = ({ center, onMapReady }) => {
-        const map = useMap();
-
-        React.useEffect(() => {
-            map.setView(center, map.getZoom());
-            if (onMapReady) {
-                onMapReady(map);
-            }
-        }, [center, map, onMapReady]);
-
-        return null;
-    };
-
-    // ✅ Geocercas y eventos de geocerca opcionales (si backend los expone)
+    // Geocercas y eventos de geocerca opcionales (si backend los expone)
     const geofences: Array<{
         id: string;
         name: string;
@@ -267,11 +260,12 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
             geofences: geofences.length,
             geofenceEvents: geofenceEvents.length,
             timelineLength: timeline?.length || 0,
-            polylinePositionsLength: polylinePositions.length,
+            polylineSegmentsCount: polylineSegments.length,
+            polylinePositionsTotal: polylineSegments.flat().length,
             bounds: ruta.bounds,
             center
         });
-    }, [ruta, geofences, geofenceEvents, timeline, polylinePositions, center]);
+    }, [ruta, geofences, geofenceEvents, timeline, polylineSegments, center]);
 
     if (!ruta.puntos || ruta.puntos.length === 0) {
         logger.warn('⚠️ RouteMap - No hay puntos GPS, retornando null');
@@ -298,7 +292,7 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                         center={center}
                         zoom={13}
                         style={{ height: '100%', width: '100%' }}
-                        whenReady={(map) => {
+                        whenReady={((map: { target: L.Map }) => {
                             // Guardar referencia
                             mapRef.current = map.target;
 
@@ -325,9 +319,9 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                                     invalidate();
                                 });
                             });
-                        }}
+                        }) as () => void}
                     >
-                        <MapSizeHandler />
+                        <MapSizeHandler mapRef={mapRef} containerRef={containerRef} />
                         <TileLayer
                             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                             attribution='&copy; OpenStreetMap contributors'
@@ -357,7 +351,7 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                         {/* Optimización: Solo mostrar puntos individuales si hay pocos, sino solo la polyline */}
                         {ruta.puntos.length <= 500 ? (
                             ruta.puntos
-                                .filter((_, idx) => {
+                                .filter((_: RoutePoint, idx: number) => {
                                     // Subsampling más agresivo: cada 20 puntos si hay muchos
                                     if (ruta.puntos.length > 200) {
                                         return idx % 20 === 0 || idx === ruta.puntos.length - 1;
@@ -365,7 +359,7 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                                     // Cada 10 puntos si hay pocos
                                     return idx % 10 === 0 || idx === ruta.puntos.length - 1;
                                 })
-                                .map((punto, idx) => {
+                                .map((punto: RoutePoint, idx: number) => {
 
                                     // ✅ Colorear según clave operativa si hay timeline, sino por velocidad
                                     let fillColor = "#3388ff"; // Azul por defecto
@@ -425,13 +419,18 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                                 })
                         ) : null}
 
-                        {/* Ruta del recorrido coloreada por velocidad */}
-                        <Polyline
-                            positions={polylinePositions}
-                            color="#3388ff"
-                            weight={3}
-                            opacity={0.7}
-                        />
+                        {/* Ruta por segmentos (sin línea recta entre huecos de tiempo) */}
+                        {polylineSegments.map((seg, idx) =>
+                            seg.length > 1 ? (
+                                <Polyline
+                                    key={`route-seg-${idx}`}
+                                    positions={seg}
+                                    color="#3388ff"
+                                    weight={3}
+                                    opacity={0.7}
+                                />
+                            ) : null
+                        )}
 
                         {/* ✅ NUEVO: Marker del punto actual si hay currentIdx */}
                         {currentIdx !== undefined && timeline && currentIdx < timeline.length && (
@@ -462,8 +461,8 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                         )}
 
                         {/* Eventos de estabilidad */}
-                        {ruta.eventosEstabilidad?.map((evento, idx) => {
-                            const eventWithAnchor = evento as any;
+                        {(ruta.eventosEstabilidad ?? []).map((evento: NonNullable<RouteMetrics['eventosEstabilidad']>[number], idx: number) => {
+                            const eventWithAnchor = evento as NonNullable<RouteMetrics['eventosEstabilidad']>[number] & { anchorIdx?: number };
                             const anchorIdx = eventWithAnchor.anchorIdx ?? findTimelineIdx(evento.timestamp);
                             return (
                                 <CircleMarker
@@ -488,7 +487,7 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                                     <Tooltip>
                                         <strong>{evento.tipo}</strong><br />
                                         Severidad: {evento.severidad}<br />
-                                        SI: {(evento.si * 100).toFixed(1)}%<br />
+                                        SI: {evento.si != null ? (evento.si * 100).toFixed(1) : 'N/A'}%<br />
                                         {new Date(evento.timestamp).toLocaleTimeString('es-ES')}
                                     </Tooltip>
                                 </CircleMarker>
@@ -496,8 +495,8 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                         })}
 
                         {/* Eventos de velocidad */}
-                        {ruta.eventosVelocidad?.map((evento, idx) => {
-                            const eventWithAnchor = evento as any;
+                        {(ruta.eventosVelocidad ?? []).map((evento: NonNullable<RouteMetrics['eventosVelocidad']>[number], idx: number) => {
+                            const eventWithAnchor = evento as NonNullable<RouteMetrics['eventosVelocidad']>[number] & { anchorIdx?: number };
                             const anchorIdx = eventWithAnchor.anchorIdx ?? findTimelineIdx(evento.timestamp);
                             return (
                                 <CircleMarker

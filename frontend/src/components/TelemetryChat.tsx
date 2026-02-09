@@ -1,28 +1,24 @@
-import {
-    Chat as ChatIcon,
-    Close,
-    Person,
-    Send,
-    SmartToy
-} from '@mui/icons-material';
-import {
-    Avatar,
-    Box,
-    Button,
-    Chip,
-    CircularProgress,
-    Dialog,
-    DialogContent,
-    DialogTitle,
-    Fab,
-    IconButton,
-    List,
-    ListItem,
-    Paper,
-    Stack,
-    TextField,
-    Typography
-} from '@mui/material';
+import ChatIcon from '@mui/icons-material/Chat';
+import Close from '@mui/icons-material/Close';
+import Person from '@mui/icons-material/Person';
+import Send from '@mui/icons-material/Send';
+import SmartToy from '@mui/icons-material/SmartToy';
+import Avatar from '@mui/material/Avatar';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Fab from '@mui/material/Fab';
+import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useRef, useState } from 'react';
 import { FEATURE_FLAGS } from '../config/constants';
 import { useAuth } from '../contexts/AuthContext';
@@ -320,7 +316,7 @@ const TelemetryChat: React.FC<TelemetryChatProps> = ({
                                                     opacity: 0.7
                                                 }}
                                             >
-                                                {formatDateTZ(message.timestamp.toISOString(), user?.timezone || 'UTC', { preset: 'time' })}
+                                                {formatDateTZ(message.timestamp.toISOString(), (user as { timezone?: string })?.timezone ?? 'UTC', { preset: 'time' })}
                                             </Typography>
                                         </Paper>
                                     </Stack>

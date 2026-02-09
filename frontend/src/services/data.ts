@@ -4,7 +4,7 @@ import { logger } from '../utils/logger';
 class DataService {
     private static instance: DataService;
 
-    private constructor() { }
+    private constructor() { /* singleton */ }
 
     public static getInstance(): DataService {
         if (!DataService.instance) {

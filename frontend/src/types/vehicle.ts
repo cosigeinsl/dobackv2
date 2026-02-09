@@ -1,21 +1,20 @@
-export type VehicleType = 'car' | 'truck' | 'van' | 'bus' | 'motorcycle' | 'other';
-export type VehicleStatus = 'ACTIVE' | 'MAINTENANCE' | 'INACTIVE' | 'REPAIR';
+import type { Organization } from './domain';
 
-export interface Organization {
-  id: string;
-  name: string;
-}
+export type VehicleType = 'car' | 'truck' | 'van' | 'bus' | 'motorcycle' | 'other' | 'BOMBA_ESCALERA' | 'NODRIZA' | 'AUTOESCALA' | 'BOMBA_URBANA' | 'UNIDAD_RESCATE';
+export type VehicleStatus = 'ACTIVE' | 'MAINTENANCE' | 'INACTIVE' | 'REPAIR';
 
 export interface Vehicle {
   id: string;
   name: string;
   plate: string;
+  licensePlate?: string;
   model: string;
   brand: string;
   type: VehicleType;
   status: string;
   organization?: Organization;
   organizationId?: string;
+  year?: number;
 }
 
 export interface VehicleStats {
@@ -29,6 +28,12 @@ export interface VehicleStats {
   activeAlarms: number;
   waterPressure: number;
   foamConcentration: number;
+  /** Compatibilidad snake_case API */
+  total_sessions?: number;
+  total_distance?: number;
+  total_duration?: number;
+  sessions_with_events?: number;
+  last_critical_event?: string | null;
 }
 
 export interface VehicleWithStats extends Vehicle {

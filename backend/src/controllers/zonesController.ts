@@ -7,8 +7,8 @@ import { logger } from '../utils/logger';
 
 export async function getZones(req: Request, res: Response) {
     try {
-        const organizationId = (req as any).organizationId;
-        const userRole = (req as any).user?.role;
+        const organizationId = req.orgId;
+        const userRole = (req as unknown as { user?: { role: string } }).user?.role;
         const includeCount = req.query.includeCount === 'true';
 
         // Para usuarios ADMIN sin organización, devolver lista vacía
@@ -56,7 +56,7 @@ export async function getZones(req: Request, res: Response) {
 export async function getZone(req: Request, res: Response) {
     try {
         const zone = await prisma.zone.findFirst({
-            where: { id: req.params.id, organizationId: (req as any).organizationId },
+            where: { id: req.params.id, organizationId: req.orgId },
         });
         if (!zone) return res.status(404).json({ error: 'Zona no encontrada' });
         res.json(zone);
@@ -70,7 +70,7 @@ export async function createZone(req: Request, res: Response) {
         const zone = await prisma.zone.create({
             data: {
                 ...req.body,
-                organizationId: (req as any).organizationId,
+                organizationId: req.orgId!,
             },
         });
         res.status(201).json(zone);

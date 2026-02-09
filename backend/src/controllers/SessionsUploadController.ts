@@ -141,7 +141,7 @@ export class SessionsUploadController {
                 return res.status(400).json({ error: 'Falta vehicleId' });
             }
 
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 logger.warn('Intento de subida sin organizationId');
                 return res.status(400).json({ error: 'Usuario no tiene organización asignada' });
             }
@@ -150,7 +150,7 @@ export class SessionsUploadController {
             const vehicle = await prisma.vehicle.findFirst({
                 where: {
                     id: vehicleId,
-                    organizationId: req.user.organizationId
+                    organizationId: req.orgId
                 }
             });
 
@@ -311,7 +311,7 @@ export class SessionsUploadController {
                 data: {
                     vehicleId: vehicle.id,
                     userId: req.user.id,
-                    organizationId: req.user.organizationId,
+                    organizationId: req.orgId,
                     startTime,
                     endTime,
                     sessionNumber,
@@ -723,7 +723,7 @@ export class SessionsUploadController {
             // Llamar a la generación de KPIs tras la subida de sesión
             try {
                 const { calculateVehicleKPI } = require('../services/calculateVehicleKPI');
-                await calculateVehicleKPI(vehicle.id, startTime, req.user.organizationId);
+                await calculateVehicleKPI(vehicle.id, startTime, req.orgId);
                 logger.info('✅ KPIs de vehículo recalculados correctamente tras la subida de sesión');
             } catch (kpiError) {
                 logger.error('Error al calcular KPIs tras la subida de sesión:', kpiError);

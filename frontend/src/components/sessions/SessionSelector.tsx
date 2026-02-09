@@ -1,13 +1,11 @@
-import {
-    Alert,
-    Box,
-    CircularProgress,
-    FormControl,
-    InputLabel,
-    MenuItem,
-    Select,
-    SelectChangeEvent
-} from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import CircularProgress from '@mui/material/CircularProgress';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import type { SelectChangeEvent } from '@mui/material/Select';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -71,7 +69,7 @@ const SessionSelector: React.FC<SessionSelectorProps> = ({
             >
                 {sessions.map((session) => (
                     <MenuItem key={session.id} value={session.id}>
-                        {format(new Date(session.date), 'dd/MM/yyyy HH:mm', { locale: es })} - {session.duration} {t('min_26')}</MenuItem>
+                        {format(new Date(session.startTime ?? session.startedAt ?? ''), 'dd/MM/yyyy HH:mm', { locale: es })} - {session.duration} {t('min_26')}</MenuItem>
                 ))}
             </Select>
         </FormControl>

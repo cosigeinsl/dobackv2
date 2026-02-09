@@ -1,43 +1,39 @@
-import {
-    Assessment,
-    Compare,
-    Event,
-    Map,
-    Memory,
-    Notifications,
-    Pause,
-    PlayArrow,
-    Refresh,
-    Speed,
-    Stop,
-    Timeline,
-    Upload
-} from '@mui/icons-material';
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    FormControl,
-    FormControlLabel,
-    Grid,
-    IconButton,
-    InputLabel,
-    MenuItem,
-    Select,
-    SelectChangeEvent,
-    Slider,
-    Stack,
-    Switch,
-    Tab,
-    Tabs,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import Assessment from '@mui/icons-material/Assessment';
+import Compare from '@mui/icons-material/Compare';
+import Event from '@mui/icons-material/Event';
+import Map from '@mui/icons-material/Map';
+import Memory from '@mui/icons-material/Memory';
+import Notifications from '@mui/icons-material/Notifications';
+import Pause from '@mui/icons-material/Pause';
+import PlayArrow from '@mui/icons-material/PlayArrow';
+import Refresh from '@mui/icons-material/Refresh';
+import Speed from '@mui/icons-material/Speed';
+import Stop from '@mui/icons-material/Stop';
+import Timeline from '@mui/icons-material/Timeline';
+import Upload from '@mui/icons-material/Upload';
+import Alert from '@mui/material/Alert';
+import Badge from '@mui/material/Badge';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import FormControl from '@mui/material/FormControl';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import type { SelectChangeEvent } from '@mui/material/Select';
+import Select from '@mui/material/Select';
+import Slider from '@mui/material/Slider';
+import Stack from '@mui/material/Stack';
+import Switch from '@mui/material/Switch';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import { styled } from '@mui/material/styles';
 import { useQueryClient } from '@tanstack/react-query';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
@@ -94,7 +90,7 @@ const MetricCard = styled(Card)(({ theme }) => ({
     }
 }));
 
-const ControlPanel = styled(Box)(({ theme }) => ({
+const _ControlPanel = styled(Box)(({ theme }) => ({
     display: 'flex',
     alignItems: 'center',
     gap: theme.spacing(1),
@@ -125,7 +121,7 @@ interface TelemetryMetrics {
 
 const UnifiedTelemetria: React.FC = () => {
     const navigate = useNavigate();
-    const { t: translate } = useTranslation();
+    const { t: _translate } = useTranslation();
     const { isAuthenticated } = useAuth();
     const queryClient = useQueryClient();
 
@@ -145,7 +141,7 @@ const UnifiedTelemetria: React.FC = () => {
     }, []);
 
     // Estados de visualización
-    const [selectedVariables, setSelectedVariables] = useState({
+    const [_selectedVariables, _setSelectedVariables] = useState({
         speed: true,
         rpm: true,
         temperature: true,
@@ -153,12 +149,12 @@ const UnifiedTelemetria: React.FC = () => {
     });
     const [showHeatmap, setShowHeatmap] = useState(false);
     const [heatmapLayer, setHeatmapLayer] = useState<'speed' | 'events' | 'geofence_violations'>('speed');
-    const [downsample, setDownsample] = useState<'5s' | '10s' | '100m'>('10s');
+    const [downsample, _setDownsample] = useState<'5s' | '10s' | '100m'>('10s');
     const [filters, setFilters] = useState<TelemetryFilters>({});
 
     // Estados de alarmas y eventos
-    const [alarms, setAlarms] = useState<Alarm[]>([]);
-    const [events, setEvents] = useState<Event[]>([]);
+    const [alarms, _setAlarms] = useState<Alarm[]>([]);
+    const [_events, _setEvents] = useState<Event[]>([]);
     const [showAlarms, setShowAlarms] = useState(false);
     const [showEvents, setShowEvents] = useState(false);
 
@@ -170,7 +166,7 @@ const UnifiedTelemetria: React.FC = () => {
 
     // Estados de monitoreo en tiempo real
     const [isMonitoring, setIsMonitoring] = useState(false);
-    const [refreshInterval, setRefreshInterval] = useState<number>(5000);
+    const [_refreshInterval, _setRefreshInterval] = useState<number>(5000);
 
     // Estados de exportación
     const [showExportDialog, setShowExportDialog] = useState(false);
@@ -179,7 +175,7 @@ const UnifiedTelemetria: React.FC = () => {
     const { useSessionPoints, useEvents, useGeofences } = useTelemetryData();
 
     // Hook de exportación
-    const { exportTelemetry, exportSession, isExporting: exportLoading, error: exportError } = useExport();
+    const { exportTelemetry, exportSession, isExporting: exportLoading, error: _exportError } = useExport();
 
     // Estado de paginación
     const [page, setPage] = useState(1);
@@ -195,8 +191,8 @@ const UnifiedTelemetria: React.FC = () => {
     }, [filters.from, filters.to]);
 
     // Usar hook unificado con paginación
-    const { 
-        data: sessions = [], 
+    const {
+        data: sessions = [],
         isLoading: loadingSessions,
         pagination,
         hasMore
@@ -204,19 +200,19 @@ const UnifiedTelemetria: React.FC = () => {
         page,
         limit,
         additionalParams: {
-        vehicleId: selectedVehicle || undefined,
-        from: filters.from || dateRange.from,
-        to: filters.to || dateRange.to
+            vehicleId: selectedVehicle || undefined,
+            from: filters.from || dateRange.from,
+            to: filters.to || dateRange.to
         }
     });
 
-    const { data: points = [], isLoading: loadingPoints } = useSessionPoints(selectedSession, downsample);
-    const { data: sessionEvents = [], isLoading: loadingEvents } = useEvents({
+    const { data: points = [], isLoading: _loadingPoints } = useSessionPoints(selectedSession, downsample);
+    const { data: sessionEvents = [], isLoading: _loadingEvents } = useEvents({
         ...filters,
         vehicleId: selectedVehicle || undefined
     });
 
-    const { data: geofences = [], isLoading: loadingGeofences } = useGeofences();
+    const { data: geofences = [], isLoading: _loadingGeofences } = useGeofences();
 
     // Hook de replay
     const {
@@ -247,7 +243,7 @@ const UnifiedTelemetria: React.FC = () => {
         const counts = { LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0 };
         if (Array.isArray(sessionEvents)) {
             sessionEvents.forEach(event => {
-                if (event && event.severity && counts.hasOwnProperty(event.severity)) {
+                if (event && event.severity && Object.hasOwn(counts, event.severity)) {
                     counts[event.severity]++;
                 }
             });
@@ -295,7 +291,7 @@ const UnifiedTelemetria: React.FC = () => {
         if (isAuthenticated) {
             loadVehicles();
         }
-    }, [isAuthenticated]);
+    }, [isAuthenticated, loadVehicles]);
 
     // Resetear página cuando cambian los filtros
     useEffect(() => {
@@ -334,7 +330,7 @@ const UnifiedTelemetria: React.FC = () => {
         if (selectedSession) {
             const session = sessions.find(s => s.id === selectedSession);
             if (session) {
-                setTelemetryData(session as any);
+                setTelemetryData(session);
             }
         }
     }, [selectedSession, sessions]);
@@ -351,8 +347,9 @@ const UnifiedTelemetria: React.FC = () => {
             } else {
                 setError('No se pudieron cargar los vehículos');
             }
-        } catch (error: any) {
-            logger.error('Error fetching vehicles:', error);
+        } catch (err: unknown) {
+            logger.error('Error fetching vehicles:', err);
+            const error = err as { response?: { status?: number } };
             if (error.response?.status === 401) {
                 navigate('/login');
             } else {
@@ -386,7 +383,7 @@ const UnifiedTelemetria: React.FC = () => {
     };
 
 
-    const handleExport = async (format: 'CSV' | 'PDF', options: ExportOptions) => {
+    const _handleExport = async (format: 'CSV' | 'PDF', options: ExportOptions) => {
         try {
             logger.info('Exportando datos', { format, options, sessionId: selectedSession });
 
@@ -773,7 +770,7 @@ const UnifiedTelemetria: React.FC = () => {
                                         <CircularProgress />
                                     </Box>
                                 }>
-                                    <RealTimeData session={telemetryData as any} />
+                                    <RealTimeData session={telemetryData} />
                                 </Suspense>
                             ) : (
                                 <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 400 }}>
@@ -809,7 +806,7 @@ const UnifiedTelemetria: React.FC = () => {
                                         heatmapLayer={heatmapLayer}
                                         onPointClick={handlePointClick}
                                         onEventClick={handleEventClick}
-                                        onGeofenceClick={() => { }}
+                                        onGeofenceClick={() => { /* noop */ }}
                                     />
                                 </Suspense>
 
@@ -832,7 +829,7 @@ const UnifiedTelemetria: React.FC = () => {
                                                 <Select
                                                     value={heatmapLayer}
                                                     label="Capa"
-                                                    onChange={(e) => setHeatmapLayer(e.target.value as any)}
+                                                    onChange={(e) => setHeatmapLayer(e.target.value as 'speed' | 'events' | 'geofence_violations')}
                                                 >
                                                     <MenuItem value="speed">Velocidad</MenuItem>
                                                     <MenuItem value="events">Eventos</MenuItem>
@@ -1191,7 +1188,7 @@ const UnifiedTelemetria: React.FC = () => {
                                     min={0}
                                     max={Math.max(0, points.length - 1)}
                                     step={1}
-                                    marks={Array.isArray(sessionEvents) ? sessionEvents.map((event, index) => ({
+                                    marks={Array.isArray(sessionEvents) ? sessionEvents.map((event, _index) => ({
                                         value: points.findIndex(p => p.ts === event.ts),
                                         label: event.severity
                                     })).filter(mark => mark.value !== -1) : []}

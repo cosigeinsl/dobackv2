@@ -52,8 +52,8 @@ const mapOperator = (operador: string | undefined): EventConditionOperator => {
 export class EventoController {
     async crearEvento(req: AuthRequest, res: Response): Promise<void> {
         try {
-            // Obtener organizationId del JWT (más seguro) o del body como fallback
-            const organizationId = req.user?.organizationId || req.body.organizationId;
+            // Usar solo req.orgId (asignado por requireOrg; ADMIN override en middleware)
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de crear evento sin organizationId');
@@ -160,7 +160,7 @@ export class EventoController {
     async actualizarEvento(req: AuthRequest, res: Response): Promise<void> {
         try {
             const id = req.params.id as string;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de actualizar evento sin organizationId');
@@ -287,7 +287,7 @@ export class EventoController {
     async eliminarEvento(req: AuthRequest, res: Response): Promise<void> {
         try {
             const id = req.params.id as string;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de eliminar evento sin organizationId');
@@ -335,7 +335,7 @@ export class EventoController {
     async obtenerEvento(req: AuthRequest, res: Response): Promise<void> {
         try {
             const id = req.params.id as string;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a evento sin organizationId');
@@ -413,7 +413,7 @@ export class EventoController {
     async listarEventos(req: AuthRequest, res: Response): Promise<void> {
         try {
             const { tipo, activa } = req.query;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a eventos sin organizationId');

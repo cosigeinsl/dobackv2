@@ -1,42 +1,38 @@
-import {
-    Analytics,
-    Assessment,
-    Compare,
-    Download,
-    Fullscreen,
-    FullscreenExit,
-    Map,
-    Pause,
-    PlayArrow,
-    Refresh,
-    Timeline,
-    TrendingDown,
-    TrendingUp,
-    Warning,
-    ZoomIn,
-    ZoomOut
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Divider,
-    FormControl,
-    Grid,
-    IconButton,
-    InputLabel,
-    MenuItem,
-    Select,
-    SelectChangeEvent,
-    Stack,
-    Tab,
-    Tabs,
-    Typography
-} from '@mui/material';
+import Analytics from '@mui/icons-material/Analytics';
+import Assessment from '@mui/icons-material/Assessment';
+import Compare from '@mui/icons-material/Compare';
+import Download from '@mui/icons-material/Download';
+import Fullscreen from '@mui/icons-material/Fullscreen';
+import FullscreenExit from '@mui/icons-material/FullscreenExit';
+import Map from '@mui/icons-material/Map';
+import Pause from '@mui/icons-material/Pause';
+import PlayArrow from '@mui/icons-material/PlayArrow';
+import Refresh from '@mui/icons-material/Refresh';
+import Timeline from '@mui/icons-material/Timeline';
+import TrendingDown from '@mui/icons-material/TrendingDown';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import Warning from '@mui/icons-material/Warning';
+import ZoomIn from '@mui/icons-material/ZoomIn';
+import ZoomOut from '@mui/icons-material/ZoomOut';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Divider from '@mui/material/Divider';
+import FormControl from '@mui/material/FormControl';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import type { SelectChangeEvent } from '@mui/material/Select';
+import Select from '@mui/material/Select';
+import Stack from '@mui/material/Stack';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
 import { styled } from '@mui/material/styles';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -305,14 +301,14 @@ const UnifiedEstabilidad: React.FC = () => {
 
     useEffect(() => {
         loadVehicles();
-    }, []);
+    }, [loadVehicles]);
 
     useEffect(() => {
         if (selectedVehicle && selectedVehicle !== '') {
             // Los IDs de vehículos son strings, no necesitamos convertirlos a número
             loadSessions(selectedVehicle);
         }
-    }, [selectedVehicle]);
+    }, [selectedVehicle, loadSessions]);
 
     useEffect(() => {
         if (selectedSession) {
@@ -352,14 +348,14 @@ const UnifiedEstabilidad: React.FC = () => {
 
             if (response.success && Array.isArray(response.data)) {
                 // Filtrar solo sesiones que tengan mediciones de estabilidad
-                const stabilitySessions = response.data.filter((s: any) => {
+                const stabilitySessions = response.data.filter((s: { dataPoints?: number }) => {
                     return typeof s.dataPoints === 'number' && s.dataPoints > 0;
                 });
 
                 logger.info('Sesiones de estabilidad procesadas', {
                     total: response.data.length,
                     filtered: stabilitySessions.length,
-                    samples: stabilitySessions.slice(0, 3).map((s: any) => ({
+                    samples: stabilitySessions.slice(0, 3).map((s: { id?: string; dataPoints?: number; startTime?: string }) => ({
                         id: s.id,
                         dataPoints: s.dataPoints,
                         startTime: s.startTime
@@ -791,7 +787,7 @@ const UnifiedEstabilidad: React.FC = () => {
                                             data={stabilityDataDownsampled}
                                             selectedVariables={selectedVariables as Record<keyof StabilityDataPoint, boolean>}
                                             variableGroups={variableGroups}
-                                            onHover={() => { }}
+                                            onHover={() => { /* noop */ }}
                                             handleVariableChange={handleVariableChange}
                                             onZoomChange={(zoom) => setChartZoom(zoom || { x: 0, y: 0, scale: 1 })}
                                             initialZoom={chartZoom}
@@ -834,7 +830,7 @@ const UnifiedEstabilidad: React.FC = () => {
                                                             Sesión {session.id.slice(-4)}
                                                         </Typography>
                                                         <Typography variant="body2" color="text.secondary">
-                                                            {(session.startTime || session.startedAt) ? new Date(session.startTime || session.startedAt!).toLocaleString() : 'Sin fecha'}
+                                                            {(session.startTime || session.startedAt) ? new Date(session.startTime || session.startedAt).toLocaleString() : 'Sin fecha'}
                                                         </Typography>
                                                     </CardContent>
                                                 </Card>
@@ -882,12 +878,12 @@ const UnifiedEstabilidad: React.FC = () => {
                                             gpsData: gpsData || []
                                         }}
                                         stabilityData={stabilityData}
-                                        onVehicleClick={() => { }}
+                                        onVehicleClick={() => { /* noop */ }}
                                         selectedEventId={null}
-                                        onEventSelect={() => { }}
+                                        onEventSelect={() => { /* noop */ }}
                                         selectedVehicleId={selectedVehicle || null}
                                         showClusters={true}
-                                        onGeneratePDF={() => { }}
+                                        onGeneratePDF={() => { /* noop */ }}
                                     />
                                 </Suspense>
                             </Box>

@@ -4,7 +4,7 @@ import { getOrganizationId } from '../../../config/organization';
 import { useAuth } from '../../../hooks/useAuth';
 import { useGlobalFilters } from '../../../hooks/useGlobalFilters';
 import { logger } from '../../../utils/logger';
-import { useRouteExportFunction } from '../../sessions/SessionsAndRoutesView';
+import { useRouteExportFunction } from '../../../hooks/useRouteExportFunction';
 import { Button } from '../../ui/Button';
 import { useDashboardExport } from './hooks/useDashboardExport';
 import { useDashboardMaps } from './hooks/useDashboardMaps';
@@ -193,23 +193,13 @@ export const ExecutiveDashboard: React.FC = () => {
 
                 {activeTab === 1 && (
                     <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#ffffff' }}>
-                        <BlackSpotsTab
-                            organizationId={getOrganizationId(user?.organizationId)}
-                            vehicleIds={filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : undefined}
-                            startDate={filters.dateRange?.start}
-                            endDate={filters.dateRange?.end}
-                        />
+                        <BlackSpotsTab />
                     </div>
                 )}
 
                 {activeTab === 2 && (
                     <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#ffffff' }}>
-                        <SpeedAnalysisTab
-                            organizationId={getOrganizationId(user?.organizationId)}
-                            vehicleIds={filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : undefined}
-                            startDate={filters.dateRange?.start}
-                            endDate={filters.dateRange?.end}
-                        />
+                        <SpeedAnalysisTab />
                     </div>
                 )}
 

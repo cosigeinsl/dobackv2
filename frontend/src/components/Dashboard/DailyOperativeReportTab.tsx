@@ -1,46 +1,39 @@
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Divider,
-    FormControl,
-    FormControlLabel,
-    Grid,
-    InputLabel,
-    MenuItem,
-    Paper,
-    Select,
-    Switch,
-    Tab,
-    Tabs,
-    Typography,
-    useTheme
-} from '@mui/material';
-import {
-    CalendarToday,
-    Description,
-    Map as MapIcon,
-    Timeline,
-    TrendingUp,
-    Warning,
-    Download,
-    CompareArrows,
-    Assessment
-} from '@mui/icons-material';
+import Assessment from '@mui/icons-material/Assessment';
+import CompareArrows from '@mui/icons-material/CompareArrows';
+import Description from '@mui/icons-material/Description';
+import Download from '@mui/icons-material/Download';
+import MapIcon from '@mui/icons-material/Map';
+import Timeline from '@mui/icons-material/Timeline';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Divider from '@mui/material/Divider';
+import FormControl from '@mui/material/FormControl';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Grid from '@mui/material/Grid';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Select from '@mui/material/Select';
+import Switch from '@mui/material/Switch';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useGlobalFilters } from '../../hooks/useGlobalFilters';
-import { useVehicles } from '../../hooks/useVehicles';
-import { apiService } from '../../services/api';
-import { logger } from '../../utils/logger';
-import { formatDistance, formatDuration, formatTimestamp } from '../../utils/formatters';
-import RouteMapComponent from '../maps/RouteMapComponent';
-import { usePDFExport } from '../../hooks/usePDFExport';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
+import { useGlobalFilters } from '../../hooks/useGlobalFilters';
+import { usePDFExport } from '../../hooks/usePDFExport';
+import { useVehicles } from '../../hooks/useVehicles';
+import { apiService } from '../../services/api';
+import { formatDistance, formatDuration, formatTimestamp } from '../../utils/formatters';
+import { logger } from '../../utils/logger';
+import RouteMapComponent from '../maps/RouteMapComponent';
 
 interface Mission {
     id: string;
@@ -199,7 +192,7 @@ export const DailyOperativeReportTab: React.FC = () => {
                 throw new Error('No se pudieron cargar las misiones del día');
             }
 
-            const responseData = missionsResponse.data as { missions: Mission[] };
+            const responseData = missionsResponse.data as unknown as { missions: Mission[] };
             const loadedMissions = responseData.missions;
             setMissions(loadedMissions);
 
@@ -270,6 +263,10 @@ export const DailyOperativeReportTab: React.FC = () => {
                 // Continuar sin estas métricas
             }
 
+            const stabilityPercentage = totalDuration > 0
+                ? Math.max(0, Math.min(100, 100 - (severityCounts.grave * 12 + severityCounts.moderada * 6 + severityCounts.leve * 2)))
+                : 0;
+
             const kpis: DailyKPIs = {
                 totalDistanceKm: totalDistance,
                 totalDurationSeconds: totalDuration,
@@ -280,7 +277,7 @@ export const DailyOperativeReportTab: React.FC = () => {
                 timeWithRotativo,
                 timeWithKey2,
                 timeWithKey5,
-                stabilityPercentage: 0, // TODO: Calcular porcentaje de conducción estable
+                stabilityPercentage,
                 rotativoPercentage
             };
 
@@ -300,22 +297,26 @@ export const DailyOperativeReportTab: React.FC = () => {
                 );
 
                 if (comparisonResponse.success && comparisonResponse.data) {
-                    // Calcular si el día es anómalo comparando con promedio
-                    const avgDistance = totalDistance; // TODO: Calcular promedio real
-                    const avgEvents = allEvents.length; // TODO: Calcular promedio real
+                    const prev = comparisonResponse.data as any;
+                    const comparisonDays = 7;
+                    const prevKm = prev?.activity?.km_total ?? prev?.km_total ?? 0;
+                    const prevEvents = prev?.stability?.total_events ?? prev?.totalEvents ?? 0;
+                    const prevSpeed = prev?.activity?.average_speed ?? prev?.avgSpeed ?? 0;
+                    const avgDistance = typeof prevKm === 'number' && comparisonDays > 0 ? prevKm / comparisonDays : totalDistance;
+                    const avgEvents = typeof prevEvents === 'number' && comparisonDays > 0 ? prevEvents / comparisonDays : allEvents.length;
+                    const avgSpeedPeriod = typeof prevSpeed === 'number' ? prevSpeed : avgSpeed;
 
                     const isAnomalous =
-                        totalDistance > avgDistance * 1.5 ||
-                        totalDistance < avgDistance * 0.5 ||
-                        allEvents.length > avgEvents * 2;
+                        (avgDistance > 0 && (totalDistance > avgDistance * 1.5 || totalDistance < avgDistance * 0.5)) ||
+                        (avgEvents > 0 && allEvents.length > avgEvents * 2);
 
                     setComparison({
                         isAnomalous,
-                        comparisonDays: 7,
+                        comparisonDays,
                         differences: {
                             distance: totalDistance - avgDistance,
                             events: allEvents.length - avgEvents,
-                            avgSpeed: avgSpeed - (avgSpeed * 0.9) // TODO: Calcular promedio real
+                            avgSpeed: avgSpeed - avgSpeedPeriod
                         },
                         message: isAnomalous
                             ? 'Este día presenta actividad inusual comparado con los últimos 7 días'
@@ -344,8 +345,8 @@ export const DailyOperativeReportTab: React.FC = () => {
                             timestamp: point.timestamp ? new Date(point.timestamp).toISOString() : new Date().toISOString()
                         }));
 
-                        const events = (data.events || []).map((event: any) => ({
-                            id: event.id || `event-${Math.random()}`,
+                        const events = (data.events || []).map((event: any, i: number) => ({
+                            id: event.id || `event-${mission.sessionId}-${i}`,
                             lat: event.lat,
                             lng: event.lng,
                             type: event.type || 'unknown',
@@ -827,11 +828,6 @@ export const DailyOperativeReportTab: React.FC = () => {
         <Box sx={{ p: 0 }}>
             {/* La barra de filtros ahora viene del MainLayout centralizado */}
             {/* Contenido del informe */}
-            singleVehicle={true}
-            hideEndDate={true}
-            hidePDFButton={true}
-            />
-
             <Box sx={{ p: 3, pt: 1 }}>
                 {/* Botón de exportar PDF si hay datos */}
                 {dailyKPIs && (
@@ -856,8 +852,14 @@ export const DailyOperativeReportTab: React.FC = () => {
 
                 {/* Contenido del informe */}
                 {loading && (
-                    <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 4, gap: 2 }}>
                         <CircularProgress />
+                        <Typography variant="body1" fontWeight={600} color="text.secondary" sx={{ textAlign: 'center', maxWidth: '100%', whiteSpace: 'normal' }}>
+                            Preparando informe diario operativo
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', maxWidth: '100%' }}>
+                            KPIs, mapa y resumen…
+                        </Typography>
                     </Box>
                 )}
 
@@ -1142,7 +1144,7 @@ export const DailyOperativeReportTab: React.FC = () => {
                                                         Insights Detectados
                                                     </Typography>
                                                     {aiAnalysis.insights.map((insight, idx) => (
-                                                        <Alert key={idx} severity="info" sx={{ mb: 1 }}>
+                                                        <Alert key={`insight-${idx}-${String(insight?.title ?? insight).slice(0, 50)}`} severity="info" sx={{ mb: 1 }}>
                                                             <Typography variant="subtitle2">{insight.title}</Typography>
                                                             <Typography variant="body2">{insight.description}</Typography>
                                                         </Alert>
@@ -1155,9 +1157,9 @@ export const DailyOperativeReportTab: React.FC = () => {
                                                         Recomendaciones
                                                     </Typography>
                                                     {aiAnalysis.recommendations.map((rec, idx) => (
-                                                        <Alert key={idx} severity="warning" sx={{ mb: 1 }}>
-                                                            <Typography variant="subtitle2">{rec.action}</Typography>
-                                                            <Typography variant="body2">{rec.impact}</Typography>
+                                                        <Alert key={`rec-${idx}-${String((rec as { title?: string; action?: string; impact?: string })?.title ?? rec).slice(0, 50)}`} severity="warning" sx={{ mb: 1 }}>
+                                                            <Typography variant="subtitle2">{(rec as { action?: string }).action}</Typography>
+                                                            <Typography variant="body2">{(rec as { impact?: string }).impact}</Typography>
                                                         </Alert>
                                                     ))}
                                                 </>

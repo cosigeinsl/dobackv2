@@ -361,6 +361,49 @@ class AlertsDatabaseService extends EventEmitter {
         }
     }
 
+    async getAlertRuleById(id: string, organizationId: string): Promise<any | null> {
+        try {
+            return await prisma.alertRule.findFirst({
+                where: { id, organizationId }
+            });
+        } catch (error) {
+            logger.error(`[AlertsDB] Error obteniendo regla ${id}:`, error);
+            throw error;
+        }
+    }
+
+    async updateAlertRule(id: string, organizationId: string, data: Partial<AlertRuleData>): Promise<any> {
+        try {
+            const existing = await prisma.alertRule.findFirst({ where: { id, organizationId } });
+            if (!existing) return null;
+            const updateData: any = { updatedAt: new Date() };
+            if (data.name != null) updateData.name = data.name;
+            if (data.description !== undefined) updateData.description = data.description;
+            if (data.type != null) updateData.type = data.type;
+            if (data.conditions != null) updateData.conditions = data.conditions;
+            if (data.severity != null) updateData.severity = data.severity;
+            if (data.enabled !== undefined) updateData.enabled = data.enabled;
+            if (data.escalationConfig !== undefined) updateData.escalationConfig = data.escalationConfig;
+            if (data.notificationConfig !== undefined) updateData.notificationConfig = data.notificationConfig;
+            return await prisma.alertRule.update({ where: { id }, data: updateData });
+        } catch (error) {
+            logger.error(`[AlertsDB] Error actualizando regla:`, error);
+            throw error;
+        }
+    }
+
+    async deleteAlertRule(id: string, organizationId: string): Promise<boolean> {
+        try {
+            const existing = await prisma.alertRule.findFirst({ where: { id, organizationId } });
+            if (!existing) return false;
+            await prisma.alertRule.delete({ where: { id } });
+            return true;
+        } catch (error) {
+            logger.error(`[AlertsDB] Error eliminando regla:`, error);
+            throw error;
+        }
+    }
+
     /**
      * Obtener estadísticas de alertas
      */

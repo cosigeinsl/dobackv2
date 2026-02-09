@@ -8,25 +8,19 @@
  * @date 2026-01-13
  */
 
+import CertificateIcon from '@mui/icons-material/EmojiEvents';
+import PrintIcon from '@mui/icons-material/Print';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
-import {
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogActions,
-    Button,
-    Box,
-    Typography,
-    TextField,
-    CircularProgress,
-    Alert
-} from '@mui/material';
-import {
-    Download as DownloadIcon,
-    Print as PrintIcon,
-    Close as CloseIcon,
-    EmojiEvents as CertificateIcon
-} from '@mui/icons-material';
 import { Student, StudentProgress } from '../../services/students';
 
 interface CertificatePDFProps {
@@ -49,7 +43,7 @@ export const CertificatePDF: React.FC<CertificatePDFProps> = ({
     const [generating, setGenerating] = useState(false);
     const [customProgramName, setCustomProgramName] = useState(programName);
     const [instructorName, setInstructorName] = useState('');
-    
+
     // Generar número de certificado automático
     const certNumber = certificateNumber || `CERT-${Date.now().toString(36).toUpperCase()}`;
     const currentDate = new Date().toLocaleDateString('es-ES', {
@@ -415,7 +409,7 @@ export const CertificatePDF: React.FC<CertificatePDFProps> = ({
             printWindow.document.write(certificateHTML);
             printWindow.document.close();
             printWindow.focus();
-            
+
             // Dar tiempo para cargar fuentes
             setTimeout(() => {
                 printWindow.print();

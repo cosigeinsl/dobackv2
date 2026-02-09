@@ -41,7 +41,7 @@ export const useDashboardStats = () => {
             setError(null);
 
             // Usar el endpoint único del backend en lugar de múltiples peticiones
-            const response = await apiService.get<{ success: boolean; data: DashboardStats }>('/api/dashboard/stats', {
+            const response = await apiService.get<DashboardStats>('/api/dashboard/stats', {
                 signal: abortControllerRef.current.signal
             });
 

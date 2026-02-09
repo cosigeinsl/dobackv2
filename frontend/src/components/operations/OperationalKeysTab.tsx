@@ -8,23 +8,21 @@
  * - Mapa con puntos de inicio/fin
  */
 
-import {
-    Alert,
-    Box,
-    Card,
-    CardContent,
-    CircularProgress,
-    FormControlLabel,
-    Grid,
-    Switch,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Typography
-} from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import CircularProgress from '@mui/material/CircularProgress';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Grid from '@mui/material/Grid';
+import Switch from '@mui/material/Switch';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Typography from '@mui/material/Typography';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -37,7 +35,7 @@ import { logger } from '../../utils/logger';
 import icon from 'leaflet/dist/images/marker-icon.png';
 import iconShadow from 'leaflet/dist/images/marker-shadow.png';
 
-let DefaultIcon = L.icon({
+const DefaultIcon = L.icon({
     iconUrl: icon,
     shadowUrl: iconShadow,
     iconSize: [25, 41],
@@ -124,7 +122,7 @@ export const OperationalKeysTab: React.FC<Props> = ({
             ]);
 
             setResumen(resumenData);
-            setTimeline(timelineData.timeline || []);
+            setTimeline((timelineData as { timeline?: unknown[] })?.timeline ?? []);
 
         } catch (err: any) {
             logger.error('Error cargando claves operacionales:', err);
@@ -258,7 +256,7 @@ export const OperationalKeysTab: React.FC<Props> = ({
                                         outerRadius={80}
                                         label
                                     >
-                                        {datosGrafica.map((entry, index) => (
+                                        {datosGrafica.map((entry: { name: string; value: number; color?: string }, index: number) => (
                                             <Cell key={`cell-${index}`} fill={entry.color} />
                                         ))}
                                     </Pie>
@@ -452,7 +450,7 @@ export const OperationalKeysTab: React.FC<Props> = ({
                                             </TableRow>
                                         ) : (
                                             timelineFiltrado.slice(0, 20).map((clave, idx) => (
-                                                <TableRow key={idx}>
+                                                <TableRow key={`clave-${idx}-${(clave as { timestamp?: string }).timestamp ?? idx}`}>
                                                     <TableCell>
                                                         {new Date(clave.inicio).toLocaleTimeString('es-ES')}
                                                     </TableCell>

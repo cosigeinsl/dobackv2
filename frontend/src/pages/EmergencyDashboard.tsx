@@ -3,63 +3,59 @@
  * Vista principal para monitoreo en tiempo real de vehículos de bomberos
  */
 
-import {
-    Warning as AlertIcon,
-    CheckCircle as AvailableIcon,
-    Warning as EmergencyIcon,
-    GetApp as ExportIcon,
-    Build as MaintenanceIcon,
-    OfflineBolt as OfflineIcon,
-    Refresh as RefreshIcon,
-    Search as SearchIcon
-} from '@mui/icons-material';
+import MaintenanceIcon from '@mui/icons-material/Build';
+import AvailableIcon from '@mui/icons-material/CheckCircle';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import { logger } from '../utils/logger';
-import {
-    Accordion,
-    AccordionDetails,
-    AccordionSummary,
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Container,
-    Divider,
-    FormControl,
-    Grid,
-    IconButton,
-    InputLabel,
-    List,
-    ListItem,
-    ListItemIcon,
-    ListItemText,
-    MenuItem,
-    Paper,
-    Select,
-    Stack,
-    Tab,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Tabs,
-    TextField,
-    Tooltip,
-    Typography,
-    useTheme
-} from '@mui/material';
+import ExportIcon from '@mui/icons-material/GetApp';
+import OfflineIcon from '@mui/icons-material/OfflineBolt';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import SearchIcon from '@mui/icons-material/Search';
+import { default as AlertIcon, default as EmergencyIcon } from '@mui/icons-material/Warning';
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Container from '@mui/material/Container';
+import Divider from '@mui/material/Divider';
+import FormControl from '@mui/material/FormControl';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Select from '@mui/material/Select';
+import Stack from '@mui/material/Stack';
+import Tab from '@mui/material/Tab';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Tabs from '@mui/material/Tabs';
+import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import React, { useCallback, useMemo, useState } from 'react';
 import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
 import { useNavigate } from 'react-router-dom';
 import ErrorBoundary from '../components/ErrorBoundary';
-import { DashboardStats, useEmergencyDashboard, VehicleStatus } from '../hooks/useEmergencyDashboard';
+import { useEmergencyDashboard } from '../hooks/useEmergencyDashboard';
+import type { DashboardStats, VehicleStatus } from '../hooks/useEmergencyDashboard';
+import { logger } from '../utils/logger';
 
 // Tipos
 interface GPSData {
@@ -74,25 +70,6 @@ interface GPSData {
     accuracy: number;
     lastUpdate: Date;
     status: 'ONLINE' | 'OFFLINE' | 'ERROR';
-}
-
-interface VehicleStatus {
-    vehicleId: string;
-    name: string;
-    type: string;
-    gpsData: GPSData | null;
-    isActive: boolean;
-    lastSeen: Date;
-    emergencyStatus: 'AVAILABLE' | 'ON_EMERGENCY' | 'MAINTENANCE' | 'OFFLINE';
-}
-
-interface DashboardStats {
-    total: number;
-    online: number;
-    emergency: number;
-    available: number;
-    offline: number;
-    maintenance: number;
 }
 
 // Configuración de iconos personalizados para Leaflet
@@ -401,7 +378,7 @@ const EmergencyDashboard: React.FC = () => {
 
                         <Stack direction="row" spacing={2} alignItems="center">
                             <Chip
-                                icon={stats.isMonitoring ? <CheckCircle /> : <OfflineIcon />}
+                                icon={stats.isMonitoring ? <AvailableIcon /> : <OfflineIcon />}
                                 label={stats.isMonitoring ? 'Monitoreo Activo' : 'Monitoreo Inactivo'}
                                 color={stats.isMonitoring ? 'success' : 'error'}
                                 variant="outlined"

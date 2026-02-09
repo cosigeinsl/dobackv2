@@ -1,52 +1,48 @@
-import {
-    Add as AddIcon,
-    Assignment as AssignmentIcon,
-    Build as BuildIcon,
-    CheckCircle as CheckIcon,
-    Delete as DeleteIcon,
-    Edit as EditIcon,
-    Error as ErrorIcon,
-    BuildCircle as MaintenanceIcon,
-    Person as PersonIcon,
-    PlayArrow as PlayIcon,
-    Schedule as ScheduleIcon,
-    Search as SearchIcon,
-    Timeline as TimelineIcon,
-    DirectionsCar as VehicleIcon,
-    Warning as WarningIcon
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Container,
-    FormControl,
-    Grid,
-    IconButton,
-    InputLabel,
-    LinearProgress,
-    MenuItem,
-    Paper,
-    Select,
-    Snackbar,
-    Stack,
-    Tab,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TablePagination,
-    TableRow,
-    Tabs,
-    TextField,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import AssignmentIcon from '@mui/icons-material/Assignment';
+import BuildIcon from '@mui/icons-material/Build';
+import MaintenanceIcon from '@mui/icons-material/BuildCircle';
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import DeleteIcon from '@mui/icons-material/Delete';
+import VehicleIcon from '@mui/icons-material/DirectionsCar';
+import EditIcon from '@mui/icons-material/Edit';
+import ErrorIcon from '@mui/icons-material/Error';
+import PersonIcon from '@mui/icons-material/Person';
+import PlayIcon from '@mui/icons-material/PlayArrow';
+import ScheduleIcon from '@mui/icons-material/Schedule';
+import SearchIcon from '@mui/icons-material/Search';
+import TimelineIcon from '@mui/icons-material/Timeline';
+import WarningIcon from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Container from '@mui/material/Container';
+import FormControl from '@mui/material/FormControl';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import LinearProgress from '@mui/material/LinearProgress';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Select from '@mui/material/Select';
+import Snackbar from '@mui/material/Snackbar';
+import Stack from '@mui/material/Stack';
+import Tab from '@mui/material/Tab';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TablePagination from '@mui/material/TablePagination';
+import TableRow from '@mui/material/TableRow';
+import Tabs from '@mui/material/Tabs';
+import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { es } from 'date-fns/locale';
@@ -159,174 +155,35 @@ const MaintenanceManager: React.FC = () => {
     const [page, setPage] = useState(0);
     const [rowsPerPage, setRowsPerPage] = useState(10);
 
-    // Datos simulados para Bomberos Madrid
-    const mockMaintenanceTasks: MaintenanceTask[] = [
-        {
-            id: '1',
-            vehicleId: 'DOBACK027',
-            vehicleName: 'Bomba Escalera 027',
-            type: 'preventive',
-            title: 'Mantenimiento Preventivo Mensual',
-            description: 'Revisión completa del sistema hidráulico, motor y equipos de rescate',
-            priority: 'high',
-            status: 'scheduled',
-            scheduledDate: '2024-12-25T08:00:00Z',
-            estimatedDuration: 4,
-            assignedTo: 'Juan Pérez',
-            department: 'Central',
-            cost: 450,
-            parts: ['Filtro de aceite', 'Bujías', 'Líquido hidráulico'],
-            createdAt: '2024-12-20T10:00:00Z',
-            updatedAt: '2024-12-20T10:00:00Z'
-        },
-        {
-            id: '2',
-            vehicleId: 'DOBACK015',
-            vehicleName: 'Escalera Automática 015',
-            type: 'inspection',
-            title: 'Inspección de Seguridad Trimestral',
-            description: 'Verificación de sistemas de seguridad y funcionamiento de la escalera',
-            priority: 'critical',
-            status: 'in_progress',
-            scheduledDate: '2024-12-20T09:00:00Z',
-            estimatedDuration: 2,
-            actualDuration: 1.5,
-            assignedTo: 'María González',
-            department: 'Distrito Norte',
-            cost: 200,
-            createdAt: '2024-12-15T14:30:00Z',
-            updatedAt: '2024-12-20T09:00:00Z'
-        },
-        {
-            id: '3',
-            vehicleId: 'DOBACK042',
-            vehicleName: 'Unidad de Urgencia 042',
-            type: 'corrective',
-            title: 'Reparación Sistema de Frenos',
-            description: 'Sustitución de pastillas de freno y revisión del sistema de frenado',
-            priority: 'high',
-            status: 'completed',
-            scheduledDate: '2024-12-18T10:00:00Z',
-            estimatedDuration: 3,
-            actualDuration: 2.5,
-            assignedTo: 'Antonio López',
-            department: 'Distrito Sur',
-            cost: 320,
-            parts: ['Pastillas de freno', 'Discos de freno', 'Líquido de frenos'],
-            createdAt: '2024-12-17T16:20:00Z',
-            updatedAt: '2024-12-18T12:30:00Z',
-            completedAt: '2024-12-18T12:30:00Z'
-        },
-        {
-            id: '4',
-            vehicleId: 'DOBACK033',
-            vehicleName: 'Bomba de Agua 033',
-            type: 'preventive',
-            title: 'Cambio de Aceite y Filtros',
-            description: 'Mantenimiento básico del motor y cambio de filtros',
-            priority: 'medium',
-            status: 'overdue',
-            scheduledDate: '2024-12-15T08:00:00Z',
-            estimatedDuration: 1.5,
-            assignedTo: 'Carlos Rodríguez',
-            department: 'Central',
-            cost: 150,
-            parts: ['Aceite motor', 'Filtro de aceite', 'Filtro de aire'],
-            createdAt: '2024-12-10T09:00:00Z',
-            updatedAt: '2024-12-15T08:00:00Z'
-        }
-    ];
-
-    const mockMaintenanceSchedules: MaintenanceSchedule[] = [
-        {
-            id: '1',
-            vehicleId: 'DOBACK027',
-            vehicleName: 'Bomba Escalera 027',
-            type: 'preventive',
-            interval: 'monthly',
-            intervalValue: 1,
-            lastPerformed: '2024-11-25T08:00:00Z',
-            nextDue: '2024-12-25T08:00:00Z',
-            isActive: true,
-            description: 'Mantenimiento preventivo mensual completo',
-            department: 'Central'
-        },
-        {
-            id: '2',
-            vehicleId: 'DOBACK015',
-            vehicleName: 'Escalera Automática 015',
-            type: 'inspection',
-            interval: 'quarterly',
-            intervalValue: 3,
-            lastPerformed: '2024-09-20T09:00:00Z',
-            nextDue: '2024-12-20T09:00:00Z',
-            isActive: true,
-            description: 'Inspección de seguridad trimestral',
-            department: 'Distrito Norte'
-        },
-        {
-            id: '3',
-            vehicleId: 'DOBACK042',
-            vehicleName: 'Unidad de Urgencia 042',
-            type: 'service',
-            interval: 'weekly',
-            intervalValue: 1,
-            lastPerformed: '2024-12-13T10:00:00Z',
-            nextDue: '2024-12-20T10:00:00Z',
-            isActive: true,
-            description: 'Servicio semanal de limpieza y revisión básica',
-            department: 'Distrito Sur'
-        }
-    ];
-
-    const mockMaintenanceStats: MaintenanceStats = {
-        totalTasks: 24,
-        completedTasks: 18,
-        overdueTasks: 3,
-        inProgressTasks: 2,
-        scheduledTasks: 1,
-        totalCost: 12850,
-        averageDuration: 2.3,
-        completionRate: 75
-    };
-
     useEffect(() => {
         loadData();
     }, []);
 
     const loadData = async () => {
         setLoading(true);
+        setError(null);
         try {
-            logger.info('[MaintenanceManager] Cargando datos reales de mantenimiento');
+            const [tasksResponse, schedulesResponse] = await Promise.all([
+                operationsService.getMaintenanceTasks({ limit: 100, offset: 0 }),
+                operationsService.getMaintenanceSchedules().catch(() => [])
+            ]);
 
-            // Cargar datos reales del backend
-            const maintenanceResponse = await operationsService.getMaintenanceTasks({
-                limit: 100,
-                offset: 0
-            });
-
-            logger.info('[MaintenanceManager] Datos reales cargados:', {
-                count: maintenanceResponse.records.length,
-                stats: maintenanceResponse.stats
-            });
-
-            // Mapear los registros al formato del componente
-            const mappedTasks: MaintenanceTask[] = maintenanceResponse.records.map(record => {
-                // Determinar estimatedDuration basado en el tipo
+            const mappedTasks: MaintenanceTask[] = tasksResponse.records.map(record => {
                 let estimatedDuration = 2;
                 if (record.type === 'PREVENTIVE') estimatedDuration = 4;
                 if (record.type === 'CORRECTIVE') estimatedDuration = 3;
-                if (record.type === 'INSPECTION') estimatedDuration = 2;
-
+                const status = String(record.status).toLowerCase();
+                const type = String(record.type).toLowerCase();
+                const priority = typeof record.priority === 'string' ? record.priority.toLowerCase() : record.priority;
                 return {
                     id: record.id,
                     vehicleId: record.vehicleId,
                     vehicleName: record.vehicleName,
-                    type: record.type.toLowerCase() as any,
+                    type: (type === 'inspection' ? 'inspection' : type === 'predictive' ? 'repair' : type) as MaintenanceTask['type'],
                     title: record.title,
                     description: record.description,
-                    priority: record.priority,
-                    status: record.status.toLowerCase() as any,
+                    priority: (priority === 'critical' ? 'critical' : priority) as MaintenanceTask['priority'],
+                    status: (status === 'pending' ? 'scheduled' : status === 'in_progress' ? 'in_progress' : status === 'completed' ? 'completed' : 'cancelled') as MaintenanceTask['status'],
                     scheduledDate: record.scheduledDate,
                     estimatedDuration,
                     actualDuration: record.completedDate ? estimatedDuration : undefined,
@@ -334,41 +191,43 @@ const MaintenanceManager: React.FC = () => {
                     department: record.department,
                     cost: record.cost,
                     parts: record.parts,
-                    notes: record.notes,
+                    notes: record.notes ?? '',
                     createdAt: record.createdAt,
                     updatedAt: record.updatedAt,
                     completedAt: record.completedDate
                 };
             });
 
-            setMaintenanceTasks(mappedTasks.length > 0 ? mappedTasks : mockMaintenanceTasks);
-            setMaintenanceSchedules(mockMaintenanceSchedules); // Mantener mock por ahora
+            setMaintenanceTasks(mappedTasks);
+            setMaintenanceSchedules(Array.isArray(schedulesResponse) ? schedulesResponse.map(s => ({
+                id: s.id,
+                vehicleId: s.vehicleId,
+                vehicleName: s.vehicleName,
+                type: s.type as MaintenanceSchedule['type'],
+                interval: s.interval as MaintenanceSchedule['interval'],
+                intervalValue: s.intervalValue,
+                lastPerformed: s.lastPerformed ?? '',
+                nextDue: s.nextDue,
+                isActive: s.isActive,
+                description: s.description ?? '',
+                department: s.department ?? ''
+            })) : []);
 
-            // Calcular estadísticas reales
-            const realStatsData: MaintenanceStats = {
-                totalTasks: maintenanceResponse.stats.total,
-                completedTasks: maintenanceResponse.stats.completed,
-                overdueTasks: 0, // No tenemos este dato del backend
-                inProgressTasks: maintenanceResponse.stats.in_progress,
-                scheduledTasks: maintenanceResponse.stats.scheduled,
-                totalCost: maintenanceResponse.stats.totalCost,
+            const st = tasksResponse.stats;
+            setMaintenanceStats({
+                totalTasks: st.total,
+                completedTasks: st.completed,
+                overdueTasks: 0,
+                inProgressTasks: st.in_progress,
+                scheduledTasks: st.scheduled,
+                totalCost: st.totalCost,
                 averageDuration: 2.3,
-                completionRate: maintenanceResponse.stats.total > 0
-                    ? Math.round((maintenanceResponse.stats.completed / maintenanceResponse.stats.total) * 100)
-                    : 0
-            };
-
-            setMaintenanceStats(realStatsData);
-            setRealStats(maintenanceResponse.stats);
-
-            logger.info('[MaintenanceManager] Datos cargados correctamente');
-        } catch (error) {
-            logger.error('[MaintenanceManager] Error cargando datos de mantenimiento:', error);
-            setError('Error al cargar los datos. Mostrando datos de ejemplo.');
-            // Fallback a datos mock en caso de error
-            setMaintenanceTasks(mockMaintenanceTasks);
-            setMaintenanceSchedules(mockMaintenanceSchedules);
-            setMaintenanceStats(mockMaintenanceStats);
+                completionRate: st.total > 0 ? Math.round((st.completed / st.total) * 100) : 0
+            });
+            setRealStats(st);
+        } catch (err) {
+            logger.error('[MaintenanceManager] Error cargando datos', err);
+            setError('Error al cargar los datos. Compruebe la conexión.');
         } finally {
             setLoading(false);
         }
@@ -417,49 +276,37 @@ const MaintenanceManager: React.FC = () => {
 
     const handleDeleteTask = async (taskId: string) => {
         try {
-            // Simular eliminación
-            await new Promise(resolve => setTimeout(resolve, 500));
+            await operationsService.deleteMaintenanceTask(taskId);
             setMaintenanceTasks(prev => prev.filter(t => t.id !== taskId));
             setSuccess('Tarea de mantenimiento eliminada correctamente');
-        } catch (error) {
-            logger.error('Error eliminando tarea de mantenimiento:', error);
+        } catch (err) {
+            logger.error('Error eliminando tarea de mantenimiento', err);
             setError('Error al eliminar la tarea de mantenimiento');
         }
     };
 
     const handleStartTask = async (taskId: string) => {
         try {
-            // Simular inicio de tarea
-            await new Promise(resolve => setTimeout(resolve, 300));
-            setMaintenanceTasks(prev => prev.map(task =>
-                task.id === taskId ? { ...task, status: 'in_progress' as const } : task
-            ));
+            await operationsService.updateMaintenanceTask(taskId, { status: 'IN_PROGRESS' });
+            await loadData();
             setSuccess('Tarea iniciada correctamente');
-        } catch (error) {
-            logger.error('Error iniciando tarea:', error);
+        } catch (err) {
+            logger.error('Error iniciando tarea', err);
             setError('Error al iniciar la tarea');
         }
     };
 
     const handleCompleteTask = async (taskId: string) => {
         try {
-            // Simular completar tarea
-            await new Promise(resolve => setTimeout(resolve, 300));
-            setMaintenanceTasks(prev => prev.map(task =>
-                task.id === taskId
-                    ? {
-                        ...task,
-                        status: 'completed' as const,
-                        completedAt: new Date().toISOString()
-                    }
-                    : task
-            ));
+            await operationsService.updateMaintenanceTask(taskId, { status: 'COMPLETED' });
+            await loadData();
             setSuccess('Tarea completada correctamente');
-        } catch (error) {
-            logger.error('Error completando tarea:', error);
+        } catch (err) {
+            logger.error('Error completando tarea', err);
             setError('Error al completar la tarea');
         }
     };
+
 
     const getTypeIcon = (type: string) => {
         switch (type) {

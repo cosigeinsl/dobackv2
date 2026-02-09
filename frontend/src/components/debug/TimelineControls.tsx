@@ -7,29 +7,24 @@
  * @date 2025-12-15
  */
 
-import {
-    FastForward,
-    Pause,
-    PlayArrow,
-    SkipNext,
-    SkipPrevious,
-    SlowMotionVideo,
-    Warning as WarningIcon,
-    FastForward as NextEventIcon
-} from '@mui/icons-material';
-import {
-    Box,
-    Button,
-    ButtonGroup,
-    FormControl,
-    IconButton,
-    MenuItem,
-    Select,
-    Tooltip,
-    ToggleButton
-} from '@mui/material';
+import { default as FastForward, default as NextEventIcon } from '@mui/icons-material/FastForward';
+import Pause from '@mui/icons-material/Pause';
+import PlayArrow from '@mui/icons-material/PlayArrow';
+import SkipNext from '@mui/icons-material/SkipNext';
+import SkipPrevious from '@mui/icons-material/SkipPrevious';
+import SlowMotionVideo from '@mui/icons-material/SlowMotionVideo';
+import WarningIcon from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import ButtonGroup from '@mui/material/ButtonGroup';
+import FormControl from '@mui/material/FormControl';
+import IconButton from '@mui/material/IconButton';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import { useTheme as useMuiTheme } from '@mui/material/styles';
+import Tooltip from '@mui/material/Tooltip';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import React from 'react';
-import { useMediaQuery, useTheme as useMuiTheme } from '@mui/material';
 
 interface TimelineControlsProps {
     isPlaying: boolean;
@@ -87,13 +82,13 @@ export const TimelineControls: React.FC<TimelineControlsProps> = ({
     };
 
     return (
-        <Box sx={{ 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center', 
-            gap: isMobile ? 0.4 : 0.2, 
-            flexWrap: isMobile ? 'wrap' : 'nowrap', 
-            p: '0 !important', 
+        <Box sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: isMobile ? 0.4 : 0.2,
+            flexWrap: isMobile ? 'wrap' : 'nowrap',
+            p: '0 !important',
             m: '0 !important',
             bgcolor: 'transparent',
             border: 'none',
@@ -105,10 +100,10 @@ export const TimelineControls: React.FC<TimelineControlsProps> = ({
             {/* Play/Pause y Step */}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.1 }}>
                 <Tooltip title="Anterior (←)">
-                    <IconButton 
-                        onClick={onStepBack} 
-                        size="small" 
-                        sx={{ 
+                    <IconButton
+                        onClick={onStepBack}
+                        size="small"
+                        sx={{
                             padding: '1px !important',
                             minWidth: `${controlSizes.stepBtn.width} !important`,
                             width: `${controlSizes.stepBtn.width} !important`,
@@ -121,11 +116,11 @@ export const TimelineControls: React.FC<TimelineControlsProps> = ({
                 </Tooltip>
 
                 <Tooltip title={isPlaying ? 'Pausar (Espacio)' : 'Reproducir (Espacio)'}>
-                    <IconButton 
-                        onClick={onPlayPause} 
-                        color="primary" 
-                        size="small" 
-                        sx={{ 
+                    <IconButton
+                        onClick={onPlayPause}
+                        color="primary"
+                        size="small"
+                        sx={{
                             padding: '2px !important',
                             minWidth: `${controlSizes.playBtn.width} !important`,
                             width: `${controlSizes.playBtn.width} !important`,
@@ -140,10 +135,10 @@ export const TimelineControls: React.FC<TimelineControlsProps> = ({
                 </Tooltip>
 
                 <Tooltip title="Siguiente (→)">
-                    <IconButton 
-                        onClick={onStepForward} 
-                        size="small" 
-                        sx={{ 
+                    <IconButton
+                        onClick={onStepForward}
+                        size="small"
+                        sx={{
                             padding: '1px !important',
                             minWidth: `${controlSizes.stepBtn.width} !important`,
                             width: `${controlSizes.stepBtn.width} !important`,
@@ -162,8 +157,8 @@ export const TimelineControls: React.FC<TimelineControlsProps> = ({
                     value={playSpeed}
                     onChange={(e) => onSpeedChange(Number(e.target.value))}
                     startAdornment={playSpeed < 1 ? <SlowMotionVideo sx={{ mr: 0.1, fontSize: isMobile ? 12 : 10, color: 'text.secondary' }} /> : <FastForward sx={{ mr: 0.1, fontSize: isMobile ? 12 : 10, color: 'text.secondary' }} />}
-                    sx={{ 
-                        fontSize: `${controlSizes.fontSize} !important`, 
+                    sx={{
+                        fontSize: `${controlSizes.fontSize} !important`,
                         height: `${controlSizes.btnHeight} !important`,
                         minHeight: `${controlSizes.btnHeight} !important`,
                         maxHeight: `${controlSizes.btnHeight} !important`,
@@ -187,9 +182,9 @@ export const TimelineControls: React.FC<TimelineControlsProps> = ({
                 <Button
                     variant={playMode === 'points' ? 'contained' : 'outlined'}
                     onClick={() => onModeChange('points')}
-                    sx={{ 
-                        fontSize: `${controlSizes.fontSize} !important`, 
-                        padding: isMobile ? '2px 8px !important' : '1px 6px !important', 
+                    sx={{
+                        fontSize: `${controlSizes.fontSize} !important`,
+                        padding: isMobile ? '2px 8px !important' : '1px 6px !important',
                         minWidth: 'auto',
                         minHeight: `${controlSizes.btnHeight} !important`,
                         height: `${controlSizes.btnHeight} !important`,
@@ -201,9 +196,9 @@ export const TimelineControls: React.FC<TimelineControlsProps> = ({
                 <Button
                     variant={playMode === 'time' ? 'contained' : 'outlined'}
                     onClick={() => onModeChange('time')}
-                    sx={{ 
-                        fontSize: `${controlSizes.fontSize} !important`, 
-                        padding: isMobile ? '2px 8px !important' : '1px 6px !important', 
+                    sx={{
+                        fontSize: `${controlSizes.fontSize} !important`,
+                        padding: isMobile ? '2px 8px !important' : '1px 6px !important',
                         minWidth: 'auto',
                         minHeight: `${controlSizes.btnHeight} !important`,
                         height: `${controlSizes.btnHeight} !important`,

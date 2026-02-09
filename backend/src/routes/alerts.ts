@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { AlertsService } from '../services/alerts/AlertsService';
-import { requireAuth } from '../middleware/auth';
+import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { createLogger } from '../utils/logger';
 
@@ -14,7 +14,7 @@ const alertsService = new AlertsService();
  */
 router.get(
   '/',
-  requireAuth,
+  authenticate,
   requireOrg,
   async (req: Request, res: Response) => {
     try {
@@ -58,7 +58,7 @@ router.get(
  */
 router.get(
   '/critical',
-  requireAuth,
+  authenticate,
   requireOrg,
   async (req: Request, res: Response) => {
     try {
@@ -87,7 +87,7 @@ router.get(
  */
 router.get(
   '/vehicle/:vehicleId',
-  requireAuth,
+  authenticate,
   requireOrg,
   async (req: Request, res: Response) => {
     try {

@@ -1,13 +1,11 @@
-import {
-    Alert,
-    Box,
-    Card,
-    CardContent,
-    CircularProgress,
-    Grid,
-    Paper,
-    Typography
-} from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import CircularProgress from '@mui/material/CircularProgress';
+import Grid from '@mui/material/Grid';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
 import { apiService } from '../services/api';
 import { logger } from '../utils/logger';

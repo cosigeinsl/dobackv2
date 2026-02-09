@@ -59,6 +59,18 @@ node scripts\testing\audit-ui-playwright.js
 node scripts\testing\audit-ui-playwright.js --headless
 ```
 
+### E2E Vista Manager (Playwright)
+
+Flujos completos del rol Manager: login, dashboard, formación (visor, casos, comparador, subida manual), ingesta, perfil.
+
+```powershell
+$env:FRONTEND_URL="http://localhost:5174"; $env:BACKEND_URL="http://localhost:9998"
+$env:E2E_MANAGER_EMAIL="manager@demo.com"; $env:E2E_MANAGER_PASSWORD="admin123"
+npx playwright test scripts/testing/e2e-manager-flows.spec.ts
+```
+
+Ver: `docs/plans/ANALISIS-VISTA-MANAGER-Y-FLUJOS.md` y script `agent-browser-manager-flows.sh` (agent-browser CLI).
+
 ### Ejecución Completa (Backend + UI)
 
 ```powershell
@@ -443,6 +455,18 @@ node scripts\testing\audit-ui-playwright.js
 # Auditoría UI con Playwright en modo headless
 node scripts\testing\audit-ui-playwright.js --headless
 ```
+
+### E2E Vista Manager (Playwright)
+
+Flujos completos del rol Manager: login, dashboard, formación (visor, casos, comparador, subida manual), ingesta, perfil.
+
+```powershell
+$env:FRONTEND_URL="http://localhost:5174"; $env:BACKEND_URL="http://localhost:9998"
+$env:E2E_MANAGER_EMAIL="manager@demo.com"; $env:E2E_MANAGER_PASSWORD="admin123"
+npx playwright test scripts/testing/e2e-manager-flows.spec.ts
+```
+
+Ver: `docs/plans/ANALISIS-VISTA-MANAGER-Y-FLUJOS.md` y script `agent-browser-manager-flows.sh` (agent-browser CLI).
 
 ### Ejecución Completa (Backend + UI)
 

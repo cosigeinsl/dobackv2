@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import { createZone, deleteZone, getZone, getZones, updateZone } from '../controllers/zonesController';
-import { extractOrganizationId, requireAdmin, requireAuth } from '../middleware/auth';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
+import { requireAdmin } from '../middleware/auth';
 
 const router = Router();
 
-// Todas las rutas requieren autenticación y scoping por organización
-router.use(requireAuth, extractOrganizationId);
+// Autenticación y organización (handlers usan req.orgId)
+router.use(authenticate, requireOrg);
 
 router.get('/', getZones);
 router.get('/:id', getZone);

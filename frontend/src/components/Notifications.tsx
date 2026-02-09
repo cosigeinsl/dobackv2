@@ -1,4 +1,6 @@
-import { Alert, AlertColor, Snackbar } from '@mui/material';
+import type { AlertColor } from '@mui/material/Alert';
+import Alert from '@mui/material/Alert';
+import Snackbar from '@mui/material/Snackbar';
 import React, { createContext, ReactNode, useCallback, useContext, useState } from 'react';
 import { logger } from '../utils/logger';
 

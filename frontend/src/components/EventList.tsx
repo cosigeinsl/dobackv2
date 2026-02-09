@@ -1,4 +1,7 @@
-import { List, ListItem, ListItemText, Typography } from '@mui/material';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemText from '@mui/material/ListItemText';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 import { Event } from '../types/events';
 interface EventListProps {
@@ -27,9 +30,9 @@ const EventList: React.FC<EventListProps> = ({ events }) => {
 
     return (
         <List>
-            {events.map((event, index) => (
+            {events.map((event) => (
                 <ListItem
-                    key={index}
+                    key={event.id}
                     sx={{
                         mb: 1,
                         borderLeft: 4,
@@ -40,12 +43,12 @@ const EventList: React.FC<EventListProps> = ({ events }) => {
                     <ListItemText
                         primary={
                             <Typography variant="subtitle2">
-                                {formatTime(event.timestamp)} - {event.message}
+                                {formatTime(Number((event as { timestamp?: number }).timestamp) || 0)} - {(event as Event & { message?: string }).message ?? event.description ?? event.name}
                             </Typography>
                         }
                         secondary={
                             <Typography variant="body2" color="text.secondary">
-                                {Object.entries(event.data).map(([key, value]) => (
+                                {Object.entries((event.data ?? {}) as Record<string, unknown>).map(([key, value]) => (
                                     `${key}: ${typeof value === 'number' ? value.toFixed(2) : value}`
                                 )).join(' | ')}
                             </Typography>

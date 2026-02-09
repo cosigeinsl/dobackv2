@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { api } from '../services/api';
-import { StabilityUploadResponse } from '../types/stability';
+import { StabilityApiResponse } from '../types/stability';
 import { logger } from '../utils/logger';
 
 interface StabilityUploadParams {
@@ -27,7 +27,7 @@ export const useStabilityUpload = () => {
             }
 
             try {
-                const response = await api.post<{ data: StabilityUploadResponse }>(
+                const response = await api.post<{ data: unknown }>(
                     '/api/stability/upload',
                     formData,
                     {

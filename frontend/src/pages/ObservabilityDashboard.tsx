@@ -1,5 +1,9 @@
-import { Box, Grid, Typography, Card, CardContent } from '@mui/material';
-import React, { useEffect, useState } from 'react';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Grid from '@mui/material/Grid';
+import Typography from '@mui/material/Typography';
+import { useEffect, useState } from 'react';
 import { apiService } from '../services/api';
 import { logger } from '../utils/logger';
 
@@ -70,7 +74,7 @@ export default function ObservabilityDashboard() {
                                 {metrics?.requests.total || 0}
                             </Typography>
                             <Typography variant="body2" color="text.secondary">
-                                Exitosos: {metrics?.requests.success || 0} | 
+                                Exitosos: {metrics?.requests.success || 0} |
                                 Errores: {metrics?.requests.error || 0}
                             </Typography>
                         </CardContent>
@@ -88,7 +92,7 @@ export default function ObservabilityDashboard() {
                                 {metrics?.responseTime.avg?.toFixed(2) || 0}ms
                             </Typography>
                             <Typography variant="body2" color="text.secondary">
-                                Min: {metrics?.responseTime.min || 0}ms | 
+                                Min: {metrics?.responseTime.min || 0}ms |
                                 Max: {metrics?.responseTime.max || 0}ms
                             </Typography>
                         </CardContent>

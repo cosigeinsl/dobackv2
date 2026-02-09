@@ -7,12 +7,11 @@
  * @date 2025-01-08
  */
 
-import { Box, Typography } from '@mui/material';
-import {
-    Warning as StabilityIcon,
-    Speed as SpeedIcon,
-    Map as GeofenceIcon
-} from '@mui/icons-material';
+import GeofenceIcon from '@mui/icons-material/Map';
+import SpeedIcon from '@mui/icons-material/Speed';
+import StabilityIcon from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
 import React, { useMemo } from 'react';
 
 interface TimelinePoint {
@@ -52,7 +51,7 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
         const R = 6371; // Radio de la Tierra en km
         const dLat = (lat2 - lat1) * Math.PI / 180;
         const dLon = (lon2 - lon1) * Math.PI / 180;
-        const a = 
+        const a =
             Math.sin(dLat / 2) * Math.sin(dLat / 2) +
             Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
             Math.sin(dLon / 2) * Math.sin(dLon / 2);
@@ -80,7 +79,7 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
         // Buscar eventos futuros
         for (let i = currentIdx + 1; i < timeline.length && events.length < maxEvents; i++) {
             const point = timeline[i];
-            
+
             // Calcular distancia
             const distance = calculateDistance(
                 currentPoint.lat,
@@ -93,9 +92,9 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
             const currentTime = new Date(currentPoint.timestamp).getTime();
             const eventTime = new Date(point.timestamp).getTime();
             const minutesUntil = Math.floor((eventTime - currentTime) / 60000);
-            const timeUntil = minutesUntil < 1 
+            const timeUntil = minutesUntil < 1
                 ? 'Inmediato'
-                : minutesUntil < 60 
+                : minutesUntil < 60
                     ? `${minutesUntil}min`
                     : `${Math.floor(minutesUntil / 60)}h ${minutesUntil % 60}min`;
 
@@ -263,7 +262,7 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
                     </Box>
                 );
             })}
-            
+
             {/* Rellenar con espacios vacíos si hay menos de 3 eventos */}
             {upcomingEvents.length < 3 && [...Array(3 - upcomingEvents.length)].map((_, idx) => (
                 <Box
@@ -285,3 +284,4 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
         prevProps.maxEvents === nextProps.maxEvents
     );
 });
+UpcomingEvents.displayName = 'UpcomingEvents';

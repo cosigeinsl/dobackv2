@@ -308,7 +308,7 @@ export class IngestionService {
      * Obtiene o crea el vehículo por identifier en la organización (y parque por defecto si hace falta).
      * En org demo: nombre visible "Vehículo 1", "Vehículo 2", etc.; origen interno en brand (p. ej. DOBACK024).
      */
-    private async getOrCreateVehicle(organizationId: string, identifier: string): Promise<{ id: string }> {
+    private async getOrCreateVehicleInternal(organizationId: string, identifier: string): Promise<{ id: string; name: string }> {
         const idUpper = identifier.toUpperCase();
         const orgScopedId = `${organizationId}-${idUpper}`;
         let vehicle = await prisma.vehicle.findFirst({
@@ -320,7 +320,7 @@ export class IngestionService {
                     { brand: idUpper }
                 ]
             },
-            select: { id: true }
+            select: { id: true, name: true }
         });
         if (vehicle) return vehicle;
         const park = await this.getOrCreateDefaultPark(organizationId);
@@ -344,7 +344,7 @@ export class IngestionService {
         try {
             vehicle = await prisma.vehicle.create({
                 data: createData,
-                select: { id: true }
+                select: { id: true, name: true }
             });
         } catch (e: any) {
             if (e?.code === 'P2002' && e?.meta?.target?.includes?.('identifier')) {
@@ -353,7 +353,7 @@ export class IngestionService {
                         ...createData,
                         identifier: orgScopedId
                     },
-                    select: { id: true }
+                    select: { id: true, name: true }
                 });
             } else {
                 throw e;
@@ -493,7 +493,7 @@ export class IngestionService {
                         select: { id: true }
                     });
                     if (!vehicle) {
-                        vehicle = await this.getOrCreateVehicle(organizationId, parsed.vehicleId.toUpperCase());
+                        vehicle = await this.getOrCreateVehicleInternal(organizationId, parsed.vehicleId.toUpperCase());
                     }
 
                     // Crear job PENDING (siempre con vehicleId)
@@ -1219,7 +1219,14 @@ export class IngestionService {
                             addLog(`🔄 [${vehicleId}] [${dateFormatted}] Iniciando post-procesamiento para ${processingResult.sessionIds.length} sesiones...`);
 
                             const { UploadPostProcessor } = await import('./upload/UploadPostProcessor');
-                            const postProcessResult = await UploadPostProcessor.process(processingResult.sessionIds);
+                            let postProcessResult: Awaited<ReturnType<typeof UploadPostProcessor.process>>;
+                            try {
+                                postProcessResult = await UploadPostProcessor.process(processingResult.sessionIds);
+                            } catch (firstError: any) {
+                                logger.warn(`⚠️ [${vehicleId}] [${dateFormatted}] Post-proceso falló, reintentando una vez...`, { error: firstError?.message });
+                                addLog(`⚠️ [${vehicleId}] [${dateFormatted}] Post-proceso falló, reintentando una vez...`);
+                                postProcessResult = await UploadPostProcessor.process(processingResult.sessionIds);
+                            }
 
                             // ✅ NUEVO: Obtener información detallada de eventos por sesión
                             const sessionDetails: Array<{

@@ -13,25 +13,30 @@
  */
 
 import {
-    ClockIcon,
     DocumentArrowDownIcon
 } from '@heroicons/react/24/outline';
-import { Box, Card, CardContent, CircularProgress, Grid, Tab, Tabs, Typography, useTheme } from '@mui/material';
-import React, { useEffect, useState, useCallback } from 'react';
-import { toast } from 'react-hot-toast';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import CircularProgress from '@mui/material/CircularProgress';
+import Grid from '@mui/material/Grid';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Bar, Pie } from 'react-chartjs-2';
+import { toast } from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
-import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
+import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { usePDFExport } from '../../hooks/usePDFExport';
-import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData, PDFSection } from '../../services/enhancedPDFExportService';
 import { apiService } from '../../services/api';
-import { logger } from '../../utils/logger';
-import { normalizeKPI } from '../../utils/normalizeKPIs';
+import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData, PDFSection } from '../../services/enhancedPDFExportService';
 import { formatDuration, formatPercentage } from '../../utils/formatters';
+import { logger } from '../../utils/logger';
 import SelectedFiltersBar from '../filters/SelectedFiltersBar';
-import { KPICard } from '../Dashboard/ExecutiveDashboard/components/KPICard';
 import OperationalKeysTab from '../operations/OperationalKeysTab';
 
 interface TabPanelProps {
@@ -86,16 +91,16 @@ const EstadosYTiemposTab: React.FC = () => {
     const [error, setError] = useState<string | null>(null);
     const [data, setData] = useState<EstadosData | null>(null);
     const [activeTab, setActiveTab] = useState(0);
-    
+
     // Hook para filtros globales
     const { filters, updateTrigger, vehicles, selectedFireStation } = useGlobalFilters();
-    
+
     // Hook para exportación PDF
     const { exportEnhancedTabToPDF, isExporting, captureElementEnhanced } = usePDFExport();
-    
+
     // Hook para opciones de exportación (el hook ya tiene fallback si no está disponible)
     const { getOptions } = usePDFExportOptions();
-    
+
     const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
 
     // Función para obtener datos con filtros
@@ -169,41 +174,7 @@ const EstadosYTiemposTab: React.FC = () => {
         setActiveTab(newValue);
     };
 
-    if (loading) {
-        return (
-            <Box display="flex" justifyContent="center" alignItems="center" minHeight="400px">
-                <CircularProgress />
-            </Box>
-        );
-    }
-
-    if (error) {
-        return (
-            <Box p={3}>
-                <Typography color="error">Error: {error}</Typography>
-            </Box>
-        );
-    }
-
-    if (!data) {
-        return (
-            <Box p={3}>
-                <SelectedFiltersBar className="mb-4" />
-                <div className="border border-blue-200 rounded-lg p-4" style={{ backgroundColor: '#ffffff' }}>
-                    <div className="flex items-center gap-2 text-blue-700">
-                        <svg className="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        <Typography variant="body2">
-                            No hay datos disponibles
-                        </Typography>
-                    </div>
-                </div>
-            </Box>
-        );
-    }
-
-    // Preparar datos para gráfico de pastel con colores correctos por estado
+    // Preparar datos para gráfico de pastel con colores correctos por estado (safe cuando !data)
     const stateColorMap: { [key: string]: { bg: string; border: string } } = {
         'PARQUE': { bg: `${theme.palette.info.main}CC`, border: theme.palette.info.main },
         'TALLER': { bg: `${theme.palette.warning.main}CC`, border: theme.palette.warning.main },
@@ -226,7 +197,7 @@ const EstadosYTiemposTab: React.FC = () => {
 
     // Ordenar estados por clave lógica (Clave 0, 1, 2, 3, 5)
     const orderedStates = ['TALLER', 'PARQUE', 'EMERGENCIA', 'INCENDIO', 'REGRESO', 'SIN_DATOS', 'OTRO'];
-    const statesInData = Object.keys(data.summary.byState).sort((a, b) => {
+    const statesInData = Object.keys(data?.summary?.byState ?? {}).sort((a, b) => {
         const indexA = orderedStates.indexOf(a);
         const indexB = orderedStates.indexOf(b);
         if (indexA === -1 && indexB === -1) return a.localeCompare(b);
@@ -238,11 +209,11 @@ const EstadosYTiemposTab: React.FC = () => {
     const pieData = {
         labels: statesInData.map(state => stateNames[state] || state),
         datasets: [{
-            data: statesInData.map(state => data.summary.byState[state]?.percentage || 0),
-            backgroundColor: statesInData.map(state => 
+            data: statesInData.map(state => data?.summary?.byState?.[state]?.percentage || 0),
+            backgroundColor: statesInData.map(state =>
                 stateColorMap[state]?.bg || `${theme.palette.grey?.[400] || '#9E9E9E'}CC`
             ),
-            borderColor: statesInData.map(state => 
+            borderColor: statesInData.map(state =>
                 stateColorMap[state]?.border || theme.palette.grey?.[400] || '#9E9E9E'
             ),
             borderWidth: 2,
@@ -251,10 +222,10 @@ const EstadosYTiemposTab: React.FC = () => {
 
     // Preparar datos para gráfico de barras (distribución temporal)
     // Validar que timeDistribution exista y tenga datos
-    const hasTimeDistribution = data.timeDistribution && Array.isArray(data.timeDistribution) && data.timeDistribution.length > 0;
-    
+    const hasTimeDistribution = data?.timeDistribution && Array.isArray(data.timeDistribution) && data.timeDistribution.length > 0;
+
     const barData = {
-        labels: hasTimeDistribution 
+        labels: hasTimeDistribution && data?.timeDistribution
             ? data.timeDistribution.map(d => {
                 // Formatear fecha para mostrar solo día/mes
                 try {
@@ -268,27 +239,27 @@ const EstadosYTiemposTab: React.FC = () => {
         datasets: [
             {
                 label: 'Parque',
-                data: hasTimeDistribution ? data.timeDistribution.map(d => d.parque || 0) : [],
+                data: hasTimeDistribution && data?.timeDistribution ? data.timeDistribution.map(d => d.parque || 0) : [],
                 backgroundColor: `${theme.palette.info.main}CC`,
             },
             {
                 label: 'Taller',
-                data: hasTimeDistribution ? data.timeDistribution.map(d => d.taller || 0) : [],
+                data: hasTimeDistribution && data?.timeDistribution ? data.timeDistribution.map(d => d.taller || 0) : [],
                 backgroundColor: `${theme.palette.warning.main}CC`,
             },
             {
                 label: 'Emergencia',
-                data: hasTimeDistribution ? data.timeDistribution.map(d => d.emergencia || 0) : [],
+                data: hasTimeDistribution && data?.timeDistribution ? data.timeDistribution.map(d => d.emergencia || 0) : [],
                 backgroundColor: `${theme.palette.error.main}CC`,
             },
             {
                 label: 'Incendio',
-                data: hasTimeDistribution ? data.timeDistribution.map(d => d.incendio || 0) : [],
+                data: hasTimeDistribution && data?.timeDistribution ? data.timeDistribution.map(d => d.incendio || 0) : [],
                 backgroundColor: `${theme.palette.warning.dark}CC`,
             },
             {
                 label: 'Fuera Parque sin Rotativo',
-                data: hasTimeDistribution ? data.timeDistribution.map(d => d.regreso || 0) : [],
+                data: hasTimeDistribution && data?.timeDistribution ? data.timeDistribution.map(d => d.regreso || 0) : [],
                 backgroundColor: `${theme.palette.success.main}CC`,
             },
         ]
@@ -344,7 +315,7 @@ const EstadosYTiemposTab: React.FC = () => {
                     label: function (context: any) {
                         const label = context.label || '';
                         const value = context.parsed || 0;
-                        const stateData = Object.values(data.summary.byState)[context.dataIndex];
+                        const stateData = Object.values(data?.summary?.byState ?? {})[context.dataIndex];
                         const hours = stateData ? (stateData.duration / 3600).toFixed(2) : '0';
                         return `${label}: ${value.toFixed(2)}% (${hours}h)`;
                     }
@@ -356,11 +327,11 @@ const EstadosYTiemposTab: React.FC = () => {
     // Calcular métricas específicas para bomberos desde los datos disponibles
     const emergenciasState = data?.summary?.byState?.['EMERGENCIA'];
     const numEmergencias = emergenciasState?.count || 0;
-    
+
     // Calcular tiempo promedio de incidencia (en segundos) desde emergencias
     const tiempoTotalEmergencias = emergenciasState?.duration || 0;
-    const tiempoPromedioIncidencia = numEmergencias > 0 
-        ? tiempoTotalEmergencias / numEmergencias 
+    const tiempoPromedioIncidencia = numEmergencias > 0
+        ? tiempoTotalEmergencias / numEmergencias
         : 0;
 
     const defaultExportOptions = {
@@ -376,6 +347,18 @@ const EstadosYTiemposTab: React.FC = () => {
     // Función para construir datos de exportación mejorada (opciones pasadas al llamar para evitar closure obsoleta)
     const buildEstadosTiemposExportData = useCallback(async (optionsOverride?: typeof defaultExportOptions): Promise<EnhancedTabExportData> => {
         const options = optionsOverride ?? defaultExportOptions;
+        if (!data) {
+            return {
+                tabName: 'Estados y Tiempos',
+                tabIndex: 0,
+                subtitle: '',
+                description: 'Sin datos',
+                kpis: [],
+                sections: [],
+                tables: [],
+                charts: []
+            };
+        }
 
         // ✅ FASE 4 - PUNTO 8: Usar formateadores globales (eliminadas funciones locales duplicadas)
         // KPIs principales
@@ -416,7 +399,7 @@ const EstadosYTiemposTab: React.FC = () => {
 
         // Tabla de distribución por estado (TODOS los estados)
         const stateRows = statesInData.map(state => {
-            const stats = data.summary.byState[state];
+            const stats = data?.summary?.byState?.[state];
             if (!stats) return null;
             return [
                 stateNames[state] || state,
@@ -427,7 +410,7 @@ const EstadosYTiemposTab: React.FC = () => {
         }).filter(row => row !== null) as string[][];
 
         const tables: EnhancedTableData[] = [];
-        
+
         if (stateRows.length > 0) {
             tables.push({
                 title: 'Distribución Completa por Estado',
@@ -439,7 +422,7 @@ const EstadosYTiemposTab: React.FC = () => {
         }
 
         // Tabla de distribución temporal (si hay datos)
-        if (hasTimeDistribution && data.timeDistribution && options.includeCharts !== false) {
+        if (hasTimeDistribution && data?.timeDistribution && options.includeCharts !== false) {
             const timeDistributionRows = data.timeDistribution.map(d => {
                 const date = new Date(d.date);
                 const dateStr = date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -503,7 +486,7 @@ const EstadosYTiemposTab: React.FC = () => {
                 title: 'Distribución de Estados',
                 type: 'list',
                 content: statesInData.map(state => {
-                    const stats = data.summary.byState[state];
+                    const stats = data?.summary?.byState?.[state];
                     if (!stats) return '';
                     return `${stateNames[state]}: ${formatDuration(stats.duration)} (${formatPercentage(stats.percentage, { decimals: 1 })}) - ${stats.count} evento(s)`;
                 }).filter(item => item !== '')
@@ -546,12 +529,52 @@ const EstadosYTiemposTab: React.FC = () => {
         };
     }, [buildEstadosTiemposExportData, exportEnhancedTabToPDF, getOptions, registerExportFunction, unregisterExportFunction, setContextExporting]);
 
+    if (loading) {
+        return (
+            <Box display="flex" flexDirection="column" justifyContent="center" alignItems="center" minHeight="400px" gap={2} p={3}>
+                <CircularProgress />
+                <Typography variant="body1" fontWeight={600} color="text.secondary" sx={{ textAlign: 'center', maxWidth: '100%', whiteSpace: 'normal' }}>
+                    Preparando estados y tiempos
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', maxWidth: '100%' }}>
+                    Cargando gráficos y distribuciones…
+                </Typography>
+            </Box>
+        );
+    }
+
+    if (error) {
+        return (
+            <Box p={3}>
+                <Typography color="error">Error: {error}</Typography>
+            </Box>
+        );
+    }
+
+    if (!data) {
+        return (
+            <Box p={3}>
+                <SelectedFiltersBar className="mb-4" />
+                <div className="border border-blue-200 rounded-lg p-4" style={{ backgroundColor: '#ffffff' }}>
+                    <div className="flex items-center gap-2 text-blue-700">
+                        <svg className="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <Typography variant="body2">
+                            No hay datos disponibles
+                        </Typography>
+                    </div>
+                </div>
+            </Box>
+        );
+    }
+
     return (
-        <Box sx={{ 
-            p: 2, 
+        <Box sx={{
+            p: 2,
             minHeight: '100vh',  // ✅ Evita cortes en monitores altos
-            height: '100%', 
-            overflow: 'auto' 
+            height: '100%',
+            overflow: 'auto'
         }} id="estados-tiempos-tab-content">
             <SelectedFiltersBar className="mb-4" />
             {/* Botón Exportar PDF - Ahora usa la función registrada en el contexto */}
@@ -659,9 +682,9 @@ const EstadosYTiemposTab: React.FC = () => {
                                 {statesInData.map((state) => {
                                     const stats = data.summary.byState[state];
                                     if (!stats) return null;
-                                    
+
                                     const colorInfo = stateColorMap[state] || { border: theme.palette.primary.main };
-                                    
+
                                     return (
                                         <Grid item xs={12} md={4} key={state}>
                                             <Card variant="outlined" sx={{ borderLeft: `4px solid ${colorInfo.border}` }}>

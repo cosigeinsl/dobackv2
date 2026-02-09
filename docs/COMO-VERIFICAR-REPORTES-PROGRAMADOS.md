@@ -4,6 +4,12 @@
 
 ---
 
+## ⚠️ IMPORTANTE: Scheduler no activo
+
+**No hay scheduler activo todavía.** La ejecución automática de reportes programados (cron/BullMQ) no está garantizada en el estado actual. No asumir que los reportes se generan o envían automáticamente; la programación puede requerir ejecución manual o despliegue del worker/scheduler en futuras fases.
+
+---
+
 ## 🎯 ¿Qué Son los Reportes Programados?
 
 Los **reportes programados** son reportes PDF que se generan automáticamente según un horario (diario, semanal, mensual).

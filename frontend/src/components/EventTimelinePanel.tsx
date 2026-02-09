@@ -1,4 +1,11 @@
-import { Box, Drawer, List, ListItemButton, ListItemIcon, ListItemText, Stack, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import Drawer from '@mui/material/Drawer';
+import List from '@mui/material/List';
+import ListItemButton from '@mui/material/ListItemButton';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 import { StabilityIndexEvent } from '../hooks/useStabilityIndexEvents';
 import { buildEventId } from './GPSMap';
@@ -72,10 +79,10 @@ const EventTimelinePanel: React.FC<EventTimelinePanelProps> = ({ events, width =
                             sx={{ alignItems: 'flex-start' }}
                         >
                             <ListItemIcon sx={{ minWidth: 24, mt: 0.5 }}>
-                                <Box sx={{ width: 10, height: 10, bgcolor: getEventColor(ev.tipos, ev.level), borderRadius: '50%' }} />
+                                <Box sx={{ width: 10, height: 10, bgcolor: getEventColor(ev.tipos ?? [], ev.level), borderRadius: '50%' }} />
                             </ListItemIcon>
                             <ListItemText
-                                primary={<Stack direction="row" spacing={1}><Typography variant="body2" sx={{ fontWeight: 600 }}>{ev.tipos.join(', ')}</Typography></Stack>}
+                                primary={<Stack direction="row" spacing={1}><Typography variant="body2" sx={{ fontWeight: 600 }}>{(ev.tipos ?? []).join(', ')}</Typography></Stack>}
                                 secondary={<Typography variant="caption">{new Date(ev.timestamp).toLocaleString()}</Typography>}
                             />
                         </ListItemButton>

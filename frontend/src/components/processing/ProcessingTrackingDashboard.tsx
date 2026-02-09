@@ -6,27 +6,25 @@ import {
     InformationCircleIcon,
     XCircleIcon
 } from '@heroicons/react/24/outline';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Grid,
-    IconButton,
-    LinearProgress,
-    Paper,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Tooltip,
-    Typography,
-} from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import LinearProgress from '@mui/material/LinearProgress';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { logger } from '../../utils/logger';
@@ -34,7 +32,7 @@ import { logger } from '../../utils/logger';
 interface ProcessingFile {
     id: string;
     filename: string;
-    type: 'GPS' | 'ESTABILIDAD' | 'ROTATIVO';
+    type: 'GPS' | 'ESTABILIDAD' | 'ROTATIVO' | 'CAN';
     status: 'pending' | 'processing' | 'completed' | 'failed';
     progress: number;
     vehicle_id: string;
@@ -268,6 +266,7 @@ export const ProcessingTrackingDashboard: React.FC<ProcessingTrackingDashboardPr
 
             return () => clearInterval(interval);
         }
+        return undefined;
     }, [autoRefresh, refreshInterval, loadProcessingFiles, loadProcessingStats, loadProcessingEvents]);
 
     // Reprocesar archivo

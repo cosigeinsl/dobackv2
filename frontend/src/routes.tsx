@@ -1,8 +1,8 @@
-import { Box, CircularProgress } from '@mui/material';
+import Box from '@mui/material/Box';
+import CircularProgress from '@mui/material/CircularProgress';
 import React, { Suspense, lazy } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { FormacionProvider } from './contexts/FormacionContext';
 import { useAuth } from './contexts/AuthContext';
 
 // Layouts
@@ -28,23 +28,20 @@ const UnifiedAI = lazy(() => import('./pages/UnifiedAI'));
 const UnifiedReports = lazy(() => import('./pages/UnifiedReports'));
 const UnifiedAdmin = lazy(() => import('./pages/UnifiedAdmin'));
 const UnifiedOperations = lazy(() => import('./pages/UnifiedOperations'));
-const AdministrationPage = lazy(() => import('./pages/AdministrationPage'));
 const SystemDiagnostics = lazy(() => import('./pages/SystemDiagnostics'));
 const ManagerAdministration = lazy(() => import('./pages/ManagerAdministration'));
 const SystemStatusPage = lazy(() => import('./pages/SystemStatusPage'));
 const IngestionDashboard = lazy(() => import('./pages/IngestionDashboard'));
-const DailyIngestionSummary = lazy(() => import('./pages/DailyIngestionSummary'));
 const UnifiedIngestionPage = lazy(() => import('./pages/UnifiedIngestionPage'));
 const DataConsistencyChecker = lazy(() => import('./pages/DataConsistencyChecker'));
 const DebugDailyAnalysis = lazy(() => import('./pages/DebugDailyAnalysis'));
 const ReportesUnificadosPage = lazy(() => import('./pages/ReportesUnificadosPage'));
-// const AutomatedReportsPage = lazy(() => import('./pages/AutomatedReportsPage'));
-import AutomatedReportsPage from './pages/AutomatedReportsPage';
+const AutomatedReportsPage = lazy(() => import('./pages/AutomatedReportsPage'));
 
-// 🆕 Visor para Formación (legacy)
+// Visor para Formación (legacy)
 const VisorPage = lazy(() => import('./pages/VisorPage'));
 
-// 🎓 Aplicación de Formación (rutas bajo MainLayout para mantener menú consistente)
+// Aplicación de Formación (rutas bajo MainLayout para mantener menú consistente)
 const LoginFormacion = lazy(() => import('./pages/formacion/LoginFormacion').then(m => ({ default: m.LoginFormacion })));
 const VisorFormacionPage = lazy(() => import('./pages/formacion/VisorFormacionPage').then(m => ({ default: m.VisorFormacionPage })));
 const CasosEstudioPage = lazy(() => import('./pages/formacion/CasosEstudioPage').then(m => ({ default: m.CasosEstudioPage })));
@@ -57,23 +54,21 @@ const SubidaManualPage = lazy(() => import('./pages/formacion/SubidaManualPage')
 // Directory page (admin landing)
 const DirectoryPage = lazy(() => import('./pages/DirectoryPage'));
 
-// Regular imports for frequently used pages
-import { ObservabilityPage } from './components/observability/ObservabilityPage';
-import { SingleSessionUpload } from './components/upload/SingleSessionUpload';
-import Analytics from './pages/Analytics';
-import Events from './pages/Events';
-import KnowledgeBase from './pages/KnowledgeBase';
-import Perfil from './pages/Perfil';
-import Settings from './pages/Settings';
-import UploadData from './pages/UploadData';
-import UploadPage from './pages/UploadPage';
+// Lazy: páginas secundarias (bundle-dynamic-imports)
+const ObservabilityPage = lazy(() => import('./components/observability/ObservabilityPage').then(m => ({ default: m.ObservabilityPage })));
+const SingleSessionUpload = lazy(() => import('./components/upload/SingleSessionUpload').then(m => ({ default: m.SingleSessionUpload })));
+const Analytics = lazy(() => import('./pages/Analytics'));
+const Events = lazy(() => import('./pages/Events'));
+const KnowledgeBase = lazy(() => import('./pages/KnowledgeBase'));
+const Perfil = lazy(() => import('./pages/Perfil'));
+const NotificacionesPage = lazy(() => import('./pages/NotificacionesPage'));
+const Settings = lazy(() => import('./pages/Settings'));
+const UploadData = lazy(() => import('./pages/UploadData'));
+const UploadPage = lazy(() => import('./pages/UploadPage'));
 
-// Wrapper para rutas de formación dentro de MainLayout (mantiene menú principal y provee FormacionContext)
-const FormacionRoutesWrapper: React.FC = () => (
-    <FormacionProvider>
-        <Outlet />
-    </FormacionProvider>
-);
+// Wrapper para rutas de formación dentro de MainLayout. FormacionProvider se aplica en MainLayout cuando path es /formacion
+// para que la barra de filtros y el contenido compartan el mismo contexto (botón "Añadir nuevo caso").
+const FormacionRoutesWrapper: React.FC = () => <Outlet />;
 
 // Loading component
 const PageLoadingSpinner = () => (
@@ -199,6 +194,13 @@ export const AppRoutes: React.FC = () => {
                         </Suspense>
                     </ProtectedRoute>
                 } />
+                <Route path="/dashboard/tendencias" element={
+                    <ProtectedRoute>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <UnifiedDashboard />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
                 <Route path="/vehicles" element={
                     <ProtectedRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
@@ -254,15 +256,17 @@ export const AppRoutes: React.FC = () => {
                     </ProtectedRoute>
                 } />
                 <Route path="/administration" element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <ManagerAdministration />
                         </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/observability" element={
-                    <ProtectedRoute>
-                        <ObservabilityPage />
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <ObservabilityPage />
+                        </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/diagnostics" element={
@@ -288,17 +292,30 @@ export const AppRoutes: React.FC = () => {
                 } />
                 <Route path="/settings" element={
                     <ProtectedRoute>
-                        <Settings />
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <Settings />
+                        </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/profile" element={
                     <ProtectedRoute>
-                        <Perfil />
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <Perfil />
+                        </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/perfil" element={
                     <ProtectedRoute>
-                        <Perfil />
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <Perfil />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/notificaciones" element={
+                    <ProtectedRoute>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <NotificacionesPage />
+                        </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/automated-reports" element={
@@ -308,17 +325,23 @@ export const AppRoutes: React.FC = () => {
                 } />
                 <Route path="/upload-session" element={
                     <ProtectedRoute>
-                        <UploadData />
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <UploadData />
+                        </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/upload" element={
                     <ProtectedRoute>
-                        <UploadPage />
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <UploadPage />
+                        </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/upload-single" element={
                     <ProtectedRoute>
-                        <SingleSessionUpload />
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <SingleSessionUpload />
+                        </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/geofences" element={
@@ -342,12 +365,16 @@ export const AppRoutes: React.FC = () => {
                 } />
                 <Route path="/analytics" element={
                     <ProtectedRoute>
-                        <Analytics />
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <Analytics />
+                        </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/knowledge-base" element={
                     <ProtectedRoute>
-                        <KnowledgeBase />
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <KnowledgeBase />
+                        </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/system-status" element={
@@ -359,7 +386,9 @@ export const AppRoutes: React.FC = () => {
                 } />
                 <Route path="/events" element={
                     <ProtectedRoute>
-                        <Events />
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <Events />
+                        </Suspense>
                     </ProtectedRoute>
                 } />
                 <Route path="/operations" element={

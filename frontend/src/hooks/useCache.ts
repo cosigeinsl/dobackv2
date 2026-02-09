@@ -8,7 +8,7 @@ interface CacheEntry<T> {
     key: string;
 }
 
-interface CacheOptions {
+interface CacheOptions<T = unknown> {
     ttl?: number; // Time to live in milliseconds
     staleWhileRevalidate?: boolean;
     onError?: (error: Error) => void;

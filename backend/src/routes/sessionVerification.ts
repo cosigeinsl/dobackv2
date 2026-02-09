@@ -9,14 +9,15 @@
  */
 
 import { Router } from 'express';
-import { extractOrganizationId, requireAuth } from '../middleware/auth';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { sessionVerificationService } from '../services/SessionVerificationService';
 import { createLogger } from '../utils/logger';
 
 const router = Router();
 const logger = createLogger('SessionVerificationRoutes');
 
-router.use(requireAuth, extractOrganizationId);
+router.use(authenticate, requireOrg);
 
 /**
  * GET /api/sessions/verification/:vehicleIdentifier/:date

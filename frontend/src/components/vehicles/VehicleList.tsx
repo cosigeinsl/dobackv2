@@ -1,5 +1,14 @@
-import { ExpandLess, ExpandMore, Search as SearchIcon } from '@mui/icons-material';
-import { Box, CircularProgress, Collapse, InputAdornment, List, ListItemButton, ListItemText, TextField } from '@mui/material';
+import ExpandLess from '@mui/icons-material/ExpandLess';
+import ExpandMore from '@mui/icons-material/ExpandMore';
+import SearchIcon from '@mui/icons-material/Search';
+import Box from '@mui/material/Box';
+import CircularProgress from '@mui/material/CircularProgress';
+import Collapse from '@mui/material/Collapse';
+import InputAdornment from '@mui/material/InputAdornment';
+import List from '@mui/material/List';
+import ListItemButton from '@mui/material/ListItemButton';
+import ListItemText from '@mui/material/ListItemText';
+import TextField from '@mui/material/TextField';
 import React from 'react';
 import { t } from "../../i18n";
 import { Vehicle } from '../../types/vehicle';

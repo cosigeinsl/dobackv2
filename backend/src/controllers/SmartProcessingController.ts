@@ -39,7 +39,7 @@ export class SmartProcessingController {
                 return;
             }
 
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 logger.warn('Intento de procesamiento inteligente sin organizationId');
                 res.status(400).json({ error: 'Usuario no tiene organización asignada' });
                 return;
@@ -49,7 +49,7 @@ export class SmartProcessingController {
             const vehicle = await prisma.vehicle.findFirst({
                 where: {
                     id: vehicleId,
-                    organizationId: req.user.organizationId
+                    organizationId: req.orgId
                 }
             });
 
@@ -79,7 +79,7 @@ export class SmartProcessingController {
 
             // Crear procesador inteligente
             const processor = new SmartDataProcessor({
-                organizationId: req.user.organizationId,
+                organizationId: req.orgId,
                 vehicleId: vehicle.id,
                 date: targetDate,
                 basePath: finalBasePath,
@@ -133,7 +133,7 @@ export class SmartProcessingController {
                 user: req.user
             });
 
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 logger.warn('Intento de procesamiento inteligente sin organizationId');
                 res.status(400).json({ error: 'Usuario no tiene organización asignada' });
                 return;
@@ -150,7 +150,7 @@ export class SmartProcessingController {
             // Obtener todos los vehículos de la organización
             const vehicles = await prisma.vehicle.findMany({
                 where: {
-                    organizationId: req.user.organizationId,
+                    organizationId: req.orgId,
                     active: true
                 }
             });
@@ -188,7 +188,7 @@ export class SmartProcessingController {
                     }
 
                     const processor = new SmartDataProcessor({
-                        organizationId: req.user.organizationId,
+                        organizationId: req.orgId,
                         vehicleId: vehicle.id,
                         date: targetDate,
                         basePath: vehiclePath,
@@ -279,7 +279,7 @@ export class SmartProcessingController {
                 return;
             }
 
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 res.status(400).json({ error: 'Usuario no tiene organización asignada' });
                 return;
             }
@@ -288,7 +288,7 @@ export class SmartProcessingController {
             const vehicle = await prisma.vehicle.findFirst({
                 where: {
                     id: vehicleId,
-                    organizationId: req.user.organizationId
+                    organizationId: req.orgId
                 }
             });
 
@@ -298,11 +298,11 @@ export class SmartProcessingController {
             }
 
             const fileStateManager = new FileStateManager();
-            const stats = await fileStateManager.getProcessingStats(req.user.organizationId, vehicleId);
+            const stats = await fileStateManager.getProcessingStats(req.orgId, vehicleId);
 
             // Obtener archivos recientes
             const recentFiles = await fileStateManager.getFilesByCriteria({
-                organizationId: req.user.organizationId,
+                organizationId: req.orgId,
                 vehicleId: vehicleId,
                 limit: 20
             });
@@ -346,14 +346,14 @@ export class SmartProcessingController {
         try {
             const { vehicleId } = req.query;
 
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 res.status(400).json({ error: 'Usuario no tiene organización asignada' });
                 return;
             }
 
             const fileStateManager = new FileStateManager();
             const pendingFiles = await fileStateManager.getPendingFiles(
-                req.user.organizationId,
+                req.orgId,
                 vehicleId as string
             );
 
@@ -406,14 +406,14 @@ export class SmartProcessingController {
         try {
             const { vehicleId } = req.query;
 
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 res.status(400).json({ error: 'Usuario no tiene organización asignada' });
                 return;
             }
 
             const fileStateManager = new FileStateManager();
             const canFiles = await fileStateManager.getCANFilesNeedingDecoding(
-                req.user.organizationId,
+                req.orgId,
                 vehicleId as string
             );
 
@@ -447,30 +447,30 @@ export class SmartProcessingController {
      */
     async getSmartProcessingStatistics(req: AuthenticatedRequest, res: Response): Promise<void> {
         try {
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 res.status(400).json({ error: 'Usuario no tiene organización asignada' });
                 return;
             }
 
             const fileStateManager = new FileStateManager();
-            const stats = await fileStateManager.getProcessingStats(req.user.organizationId);
+            const stats = await fileStateManager.getProcessingStats(req.orgId);
 
             // Obtener estadísticas por tipo de archivo
             const statsByType = await Promise.all([
                 fileStateManager.getFilesByCriteria({
-                    organizationId: req.user.organizationId,
+                    organizationId: req.orgId,
                     fileType: 'CAN'
                 }),
                 fileStateManager.getFilesByCriteria({
-                    organizationId: req.user.organizationId,
+                    organizationId: req.orgId,
                     fileType: 'ESTABILIDAD'
                 }),
                 fileStateManager.getFilesByCriteria({
-                    organizationId: req.user.organizationId,
+                    organizationId: req.orgId,
                     fileType: 'GPS'
                 }),
                 fileStateManager.getFilesByCriteria({
-                    organizationId: req.user.organizationId,
+                    organizationId: req.orgId,
                     fileType: 'ROTATIVO'
                 })
             ]);
@@ -526,7 +526,7 @@ export class SmartProcessingController {
      */
     async cleanOldFiles(req: AuthenticatedRequest, res: Response): Promise<void> {
         try {
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 res.status(400).json({ error: 'Usuario no tiene organización asignada' });
                 return;
             }

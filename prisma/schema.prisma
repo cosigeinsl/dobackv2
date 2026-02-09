@@ -591,6 +591,24 @@ model MaintenanceRecord {
   Vehicle     Vehicle             @relation(fields: [vehicleId], references: [id])
 }
 
+model MaintenanceSchedule {
+  id             String    @id @default(dbgenerated("gen_random_uuid()"))
+  vehicleId      String
+  type           String    // preventive | inspection | service
+  interval       String    // daily | weekly | monthly | quarterly | yearly
+  intervalValue  Int       @default(1)
+  lastPerformed  DateTime?
+  nextDue        DateTime
+  isActive       Boolean   @default(true)
+  description    String?
+  department     String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime
+  Vehicle        Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId])
+}
+
 model MissingFileAlert {
   id              String        @id @default(dbgenerated("gen_random_uuid()"))
   organizationId  String
@@ -1207,6 +1225,7 @@ model Vehicle {
   InformeGenerado       InformeGenerado[]
   IngestionJob          IngestionJob[]
   MaintenanceRecord     MaintenanceRecord[]
+  MaintenanceSchedule   MaintenanceSchedule[]
   MissingFileAlert      MissingFileAlert[]
   ProcessingEvent       ProcessingEvent[]
   RealtimePosition      RealtimePosition[]

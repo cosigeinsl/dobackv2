@@ -18,7 +18,7 @@ export const useReportExport = (options?: UseReportExportOptions) => {
         try {
             toast.loading('Generando reporte de estabilidad...', { id: 'stability-report' });
 
-            const result = await ReportsAPI.generateReport('stability', config, {});
+            const result = await ReportsAPI.generateReport('stability', config, { from: '', to: '' });
 
             toast.dismiss('stability-report');
             toast.success('Reporte de estabilidad generado correctamente');
@@ -44,7 +44,7 @@ export const useReportExport = (options?: UseReportExportOptions) => {
         try {
             toast.loading('Generando reporte de telemetría...', { id: 'telemetry-report' });
 
-            const result = await ReportsAPI.generateReport('telemetry', config, {});
+            const result = await ReportsAPI.generateReport('telemetry', config, { from: '', to: '' });
 
             toast.dismiss('telemetry-report');
             toast.success('Reporte de telemetría generado correctamente');
@@ -70,7 +70,7 @@ export const useReportExport = (options?: UseReportExportOptions) => {
         try {
             toast.loading('Generando reporte de KPIs...', { id: 'kpi-report' });
 
-            const result = await ReportsAPI.generateReport('panel', config, {});
+            const result = await ReportsAPI.generateReport('panel', config, { from: '', to: '' });
 
             toast.dismiss('kpi-report');
             toast.success('Reporte de KPIs generado correctamente');
@@ -96,7 +96,7 @@ export const useReportExport = (options?: UseReportExportOptions) => {
         try {
             toast.loading('Generando reporte de comparación...', { id: 'comparison-report' });
 
-            const result = await ReportsAPI.generateReport('comparative', config || {}, {});
+            const result = await ReportsAPI.generateReport('comparative', config || {}, { from: '', to: '' });
 
             toast.dismiss('comparison-report');
             toast.success('Reporte de comparación generado correctamente');

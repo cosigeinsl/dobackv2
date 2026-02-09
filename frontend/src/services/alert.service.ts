@@ -1,28 +1,33 @@
+import { ApiResponse } from '../types/api';
 import { get, post } from './api';
 
 export interface Alert {
     id: string;
     type: string;
     message: string;
-    severity: 'high' | 'medium' | 'low';
+    severity: 'critical' | 'high' | 'medium' | 'low';
     timestamp: string;
-    status: 'pending' | 'acknowledged' | 'resolved';
+    status: 'active' | 'pending' | 'acknowledged' | 'resolved';
 }
+
+const unwrap = <T>(r: ApiResponse<T>): T => r.data;
 
 export const alertService = {
     getAll: async (): Promise<Alert[]> => {
-        return get('/alerts');
+        const res = await get<ApiResponse<Alert[]>>('/alerts');
+        return unwrap(res);
     },
 
     getById: async (id: string): Promise<Alert> => {
-        return get(`/alerts/${id}`);
+        const res = await get<ApiResponse<Alert>>(`/alerts/${id}`);
+        return unwrap(res);
     },
 
     acknowledge: async (id: string): Promise<void> => {
-        return post(`/alerts/${id}/acknowledge`, {});
+        await post<ApiResponse<void>>(`/alerts/${id}/acknowledge`, {});
     },
 
     resolve: async (id: string): Promise<void> => {
-        return post(`/alerts/${id}/resolve`, {});
+        await post<ApiResponse<void>>(`/alerts/${id}/resolve`, {});
     }
 }; 

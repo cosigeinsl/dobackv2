@@ -7,29 +7,28 @@
  * @version 1.0
  */
 
-import {
-    Checkbox,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    FormControlLabel,
-    FormGroup,
-    Button,
-    Typography,
-    Box,
-    Divider,
-    IconButton,
-    Alert
-} from '@mui/material';
-import { Close as CloseIcon, PictureAsPdf as PDFIcon } from '@mui/icons-material';
-import React, { useState, useEffect } from 'react';
+import CloseIcon from '@mui/icons-material/Close';
+import PDFIcon from '@mui/icons-material/PictureAsPdf';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import FormGroup from '@mui/material/FormGroup';
+import IconButton from '@mui/material/IconButton';
+import Typography from '@mui/material/Typography';
+import React, { useEffect, useState } from 'react';
+import { toast } from 'react-hot-toast';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
 import type { PDFExportOptions } from '../../types/pdfExport';
 import { logger } from '../../utils/logger';
-import { toast } from 'react-hot-toast';
 
 interface AdvancedPDFExportModalProps {
     open: boolean;
@@ -81,7 +80,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
     };
 
     const pageName = getCurrentPageName();
-    
+
     // Estado de opciones de exportación
     const [options, setOptions] = useState<PDFExportOptions>({
         includeKPIs: true,
@@ -179,8 +178,8 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
 
     const handleExport = async () => {
         try {
-            logger.info('🔵 [MODAL] Iniciando exportación PDF avanzada', { 
-                page: pageName, 
+            logger.info('🔵 [MODAL] Iniciando exportación PDF avanzada', {
+                page: pageName,
                 options,
                 hasExportPDF: !!exportPDF,
                 exportPDFType: typeof exportPDF
@@ -203,14 +202,14 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
         } catch (error: any) {
             const errorMessage = error instanceof Error ? error.message : String(error);
             const errorStack = error instanceof Error ? error.stack : undefined;
-            
-            logger.error('❌ [MODAL] Error en exportación PDF avanzada', { 
+
+            logger.error('❌ [MODAL] Error en exportación PDF avanzada', {
                 error: errorMessage,
                 stack: errorStack,
                 page: pageName,
                 hasExportPDF: !!exportPDF
             });
-            
+
             logger.error('❌ [MODAL] Error completo en exportación PDF avanzada:', {
                 message: errorMessage,
                 stack: errorStack,
@@ -218,7 +217,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 page: pageName,
                 options
             });
-            
+
             let userMessage = `Error al exportar PDF: ${errorMessage}`;
             if (errorMessage.includes('ruta no tiene puntos GPS')) {
                 userMessage += ' Asegúrate de que la ruta tenga puntos GPS válidos.';
@@ -330,135 +329,135 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                     </Typography>
 
                     {visibleOptions.showKPIs && (
-                    <FormControlLabel
-                        control={
-                            <Checkbox
-                                checked={options.includeKPIs}
-                                onChange={() => handleOptionChange('includeKPIs')}
-                            />
-                        }
-                        label={
-                            <Box>
-                                <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                    Incluir KPIs y Métricas
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                    Todos los indicadores clave de rendimiento
-                                </Typography>
-                            </Box>
-                        }
-                        sx={{ mb: 1.5 }}
-                    />
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={options.includeKPIs}
+                                    onChange={() => handleOptionChange('includeKPIs')}
+                                />
+                            }
+                            label={
+                                <Box>
+                                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                        Incluir KPIs y Métricas
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary">
+                                        Todos los indicadores clave de rendimiento
+                                    </Typography>
+                                </Box>
+                            }
+                            sx={{ mb: 1.5 }}
+                        />
                     )}
 
                     {visibleOptions.showCharts && (
-                    <FormControlLabel
-                        control={
-                            <Checkbox
-                                checked={options.includeCharts}
-                                onChange={() => handleOptionChange('includeCharts')}
-                            />
-                        }
-                        label={
-                            <Box>
-                                <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                    Incluir Gráficas
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                    Gráficas de barras, pastel y evolución temporal
-                                </Typography>
-                            </Box>
-                        }
-                        sx={{ mb: 1.5 }}
-                    />
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={options.includeCharts}
+                                    onChange={() => handleOptionChange('includeCharts')}
+                                />
+                            }
+                            label={
+                                <Box>
+                                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                        Incluir Gráficas
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary">
+                                        Gráficas de barras, pastel y evolución temporal
+                                    </Typography>
+                                </Box>
+                            }
+                            sx={{ mb: 1.5 }}
+                        />
                     )}
 
                     {visibleOptions.showMaps && (
-                    <FormControlLabel
-                        control={
-                            <Checkbox
-                                checked={options.includeMaps}
-                                onChange={() => handleOptionChange('includeMaps')}
-                            />
-                        }
-                        label={
-                            <Box>
-                                <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                    Incluir Mapas
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                    Visualización geográfica de datos y eventos
-                                </Typography>
-                            </Box>
-                        }
-                        sx={{ mb: 1.5 }}
-                    />
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={options.includeMaps}
+                                    onChange={() => handleOptionChange('includeMaps')}
+                                />
+                            }
+                            label={
+                                <Box>
+                                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                        Incluir Mapas
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary">
+                                        Visualización geográfica de datos y eventos
+                                    </Typography>
+                                </Box>
+                            }
+                            sx={{ mb: 1.5 }}
+                        />
                     )}
 
                     {visibleOptions.showEvents && (
-                    <FormControlLabel
-                        control={
-                            <Checkbox
-                                checked={options.includeEvents}
-                                onChange={() => handleOptionChange('includeEvents')}
-                            />
-                        }
-                        label={
-                            <Box>
-                                <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                    Incluir Eventos
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                    Eventos detectados y analizados
-                                </Typography>
-                            </Box>
-                        }
-                        sx={{ mb: 1.5 }}
-                    />
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={options.includeEvents}
+                                    onChange={() => handleOptionChange('includeEvents')}
+                                />
+                            }
+                            label={
+                                <Box>
+                                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                        Incluir Eventos
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary">
+                                        Eventos detectados y analizados
+                                    </Typography>
+                                </Box>
+                            }
+                            sx={{ mb: 1.5 }}
+                        />
                     )}
 
                     {visibleOptions.showAllEvents && (
-                    <FormControlLabel
-                        control={
-                            <Checkbox
-                                checked={options.includeAllEvents}
-                                onChange={() => handleOptionChange('includeAllEvents')}
-                            />
-                        }
-                        label={
-                            <Box>
-                                <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                    Incluir TODOS los Eventos
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                    Sin límite de eventos (puede ser un archivo grande)
-                                </Typography>
-                            </Box>
-                        }
-                        sx={{ mb: 1.5 }}
-                    />
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={options.includeAllEvents}
+                                    onChange={() => handleOptionChange('includeAllEvents')}
+                                />
+                            }
+                            label={
+                                <Box>
+                                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                        Incluir TODOS los Eventos
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary">
+                                        Sin límite de eventos (puede ser un archivo grande)
+                                    </Typography>
+                                </Box>
+                            }
+                            sx={{ mb: 1.5 }}
+                        />
                     )}
 
                     {visibleOptions.showTables && (
-                    <FormControlLabel
-                        control={
-                            <Checkbox
-                                checked={options.includeTables}
-                                onChange={() => handleOptionChange('includeTables')}
-                            />
-                        }
-                        label={
-                            <Box>
-                                <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                    Incluir Tablas Detalladas
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                    Tablas completas con todos los datos
-                                </Typography>
-                            </Box>
-                        }
-                        sx={{ mb: 1.5 }}
-                    />
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={options.includeTables}
+                                    onChange={() => handleOptionChange('includeTables')}
+                                />
+                            }
+                            label={
+                                <Box>
+                                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                        Incluir Tablas Detalladas
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary">
+                                        Tablas completas con todos los datos
+                                    </Typography>
+                                </Box>
+                            }
+                            sx={{ mb: 1.5 }}
+                        />
                     )}
 
                     {visibleOptions.showOperationalKeys && (
@@ -484,47 +483,47 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                     )}
 
                     {visibleOptions.showFullDayMap && (
-                            <FormControlLabel
-                                control={
-                                    <Checkbox
-                                        checked={options.includeFullDayMap}
-                                        onChange={() => handleOptionChange('includeFullDayMap')}
-                                    />
-                                }
-                                label={
-                                    <Box>
-                                        <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                            Mapa del Día Completo
-                                        </Typography>
-                                        <Typography variant="caption" color="text.secondary">
-                                            Mapa con todos los tramos del día seleccionado
-                                        </Typography>
-                                    </Box>
-                                }
-                                sx={{ mb: 1.5 }}
-                            />
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={options.includeFullDayMap}
+                                    onChange={() => handleOptionChange('includeFullDayMap')}
+                                />
+                            }
+                            label={
+                                <Box>
+                                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                        Mapa del Día Completo
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary">
+                                        Mapa con todos los tramos del día seleccionado
+                                    </Typography>
+                                </Box>
+                            }
+                            sx={{ mb: 1.5 }}
+                        />
                     )}
 
                     {visibleOptions.showSessionAnalysis && (
-                            <FormControlLabel
-                                control={
-                                    <Checkbox
-                                        checked={options.includeSessionAnalysis}
-                                        onChange={() => handleOptionChange('includeSessionAnalysis')}
-                                    />
-                                }
-                                label={
-                                    <Box>
-                                        <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                            Análisis de Cada Salida
-                                        </Typography>
-                                        <Typography variant="caption" color="text.secondary">
-                                            Análisis individual detallado de cada sesión/salida
-                                        </Typography>
-                                    </Box>
-                                }
-                                sx={{ mb: 1.5 }}
-                            />
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={options.includeSessionAnalysis}
+                                    onChange={() => handleOptionChange('includeSessionAnalysis')}
+                                />
+                            }
+                            label={
+                                <Box>
+                                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                        Análisis de Cada Salida
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary">
+                                        Análisis individual detallado de cada sesión/salida
+                                    </Typography>
+                                </Box>
+                            }
+                            sx={{ mb: 1.5 }}
+                        />
                     )}
                 </FormGroup>
 

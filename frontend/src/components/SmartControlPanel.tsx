@@ -1,21 +1,19 @@
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    Grid,
-    LinearProgress,
-    List,
-    ListItem,
-    ListItemIcon,
-    ListItemText,
-    Paper,
-    Stack,
-    Typography,
-    useTheme
-} from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Grid from '@mui/material/Grid';
+import LinearProgress from '@mui/material/LinearProgress';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import {
     AlertTriangleIcon,
     BarChart3Icon,
@@ -287,7 +285,7 @@ const SmartControlPanel: React.FC<SmartControlPanelProps> = ({
                                                     <Button
                                                         color="inherit"
                                                         size="small"
-                                                        onClick={() => onEventSelect?.(rec.id)}
+                                                        onClick={() => { const ev = events.find(e => e.id === rec.id); if (ev) onEventSelect?.(ev); }}
                                                     >
                                                         {rec.action}
                                                     </Button>
@@ -443,20 +441,20 @@ function identifyHotspots(events: StabilityIndexEvent[]): SmartAnalysis['hotspot
         let added = false;
         for (const cluster of clusters) {
             const distance = Math.sqrt(
-                Math.pow(cluster.lat - event.lat, 2) +
-                Math.pow(cluster.lon - event.lon, 2)
+                Math.pow(cluster.lat - (event.lat ?? 0), 2) +
+                Math.pow(cluster.lon - (event.lon ?? 0), 2)
             );
             if (distance < threshold) {
                 cluster.events.push(event);
                 // Recalcular centro
-                cluster.lat = cluster.events.reduce((sum, e) => sum + e.lat, 0) / cluster.events.length;
-                cluster.lon = cluster.events.reduce((sum, e) => sum + e.lon, 0) / cluster.events.length;
+                cluster.lat = cluster.events.reduce((sum, e) => sum + (e.lat ?? 0), 0) / cluster.events.length;
+                cluster.lon = cluster.events.reduce((sum, e) => sum + (e.lon ?? 0), 0) / cluster.events.length;
                 added = true;
                 break;
             }
         }
         if (!added) {
-            clusters.push({ lat: event.lat, lon: event.lon, events: [event] });
+            clusters.push({ lat: event.lat ?? 0, lon: event.lon ?? 0, events: [event] });
         }
     });
 
@@ -467,7 +465,7 @@ function identifyHotspots(events: StabilityIndexEvent[]): SmartAnalysis['hotspot
             lat: cluster.lat,
             lon: cluster.lon,
             eventCount: cluster.events.length,
-            severity: cluster.events.some(e => e.level === 'critical' || e.level === 'critico' || (e.perc < 30)) ? 'Crítica' : 'Moderada'
+            severity: cluster.events.some(e => e.level === 'critical' || (e as { level?: string }).level === 'critico' || (e.perc != null && e.perc < 30)) ? 'Crítica' : 'Moderada'
         }))
         .sort((a, b) => b.eventCount - a.eventCount)
         .slice(0, 5);

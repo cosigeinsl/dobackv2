@@ -15,27 +15,51 @@
  */
 
 import { MapIcon } from '@heroicons/react/24/outline';
-import { Box, CircularProgress, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import CircularProgress from '@mui/material/CircularProgress';
+import Typography from '@mui/material/Typography';
 import React, { useMemo, useRef } from 'react';
 import { useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
-import { useNarratives } from '../../hooks/useNarratives';
 import { logger } from '../../utils/logger';
 import { OperationalTimelinePlayer, OperationalTimelinePlayerRef } from '../debug/OperationalTimelinePlayer';
-import { NarrativeViewer } from '../debug/NarrativeViewer';
 import { DailySummaryPanel } from './DailySummaryPanel';
+
+/** Payload devuelto por useSessionsTimeline (backend envía timeline, segments, etc. en la raíz) */
+interface TimelinePayload {
+    timeline?: unknown[];
+    siSeries?: unknown[];
+    segments?: unknown[];
+    maxGapMsUsed?: number;
+    stabilityEvents?: unknown[];
+    speedViolations?: unknown[];
+    geofenceEvents?: unknown[];
+    geofences?: unknown[];
+    ruta?: {
+        puntos?: unknown[];
+        eventosEstabilidad?: unknown[];
+        eventosVelocidad?: unknown[];
+        eventosGeocerca?: unknown[];
+        geocercas?: unknown[];
+        bounds?: { north: number; south: number; east: number; west: number };
+    };
+}
 
 interface DailyTimelineContainerProps {
     selectedVehicleId: string;
     selectedDay: string;
     currentDailySummary: any | null;
     vehicles: any[];
+    onSessionSelect?: (sessionId: string) => void;
+    selectedSessionId?: string;
 }
 
 export const DailyTimelineContainer: React.FC<DailyTimelineContainerProps> = ({
     selectedVehicleId,
     selectedDay,
     currentDailySummary,
-    vehicles
+    vehicles,
+    onSessionSelect: _onSessionSelect,
+    selectedSessionId: _selectedSessionId
 }) => {
     const timelinePlayerRef = useRef<OperationalTimelinePlayerRef>(null);
 
@@ -49,22 +73,14 @@ export const DailyTimelineContainer: React.FC<DailyTimelineContainerProps> = ({
 
     // ✅ Cargar timeline
     const {
-        data: timelineData,
+        data: timelineDataRaw,
         isLoading: loadingTimeline,
         error: timelineError
     } = useSessionsTimeline({
         sessionIds: timelineSessionIds,
         enabled: timelineSessionIds.length > 0
     });
-
-    // ✅ Cargar narrativas
-    const {
-        data: narrativesData,
-        isLoading: loadingNarratives
-    } = useNarratives({
-        sessionIds: timelineSessionIds,
-        enabled: timelineSessionIds.length > 0
-    });
+    const timelineData = timelineDataRaw as TimelinePayload | null | undefined;
 
     // ✅ Log de debug
     useMemo(() => {
@@ -118,14 +134,14 @@ export const DailyTimelineContainer: React.FC<DailyTimelineContainerProps> = ({
 
     if (timelineSessionIds.length === 0 && currentDailySummary) {
         // ✅ NUEVO: Mensaje cuando hay dailySummaries pero ninguno para el vehículo/día seleccionado
-        const vehicleName = currentDailySummary?.vehicleName || 
-            vehicles.find(v => v.id === selectedVehicleId)?.name || 
+        const vehicleName = currentDailySummary?.vehicleName ||
+            vehicles.find(v => v.id === selectedVehicleId)?.name ||
             'seleccionado';
-        
-        const displayDate = new Date(selectedDay).toLocaleDateString('es-ES', { 
-            day: '2-digit', 
-            month: '2-digit', 
-            year: 'numeric' 
+
+        const displayDate = new Date(selectedDay).toLocaleDateString('es-ES', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric'
         });
 
         return (
@@ -141,15 +157,15 @@ export const DailyTimelineContainer: React.FC<DailyTimelineContainerProps> = ({
                 m: 2
             }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <svg 
-                        xmlns="http://www.w3.org/2000/svg" 
-                        width="24" 
-                        height="24" 
-                        viewBox="0 0 24 24" 
-                        fill="none" 
-                        stroke="#ff9800" 
-                        strokeWidth="2" 
-                        strokeLinecap="round" 
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="#ff9800"
+                        strokeWidth="2"
+                        strokeLinecap="round"
                         strokeLinejoin="round"
                     >
                         <circle cx="12" cy="12" r="10"></circle>
@@ -224,8 +240,8 @@ export const DailyTimelineContainer: React.FC<DailyTimelineContainerProps> = ({
                 <OperationalTimelinePlayer
                     ref={timelinePlayerRef}
                     key={`timeline-${selectedVehicleId}-${selectedDay}`}
-                    timeline={timelineData.timeline || []}
-                    siSeries={timelineData.siSeries || []}
+                    timeline={(timelineData.timeline || []) as any}
+                    siSeries={(timelineData.siSeries || []) as any}
                     maxGapMsUsed={timelineData.maxGapMsUsed}
                     officialMetrics={currentDailySummary ? {
                         totalDistanceKm: currentDailySummary.totalDistanceKm,
@@ -233,17 +249,17 @@ export const DailyTimelineContainer: React.FC<DailyTimelineContainerProps> = ({
                         avgSpeed: currentDailySummary.avgSpeed,
                         maxSpeed: currentDailySummary.maxSpeed
                     } : undefined}
-                    segments={timelineData.segments || []}
-                    stabilityEvents={timelineData.stabilityEvents || []}
-                    speedViolations={timelineData.speedViolations || []}
-                    geofenceEvents={timelineData.geofenceEvents || []}
-                    geofences={timelineData.geofences || []}
+                    segments={(timelineData.segments || []) as any}
+                    stabilityEvents={(timelineData.stabilityEvents || []) as any}
+                    speedViolations={(timelineData.speedViolations || []) as any}
+                    geofenceEvents={(timelineData.geofenceEvents || []) as any}
+                    geofences={(timelineData.geofences || []) as any}
                     ruta={{
-                        puntos: timelineData.ruta?.puntos || [],
-                        eventosEstabilidad: timelineData.ruta?.eventosEstabilidad || [],
-                        eventosVelocidad: timelineData.ruta?.eventosVelocidad || [],
-                        eventosGeocerca: timelineData.ruta?.eventosGeocerca || [],
-                        geocercas: timelineData.ruta?.geocercas || timelineData.geofences || [],
+                        puntos: (timelineData.ruta?.puntos || []) as any,
+                        eventosEstabilidad: (timelineData.ruta?.eventosEstabilidad || []) as any,
+                        eventosVelocidad: (timelineData.ruta?.eventosVelocidad || []) as any,
+                        eventosGeocerca: (timelineData.ruta?.eventosGeocerca || []) as any,
+                        geocercas: (timelineData.ruta?.geocercas || timelineData.geofences || []) as any,
                         bounds: timelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
                     }}
                 />
@@ -256,15 +272,7 @@ export const DailyTimelineContainer: React.FC<DailyTimelineContainerProps> = ({
                 </Box>
             )}
 
-            {/* ✅ Narrativas (si existen) */}
-            {narrativesData && narrativesData.narratives && narrativesData.narratives.length > 0 && (
-                <Box sx={{ mt: 0.5 }}>
-                    <NarrativeViewer 
-                        narratives={narrativesData.narratives}
-                        isLoading={loadingNarratives}
-                    />
-                </Box>
-            )}
+            {/* ✅ Narrativas: no aquí (van en el acordeón "Reporte Narrativo del Día" después de las gráficas en SessionsAndRoutesView) */}
         </>
     );
 };

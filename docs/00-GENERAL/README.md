@@ -41,6 +41,9 @@ Estructura de directorios y organización del proyecto.
 ### 📝 [CONVENCIONES.md](CONVENCIONES.md)
 Convenciones de código y estándares del proyecto.
 
+### 📑 [PROYECTO-REVISION-100.md](PROYECTO-REVISION-100.md)
+Revisión 100% del proyecto: mapa de rutas backend/frontend, modelos Prisma, flujos de login y subida, Manager vs Admin, gaps P0/P1/P2. Documento maestro de la auditoría (2026-02-08).
+
 ---
 
 ## 🔍 Búsqueda Rápida
@@ -48,6 +51,7 @@ Convenciones de código y estándares del proyecto.
 - **Arquitectura del sistema** → [ARQUITECTURA-COMPLETA-SISTEMA-V3.md](ARQUITECTURA-COMPLETA-SISTEMA-V3.md)
 - **Flujo de datos** → [FLUJO-COMPLETO-SISTEMA.md](FLUJO-COMPLETO-SISTEMA.md)
 - **Estado actual** → [ESTADO-APLICACION-COMPLETO.md](ESTADO-APLICACION-COMPLETO.md)
+- **Revisión 100% (rutas, flujos, gaps)** → [PROYECTO-REVISION-100.md](PROYECTO-REVISION-100.md)
 - **Stack tecnológico** → [STACK-TECNOLOGICO.md](STACK-TECNOLOGICO.md)
 
 ---

@@ -13,6 +13,8 @@
  * - ADMIN: Puede acceder a cualquier organización (si se especifica en query/body)
  * - MANAGER/USER: Solo puede acceder a su propia organización
  * - Siempre asigna `req.orgId` para uso downstream
+ *
+ * FUENTE ÚNICA: En handlers usar solo `req.orgId`. No usar `req.user.organizationId`.
  * 
  * @version 2.0 - Unificado (Auditoría 2026-01-05)
  */

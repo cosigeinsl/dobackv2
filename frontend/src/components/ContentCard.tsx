@@ -1,4 +1,8 @@
-import { Box, Card, CardContent, CardProps, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import type { CardProps } from '@mui/material/Card';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Typography from '@mui/material/Typography';
 import React, { ReactNode } from 'react';
 interface ContentCardProps extends Omit<CardProps, 'title'> {
     /**

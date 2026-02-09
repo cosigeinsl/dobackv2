@@ -1,38 +1,33 @@
+import AddIcon from '@mui/icons-material/Add';
+import BarChartIcon from '@mui/icons-material/BarChart';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import UploadIcon from '@mui/icons-material/CloudUpload';
+import DeleteIcon from '@mui/icons-material/Delete';
+import FileTextIcon from '@mui/icons-material/Description';
+import DownloadIcon from '@mui/icons-material/Download';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemSecondaryAction from '@mui/material/ListItemSecondaryAction';
+import ListItemText from '@mui/material/ListItemText';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Typography from '@mui/material/Typography';
 import React, { useRef, useState } from 'react';
-import {
-    Add as AddIcon,
-    Delete as DeleteIcon,
-    Download as DownloadIcon,
-    Description as FileTextIcon,
-    CloudUpload as UploadIcon,
-    BarChart as BarChartIcon,
-    CheckCircle as CheckCircleIcon,
-    Error as AlertCircleIcon
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Grid,
-    IconButton,
-    List,
-    ListItem,
-    ListItemSecondaryAction,
-    ListItemText,
-    Paper,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Typography
-} from '@mui/material';
-import { useFileUpload, UploadResult } from '../../hooks/useFileUpload';
+import { UploadResult, useFileUpload } from '../../hooks/useFileUpload';
 import { useFileValidation } from '../../hooks/useFileValidation';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
@@ -81,7 +76,7 @@ export const ManualUploadTab: React.FC<ManualUploadTabProps> = ({ onUploadSucces
 
         clearErrors();
         const result = await uploadFiles(selectedFiles);
-        
+
         if (result) {
             setSelectedFiles([]);
             if (fileInputRef.current) {
@@ -249,7 +244,7 @@ export const ManualUploadTab: React.FC<ManualUploadTabProps> = ({ onUploadSucces
                                 </Typography>
                                 <List dense>
                                     {selectedFiles.map((file, index) => (
-                                        <ListItem key={index} sx={{ py: 0.5 }}>
+                                        <ListItem key={`file-${index}-${file.name}`} sx={{ py: 0.5 }}>
                                             <ListItemText
                                                 primary={file.name}
                                                 secondary={`${formatFileSize(file.size)}`}
@@ -308,7 +303,7 @@ export const ManualUploadTab: React.FC<ManualUploadTabProps> = ({ onUploadSucces
                                                 const type = match?.[1]?.toLowerCase() || 'unknown';
                                                 return (
                                                     <Chip
-                                                        key={index}
+                                                        key={`chip-${index}-${type}`}
                                                         label={type.toUpperCase()}
                                                         size="small"
                                                         color={getFileTypeColor(type) as any}
@@ -371,7 +366,7 @@ export const ManualUploadTab: React.FC<ManualUploadTabProps> = ({ onUploadSucces
                             Detalles por grupo:
                         </Typography>
                         {(uploadResult.results || []).map((group, index) => (
-                            <Card key={index} variant="outlined" sx={{ mb: 2 }}>
+                            <Card key={`result-${index}-${(group as { vehicleId?: string }).vehicleId ?? index}`} variant="outlined" sx={{ mb: 2 }}>
                                 <CardContent>
                                     <Typography variant="subtitle2" color="primary" gutterBottom>
                                         {group.vehicleId} - {group.date}
@@ -416,7 +411,7 @@ export const ManualUploadTab: React.FC<ManualUploadTabProps> = ({ onUploadSucces
                                 Errores encontrados:
                             </Typography>
                             {(uploadResult.errors || []).map((error, index) => (
-                                <Typography key={index} variant="body2" color="error">
+                                <Typography key={`err-${index}-${String(error).slice(0, 30)}`} variant="body2" color="error">
                                     {error.file}: {error.error}
                                 </Typography>
                             ))}
@@ -574,7 +569,7 @@ export const ManualUploadTab: React.FC<ManualUploadTabProps> = ({ onUploadSucces
                                 </TableHead>
                                 <TableBody>
                                     {(uploadedFiles || []).map((file, index) => (
-                                        <TableRow key={index}>
+                                        <TableRow key={(file as { id?: string }).id ?? `upfile-${index}-${(file as { name?: string }).name}`}>
                                             <TableCell>
                                                 <Typography variant="body2" fontWeight="medium">
                                                     {file.name}
@@ -624,7 +619,7 @@ export const ManualUploadTab: React.FC<ManualUploadTabProps> = ({ onUploadSucces
                                 </TableHead>
                                 <TableBody>
                                     {(recentSessions || []).map((session, index) => (
-                                        <TableRow key={index}>
+                                        <TableRow key={(session as { id?: string }).id ?? `sess-${index}-${(session as { startTime?: string }).startTime}`}>
                                             <TableCell>
                                                 <Typography variant="body2" fontWeight="medium">
                                                     {session.licensePlate}

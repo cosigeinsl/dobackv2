@@ -1,6 +1,13 @@
-import { Box, Chip, FormControl, InputLabel, MenuItem, Paper, Select, SelectChangeEvent, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import type { SelectChangeEvent } from '@mui/material/Select';
+import Select from '@mui/material/Select';
+import Typography from '@mui/material/Typography';
 import React from 'react';
-import { formatDuration } from '../../../utils/formatters';
 
 interface SessionFiltersProps {
     page: number;

@@ -12,6 +12,7 @@ export interface KPICardProps {
     colorClass?: string;
     description?: string;
     subtitle?: string;
+    subtitleInline?: boolean;
     onClick?: () => void;
 }
 
@@ -23,6 +24,7 @@ export const KPICard: React.FC<KPICardProps> = ({
     colorClass = 'text-slate-800', 
     description, 
     subtitle, 
+    subtitleInline = true, 
     onClick 
 }) => (
     <div

@@ -1,6 +1,7 @@
 import { GeofenceMode, GeofenceType, PrismaClient } from '@prisma/client';
 import express, { Request, Response } from 'express';
-import { requireAuth } from '../middleware/auth';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { GeofenceData, geofenceService } from '../services/GeofenceService';
 import { logger } from '../utils/logger';
 
@@ -8,8 +9,9 @@ const prisma = new PrismaClient();
 
 const router = express.Router();
 
-// ✅ SEGURIDAD: Middleware de autenticación para todas las rutas
-router.use(requireAuth);
+// ✅ SEGURIDAD: authenticate + requireOrg (req.orgId) para todas las rutas
+router.use(authenticate);
+router.use(requireOrg);
 
 // Endpoint para crear datos reales de geofences (temporal)
 router.post('/create-real-data', async (req: Request, res: Response) => {
@@ -189,16 +191,13 @@ router.post('/create-real-data', async (req: Request, res: Response) => {
     }
 });
 
-// Middleware de autenticación para todas las rutas siguientes
-router.use(requireAuth);
-
 /**
  * GET /api/geofences
  * Obtener todas las geocercas de la organización del usuario
  */
 router.get('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = (req as any).orgId;
 
         if (!organizationId) {
             return res.status(400).json({ error: 'Organization ID is required' });
@@ -226,7 +225,7 @@ router.get('/', async (req: Request, res: Response) => {
  */
 router.post('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = (req as any).orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -266,7 +265,7 @@ router.post('/', async (req: Request, res: Response) => {
  */
 router.get('/events', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = (req as any).orgId;
         const { vehicleId, geofenceId, type, limit = '100', today } = req.query;
 
         if (!organizationId) {
@@ -343,7 +342,7 @@ router.get('/events', async (req: Request, res: Response) => {
 router.get('/events/:vehicleId', async (req: Request, res: Response) => {
     try {
         const { vehicleId } = req.params;
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = (req as any).orgId;
         const { from, to } = req.query;
 
         let fromDate: Date | undefined;
@@ -384,7 +383,7 @@ router.get('/events/:vehicleId', async (req: Request, res: Response) => {
 router.get('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = (req as any).orgId;
 
         const geofence = await geofenceService.getGeofenceById(id);
 
@@ -422,7 +421,7 @@ router.get('/:id', async (req: Request, res: Response) => {
  */
 router.post('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = (req as any).orgId;
         const geofenceData: GeofenceData = {
             ...req.body,
             organizationId
@@ -466,7 +465,7 @@ router.post('/', async (req: Request, res: Response) => {
 router.put('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = (req as any).orgId;
 
         // Verificar que la geocerca existe y pertenece a la organización
         const existingGeofence = await geofenceService.getGeofenceById(id);
@@ -508,7 +507,7 @@ router.put('/:id', async (req: Request, res: Response) => {
 router.delete('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = (req as any).orgId;
 
         // Verificar que la geocerca existe y pertenece a la organización
         const existingGeofence = await geofenceService.getGeofenceById(id);
@@ -547,7 +546,7 @@ router.delete('/:id', async (req: Request, res: Response) => {
  */
 router.post('/import-radar', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = (req as any).orgId;
         const radarData = req.body;
 
         if (!radarData._id || !radarData.description) {
@@ -580,7 +579,7 @@ router.post('/import-radar', async (req: Request, res: Response) => {
  */
 router.post('/process-gps', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = (req as any).orgId;
         const { vehicleId, gpsPoints } = req.body;
 
         if (!vehicleId || !gpsPoints || !Array.isArray(gpsPoints)) {
@@ -613,7 +612,7 @@ router.get('/check-point/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
         const { latitude, longitude } = req.query;
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = (req as any).orgId;
 
         if (!latitude || !longitude) {
             return res.status(400).json({

@@ -1,36 +1,32 @@
+import AssessmentIcon from '@mui/icons-material/Assessment';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import BarChartIcon from '@mui/icons-material/BarChart';
+import DeleteIcon from '@mui/icons-material/Delete';
+import PlayArrowIcon from '@mui/icons-material/PlayArrow';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Divider from '@mui/material/Divider';
+import Grid from '@mui/material/Grid';
+import LinearProgress from '@mui/material/LinearProgress';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
-import {
-    AutoAwesome as AutoAwesomeIcon,
-    Assessment as AssessmentIcon,
-    PlayArrow as PlayArrowIcon,
-    Delete as DeleteIcon,
-    BarChart as BarChartIcon
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Divider,
-    Grid,
-    LinearProgress,
-    Paper,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Typography
-} from '@mui/material';
 import { useFileProcessing } from '../../hooks/useFileProcessing';
-import { UploadConfigPanel } from '../UploadConfigPanel';
-import { SimpleProcessingReport } from '../SimpleProcessingReport';
-import { logger } from '../../utils/logger';
 import { apiService } from '../../services/api';
+import { logger } from '../../utils/logger';
+import { SimpleProcessingReport } from '../SimpleProcessingReport';
+import { UploadConfigPanel } from '../UploadConfigPanel';
 
 interface AutoProcessTabProps {
     canManageDatabase?: boolean;
@@ -295,7 +291,7 @@ export const AutoProcessTab: React.FC<AutoProcessTabProps> = ({
                                         </TableHead>
                                         <TableBody>
                                             {(autoProcessResults?.results || []).map((result: any, index: number) => (
-                                                <TableRow key={index}>
+                                                <TableRow key={(result as { vehicleId?: string }).vehicleId ? `result-${(result as { vehicleId: string }).vehicleId}-${index}` : `result-${index}`}>
                                                     <TableCell>
                                                         <Typography variant="subtitle2" fontWeight="bold">
                                                             {result.vehicle}
@@ -365,7 +361,7 @@ export const AutoProcessTab: React.FC<AutoProcessTabProps> = ({
                                 </TableHead>
                                 <TableBody>
                                     {(recentSessions || []).slice(0, 10).map((session, index) => (
-                                        <TableRow key={index}>
+                                        <TableRow key={(session as { id?: string }).id ?? `sess-${index}`}>
                                             <TableCell>
                                                 <Typography variant="body2" fontWeight="medium">
                                                     {session.licensePlate}

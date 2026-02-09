@@ -1,10 +1,14 @@
-import { Box, Button, Grid, MenuItem, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Grid from '@mui/material/Grid';
+import MenuItem from '@mui/material/MenuItem';
+import Typography from '@mui/material/Typography';
 import { Formik } from 'formik';
 import React from 'react';
 import * as Yup from 'yup';
-import FormField from '../FormField';
 import { t } from "../../i18n";
 import { logger } from '../../utils/logger';
+import FormField from '../FormField';
 
 const validationSchema = Yup.object().shape({
   title: Yup.string().required('El título es requerido'),
@@ -31,7 +35,7 @@ const incidentTypes = [
 
 const IncidentForm: React.FC = () => {
   const handleSubmit = (values: typeof initialValues) => {
-    logger.info(values);
+    logger.info('Incident form submitted', values);
   };
 
   return (

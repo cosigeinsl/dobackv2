@@ -1,28 +1,24 @@
-import {
-    DirectionsCar,
-    Download,
-    FilterList,
-    Layers
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    FormControl,
-    FormControlLabel,
-    Grid,
-    IconButton,
-    InputLabel,
-    MenuItem,
-    Select,
-    Slider,
-    Switch,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import DirectionsCar from '@mui/icons-material/DirectionsCar';
+import Download from '@mui/icons-material/Download';
+import FilterList from '@mui/icons-material/FilterList';
+import Layers from '@mui/icons-material/Layers';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import FormControl from '@mui/material/FormControl';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import Slider from '@mui/material/Slider';
+import Switch from '@mui/material/Switch';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import L from 'leaflet';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -197,7 +193,7 @@ export const AdvancedHeatmapView: React.FC<AdvancedHeatmapViewProps> = ({
                 }
             });
 
-        logger.info('📈 Puntos filtrados por tipo:', typeFilteredPoints.length, 'tipo:', selectedType);
+        logger.info('📈 Puntos filtrados por tipo', { count: typeFilteredPoints.length, selectedType });
 
         // Filtrar por rotativo
         const rotativoFilteredPoints = rotativoFilter === 'all'
@@ -210,19 +206,39 @@ export const AdvancedHeatmapView: React.FC<AdvancedHeatmapViewProps> = ({
 
         logger.info('🔄 Puntos filtrados por rotativo:', rotativoFilteredPoints.length);
 
-        // Generar rutas por vehículo
+        // Generar rutas por vehículo, partidas por hueco temporal (no línea recta entre sesiones)
+        const MAX_GAP_MS = 15 * 60 * 1000; // 15 minutos
         const routes = vehicles.map(vehicle => {
             const vehiclePoints = rotativoFilteredPoints
                 .filter(p => p.vehicleId === vehicle.id)
                 .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 
+            const segments: [number, number][][] = [];
+            let current: HeatmapPoint[] = [];
+            for (let i = 0; i < vehiclePoints.length; i++) {
+                const p = vehiclePoints[i];
+                if (current.length === 0) {
+                    current.push(p);
+                    continue;
+                }
+                const prev = current[current.length - 1];
+                const dt = new Date(p.timestamp).getTime() - new Date(prev.timestamp).getTime();
+                if (dt > MAX_GAP_MS) {
+                    if (current.length > 0) segments.push(current.map(pt => [pt.lat, pt.lng] as [number, number]));
+                    current = [p];
+                } else {
+                    current.push(p);
+                }
+            }
+            if (current.length > 0) segments.push(current.map(pt => [pt.lat, pt.lng] as [number, number]));
+
             return {
                 vehicleId: vehicle.id,
                 vehicleName: vehicle.name,
-                points: vehiclePoints.map(p => [p.lat, p.lng] as [number, number]),
+                segments,
                 color: vehicle.id === selectedVehicles[0] ? '#ff0000' : '#0066cc'
             };
-        }).filter(route => route.points.length > 1);
+        }).filter(route => route.segments.some(seg => seg.length > 1));
 
         logger.info('🛣️ Rutas generadas:', routes.length);
 
@@ -621,21 +637,25 @@ export const AdvancedHeatmapView: React.FC<AdvancedHeatmapViewProps> = ({
                             );
                         })}
 
-                        {/* Rutas */}
-                        {layers.find(l => l.id === 'routes')?.visible && processedData.routes.map((route, index) => (
-                            <Polyline
-                                key={`route-${route.vehicleId}-${index}`}
-                                positions={route.points}
-                                color={route.color}
-                                weight={3}
-                                opacity={0.8}
-                                smoothFactor={2}
-                            >
-                                <LeafletTooltip>
-                                    Ruta de {route.vehicleName} ({route.points.length} puntos)
-                                </LeafletTooltip>
-                            </Polyline>
-                        ))}
+                        {/* Rutas (un segmento por tramo continuo; sin línea recta entre huecos) */}
+                        {layers.find(l => l.id === 'routes')?.visible && processedData.routes.map((route, routeIndex) =>
+                            route.segments.map((segment, segIdx) =>
+                                segment.length > 1 ? (
+                                    <Polyline
+                                        key={`route-${route.vehicleId}-${routeIndex}-${segIdx}`}
+                                        positions={segment}
+                                        color={route.color}
+                                        weight={3}
+                                        opacity={0.8}
+                                        smoothFactor={2}
+                                    >
+                                        <LeafletTooltip>
+                                            Ruta de {route.vehicleName} ({segment.length} puntos)
+                                        </LeafletTooltip>
+                                    </Polyline>
+                                ) : null
+                            )
+                        )}
 
                         {/* Puntos del mapa de calor */}
                         {layers.find(l => l.id === 'heatmap')?.visible && processedData.points.map((point, index) => (

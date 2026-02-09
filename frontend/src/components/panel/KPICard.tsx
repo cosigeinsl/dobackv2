@@ -1,19 +1,15 @@
-import {
-    OpenInNew,
-    TrendingDown,
-    TrendingFlat,
-    TrendingUp
-} from '@mui/icons-material';
-import {
-    Box,
-    Card,
-    CardContent,
-    Chip,
-    IconButton,
-    LinearProgress,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import OpenInNew from '@mui/icons-material/OpenInNew';
+import TrendingDown from '@mui/icons-material/TrendingDown';
+import TrendingFlat from '@mui/icons-material/TrendingFlat';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import IconButton from '@mui/material/IconButton';
+import LinearProgress from '@mui/material/LinearProgress';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 import { DrillDownParams } from '../../types/panel';
 

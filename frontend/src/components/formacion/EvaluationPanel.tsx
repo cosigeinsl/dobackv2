@@ -12,37 +12,30 @@
  * @date 2026-01-12
  */
 
-import React, { useState, useMemo } from 'react';
-import {
-    Box,
-    Typography,
-    Paper,
-    LinearProgress,
-    Chip,
-    Divider,
-    TextField,
-    Button,
-    IconButton,
-    List,
-    ListItem,
-    ListItemText,
-    ListItemSecondaryAction,
-    Rating,
-    Alert,
-    Tooltip
-} from '@mui/material';
-import {
-    Star as StarIcon,
-    Speed as SpeedIcon,
-    Warning as WarningIcon,
-    CheckCircle as CheckIcon,
-    Error as ErrorIcon,
-    Add as AddIcon,
-    Delete as DeleteIcon,
-    Download as ExportIcon,
-    TrendingUp as TrendUpIcon,
-    TrendingDown as TrendDownIcon
-} from '@mui/icons-material';
+import AddIcon from '@mui/icons-material/Add';
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import DeleteIcon from '@mui/icons-material/Delete';
+import ExportIcon from '@mui/icons-material/Download';
+import ErrorIcon from '@mui/icons-material/Error';
+import SpeedIcon from '@mui/icons-material/Speed';
+import StarIcon from '@mui/icons-material/Star';
+import WarningIcon from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import Divider from '@mui/material/Divider';
+import IconButton from '@mui/material/IconButton';
+import LinearProgress from '@mui/material/LinearProgress';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemSecondaryAction from '@mui/material/ListItemSecondaryAction';
+import ListItemText from '@mui/material/ListItemText';
+import Paper from '@mui/material/Paper';
+import Rating from '@mui/material/Rating';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import React, { useMemo, useState } from 'react';
 import { useSessionsData, useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
 
 interface EvaluationPanelProps {
@@ -130,9 +123,15 @@ export const EvaluationPanel: React.FC<EvaluationPanelProps> = ({
         enabled: sessionIds.length > 0
     });
 
+    // Tipo para la respuesta del timeline (puede venir en data o en raíz según backend)
+    const timelinePayload = (timelineData as { data?: { stabilityEvents?: unknown[]; timeline?: unknown[]; speedViolations?: unknown[] }; stabilityEvents?: unknown[]; timeline?: unknown[]; speedViolations?: unknown[] } | null) ?? null;
+    const timelineStabilityEvents = timelinePayload?.stabilityEvents ?? timelinePayload?.data?.stabilityEvents ?? [];
+    const timelinePoints = timelinePayload?.timeline ?? timelinePayload?.data?.timeline ?? [];
+    const timelineSpeedViolations = timelinePayload?.speedViolations ?? timelinePayload?.data?.speedViolations ?? [];
+
     // Calcular métricas
     const metrics = useMemo(() => {
-        if (!timelineData) {
+        if (!timelinePayload) {
             return {
                 stabilityScore: 0,
                 eventCount: { grave: 0, moderada: 0, leve: 0 },
@@ -142,10 +141,12 @@ export const EvaluationPanel: React.FC<EvaluationPanelProps> = ({
             };
         }
 
-        const events = timelineData.stabilityEvents || [];
-        const timeline = timelineData.timeline || [];
-        const speedViolations = timelineData.speedViolations || [];
+        const events = Array.isArray(timelineStabilityEvents) ? timelineStabilityEvents : [];
+        const timeline = Array.isArray(timelinePoints) ? timelinePoints : [];
+        const speedViolations = Array.isArray(timelineSpeedViolations) ? timelineSpeedViolations : [];
 
+        const lastPoint = timeline.length > 0 ? (timeline[timeline.length - 1] as { tMs?: number })?.tMs : undefined;
+        const firstPoint = timeline.length > 0 ? (timeline[0] as { tMs?: number })?.tMs : undefined;
         return {
             stabilityScore: calculateStabilityScore(events, timeline),
             eventCount: {
@@ -155,11 +156,9 @@ export const EvaluationPanel: React.FC<EvaluationPanelProps> = ({
             },
             speedViolations: speedViolations.length,
             totalPoints: timeline.length,
-            duration: timeline.length > 0
-                ? Math.round((timeline[timeline.length - 1].tMs - timeline[0].tMs) / 60000)
-                : 0
+            duration: lastPoint != null && firstPoint != null ? Math.round((lastPoint - firstPoint) / 60000) : 0
         };
-    }, [timelineData]);
+    }, [timelinePayload, timelineStabilityEvents, timelinePoints, timelineSpeedViolations]);
 
     // Agregar anotación
     const handleAddAnnotation = () => {

@@ -1,25 +1,22 @@
-import { Request, Response, NextFunction } from 'express';
+import { NextFunction, Request, Response } from 'express';
 import Joi from 'joi';
+import { sendValidationError } from '../utils/apiResponse';
 import { logger } from '../utils/logger';
 
-// Middleware de validación genérico
+// Middleware de validación genérico (respuesta estándar: success: false, error, code)
 export const validate = (schema: Joi.ObjectSchema) => {
   return (req: Request, res: Response, next: NextFunction) => {
     const { error } = schema.validate(req.body);
-    
+
     if (error) {
       logger.warn('Validación fallida', {
         path: req.path,
         error: error.details[0].message,
         body: req.body,
       });
-      
-      return res.status(400).json({
-        error: 'Datos de entrada inválidos',
-        details: error.details[0].message,
-      });
+      return sendValidationError(res, error.details[0].message);
     }
-    
+
     next();
   };
 };
@@ -58,7 +55,7 @@ export const userSchema = Joi.object({
   email: Joi.string().email().required(),
   password: Joi.string().min(8).pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/).required(),
   name: Joi.string().min(1).max(100).required(),
-  role: Joi.string().valid('ADMIN', 'USER').required(),
+  role: Joi.string().valid('ADMIN', 'USER', 'MANAGER', 'OPERATOR', 'VIEWER').required(),
   status: Joi.string().valid('ACTIVE', 'INACTIVE', 'SUSPENDED').optional(),
 });
 
@@ -157,24 +154,20 @@ export const alertSchema = Joi.object({
   }).optional(),
 });
 
-// Middleware para validar parámetros de query
+// Middleware para validar parámetros de query (respuesta estándar)
 export const validateQuery = (schema: Joi.ObjectSchema) => {
   return (req: Request, res: Response, next: NextFunction) => {
     const { error } = schema.validate(req.query);
-    
+
     if (error) {
       logger.warn('Validación de query fallida', {
         path: req.path,
         error: error.details[0].message,
         query: req.query,
       });
-      
-      return res.status(400).json({
-        error: 'Parámetros de consulta inválidos',
-        details: error.details[0].message,
-      });
+      return sendValidationError(res, error.details[0].message);
     }
-    
+
     next();
   };
 };
@@ -204,24 +197,20 @@ export const eventFilterQuerySchema = Joi.object({
   status: Joi.string().valid('ACTIVE', 'RESOLVED', 'ARCHIVED').optional(),
 });
 
-// Middleware para validar parámetros de ruta
+// Middleware para validar parámetros de ruta (respuesta estándar)
 export const validateParams = (schema: Joi.ObjectSchema) => {
   return (req: Request, res: Response, next: NextFunction) => {
     const { error } = schema.validate(req.params);
-    
+
     if (error) {
       logger.warn('Validación de parámetros fallida', {
         path: req.path,
         error: error.details[0].message,
         params: req.params,
       });
-      
-      return res.status(400).json({
-        error: 'Parámetros de ruta inválidos',
-        details: error.details[0].message,
-      });
+      return sendValidationError(res, error.details[0].message);
     }
-    
+
     next();
   };
 };

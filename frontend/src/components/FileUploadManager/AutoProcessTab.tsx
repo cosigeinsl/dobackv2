@@ -7,31 +7,27 @@
  * @date 2025-10-22
  */
 
-import {
-    Assessment as AssessmentIcon,
-    Delete as DeleteIcon,
-    PlayArrow as PlayArrowIcon,
-    WarningAmber as WarningAmberIcon
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    CircularProgress,
-    LinearProgress,
-    Typography
-} from '@mui/material';
+import AssessmentIcon from '@mui/icons-material/Assessment';
+import DeleteIcon from '@mui/icons-material/Delete';
+import PlayArrowIcon from '@mui/icons-material/PlayArrow';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import LinearProgress from '@mui/material/LinearProgress';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
-import { SimpleProcessingReport } from '../SimpleProcessingReport';
-import { UploadConfigPanel } from '../UploadConfigPanel';
 import { useAuth } from '../../hooks/useAuth';
 import { apiService } from '../../services/api';
 import { authService } from '../../services/auth';
 import { logger } from '../../utils/logger';
+import { SimpleProcessingReport } from '../SimpleProcessingReport';
+import { UploadConfigPanel } from '../UploadConfigPanel';
 
 interface Props {
     isProcessing: boolean;

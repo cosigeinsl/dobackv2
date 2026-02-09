@@ -107,15 +107,14 @@ class AuthService {
       });
 
       // Soportar ambos formatos: directo o con wrapper {success, data}
+      const raw = response as BackendResponse<LoginResponse> & LoginResponse;
       let loginData: LoginResponse;
-      if (response.access_token) {
-        // Formato directo del backend
-        loginData = response;
-      } else if (response.data && response.data.access_token) {
-        // Formato con wrapper
-        loginData = response.data;
+      if (raw.access_token) {
+        loginData = raw as LoginResponse;
+      } else if (raw.data && (raw.data as LoginResponse).access_token) {
+        loginData = raw.data as LoginResponse;
       } else {
-        throw new Error(response.error || 'Error en la respuesta del servidor');
+        throw new Error((raw as BackendResponse<LoginResponse>).error || 'Error en la respuesta del servidor');
       }
 
       const { access_token, refresh_token, user } = loginData;
@@ -152,7 +151,7 @@ class AuthService {
         throw new Error(response.error || 'Error en la respuesta del servidor');
       }
 
-      const { access_token, refresh_token, user } = response.data;
+      const { access_token, refresh_token, user } = response.data as LoginResponse;
       if (!access_token || !refresh_token) {
         throw new Error('Tokens no recibidos del servidor');
       }
@@ -211,7 +210,7 @@ class AuthService {
           throw new Error(response.error || 'Error al refrescar token');
         }
 
-        const { access_token, refresh_token, user } = response.data;
+        const { access_token, refresh_token, user } = response.data as RefreshResponse;
         if (!access_token || !refresh_token) {
           throw new Error('Tokens no recibidos al refrescar');
         }
@@ -242,7 +241,7 @@ class AuthService {
 
       const response = await post<BackendResponse<{ valid: boolean }>>('/api/auth/verify', {});
 
-      if (response.success && response.data?.valid) {
+      if (response.success && (response.data as { valid?: boolean })?.valid) {
         return { success: true };
       }
 
@@ -324,23 +323,30 @@ class AuthService {
       });
 
       if (response.success) {
-        // Actualizar el usuario almacenado en localStorage con el nuevo rol
         const currentUser = this.getCurrentUser();
+        const data = response.data as { accessToken?: string; tempRole?: boolean; originalRole?: string } | undefined;
+        const newToken = data?.accessToken;
+        if (newToken) {
+          this.setToken(newToken);
+          apiService.setAuthToken(newToken);
+        }
         if (currentUser) {
+          const tempRole = data?.tempRole !== false;
           const updatedUser = {
             ...currentUser,
-            role: newRole,
-            tempRole: true,
-            originalRole: response.data?.originalRole || currentUser.role
+            role: newRole as UserRole,
+            ...(tempRole
+              ? { tempRole: true, originalRole: (data?.originalRole ?? currentUser.role) as UserRole }
+              : { tempRole: false, originalRole: undefined })
           };
 
-          this.setUser(updatedUser);
-          logger.info('Rol actualizado en localStorage', { newRole, tempRole: true });
+          this.setUser(updatedUser as User);
+          logger.info('Rol actualizado en localStorage', { newRole, tempRole });
         }
 
-        return response;
+        return response as { success: boolean; message: string; data?: any };
       } else {
-        throw new Error(response.message || 'Error al cambiar el rol');
+        throw new Error((response as { message?: string }).message || 'Error al cambiar el rol');
       }
     } catch (error) {
       logger.error('Error cambiando rol temporalmente', error);

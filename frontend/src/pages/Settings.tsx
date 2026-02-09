@@ -1,34 +1,34 @@
 import { API_CONFIG } from '@/config/api';
-import { NotificationsActive as AlertIcon, Settings as SettingsIcon, PersonOutline as UserIcon } from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    CircularProgress,
-    Divider,
-    FormControl,
-    FormControlLabel,
-    FormGroup,
-    Grid,
-    InputLabel,
-    MenuItem,
-    Paper,
-    Select,
-    SelectChangeEvent,
-    Snackbar,
-    Switch,
-    Tab,
-    Tabs,
-    TextField,
-    Typography,
-    useTheme
-} from '@mui/material';
+import AlertIcon from '@mui/icons-material/NotificationsActive';
+import UserIcon from '@mui/icons-material/PersonOutline';
+import SettingsIcon from '@mui/icons-material/Settings';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import CircularProgress from '@mui/material/CircularProgress';
+import Divider from '@mui/material/Divider';
+import FormControl from '@mui/material/FormControl';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import FormGroup from '@mui/material/FormGroup';
+import Grid from '@mui/material/Grid';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import type { SelectChangeEvent } from '@mui/material/Select';
+import Select from '@mui/material/Select';
+import Snackbar from '@mui/material/Snackbar';
+import Switch from '@mui/material/Switch';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import { useEffect, useState } from 'react';
 import BackButton from '../components/BackButton';
-import { apiService } from '../services/api';
 import { t } from "../i18n";
+import { apiService } from '../services/api';
 import { logger } from '../utils/logger';
 
 // Definir un tipo más preciso para el manejador de eventos

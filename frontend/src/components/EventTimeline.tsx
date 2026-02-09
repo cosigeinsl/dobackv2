@@ -1,20 +1,16 @@
-import {
-    Pause,
-    PlayArrow,
-    ZoomIn,
-    ZoomOut
-} from '@mui/icons-material';
-import {
-    Box,
-    Chip,
-    IconButton,
-    Paper,
-    Slider,
-    Stack,
-    Tooltip,
-    Typography,
-    useTheme
-} from '@mui/material';
+import Pause from '@mui/icons-material/Pause';
+import PlayArrow from '@mui/icons-material/PlayArrow';
+import ZoomIn from '@mui/icons-material/ZoomIn';
+import ZoomOut from '@mui/icons-material/ZoomOut';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Slider from '@mui/material/Slider';
+import Stack from '@mui/material/Stack';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import React, { useMemo, useState } from 'react';
 import { StabilityIndexEvent } from '../hooks/useStabilityIndexEvents';
 

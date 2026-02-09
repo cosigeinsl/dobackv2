@@ -14,7 +14,7 @@ export function requireOrganizationAccess(
     res: Response,
     next: NextFunction
 ) {
-    const userOrgId = req.user?.organizationId;
+    const userOrgId = req.orgId;
 
     if (!userOrgId) {
         logger.warn('Acceso denegado: usuario sin organización', {
@@ -45,7 +45,7 @@ export function requireOrganizationAccess(
 export function validateGeofenceAccess(prisma: any) {
     return async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
         const geofenceId = req.params.id;
-        const userOrgId = req.user?.organizationId;
+        const userOrgId = req.orgId;
 
         if (!userOrgId) {
             return res.status(403).json({ error: 'Acceso denegado' });

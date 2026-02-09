@@ -1,18 +1,21 @@
+import { Router } from 'express';
 import fs from 'fs';
 import path from 'path';
-import { Router } from 'express';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore node-fetch types
-import fetch from 'node-fetch';
 import { authenticate } from '../middleware/auth';
+import { PuppeteerMapService } from '../services/puppeteerMapService';
+import { logger } from '../utils/logger';
+import { fetchStaticMap, fetchStaticMapWithMarkers, generateRouteMap } from '../utils/report/staticMap';
 
 const DEBUG_LOG_PATH = path.join(process.cwd().endsWith('backend') ? path.dirname(process.cwd()) : process.cwd(), '.cursor', 'debug.log');
 function debugLog(payload: Record<string, unknown>) {
-    try { fs.appendFileSync(DEBUG_LOG_PATH, JSON.stringify({ ...payload, timestamp: Date.now() }) + '\n'); } catch (_) {}
+    try {
+        fs.appendFileSync(DEBUG_LOG_PATH, JSON.stringify({ ...payload, timestamp: Date.now() }) + '\n');
+    } catch (e) {
+        logger.debug('Debug log no escrito (no crítico)', { path: DEBUG_LOG_PATH, error: (e as Error).message });
+    }
 }
-import { logger } from '../utils/logger';
-import { PuppeteerMapService } from '../services/puppeteerMapService';
-import { fetchStaticMap, fetchStaticMapWithMarkers, generateRouteMap } from '../utils/report/staticMap';
 
 const router = Router();
 
@@ -58,18 +61,12 @@ router.get('/static-image', authenticate, async (req, res) => {
                 // ignorar JSON inválido
             }
         }
-        // #region agent log
-        fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'mapRoutes.ts:static-image:entry',message:'GET static-image',data:{lat,lon,zoom,width,height,markersLen:markers.length,isNaNLat:isNaN(lat),isNaNLon:isNaN(lon)},timestamp:Date.now(),sessionId:'debug-session',runId:'map-debug',hypothesisId:'C,D'})}).catch(()=>{});
-        // #endregion
         if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
             return res.status(400).json({ error: 'Parámetros lat y lon requeridos y válidos' });
         }
         const imageBuffer = markers.length > 0
             ? await fetchStaticMapWithMarkers(lat, lon, zoom, width, height, markers)
             : await fetchStaticMap(lat, lon, zoom, width, height);
-        // #region agent log
-        fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'mapRoutes.ts:static-image:afterFetch',message:'after fetchStaticMap',data:{bufferLen:Buffer.isBuffer(imageBuffer)?imageBuffer.length:0,isBuffer:Buffer.isBuffer(imageBuffer)},timestamp:Date.now(),sessionId:'debug-session',runId:'map-debug',hypothesisId:'C'})}).catch(()=>{});
-        // #endregion
         if (!Buffer.isBuffer(imageBuffer) || imageBuffer.length === 0) {
             logger.error('Mapa estatico: buffer invalido o vacio', {
                 isBuffer: Buffer.isBuffer(imageBuffer),

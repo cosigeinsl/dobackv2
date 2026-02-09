@@ -213,7 +213,7 @@ export class EventController {
 
     async getEventClusters(req: AuthRequest, res: Response): Promise<void> {
         try {
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
             const userRole = req.user?.role as string | undefined;
 
             // Para usuarios ADMIN sin organización, devolver lista vacía

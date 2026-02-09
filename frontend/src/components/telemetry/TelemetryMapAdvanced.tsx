@@ -204,7 +204,7 @@ const TelemetryMapAdvanced: React.FC<TelemetryMapAdvancedProps> = ({
                     }));
                     break;
 
-                case 'geofence_violations':
+                case 'geofence_violations': {
                     const violationEvents = eventsList.filter(event =>
                         event.type.includes('geofence') || event.type.includes('violation')
                     );
@@ -214,19 +214,20 @@ const TelemetryMapAdvanced: React.FC<TelemetryMapAdvancedProps> = ({
                         intensity: 0.9
                     }));
                     break;
+                }
             }
 
             if (heatmapData.length === 0) return;
 
             // Crear fuente de datos para heatmap
             const source = {
-                type: 'geojson',
+                type: 'geojson' as const,
                 data: {
-                    type: 'FeatureCollection',
+                    type: 'FeatureCollection' as const,
                     features: heatmapData.map(point => ({
-                        type: 'Feature',
+                        type: 'Feature' as const,
                         geometry: {
-                            type: 'Point',
+                            type: 'Point' as const,
                             coordinates: [point.lng, point.lat]
                         },
                         properties: {
@@ -458,7 +459,7 @@ const TelemetryMapAdvanced: React.FC<TelemetryMapAdvancedProps> = ({
     useEffect(() => {
         const map = mapRef.current;
         if (!map) return;
-        renderReplayMarker(map, currentReplayPoint);
+        renderReplayMarker(map, currentReplayPoint ?? null);
     }, [currentReplayPoint, renderReplayMarker]);
 
     return (

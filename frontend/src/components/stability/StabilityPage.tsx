@@ -1,30 +1,26 @@
-import {
-    Assessment,
-    Compare,
-    Download,
-    Refresh,
-    TrendingDown,
-    TrendingUp,
-    Warning
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    CircularProgress,
-    FormControl,
-    Grid,
-    IconButton,
-    InputLabel,
-    MenuItem,
-    Select,
-    Tab,
-    Tabs,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import Assessment from '@mui/icons-material/Assessment';
+import Compare from '@mui/icons-material/Compare';
+import Download from '@mui/icons-material/Download';
+import Refresh from '@mui/icons-material/Refresh';
+import TrendingDown from '@mui/icons-material/TrendingDown';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import Warning from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import CircularProgress from '@mui/material/CircularProgress';
+import FormControl from '@mui/material/FormControl';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
 import { StabilityFilters, StabilitySessionDTO } from '../../types/stability';
 import { logger } from '../../utils/logger';
@@ -267,7 +263,7 @@ export const StabilityPage: React.FC<StabilityPageProps> = ({
                                                     Sesión {session.id.slice(-4)}
                                                 </Typography>
                                                 <Box className="flex items-center gap-1">
-                                                    {getRiskIcon(session.metrics.riskLevel)}
+                                                    {getRiskIcon(session.metrics?.riskLevel ?? '')}
                                                     <Tooltip title="Exportar">
                                                         <IconButton
                                                             size="small"
@@ -280,7 +276,7 @@ export const StabilityPage: React.FC<StabilityPageProps> = ({
                                             </Box>
 
                                             <Typography variant="body2" className="text-gray-600 mb-3">
-                                                {new Date(session.startedAt).toLocaleString()}
+                                                {new Date(session.startedAt ?? '').toLocaleString()}
                                             </Typography>
 
                                             <Box className="space-y-2">
@@ -289,23 +285,23 @@ export const StabilityPage: React.FC<StabilityPageProps> = ({
                                                     <Typography
                                                         variant="body2"
                                                         className="font-bold"
-                                                        style={{ color: getStabilityColor(session.metrics.overallStability) }}
+                                                        style={{ color: getStabilityColor(session.metrics?.overallStability ?? 0) }}
                                                     >
-                                                        {session.metrics.overallStability}%
+                                                        {session.metrics?.overallStability}%
                                                     </Typography>
                                                 </Box>
 
                                                 <Box className="flex justify-between items-center">
                                                     <Typography variant="body2">Eventos Críticos:</Typography>
                                                     <Typography variant="body2" className="font-bold">
-                                                        {session.metrics.criticalEventsCount}
+                                                        {session.metrics?.criticalEventsCount}
                                                     </Typography>
                                                 </Box>
 
                                                 <Box className="flex justify-between items-center">
                                                     <Typography variant="body2">Nivel de Riesgo:</Typography>
                                                     <Typography variant="body2" className="font-bold">
-                                                        {session.metrics.riskLevel}
+                                                        {session.metrics?.riskLevel}
                                                     </Typography>
                                                 </Box>
 

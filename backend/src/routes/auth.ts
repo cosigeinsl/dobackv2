@@ -7,6 +7,7 @@ import { config } from '../config/env';
 import { AuthController } from '../controllers/AuthController';
 import { authenticate } from '../middleware/auth';
 import { authLimiter } from '../middleware/rateLimit';
+import { sendError, sendForbiddenError, sendNotFoundError, sendUnauthorizedError, sendValidationError } from '../utils/apiResponse';
 import { logger } from '../utils/logger';
 
 const router = Router();
@@ -44,17 +45,11 @@ router.post('/register', async (req, res) => {
 
         // Validaciones
         if (!email || !password || !name) {
-            return res.status(400).json({
-                success: false,
-                message: 'Email, contraseña y nombre son obligatorios'
-            });
+            return sendValidationError(res, 'Email, contraseña y nombre son obligatorios');
         }
 
         if (password.length < 6) {
-            return res.status(400).json({
-                success: false,
-                message: 'La contraseña debe tener al menos 6 caracteres'
-            });
+            return sendValidationError(res, 'La contraseña debe tener al menos 6 caracteres');
         }
 
         // Verificar si el email ya existe
@@ -63,10 +58,7 @@ router.post('/register', async (req, res) => {
         });
 
         if (existingUser) {
-            return res.status(400).json({
-                success: false,
-                message: 'El email ya está registrado'
-            });
+            return sendValidationError(res, 'El email ya está registrado');
         }
 
         // Buscar o crear organización por defecto
@@ -113,10 +105,7 @@ router.post('/register', async (req, res) => {
         });
     } catch (error) {
         logger.error('Error creando usuario:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error interno del servidor'
-        });
+        sendError(res, 'Error interno del servidor', 500);
     }
 });
 
@@ -207,16 +196,15 @@ router.get(
 router.get('/verify', authenticate, authController.verifyToken);
 
 router.post('/refresh-token', authController.refreshToken);
+// Alias documentado en Swagger / clientes que llaman POST /api/auth/refresh
+router.post('/refresh', authController.refreshToken);
 
 // Endpoint para obtener perfil actualizado del usuario (fuerza refresh desde BD)
 router.get('/profile', authenticate, async (req: Request, res: Response) => {
     try {
         const userId = req.user?.id;
         if (!userId) {
-            return res.status(401).json({
-                success: false,
-                error: 'Usuario no autenticado'
-            });
+            return sendUnauthorizedError(res, 'Usuario no autenticado');
         }
 
         // Consulta con nombre de org (para menú demo / formación)
@@ -236,10 +224,7 @@ router.get('/profile', authenticate, async (req: Request, res: Response) => {
         });
 
         if (!userRow) {
-            return res.status(404).json({
-                success: false,
-                error: 'Usuario no encontrado'
-            });
+            return sendNotFoundError(res, 'Usuario');
         }
 
         const { Organization, ...user } = userRow;
@@ -263,10 +248,7 @@ router.get('/profile', authenticate, async (req: Request, res: Response) => {
         });
     } catch (error) {
         logger.error('Error en endpoint /profile', { error });
-        res.status(500).json({
-            success: false,
-            error: 'Error interno del servidor'
-        });
+        sendError(res, 'Error interno del servidor', 500);
     }
 });
 
@@ -299,10 +281,7 @@ router.get('/diagnose', authenticate, async (req: Request, res: Response) => {
 
     } catch (error) {
         logger.error('Error en diagnóstico', error);
-        res.status(500).json({
-            success: false,
-            error: 'Error en diagnóstico'
-        });
+        sendError(res, 'Error en diagnóstico', 500);
     }
 });
 
@@ -311,10 +290,7 @@ router.post('/refresh-profile', authenticate, async (req: Request, res: Response
     try {
         const userId = req.user?.id;
         if (!userId) {
-            return res.status(401).json({
-                success: false,
-                error: 'Usuario no autenticado'
-            });
+            return sendUnauthorizedError(res, 'Usuario no autenticado');
         }
 
         logger.info('🔄 Forzando actualización de perfil para usuario:', userId);
@@ -336,10 +312,7 @@ router.post('/refresh-profile', authenticate, async (req: Request, res: Response
         });
 
         if (!userRow) {
-            return res.status(404).json({
-                success: false,
-                error: 'Usuario no encontrado'
-            });
+            return sendNotFoundError(res, 'Usuario');
         }
 
         const { Organization, ...user } = userRow;
@@ -355,10 +328,7 @@ router.post('/refresh-profile', authenticate, async (req: Request, res: Response
 
     } catch (error) {
         logger.error('Error forzando actualización de perfil', error);
-        res.status(500).json({
-            success: false,
-            error: 'Error interno del servidor'
-        });
+        sendError(res, 'Error interno del servidor', 500);
     }
 });
 
@@ -366,8 +336,23 @@ router.get('/me', authenticate, authController.getCurrentUser);
 
 router.post('/logout', authenticate, authController.logout);
 
-// Endpoint temporal para crear superadmin
+// Endpoint dev-only: en producción 404; en dev solo con X-Internal-Seed-Secret
+const devOnlyWithSecret = (req: Request, res: Response): boolean => {
+    if (process.env.NODE_ENV === 'production') {
+        sendNotFoundError(res, 'Endpoint');
+        return false;
+    }
+    const secret = process.env.INTERNAL_SEED_SECRET;
+    if (!secret || req.headers['x-internal-seed-secret'] !== secret) {
+        sendNotFoundError(res, 'Endpoint');
+        return false;
+    }
+    return true;
+};
+
+// Endpoint temporal para crear superadmin (solo dev con secret; prod → 404)
 router.post('/create-superadmin', async (req, res) => {
+    if (!devOnlyWithSecret(req, res)) return;
     try {
         // Verificar si ya existe
         const existingSuperAdmin = await prisma.user.findUnique({
@@ -417,16 +402,13 @@ router.post('/create-superadmin', async (req, res) => {
         });
     } catch (error: any) {
         logger.error('Error creando Super Admin:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error al crear usuario Super Admin',
-            error: error.message
-        });
+        sendError(res, error?.message || 'Error al crear usuario Super Admin', 500);
     }
 });
 
-// Endpoint temporal para crear organización de prueba
+// Endpoint temporal para crear organización de prueba (solo dev con secret; prod → 404)
 router.post('/create-test-organization', async (req, res) => {
+    if (!devOnlyWithSecret(req, res)) return;
     try {
         logger.info('🏢 Creando organización de prueba...');
 
@@ -587,76 +569,68 @@ router.post('/create-test-organization', async (req, res) => {
         });
     } catch (error: any) {
         logger.error('Error creando organización de prueba:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error al crear organización de prueba',
-            error: error.message
-        });
+        sendError(res, error?.message || 'Error al crear organización de prueba', 500);
     }
 });
 
 // Endpoint para cambio de contraseña
 router.post('/change-password', authenticate, authController.updatePassword);
 
-// Endpoint para cambio temporal de rol (solo para admins)
+// Endpoint para cambio temporal de rol (solo para admins; incluye "volver a ADMIN")
 router.post('/switch-role', authenticate, async (req, res) => {
     try {
         const { role } = req.body;
         const user = req.user as any;
 
         if (!user) {
-            return res.status(401).json({
-                success: false,
-                message: 'Usuario no autenticado'
-            });
+            return sendUnauthorizedError(res, 'Usuario no autenticado');
         }
 
-        // Solo admins pueden cambiar de rol
-        if (user.role !== 'ADMIN') {
-            return res.status(403).json({
-                success: false,
-                message: 'Solo los administradores pueden cambiar de rol'
-            });
+        // Permitir si es ADMIN real o ADMIN en rol temporal (originalRole === 'ADMIN')
+        const isAdmin = user.role === 'ADMIN' || user.originalRole === 'ADMIN';
+        if (!isAdmin) {
+            return sendForbiddenError(res, 'Solo los administradores pueden cambiar de rol');
         }
 
         // Validar que el rol objetivo sea válido
         if (!['ADMIN', 'MANAGER'].includes(role)) {
-            return res.status(400).json({
-                success: false,
-                message: 'Rol no válido. Solo se permite ADMIN o MANAGER'
-            });
+            return sendValidationError(res, 'Rol no válido. Solo se permite ADMIN o MANAGER');
         }
 
         // Si ya tiene ese rol, no hacer nada
         if (user.role === role) {
-            return res.status(400).json({
-                success: false,
-                message: 'Ya tienes ese rol asignado'
-            });
+            return sendValidationError(res, 'Ya tienes ese rol asignado');
         }
 
         logger.info('🔄 Cambio temporal de rol solicitado', {
             userId: user.id,
             email: user.email,
             fromRole: user.role,
-            toRole: role
+            toRole: role,
+            originalRole: user.originalRole
         });
 
-        // Generar nuevo JWT con el rol temporal
+        // Al volver a ADMIN: token definitivo sin tempRole. Al ir a MANAGER: token temporal.
+        const isRestoringAdmin = role === 'ADMIN' && (user.originalRole === 'ADMIN' || user.role === 'MANAGER');
+        const payload: Record<string, unknown> = {
+            id: user.id,
+            email: user.email,
+            role,
+            organizationId: user.organizationId,
+        };
+        if (isRestoringAdmin) {
+            payload.tempRole = false;
+        } else {
+            payload.tempRole = true;
+            payload.originalRole = user.role === 'ADMIN' ? user.role : (user.originalRole || user.role);
+        }
+
         const newToken = jwt.sign(
-            {
-                id: user.id,
-                email: user.email,
-                role: role, // Rol temporal
-                organizationId: user.organizationId,
-                tempRole: true, // Indicador de rol temporal
-                originalRole: user.role // Guardar rol original
-            },
+            payload,
             config.jwt.secret,
             { expiresIn: '24h' }
         );
 
-        // Establecer nueva cookie con el token temporal
         res.cookie('token', newToken, {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
@@ -667,26 +641,23 @@ router.post('/switch-role', authenticate, async (req, res) => {
         logger.info('✅ Cambio temporal de rol completado', {
             userId: user.id,
             newRole: role,
-            tempRole: true
+            tempRole: !isRestoringAdmin
         });
 
         res.json({
             success: true,
-            message: `Rol cambiado temporalmente a ${role}`,
+            message: isRestoringAdmin ? 'Rol restaurado a ADMIN' : `Rol cambiado temporalmente a ${role}`,
             data: {
-                role: role,
-                tempRole: true,
-                originalRole: user.role
+                role,
+                tempRole: !isRestoringAdmin,
+                originalRole: isRestoringAdmin ? undefined : (user.role === 'ADMIN' ? user.role : user.originalRole),
+                accessToken: newToken
             }
         });
 
     } catch (error: any) {
         logger.error('Error cambiando rol temporalmente:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error interno del servidor',
-            error: error.message
-        });
+        sendError(res, 'Error interno del servidor', 500);
     }
 });
 

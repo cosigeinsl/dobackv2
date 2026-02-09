@@ -1,12 +1,22 @@
-import { Box, Button, MenuItem, Paper, Select, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Select from '@mui/material/Select';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import React, { useMemo, useState } from 'react';
-import { useVehicles } from '../hooks/useVehicles';
+import { useVehicles, Vehicle as VehicleType } from '../hooks/useVehicles';
 
 interface VehicleListProps {
-    token: string;
-    parkId?: string;
-    onEdit?: (vehicle: any) => void;
-    onDelete?: (vehicle: any) => void;
+    onEdit?: (vehicle: VehicleType) => void;
+    onDelete?: (vehicle: VehicleType) => void;
 }
 
 const vehicleTypes = [
@@ -16,8 +26,8 @@ const vehicleStatuses = [
     'ACTIVE', 'MAINTENANCE', 'INACTIVE', 'REPAIR'
 ];
 
-export const VehicleList: React.FC<VehicleListProps> = ({ token, parkId, onEdit, onDelete }) => {
-    const { vehicles, loading, error, refetch } = useVehicles(token, parkId);
+export const VehicleList: React.FC<VehicleListProps> = ({ onEdit, onDelete }) => {
+    const { data: vehicles = [], isLoading: loading, error, refetch } = useVehicles();
     // Filtros persistentes
     const [filterName, setFilterName] = useState('');
     const [filterIdentifier, setFilterIdentifier] = useState('');
@@ -35,7 +45,7 @@ export const VehicleList: React.FC<VehicleListProps> = ({ token, parkId, onEdit,
             const matchesSearch = search ? (
                 vehicle.name.toLowerCase().includes(search.toLowerCase()) ||
                 (vehicle.identifier || '').toLowerCase().includes(search.toLowerCase()) ||
-                (vehicle.licensePlate || '').toLowerCase().includes(search.toLowerCase())
+                (vehicle.plate || vehicle.name || '').toLowerCase().includes(search.toLowerCase())
             ) : true;
             return matchesName && matchesIdentifier && matchesType && matchesStatus && matchesSearch;
         });
@@ -49,7 +59,7 @@ export const VehicleList: React.FC<VehicleListProps> = ({ token, parkId, onEdit,
     };
 
     if (loading) return <div>Cargando vehículos...</div>;
-    if (error) return <div style={{ color: 'red' }}>Error: {error}</div>;
+    if (error) return <div style={{ color: 'red' }}>Error: {error instanceof Error ? error.message : String(error)}</div>;
 
     return (
         <Paper sx={{ p: 2 }}>
@@ -67,7 +77,7 @@ export const VehicleList: React.FC<VehicleListProps> = ({ token, parkId, onEdit,
                 </Select>
                 <TextField label="Búsqueda rápida" value={search} onChange={e => setSearch(e.target.value)} size="small" />
                 <Button onClick={() => { setFilterName(''); setFilterIdentifier(''); setFilterType(''); setFilterStatus(''); setSearch(''); }} variant="outlined">Limpiar filtros</Button>
-                <Button onClick={refetch} variant="contained">Refrescar</Button>
+                <Button onClick={() => refetch()} variant="contained">Refrescar</Button>
             </Box>
             <TableContainer>
                 <Table size="small">
@@ -86,7 +96,7 @@ export const VehicleList: React.FC<VehicleListProps> = ({ token, parkId, onEdit,
                             <TableRow key={vehicle.id}>
                                 <TableCell>{vehicle.name}</TableCell>
                                 <TableCell>{vehicle.identifier}</TableCell>
-                                <TableCell>{vehicle.licensePlate}</TableCell>
+                                <TableCell>{vehicle.plate ?? vehicle.name}</TableCell>
                                 <TableCell>{vehicle.type}</TableCell>
                                 <TableCell>{vehicle.status}</TableCell>
                                 <TableCell>

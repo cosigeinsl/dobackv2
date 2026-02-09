@@ -28,7 +28,7 @@ export class AutomatedReportsController {
       logger.info('Buscando configuraci?n para organizaci?n', {
         orgId,
         userId: req.user?.id,
-        tokenOrgId: req.user?.organizationId,
+        tokenOrgId: req.orgId,
         reqOrgId: req.orgId
       });
 
@@ -172,7 +172,7 @@ export class AutomatedReportsController {
           updatedAt: existingConfig.updatedAt
         } : null,
         userId: req.user?.id,
-        tokenOrgId: req.user?.organizationId
+        tokenOrgId: req.orgId
       });
 
       // Actualizar configuraci?n
@@ -585,7 +585,7 @@ export class AutomatedReportsController {
         orgId,
         frequency: config.automatedReportsFrequency,
         userId: req.user?.id,
-        tokenOrgId: req.user?.organizationId,
+        tokenOrgId: req.orgId,
         reqOrgId: req.orgId
       });
 

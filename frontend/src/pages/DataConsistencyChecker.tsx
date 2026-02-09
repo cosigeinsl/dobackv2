@@ -8,33 +8,29 @@
  * Útil para detectar discrepancias en cálculos
  */
 
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import ErrorIcon from '@mui/icons-material/Error';
+import PlayIcon from '@mui/icons-material/PlayArrow';
+import WarningIcon from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Grid from '@mui/material/Grid';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
-import {
-    Box,
-    Button,
-    Card,
-    CardContent,
-    CircularProgress,
-    Grid,
-    Paper,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Typography,
-    Alert,
-    TextField,
-    MenuItem,
-    Chip
-} from '@mui/material';
-import {
-    CheckCircle as CheckIcon,
-    Error as ErrorIcon,
-    Warning as WarningIcon,
-    PlayArrow as PlayIcon
-} from '@mui/icons-material';
 import { useAuth } from '../contexts/AuthContext';
 import { useGlobalFilters } from '../hooks/useGlobalFilters';
 import { apiService } from '../services/api';
@@ -467,8 +463,8 @@ export const DataConsistencyChecker: React.FC = () => {
                                                 variant="body2"
                                                 color={
                                                     result.status === 'ok' ? 'success.main' :
-                                                    result.status === 'warning' ? 'warning.main' :
-                                                    'error.main'
+                                                        result.status === 'warning' ? 'warning.main' :
+                                                            'error.main'
                                                 }
                                             >
                                                 {result.difference}

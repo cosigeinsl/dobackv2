@@ -1,7 +1,15 @@
-import { Box, Card, CardContent, Grid, Typography, Chip } from '@mui/material';
-import { DirectionsCar, Schedule, Speed, Warning } from '@mui/icons-material';
+import DirectionsCar from '@mui/icons-material/DirectionsCar';
+import Schedule from '@mui/icons-material/Schedule';
+import Speed from '@mui/icons-material/Speed';
+import Warning from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Grid from '@mui/material/Grid';
+import Typography from '@mui/material/Typography';
 import React from 'react';
-import { formatDuration } from '../../utils/formatters';
+import { formatDuration } from '../../../utils/formatters';
 
 interface DailySummary {
     vehicleId: string;

@@ -1,23 +1,23 @@
 /**
+ * @deprecated La funcionalidad de esta página está integrada en ManagerAdministration (/administration).
+ * Parques, Vehículos, Geocercas y Zonas se gestionan desde la ruta /administration.
+ * Este archivo se mantiene por referencia; no está montado en ninguna ruta.
+ *
  * 🏢 PÁGINA DE ADMINISTRACIÓN - BOMBEROS MADRID
  * Gestión completa de Parques, Vehículos, Geocercas y Zonas
  */
 
-import {
-    DirectionsCar,
-    Layers,
-    LocalParking,
-    LocationOn,
-    Settings
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Paper,
-    Tab,
-    Tabs,
-    Typography
-} from '@mui/material';
+import DirectionsCar from '@mui/icons-material/DirectionsCar';
+import Layers from '@mui/icons-material/Layers';
+import LocalParking from '@mui/icons-material/LocalParking';
+import LocationOn from '@mui/icons-material/LocationOn';
+import Settings from '@mui/icons-material/Settings';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
 import { GeofencesManagement } from '../components/admin/GeofencesManagement';
 import { ParksManagement } from '../components/admin/ParksManagement';
@@ -82,7 +82,7 @@ export const AdministrationPage: React.FC = () => {
                         Solo los administradores pueden acceder a esta sección.
                     </Typography>
                     <Typography variant="caption" sx={{ mt: 2, display: 'block' }}>
-                        Debug: Tu rol actual es "{user?.role}". Se requiere rol "ADMIN".
+                        Debug: Tu rol actual es &quot;{user?.role}&quot;. Se requiere rol &quot;ADMIN&quot;.
                     </Typography>
                 </Alert>
             </Box>

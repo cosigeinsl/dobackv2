@@ -40,8 +40,10 @@ export class NotificacionController {
     async obtenerNotificacion(req: Request, res: Response) {
         try {
             const { id } = req.params;
+            const userId = (req as any).user?.id;
             const notificacion = await notificacionService.obtenerNotificacion(id);
             if (!notificacion) return res.status(404).json({ error: 'Notificación no encontrada' });
+            if (userId && notificacion.userId !== userId) return res.status(403).json({ error: 'No autorizado' });
             res.json(notificacion);
         } catch (error) {
             logger.error('Error obteniendo notificación', { error });
@@ -51,11 +53,42 @@ export class NotificacionController {
 
     async listarNotificaciones(req: Request, res: Response) {
         try {
-            const notificaciones = await notificacionService.listarNotificaciones(req.query);
+            const userId = (req as any).user?.id;
+            const query = userId ? { ...req.query, userId } : req.query;
+            const notificaciones = await notificacionService.listarNotificaciones(query);
             res.json(notificaciones);
         } catch (error) {
             logger.error('Error listando notificaciones', { error });
             res.status(500).json({ error: 'Error listando notificaciones' });
+        }
+    }
+
+    /** M5-1: Marcar como leída (solo propias) */
+    async marcarComoLeida(req: Request, res: Response) {
+        try {
+            const { id } = req.params;
+            const userId = (req as any).user?.id;
+            const notif = await notificacionService.obtenerNotificacion(id);
+            if (!notif) return res.status(404).json({ error: 'Notificación no encontrada' });
+            if (notif.userId !== userId) return res.status(403).json({ error: 'No autorizado' });
+            const updated = await notificacionService.marcarComoLeida(id);
+            res.json(updated);
+        } catch (error) {
+            logger.error('Error marcando notificación como leída', { error });
+            res.status(500).json({ error: 'Error marcando como leída' });
+        }
+    }
+
+    /** Marcar todas las notificaciones del usuario como leídas */
+    async marcarTodasComoLeidas(req: Request, res: Response) {
+        try {
+            const userId = (req as any).user?.id;
+            if (!userId) return res.status(401).json({ error: 'No autenticado' });
+            await notificacionService.marcarTodasComoLeidas(userId);
+            res.json({ ok: true });
+        } catch (error) {
+            logger.error('Error marcando todas las notificaciones como leídas', { error });
+            res.status(500).json({ error: 'Error marcando todas como leídas' });
         }
     }
 
@@ -84,6 +117,8 @@ export class NotificacionController {
     async listarPorUsuario(req: Request, res: Response) {
         try {
             const { usuarioId } = req.params;
+            const userId = (req as any).user?.id;
+            if (userId && usuarioId !== userId) return res.status(403).json({ error: 'Solo puede listar sus propias notificaciones' });
             const notificaciones = await notificacionService.listarPorUsuario(usuarioId);
             res.json(notificaciones);
         } catch (error) {

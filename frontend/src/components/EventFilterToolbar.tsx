@@ -1,5 +1,15 @@
 import RefreshIcon from '@mui/icons-material/Refresh';
-import { Box, Checkbox, FormControl, IconButton, InputLabel, ListItemText, MenuItem, Select, Switch, Toolbar, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import Checkbox from '@mui/material/Checkbox';
+import FormControl from '@mui/material/FormControl';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import ListItemText from '@mui/material/ListItemText';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import Switch from '@mui/material/Switch';
+import Toolbar from '@mui/material/Toolbar';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 import { t } from "../i18n";
 

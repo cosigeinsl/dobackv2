@@ -1,21 +1,17 @@
 import React from 'react';
-import {
-    Box,
-    Typography,
-    Chip,
-    Grid,
-    Paper,
-    Divider
-} from '@mui/material';
-import {
-    Speed as SpeedIcon,
-    Schedule as TimeIcon,
-    Route as RouteIcon,
-    Warning as WarningIcon,
-    CheckCircle as CheckIcon,
-    Error as ErrorIcon,
-    Info as InfoIcon
-} from '@mui/icons-material';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import Divider from '@mui/material/Divider';
+import Grid from '@mui/material/Grid';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
+import SpeedIcon from '@mui/icons-material/Speed';
+import TimeIcon from '@mui/icons-material/Schedule';
+import RouteIcon from '@mui/icons-material/Route';
+import WarningIcon from '@mui/icons-material/Warning';
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import ErrorIcon from '@mui/icons-material/Error';
+import InfoIcon from '@mui/icons-material/Info';
 
 interface DailySummary {
     vehicleId: string;

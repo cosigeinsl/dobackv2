@@ -97,7 +97,7 @@ export class PanelAPI {
     /**
      * Obtiene eventos en tiempo real
      */
-    static async getRealtimeEvents(limit: number = 50): Promise<RealtimeEvent[]> {
+    static async getRealtimeEvents(limit = 50): Promise<RealtimeEvent[]> {
         try {
             const response = await apiService.get<RealtimeEvent[]>('/api/panel/realtime', {
                 params: { limit }

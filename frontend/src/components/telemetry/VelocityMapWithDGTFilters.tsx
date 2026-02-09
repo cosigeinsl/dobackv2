@@ -35,7 +35,7 @@ const VelocityMapWithDGTFilters: React.FC<VelocityMapWithDGTFiltersProps> = ({
     // Estados de filtros
     const [rotativoFilter, setRotativoFilter] = useState<'all' | 'on' | 'off'>('all');
     const [parkFilter, setParkFilter] = useState<'all' | 'in' | 'out'>('all');
-    const [violationFilter, setViolationFilter] = useState<'all' | 'grave' | 'leve' | 'correcto'>('all');
+    const [violationFilter, setViolationFilter] = useState<'all' | 'grave' | 'leve' | 'moderada'>('all');
 
     // Estados para datos del backend
     const [, setEvents] = useState<StabilityEvent[]>(propEvents || []);
@@ -112,13 +112,13 @@ const VelocityMapWithDGTFilters: React.FC<VelocityMapWithDGTFiltersProps> = ({
         const total = filteredViolations.length;
         const graves = filteredViolations.filter(v => v.violationType === 'grave').length;
         const leves = filteredViolations.filter(v => v.violationType === 'leve').length;
-        const correctos = filteredViolations.filter(v => v.violationType === 'correcto').length;
+        const correctos = 0; // SpeedViolation type has no 'correcto', only leve|grave|moderada
 
         const withRotativo = filteredViolations.filter(v => v.rotativoOn).length;
         const withoutRotativo = filteredViolations.filter(v => !v.rotativoOn).length;
 
         const avgSpeedExcess = filteredViolations
-            .filter(v => v.violationType !== 'correcto')
+            .filter(v => v.violationType === 'grave' || v.violationType === 'leve' || v.violationType === 'moderada')
             .reduce((sum, v) => sum + (v.speed - v.speedLimit), 0) /
             (filteredViolations.length - correctos || 1);
 
@@ -223,7 +223,7 @@ const VelocityMapWithDGTFilters: React.FC<VelocityMapWithDGTFiltersProps> = ({
                                     Clasificación
                                 </label>
                                 <div className="flex gap-2">
-                                    {(['all', 'grave', 'leve', 'correcto'] as const).map((filter) => (
+                                    {(['all', 'grave', 'leve', 'moderada'] as const).map((filter) => (
                                         <button
                                             key={filter}
                                             onClick={() => setViolationFilter(filter)}

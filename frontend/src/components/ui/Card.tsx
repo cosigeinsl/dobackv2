@@ -1,7 +1,7 @@
 import React from 'react';
 import { cn } from '../../utils/cn';
 
-interface CardProps extends React.HTMLAttributes<HTMLDivElement> { }
+type CardProps = React.HTMLAttributes<HTMLDivElement>;
 
 export const Card: React.FC<CardProps> = ({ className, ...props }) => {
     return (
@@ -15,7 +15,7 @@ export const Card: React.FC<CardProps> = ({ className, ...props }) => {
     );
 };
 
-interface CardHeaderProps extends React.HTMLAttributes<HTMLDivElement> { }
+type CardHeaderProps = React.HTMLAttributes<HTMLDivElement>;
 
 export const CardHeader: React.FC<CardHeaderProps> = ({ className, ...props }) => {
     return (
@@ -26,7 +26,7 @@ export const CardHeader: React.FC<CardHeaderProps> = ({ className, ...props }) =
     );
 };
 
-interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> { }
+type CardTitleProps = React.HTMLAttributes<HTMLHeadingElement>;
 
 export const CardTitle: React.FC<CardTitleProps> = ({ className, ...props }) => {
     return (
@@ -37,7 +37,7 @@ export const CardTitle: React.FC<CardTitleProps> = ({ className, ...props }) => 
     );
 };
 
-interface CardContentProps extends React.HTMLAttributes<HTMLDivElement> { }
+type CardContentProps = React.HTMLAttributes<HTMLDivElement>;
 
 export const CardContent: React.FC<CardContentProps> = ({ className, ...props }) => {
     return (

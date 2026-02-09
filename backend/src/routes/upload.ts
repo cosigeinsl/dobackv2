@@ -689,11 +689,8 @@ router.post('/multiple', upload.array('files', 60), async (req, res) => {
     });
 
     const vehicleGroups = validateRelatedFiles(req.files as Express.Multer.File[]);
-    // #region agent log - Upload entry (full flow debug)
     const vehicleIds = Object.keys(vehicleGroups);
     const dateKeys = vehicleIds.flatMap(v => Object.keys(vehicleGroups[v] || {}));
-    fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'upload.ts:manualUpload', message: 'Upload manual entry', data: { vehicleIds, dateKeys, filesCount: (req.files as Express.Multer.File[])?.length }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'H_upload' }) }).catch(() => {});
-    // #endregion
     const results: any[] = [];
     const errors: Array<{ file: string; error: string }> = [];
     const allSessionIds: string[] = [];
@@ -741,9 +738,6 @@ router.post('/multiple', upload.array('files', 60), async (req, res) => {
           );
 
           allSessionIds.push(...processingResult.sessionIds);
-          // #region agent log - After procesarArchivos (full flow debug)
-          fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'upload.ts:afterProcesarArchivos', message: 'After procesarArchivos', data: { vehicleId, date, sessionIdsCount: processingResult.sessionIds?.length || 0, sesionesCreadas: processingResult.sesionesCreadas }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'H_upload' }) }).catch(() => {});
-          // #endregion
           if (processingResult.problemas?.length) {
             processingResult.problemas.forEach(problem => {
               errors.push({ file: problem.archivo, error: problem.error });
@@ -805,9 +799,6 @@ router.post('/multiple', upload.array('files', 60), async (req, res) => {
 
     if (allSessionIds.length > 0) {
       try {
-        // #region agent log - Before post-process (full flow debug)
-        fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'upload.ts:beforePostProcess', message: 'Before UploadPostProcessor', data: { allSessionIdsCount: allSessionIds.length, firstSessionId: allSessionIds[0]?.slice(0, 8) }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'H_upload' }) }).catch(() => {});
-        // #endregion
         const { UploadPostProcessor } = await import('../services/upload/UploadPostProcessor');
         const postResult = await UploadPostProcessor.process(allSessionIds);
         logger.info('✅ Post-procesamiento de subida manual completado', {

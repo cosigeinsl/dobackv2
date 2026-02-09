@@ -1,4 +1,8 @@
-import { Box, Button, TextField, TextFieldProps, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import type { TextFieldProps } from '@mui/material/TextField';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { useFormik, useFormikContext } from 'formik';
 import React from 'react';
 import * as Yup from 'yup';

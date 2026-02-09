@@ -7,13 +7,12 @@
  * @date 2025-01-08
  */
 
-import { Box, Typography, Chip } from '@mui/material';
-import {
-    Straighten as DistanceIcon,
-    Speed as SpeedIcon,
-    Warning as EventIcon,
-    TrendingUp as TrendIcon
-} from '@mui/icons-material';
+import SpeedIcon from '@mui/icons-material/Speed';
+import DistanceIcon from '@mui/icons-material/Straighten';
+import EventIcon from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 
 interface RealtimeStatsProps {
@@ -158,3 +157,4 @@ export const RealtimeStats = React.memo<RealtimeStatsProps>(({
         prevProps.eventsCount.geofence === nextProps.eventsCount.geofence
     );
 });
+RealtimeStats.displayName = 'RealtimeStats';

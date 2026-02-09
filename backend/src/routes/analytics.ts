@@ -4,14 +4,14 @@
  */
 
 import express, { Request, Response } from 'express';
-import { requireAuth } from '../middleware/auth';
+import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
 const router = express.Router();
 
-router.use(requireAuth);
+router.use(authenticate);
 router.use(requireOrg);
 
 function resolveSeverity(event: { severity: string | null; details: any; type?: string }): 'grave' | 'moderada' | 'leve' {
@@ -33,7 +33,7 @@ function resolveSeverity(event: { severity: string | null; details: any; type?: 
  */
 router.get('/trends', async (req: Request, res: Response) => {
     try {
-        const orgId = (req as any).user?.organizationId ?? (req as any).orgId;
+        const orgId = (req as any).orgId;
         if (!orgId) {
             return res.status(400).json({ success: false, error: 'Organización no definida', data: { timeSeries: [], summary: { ltr: 0, ssf: 0, drs: 0 } } });
         }

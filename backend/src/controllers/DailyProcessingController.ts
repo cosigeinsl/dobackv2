@@ -18,7 +18,7 @@ export class DailyProcessingController {
      */
     async getServiceStatus(req: AuthenticatedRequest, res: Response): Promise<void> {
         try {
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 res.status(400).json({ error: 'Usuario no tiene organización asignada' });
                 return;
             }
@@ -51,7 +51,7 @@ export class DailyProcessingController {
      */
     async runManualProcessing(req: AuthenticatedRequest, res: Response): Promise<void> {
         try {
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 res.status(400).json({ error: 'Usuario no tiene organización asignada' });
                 return;
             }
@@ -72,7 +72,7 @@ export class DailyProcessingController {
             logger.info(`🔄 Ejecutando procesamiento manual`, {
                 targetDate: targetDate || 'fecha actual',
                 userId: req.user.id,
-                organizationId: req.user.organizationId
+                organizationId: req.orgId
             });
 
             const results = (await runManualDailyProcessing(targetDate)) as Array<{
@@ -122,7 +122,7 @@ export class DailyProcessingController {
      */
     async getRecentReports(req: AuthenticatedRequest, res: Response): Promise<void> {
         try {
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 res.status(400).json({ error: 'Usuario no tiene organización asignada' });
                 return;
             }
@@ -179,7 +179,7 @@ export class DailyProcessingController {
      */
     async getProcessingStatistics(req: AuthenticatedRequest, res: Response): Promise<void> {
         try {
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 res.status(400).json({ error: 'Usuario no tiene organización asignada' });
                 return;
             }
@@ -195,14 +195,14 @@ export class DailyProcessingController {
                 // Total de reportes de procesamiento
                 prisma.dailyProcessingReport.count({
                     where: {
-                        organizationId: req.user.organizationId,
+                        organizationId: req.orgId,
                         processingDate: { gte: thirtyDaysAgo }
                     }
                 }),
                 // Promedio de vehículos procesados por día
                 prisma.dailyProcessingReport.aggregate({
                     where: {
-                        organizationId: req.user.organizationId,
+                        organizationId: req.orgId,
                         processingDate: { gte: thirtyDaysAgo }
                     },
                     _avg: {
@@ -214,7 +214,7 @@ export class DailyProcessingController {
                 // Total de puntos de datos procesados
                 prisma.dailyProcessingReport.aggregate({
                     where: {
-                        organizationId: req.user.organizationId,
+                        organizationId: req.orgId,
                         processingDate: { gte: thirtyDaysAgo }
                     },
                     _sum: {
@@ -229,7 +229,7 @@ export class DailyProcessingController {
             const reportsByStatus = await prisma.dailyProcessingReport.groupBy({
                 by: ['status'],
                 where: {
-                    organizationId: req.user.organizationId,
+                    organizationId: req.orgId,
                     processingDate: { gte: thirtyDaysAgo }
                 },
                 _count: {

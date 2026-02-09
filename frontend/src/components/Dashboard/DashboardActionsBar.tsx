@@ -1,6 +1,8 @@
+import PdfIcon from '@mui/icons-material/PictureAsPdf';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import { useTheme } from '@mui/material/styles';
 import React from 'react';
-import { Box, Button, useTheme } from '@mui/material';
-import { PictureAsPdf as PdfIcon } from '@mui/icons-material';
 import { toast } from 'react-hot-toast';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { logger } from '../../utils/logger';

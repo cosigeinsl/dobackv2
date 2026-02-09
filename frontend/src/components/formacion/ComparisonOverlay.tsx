@@ -8,27 +8,23 @@
  * @date 2026-01-12
  */
 
-import React, { useMemo, useState, useCallback } from 'react';
-import {
-    Box,
-    Paper,
-    Typography,
-    FormControlLabel,
-    Switch,
-    Chip,
-    Slider,
-    IconButton,
-    Tooltip
-} from '@mui/material';
-import {
-    Visibility as ShowIcon,
-    VisibilityOff as HideIcon,
-    FiberManualRecord as DotIcon,
-    PlayArrow as PlayIcon,
-    Pause as PauseIcon
-} from '@mui/icons-material';
+import DotIcon from '@mui/icons-material/FiberManualRecord';
+import PauseIcon from '@mui/icons-material/Pause';
+import PlayIcon from '@mui/icons-material/PlayArrow';
+import ShowIcon from '@mui/icons-material/Visibility';
+import HideIcon from '@mui/icons-material/VisibilityOff';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Slider from '@mui/material/Slider';
+import Switch from '@mui/material/Switch';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import L from 'leaflet';
-import { MapContainer, TileLayer, Polyline, CircleMarker, Marker, Popup, Tooltip as MapTooltip } from 'react-leaflet';
+import React, { useCallback, useMemo, useState } from 'react';
+import { CircleMarker, MapContainer, Tooltip as MapTooltip, Polyline, Popup, TileLayer } from 'react-leaflet';
 
 // Fix para iconos de Leaflet
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -103,7 +99,7 @@ export const ComparisonOverlay: React.FC<ComparisonOverlayProps> = ({
     const center = useMemo((): [number, number] => {
         const allPositions = [...primaryPositions, ...comparisonPositions];
         if (allPositions.length === 0) return [40.4168, -3.7038]; // Madrid por defecto
-        
+
         const avgLat = allPositions.reduce((sum, p) => sum + p[0], 0) / allPositions.length;
         const avgLon = allPositions.reduce((sum, p) => sum + p[1], 0) / allPositions.length;
         return [avgLat, avgLon];
@@ -113,10 +109,10 @@ export const ComparisonOverlay: React.FC<ComparisonOverlayProps> = ({
     const bounds = useMemo(() => {
         const allPositions = [...primaryPositions, ...comparisonPositions];
         if (allPositions.length < 2) return undefined;
-        
+
         const lats = allPositions.map(p => p[0]);
         const lons = allPositions.map(p => p[1]);
-        
+
         return L.latLngBounds(
             [Math.min(...lats), Math.min(...lons)],
             [Math.max(...lats), Math.max(...lons)]

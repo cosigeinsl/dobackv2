@@ -1,25 +1,21 @@
-import React, { useState, useEffect } from 'react';
-import {
-    Delete as DeleteIcon,
-    AutoAwesome as AutoAwesomeIcon,
-    CloudUpload as UploadIcon,
-    Warning as ExclamationTriangleIcon
-} from '@mui/icons-material';
-import {
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Tab,
-    Tabs,
-    Typography
-} from '@mui/material';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import UploadIcon from '@mui/icons-material/CloudUpload';
+import DeleteIcon from '@mui/icons-material/Delete';
+import ExclamationTriangleIcon from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
+import React, { useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
-import { authService } from '../services/auth';
 import { apiService } from '../services/api';
+import { authService } from '../services/auth';
 import { logger } from '../utils/logger';
-import { ManualUploadTab } from './upload/ManualUploadTab';
 import { AutoProcessTab } from './upload/AutoProcessTab';
+import { ManualUploadTab } from './upload/ManualUploadTab';
 
 interface TabPanelProps {
     children?: React.ReactNode;
@@ -55,7 +51,7 @@ const FileUploadManager: React.FC = () => {
     const canManageDatabase = isAdmin || isManager;
 
     const [currentTab, setCurrentTab] = useState(0);
-    
+
     // Estados para borrar todos los datos
     const [showDeleteAllConfirmation, setShowDeleteAllConfirmation] = useState(false);
     const [isDeletingAll, setIsDeletingAll] = useState(false);

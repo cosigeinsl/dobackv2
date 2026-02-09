@@ -1,0 +1,476 @@
+﻿src/components/TelemetryMonitor.tsx(91,31): error TS2345: Argument of type '{ id: string; type: string; message: string; timestamp: string; }' is not assignable to parameter of type 'Alert'.
+  Type '{ id: string; type: string; message: string; timestamp: string; }' is missing the following properties from type 'Alert': severity, status
+src/hooks/useNarratives.ts(67,46): error TS2339: Property 'narrativas' does not exist on type 'ApiResponse<any>'.
+src/hooks/useNarratives.ts(70,43): error TS2339: Property 'narrativas' does not exist on type 'ApiResponse<any>'.
+src/hooks/useNarratives.ts(71,50): error TS2339: Property 'narrativas' does not exist on type 'ApiResponse<any>'.
+src/hooks/useNarratives.ts(72,42): error TS2339: Property 'cached' does not exist on type 'ApiResponse<any>'.
+src/hooks/useNarratives.ts(75,33): error TS2339: Property 'narrativas' does not exist on type 'ApiResponse<any>'.
+src/hooks/useOptimizedDashboard.ts(69,9): error TS2339: Property 'emergencyVehicles' does not exist on type '{ loadDashboardData: () => Promise<void>; forceUpdate: () => Promise<void>; getVehicle: (vehicleId: string) => Promise<any>; getEmergencyVehicles: () => Promise<any>; ... 8 more ...; lastUpdate: Date; }'.
+src/hooks/useOptimizedDashboard.ts(70,9): error TS2339: Property 'availableVehicles' does not exist on type '{ loadDashboardData: () => Promise<void>; forceUpdate: () => Promise<void>; getVehicle: (vehicleId: string) => Promise<any>; getEmergencyVehicles: () => Promise<any>; ... 8 more ...; lastUpdate: Date; }'.
+src/hooks/useOverspeedEvents.ts(82,25): error TS2353: Object literal may only specify known properties, and 'lat' does not exist in type 'StabilityEventDTO'.
+src/hooks/useReports.ts(43,30): error TS2339: Property 'status' does not exist on type 'Query<ReportJobDTO, Error, ReportJobDTO, string[]>'.
+src/hooks/useReports.ts(43,63): error TS2339: Property 'status' does not exist on type 'Query<ReportJobDTO, Error, ReportJobDTO, string[]>'.
+src/hooks/useRouteExportFunction.ts(195,19): error TS7034: Variable 'eventsWithLocations' implicitly has type 'any[]' in some locations where its type cannot be determined.
+src/hooks/useRouteExportFunction.ts(632,25): error TS7005: Variable 'eventsWithLocations' implicitly has an 'any[]' type.
+src/hooks/useSessionRouteData.ts(61,38): error TS2339: Property 'BY_ID' does not exist on type '{ readonly RANKING: `${string}/api/sessions/ranking`; readonly EVENTS_SUMMARY: `${string}/api/sessions/events-summary`; }'.
+src/hooks/useSimulatedEvents.ts(2,10): error TS2459: Module '"./useStabilityData"' declares 'TelemetryData' locally, but it is not exported.
+src/hooks/useSimulatedStabilityEvents.ts(118,19): error TS2322: Type '{ lat: any; lon: any; timestamp: any; tipos: string[]; valores: Record<string, number>; description: string; can: { engineRPM: number; vehicleSpeed: any; rotativo: boolean; }; }[]' is not assignable to type 'StabilityEventDTO[]'.
+  Type '{ lat: any; lon: any; timestamp: any; tipos: string[]; valores: Record<string, number>; description: string; can: { engineRPM: number; vehicleSpeed: any; rotativo: boolean; }; }' is missing the following properties from type 'StabilityEventDTO': id, sessionId, type, severity, and 2 more.
+src/hooks/useSimulatedStabilityEvents.ts(130,32): error TS2339: Property 'latitude' does not exist on type 'TelemetrySession'.
+src/hooks/useSimulatedStabilityEvents.ts(131,32): error TS2339: Property 'longitude' does not exist on type 'TelemetrySession'.
+src/hooks/useSimulatedStabilityEvents.ts(132,38): error TS2339: Property 'timestamp' does not exist on type 'TelemetrySession'.
+src/hooks/useStabilitySession.ts(52,32): error TS2339: Property 'metrics' does not exist on type '{ timestamp: string; ax: number; ay: number; az: number; gx: number; gy: number; gz: number; roll: number; pitch: number; yaw: number; timeantwifi: number; usciclo1: number; usciclo2: number; usciclo3: number; ... 4 more ...; microsds: number; }'.
+src/hooks/useStabilitySession.ts(53,32): error TS2339: Property 'metrics' does not exist on type '{ timestamp: string; ax: number; ay: number; az: number; gx: number; gy: number; gz: number; roll: number; pitch: number; yaw: number; timeantwifi: number; usciclo1: number; usciclo2: number; usciclo3: number; ... 4 more ...; microsds: number; }'.
+src/hooks/useStabilitySession.ts(54,32): error TS2339: Property 'metrics' does not exist on type '{ timestamp: string; ax: number; ay: number; az: number; gx: number; gy: number; gz: number; roll: number; pitch: number; yaw: number; timeantwifi: number; usciclo1: number; usciclo2: number; usciclo3: number; ... 4 more ...; microsds: number; }'.
+src/hooks/useTelemetryDashboard.ts(147,17): error TS2353: Object literal may only specify known properties, and 'vehicleId' does not exist in type 'AxiosRequestConfig<any>'.
+src/hooks/useTelemetryDashboard.ts(183,23): error TS2353: Object literal may only specify known properties, and 'organizationId' does not exist in type 'AxiosRequestConfig<any>'.
+src/hooks/useUnifiedDataLoader.ts(40,9): error TS2322: Type 'string | null | undefined' is not assignable to type 'string | undefined'.
+  Type 'null' is not assignable to type 'string | undefined'.
+src/hooks/useUnifiedDataLoader.ts(1068,45): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/hooks/useUnifiedDataLoader.ts(1077,46): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/hooks/useUnifiedDataLoader.ts(1080,49): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/hooks/useUnifiedDataLoader.ts(1081,50): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/hooks/useUnifiedDataLoader.ts(1082,49): error TS2339: Property 'segments' does not exist on type 'ApiResponse<any>'.
+src/hooks/useUnifiedDataLoader.ts(1083,50): error TS2339: Property 'segments' does not exist on type 'ApiResponse<any>'.
+src/hooks/useUnifiedDataLoader.ts(1084,42): error TS2339: Property 'cached' does not exist on type 'ApiResponse<any>'.
+src/hooks/useUnifiedDataLoader.ts(1094,45): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/hooks/useUnifiedDataLoader.ts(1397,56): error TS2339: Property 'measurements' does not exist on type '{ data?: { measurements?: StabilityMeasurementItem[] | undefined; } | undefined; }'.
+src/hooks/useUnifiedDataLoader.ts(1398,59): error TS2339: Property 'measurements' does not exist on type '{ data?: { measurements?: StabilityMeasurementItem[] | undefined; } | undefined; }'.
+src/hooks/useVehicleData.ts(156,15): error TS7030: Not all code paths return a value.
+src/hooks/useVehicleData.ts(246,15): error TS7030: Not all code paths return a value.
+src/hooks/useVehicleEvents.ts(43,23): error TS2322: Type '{ id: any; lat: any; lon: any; timestamp: any; tipos: any; valores: any; can: any; level: any; perc: any; }[]' is not assignable to type 'StabilityEventDTO[]'.
+  Type '{ id: any; lat: any; lon: any; timestamp: any; tipos: any; valores: any; can: any; level: any; perc: any; }' is missing the following properties from type 'StabilityEventDTO': sessionId, type, severity, duration, maxAcceleration
+src/pages/Alerts.tsx(24,12): error TS2678: Type '"critical"' is not comparable to type '"high" | "low" | "medium"'.
+src/pages/Alerts.tsx(39,12): error TS2678: Type '"active"' is not comparable to type '"pending" | "acknowledged" | "resolved"'.
+src/pages/Alerts.tsx(94,20): error TS2367: This comparison appears to be unintentional because the types '"pending" | "acknowledged" | "resolved"' and '"active"' have no overlap.
+src/pages/DataConsistencyChecker.tsx(261,21): error TS2353: Object literal may only specify known properties, and 'missions' does not exist in type '{ dailyReport: any; panelKPI: any; sessions: any[]; }'.
+src/pages/DataConsistencyChecker.tsx(405,65): error TS2339: Property 'missions' does not exist on type '{ dailyReport: any; panelKPI: any; sessions: any[]; }'.
+src/pages/DebugDailyAnalysis.tsx(1128,99): error TS2304: Cannot find name 'mins'.
+src/pages/DebugDailyAnalysis.tsx(1788,26): error TS2741: Property 'siSeries' is missing in type '{ timeline: { idx: number; tMs: number; timestamp: string; lat: number; lon: number; speedKmh: number | null; rotativo: "ON" | "OFF" | "UNKNOWN"; opKey: 0 | 3 | 1 | 2 | 5; inGeofence: boolean; geofenceId?: string | undefined; geofenceName?: string | undefined; geofenceTag?: string | ... 1 more ... | undefined; }[]; ...' but required in type 'OperationalTimelinePlayerProps'.
+src/pages/DebugDailyAnalysis.tsx(1826,21): error TS2322: Type '({ tipo: string; severidad: string; timestamp: string; descripcion: string; valores: Record<string, number>; lat: number | undefined; lon: number | undefined; type: "stability"; anchorIdx: any; } | { ...; } | { ...; })[]' is not assignable to type '{ [key: string]: any; type: "speed" | "stability" | "geofence"; timestamp: string; lat?: number | undefined; lon?: number | undefined; anchorIdx?: number | undefined; }[]'.
+  Type '{ tipo: string; severidad: string; timestamp: string; descripcion: string; valores: Record<string, number>; lat: number | undefined; lon: number | undefined; type: "stability"; anchorIdx: any; } | { ...; } | { ...; }' is not assignable to type '{ [key: string]: any; type: "speed" | "stability" | "geofence"; timestamp: string; lat?: number | undefined; lon?: number | undefined; anchorIdx?: number | undefined; }'.
+    Type '{ geofenceId: string; geofenceName?: string; type: "ENTER" | "EXIT"; lat: number; lon: number; timestamp: string; anchorIdx: any; }' is not assignable to type '{ [key: string]: any; type: "speed" | "stability" | "geofence"; timestamp: string; lat?: number | undefined; lon?: number | undefined; anchorIdx?: number | undefined; }'.
+      Types of property 'type' are incompatible.
+        Type '"ENTER" | "EXIT"' is not assignable to type '"speed" | "stability" | "geofence"'.
+          Type '"ENTER"' is not assignable to type '"speed" | "stability" | "geofence"'.
+src/pages/DebugDailyAnalysis.tsx(1829,29): error TS2783: 'timestamp' is specified more than once, so this usage will be overwritten.
+src/pages/DebugDailyAnalysis.tsx(1837,29): error TS2783: 'timestamp' is specified more than once, so this usage will be overwritten.
+src/pages/DebugDailyAnalysis.tsx(1844,29): error TS2783: 'type' is specified more than once, so this usage will be overwritten.
+src/pages/DebugDailyAnalysis.tsx(1845,29): error TS2783: 'timestamp' is specified more than once, so this usage will be overwritten.
+src/pages/DebugDailyAnalysis.tsx(1846,29): error TS2783: 'lat' is specified more than once, so this usage will be overwritten.
+src/pages/DebugDailyAnalysis.tsx(1847,29): error TS2783: 'lon' is specified more than once, so this usage will be overwritten.
+src/pages/Events.tsx(78,63): error TS2345: Argument of type 'unknown[]' is not assignable to parameter of type 'SetStateAction<EventType[]>'.
+  Type 'unknown[]' is not assignable to type 'EventType[]'.
+    Type 'unknown' is not assignable to type 'EventType'.
+src/pages/formacion/CasosEstudioPage.tsx(180,64): error TS2339: Property 'length' does not exist on type '{}'.
+src/pages/formacion/CasosEstudioPage.tsx(182,97): error TS2339: Property 'cases' does not exist on type '{}'.
+src/pages/formacion/CasosEstudioPage.tsx(280,55): error TS18046: 'response.data' is of type 'unknown'.
+src/pages/formacion/CasosEstudioPage.tsx(284,30): error TS18046: 'response.data' is of type 'unknown'.
+src/pages/formacion/ComparisonPage.tsx(185,45): error TS2339: Property 'startTime' does not exist on type '{}'.
+src/pages/formacion/ComparisonPage.tsx(186,40): error TS2339: Property 'startTime' does not exist on type '{}'.
+src/pages/formacion/ComparisonPage.tsx(190,40): error TS2339: Property 'vehicleId' does not exist on type '{}'.
+src/pages/formacion/ComparisonPage.tsx(191,42): error TS2339: Property 'vehicleName' does not exist on type '{}'.
+src/pages/formacion/ComparisonPage.tsx(191,81): error TS2339: Property 'vehicleId' does not exist on type '{}'.
+src/pages/formacion/ComparisonPage.tsx(193,40): error TS2339: Property 'sessionId' does not exist on type '{}'.
+src/pages/formacion/ComparisonPage.tsx(243,34): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(243,78): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(244,37): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(244,84): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(252,61): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(253,57): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(254,67): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(255,63): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(271,33): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(272,33): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(273,36): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(274,36): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(291,65): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(292,71): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(322,48): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(322,87): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(326,47): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(334,37): error TS2339: Property 'siSeries' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(334,62): error TS2339: Property 'siSeries' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(335,42): error TS2339: Property 'siSeries' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(649,53): error TS18049: 'primaryTimelineData' is possibly 'null' or 'undefined'.
+src/pages/formacion/ComparisonPage.tsx(649,73): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(650,65): error TS18049: 'primaryTimelineData' is possibly 'null' or 'undefined'.
+src/pages/formacion/ComparisonPage.tsx(650,85): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(651,63): error TS18049: 'primaryTimelineData' is possibly 'null' or 'undefined'.
+src/pages/formacion/ComparisonPage.tsx(651,83): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(652,62): error TS18049: 'primaryTimelineData' is possibly 'null' or 'undefined'.
+src/pages/formacion/ComparisonPage.tsx(652,82): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(653,56): error TS18049: 'primaryTimelineData' is possibly 'null' or 'undefined'.
+src/pages/formacion/ComparisonPage.tsx(653,76): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(653,95): error TS18049: 'primaryTimelineData' is possibly 'null' or 'undefined'.
+src/pages/formacion/ComparisonPage.tsx(653,115): error TS2339: Property 'geofences' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(654,53): error TS18049: 'primaryTimelineData' is possibly 'null' or 'undefined'.
+src/pages/formacion/ComparisonPage.tsx(654,73): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(657,53): error TS18049: 'comparisonTimelineData' is possibly 'null' or 'undefined'.
+src/pages/formacion/ComparisonPage.tsx(657,76): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(658,65): error TS18049: 'comparisonTimelineData' is possibly 'null' or 'undefined'.
+src/pages/formacion/ComparisonPage.tsx(658,88): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(659,63): error TS18049: 'comparisonTimelineData' is possibly 'null' or 'undefined'.
+src/pages/formacion/ComparisonPage.tsx(659,86): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(660,62): error TS18049: 'comparisonTimelineData' is possibly 'null' or 'undefined'.
+src/pages/formacion/ComparisonPage.tsx(660,85): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(661,56): error TS18049: 'comparisonTimelineData' is possibly 'null' or 'undefined'.
+src/pages/formacion/ComparisonPage.tsx(661,79): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(661,98): error TS18049: 'comparisonTimelineData' is possibly 'null' or 'undefined'.
+src/pages/formacion/ComparisonPage.tsx(661,121): error TS2339: Property 'geofences' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(662,53): error TS18049: 'comparisonTimelineData' is possibly 'null' or 'undefined'.
+src/pages/formacion/ComparisonPage.tsx(662,76): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(664,52): error TS18049: 'primaryTimelineData' is possibly 'null' or 'undefined'.
+src/pages/formacion/ComparisonPage.tsx(664,72): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(665,52): error TS18049: 'comparisonTimelineData' is possibly 'null' or 'undefined'.
+src/pages/formacion/ComparisonPage.tsx(665,75): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(702,88): error TS2339: Property 'maxGapMsUsed' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(706,96): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(724,92): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(724,124): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(728,83): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(729,83): error TS2339: Property 'siSeries' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(730,87): error TS2339: Property 'maxGapMsUsed' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(731,90): error TS2339: Property 'officialMetrics' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(732,83): error TS2339: Property 'segments' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(733,90): error TS2339: Property 'stabilityEvents' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(734,90): error TS2339: Property 'speedViolations' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(735,89): error TS2339: Property 'geofenceEvents' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(736,84): error TS2339: Property 'geofences' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(738,85): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(739,97): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(740,95): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(741,94): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(742,88): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(742,127): error TS2339: Property 'geofences' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(743,85): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(774,91): error TS2339: Property 'maxGapMsUsed' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(778,99): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(796,98): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(796,133): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(800,86): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(801,86): error TS2339: Property 'siSeries' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(802,90): error TS2339: Property 'maxGapMsUsed' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(803,93): error TS2339: Property 'officialMetrics' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(804,86): error TS2339: Property 'segments' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(805,93): error TS2339: Property 'stabilityEvents' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(806,93): error TS2339: Property 'speedViolations' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(807,92): error TS2339: Property 'geofenceEvents' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(808,87): error TS2339: Property 'geofences' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(810,88): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(811,100): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(812,98): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(813,97): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(814,91): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(814,133): error TS2339: Property 'geofences' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(815,88): error TS2339: Property 'ruta' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(869,78): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/ComparisonPage.tsx(870,84): error TS2339: Property 'timeline' does not exist on type 'ApiResponse<any>'.
+src/pages/formacion/LoginFormacion.tsx(121,30): error TS7030: Not all code paths return a value.
+src/pages/formacion/LoginFormacion.tsx(157,15): error TS7030: Not all code paths return a value.
+src/pages/formacion/SubidaManualPage.tsx(218,29): error TS2345: Argument of type '(prev: Vehicle[]) => {}[]' is not assignable to parameter of type 'SetStateAction<Vehicle[]>'.
+  Type '(prev: Vehicle[]) => {}[]' is not assignable to type '(prevState: Vehicle[]) => Vehicle[]'.
+    Type '{}[]' is not assignable to type 'Vehicle[]'.
+      Type '{}' is missing the following properties from type 'Vehicle': id, name, model, licensePlate, and 6 more.
+src/pages/formacion/SubidaManualPage.tsx(219,47): error TS2339: Property 'id' does not exist on type '{}'.
+src/pages/formacion/SubidaManualPage.tsx(220,68): error TS2339: Property 'id' does not exist on type '{}'.
+src/pages/IngestionDashboard.tsx(210,46): error TS2339: Property 'status' does not exist on type 'ApiResponse<{ success: boolean; status: { isWatching: boolean; autoProcess: boolean; }; }>'.
+src/pages/IngestionDashboard.tsx(211,47): error TS2339: Property 'status' does not exist on type 'ApiResponse<{ success: boolean; status: { isWatching: boolean; autoProcess: boolean; }; }>'.
+src/pages/IngestionDashboard.tsx(281,47): error TS2339: Property 'status' does not exist on type 'ApiResponse<{ success: boolean; message: string; status: { isWatching: boolean; autoProcess: boolean; }; }>'.
+src/pages/IngestionDashboard.tsx(310,47): error TS2339: Property 'status' does not exist on type 'ApiResponse<{ success: boolean; message: string; status: { isWatching: boolean; autoProcess: boolean; }; }>'.
+src/pages/IngestionDashboard.tsx(355,95): error TS2339: Property 'summary' does not exist on type '{ success: boolean; data: DailySummary; }'.
+src/pages/IngestionDashboard.tsx(358,45): error TS2345: Argument of type '{ success: boolean; data: DailySummary; }' is not assignable to parameter of type 'SetStateAction<DailySummary | null>'.
+src/pages/IngestionDashboard.tsx(382,37): error TS2345: Argument of type '{ success: boolean; data: DailySummary; }' is not assignable to parameter of type 'SetStateAction<DailySummary | null>'.
+src/pages/IngestionDashboard.tsx(389,28): error TS2345: Argument of type '{ success: boolean; data: IngestionSummary; }' is not assignable to parameter of type 'SetStateAction<IngestionSummary | null>'.
+src/pages/IngestionDashboard.tsx(396,56): error TS2339: Property 'jobs' does not exist on type '{ success: boolean; data: { jobs: IngestionJob[]; }; }'.
+src/pages/IngestionDashboard.tsx(396,68): error TS7006: Parameter 'job' implicitly has an 'any' type.
+src/pages/IngestionDashboard.tsx(471,67): error TS2339: Property 'filesDetected' does not exist on type '{ success: boolean; data: any; }'.
+src/pages/IngestionDashboard.tsx(471,119): error TS2339: Property 'jobsCreated' does not exist on type '{ success: boolean; data: any; }'.
+src/pages/IngestionDashboard.tsx(508,62): error TS2339: Property 'jobsCompleted' does not exist on type '{ success: boolean; data: any; pendingJobsRemaining?: number | undefined; suggestContinue?: boolean | undefined; }'.
+src/pages/IngestionDashboard.tsx(529,74): error TS2339: Property 'jobsCompleted' does not exist on type '{ success: boolean; data: any; pendingJobsRemaining?: number | undefined; suggestContinue?: boolean | undefined; }'.
+src/pages/IngestionDashboard.tsx(561,92): error TS2339: Property 'filesDetected' does not exist on type '{ success: boolean; data: any; message?: string | undefined; }'.
+src/pages/IngestionDashboard.tsx(561,144): error TS2339: Property 'jobsCreated' does not exist on type '{ success: boolean; data: any; message?: string | undefined; }'.
+src/pages/IngestionDashboard.tsx(587,51): error TS2339: Property 'fixed' does not exist on type '{ success: boolean; data: any; message?: string | undefined; }'.
+src/pages/IngestionDashboard.tsx(622,48): error TS2339: Property 'deleted' does not exist on type '{ success: boolean; data: any; error?: string | undefined; }'.
+src/pages/IngestionDashboard.tsx(1510,89): error TS2769: No overload matches this call.
+  Overload 1 of 2, '(props: { component: ElementType<any, keyof IntrinsicElements>; } & ChipOwnProps & CommonProps & Omit<any, "children" | ... 15 more ... | "skipFocusWhenDisabled">): Element | null', gave the following error.
+    Type 'Element | null' is not assignable to type 'ReactElement<any, string | JSXElementConstructor<any>> | undefined'.
+      Type 'null' is not assignable to type 'ReactElement<any, string | JSXElementConstructor<any>> | undefined'.
+  Overload 2 of 2, '(props: DefaultComponentProps<ChipTypeMap<{}, "div">>): Element | null', gave the following error.
+    Type 'Element | null' is not assignable to type 'ReactElement<any, string | JSXElementConstructor<any>> | undefined'.
+      Type 'null' is not assignable to type 'ReactElement<any, string | JSXElementConstructor<any>> | undefined'.
+src/pages/KnowledgeBase.tsx(48,26): error TS2352: Conversion of type '{ success: boolean; data: { id: string; name: string; type: string; createdAt: string; url: string; }[]; }' to type '{ id: string; name: string; type: string; createdAt: string; url: string; }[]' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type '{ success: boolean; data: { id: string; name: string; type: string; createdAt: string; url: string; }[]; }' is missing the following properties from type '{ id: string; name: string; type: string; createdAt: string; url: string; }[]': length, pop, push, concat, and 29 more.
+src/pages/ObservabilityDashboard.tsx(42,28): error TS2345: Argument of type '{}' is not assignable to parameter of type 'SetStateAction<MetricsData | null>'.
+src/pages/Perfil.tsx(243,44): error TS2339: Property 'length' does not exist on type '{}'.
+src/pages/Perfil.tsx(246,47): error TS2339: Property 'reduce' does not exist on type '{}'.
+src/pages/Perfil.tsx(254,56): error TS2339: Property 'slice' does not exist on type '{}'.
+src/pages/Perfil.tsx(270,34): error TS2339: Property 'lastLogin' does not exist on type 'User'.
+src/pages/Perfil.tsx(361,35): error TS2339: Property 'name' does not exist on type '{}'.
+src/pages/Perfil.tsx(362,36): error TS2339: Property 'email' does not exist on type '{}'.
+src/pages/Perfil.tsx(369,29): error TS2339: Property 'settings' does not exist on type '{}'.
+src/pages/Perfil.tsx(372,43): error TS2339: Property 'settings' does not exist on type '{}'.
+src/pages/Perfil.tsx(373,43): error TS2339: Property 'settings' does not exist on type '{}'.
+src/pages/Perfil.tsx(523,21): error TS2698: Spread types may only be created from object types.
+src/pages/Perfil.tsx(777,44): error TS2339: Property 'tempRole' does not exist on type 'User'.
+src/pages/ReportesUnificadosPage.tsx(291,39): error TS2339: Property 'automatedReportsEnabled' does not exist on type '{}'.
+src/pages/ReportesUnificadosPage.tsx(292,41): error TS2339: Property 'automatedReportsFrequency' does not exist on type '{}'.
+src/pages/ReportesUnificadosPage.tsx(293,42): error TS2339: Property 'automatedReportsRecipients' does not exist on type '{}'.
+src/pages/ReportesUnificadosPage.tsx(402,39): error TS2345: Argument of type '(prev: AutomatedTemplate[]) => unknown[]' is not assignable to parameter of type 'SetStateAction<AutomatedTemplate[]>'.
+  Type '(prev: AutomatedTemplate[]) => unknown[]' is not assignable to type '(prevState: AutomatedTemplate[]) => AutomatedTemplate[]'.
+    Type 'unknown[]' is not assignable to type 'AutomatedTemplate[]'.
+      Type 'unknown' is not assignable to type 'AutomatedTemplate'.
+src/pages/SystemStatusPage.tsx(122,37): error TS7009: 'new' expression, whose target lacks a construct signature, implicitly has an 'any' type.
+src/pages/SystemStatusPage.tsx(122,47): error TS2769: No overload matches this call.
+  Overload 1 of 2, '(props: { component: ElementType<any, keyof IntrinsicElements>; } & SvgIconOwnProps & CommonProps & Omit<any, "children" | ... 10 more ... | "titleAccess">): Element | null', gave the following error.
+    Argument of type 'string' is not assignable to parameter of type '{ component: ElementType<any, keyof IntrinsicElements>; } & SvgIconOwnProps & CommonProps & Omit<any, "children" | ... 10 more ... | "titleAccess">'.
+      Type 'string' is not assignable to type '{ component: ElementType<any, keyof IntrinsicElements>; }'.
+  Overload 2 of 2, '(props: DefaultComponentProps<SvgIconTypeMap<{}, "svg">>): Element | null', gave the following error.
+    Type '"Error al obtener estado del sistema"' has no properties in common with type 'DefaultComponentProps<SvgIconTypeMap<{}, "svg">>'.
+src/pages/UnifiedAI.tsx(297,31): error TS2339: Property 'success' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(298,46): error TS2339: Property 'data' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(300,28): error TS2339: Property 'success' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(300,49): error TS2339: Property 'data' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(302,50): error TS2339: Property 'data' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(303,49): error TS2339: Property 'data' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(305,48): error TS2339: Property 'data' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(306,49): error TS2339: Property 'data' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(307,57): error TS2339: Property 'data' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(313,31): error TS2339: Property 'success' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(314,42): error TS2339: Property 'data' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(318,61): error TS2339: Property 'data' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(319,68): error TS2339: Property 'success' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(319,106): error TS2339: Property 'data' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(359,22): error TS2339: Property 'success' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(359,38): error TS2339: Property 'data' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(360,56): error TS2339: Property 'data' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(363,26): error TS2339: Property 'data' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(364,62): error TS2339: Property 'data' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(367,38): error TS2339: Property 'error' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(405,22): error TS2339: Property 'success' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(405,38): error TS2339: Property 'data' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(406,47): error TS2339: Property 'data' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(409,38): error TS2339: Property 'error' does not exist on type '{}'.
+src/pages/UnifiedAI.tsx(523,50): error TS2304: Cannot find name 'loadAIData'.
+src/pages/UnifiedDashboard.tsx(140,55): error TS2339: Property 'fallbackPermission' does not exist on type '{ readonly tabIndex: 0; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; } | { readonly tabIndex: 0; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; } | { readonly tabIndex: 1; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; } | ... 4 more ... | { ...; }'.
+  Property 'fallbackPermission' does not exist on type '{ readonly tabIndex: 0; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; }'.
+src/pages/UnifiedDashboard.tsx(141,45): error TS2339: Property 'fallbackPermission' does not exist on type '{ readonly tabIndex: 0; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; } | { readonly tabIndex: 0; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; } | { readonly tabIndex: 1; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; } | ... 4 more ... | { ...; }'.
+  Property 'fallbackPermission' does not exist on type '{ readonly tabIndex: 0; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; }'.
+src/pages/UnifiedDashboard.tsx(150,49): error TS2339: Property 'fallbackPermission' does not exist on type '{ readonly tabIndex: 0; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; } | { readonly tabIndex: 0; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; } | { readonly tabIndex: 1; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; } | ... 4 more ... | { ...; }'.
+  Property 'fallbackPermission' does not exist on type '{ readonly tabIndex: 0; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; }'.
+src/pages/UnifiedDashboard.tsx(182,17): error TS2322: Type 'number' is not assignable to type '0 | 3 | 1 | 2 | 4 | 6 | 5'.
+src/pages/UnifiedDashboard.tsx(238,55): error TS2339: Property 'fallbackPermission' does not exist on type '{ readonly tabIndex: 0; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; } | { readonly tabIndex: 0; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; } | { readonly tabIndex: 1; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; } | ... 4 more ... | { ...; }'.
+  Property 'fallbackPermission' does not exist on type '{ readonly tabIndex: 0; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; }'.
+src/pages/UnifiedDashboard.tsx(239,45): error TS2339: Property 'fallbackPermission' does not exist on type '{ readonly tabIndex: 0; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; } | { readonly tabIndex: 0; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; } | { readonly tabIndex: 1; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; } | ... 4 more ... | { ...; }'.
+  Property 'fallbackPermission' does not exist on type '{ readonly tabIndex: 0; readonly permission: Permission.DASHBOARD_VIEW_MANAGER; }'.
+src/pages/UnifiedEstabilidad.tsx(52,41): error TS2322: Type 'Promise<typeof import("C:/Users/Cosigein SL/Desktop/DobackSoft/frontend/src/components/stability/StabilityChartsPanel")>' is not assignable to type 'Promise<{ default: ComponentType<any>; }>'.
+  Property 'default' is missing in type 'typeof import("C:/Users/Cosigein SL/Desktop/DobackSoft/frontend/src/components/stability/StabilityChartsPanel")' but required in type '{ default: ComponentType<any>; }'.
+src/pages/UnifiedEstabilidad.tsx(304,9): error TS2448: Block-scoped variable 'loadVehicles' used before its declaration.
+src/pages/UnifiedEstabilidad.tsx(304,9): error TS2454: Variable 'loadVehicles' is used before being assigned.
+src/pages/UnifiedEstabilidad.tsx(311,26): error TS2448: Block-scoped variable 'loadSessions' used before its declaration.
+src/pages/UnifiedEstabilidad.tsx(311,26): error TS2454: Variable 'loadSessions' is used before being assigned.
+src/pages/UnifiedEstabilidad.tsx(833,114): error TS2769: No overload matches this call.
+  Overload 1 of 4, '(value: string | number | Date): Date', gave the following error.
+    Argument of type 'string | undefined' is not assignable to parameter of type 'string | number | Date'.
+      Type 'undefined' is not assignable to type 'string | number | Date'.
+  Overload 2 of 4, '(value: string | number): Date', gave the following error.
+    Argument of type 'string | undefined' is not assignable to parameter of type 'string | number'.
+      Type 'undefined' is not assignable to type 'string | number'.
+src/pages/UnifiedTelemetria.tsx(238,23): error TS7006: Parameter 's' implicitly has an 'any' type.
+src/pages/UnifiedTelemetria.tsx(246,55): error TS2550: Property 'hasOwn' does not exist on type 'ObjectConstructor'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2022' or later.
+src/pages/UnifiedTelemetria.tsx(294,26): error TS2448: Block-scoped variable 'loadVehicles' used before its declaration.
+src/pages/UnifiedTelemetria.tsx(294,26): error TS2454: Variable 'loadVehicles' is used before being assigned.
+src/pages/UnifiedTelemetria.tsx(306,58): error TS7006: Parameter 's' implicitly has an 'any' type.
+src/pages/UnifiedTelemetria.tsx(331,43): error TS7006: Parameter 's' implicitly has an 'any' type.
+src/pages/UnifiedTelemetria.tsx(393,54): error TS2345: Argument of type '{ vehicleIds: string[]; format: "CSV" | "PDF"; includePoints: boolean; includeEvents: boolean; includeHeatmap: boolean; dateRange: { from: string; to: string; }; }' is not assignable to parameter of type 'ExportOptions'.
+  Types of property 'dateRange' are incompatible.
+    Type '{ from: string; to: string; }' is missing the following properties from type '{ start: Date; end: Date; }': start, end
+src/pages/UnifiedTelemetria.tsx(394,21): error TS2783: 'format' is specified more than once, so this usage will be overwritten.
+src/pages/UnifiedTelemetria.tsx(400,39): error TS2345: Argument of type '{ vehicleIds: string[]; format: "CSV" | "PDF"; includePoints: boolean; includeEvents: boolean; includeHeatmap: boolean; dateRange: { from: string; to: string; }; }' is not assignable to parameter of type 'ExportOptions'.
+  Types of property 'dateRange' are incompatible.
+    Type '{ from: string; to: string; }' is missing the following properties from type '{ start: Date; end: Date; }': start, end
+src/pages/UnifiedTelemetria.tsx(401,21): error TS2783: 'format' is specified more than once, so this usage will be overwritten.
+src/pages/UnifiedTelemetria.tsx(773,51): error TS2739: Type 'TelemetrySessionDTO' is missing the following properties from type 'TelemetrySession': startTime, eventsCount, status
+src/pages/UnifiedVehicles.tsx(147,25): error TS18046: 'data' is of type 'unknown'.
+src/pages/UploadData.tsx(309,25): error TS2322: Type '{ label: string; }' is not assignable to type 'IntrinsicAttributes & { sx?: any; }'.
+  Property 'label' does not exist on type 'IntrinsicAttributes & { sx?: any; }'.
+src/routes.tsx(259,37): error TS2322: Type '{ children: Element; allowedRoles: string[]; }' is not assignable to type 'IntrinsicAttributes & ProtectedRouteProps'.
+  Property 'allowedRoles' does not exist on type 'IntrinsicAttributes & ProtectedRouteProps'.
+src/routes.tsx(266,37): error TS2322: Type '{ children: Element; allowedRoles: string[]; }' is not assignable to type 'IntrinsicAttributes & ProtectedRouteProps'.
+  Property 'allowedRoles' does not exist on type 'IntrinsicAttributes & ProtectedRouteProps'.
+src/routes.tsx(343,30): error TS2741: Property 'organizationId' is missing in type '{}' but required in type 'Props'.
+src/services/alert.service.ts(18,9): error TS2740: Type 'ApiResponse<Alert[]>' is missing the following properties from type 'Alert[]': length, pop, push, concat, and 29 more.
+src/services/alert.service.ts(23,9): error TS2739: Type 'ApiResponse<Alert>' is missing the following properties from type 'Alert': id, type, severity, timestamp, status
+src/services/api.ts(55,13): error TS2345: Argument of type '(config: ExtendedAxiosRequestConfig) => Promise<InternalAxiosRequestConfig<any> | ExtendedAxiosRequestConfig>' is not assignable to parameter of type '(value: InternalAxiosRequestConfig<any>) => InternalAxiosRequestConfig<any> | Promise<InternalAxiosRequestConfig<any>>'.
+  Type 'Promise<InternalAxiosRequestConfig<any> | ExtendedAxiosRequestConfig>' is not assignable to type 'InternalAxiosRequestConfig<any> | Promise<InternalAxiosRequestConfig<any>>'.
+    Type 'Promise<InternalAxiosRequestConfig<any> | ExtendedAxiosRequestConfig>' is not assignable to type 'Promise<InternalAxiosRequestConfig<any>>'.
+      Type 'InternalAxiosRequestConfig<any> | ExtendedAxiosRequestConfig' is not assignable to type 'InternalAxiosRequestConfig<any>'.
+        Type 'ExtendedAxiosRequestConfig' is not assignable to type 'InternalAxiosRequestConfig<any>'.
+          Types of property 'headers' are incompatible.
+            Type 'AxiosHeaders | (Partial<RawAxiosHeaders & { Accept: AxiosHeaderValue; "Content-Length": AxiosHeaderValue; "User-Agent": AxiosHeaderValue; "Content-Encoding": AxiosHeaderValue; Authorization: AxiosHeaderValue; } & { ...; }> & Partial<...>) | undefined' is not assignable to type 'AxiosRequestHeaders'.
+              Type 'undefined' is not assignable to type 'AxiosRequestHeaders'.
+                Type 'undefined' is not assignable to type 'Partial<RawAxiosHeaders & { Accept: AxiosHeaderValue; "Content-Length": AxiosHeaderValue; "User-Agent": AxiosHeaderValue; "Content-Encoding": AxiosHeaderValue; Authorization: AxiosHeaderValue; } & { ...; }>'.
+src/services/auth.ts(154,53): error TS2352: Conversion of type 'BackendResponse<LoginResponse>' to type 'LoginResponse' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type 'BackendResponse<LoginResponse>' is missing the following properties from type 'LoginResponse': access_token, refresh_token, user
+src/services/auth.ts(213,55): error TS2352: Conversion of type 'BackendResponse<RefreshResponse>' to type 'RefreshResponse' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type 'BackendResponse<RefreshResponse>' is missing the following properties from type 'RefreshResponse': access_token, refresh_token, user
+src/services/data.ts(21,17): error TS2322: Type 'number' is not assignable to type 'string'.
+src/services/data.ts(29,17): error TS2322: Type 'number' is not assignable to type 'string'.
+src/services/data.ts(37,17): error TS2322: Type 'number' is not assignable to type 'string'.
+src/services/data.ts(58,17): error TS2322: Type 'number' is not assignable to type 'string'.
+src/services/dataService.ts(215,17): error TS2322: Type 'number' is not assignable to type 'string'.
+src/services/dataService.ts(219,17): error TS2820: Type '"TRUCK"' is not assignable to type 'VehicleType'. Did you mean '"truck"'?
+src/services/dataService.ts(223,17): error TS2322: Type 'number' is not assignable to type 'string'.
+src/services/dataService.ts(227,17): error TS2820: Type '"VAN"' is not assignable to type 'VehicleType'. Did you mean '"van"'?
+src/services/enhancedPDFExportService.ts(559,38): error TS2339: Property 'includeKPIs' does not exist on type '{}'.
+src/services/enhancedPDFExportService.ts(560,40): error TS2339: Property 'includeCharts' does not exist on type '{}'.
+src/services/enhancedPDFExportService.ts(561,38): error TS2339: Property 'includeMaps' does not exist on type '{}'.
+src/services/enhancedPDFExportService.ts(562,40): error TS2339: Property 'includeEvents' does not exist on type '{}'.
+src/services/enhancedPDFExportService.ts(563,40): error TS2339: Property 'includeTables' does not exist on type '{}'.
+src/services/enhancedPDFExportService.ts(644,108): error TS2345: Argument of type '{}' is not assignable to parameter of type 'InternalExportOptions'.
+  Type '{}' is missing the following properties from type 'PDFExportOptions': includeKPIs, includeCharts, includeMaps, includeEvents, and 5 more.
+src/services/enhancedPDFExportService.ts(1503,34): error TS7006: Parameter 'line' implicitly has an 'any' type.
+src/services/enhancedPDFExportService.ts(1503,40): error TS7006: Parameter 'lineIndex' implicitly has an 'any' type.
+src/services/enhancedPDFExportService.ts(1576,40): error TS7006: Parameter 'line' implicitly has an 'any' type.
+src/services/enhancedPDFExportService.ts(1576,46): error TS7006: Parameter 'lineIndex' implicitly has an 'any' type.
+src/services/enhancedPDFExportService.ts(3588,46): error TS2345: Argument of type 'string' is not assignable to parameter of type '"leve" | "grave" | "moderada"'.
+src/services/evaluations.ts(95,66): error TS18046: 'response.data' is of type 'unknown'.
+src/services/evaluations.ts(97,21): error TS2322: Type 'unknown' is not assignable to type 'Evaluation[]'.
+src/services/evaluations.ts(98,37): error TS2339: Property 'total' does not exist on type 'ApiResponse<unknown>'.
+src/services/evaluations.ts(98,46): error TS18046: 'response.data' is of type 'unknown'.
+src/services/evaluations.ts(120,17): error TS2322: Type 'unknown' is not assignable to type 'Evaluation'.
+src/services/evaluations.ts(140,58): error TS18046: 'response.data' is of type 'unknown'.
+src/services/evaluations.ts(141,17): error TS2322: Type 'unknown' is not assignable to type 'Evaluation'.
+src/services/evaluations.ts(162,17): error TS2322: Type 'unknown' is not assignable to type 'Evaluation'.
+src/services/fileService.ts(36,13): error TS2322: Type 'ApiResponse<T>' is not assignable to type 'T'.
+  'T' could be instantiated with an arbitrary type which could be unrelated to 'ApiResponse<T>'.
+src/services/googleMaps/googleMapsService.ts(58,5): error TS2300: Duplicate identifier 'DistanceMatrixRequest'.
+src/services/googleMaps/googleMapsService.ts(59,5): error TS2300: Duplicate identifier 'DistanceMatrixResponse'.
+src/services/googleMaps/googleMapsService.ts(79,5): error TS2300: Duplicate identifier 'DistanceMatrixRequest'.
+src/services/googleMaps/googleMapsService.ts(80,5): error TS2300: Duplicate identifier 'DistanceMatrixResponse'.
+src/services/googleMaps/googleMapsService.ts(97,5): error TS1205: Re-exporting a type when 'isolatedModules' is enabled requires using 'export type'.
+src/services/googleMaps/googleMapsService.ts(98,5): error TS1205: Re-exporting a type when 'isolatedModules' is enabled requires using 'export type'.
+src/services/googleMaps/googleMapsService.ts(99,5): error TS1205: Re-exporting a type when 'isolatedModules' is enabled requires using 'export type'.
+src/services/googleMaps/googleMapsService.ts(100,5): error TS1205: Re-exporting a type when 'isolatedModules' is enabled requires using 'export type'.
+src/services/kpiService.ts(266,38): error TS2304: Cannot find name 'KPIFilters'.
+src/services/kpiService.ts(292,40): error TS2304: Cannot find name 'KPIFilters'.
+src/services/kpiService.ts(316,41): error TS2304: Cannot find name 'KPIFilters'.
+src/services/kpiService.ts(340,40): error TS2304: Cannot find name 'KPIFilters'.
+src/services/kpiService.ts(408,34): error TS2304: Cannot find name 'KPIFilters'.
+src/services/kpiService.ts(422,34): error TS7006: Parameter 'id' implicitly has an 'any' type.
+src/services/reportService.ts(111,17): error TS2322: Type 'null' is not assignable to type 'string'.
+src/services/sessions.ts(306,5): error TS2739: Type 'ApiResponse<StabilitySessionDTO>' is missing the following properties from type 'StabilitySessionDTO': id, vehicleId
+src/services/stabilityService.ts(4,3): error TS2724: '"../types"' has no exported member named 'StabilityThreshold'. Did you mean 'StabilityThresholds'?
+src/services/stabilityService.ts(5,3): error TS2724: '"../types"' has no exported member named 'StabilityThresholdDTO'. Did you mean 'StabilityThresholds'?
+src/services/stabilityService.ts(6,3): error TS2305: Module '"../types"' has no exported member 'mapSessionDTOToSession'.
+src/services/stabilityService.ts(7,3): error TS2305: Module '"../types"' has no exported member 'mapThresholdDTOToThreshold'.
+src/services/stabilityService.ts(52,50): error TS2345: Argument of type 'import("C:/Users/Cosigein SL/Desktop/DobackSoft/frontend/src/types/stability").DatabaseStabilityData[]' is not assignable to parameter of type 'DatabaseStabilityData[]'.
+  Type 'DatabaseStabilityData' is missing the following properties from type 'DatabaseStabilityData': ax, ay, az, gx, and 14 more.
+src/services/students.ts(119,65): error TS18046: 'response.data' is of type 'unknown'.
+src/services/students.ts(121,21): error TS2322: Type 'unknown' is not assignable to type 'Student[]'.
+src/services/students.ts(122,37): error TS2339: Property 'total' does not exist on type 'ApiResponse<unknown>'.
+src/services/students.ts(122,46): error TS18046: 'response.data' is of type 'unknown'.
+src/services/students.ts(144,17): error TS2322: Type 'unknown' is not assignable to type 'Student'.
+src/services/students.ts(164,58): error TS18046: 'response.data' is of type 'unknown'.
+src/services/students.ts(165,17): error TS2322: Type 'unknown' is not assignable to type 'Student'.
+src/services/students.ts(186,17): error TS2322: Type 'unknown' is not assignable to type 'Student'.
+src/services/students.ts(228,17): error TS2322: Type 'unknown' is not assignable to type 'StudentProgress'.
+src/services/students.ts(248,60): error TS18046: 'response.data' is of type 'unknown'.
+src/services/students.ts(249,17): error TS2322: Type 'unknown' is not assignable to type 'StudentBadge[]'.
+src/services/students.ts(272,58): error TS18046: 'response.data' is of type 'unknown'.
+src/services/students.ts(273,17): error TS2322: Type 'unknown' is not assignable to type 'StudentBadge'.
+src/services/telemetryService.ts(75,5): error TS2740: Type 'ApiResponse<TelemetryData>' is missing the following properties from type 'TelemetryData': timestamp, speed, rpm, temperature, and 8 more.
+src/services/telemetryService.ts(82,5): error TS2740: Type 'ApiResponse<TelemetryData[]>' is missing the following properties from type 'TelemetryData[]': length, pop, push, concat, and 29 more.
+src/services/telemetryService.ts(86,5): error TS2740: Type 'ApiResponse<TelemetryData>' is missing the following properties from type 'TelemetryData': timestamp, speed, rpm, temperature, and 8 more.
+src/services/tomtomService.ts(57,9): error TS2300: Duplicate identifier 'countrySubdivisionCode'.
+src/services/tomtomService.ts(67,9): error TS2300: Duplicate identifier 'countrySubdivisionCode'.
+src/services/userService.ts(12,7): error TS2739: Type 'ApiResponse<AuthResponse>' is missing the following properties from type 'AuthResponse': user, access_token, refresh_token
+src/services/userService.ts(22,7): error TS2739: Type 'ApiResponse<AuthResponse>' is missing the following properties from type 'AuthResponse': user, access_token, refresh_token
+src/services/userService.ts(32,7): error TS2740: Type 'ApiResponse<User>' is missing the following properties from type 'User': id, email, name, role, and 2 more.
+src/services/userService.ts(42,7): error TS2740: Type 'ApiResponse<User[]>' is missing the following properties from type 'User[]': length, pop, push, concat, and 29 more.
+src/services/userService.ts(52,7): error TS2740: Type 'ApiResponse<User>' is missing the following properties from type 'User': id, email, name, role, and 2 more.
+src/services/userService.ts(62,7): error TS2740: Type 'ApiResponse<User>' is missing the following properties from type 'User': id, email, name, role, and 2 more.
+src/services/userService.ts(72,7): error TS2740: Type 'ApiResponse<User>' is missing the following properties from type 'User': id, email, name, role, and 2 more.
+src/services/websocket.ts(58,89): error TS2345: Argument of type 'unknown' is not assignable to parameter of type 'TelemetryData'.
+src/services/websocket.ts(59,89): error TS2345: Argument of type 'unknown' is not assignable to parameter of type 'StabilityData'.
+src/services/websocket.ts(60,77): error TS2345: Argument of type 'unknown' is not assignable to parameter of type 'Alert'.
+src/services/websocket.ts(65,37): error TS2345: Argument of type '{ id: string; type: string; message: any; timestamp: string; }' is not assignable to parameter of type 'Alert'.
+  Type '{ id: string; type: string; message: any; timestamp: string; }' is missing the following properties from type 'Alert': severity, status
+src/services/websocket.ts(68,26): error TS18046: 'data' is of type 'unknown'.
+src/services/websocket.ts(141,68): error TS2554: Expected 1-2 arguments, but got 3.
+src/services/websocket.ts(192,31): error TS2339: Property 'type' does not exist on type 'object'.
+src/services/websocket.ts(193,23): error TS2550: Property 'hasOwn' does not exist on type 'ObjectConstructor'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2022' or later.
+src/services/websocket.ts(194,97): error TS2339: Property 'type' does not exist on type 'object'.
+src/services/websocket.ts(264,45): error TS2345: Argument of type 'Record<string, number>' is not assignable to parameter of type 'TelemetryData'.
+  Type 'Record<string, number>' is missing the following properties from type 'TelemetryData': timestamp, speed, rpm, temperature, and 8 more.
+src/store/slices/stabilitySlice.ts(32,50): error TS2345: Argument of type 'number' is not assignable to parameter of type 'string'.
+src/store/slices/stabilitySlice.ts(39,50): error TS2345: Argument of type 'number' is not assignable to parameter of type 'string'.
+src/store/slices/stabilitySlice.ts(81,17): error TS2739: Type 'StabilitySessionDTO' is missing the following properties from type 'WritableDraft<StabilityData>': roll, pitch, yaw, timestamp
+src/store/slices/stabilitySlice.ts(93,17): error TS2322: Type 'StabilitySessionDTO[]' is not assignable to type 'WritableDraft<StabilityData>[]'.
+  Type 'StabilitySessionDTO' is missing the following properties from type 'WritableDraft<StabilityData>': roll, pitch, yaw, timestamp
+src/store/slices/stabilitySlice.ts(100,17): error TS2739: Type 'StabilitySessionDTO' is missing the following properties from type 'WritableDraft<StabilityData>': roll, pitch, yaw, timestamp
+src/store/slices/telemetrySlice.ts(28,61): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Date'.
+src/store/slices/vehicleSlice.ts(23,37): error TS2339: Property 'getAll' does not exist on type '{ getAllVehicles: (token: string, parkId?: string | undefined) => Promise<unknown>; getVehicleById: (id: string, token: string) => Promise<unknown>; getVehicleWithStats: (id: number) => Promise<...>; createVehicle: (data: any, token: string) => Promise<...>; updateVehicle: (id: string, data: any, token: string) => P...'.
+src/store/slices/vehicleSlice.ts(30,37): error TS2339: Property 'getById' does not exist on type '{ getAllVehicles: (token: string, parkId?: string | undefined) => Promise<unknown>; getVehicleById: (id: string, token: string) => Promise<unknown>; getVehicleWithStats: (id: number) => Promise<...>; createVehicle: (data: any, token: string) => Promise<...>; updateVehicle: (id: string, data: any, token: string) => P...'.
+src/store/slices/vehicleSlice.ts(37,37): error TS2339: Property 'create' does not exist on type '{ getAllVehicles: (token: string, parkId?: string | undefined) => Promise<unknown>; getVehicleById: (id: string, token: string) => Promise<unknown>; getVehicleWithStats: (id: number) => Promise<...>; createVehicle: (data: any, token: string) => Promise<...>; updateVehicle: (id: string, data: any, token: string) => P...'.
+src/store/slices/vehicleSlice.ts(44,37): error TS2339: Property 'update' does not exist on type '{ getAllVehicles: (token: string, parkId?: string | undefined) => Promise<unknown>; getVehicleById: (id: string, token: string) => Promise<unknown>; getVehicleWithStats: (id: number) => Promise<...>; createVehicle: (data: any, token: string) => Promise<...>; updateVehicle: (id: string, data: any, token: string) => P...'.
+src/store/slices/vehicleSlice.ts(51,30): error TS2339: Property 'delete' does not exist on type '{ getAllVehicles: (token: string, parkId?: string | undefined) => Promise<unknown>; getVehicleById: (id: string, token: string) => Promise<unknown>; getVehicleWithStats: (id: number) => Promise<...>; createVehicle: (data: any, token: string) => Promise<...>; updateVehicle: (id: string, data: any, token: string) => P...'.
+src/utils/bundleOptimizer.ts(163,9): error TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.
+  No index signature with a parameter of type 'string' was found on type '{}'.
+src/utils/bundleOptimizer.ts(169,45): error TS2345: Argument of type '"Considerar m├ís code splitting"' is not assignable to parameter of type 'never'.
+src/utils/bundleOptimizer.ts(172,31): error TS2339: Property 'vendor' does not exist on type '{}'.
+src/utils/bundleOptimizer.ts(173,45): error TS2345: Argument of type '"Optimizar imports de librer├¡as de terceros"' is not assignable to parameter of type 'never'.
+src/utils/bundleOptimizer.ts(184,11): error TS7034: Variable 'unusedImports' implicitly has type 'any[]' in some locations where its type cannot be determined.
+src/utils/bundleOptimizer.ts(192,18): error TS7005: Variable 'unusedImports' implicitly has an 'any[]' type.
+src/utils/bundleOptimizer.ts(252,11): error TS7022: 'performance' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer.
+src/utils/bundleOptimizer.ts(253,19): error TS2448: Block-scoped variable 'performance' used before its declaration.
+src/utils/bundleOptimizer.ts(254,23): error TS2448: Block-scoped variable 'performance' used before its declaration.
+src/utils/createSuperAdmin.ts(29,53): error TS18046: 'authError' is of type 'unknown'.
+src/utils/createSuperAdmin.ts(48,68): error TS18046: 'authError' is of type 'unknown'.
+src/utils/createSuperAdmin.ts(48,98): error TS18046: 'directError' is of type 'unknown'.
+src/utils/eventTester.ts(42,19): error TS2741: Property 'autoEvaluate' is missing in type '{ name: string; description: string; estado: EventStatus.ACTIVE; tipo: EventType; isPredefined: false; conditions: never[]; vehicles: string[]; }' but required in type 'CreateEventDTO'.
+src/utils/eventTester.ts(85,19): error TS2741: Property 'autoEvaluate' is missing in type '{ name: string; description: string; estado: EventStatus.ACTIVE; tipo: EventType.STABILITY; isPredefined: false; conditions: never[]; vehicles: string[]; }' but required in type 'CreateEventDTO'.
+src/utils/eventTester.ts(124,19): error TS2741: Property 'autoEvaluate' is missing in type '{ name: string; description: string; estado: EventStatus.ACTIVE; tipo: EventType; isPredefined: false; conditions: never[]; vehicles: string[]; }' but required in type 'CreateEventDTO'.
+src/utils/eventTester.ts(164,19): error TS2741: Property 'autoEvaluate' is missing in type '{ name: string; description: string; estado: EventStatus; tipo: EventType.STABILITY; isPredefined: false; conditions: never[]; vehicles: string[]; }' but required in type 'CreateEventDTO'.
+src/utils/exportData.ts(37,13): error TS18048: 'point.speed' is possibly 'undefined'.
+src/utils/mapCanvasRenderer.ts(314,24): error TS2686: 'L' refers to a UMD global, but the current file is a module. Consider adding an import instead.
+src/utils/mapCaptureMethods.ts(72,41): error TS7016: Could not find a declaration file for module 'dom-to-image'. 'C:/Users/Cosigein SL/Desktop/DobackSoft/frontend/node_modules/dom-to-image/src/dom-to-image.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/dom-to-image` if it exists or add a new declaration (.d.ts) file containing `declare module 'dom-to-image';`
+src/utils/rolloverCause.ts(23,28): error TS18048: 'curr.time' is possibly 'undefined'.
+src/utils/rolloverCause.ts(32,21): error TS18048: 'curr.time' is possibly 'undefined'.
+src/utils/rolloverCause.ts(32,33): error TS18048: 'prev.time' is possibly 'undefined'.
+src/utils/stabilityCalculations.ts(7,47): error TS2305: Module '"../types/stability"' has no exported member 'TelemetryData'.
+src/utils/stabilityCalculations.ts(156,9): error TS2353: Object literal may only specify known properties, and 'ltr' does not exist in type 'StabilityMetrics'.
+src/utils/stabilityCalculations.ts(185,38): error TS2339: Property 'ltr' does not exist on type 'StabilityMetrics'.
+src/utils/stabilityCalculations.ts(186,29): error TS2339: Property 'ssf' does not exist on type 'StabilityMetrics'.
+src/utils/stabilityCalculations.ts(187,29): error TS2339: Property 'drs' does not exist on type 'StabilityMetrics'.
+src/utils/stabilityCalculations.ts(196,17): error TS2353: Object literal may only specify known properties, and 'level' does not exist in type 'Alarm'.
+src/utils/stabilityCalculations.ts(206,17): error TS2353: Object literal may only specify known properties, and 'level' does not exist in type 'Alarm'.
+src/utils/stabilityCalculations.ts(216,17): error TS2353: Object literal may only specify known properties, and 'level' does not exist in type 'Alarm'.
+src/utils/stabilityCalculations.ts(229,17): error TS2353: Object literal may only specify known properties, and 'level' does not exist in type 'Alarm'.
+src/utils/stabilityCalculations.ts(239,17): error TS2353: Object literal may only specify known properties, and 'level' does not exist in type 'Alarm'.
+src/utils/stabilityCalculations.ts(249,17): error TS2353: Object literal may only specify known properties, and 'level' does not exist in type 'Alarm'.
+src/utils/stabilityCalculations.ts(262,17): error TS2353: Object literal may only specify known properties, and 'level' does not exist in type 'Alarm'.
+src/utils/stabilityCalculations.ts(272,17): error TS2353: Object literal may only specify known properties, and 'level' does not exist in type 'Alarm'.
+src/utils/stabilityCalculations.ts(282,17): error TS2353: Object literal may only specify known properties, and 'level' does not exist in type 'Alarm'.
+src/utils/stabilityCalculations.ts(308,13): error TS2322: Type '"none"' is not assignable to type '"stable" | "up" | "down"'.
+src/utils/stabilityCalculations.ts(317,50): error TS2339: Property 'dangerLevel' does not exist on type 'StabilityMetrics'.
+src/utils/stabilityCalculations.ts(351,9): error TS2322: Type '"none" | "up" | "down"' is not assignable to type '"stable" | "up" | "down"'.
+  Type '"none"' is not assignable to type '"stable" | "up" | "down"'.
+src/utils/stabilityCalculations.ts(375,17): error TS2339: Property 'dangerLevel' does not exist on type 'StabilityMetrics'.
+src/utils/stabilityCalculations.ts(379,24): error TS2339: Property 'dangerLevel' does not exist on type 'StabilityMetrics'.
+src/utils/stabilityCalculations.ts(383,24): error TS2339: Property 'dangerLevel' does not exist on type 'StabilityMetrics'.
+src/utils/stabilityCalculations.ts(390,30): error TS2339: Property 'dangerLevel' does not exist on type 'StabilityMetrics'.
+src/utils/stabilityCalculations.ts(391,9): error TS2322: Type '"warning" | "critical" | "danger" | "safe"' is not assignable to type '"high" | "low" | "medium" | "critical"'.
+  Type '"warning"' is not assignable to type '"high" | "low" | "medium" | "critical"'.
+src/utils/stabilityCalculations.ts(394,27): error TS2339: Property 'ltr' does not exist on type 'StabilityMetrics'.
+src/utils/stabilityCalculations.ts(395,27): error TS2339: Property 'ssf' does not exist on type 'StabilityMetrics'.
+src/utils/stabilityCalculations.ts(396,27): error TS2339: Property 'drs' does not exist on type 'StabilityMetrics'.
+src/utils/stabilityCalculations.ts(397,28): error TS2339: Property 'timestamp' does not exist on type 'StabilityMetrics'.
+src/utils/stabilityDataMapper.ts(38,9): error TS2353: Object literal may only specify known properties, and 'timeantwifi' does not exist in type 'StabilityDataPoint'.
+src/utils/stabilitySimulation.ts(209,1): error TS2578: Unused '@ts-expect-error' directive.
+src/utils/stabilitySimulation.ts(233,1): error TS2578: Unused '@ts-expect-error' directive.
+src/utils/stabilitySimulation.ts(302,1): error TS2578: Unused '@ts-expect-error' directive.
+src/utils/stabilitySimulation.ts(371,1): error TS2578: Unused '@ts-expect-error' directive.
+src/utils/stabilitySimulation.ts(392,1): error TS2578: Unused '@ts-expect-error' directive.
+src/workers/stabilityWorker.ts(34,1): error TS2578: Unused '@ts-expect-error' directive.

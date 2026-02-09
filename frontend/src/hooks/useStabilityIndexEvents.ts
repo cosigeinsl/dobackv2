@@ -22,6 +22,13 @@ export type StabilityLevel = 'critical' | 'danger' | 'moderate';
 export interface StabilityIndexEvent extends StabilityEvent {
     level: StabilityLevel;
     perc: number; // índice de estabilidad en porcentaje (0-100)
+    lat?: number;
+    lon?: number;
+    tipos?: string[];
+    valores?: Record<string, number>;
+    can?: { engineRPM?: number; vehicleSpeed?: number; rotativo?: boolean };
+    vehicleId?: string;
+    parkId?: string;
 }
 
 interface EventFilters {

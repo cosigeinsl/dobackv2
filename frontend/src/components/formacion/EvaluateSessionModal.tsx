@@ -13,36 +13,32 @@
  * @date 2026-01-13
  */
 
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import CloseIcon from '@mui/icons-material/Close';
+import ErrorIcon from '@mui/icons-material/Error';
+import StarIcon from '@mui/icons-material/Star';
+import WarningIcon from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Autocomplete from '@mui/material/Autocomplete';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Radio from '@mui/material/Radio';
+import RadioGroup from '@mui/material/RadioGroup';
+import Rating from '@mui/material/Rating';
+import Slider from '@mui/material/Slider';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
-import {
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogActions,
-    Box,
-    TextField,
-    Button,
-    IconButton,
-    Typography,
-    Slider,
-    RadioGroup,
-    FormControlLabel,
-    Radio,
-    Rating,
-    Chip,
-    Alert,
-    CircularProgress,
-    Autocomplete,
-    Paper,
-    Divider
-} from '@mui/material';
-import {
-    Close as CloseIcon,
-    CheckCircle as CheckIcon,
-    Warning as WarningIcon,
-    Error as ErrorIcon,
-    Star as StarIcon
-} from '@mui/icons-material';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 
@@ -159,7 +155,7 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
             logger.info('📤 Enviando evaluación al backend:', evaluationData);
 
             const response = await apiService.post('/api/evaluations', evaluationData);
-            
+
             logger.info('📥 Respuesta del backend:', response);
 
             if (response.success) {
@@ -370,14 +366,10 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                     onChange={(_, newValue) => setStrongPoints(newValue)}
                     freeSolo
                     renderTags={(value, getTagProps) =>
-                        value.map((option, index) => (
-                            <Chip
-                                label={option}
-                                {...getTagProps({ index })}
-                                color="success"
-                                size="small"
-                            />
-                        ))
+                        value.map((option, index) => {
+                            const { key, ...tagProps } = getTagProps({ index });
+                            return <Chip key={key ?? `strong-${index}`} {...tagProps} label={option} color="success" size="small" />;
+                        })
                     }
                     renderInput={(params) => (
                         <TextField
@@ -398,14 +390,10 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                     onChange={(_, newValue) => setImprovementAreas(newValue)}
                     freeSolo
                     renderTags={(value, getTagProps) =>
-                        value.map((option, index) => (
-                            <Chip
-                                label={option}
-                                {...getTagProps({ index })}
-                                color="warning"
-                                size="small"
-                            />
-                        ))
+                        value.map((option, index) => {
+                            const { key, ...tagProps } = getTagProps({ index });
+                            return <Chip key={key ?? `improve-${index}`} {...tagProps} label={option} color="warning" size="small" />;
+                        })
                     }
                     renderInput={(params) => (
                         <TextField

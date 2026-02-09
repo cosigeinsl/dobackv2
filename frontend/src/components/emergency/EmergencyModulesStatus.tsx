@@ -1,22 +1,18 @@
-import {
-    CheckCircle,
-    Error,
-    LocalFireDepartment,
-    Notifications,
-    Report,
-    Security,
-    Warning
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Card,
-    CardContent,
-    Chip,
-    Grid,
-    LinearProgress,
-    Typography
-} from '@mui/material';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import Error from '@mui/icons-material/Error';
+import LocalFireDepartment from '@mui/icons-material/LocalFireDepartment';
+import Notifications from '@mui/icons-material/Notifications';
+import Report from '@mui/icons-material/Report';
+import Security from '@mui/icons-material/Security';
+import Warning from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Grid from '@mui/material/Grid';
+import LinearProgress from '@mui/material/LinearProgress';
+import Typography from '@mui/material/Typography';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';

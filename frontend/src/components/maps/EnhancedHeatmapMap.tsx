@@ -1,27 +1,23 @@
-import {
-    CenterFocusStrong,
-    Layers,
-    Refresh,
-    TrendingUp,
-    ZoomIn,
-    ZoomOut
-} from '@mui/icons-material';
-import {
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    FormControl,
-    IconButton,
-    InputLabel,
-    MenuItem,
-    Select,
-    Slider,
-    Switch,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import CenterFocusStrong from '@mui/icons-material/CenterFocusStrong';
+import Layers from '@mui/icons-material/Layers';
+import Refresh from '@mui/icons-material/Refresh';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import ZoomIn from '@mui/icons-material/ZoomIn';
+import ZoomOut from '@mui/icons-material/ZoomOut';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import FormControl from '@mui/material/FormControl';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import Slider from '@mui/material/Slider';
+import Switch from '@mui/material/Switch';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';

@@ -7,8 +7,8 @@
 
 import React from 'react';
 import { 
-    ArrowTurnRightIcon, 
-    ArrowTurnLeftIcon, 
+    ArrowUturnRightIcon, 
+    ArrowUturnLeftIcon, 
     ArrowUpIcon,
     ArrowRightIcon,
     MinusIcon
@@ -32,6 +32,8 @@ interface EventNarrativeProps {
     mode?: 'full' | 'short';
 }
 
+export type EventNarrativeData = EventNarrativeProps;
+
 /**
  * Icono de dirección según turnDirection
  */
@@ -40,9 +42,9 @@ function DirectionIcon({ direction }: { direction?: string }) {
     
     switch (direction) {
         case 'derecha':
-            return <ArrowTurnRightIcon className={iconClass} title="Giro a la derecha" />;
+            return <ArrowUturnRightIcon className={iconClass} title="Giro a la derecha" />;
         case 'izquierda':
-            return <ArrowTurnLeftIcon className={iconClass} title="Giro a la izquierda" />;
+            return <ArrowUturnLeftIcon className={iconClass} title="Giro a la izquierda" />;
         case 'frontal':
             return <ArrowUpIcon className={iconClass} title="Movimiento frontal" />;
         case 'recto':

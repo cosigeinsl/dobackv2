@@ -1,5 +1,5 @@
 import { API_CONFIG } from '@/config/api';
-import axios, { AxiosError, AxiosHeaders, AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
+import axios, { AxiosError, AxiosHeaders, AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { ApiResponse } from '../types/api.js';
 import { logger } from '../utils/logger.js';
 import { tokenStore } from './tokenStore.js';
@@ -114,7 +114,7 @@ class ApiService {
                 }
 
                 if (organizationId) {
-                    applyHeader('X-Organization-ID', organizationId);
+                    applyHeader('X-Organization-ID', String(organizationId));
                 } else if (token) {
                     logger.warn('⚠️ Request autenticada sin organizationId disponible', {
                         url: config.url,
@@ -125,7 +125,7 @@ class ApiService {
                 config.retry = config.retry ?? 0;
                 config.retryDelay = config.retryDelay ?? API_CONFIG.RETRY.DELAY;
 
-                return config;
+                return config as InternalAxiosRequestConfig;
             },
             (error) => {
                 logger.error('Error en interceptor de request', error);
@@ -302,8 +302,9 @@ class ApiService {
         // Solo redirigir si no estamos ya en la página de login
         if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
             if (import.meta.env.DEV) logger.info('🔄 Redirigiendo al login por token invalido');
-            // Usar window.location.href para recargar completamente la página y limpiar todo el estado
-            window.location.href = '/login';
+            // Usar window.location.href para recargar completamente la página y limpiar todo el estado.
+            // Query sessionExpired=1 para que Login muestre mensaje "Tu sesión ha expirado".
+            window.location.href = '/login?sessionExpired=1';
         } else {
             // Si ya estamos en login, resetear la bandera después de un tiempo
             setTimeout(() => {
@@ -403,6 +404,11 @@ class ApiService {
 
     async put<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
         const response = await this.api.put<ApiResponse<T>>(url, data, config);
+        return response.data;
+    }
+
+    async patch<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
+        const response = await this.api.patch<ApiResponse<T>>(url, data, config);
         return response.data;
     }
 

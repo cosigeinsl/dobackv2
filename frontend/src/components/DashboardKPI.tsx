@@ -2,7 +2,12 @@ import DirectionsCarIcon from '@mui/icons-material/DirectionsCar';
 import GpsFixedIcon from '@mui/icons-material/GpsFixed';
 import TimelineIcon from '@mui/icons-material/Timeline';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
-import { Box, Card, CardContent, CircularProgress, Grid, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import CircularProgress from '@mui/material/CircularProgress';
+import Grid from '@mui/material/Grid';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
 import { t } from '../i18n';
 import { apiService } from '../services/api';
@@ -32,7 +37,7 @@ const DashboardKPI: React.FC = () => {
                 const data = response.data ?? response;
                 setMetrics(data as DashboardMetrics);
             } catch (err) {
-                logger.error(err);
+                logger.error('Error loading dashboard stats', err instanceof Error ? err.message : String(err));
             } finally {
                 setLoading(false);
             }

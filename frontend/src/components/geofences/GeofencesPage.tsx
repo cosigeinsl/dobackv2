@@ -1,31 +1,27 @@
-import {
-    Add,
-    Delete,
-    Edit,
-    LocationOn,
-    Map,
-    Timeline,
-    Visibility,
-    VisibilityOff
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    Fab,
-    Grid,
-    IconButton,
-    Tooltip,
-    Typography,
-} from '@mui/material';
+import Add from '@mui/icons-material/Add';
+import Delete from '@mui/icons-material/Delete';
+import Edit from '@mui/icons-material/Edit';
+import LocationOn from '@mui/icons-material/LocationOn';
+import Map from '@mui/icons-material/Map';
+import Timeline from '@mui/icons-material/Timeline';
+import Visibility from '@mui/icons-material/Visibility';
+import VisibilityOff from '@mui/icons-material/VisibilityOff';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Fab from '@mui/material/Fab';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGeofences } from '../../hooks/useGeofences';
@@ -390,7 +386,7 @@ export const GeofencesPage: React.FC = () => {
                 </DialogTitle>
                 <DialogContent>
                     {selectedGeofence && (
-                        <GeofenceMap geofence={selectedGeofence} />
+                        <GeofenceMap geofences={[selectedGeofence]} />
                     )}
                 </DialogContent>
                 <DialogActions>
@@ -423,7 +419,7 @@ export const GeofencesPage: React.FC = () => {
                 </DialogTitle>
                 <DialogContent>
                     <Typography>
-                        {t('geofences.deleteConfirm.message', '¿Estás seguro de que quieres eliminar la geocerca')} "{geofenceToDelete?.name}"?
+                        {t('geofences.deleteConfirm.message', '¿Estás seguro de que quieres eliminar la geocerca')} &quot;{geofenceToDelete?.name}&quot;?
                     </Typography>
                     <Alert severity="warning" sx={{ mt: 2 }}>
                         {t('geofences.deleteConfirm.warning', 'Esta acción no se puede deshacer')}

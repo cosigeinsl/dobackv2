@@ -1,40 +1,36 @@
-import {
-    Add,
-    Delete,
-    Edit,
-    Pause,
-    PlayArrow,
-    Visibility
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    Divider,
-    FormControl,
-    Grid,
-    IconButton,
-    InputLabel,
-    MenuItem,
-    Select,
-    Switch,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    TextField,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import Add from '@mui/icons-material/Add';
+import Delete from '@mui/icons-material/Delete';
+import Edit from '@mui/icons-material/Edit';
+import Pause from '@mui/icons-material/Pause';
+import PlayArrow from '@mui/icons-material/PlayArrow';
+import Visibility from '@mui/icons-material/Visibility';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
+import FormControl from '@mui/material/FormControl';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import Switch from '@mui/material/Switch';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
@@ -559,7 +555,7 @@ export const GeofenceRulesManager: React.FC<GeofenceRulesManagerProps> = ({
                                     Condiciones ({selectedRule.conditions?.length || 0})
                                 </Typography>
                                 {(selectedRule.conditions || []).map((condition, index) => (
-                                    <Card key={index} variant="outlined" sx={{ mb: 1 }}>
+                                    <Card key={`cond-${index}-${condition.type}-${condition.field}`} variant="outlined" sx={{ mb: 1 }}>
                                         <CardContent sx={{ py: 1 }}>
                                             <Typography variant="body2">
                                                 <strong>{getConditionTypeLabel(condition.type)}</strong>: {condition.field} {getOperatorLabel(condition.operator)} {condition.value}
@@ -575,7 +571,7 @@ export const GeofenceRulesManager: React.FC<GeofenceRulesManagerProps> = ({
                                     Acciones ({selectedRule.actions?.length || 0})
                                 </Typography>
                                 {(selectedRule.actions || []).map((action, index) => (
-                                    <Card key={index} variant="outlined" sx={{ mb: 1 }}>
+                                    <Card key={`action-${index}-${action.type}`} variant="outlined" sx={{ mb: 1 }}>
                                         <CardContent sx={{ py: 1 }}>
                                             <Typography variant="body2">
                                                 <strong>{getActionTypeLabel(action.type)}</strong>: {action.message}

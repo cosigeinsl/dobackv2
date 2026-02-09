@@ -1,16 +1,21 @@
-import {
-    DirectionsCar as CarIcon,
-    Dashboard as DashboardIcon,
-    BugReport as DiagnosticsIcon,
-    EventNote as EventIcon,
-    Logout as LogoutIcon,
-    Menu as MenuIcon,
-    Person as ProfileIcon,
-    Speed as SpeedIcon,
-    Memory as TelemetryIcon,
-    CloudUpload as UploadIcon
-} from '@mui/icons-material';
-import { AppBar, Box, Button, IconButton, Menu, MenuItem, Toolbar, Typography } from '@mui/material';
+import DiagnosticsIcon from '@mui/icons-material/BugReport';
+import UploadIcon from '@mui/icons-material/CloudUpload';
+import DashboardIcon from '@mui/icons-material/Dashboard';
+import CarIcon from '@mui/icons-material/DirectionsCar';
+import EventIcon from '@mui/icons-material/EventNote';
+import LogoutIcon from '@mui/icons-material/Logout';
+import TelemetryIcon from '@mui/icons-material/Memory';
+import MenuIcon from '@mui/icons-material/Menu';
+import ProfileIcon from '@mui/icons-material/Person';
+import SpeedIcon from '@mui/icons-material/Speed';
+import AppBar from '@mui/material/AppBar';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Toolbar from '@mui/material/Toolbar';
+import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';

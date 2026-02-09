@@ -1,10 +1,21 @@
-import { Warning } from '@mui/icons-material';
-import { Box, Card, CardContent, Grid, Typography } from '@mui/material';
+import Warning from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Grid from '@mui/material/Grid';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { addAlert } from '../store/slices/alertSlice';
-import { TelemetryData } from '../types/stability';
 import { t } from "../i18n";
+import { addAlert } from '../store/slices/alertSlice';
+
+/** Datos de telemetría en tiempo real usados para umbrales (speed, ángulos, aceleración) */
+interface TelemetryMonitorSnapshot {
+    speed?: number;
+    roll_angle?: number;
+    pitch_angle?: number;
+    lateral_acc?: number;
+}
 
 interface TelemetryMonitorProps {
     vehicleId: string;
@@ -19,6 +30,8 @@ interface Alert {
     createdAt: string;
     updatedAt: string;
     timestamp: string;
+    /** 'critical' | 'warning' from createAlert level */
+    level?: string;
 }
 
 const ALARM_THRESHOLDS = {
@@ -44,31 +57,35 @@ export const TelemetryMonitor: React.FC<TelemetryMonitorProps> = ({ vehicleId })
     const [activeAlerts, setActiveAlerts] = useState<Alert[]>([]);
     const dispatch = useDispatch();
 
-    const checkThresholds = (data: TelemetryData) => {
+    const checkThresholds = (data: TelemetryMonitorSnapshot) => {
         const newAlerts: Alert[] = [];
+        const speed = data.speed ?? 0;
+        const rollAngle = data.roll_angle ?? 0;
+        const pitchAngle = data.pitch_angle ?? 0;
+        const lateralAcc = data.lateral_acc ?? 0;
 
-        if (data.speed > ALARM_THRESHOLDS.speed.critical) {
-            newAlerts.push(createAlert('SPEED', 'critical', data.speed));
-        } else if (data.speed > ALARM_THRESHOLDS.speed.warning) {
-            newAlerts.push(createAlert('SPEED', 'warning', data.speed));
+        if (speed > ALARM_THRESHOLDS.speed.critical) {
+            newAlerts.push(createAlert('SPEED', 'critical', speed));
+        } else if (speed > ALARM_THRESHOLDS.speed.warning) {
+            newAlerts.push(createAlert('SPEED', 'warning', speed));
         }
 
-        if (Math.abs(data.roll_angle) > ALARM_THRESHOLDS.roll_angle.critical) {
-            newAlerts.push(createAlert('ROLL_ANGLE', 'critical', data.roll_angle));
-        } else if (Math.abs(data.roll_angle) > ALARM_THRESHOLDS.roll_angle.warning) {
-            newAlerts.push(createAlert('ROLL_ANGLE', 'warning', data.roll_angle));
+        if (Math.abs(rollAngle) > ALARM_THRESHOLDS.roll_angle.critical) {
+            newAlerts.push(createAlert('ROLL_ANGLE', 'critical', rollAngle));
+        } else if (Math.abs(rollAngle) > ALARM_THRESHOLDS.roll_angle.warning) {
+            newAlerts.push(createAlert('ROLL_ANGLE', 'warning', rollAngle));
         }
 
-        if (Math.abs(data.pitch_angle) > ALARM_THRESHOLDS.pitch_angle.critical) {
-            newAlerts.push(createAlert('PITCH_ANGLE', 'critical', data.pitch_angle));
-        } else if (Math.abs(data.pitch_angle) > ALARM_THRESHOLDS.pitch_angle.warning) {
-            newAlerts.push(createAlert('PITCH_ANGLE', 'warning', data.pitch_angle));
+        if (Math.abs(pitchAngle) > ALARM_THRESHOLDS.pitch_angle.critical) {
+            newAlerts.push(createAlert('PITCH_ANGLE', 'critical', pitchAngle));
+        } else if (Math.abs(pitchAngle) > ALARM_THRESHOLDS.pitch_angle.warning) {
+            newAlerts.push(createAlert('PITCH_ANGLE', 'warning', pitchAngle));
         }
 
-        if (Math.abs(data.lateral_acc) > ALARM_THRESHOLDS.lateral_acc.critical) {
-            newAlerts.push(createAlert('LATERAL_ACC', 'critical', data.lateral_acc));
-        } else if (Math.abs(data.lateral_acc) > ALARM_THRESHOLDS.lateral_acc.warning) {
-            newAlerts.push(createAlert('LATERAL_ACC', 'warning', data.lateral_acc));
+        if (Math.abs(lateralAcc) > ALARM_THRESHOLDS.lateral_acc.critical) {
+            newAlerts.push(createAlert('LATERAL_ACC', 'critical', lateralAcc));
+        } else if (Math.abs(lateralAcc) > ALARM_THRESHOLDS.lateral_acc.warning) {
+            newAlerts.push(createAlert('LATERAL_ACC', 'warning', lateralAcc));
         }
 
         setActiveAlerts(newAlerts);
@@ -77,7 +94,9 @@ export const TelemetryMonitor: React.FC<TelemetryMonitorProps> = ({ vehicleId })
                 id: alert.id.toString(),
                 type: alert.type === 'critical' ? 'error' : 'warning',
                 message: alert.message,
-                timestamp: alert.timestamp
+                timestamp: alert.timestamp,
+                severity: alert.level === 'critical' ? 'critical' : 'high',
+                status: 'active'
             }));
         });
     };
@@ -92,7 +111,8 @@ export const TelemetryMonitor: React.FC<TelemetryMonitorProps> = ({ vehicleId })
             status: 'active',
             createdAt: timestamp,
             updatedAt: timestamp,
-            timestamp
+            timestamp,
+            level
         };
     };
 

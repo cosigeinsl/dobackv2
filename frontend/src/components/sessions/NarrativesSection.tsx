@@ -4,20 +4,27 @@
  * Carga lazy de narrativas solo cuando se expande
  */
 
-import { ExpandMore as ExpandMoreIcon } from '@mui/icons-material';
-import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, CircularProgress, Typography } from '@mui/material';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import CircularProgress from '@mui/material/CircularProgress';
+import Typography from '@mui/material/Typography';
 import React from 'react';
+import type { NarrativasMetrics } from '../../types/debug';
 import { NarrativeViewer } from '../debug/NarrativeViewer';
 
-interface NarrativesSectionProps {
-    narrativas: any[];
+interface NarrativasSectionProps {
+    narrativas: NarrativasMetrics | null;
     loadingNarrativas: boolean;
     errorNarrativas: boolean;
     expanded: boolean;
     onExpandChange: (expanded: boolean) => void;
 }
 
-export const NarrativesSection: React.FC<NarrativesSectionProps> = ({
+export const NarrativesSection: React.FC<NarrativasSectionProps> = ({
     narrativas,
     loadingNarrativas,
     errorNarrativas,
@@ -58,7 +65,7 @@ export const NarrativesSection: React.FC<NarrativesSectionProps> = ({
                     <Alert severity="error">
                         Error cargando narrativas. Intenta recargar la página.
                     </Alert>
-                ) : narrativas && narrativas.length > 0 ? (
+                ) : narrativas && narrativas.salidas?.length > 0 ? (
                     <NarrativeViewer narrativas={narrativas} />
                 ) : (
                     <Alert severity="info">

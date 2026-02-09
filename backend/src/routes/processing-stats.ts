@@ -24,7 +24,7 @@ const logger = createLogger('ProcessingStats');
  */
 router.get('/summary', authenticate, async (req: AuthRequest, res: Response) => {
     try {
-        const organizationId = req.user?.organizationId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -142,7 +142,7 @@ router.get('/summary', authenticate, async (req: AuthRequest, res: Response) => 
  */
 router.get('/recent', authenticate, async (req: AuthRequest, res: Response) => {
     try {
-        const organizationId = req.user?.organizationId;
+        const organizationId = req.orgId;
         const limit = parseInt(req.query.limit as string) || 50;
 
         if (!organizationId) {
@@ -212,7 +212,7 @@ router.get('/recent', authenticate, async (req: AuthRequest, res: Response) => {
  */
 router.get('/health', authenticate, async (req: AuthRequest, res: Response) => {
     try {
-        const organizationId = req.user?.organizationId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -287,7 +287,7 @@ router.get('/health', authenticate, async (req: AuthRequest, res: Response) => {
 router.get('/by-vehicle/:vehicleId', authenticate, async (req: AuthRequest, res: Response) => {
     try {
         const { vehicleId } = req.params;
-        const organizationId = req.user?.organizationId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({

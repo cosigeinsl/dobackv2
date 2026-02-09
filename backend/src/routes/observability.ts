@@ -11,10 +11,10 @@ const observabilityController = new ObservabilityController();
 router.use(authenticate);
 router.use(requireOrg);
 
-// Rutas para gestión de logs
+// Rutas para gestión de logs (rutas literales antes de :id para que Express no capture "export" como id)
 router.get('/logs', observabilityController.getLogs);
-router.get('/logs/:id', observabilityController.getLog);
 router.get('/logs/export', observabilityController.exportLogs);
+router.get('/logs/:id', observabilityController.getLog);
 
 // Rutas para gestión de métricas
 router.get('/metrics', observabilityController.getMetrics);

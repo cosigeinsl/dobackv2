@@ -7,9 +7,11 @@ import { t } from "../../i18n";
 interface ProtectedRouteProps {
   children: React.ReactNode;
   requireAdmin?: boolean;
+  /** Si se define, solo estos roles pueden acceder (ej. ['ADMIN', 'MANAGER']) */
+  allowedRoles?: string[];
 }
 
-const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requireAdmin = false }) => {
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requireAdmin = false, allowedRoles }) => {
   const { isAuthenticated, user, isLoading } = useAuth();
   const location = useLocation();
 
@@ -19,9 +21,10 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requireAdmin 
       user,
       isLoading,
       currentPath: location.pathname,
-      requireAdmin
+      requireAdmin,
+      allowedRoles
     });
-  }, [isAuthenticated, user, isLoading, location.pathname, requireAdmin]);
+  }, [isAuthenticated, user, isLoading, location.pathname, requireAdmin, allowedRoles]);
 
   // Si está cargando, mostrar un indicador de carga
   if (isLoading) {
@@ -47,6 +50,12 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requireAdmin 
   // Si requiere admin y no es admin, redirigir a dashboard
   if (requireAdmin && user?.role !== 'ADMIN') {
     logger.debug('ProtectedRoute - Usuario no es admin, redirigiendo a dashboard');
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  // Si hay allowedRoles y el usuario no tiene uno de esos roles, redirigir a dashboard
+  if (allowedRoles?.length && user?.role && !allowedRoles.includes(user.role)) {
+    logger.debug('ProtectedRoute - Rol no permitido, redirigiendo a dashboard', { role: user.role, allowedRoles });
     return <Navigate to="/dashboard" replace />;
   }
 

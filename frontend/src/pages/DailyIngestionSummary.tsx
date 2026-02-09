@@ -1,48 +1,43 @@
 /**
  * Daily Ingestion Summary - Resumen Diario de Ingesta
  *
- * Página que muestra un resumen diario detallado de las subidas exitosas y fallidas,
- * reemplazando la página de ingestion como página total de notificaciones.
+ * @deprecated No está montada en rutas. La misma funcionalidad (resumen diario por fecha)
+ * está integrada en IngestionDashboard (/ingestion). No eliminar el archivo sin migrar
+ * referencias si las hubiera.
  *
  * @version 1.0
  * @date 2025-01-15
  */
 
-import {
-    CheckCircle as CheckIcon,
-    Error as ErrorIcon,
-    Warning as WarningIcon,
-    Folder as FolderIcon,
-    Refresh as RefreshIcon,
-    CalendarToday as CalendarIcon,
-    ExpandMore as ExpandMoreIcon,
-    ExpandLess as ExpandLessIcon,
-    FileUpload as UploadIcon,
-    Timeline as TimelineIcon
-} from '@mui/icons-material';
-import {
-    Accordion,
-    AccordionDetails,
-    AccordionSummary,
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Container,
-    Grid,
-    Paper,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    TextField,
-    Typography
-} from '@mui/material';
+import CalendarIcon from '@mui/icons-material/CalendarToday';
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import ErrorIcon from '@mui/icons-material/Error';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import FolderIcon from '@mui/icons-material/Folder';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import TimelineIcon from '@mui/icons-material/Timeline';
+import WarningIcon from '@mui/icons-material/Warning';
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Container from '@mui/material/Container';
+import Grid from '@mui/material/Grid';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { apiService } from '../services/api';
@@ -57,6 +52,7 @@ interface DailySummary {
         vehiclesWithIssues: number;
     };
     vehicles: VehicleSummary[];
+    message?: string;
 }
 
 interface VehicleSummary {
@@ -136,7 +132,7 @@ const DailyIngestionSummary: React.FC = () => {
             setLoading(true);
             setError(null);
 
-            let dateToUse = selectedDate;
+            const dateToUse = selectedDate;
 
             // Si está activado autoFindData, buscar fechas con datos
             if (autoFindData) {
@@ -148,7 +144,7 @@ const DailyIngestionSummary: React.FC = () => {
                     const dateStr = testDate.toISOString().split('T')[0];
 
                     try {
-                        const response = await apiService.get<{ success: boolean; data: DailySummary }>(
+                        const response = await apiService.get<DailySummary>(
                             `/api/ingestion/daily-summary?date=${dateStr}`
                         );
 
@@ -170,7 +166,7 @@ const DailyIngestionSummary: React.FC = () => {
                 return;
             }
 
-            const response = await apiService.get<{ success: boolean; data: DailySummary }>(
+            const response = await apiService.get<DailySummary>(
                 `/api/ingestion/daily-summary?date=${dateToUse}`
             );
 

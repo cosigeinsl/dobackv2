@@ -1,28 +1,24 @@
-import {
-    Close as CloseIcon,
-    ExpandLess as ExpandLessIcon,
-    ExpandMore as ExpandMoreIcon,
-    LocationOn as LocationIcon,
-    Schedule as ScheduleIcon,
-    Warning as WarningIcon
-} from '@mui/icons-material';
-import {
-    Box,
-    Button,
-    Chip,
-    Collapse,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    Divider,
-    IconButton,
-    List,
-    ListItem,
-    ListItemIcon,
-    ListItemText,
-    Typography
-} from '@mui/material';
+import CloseIcon from '@mui/icons-material/Close';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import LocationIcon from '@mui/icons-material/LocationOn';
+import ScheduleIcon from '@mui/icons-material/Schedule';
+import WarningIcon from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import Collapse from '@mui/material/Collapse';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
+import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
 import { useGeocoding } from '../hooks/useGeocoding';
 import { logger } from '../utils/logger';
@@ -79,11 +75,11 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
 }) => {
     const [expandedSeverity, setExpandedSeverity] = useState<string | null>(null);
     const [selectedEventDetail, setSelectedEventDetail] = useState<EventDetail | null>(null);
-    
+
     // ✅ CORRECCIÓN: Validar coordenadas antes de usar el hook
     const validLat = coordinates?.lat != null && !isNaN(Number(coordinates.lat)) ? Number(coordinates.lat) : null;
     const validLng = coordinates?.lng != null && !isNaN(Number(coordinates.lng)) ? Number(coordinates.lng) : null;
-    
+
     const { address, loading: geocodingLoading } = useGeocoding(validLat, validLng, {
         fallbackToCoords: true,
         enabled: validLat != null && validLng != null
@@ -185,11 +181,11 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
 
         // ✅ Validar que la velocidad sea válida (entre 0 y 200 km/h)
         if (speed !== null && (!Number.isFinite(speed) || speed < 0 || speed > 200)) {
-            logger.warn('Velocidad inválida en evento', { 
-                eventId: event.id, 
-                speed, 
+            logger.warn('Velocidad inválida en evento', {
+                eventId: event.id,
+                speed,
                 rawSpeed: event.speed,
-                details: event.details 
+                details: event.details
             });
             return null;
         }
@@ -271,8 +267,8 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                             variant="outlined"
                         />
                         <Chip
-                            label={validLat != null && validLng != null 
-                                ? `${validLat.toFixed(4)}, ${validLng.toFixed(4)}` 
+                            label={validLat != null && validLng != null
+                                ? `${validLat.toFixed(4)}, ${validLng.toFixed(4)}`
                                 : 'Coordenadas no disponibles'}
                             color="default"
                             variant="outlined"
@@ -407,7 +403,7 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                                                                         si = Number(details.valores.si);
                                                                     }
                                                                 }
-                                                                
+
                                                                 // ✅ SI está en formato 0-1, multiplicar por 100 para mostrar como porcentaje
                                                                 if (si !== null && Number.isFinite(si)) {
                                                                     const siPercent = si > 1 ? si : si * 100;
@@ -442,9 +438,9 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                                                                 <Typography variant="body2" color="text.secondary">
                                                                     🔄 Giro: {
                                                                         event.turn_direction === 'izquierda' ? '⬅️ Izquierda' :
-                                                                        event.turn_direction === 'derecha' ? '➡️ Derecha' :
-                                                                        event.turn_direction === 'frontal' ? '⬆️ Frontal' :
-                                                                        '↕️ Recto'
+                                                                            event.turn_direction === 'derecha' ? '➡️ Derecha' :
+                                                                                event.turn_direction === 'frontal' ? '⬆️ Frontal' :
+                                                                                    '↕️ Recto'
                                                                     }
                                                                 </Typography>
                                                             )}

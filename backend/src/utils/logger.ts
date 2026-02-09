@@ -109,11 +109,16 @@ const consoleFormat = winston.format.combine(
     })
 );
 
+// M3-3: LOG_JSON=true → consola en una línea JSON por log (para agregadores)
+const consoleTransportFormat = process.env.LOG_JSON === 'true'
+    ? winston.format.combine(winston.format.timestamp(), winston.format.json())
+    : consoleFormat;
+
 // Configuración de los transportes
 const logTransports: winston.transport[] = [
     // Consola - ✅ CORRECCIÓN: Solo un transporte de consola con encoding UTF-8
     new winston.transports.Console({
-        format: consoleFormat,
+        format: consoleTransportFormat,
         handleExceptions: true,
         handleRejections: true,
         // ✅ CORRECCIÓN: Asegurar que la consola use UTF-8

@@ -59,8 +59,8 @@ export const usePDFExportOptions = () => {
     if (!context) {
         return {
             options: defaultOptions,
-            setOptions: () => {},
-            resetOptions: () => {},
+            setOptions: () => { /* noop */ },
+            resetOptions: () => { /* noop */ },
             getOptions: () => defaultOptions
         };
     }

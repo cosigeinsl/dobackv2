@@ -4,10 +4,10 @@
  * Usa react-window para performance con muchas sesiones
  */
 
-import { Chip, Typography } from '@mui/material';
+import Chip from '@mui/material/Chip';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 import { FixedSizeList } from 'react-window';
-import { formatDuration } from '../../utils/formatters';
 
 interface Session {
     id: string;
@@ -53,11 +53,10 @@ export const SessionsListVirtualized: React.FC<SessionsListVirtualizedProps> = (
         return (
             <div style={{ ...style, padding: '0 8px 8px 0' }}>
                 <div
-                    className={`border rounded-lg p-4 cursor-pointer transition-all ${
-                        isSelected
+                    className={`border rounded-lg p-4 cursor-pointer transition-all ${isSelected
                             ? 'border-blue-500 bg-blue-50 shadow-md'
                             : 'border-slate-200 bg-white hover:shadow-md hover:border-blue-300'
-                    }`}
+                        }`}
                     style={{ height: '116px' }}
                     onClick={() => onSessionClick(session)}
                 >

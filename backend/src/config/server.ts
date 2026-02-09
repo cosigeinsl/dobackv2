@@ -1,13 +1,16 @@
-import cors from 'cors';
-import express from 'express';
 import compression from 'compression';
+import cors from 'cors';
+import { randomUUID } from 'crypto';
+import express from 'express';
 import passport from 'passport';
+import swaggerUi from 'swagger-ui-express';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middleware/error';
+import { sendError } from '../utils/apiResponse';
 import { logger } from '../utils/logger';
+import pool from './database';
 import { config } from './env';
 import { configurePassport } from './passport';
-import pool from './database';
 // ⚠️ IMPORT DINÁMICO: geofenceServices se importa dinámicamente para evitar dependencia circular
 // No importar aquí, se importará dinámicamente en el IIFE
 
@@ -30,10 +33,10 @@ app.use(passport.initialize());
 (async () => {
     try {
         logger.info('[SERVER] Iniciando inicialización de geocercas...');
-        
+
         // Importar dinámicamente para evitar dependencia circular
         const { initializeGeofenceServices } = await import('./geofenceServices');
-        
+
         const result = await initializeGeofenceServices(prisma);
         if (result) {
             logger.info('✅ Servicios de geocercas inicializados');
@@ -50,6 +53,139 @@ app.use(passport.initialize());
 
 // Importar rutas DESPUÉS de inicializar servicios
 import routes from '../routes';
+
+// M6-1: Swagger UI en /api-docs/ — spec por import estático (el resolver del módulo siempre encuentra ../openapi.json)
+import openapiJson from '../openapi.json';
+
+const openapiSpec: Record<string, unknown> = openapiJson as Record<string, unknown>;
+if (openapiSpec?.paths && Object.keys(openapiSpec.paths as object).length > 0) {
+    logger.info('Swagger UI en http://localhost:9998/api-docs/', { pathsCount: Object.keys(openapiSpec.paths as object).length });
+}
+// Orden: spec.json; script expand-all; assets estáticos; HTML en /api-docs/; redirects
+app.get('/api-docs/spec.json', (_req, res) => res.json(openapiSpec));
+// Script "Expandir todo" + "Probar todos" para Swagger UI 5.x
+const expandAllJs = `
+(function(){
+  function clickEl(el){
+    if (!el) return;
+    try { el.click(); } catch (_) {
+      try { el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window })); } catch (_) {}
+    }
+  }
+  function runExpand(){
+    var root = document.querySelector(".swagger-ui");
+    if (!root) return;
+    var clicked = 0;
+    root.querySelectorAll('[aria-expanded="false"]').forEach(function(el){ clickEl(el); clicked++; });
+    root.querySelectorAll(".opblock:not(.is-open) .opblock-summary").forEach(function(el){ clickEl(el); clicked++; });
+    root.querySelectorAll(".opblock-tag:not(.is-open)").forEach(function(el){ clickEl(el); clicked++; });
+    if (clicked === 0) root.querySelectorAll(".opblock").forEach(function(el){ el.classList.add("is-open"); });
+    setTimeout(function(){
+      root.querySelectorAll('[aria-expanded="false"]').forEach(clickEl);
+      root.querySelectorAll(".opblock:not(.is-open) .opblock-summary").forEach(clickEl);
+    }, 200);
+    setTimeout(function(){
+      root.querySelectorAll(".opblock").forEach(function(el){ el.classList.add("is-open"); });
+    }, 500);
+  }
+  function runTryAll(){
+    var root = document.querySelector(".swagger-ui");
+    if (!root) return;
+    runExpand();
+    function findInOp(op, tryOut, exec){
+      var nodes = op.querySelectorAll("button, a[role=button], .btn");
+      var tryBtn = null, execBtn = null;
+      nodes.forEach(function(btn){
+        var t = (btn.innerText || btn.textContent || "").trim().toLowerCase();
+        if (t.indexOf("try") !== -1 && (t.indexOf("out") !== -1 || t.indexOf("it") !== -1)) tryBtn = btn;
+        if (t.indexOf("execute") !== -1 || t === "execute") execBtn = btn;
+      });
+      return { tryBtn: tryBtn, execBtn: execBtn };
+    }
+    function doOne(op, delay){
+      setTimeout(function(){
+        op.scrollIntoView({ behavior: "instant", block: "center" });
+        var r = findInOp(op);
+        if (r.tryBtn) {
+          r.tryBtn.focus();
+          clickEl(r.tryBtn);
+        }
+        setTimeout(function(){
+          var r2 = findInOp(op);
+          if (r2.execBtn) {
+            r2.execBtn.focus();
+            clickEl(r2.execBtn);
+          }
+        }, 400);
+      }, delay);
+    }
+    setTimeout(function(){
+      var opblocks = root.querySelectorAll(".opblock");
+      var step = 30000;
+      var delay = 0;
+      if (opblocks.length === 0) {
+        var allExec = root.querySelectorAll("button, a[role=button], .btn");
+        var execBtns = [];
+        allExec.forEach(function(btn){
+          var t = (btn.innerText || btn.textContent || "").trim().toLowerCase();
+          if (t.indexOf("execute") !== -1) execBtns.push(btn);
+        });
+        execBtns.forEach(function(btn, i){
+          setTimeout(function(){ btn.scrollIntoView({ block: "center" }); clickEl(btn); }, i * step);
+        });
+      } else {
+        for (var i = 0; i < opblocks.length; i++) {
+          doOne(opblocks[i], delay);
+          delay += step;
+        }
+      }
+    }, 1500);
+  }
+  function addButtons(){
+    var sel = document.querySelector(".swagger-ui .topbar, .swagger-ui .information-container, .swagger-ui > div");
+    var t = sel || document.querySelector(".swagger-ui");
+    if (!t) return false;
+    if (document.querySelector(".swagger-ui .expand-all-btn")) return true;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = "Expandir todo";
+    b.className = "btn expand-all-btn";
+    b.style.cssText = "margin:8px 10px;padding:8px 14px;background:#4990e2;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:14px;";
+    b.onclick = runExpand;
+    t.insertBefore(b, t.firstChild);
+    var b2 = document.createElement("button");
+    b2.type = "button";
+    b2.textContent = "Probar todos (1 cada 30 s)";
+    b2.className = "btn try-all-btn";
+    b2.style.cssText = "margin:8px 10px;padding:8px 14px;background:#49a34b;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:14px;";
+    b2.onclick = runTryAll;
+    t.insertBefore(b2, t.firstChild);
+    return true;
+  }
+  function tryAdd(attempt){
+    attempt = attempt || 0;
+    if (addButtons()) return;
+    if (attempt < 30) setTimeout(function(){ tryAdd(attempt + 1); }, 500);
+  }
+  if (document.readyState === "complete") setTimeout(tryAdd, 1000);
+  else window.addEventListener("load", function(){ setTimeout(tryAdd, 1000); });
+})();
+`;
+app.get('/api-docs/expand-all.js', (_req, res) => {
+    res.setHeader('Content-Type', 'application/javascript');
+    res.send(expandAllJs);
+});
+app.use('/api-docs', swaggerUi.serve);
+// Sin spec embebido: la UI carga solo desde swaggerUrl
+app.get('/api-docs/', swaggerUi.setup(null, {
+    customSiteTitle: 'DobackSoft API',
+    swaggerUrl: '/api-docs/spec.json',
+    swaggerOptions: { docExpansion: 'full', tryItOutEnabled: true },
+    customCss: '.swagger-ui .expand-all-btn:hover { background: #357abd !important; } .swagger-ui .try-all-btn:hover { background: #3d8b3d !important; }',
+    customJs: '/api-docs/expand-all.js'
+}));
+app.get('/api-docs', (_req, res) => res.redirect(302, '/api-docs/'));
+app.get('/api/docs', (_req, res) => res.redirect(302, '/api-docs/'));
 
 // Configuración de CORS (DEBE IR PRIMERO)
 app.use(cors(config.cors));
@@ -79,35 +215,22 @@ app.use((req, res, next) => {
     next();
 });
 
-// Logging middleware
-app.use((req, res, next) => {
-    const start = Date.now();
-    const requestId = Math.random().toString(36).substring(7);
-
-    req.headers['x-request-id'] = requestId;
-
-    // Log al inicio de la solicitud
-    logger.debug(`Iniciando solicitud ${req.method} ${req.url}`, {
-        requestId,
-        method: req.method,
-        url: req.url,
-        ip: req.ip,
-        userAgent: req.get('user-agent'),
-        body: req.body,
-        query: req.query
-    });
+// M3-3: Logs estructurados por request — requestId, organizationId, userId, durationMs; salida JSON (LOG_FILE o LOG_JSON=true)
+app.use((req: express.Request & { requestId?: string; startTime?: number }, res, next) => {
+    req.requestId = (req.headers['x-request-id'] as string) || randomUUID();
+    req.headers['x-request-id'] = req.requestId;
+    req.startTime = Date.now();
 
     res.on('finish', () => {
-        const duration = Date.now() - start;
-        logger.info(`${req.method} ${req.url}`, {
-            requestId,
+        const durationMs = Date.now() - (req.startTime ?? 0);
+        logger.info('request', {
+            requestId: req.requestId,
+            organizationId: (req as any).orgId ?? undefined,
+            userId: (req as any).user?.id ?? undefined,
+            durationMs,
             method: req.method,
             url: req.url,
-            ip: req.ip,
-            userAgent: req.get('user-agent'),
-            duration,
-            status: res.statusCode,
-            responseBody: res.locals.responseBody
+            statusCode: res.statusCode,
         });
     });
     next();
@@ -116,88 +239,94 @@ app.use((req, res, next) => {
 // Rutas de la API
 app.use('/api', routes);
 
-// Health check endpoints (disponible en ambas rutas)
-const healthCheck = (req: express.Request, res: express.Response) => {
-    res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
+// PR-M3-2: Health. Contrato: mismo JSON en GET /health y GET /api/health (alias). 503 solo si status === 'unhealthy' (DB down).
+// Redis solo si REDIS_URL. Disk: process.cwd() + R_OK (Windows/Linux); fallo → checks.disk.error, no throw.
+const healthCheck = async (req: express.Request, res: express.Response) => {
+    const checks: Record<string, { status: string; message?: string; responseTimeMs?: number }> = {};
+    let overallStatus: 'healthy' | 'degraded' | 'unhealthy' = 'healthy';
+
+    const dbStart = Date.now();
+    try {
+        await prisma.$queryRaw`SELECT 1`;
+        checks.database = { status: 'ok', responseTimeMs: Date.now() - dbStart };
+    } catch (e) {
+        checks.database = { status: 'error', message: e instanceof Error ? e.message : 'Database check failed', responseTimeMs: Date.now() - dbStart };
+        overallStatus = 'unhealthy';
+    }
+
+    if (process.env.REDIS_URL) {
+        const redisStart = Date.now();
+        try {
+            const { redisService } = await import('../services/redisService');
+            const ok = await redisService.ping();
+            checks.redis = { status: ok ? 'ok' : 'error', responseTimeMs: Date.now() - redisStart };
+            if (!ok) overallStatus = overallStatus === 'healthy' ? 'degraded' : overallStatus;
+        } catch (e) {
+            checks.redis = { status: 'error', message: e instanceof Error ? e.message : 'Redis check failed', responseTimeMs: Date.now() - redisStart };
+            if (overallStatus === 'healthy') overallStatus = 'degraded';
+        }
+    }
+
+    const diskStart = Date.now();
+    try {
+        const fs = await import('fs/promises');
+        await fs.access(process.cwd(), 4); // R_OK
+        checks.disk = { status: 'ok', responseTimeMs: Date.now() - diskStart };
+    } catch (e) {
+        checks.disk = { status: 'error', message: e instanceof Error ? e.message : 'Disk check failed', responseTimeMs: Date.now() - diskStart };
+        if (overallStatus === 'healthy') overallStatus = 'degraded';
+    }
+
+    checks.uptime = { status: 'ok', message: `${Math.round(process.uptime())}s` };
+
+    const statusCode = overallStatus === 'unhealthy' ? 503 : 200;
+    res.status(statusCode).json({
+        status: overallStatus,
+        checks,
+        version: config.app.version,
+        timestamp: new Date().toISOString()
+    });
 };
 
 app.get('/health', healthCheck);
 app.get('/api/health', healthCheck);
 
-// Error handling middleware
-app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
-    const requestId = req.headers['x-request-id'] || 'unknown';
+// Error handling unificado (formato api-error-handling: requestId, path, method, code; sin exponer stack al cliente)
+app.use((err: Error, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    if (res.headersSent) return;
+    const requestId = String((req as any).requestId || req.headers['x-request-id'] || '');
+    const context = { requestId: requestId || undefined, path: req.path, method: req.method };
 
-    // Log detallado del error
-    logger.error('Error en la aplicación', {
-        requestId,
-        error: err.message,
-        stack: err.stack,
-        method: req.method,
-        url: req.url,
-        body: req.body,
-        query: req.query,
-        params: req.params,
-        headers: req.headers,
-        duration: Date.now() - (req as any).startTime
-    });
-
-    // Manejar errores de parsing JSON
+    // Parsing JSON inválido
     if (err instanceof SyntaxError && 'body' in err) {
-        return res.status(400).json({
-            success: false,
-            error: 'Error en el formato JSON',
-            details: 'El cuerpo de la solicitud debe ser un objeto JSON válido',
-            requestId
-        });
+        return sendError(res, 'El cuerpo de la solicitud debe ser un objeto JSON válido', 400, 'VALIDATION_ERROR', context);
     }
 
-    // Manejar errores específicos
+    // AppError (middleware/error)
     if (err instanceof AppError) {
-        return res.status(err.statusCode).json({
-            success: false,
-            error: err.message,
-            requestId
-        });
+        const code = (err as any).code ?? (err.statusCode === 400 ? 'BAD_REQUEST' : err.statusCode === 401 ? 'UNAUTHORIZED' : err.statusCode === 403 ? 'FORBIDDEN' : err.statusCode === 404 ? 'NOT_FOUND' : `ERR_${err.statusCode}`);
+        return sendError(res, err.message, err.statusCode, code, { ...context, details: err.details });
     }
 
-    // Manejar errores de validación
+    // Validación (p. ej. Mongoose/Zod)
     if (err.name === 'ValidationError') {
-        return res.status(400).json({
-            success: false,
-            error: 'Error de validación',
-            details: err.message,
-            requestId
-        });
+        return sendError(res, (err as any).message || 'Error de validación', 400, 'VALIDATION_ERROR', context);
     }
 
-    // Manejar errores de JWT
+    // JWT
     if (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError') {
-        return res.status(401).json({
-            success: false,
-            error: 'Token inválido o expirado',
-            requestId
-        });
+        return sendError(res, 'Token inválido o expirado', 401, 'UNAUTHORIZED', context);
     }
 
-    // Manejar errores de base de datos
+    // Prisma
     if (err.name === 'PrismaClientKnownRequestError') {
-        return res.status(400).json({
-            success: false,
-            error: 'Error en la base de datos',
-            details: err.message,
-            requestId
-        });
+        return sendError(res, 'Error en la base de datos', 400, 'BAD_REQUEST', context);
     }
 
-    // Error por defecto
-    res.status(500).json({
-        success: false,
-        error: 'Error interno del servidor',
-        requestId,
-        message: config.app.env === 'development' ? err.message : undefined,
-        stack: config.app.env === 'development' ? err.stack : undefined
-    });
+    // Error interno (nunca exponer stack ni mensaje crudo en producción)
+    const message = config.app.env === 'production' ? 'Error interno del servidor' : err.message;
+    sendError(res, message, 500, 'INTERNAL_ERROR', context);
 });
 
 export { app };
+

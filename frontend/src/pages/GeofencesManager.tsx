@@ -1,33 +1,28 @@
-import {
-    LocationOn as LocationIcon,
-    Map as MapIcon,
-    Timeline as TimelineIcon
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Container,
-    Dialog,
-    DialogContent,
-    DialogTitle,
-    Grid,
-    Paper,
-    Snackbar,
-    Stack,
-    Tab,
-    Tabs,
-    Typography
-} from '@mui/material';
+import LocationIcon from '@mui/icons-material/LocationOn';
+import MapIcon from '@mui/icons-material/Map';
+import TimelineIcon from '@mui/icons-material/Timeline';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Container from '@mui/material/Container';
+import Dialog from '@mui/material/Dialog';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Grid from '@mui/material/Grid';
+import Paper from '@mui/material/Paper';
+import Snackbar from '@mui/material/Snackbar';
+import Stack from '@mui/material/Stack';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useMemo, useState } from 'react';
 import { GeofenceEventsTable } from '../components/geofences/GeofenceEventsTable';
 import { GeofenceFilters } from '../components/geofences/GeofenceFilters';
-import { GeofenceMap } from '../components/geofences/GeofenceMap';
-import { GeofenceStats } from '../components/geofences/GeofenceStats';
 import { GeofenceForm } from '../components/geofences/GeofenceForm';
+import { GeofenceMap } from '../components/geofences/GeofenceMap';
 import { GeofenceTable } from '../components/geofences/GeofenceTable';
 import { useGeofenceHelpers } from '../hooks/useGeofenceHelpers';
 import { apiService } from '../services/api';
@@ -137,7 +132,7 @@ const GeofencesManager: React.FC = () => {
                 // Cargar eventos para contar por geocerca
                 const eventsResponse = await apiService.get('/api/geofences/events?limit=1000');
                 const allEvents = eventsResponse.success && Array.isArray(eventsResponse.data) ? eventsResponse.data : [];
-                
+
                 logger.info('Eventos de geofences cargados', { count: allEvents.length });
 
                 // Contar eventos por geocerca
@@ -184,7 +179,7 @@ const GeofencesManager: React.FC = () => {
                     geofenceName: apiEvent.geofenceName,
                     geofenceType: apiEvent.geofenceType
                 }));
-                
+
                 setGeofenceEvents(convertedEvents);
             } else {
                 throw new Error('Formato de respuesta inválido');
@@ -256,7 +251,7 @@ const GeofencesManager: React.FC = () => {
             };
 
             const response = await apiService.post('/api/geofences', newGeofence);
-            
+
             if (response.success) {
                 setSuccess('Geocerca creada exitosamente');
                 await loadData();
@@ -437,7 +432,7 @@ const GeofencesManager: React.FC = () => {
                             <strong>Visualización de geocercas:</strong> {geofences.length} geocercas configuradas ({geofences.filter(g => g.enabled).length} activas).
                         </Typography>
                         <Typography variant="caption" display="block" sx={{ mt: 1 }}>
-                            💡 Las geocercas se crean automáticamente desde el backend. Para agregar nuevas, usa el botón "Crear Geocerca" arriba.
+                            💡 Las geocercas se crean automáticamente desde el backend. Para agregar nuevas, usa el botón &quot;Crear Geocerca&quot; arriba.
                         </Typography>
                     </Alert>
 

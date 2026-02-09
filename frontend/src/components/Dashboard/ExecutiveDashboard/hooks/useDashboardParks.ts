@@ -51,8 +51,26 @@ export const useDashboardParks = () => {
                 const parkEntriesToday = todayEvents.filter(event => event.event_type === 'ENTER').length;
                 const parkExitsToday = todayEvents.filter(event => event.event_type === 'EXIT').length;
 
-                // Calcular tiempo promedio fuera del parque
-                const averageTimeOutside = 2.5; // TODO: Calcular desde datos reales
+                // Tiempo promedio fuera del parque: desde pares EXIT→ENTER por vehículo, o 0
+                let averageTimeOutside = 0;
+                const sorted = [...todayEvents].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+                const byVehicle = new Map<string, { exit?: number }>();
+                const outsideHours: number[] = [];
+                for (const e of sorted) {
+                    const vid = (e as any).vehicleId ?? (e as any).vehicle_id ?? 'unknown';
+                    const t = new Date(e.timestamp).getTime();
+                    if (e.event_type === 'EXIT') byVehicle.set(vid, { exit: t });
+                    if (e.event_type === 'ENTER') {
+                        const cur = byVehicle.get(vid);
+                        if (cur?.exit) {
+                            const hours = (t - cur.exit) / (1000 * 60 * 60);
+                            if (hours > 0 && hours < 24) outsideHours.push(hours);
+                        }
+                    }
+                }
+                if (outsideHours.length > 0) {
+                    averageTimeOutside = Math.round((outsideHours.reduce((a, b) => a + b, 0) / outsideHours.length) * 10) / 10;
+                }
 
                 // Datos por parque
                 const parksData = parks.map(park => {

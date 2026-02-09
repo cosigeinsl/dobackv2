@@ -1,22 +1,18 @@
-import {
-    DirectionsCar as CarIcon,
-    Group as GroupIcon
-} from '@mui/icons-material';
-import { logger } from '../utils/logger';
-import {
-    Box,
-    Button,
-    ButtonGroup,
-    Chip,
-    FormControl,
-    InputLabel,
-    MenuItem,
-    Select,
-    Typography
-} from '@mui/material';
+import CarIcon from '@mui/icons-material/DirectionsCar';
+import GroupIcon from '@mui/icons-material/Group';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import ButtonGroup from '@mui/material/ButtonGroup';
+import Chip from '@mui/material/Chip';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { apiService } from '../services/api';
+import { logger } from '../utils/logger';
 
 export interface VehicleSelection {
     type: 'select' | 'all';
@@ -46,7 +42,7 @@ const MultiVehicleSelector: React.FC<MultiVehicleSelectorProps> = ({
     onVehicleSelectionChange,
     initialSelection = { type: 'select', vehicleIds: [] }
 }) => {
-    const { isAuthenticated, authLoading } = useAuth();
+    const { isAuthenticated, isLoading: authLoading } = useAuth();
     const [vehicles, setVehicles] = useState<Vehicle[]>([]);
     const [loading, setLoading] = useState(false);
     const [selection, setSelection] = useState<VehicleSelection>(initialSelection);

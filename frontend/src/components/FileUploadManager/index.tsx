@@ -8,7 +8,10 @@
  * @date 2025-10-22
  */
 
-import { Box, Tab, Tabs, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
 import { AutoProcessTab } from './AutoProcessTab';
 import { ManualUploadTab } from './ManualUploadTab';

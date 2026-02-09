@@ -36,11 +36,11 @@ import './i18n';
 // Importar configuración de styled-components
 import './utils/styled-components-config';
 
-// Importar función para crear superadmin
-import './utils/createSuperAdmin';
-
-// Importar función para crear organización de prueba
-import './utils/createTestOrganization';
+// Cargar utilidades de desarrollo (superadmin, org de prueba) solo en DEV y de forma asíncrona (bundle-conditional).
+if (import.meta.env.DEV) {
+    import('./utils/createSuperAdmin');
+    import('./utils/createTestOrganization');
+}
 
 // Manejar errores globales de window que no deben romper la aplicación
 window.addEventListener('error', (event) => {

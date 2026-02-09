@@ -7,10 +7,20 @@
  * @date 2025-12-09
  */
 
-import { DirectionsCar as CarIcon, Info as InfoIcon, Route as RouteIcon, Speed as SpeedIcon, Timer as TimerIcon } from '@mui/icons-material';
-import { Box, Card, CardContent, Chip, Grid, Paper, Typography } from '@mui/material';
+import CarIcon from '@mui/icons-material/DirectionsCar';
+import InfoIcon from '@mui/icons-material/Info';
+import RouteIcon from '@mui/icons-material/Route';
+import SpeedIcon from '@mui/icons-material/Speed';
+import TimerIcon from '@mui/icons-material/Timer';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Grid from '@mui/material/Grid';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
 import React, { memo, useMemo } from 'react';
-import type { DebugMetrics } from '../../../backend/src/services/debug/types';
+import type { DebugMetrics } from '../../types/debug';
 
 interface SummaryCardsProps {
     results: DebugMetrics;

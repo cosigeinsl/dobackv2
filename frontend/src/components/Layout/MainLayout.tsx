@@ -1,9 +1,15 @@
-import { Box, CircularProgress, useMediaQuery, useTheme } from '@mui/material';
+import Box from '@mui/material/Box';
+import CircularProgress from '@mui/material/CircularProgress';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
+import { FormacionProvider } from '../../contexts/FormacionContext';
+import { MaintenanceModeProvider } from '../../contexts/MaintenanceModeContext';
 import { VisorOperativoProvider } from '../../contexts/VisorOperativoContext';
 import { useShouldShowFiltersBar } from '../../hooks/useShouldShowFiltersBar';
+import { MaintenanceGate } from '../MaintenanceGate';
 import Navigation from '../Navigation';
 import GlobalFiltersBar from '../filters/GlobalFiltersBar';
 
@@ -50,61 +56,76 @@ export const MainLayout: React.FC = () => {
         );
     }
 
-    // Calcular margin-top dinámico: 120px si hay barra (60px nav + 60px filters), 60px si no
-    const mainContentMarginTop = shouldShowFiltersBar ? 120 : 60;
+    // Calcular margin-top dinámico: 112px si hay barra (60px nav + 52px filters), 60px si no
+    const mainContentMarginTop = shouldShowFiltersBar ? 112 : 60;
+    const isFormacionRoute = location.pathname.startsWith('/formacion');
 
-    return (
-        <VisorOperativoProvider>
-            <div className="app-layout" style={{ gap: 0, margin: 0, padding: 0 }}>
-                {/* Navegación fija */}
-                <div className="navigation-container" style={{ margin: 0, padding: 0 }}>
-                    <Navigation
-                        isMobile={isMobile}
-                        isOpen={isNavigationOpen}
-                        onToggle={handleNavigationToggle}
+    const layoutContent = (
+        <div className="app-layout" style={{ gap: 0, margin: 0, padding: 0 }}>
+            {/* Navegación fija */}
+            <div className="navigation-container" style={{ margin: 0, padding: 0 }}>
+                <Navigation
+                    isMobile={isMobile}
+                    isOpen={isNavigationOpen}
+                    onToggle={handleNavigationToggle}
+                />
+            </div>
+
+            {/* Barra de filtros global - Centralizada en el layout */}
+            {/* En rutas /formacion la barra debe estar dentro de FormacionProvider para que "Añadir nuevo caso" abra el modal */}
+            {shouldShowFiltersBar && (
+                <div style={{
+                    position: 'fixed',
+                    top: '60px',
+                    left: 0,
+                    right: 0,
+                    width: '100%',
+                    zIndex: 999
+                }}>
+                    <GlobalFiltersBar
+                        hideVehicles={false}
+                        hideVehiclesInfo={location.pathname === '/dashboard/sesiones' ||
+                            location.pathname === '/formacion/visor-operativo' ||
+                            location.pathname === '/formacion/visor'}
+                        hideEndDate={location.pathname === '/dashboard/sesiones' ||
+                            location.pathname === '/formacion/visor-operativo' ||
+                            location.pathname === '/formacion/visor'}
+                        singleVehicle={location.pathname === '/dashboard/sesiones' ||
+                            location.pathname === '/formacion/visor-operativo' ||
+                            location.pathname === '/formacion/visor'}
                     />
                 </div>
+            )}
 
-                {/* Barra de filtros global - Centralizada en el layout */}
-                {/* El selector de vehículos debe ser visible en todas las rutas */}
-                {shouldShowFiltersBar && (
-                    <div style={{
-                        position: 'fixed',
-                        top: '60px',
-                        left: 0,
-                        right: 0,
-                        width: '100%',
-                        zIndex: 999
-                    }}>
-                        <GlobalFiltersBar
-                            hideVehicles={false}
-                            hideVehiclesInfo={location.pathname === '/dashboard/sesiones' ||
-                                location.pathname === '/formacion/visor-operativo' ||
-                                location.pathname === '/formacion/visor'}
-                            hideEndDate={location.pathname === '/dashboard/sesiones' ||
-                                location.pathname === '/formacion/visor-operativo' ||
-                                location.pathname === '/formacion/visor'}
-                            singleVehicle={location.pathname === '/dashboard/sesiones' ||
-                                location.pathname === '/formacion/visor-operativo' ||
-                                location.pathname === '/formacion/visor'}
-                        />
-                    </div>
-                )}
-
-                {/* Contenido principal: margin-top dinámico según si hay barra de filtros */}
-                <div
-                    className="main-content"
-                    style={{
-                        marginTop: `${mainContentMarginTop}px`,
-                        padding: 0,
-                        width: '100%',
-                        backgroundColor: '#ffffff'
-                    }}
-                    role="main"
-                >
-                    <Outlet key={outletKey} />
-                </div>
+            {/* Contenido principal: margin-top dinámico según si hay barra de filtros */}
+            <div
+                className="main-content"
+                style={{
+                    marginTop: `${mainContentMarginTop}px`,
+                    padding: 0,
+                    width: '100%',
+                    backgroundColor: '#ffffff'
+                }}
+                role="main"
+            >
+                <Outlet key={outletKey} />
             </div>
-        </VisorOperativoProvider>
+        </div>
+    );
+
+    return (
+        <MaintenanceModeProvider>
+            <MaintenanceGate>
+                <VisorOperativoProvider>
+                {isFormacionRoute ? (
+                    <FormacionProvider>
+                        {layoutContent}
+                    </FormacionProvider>
+                ) : (
+                    layoutContent
+                )}
+                </VisorOperativoProvider>
+            </MaintenanceGate>
+        </MaintenanceModeProvider>
     );
 };

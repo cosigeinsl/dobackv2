@@ -7,34 +7,30 @@
  * @date 2025-10-11
  */
 
-import {
-    Assessment as AssessmentIcon,
-    CheckCircle as CheckCircleIcon,
-    CloudDone as CloudDoneIcon,
-    Error as ErrorIcon,
-    Info as InfoIcon,
-    Warning as WarningIcon
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    Grid,
-    LinearProgress,
-    List,
-    ListItem,
-    ListItemIcon,
-    ListItemText,
-    Paper,
-    Typography
-} from '@mui/material';
+import AssessmentIcon from '@mui/icons-material/Assessment';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import CloudDoneIcon from '@mui/icons-material/CloudDone';
+import ErrorIcon from '@mui/icons-material/Error';
+import InfoIcon from '@mui/icons-material/Info';
+import WarningIcon from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Grid from '@mui/material/Grid';
+import LinearProgress from '@mui/material/LinearProgress';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 
 interface ProcessingReportModalProps {
@@ -238,7 +234,7 @@ export const ProcessingReportModal: React.FC<ProcessingReportModalProps> = ({
                         </Typography>
                         <List dense>
                             {results.warnings.slice(0, 5).map((warning, idx) => (
-                                <ListItem key={idx} sx={{ py: 0.5 }}>
+                                <ListItem key={`warn-${idx}-${String(warning).slice(0, 30)}`} sx={{ py: 0.5 }}>
                                     <ListItemIcon sx={{ minWidth: 30 }}>
                                         <WarningIcon fontSize="small" color="warning" />
                                     </ListItemIcon>
@@ -265,7 +261,7 @@ export const ProcessingReportModal: React.FC<ProcessingReportModalProps> = ({
                         </Typography>
                         <List dense>
                             {results.errors.slice(0, 5).map((error, idx) => (
-                                <ListItem key={idx} sx={{ py: 0.5 }}>
+                                <ListItem key={`err-${idx}-${String(error).slice(0, 30)}`} sx={{ py: 0.5 }}>
                                     <ListItemIcon sx={{ minWidth: 30 }}>
                                         <ErrorIcon fontSize="small" color="error" />
                                     </ListItemIcon>

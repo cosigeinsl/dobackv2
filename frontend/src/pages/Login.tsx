@@ -6,22 +6,21 @@ import LockIcon from '@mui/icons-material/Lock';
 import StarIcon from '@mui/icons-material/Star';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
-import {
-    Alert,
-    Box,
-    Button,
-    Checkbox,
-    CircularProgress,
-    Container,
-    FormControlLabel,
-    Grid,
-    IconButton,
-    InputAdornment,
-    TextField,
-    Typography
-} from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import CircularProgress from '@mui/material/CircularProgress';
+import Container from '@mui/material/Container';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import InputAdornment from '@mui/material/InputAdornment';
+import Paper from '@mui/material/Paper';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useSafeTranslation } from '../hooks/useTranslationReady';
 import { logger } from '../utils/logger';
@@ -31,6 +30,8 @@ export const Login: React.FC = () => {
     const { isReady, isLoading: translationsLoading } = useSafeTranslation();
     const navigate = useNavigate();
     const location = useLocation();
+    const [searchParams] = useSearchParams();
+    const sessionExpired = searchParams.get('sessionExpired') === '1';
     const [mounted, setMounted] = useState(false);
 
     useEffect(() => {
@@ -50,7 +51,7 @@ export const Login: React.FC = () => {
             <Box
                 sx={{
                     minHeight: '100vh',
-                    background: '#f8f9fa',
+                    background: '#f8fafc',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -71,7 +72,7 @@ export const Login: React.FC = () => {
             sx={{
                 width: '100vw',
                 height: '100vh',
-                background: 'linear-gradient(135deg, #f0f4f8 0%, #ffffff 100%)',
+                background: '#f8fafc',
                 position: 'fixed',
                 top: 0,
                 left: 0,
@@ -315,7 +316,23 @@ export const Login: React.FC = () => {
                             transition: 'opacity 0.6s ease 0.2s, transform 0.6s ease 0.2s'
                         }}
                     >
-                        <Box sx={{ width: '100%', mt: 2 }}>
+                        <Paper
+                            elevation={0}
+                            sx={{
+                                width: '100%',
+                                mt: 2,
+                                p: 3,
+                                borderRadius: 2,
+                                border: '1px solid #f1f5f9',
+                                boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
+                                bgcolor: '#ffffff'
+                            }}
+                        >
+                            {sessionExpired && (
+                                <Alert severity="info" sx={{ mb: 2 }}>
+                                    Tu sesión ha expirado. Inicia sesión de nuevo.
+                                </Alert>
+                            )}
                             <LoginForm mounted={mounted} />
 
                             {/* Beneficios */}
@@ -391,7 +408,7 @@ export const Login: React.FC = () => {
                                     ))}
                                 </Box>
                             </Box>
-                        </Box>
+                        </Paper>
                     </Grid>
                 </Grid>
             </Container>

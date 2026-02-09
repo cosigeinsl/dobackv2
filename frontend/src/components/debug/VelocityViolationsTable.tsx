@@ -7,10 +7,26 @@
  * @date 2025-12-09
  */
 
-import { Error as ErrorIcon, Info as InfoIcon, Speed as SpeedIcon, Timer as TimerIcon, Warning as WarningIcon } from '@mui/icons-material';
-import { Box, Card, CardContent, Chip, Grid, IconButton, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography } from '@mui/material';
-import React, { useMemo, useState, memo, useCallback } from 'react';
-import type { VelocityViolation } from '../../../backend/src/services/debug/types';
+import ErrorIcon from '@mui/icons-material/Error';
+import SpeedIcon from '@mui/icons-material/Speed';
+import TimerIcon from '@mui/icons-material/Timer';
+import WarningIcon from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Grid from '@mui/material/Grid';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import React, { memo, useCallback, useMemo, useState } from 'react';
+import type { VelocityViolation } from '../../types/debug';
 
 interface VelocityViolationsTableProps {
     velocidad: {
@@ -45,11 +61,11 @@ export const VelocityViolationsTable: React.FC<VelocityViolationsTableProps> = m
 
     const filteredViolations = useMemo(() => {
         return velocidad.violaciones.filter(v => {
-            const matchesSearch = searchTerm === '' || 
+            const matchesSearch = searchTerm === '' ||
                 v.tipoVia.toLowerCase().includes(searchTerm.toLowerCase());
-            
+
             const matchesType = typeFilter === 'ALL' || v.tipo === typeFilter;
-            
+
             return matchesSearch && matchesType;
         });
     }, [velocidad.violaciones, searchTerm, typeFilter]);
@@ -128,35 +144,35 @@ export const VelocityViolationsTable: React.FC<VelocityViolationsTableProps> = m
                 <Typography variant="subtitle2" gutterBottom>
                     Excesos de Velocidad (Límites de Camiones):
                 </Typography>
-                
+
                 {/* Límites usados */}
                 {Object.keys(velocidad.limitesUsados).length > 0 && (
                     <Box sx={{ mb: 2, p: 1, bgcolor: 'info.lighter', borderRadius: 1, fontSize: '0.75rem' }}>
                         <Typography variant="caption" color="info.main">
                             📋 Límites aplicados (vehículos pesados): {' '}
-                            {Object.entries(velocidad.limitesUsados).map(([via, limite]) => 
+                            {Object.entries(velocidad.limitesUsados).map(([via, limite]) =>
                                 `${via.replace(/_/g, ' ')}: ${limite} km/h`
                             ).join(' | ')}
                         </Typography>
                     </Box>
                 )}
-                
+
                 <Box sx={{ display: 'flex', gap: 2, mb: 2, flexWrap: 'wrap' }}>
-                    <Chip 
+                    <Chip
                         icon={<WarningIcon />}
                         label={`Leves (1-10 km/h exceso): ${velocidad.excesosLeves}`}
                         color={velocidad.excesosLeves > 0 ? 'warning' : 'default'}
                         variant={velocidad.excesosLeves > 0 ? 'filled' : 'outlined'}
                         onClick={() => handleTypeFilter('EXCESO_LEVE')}
                     />
-                    <Chip 
+                    <Chip
                         icon={<WarningIcon />}
                         label={`Moderados (10-20 km/h exceso): ${velocidad.excesosModerados}`}
                         color={velocidad.excesosModerados > 0 ? 'warning' : 'default'}
                         variant={velocidad.excesosModerados > 0 ? 'filled' : 'outlined'}
                         onClick={() => handleTypeFilter('EXCESO_MODERADO')}
                     />
-                    <Chip 
+                    <Chip
                         icon={<ErrorIcon />}
                         label={`Graves (>20 km/h exceso): ${velocidad.excesosGraves}`}
                         color={velocidad.excesosGraves > 0 ? 'error' : 'default'}
@@ -193,14 +209,14 @@ export const VelocityViolationsTable: React.FC<VelocityViolationsTableProps> = m
                             </TableHead>
                             <TableBody>
                                 {filteredViolations.map((v, idx) => (
-                                    <TableRow 
+                                    <TableRow
                                         key={idx}
                                         hover
                                         onClick={() => handleViolationClick(v)}
-                                        sx={{ 
+                                        sx={{
                                             cursor: onViolationClick ? 'pointer' : 'default',
-                                            bgcolor: v.tipo === 'EXCESO_GRAVE' ? 'error.50' : 
-                                                    v.tipo === 'EXCESO_MODERADO' ? 'warning.50' : 'inherit'
+                                            bgcolor: v.tipo === 'EXCESO_GRAVE' ? 'error.50' :
+                                                v.tipo === 'EXCESO_MODERADO' ? 'warning.50' : 'inherit'
                                         }}
                                     >
                                         <TableCell>
@@ -220,12 +236,12 @@ export const VelocityViolationsTable: React.FC<VelocityViolationsTableProps> = m
                                             {v.limite} km/h
                                         </TableCell>
                                         <TableCell align="right">
-                                            <Chip 
+                                            <Chip
                                                 label={`+${v.exceso}`}
                                                 size="small"
                                                 color={
                                                     v.tipo === 'EXCESO_GRAVE' ? 'error' :
-                                                    v.tipo === 'EXCESO_MODERADO' ? 'warning' : 'default'
+                                                        v.tipo === 'EXCESO_MODERADO' ? 'warning' : 'default'
                                                 }
                                             />
                                         </TableCell>

@@ -1,33 +1,27 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import ViewIcon from '@mui/icons-material/Visibility';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Tooltip from '@mui/material/Tooltip';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Paper,
-  Chip,
-  IconButton,
-  Tooltip,
-  Box,
-  CircularProgress,
-  Alert,
-} from '@mui/material';
-import {
-  Visibility as ViewIcon,
-  Warning as WarningIcon,
-} from '@mui/icons-material';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { getVehicleSessions } from '../../services/sessions';
-import { StabilitySession } from '../../types/session';
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { t } from "../../i18n";
+import { getVehicleSessions } from '../../services/sessions';
 
 interface SessionListProps {
-  vehicleId: number;
+  vehicleId: string;
 }
 
 const statusColors = {
@@ -44,7 +38,7 @@ const SessionList: React.FC<SessionListProps> = ({ vehicleId }) => {
     queryFn: () => getVehicleSessions(vehicleId),
   });
 
-  const handleViewSession = (sessionId: number) => {
+  const handleViewSession = (sessionId: string) => {
     navigate(`/sessions/${sessionId}`);
   };
 
@@ -84,19 +78,26 @@ const SessionList: React.FC<SessionListProps> = ({ vehicleId }) => {
           </TableRow>
         </TableHead>
         <TableBody>
-          {sessions.map((session) => (
+          {sessions.map((session) => {
+            const sn = session as { session_number?: number; session_timestamp?: string; session_duration?: number; session_type?: string; session_status?: string };
+            const num = session.sessionNumber ?? sn.session_number ?? 0;
+            const ts = session.startTime ?? session.startedAt ?? sn.session_timestamp ?? '';
+            const dur = session.duration ?? sn.session_duration ?? 0;
+            const typ = session.type ?? sn.session_type ?? '';
+            const st = session.status ?? sn.session_status ?? '';
+            return (
             <TableRow key={session.id}>
-              <TableCell>{session.session_number}</TableCell>
+              <TableCell>{num}</TableCell>
               <TableCell>
-                {format(new Date(session.session_timestamp), 'PPp', { locale: es })}
+                {format(new Date(ts), 'PPp', { locale: es })}
               </TableCell>
               <TableCell>
-                {Math.round(session.session_duration / 60)} {t('min_25')}</TableCell>
-              <TableCell>{session.session_type}</TableCell>
+                {Math.round(dur / 60)} {t('min_25')}</TableCell>
+              <TableCell>{typ}</TableCell>
               <TableCell>
                 <Chip
-                  label={session.session_status}
-                  color={statusColors[session.session_status as keyof typeof statusColors] || 'default'}
+                  label={st}
+                  color={statusColors[st as keyof typeof statusColors] || 'default'}
                   size="small"
                 />
               </TableCell>
@@ -111,7 +112,7 @@ const SessionList: React.FC<SessionListProps> = ({ vehicleId }) => {
                 </Tooltip>
               </TableCell>
             </TableRow>
-          ))}
+          ); })}
         </TableBody>
       </Table>
     </TableContainer>

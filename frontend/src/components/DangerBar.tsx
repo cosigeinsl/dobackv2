@@ -1,4 +1,6 @@
-import { Box, Paper, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
 import { format } from 'date-fns';
 import React, { useMemo } from 'react';
 import {
@@ -56,34 +58,6 @@ const DangerBar: React.FC<DangerBarProps> = ({
     showDetails = true,
     timeWindow = 60
 }) => {
-    // Si no hay datos, mostrar un mensaje indicativo
-    if (!telemetryData || telemetryData.length === 0) {
-        return (
-            <Box sx={{ width: '100%' }}>
-                <Paper
-                    elevation={3}
-                    sx={{
-                        p: 2,
-                        mb: 2,
-                        borderRadius: 2,
-                        borderLeft: 4,
-                        borderColor: 'grey.400',
-                        display: 'flex',
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        height: 150
-                    }}
-                >
-                    <Typography variant="body1" color="text.secondary" align="center">
-                        {t('no_hay_datos_de_telemetria_disponibles_para_mostrar_el_nivel_de_peligrosidad')}<br />
-                        <span style={{ fontSize: '0.9rem' }}>
-                            {t('los_datos_apareceran_aqui_cuando_esten_disponibles')}</span>
-                    </Typography>
-                </Paper>
-            </Box>
-        );
-    }
-
     // Calcular información de peligrosidad con el último dato
     const dangerInfo: DangerInfo = useMemo(() => {
         if (!telemetryData.length) {
@@ -104,7 +78,7 @@ const DangerBar: React.FC<DangerBarProps> = ({
         logger.info('DangerBar: Último dato de telemetría:', latestData);
 
         try {
-            const info = calculateDangerInfo(latestData, vehicleConfig) as DangerInfo;
+            const info = calculateDangerInfo(latestData, vehicleConfig) as unknown as DangerInfo;
             logger.info('DangerBar: Info de peligrosidad calculada:', info);
             return info;
         } catch (error) {
@@ -131,7 +105,7 @@ const DangerBar: React.FC<DangerBarProps> = ({
             };
         }
 
-        return calculateDangerTrend(telemetryData, vehicleConfig) as TrendInfo;
+        return calculateDangerTrend(telemetryData, vehicleConfig) as unknown as TrendInfo;
     }, [telemetryData, vehicleConfig]);
 
     // Procesar datos para gráficas
@@ -146,7 +120,7 @@ const DangerBar: React.FC<DangerBarProps> = ({
             .filter(data => data.timestamp > cutoffTime)
             .map(data => {
                 // Calcular información de peligrosidad para este punto
-                const info = calculateDangerInfo(data, vehicleConfig) as DangerInfo;
+                const info = calculateDangerInfo(data, vehicleConfig) as unknown as DangerInfo;
 
                 return {
                     timestamp: data.timestamp,
@@ -188,9 +162,37 @@ const DangerBar: React.FC<DangerBarProps> = ({
     const dangerLevelPercent = Math.round(dangerInfo.dangerLevel * 100);
 
     // Cálculo de contribuciones
-    const ltrContribution = Math.round(dangerInfo.ltrValue * 100);
-    const ssfContribution = Math.round((1 - Math.min(dangerInfo.ssfValue / 2, 1)) * 100);
-    const drsContribution = Math.round((1 - Math.min(Math.max(dangerInfo.drsValue, 0), 1)) * 100);
+    const ltrContribution = Math.round((dangerInfo.ltrValue ?? 0) * 100);
+    const ssfContribution = Math.round((1 - Math.min((dangerInfo.ssfValue ?? 0) / 2, 1)) * 100);
+    const drsContribution = Math.round((1 - Math.min(Math.max(dangerInfo.drsValue ?? 0, 0), 1)) * 100);
+
+    // Si no hay datos, mostrar un mensaje indicativo (después de todos los hooks)
+    if (!telemetryData || telemetryData.length === 0) {
+        return (
+            <Box sx={{ width: '100%' }}>
+                <Paper
+                    elevation={3}
+                    sx={{
+                        p: 2,
+                        mb: 2,
+                        borderRadius: 2,
+                        borderLeft: 4,
+                        borderColor: 'grey.400',
+                        display: 'flex',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        height: 150
+                    }}
+                >
+                    <Typography variant="body1" color="text.secondary" align="center">
+                        {t('no_hay_datos_de_telemetria_disponibles_para_mostrar_el_nivel_de_peligrosidad')}<br />
+                        <span style={{ fontSize: '0.9rem' }}>
+                            {t('los_datos_apareceran_aqui_cuando_esten_disponibles')}</span>
+                    </Typography>
+                </Paper>
+            </Box>
+        );
+    }
 
     return (
         <Box sx={{ width: '100%' }}>

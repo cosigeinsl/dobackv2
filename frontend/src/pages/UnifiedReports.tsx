@@ -1,69 +1,65 @@
 import { API_CONFIG } from '@/config/api';
-import {
-    Add as AddIcon,
-    Warning as AlertIcon,
-    Assessment as AssessmentIcon,
-    Business as CompanyIcon,
-    Download as DownloadIcon,
-    FilterList as FilterIcon,
-    History as HistoryIcon,
-    Map as MapIcon,
-    Print as PrintIcon,
-    Refresh as RefreshIcon,
-    Assignment as ReportIcon,
-    Search as SearchIcon,
-    Speed as SpeedIcon,
-    Timeline as TimelineIcon,
-    Visibility as ViewIcon
-} from '@mui/icons-material';
+import AddIcon from '@mui/icons-material/Add';
+import AssessmentIcon from '@mui/icons-material/Assessment';
+import ReportIcon from '@mui/icons-material/Assignment';
+import CompanyIcon from '@mui/icons-material/Business';
+import DownloadIcon from '@mui/icons-material/Download';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import {
-    Accordion,
-    AccordionDetails,
-    AccordionSummary,
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Checkbox,
-    Chip,
-    CircularProgress,
-    Container,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    FormControl,
-    FormControlLabel,
-    Grid,
-    IconButton,
-    InputLabel,
-    List,
-    ListItem,
-    ListItemText,
-    MenuItem,
-    Paper,
-    Select,
-    Stack,
-    Tab,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TablePagination,
-    TableRow,
-    Tabs,
-    TextField,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import FilterIcon from '@mui/icons-material/FilterList';
+import HistoryIcon from '@mui/icons-material/History';
+import MapIcon from '@mui/icons-material/Map';
+import PrintIcon from '@mui/icons-material/Print';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import SearchIcon from '@mui/icons-material/Search';
+import SpeedIcon from '@mui/icons-material/Speed';
+import TimelineIcon from '@mui/icons-material/Timeline';
+import ViewIcon from '@mui/icons-material/Visibility';
+import AlertIcon from '@mui/icons-material/Warning';
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Checkbox from '@mui/material/Checkbox';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Container from '@mui/material/Container';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import FormControl from '@mui/material/FormControl';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemText from '@mui/material/ListItemText';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Select from '@mui/material/Select';
+import Stack from '@mui/material/Stack';
+import { useTheme } from '@mui/material/styles';
+import Tab from '@mui/material/Tab';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TablePagination from '@mui/material/TablePagination';
+import TableRow from '@mui/material/TableRow';
+import Tabs from '@mui/material/Tabs';
+import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { useEffect, useMemo, useState } from 'react';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { logger } from '../utils/logger';
-import { useTheme } from '@mui/material/styles';
-import useMediaQuery from '@mui/material/useMediaQuery';
 
 // Interfaces
 interface TabPanelProps {
@@ -533,463 +529,463 @@ const UnifiedReports: React.FC = () => {
                     )}
                 </Box>
 
-            <Paper elevation={2}>
-                <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-                    <Tabs 
-                        value={activeTab} 
-                        onChange={handleTabChange} 
-                        aria-label="reportes tabs"
-                        variant={isMobile ? "scrollable" : "standard"}
-                        scrollButtons={isMobile ? "auto" : false}
-                    >
-                        <Tab
-                            icon={<AddIcon />}
-                            label="Generar Reportes"
-                            iconPosition="start"
-                        />
-                        <Tab
-                            icon={<HistoryIcon />}
-                            label="Historial de Reportes"
-                            iconPosition="start"
-                        />
-                        <Tab
-                            icon={<FilterIcon />}
-                            label="Plantillas Avanzadas"
-                            iconPosition="start"
-                        />
-                    </Tabs>
-                </Box>
-
-                {/* Pestaña: Generar Reportes */}
-                <TabPanel value={activeTab} index={0}>
-                    <Alert severity="info" sx={{ mb: 3 }}>
-                        <Typography variant="h6" component="div" gutterBottom>
-                            📊 Reportes Basados en Dashboard Ejecutivo
-                        </Typography>
-                        <Typography variant="body2">
-                            • <strong>Estados & Tiempos:</strong> KPIs de disponibilidad, rendimiento y análisis de costes<br />
-                            • <strong>Puntos Negros:</strong> Eventos críticos, zonas de riesgo y recomendaciones IA<br />
-                            • <strong>Velocidad:</strong> Análisis de conducción, telemetría CAN/GPS y patrones<br />
-                            • <strong>Visor Operativo:</strong> Rutas, eficiencia y optimización de desplazamientos<br />
-                            • <strong>Mantenimiento:</strong> Programas preventivos y predicciones basadas en IA
-                        </Typography>
-                    </Alert>
-
-                    <Grid container spacing={3}>
-                        {reportTemplates.map((template) => (
-                            <Grid item xs={12} md={6} lg={4} key={template.id}>
-                                <Card
-                                    sx={{
-                                        height: '100%',
-                                        cursor: 'pointer',
-                                        transition: 'transform 0.2s',
-                                        '&:hover': { transform: 'translateY(-4px)' }
-                                    }}
-                                    onClick={() => handleGenerateReport(template)}
-                                >
-                                    <CardContent>
-                                        <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 2 }}>
-                                            <Box sx={{ color: `${getCategoryColor(template.category)}.main` }}>
-                                                {template.icon}
-                                            </Box>
-                                            <Chip
-                                                label={template.category.toUpperCase()}
-                                                size="small"
-                                                color={getCategoryColor(template.category)}
-                                            />
-                                        </Stack>
-
-                                        <Typography variant="h6" gutterBottom>
-                                            {template.name}
-                                        </Typography>
-
-                                        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                                            {template.description}
-                                        </Typography>
-
-                                        <Stack direction="row" justifyContent="space-between" alignItems="center">
-                                            <Typography variant="caption" color="text.secondary">
-                                                Tiempo estimado: {template.estimatedTime}
-                                            </Typography>
-                                            <Button
-                                                size="small"
-                                                variant="contained"
-                                                color={getCategoryColor(template.category)}
-                                            >
-                                                Generar
-                                            </Button>
-                                        </Stack>
-                                    </CardContent>
-                                </Card>
-                            </Grid>
-                        ))}
-                    </Grid>
-                </TabPanel>
-
-                {/* Pestaña: Historial de Reportes */}
-                <TabPanel value={activeTab} index={1}>
-                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
-                        <Typography variant="h6">
-                            Historial de Reportes Generados
-                        </Typography>
-                        <Stack direction="row" spacing={2}>
-                            <TextField
-                                size="small"
-                                placeholder="Buscar reportes..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                InputProps={{
-                                    startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} />
-                                }}
-                                sx={{ minWidth: 200 }}
+                <Paper elevation={2}>
+                    <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+                        <Tabs
+                            value={activeTab}
+                            onChange={handleTabChange}
+                            aria-label="reportes tabs"
+                            variant={isMobile ? "scrollable" : "standard"}
+                            scrollButtons={isMobile ? "auto" : false}
+                        >
+                            <Tab
+                                icon={<AddIcon />}
+                                label="Generar Reportes"
+                                iconPosition="start"
                             />
-                            <FormControl size="small" sx={{ minWidth: 120 }}>
-                                <InputLabel>Estado</InputLabel>
-                                <Select
-                                    value={statusFilter}
-                                    label="Estado"
-                                    onChange={(e) => setStatusFilter(e.target.value)}
-                                >
-                                    <MenuItem value="ALL">Todos</MenuItem>
-                                    <MenuItem value="READY">Listos</MenuItem>
-                                    <MenuItem value="PENDING">Generando</MenuItem>
-                                    <MenuItem value="FAILED">Error</MenuItem>
-                                </Select>
-                            </FormControl>
-                            <FormControl size="small" sx={{ minWidth: 120 }}>
-                                <InputLabel>Categoría</InputLabel>
-                                <Select
-                                    value={categoryFilter}
-                                    label="Categoría"
-                                    onChange={(e) => setCategoryFilter(e.target.value)}
-                                >
-                                    <MenuItem value="ALL">Todas</MenuItem>
-                                    <MenuItem value="emergency">Emergencia</MenuItem>
-                                    <MenuItem value="operational">Operacional</MenuItem>
-                                    <MenuItem value="maintenance">Mantenimiento</MenuItem>
-                                    <MenuItem value="compliance">Cumplimiento</MenuItem>
-                                </Select>
-                            </FormControl>
-                            <Button
-                                variant="outlined"
-                                startIcon={<RefreshIcon />}
-                                onClick={() => window.location.reload()}
-                            >
-                                Actualizar
-                            </Button>
-                        </Stack>
-                    </Stack>
+                            <Tab
+                                icon={<HistoryIcon />}
+                                label="Historial de Reportes"
+                                iconPosition="start"
+                            />
+                            <Tab
+                                icon={<FilterIcon />}
+                                label="Plantillas Avanzadas"
+                                iconPosition="start"
+                            />
+                        </Tabs>
+                    </Box>
 
-                    <TableContainer>
-                        <Table>
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell>Nombre del Reporte</TableCell>
-                                    <TableCell>Categoría</TableCell>
-                                    <TableCell>Fecha</TableCell>
-                                    <TableCell>Tamaño</TableCell>
-                                    <TableCell>Estado</TableCell>
-                                    <TableCell>Expira</TableCell>
-                                    <TableCell align="center">Acciones</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {filteredReports.length === 0 ? (
-                                    <TableRow>
-                                        <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
-                                            <Typography color="text.secondary">
-                                                No hay reportes que coincidan con los filtros
-                                            </Typography>
-                                        </TableCell>
-                                    </TableRow>
-                                ) : (
-                                    filteredReports.map((report) => {
-                                        const template = reportTemplates.find(t => t.id === report.type);
-                                        return (
-                                            <TableRow key={report.id} hover>
-                                                <TableCell>
-                                                    <Typography variant="body2" fontWeight="medium">
-                                                        {report.name}
-                                                    </Typography>
-                                                </TableCell>
-                                                <TableCell>
-                                                    {template && (
-                                                        <Chip
-                                                            label={template.category.toUpperCase()}
-                                                            size="small"
-                                                            color={getCategoryColor(template.category)}
-                                                        />
-                                                    )}
-                                                </TableCell>
-                                                <TableCell>{formatDate(report.createdAt)}</TableCell>
-                                                <TableCell>
-                                                    {report.sizeBytes > 0 ? formatFileSize(report.sizeBytes) : '-'}
-                                                </TableCell>
-                                                <TableCell>{getStatusChip(report.status)}</TableCell>
-                                                <TableCell>{formatDate(report.expiresAt)}</TableCell>
-                                                <TableCell align="center">
-                                                    <Stack direction="row" spacing={1} justifyContent="center">
-                                                        {report.status === 'READY' && (
-                                                            <>
-                                                                <Tooltip title="Descargar PDF">
-                                                                    <IconButton
-                                                                        size="small"
-                                                                        color="primary"
-                                                                        onClick={() => handleDownload(report)}
-                                                                    >
-                                                                        <DownloadIcon />
-                                                                    </IconButton>
-                                                                </Tooltip>
-                                                                <Tooltip title="Vista previa">
-                                                                    <IconButton
-                                                                        size="small"
-                                                                        color="secondary"
-                                                                    >
-                                                                        <ViewIcon />
-                                                                    </IconButton>
-                                                                </Tooltip>
-                                                                <Tooltip title="Imprimir">
-                                                                    <IconButton
-                                                                        size="small"
-                                                                        color="default"
-                                                                    >
-                                                                        <PrintIcon />
-                                                                    </IconButton>
-                                                                </Tooltip>
-                                                            </>
-                                                        )}
-                                                        {report.status === 'PENDING' && (
-                                                            <CircularProgress size={20} />
-                                                        )}
-                                                        {report.status === 'FAILED' && (
-                                                            <Typography variant="caption" color="error">
-                                                                Error al generar
-                                                            </Typography>
-                                                        )}
-                                                    </Stack>
-                                                </TableCell>
-                                            </TableRow>
-                                        );
-                                    })
-                                )}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
-
-                    <TablePagination
-                        rowsPerPageOptions={[5, 10, 25]}
-                        component="div"
-                        count={filteredReports.length}
-                        rowsPerPage={rowsPerPage}
-                        page={page}
-                        onPageChange={(_, newPage) => setPage(newPage)}
-                        onRowsPerPageChange={(e) => setRowsPerPage(parseInt(e.target.value, 10))}
-                        labelRowsPerPage="Filas por página:"
-                    />
-                </TabPanel>
-
-                {/* Pestaña: Plantillas Avanzadas */}
-                <TabPanel value={activeTab} index={2}>
-                    <Typography variant="h6" gutterBottom>
-                        📋 Plantillas de Reportes Personalizadas
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-                        Configura y personaliza tus reportes con parámetros avanzados
-                    </Typography>
-
-                    <Grid container spacing={3}>
-                        {reportTemplates.map((template) => (
-                            <Grid item xs={12} key={template.id}>
-                                <Accordion>
-                                    <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                                        <Stack direction="row" alignItems="center" spacing={2}>
-                                            <Box sx={{ color: `${getCategoryColor(template.category)}.main` }}>
-                                                {template.icon}
-                                            </Box>
-                                            <Box>
-                                                <Typography variant="h6">
-                                                    {template.name}
-                                                </Typography>
-                                                <Typography variant="body2" color="text.secondary">
-                                                    {template.description}
-                                                </Typography>
-                                            </Box>
-                                        </Stack>
-                                    </AccordionSummary>
-                                    <AccordionDetails>
-                                        <Grid container spacing={2}>
-                                            <Grid item xs={12} md={6}>
-                                                <Typography variant="subtitle2" gutterBottom>
-                                                    Parámetros Disponibles:
-                                                </Typography>
-                                                <List dense>
-                                                    {template.parameters.map((param, index) => (
-                                                        <ListItem key={index}>
-                                                            <ListItemText
-                                                                primary={param.label}
-                                                                secondary={`Tipo: ${param.type} ${param.required ? '(Requerido)' : '(Opcional)'}`}
-                                                            />
-                                                        </ListItem>
-                                                    ))}
-                                                </List>
-                                            </Grid>
-                                            <Grid item xs={12} md={6}>
-                                                <Stack spacing={2}>
-                                                    <Typography variant="subtitle2">
-                                                        Información del Reporte:
-                                                    </Typography>
-                                                    <Box>
-                                                        <Typography variant="body2">
-                                                            <strong>Categoría:</strong> {template.category}
-                                                        </Typography>
-                                                        <Typography variant="body2">
-                                                            <strong>Tiempo estimado:</strong> {template.estimatedTime}
-                                                        </Typography>
-                                                        <Typography variant="body2">
-                                                            <strong>Parámetros:</strong> {template.parameters.length}
-                                                        </Typography>
-                                                    </Box>
-                                                    <Button
-                                                        variant="contained"
-                                                        color={getCategoryColor(template.category)}
-                                                        onClick={() => handleGenerateReport(template)}
-                                                        fullWidth
-                                                    >
-                                                        Configurar y Generar
-                                                    </Button>
-                                                </Stack>
-                                            </Grid>
-                                        </Grid>
-                                    </AccordionDetails>
-                                </Accordion>
-                            </Grid>
-                        ))}
-                    </Grid>
-                </TabPanel>
-            </Paper>
-
-            {/* Dialog para generar reporte */}
-            <Dialog
-                open={showGenerateDialog}
-                onClose={() => setShowGenerateDialog(false)}
-                maxWidth="md"
-                fullWidth
-            >
-                <DialogTitle>
-                    Generar Reporte: {selectedTemplate?.name}
-                </DialogTitle>
-                <DialogContent>
-                    {selectedTemplate && (
-                        <Stack spacing={3} sx={{ mt: 2 }}>
-                            <Typography variant="body2" color="text.secondary">
-                                {selectedTemplate.description}
+                    {/* Pestaña: Generar Reportes */}
+                    <TabPanel value={activeTab} index={0}>
+                        <Alert severity="info" sx={{ mb: 3 }}>
+                            <Typography variant="h6" component="div" gutterBottom>
+                                📊 Reportes Basados en Dashboard Ejecutivo
                             </Typography>
+                            <Typography variant="body2">
+                                • <strong>Estados & Tiempos:</strong> KPIs de disponibilidad, rendimiento y análisis de costes<br />
+                                • <strong>Puntos Negros:</strong> Eventos críticos, zonas de riesgo y recomendaciones IA<br />
+                                • <strong>Velocidad:</strong> Análisis de conducción, telemetría CAN/GPS y patrones<br />
+                                • <strong>Visor Operativo:</strong> Rutas, eficiencia y optimización de desplazamientos<br />
+                                • <strong>Mantenimiento:</strong> Programas preventivos y predicciones basadas en IA
+                            </Typography>
+                        </Alert>
 
-                            {selectedTemplate.parameters.map((param) => (
-                                <Box key={param.name}>
-                                    {param.type === 'date' && (
-                                        <TextField
-                                            fullWidth
-                                            type="date"
-                                            label={param.label}
-                                            value={reportParams[param.name] || ''}
-                                            onChange={(e) => setReportParams(prev => ({
-                                                ...prev,
-                                                [param.name]: e.target.value
-                                            }))}
-                                            required={param.required}
-                                            InputLabelProps={{ shrink: true }}
-                                        />
+                        <Grid container spacing={3}>
+                            {reportTemplates.map((template) => (
+                                <Grid item xs={12} md={6} lg={4} key={template.id}>
+                                    <Card
+                                        sx={{
+                                            height: '100%',
+                                            cursor: 'pointer',
+                                            transition: 'transform 0.2s',
+                                            '&:hover': { transform: 'translateY(-4px)' }
+                                        }}
+                                        onClick={() => handleGenerateReport(template)}
+                                    >
+                                        <CardContent>
+                                            <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 2 }}>
+                                                <Box sx={{ color: `${getCategoryColor(template.category)}.main` }}>
+                                                    {template.icon}
+                                                </Box>
+                                                <Chip
+                                                    label={template.category.toUpperCase()}
+                                                    size="small"
+                                                    color={getCategoryColor(template.category)}
+                                                />
+                                            </Stack>
+
+                                            <Typography variant="h6" gutterBottom>
+                                                {template.name}
+                                            </Typography>
+
+                                            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                                                {template.description}
+                                            </Typography>
+
+                                            <Stack direction="row" justifyContent="space-between" alignItems="center">
+                                                <Typography variant="caption" color="text.secondary">
+                                                    Tiempo estimado: {template.estimatedTime}
+                                                </Typography>
+                                                <Button
+                                                    size="small"
+                                                    variant="contained"
+                                                    color={getCategoryColor(template.category)}
+                                                >
+                                                    Generar
+                                                </Button>
+                                            </Stack>
+                                        </CardContent>
+                                    </Card>
+                                </Grid>
+                            ))}
+                        </Grid>
+                    </TabPanel>
+
+                    {/* Pestaña: Historial de Reportes */}
+                    <TabPanel value={activeTab} index={1}>
+                        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
+                            <Typography variant="h6">
+                                Historial de Reportes Generados
+                            </Typography>
+                            <Stack direction="row" spacing={2}>
+                                <TextField
+                                    size="small"
+                                    placeholder="Buscar reportes..."
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                    InputProps={{
+                                        startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} />
+                                    }}
+                                    sx={{ minWidth: 200 }}
+                                />
+                                <FormControl size="small" sx={{ minWidth: 120 }}>
+                                    <InputLabel>Estado</InputLabel>
+                                    <Select
+                                        value={statusFilter}
+                                        label="Estado"
+                                        onChange={(e) => setStatusFilter(e.target.value)}
+                                    >
+                                        <MenuItem value="ALL">Todos</MenuItem>
+                                        <MenuItem value="READY">Listos</MenuItem>
+                                        <MenuItem value="PENDING">Generando</MenuItem>
+                                        <MenuItem value="FAILED">Error</MenuItem>
+                                    </Select>
+                                </FormControl>
+                                <FormControl size="small" sx={{ minWidth: 120 }}>
+                                    <InputLabel>Categoría</InputLabel>
+                                    <Select
+                                        value={categoryFilter}
+                                        label="Categoría"
+                                        onChange={(e) => setCategoryFilter(e.target.value)}
+                                    >
+                                        <MenuItem value="ALL">Todas</MenuItem>
+                                        <MenuItem value="emergency">Emergencia</MenuItem>
+                                        <MenuItem value="operational">Operacional</MenuItem>
+                                        <MenuItem value="maintenance">Mantenimiento</MenuItem>
+                                        <MenuItem value="compliance">Cumplimiento</MenuItem>
+                                    </Select>
+                                </FormControl>
+                                <Button
+                                    variant="outlined"
+                                    startIcon={<RefreshIcon />}
+                                    onClick={() => window.location.reload()}
+                                >
+                                    Actualizar
+                                </Button>
+                            </Stack>
+                        </Stack>
+
+                        <TableContainer>
+                            <Table>
+                                <TableHead>
+                                    <TableRow>
+                                        <TableCell>Nombre del Reporte</TableCell>
+                                        <TableCell>Categoría</TableCell>
+                                        <TableCell>Fecha</TableCell>
+                                        <TableCell>Tamaño</TableCell>
+                                        <TableCell>Estado</TableCell>
+                                        <TableCell>Expira</TableCell>
+                                        <TableCell align="center">Acciones</TableCell>
+                                    </TableRow>
+                                </TableHead>
+                                <TableBody>
+                                    {filteredReports.length === 0 ? (
+                                        <TableRow>
+                                            <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
+                                                <Typography color="text.secondary">
+                                                    No hay reportes que coincidan con los filtros
+                                                </Typography>
+                                            </TableCell>
+                                        </TableRow>
+                                    ) : (
+                                        filteredReports.map((report) => {
+                                            const template = reportTemplates.find(t => t.id === report.type);
+                                            return (
+                                                <TableRow key={report.id} hover>
+                                                    <TableCell>
+                                                        <Typography variant="body2" fontWeight="medium">
+                                                            {report.name}
+                                                        </Typography>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {template && (
+                                                            <Chip
+                                                                label={template.category.toUpperCase()}
+                                                                size="small"
+                                                                color={getCategoryColor(template.category)}
+                                                            />
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell>{formatDate(report.createdAt)}</TableCell>
+                                                    <TableCell>
+                                                        {report.sizeBytes > 0 ? formatFileSize(report.sizeBytes) : '-'}
+                                                    </TableCell>
+                                                    <TableCell>{getStatusChip(report.status)}</TableCell>
+                                                    <TableCell>{formatDate(report.expiresAt)}</TableCell>
+                                                    <TableCell align="center">
+                                                        <Stack direction="row" spacing={1} justifyContent="center">
+                                                            {report.status === 'READY' && (
+                                                                <>
+                                                                    <Tooltip title="Descargar PDF">
+                                                                        <IconButton
+                                                                            size="small"
+                                                                            color="primary"
+                                                                            onClick={() => handleDownload(report)}
+                                                                        >
+                                                                            <DownloadIcon />
+                                                                        </IconButton>
+                                                                    </Tooltip>
+                                                                    <Tooltip title="Vista previa">
+                                                                        <IconButton
+                                                                            size="small"
+                                                                            color="secondary"
+                                                                        >
+                                                                            <ViewIcon />
+                                                                        </IconButton>
+                                                                    </Tooltip>
+                                                                    <Tooltip title="Imprimir">
+                                                                        <IconButton
+                                                                            size="small"
+                                                                            color="default"
+                                                                        >
+                                                                            <PrintIcon />
+                                                                        </IconButton>
+                                                                    </Tooltip>
+                                                                </>
+                                                            )}
+                                                            {report.status === 'PENDING' && (
+                                                                <CircularProgress size={20} />
+                                                            )}
+                                                            {report.status === 'FAILED' && (
+                                                                <Typography variant="caption" color="error">
+                                                                    Error al generar
+                                                                </Typography>
+                                                            )}
+                                                        </Stack>
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        })
                                     )}
+                                </TableBody>
+                            </Table>
+                        </TableContainer>
 
-                                    {param.type === 'select' && (
-                                        <FormControl fullWidth>
-                                            <InputLabel>{param.label}</InputLabel>
-                                            <Select
-                                                value={reportParams[param.name] || param.options?.[0] || ''}
+                        <TablePagination
+                            rowsPerPageOptions={[5, 10, 25]}
+                            component="div"
+                            count={filteredReports.length}
+                            rowsPerPage={rowsPerPage}
+                            page={page}
+                            onPageChange={(_, newPage) => setPage(newPage)}
+                            onRowsPerPageChange={(e) => setRowsPerPage(parseInt(e.target.value, 10))}
+                            labelRowsPerPage="Filas por página:"
+                        />
+                    </TabPanel>
+
+                    {/* Pestaña: Plantillas Avanzadas */}
+                    <TabPanel value={activeTab} index={2}>
+                        <Typography variant="h6" gutterBottom>
+                            📋 Plantillas de Reportes Personalizadas
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+                            Configura y personaliza tus reportes con parámetros avanzados
+                        </Typography>
+
+                        <Grid container spacing={3}>
+                            {reportTemplates.map((template) => (
+                                <Grid item xs={12} key={template.id}>
+                                    <Accordion>
+                                        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                                            <Stack direction="row" alignItems="center" spacing={2}>
+                                                <Box sx={{ color: `${getCategoryColor(template.category)}.main` }}>
+                                                    {template.icon}
+                                                </Box>
+                                                <Box>
+                                                    <Typography variant="h6">
+                                                        {template.name}
+                                                    </Typography>
+                                                    <Typography variant="body2" color="text.secondary">
+                                                        {template.description}
+                                                    </Typography>
+                                                </Box>
+                                            </Stack>
+                                        </AccordionSummary>
+                                        <AccordionDetails>
+                                            <Grid container spacing={2}>
+                                                <Grid item xs={12} md={6}>
+                                                    <Typography variant="subtitle2" gutterBottom>
+                                                        Parámetros Disponibles:
+                                                    </Typography>
+                                                    <List dense>
+                                                        {template.parameters.map((param, index) => (
+                                                            <ListItem key={index}>
+                                                                <ListItemText
+                                                                    primary={param.label}
+                                                                    secondary={`Tipo: ${param.type} ${param.required ? '(Requerido)' : '(Opcional)'}`}
+                                                                />
+                                                            </ListItem>
+                                                        ))}
+                                                    </List>
+                                                </Grid>
+                                                <Grid item xs={12} md={6}>
+                                                    <Stack spacing={2}>
+                                                        <Typography variant="subtitle2">
+                                                            Información del Reporte:
+                                                        </Typography>
+                                                        <Box>
+                                                            <Typography variant="body2">
+                                                                <strong>Categoría:</strong> {template.category}
+                                                            </Typography>
+                                                            <Typography variant="body2">
+                                                                <strong>Tiempo estimado:</strong> {template.estimatedTime}
+                                                            </Typography>
+                                                            <Typography variant="body2">
+                                                                <strong>Parámetros:</strong> {template.parameters.length}
+                                                            </Typography>
+                                                        </Box>
+                                                        <Button
+                                                            variant="contained"
+                                                            color={getCategoryColor(template.category)}
+                                                            onClick={() => handleGenerateReport(template)}
+                                                            fullWidth
+                                                        >
+                                                            Configurar y Generar
+                                                        </Button>
+                                                    </Stack>
+                                                </Grid>
+                                            </Grid>
+                                        </AccordionDetails>
+                                    </Accordion>
+                                </Grid>
+                            ))}
+                        </Grid>
+                    </TabPanel>
+                </Paper>
+
+                {/* Dialog para generar reporte */}
+                <Dialog
+                    open={showGenerateDialog}
+                    onClose={() => setShowGenerateDialog(false)}
+                    maxWidth="md"
+                    fullWidth
+                >
+                    <DialogTitle>
+                        Generar Reporte: {selectedTemplate?.name}
+                    </DialogTitle>
+                    <DialogContent>
+                        {selectedTemplate && (
+                            <Stack spacing={3} sx={{ mt: 2 }}>
+                                <Typography variant="body2" color="text.secondary">
+                                    {selectedTemplate.description}
+                                </Typography>
+
+                                {selectedTemplate.parameters.map((param) => (
+                                    <Box key={param.name}>
+                                        {param.type === 'date' && (
+                                            <TextField
+                                                fullWidth
+                                                type="date"
                                                 label={param.label}
+                                                value={reportParams[param.name] || ''}
                                                 onChange={(e) => setReportParams(prev => ({
                                                     ...prev,
                                                     [param.name]: e.target.value
                                                 }))}
-                                            >
-                                                {param.options?.map((option) => (
-                                                    <MenuItem key={option} value={option}>
-                                                        {option}
-                                                    </MenuItem>
-                                                ))}
-                                            </Select>
-                                        </FormControl>
-                                    )}
+                                                required={param.required}
+                                                InputLabelProps={{ shrink: true }}
+                                            />
+                                        )}
 
-                                    {param.type === 'boolean' && (
-                                        <FormControlLabel
-                                            control={
-                                                <Checkbox
-                                                    checked={reportParams[param.name] ?? param.defaultValue ?? false}
+                                        {param.type === 'select' && (
+                                            <FormControl fullWidth>
+                                                <InputLabel>{param.label}</InputLabel>
+                                                <Select
+                                                    value={reportParams[param.name] || param.options?.[0] || ''}
+                                                    label={param.label}
                                                     onChange={(e) => setReportParams(prev => ({
                                                         ...prev,
-                                                        [param.name]: e.target.checked
+                                                        [param.name]: e.target.value
                                                     }))}
-                                                />
-                                            }
-                                            label={param.label}
-                                        />
-                                    )}
-                                </Box>
-                            ))}
-                        </Stack>
-                    )}
-                </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setShowGenerateDialog(false)}>
-                        Cancelar
-                    </Button>
-                    <Button
-                        onClick={handleGenerateConfirm}
-                        variant="contained"
-                        disabled={generatingReport}
-                        startIcon={generatingReport ? <CircularProgress size={20} /> : <AddIcon />}
-                    >
-                        {generatingReport ? 'Generando...' : 'Generar Reporte'}
-                    </Button>
-                </DialogActions>
-            </Dialog>
+                                                >
+                                                    {param.options?.map((option) => (
+                                                        <MenuItem key={option} value={option}>
+                                                            {option}
+                                                        </MenuItem>
+                                                    ))}
+                                                </Select>
+                                            </FormControl>
+                                        )}
 
-            {/* Información adicional */}
-            <Box sx={{ mt: 4 }}>
-                <Paper elevation={1} sx={{ p: 3, bgcolor: 'grey.50' }}>
-                    <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center' }}>
-                        <CompanyIcon sx={{ mr: 1 }} />
-                        Información del Sistema de Reportes Personalizados
-                    </Typography>
-                    <Grid container spacing={2}>
-                        <Grid item xs={12} md={6}>
-                            <Typography variant="body2" color="text.secondary" gutterBottom>
-                                <strong>Alineación Dashboard:</strong> Reportes estructurados según las 4 pestañas principales del dashboard ejecutivo
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary" gutterBottom>
-                                <strong>Duración:</strong> Los reportes tienen una duración de 180 días antes de expirar automáticamente
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary" gutterBottom>
-                                <strong>Seguridad:</strong> Todos los reportes se almacenan con cifrado y acceso restringido por organización
-                            </Typography>
+                                        {param.type === 'boolean' && (
+                                            <FormControlLabel
+                                                control={
+                                                    <Checkbox
+                                                        checked={reportParams[param.name] ?? param.defaultValue ?? false}
+                                                        onChange={(e) => setReportParams(prev => ({
+                                                            ...prev,
+                                                            [param.name]: e.target.checked
+                                                        }))}
+                                                    />
+                                                }
+                                                label={param.label}
+                                            />
+                                        )}
+                                    </Box>
+                                ))}
+                            </Stack>
+                        )}
+                    </DialogContent>
+                    <DialogActions>
+                        <Button onClick={() => setShowGenerateDialog(false)}>
+                            Cancelar
+                        </Button>
+                        <Button
+                            onClick={handleGenerateConfirm}
+                            variant="contained"
+                            disabled={generatingReport}
+                            startIcon={generatingReport ? <CircularProgress size={20} /> : <AddIcon />}
+                        >
+                            {generatingReport ? 'Generando...' : 'Generar Reporte'}
+                        </Button>
+                    </DialogActions>
+                </Dialog>
+
+                {/* Información adicional */}
+                <Box sx={{ mt: 4 }}>
+                    <Paper elevation={1} sx={{ p: 3, bgcolor: 'grey.50' }}>
+                        <Typography variant="h6" gutterBottom sx={{ display: 'flex', alignItems: 'center' }}>
+                            <CompanyIcon sx={{ mr: 1 }} />
+                            Información del Sistema de Reportes Personalizados
+                        </Typography>
+                        <Grid container spacing={2}>
+                            <Grid item xs={12} md={6}>
+                                <Typography variant="body2" color="text.secondary" gutterBottom>
+                                    <strong>Alineación Dashboard:</strong> Reportes estructurados según las 4 pestañas principales del dashboard ejecutivo
+                                </Typography>
+                                <Typography variant="body2" color="text.secondary" gutterBottom>
+                                    <strong>Duración:</strong> Los reportes tienen una duración de 180 días antes de expirar automáticamente
+                                </Typography>
+                                <Typography variant="body2" color="text.secondary" gutterBottom>
+                                    <strong>Seguridad:</strong> Todos los reportes se almacenan con cifrado y acceso restringido por organización
+                                </Typography>
+                            </Grid>
+                            <Grid item xs={12} md={6}>
+                                <Typography variant="body2" color="text.secondary" gutterBottom>
+                                    <strong>Formatos:</strong> PDF profesional con logos, tablas y gráficas especializadas
+                                </Typography>
+                                <Typography variant="body2" color="text.secondary" gutterBottom>
+                                    <strong>Integración IA:</strong> Recomendaciones y análisis predictivo incluidos en reportes especializados
+                                </Typography>
+                                <Typography variant="body2" color="text.secondary" gutterBottom>
+                                    <strong>Personalización:</strong> Parámetros configurables según necesidades específicas de cada módulo
+                                </Typography>
+                            </Grid>
                         </Grid>
-                        <Grid item xs={12} md={6}>
-                            <Typography variant="body2" color="text.secondary" gutterBottom>
-                                <strong>Formatos:</strong> PDF profesional con logos, tablas y gráficas especializadas
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary" gutterBottom>
-                                <strong>Integración IA:</strong> Recomendaciones y análisis predictivo incluidos en reportes especializados
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary" gutterBottom>
-                                <strong>Personalización:</strong> Parámetros configurables según necesidades específicas de cada módulo
-                            </Typography>
-                        </Grid>
-                    </Grid>
-                </Paper>
-            </Box>
-        </Container>
+                    </Paper>
+                </Box>
+            </Container>
         </ErrorBoundary>
     );
 };

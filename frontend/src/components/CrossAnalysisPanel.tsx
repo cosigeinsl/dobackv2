@@ -1,13 +1,11 @@
-import {
-    PanTool as BrakingIcon,
-    DoubleArrow as CorrelationIcon,
-    Error as CriticalIcon,
-    Settings as EngineIcon,
-    CompareArrows as RollIcon,
-    Speed as SpeedIcon,
-    TurnSlightRight as TurningIcon,
-    WarningAmber as WarningIcon
-} from '@mui/icons-material';
+import RollIcon from '@mui/icons-material/CompareArrows';
+import CorrelationIcon from '@mui/icons-material/DoubleArrow';
+import CriticalIcon from '@mui/icons-material/Error';
+import BrakingIcon from '@mui/icons-material/PanTool';
+import EngineIcon from '@mui/icons-material/Settings';
+import SpeedIcon from '@mui/icons-material/Speed';
+import TurningIcon from '@mui/icons-material/TurnSlightRight';
+import WarningIcon from '@mui/icons-material/WarningAmber';
 import {
     Timeline,
     TimelineConnector,
@@ -17,19 +15,17 @@ import {
     TimelineOppositeContent,
     TimelineSeparator
 } from '@mui/lab';
-import {
-    Alert,
-    Box,
-    Card,
-    CardContent,
-    Chip,
-    Divider,
-    Grid,
-    LinearProgress,
-    Paper,
-    Typography,
-    useTheme
-} from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Divider from '@mui/material/Divider';
+import Grid from '@mui/material/Grid';
+import LinearProgress from '@mui/material/LinearProgress';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import { useEffect, useState } from 'react';
 import { t } from "../i18n";
 
@@ -287,6 +283,7 @@ const CrossAnalysisPanel = ({ stabilityData, canData, onEventsDetected }: CrossA
 
             return () => clearTimeout(timer);
         }
+        return undefined;
     }, [stabilityData, canData, onEventsDetected]);
 
     // Crear eventos de línea de tiempo a partir de eventos cruzados

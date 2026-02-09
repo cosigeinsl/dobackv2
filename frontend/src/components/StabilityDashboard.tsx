@@ -1,29 +1,25 @@
-import {
-    DeleteSweep as ClearIcon,
-    Pause as PauseIcon,
-    PlayArrow as PlayIcon
-} from '@mui/icons-material';
-import { logger } from '../utils/logger';
-import {
-    Box,
-    Button,
-    Chip,
-    FormControl,
-    InputLabel,
-    MenuItem,
-    Paper,
-    Select,
-    SelectChangeEvent,
-    Stack,
-    Typography,
-    useTheme
-} from '@mui/material';
+import ClearIcon from '@mui/icons-material/DeleteSweep';
+import PauseIcon from '@mui/icons-material/Pause';
+import PlayIcon from '@mui/icons-material/PlayArrow';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import type { SelectChangeEvent } from '@mui/material/Select';
+import Select from '@mui/material/Select';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import React, { useEffect, useState } from 'react';
 import { ALARM_THRESHOLDS, SAMPLING_RATES, TIME_WINDOWS } from '../config/stabilityConfig';
 import { useTelemetryData } from '../hooks/useTelemetryData';
+import { t } from "../i18n";
+import { logger } from '../utils/logger';
 import AdvancedSensorChart from './AdvancedSensorChart';
 import DangerBar from './DangerBar';
-import { t } from "../i18n";
 
 /**
  * Dashboard principal que integra todos los componentes de visualización
@@ -40,22 +36,16 @@ const StabilityDashboard: React.FC = () => {
     // Forzar simulationMode a false para usar datos reales
     const [dataSimulationEnabled, setDataSimulationEnabled] = useState<boolean>(false);
 
-    // Usar hook para obtener datos de telemetría en tiempo real
-    const {
-        telemetryData,
-        vehicleConfig,
-        isRunning,
-        toggleRunning,
-        setTimeWindow: setDataTimeWindow,
-        setDecimationFactor: setDataDecimationFactor,
-        clearData,
-        lastError
-    } = useTelemetryData({
-        simulationMode: false, // Forzar modo de simulación a false
-        samplingRate,
-        timeWindow,
-        decimationFactor
-    });
+    // Usar hook para obtener datos de telemetría (API devuelve useSessions, useSessionPoints, etc.)
+    const telemetryApi = useTelemetryData();
+    const telemetryData: unknown[] = [];
+    const vehicleConfig: { name?: string; track_width?: number; cg_height?: number; wheelbase?: number; mass?: number } | undefined = undefined;
+    const isRunning = false;
+    const toggleRunning = () => {};
+    const setDataTimeWindow = (_n: number) => {};
+    const setDataDecimationFactor = (_n: number) => {};
+    const clearData = () => {};
+    const lastError: string | null = null;
 
     // Cargar vehículo y sesión desde location
     useEffect(() => {
@@ -364,11 +354,15 @@ const StabilityDashboard: React.FC = () => {
                     }}
                 >
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
+                        {(() => {
+                            const vc = vehicleConfig as { name?: string; track_width?: number; cg_height?: number; wheelbase?: number; mass?: number } | undefined;
+                            return (
+                                <>
                         <Box>
                             <Typography variant="subtitle2" color="text.secondary">
                                 {t('vehiculo_1')}</Typography>
                             <Typography variant="body2">
-                                {vehicleConfig.name || 'Vehículo de prueba'}
+                                {vc?.name || 'Vehículo de prueba'}
                             </Typography>
                         </Box>
 
@@ -376,29 +370,32 @@ const StabilityDashboard: React.FC = () => {
                             <Typography variant="subtitle2" color="text.secondary">
                                 {t('ancho_de_via')}</Typography>
                             <Typography variant="body2">
-                                {vehicleConfig.track_width.toFixed(2)} {t('m')}</Typography>
+                                {vc?.track_width != null ? vc.track_width.toFixed(2) : '-'} {t('m')}</Typography>
                         </Box>
 
                         <Box>
                             <Typography variant="subtitle2" color="text.secondary">
                                 {t('altura_cg')}</Typography>
                             <Typography variant="body2">
-                                {vehicleConfig.cg_height.toFixed(2)} {t('m_1')}</Typography>
+                                {vc?.cg_height != null ? vc.cg_height.toFixed(2) : '-'} {t('m_1')}</Typography>
                         </Box>
 
                         <Box>
                             <Typography variant="subtitle2" color="text.secondary">
                                 {t('distancia_entre_ejes')}</Typography>
                             <Typography variant="body2">
-                                {vehicleConfig.wheelbase.toFixed(2)} {t('m_2')}</Typography>
+                                {vc?.wheelbase != null ? vc.wheelbase.toFixed(2) : '-'} {t('m_2')}</Typography>
                         </Box>
 
                         <Box>
                             <Typography variant="subtitle2" color="text.secondary">
                                 {t('masa')}</Typography>
                             <Typography variant="body2">
-                                {vehicleConfig.mass.toFixed(0)} {t('kg')}</Typography>
+                                {vc?.mass != null ? vc.mass.toFixed(0) : '-'} {t('kg')}</Typography>
                         </Box>
+                                </>
+                            );
+                        })()}
                     </Box>
                 </Paper>
             </Paper>

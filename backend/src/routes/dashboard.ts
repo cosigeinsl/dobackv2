@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { DashboardController } from '../controllers/DashboardController';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
+import { sendError, sendNotFoundError } from '../utils/apiResponse';
 import { logger } from '../utils/logger';
 
 const router = Router();
@@ -24,6 +25,16 @@ router.use((req, res, next) => {
     next();
 });
 
+// GET /api/dashboard/metrics — alias de /stats (documentado en Swagger)
+router.get('/metrics', async (req, res) => {
+    try {
+        await dashboardController.getStats(req, res);
+    } catch (error) {
+        logger.error('Error en /metrics', { error });
+        sendError(res, 'Error al obtener métricas', 500);
+    }
+});
+
 // ⚠️ DEPRECATED: Endpoint legacy no usado por el frontend actual.
 // Pendiente de eliminación en una fase futura.
 // Solo accesible por ADMIN si tiene algún uso residual interno del equipo.
@@ -33,7 +44,8 @@ router.get('/metrics/vehicles-ids', async (req, res) => {
         const vehicleIds = kpis.map(kpi => kpi.vehicleId);
         res.json({ vehicleIds });
     } catch (error) {
-        res.status(500).json({ error: 'Error al obtener vehicleIds', details: error });
+        logger.error('Error en /metrics/vehicles-ids', { error });
+        sendError(res, 'Error al obtener vehicleIds', 500);
     }
 });
 
@@ -48,11 +60,12 @@ router.get('/metrics/vehicles/:vehicleId', async (req, res) => {
             orderBy: { date: 'desc' }
         });
         if (!kpi) {
-            return res.status(404).json({ error: 'No KPI found' });
+            return sendNotFoundError(res, 'KPI');
         }
         res.json(kpi);
     } catch (error) {
-        res.status(500).json({ error: 'Error al obtener KPI', details: error });
+        logger.error('Error en /metrics/vehicles/:vehicleId', { error });
+        sendError(res, 'Error al obtener KPI', 500);
     }
 });
 
@@ -61,7 +74,7 @@ router.get('/metrics/vehicles/:vehicleId', async (req, res) => {
 router.get('/stats', async (req, res) => {
     const tStart = Date.now();
     try {
-        // ✅ CORRECCIÓN P9: Eliminar req.query.organizationId - el controlador usa req.user.organizationId
+        // ✅ Controlador usa req.orgId (requireOrg)
         // Aplicar filtros globales si están presentes
         const filters = {
             vehicles: req.query.vehicles ? (req.query.vehicles as string).split(',') : [],
@@ -80,11 +93,7 @@ router.get('/stats', async (req, res) => {
         logger.info('⏱️ /api/dashboard/stats', { totalMs });
     } catch (error) {
         logger.error('Error en ruta /stats:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error interno del servidor',
-            error: process.env.NODE_ENV === 'development' ? error : undefined
-        });
+        sendError(res, 'Error interno del servidor', 500);
     }
 });
 
@@ -97,11 +106,7 @@ router.get('/vehicles', async (req, res) => {
         logger.info('⏱️ /api/dashboard/vehicles', { totalMs });
     } catch (error) {
         logger.error('Error en ruta /vehicles:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error interno del servidor',
-            error: process.env.NODE_ENV === 'development' ? error : undefined
-        });
+        sendError(res, 'Error interno del servidor', 500);
     }
 });
 
@@ -111,11 +116,7 @@ router.get('/sessions', async (req, res) => {
         await dashboardController.getRecentSessions(req, res);
     } catch (error) {
         logger.error('Error en ruta /sessions:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error interno del servidor',
-            error: process.env.NODE_ENV === 'development' ? error : undefined
-        });
+        sendError(res, 'Error interno del servidor', 500);
     }
 });
 
@@ -125,11 +126,7 @@ router.get('/alarms', async (req, res) => {
         await dashboardController.getAlarmsByType(req, res);
     } catch (error) {
         logger.error('Error en ruta /alarms:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error interno del servidor',
-            error: process.env.NODE_ENV === 'development' ? error : undefined
-        });
+        sendError(res, 'Error interno del servidor', 500);
     }
 });
 

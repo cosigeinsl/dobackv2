@@ -1,40 +1,36 @@
-import {
-    CloudUpload as CloudUploadIcon,
-    FlashOn as RotativoIcon,
-    Public as GpsIcon,
-    ShowChart as StabilityIcon,
-    Add as AddIcon,
-    CheckCircle as CheckCircleIcon
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogActions,
-    FormControl,
-    Grid,
-    InputLabel,
-    MenuItem,
-    Paper,
-    Select,
-    Step,
-    StepLabel,
-    Stepper,
-    TextField,
-    Typography,
-    Chip,
-    Divider
-} from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+import RotativoIcon from '@mui/icons-material/FlashOn';
+import GpsIcon from '@mui/icons-material/Public';
+import StabilityIcon from '@mui/icons-material/ShowChart';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
+import FormControl from '@mui/material/FormControl';
+import Grid from '@mui/material/Grid';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
 import type { SelectChangeEvent } from '@mui/material/Select';
+import Select from '@mui/material/Select';
+import Step from '@mui/material/Step';
+import StepLabel from '@mui/material/StepLabel';
+import Stepper from '@mui/material/Stepper';
 import { styled } from '@mui/material/styles';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { useEffect, useState, type ReactNode } from 'react';
 import { apiService } from '../../services/api';
-import { createVehicle, type Vehicle } from '../../services/vehicles';
+import { type Vehicle } from '../../services/vehicles';
 
 interface FileSelection {
     file: File | null;
@@ -126,7 +122,7 @@ export const SubidaManualPage = () => {
     const [error, setError] = useState<string | null>(null);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const [uploadSummary, setUploadSummary] = useState<UploadSummary | null>(null);
-    
+
     // Estado para archivos seleccionados
     const [selectedFiles, setSelectedFiles] = useState<FileSelection[]>([
         { file: null, ...FILE_TYPES[0] },
@@ -186,7 +182,7 @@ export const SubidaManualPage = () => {
             setError(`El archivo "${file.name}" (${sizeMB} MB) supera el límite de 100 MB.`);
             return;
         }
-        setSelectedFiles(prev => prev.map(item => 
+        setSelectedFiles(prev => prev.map(item =>
             item.type === type ? { ...item, file } : item
         ));
         setError(null);
@@ -216,7 +212,7 @@ export const SubidaManualPage = () => {
             };
 
             const response = await apiService.post('/api/vehicles', vehicleData);
-            
+
             if (response.success && response.data) {
                 const newVehicle = response.data;
                 setVehicles(prev => [...prev, newVehicle]);
@@ -260,7 +256,7 @@ export const SubidaManualPage = () => {
 
         try {
             const formData = new FormData();
-            
+
             // Agregar archivos con los nombres de campo correctos
             filesToUpload.forEach(({ file, type }) => {
                 if (file) {
@@ -290,7 +286,7 @@ export const SubidaManualPage = () => {
                 setSuccessMessage(response.message ?? 'Archivos enviados para procesamiento correctamente.');
                 setUploadSummary(response.summary ?? null);
                 setActiveStep(1);
-                
+
                 // Limpiar archivos seleccionados después de éxito
                 setTimeout(() => {
                     setSelectedFiles([
@@ -323,8 +319,16 @@ export const SubidaManualPage = () => {
     const canUpload = selectedVehicle && selectedFilesCount > 0 && !loading;
 
     return (
-        <Box sx={{ p: { xs: 2, md: 3 } }}>
-            <Card elevation={4}>
+        <Box sx={{ minHeight: '100%', bgcolor: '#f8fafc', p: { xs: 2, md: 3 } }}>
+            <Card
+                elevation={0}
+                sx={{
+                    borderRadius: 2,
+                    border: '1px solid #f1f5f9',
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
+                    overflow: 'hidden'
+                }}
+            >
                 <CardContent sx={{ p: { xs: 3, md: 4 } }}>
                     <Stepper activeStep={activeStep} alternativeLabel sx={{ mb: 4 }}>
                         {steps.map((label) => (
@@ -392,25 +396,26 @@ export const SubidaManualPage = () => {
                                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                                     Selecciona uno o más archivos. Puedes subir Estabilidad, GPS y Rotativo simultáneamente.
                                 </Typography>
-                                
+
                                 <Grid container spacing={2}>
                                     {selectedFiles.map((fileSelection) => (
                                         <Grid item xs={12} md={4} key={fileSelection.type}>
                                             <Paper
-                                                elevation={fileSelection.file ? 4 : 1}
+                                                elevation={0}
                                                 sx={{
                                                     p: 2.5,
                                                     borderRadius: 2,
-                                                    border: fileSelection.file 
-                                                        ? `2px solid ${fileSelection.color}` 
-                                                        : '1px solid #e0e0e0',
-                                                    backgroundColor: fileSelection.file 
-                                                        ? `${fileSelection.color}14` 
-                                                        : 'background.paper',
+                                                    border: fileSelection.file
+                                                        ? `1px solid ${fileSelection.color}99`
+                                                        : '1px solid #f1f5f9',
+                                                    backgroundColor: fileSelection.file
+                                                        ? `${fileSelection.color}14`
+                                                        : '#ffffff',
+                                                    boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
                                                     transition: 'all 0.2s ease-in-out',
                                                     '&:hover': {
-                                                        transform: 'translateY(-2px)',
-                                                        boxShadow: 4
+                                                        transform: 'translateY(-1px)',
+                                                        boxShadow: '0 2px 6px rgba(0,0,0,0.08)'
                                                     }
                                                 }}
                                             >
@@ -423,12 +428,12 @@ export const SubidaManualPage = () => {
                                                         <CheckCircleIcon sx={{ color: fileSelection.color }} />
                                                     )}
                                                 </Box>
-                                                
+
                                                 {fileSelection.file ? (
                                                     <Box>
-                                                        <Chip 
-                                                            label={fileSelection.file.name} 
-                                                            size="small" 
+                                                        <Chip
+                                                            label={fileSelection.file.name}
+                                                            size="small"
                                                             sx={{ mb: 1, maxWidth: '100%' }}
                                                             onDelete={() => handleFileChange(fileSelection.type, null)}
                                                         />
@@ -453,13 +458,13 @@ export const SubidaManualPage = () => {
                                                         }}
                                                     >
                                                         Seleccionar archivo
-                                                        <VisuallyHiddenInput 
-                                                            accept=".txt" 
-                                                            type="file" 
+                                                        <VisuallyHiddenInput
+                                                            accept=".txt"
+                                                            type="file"
                                                             onChange={(e) => {
                                                                 const file = e.target.files?.[0] || null;
                                                                 handleFileChange(fileSelection.type, file);
-                                                            }} 
+                                                            }}
                                                         />
                                                     </Button>
                                                 )}
@@ -606,9 +611,9 @@ export const SubidaManualPage = () => {
                     <Button onClick={() => setShowCreateVehicle(false)} disabled={creatingVehicle}>
                         Cancelar
                     </Button>
-                    <Button 
-                        onClick={handleCreateVehicle} 
-                        variant="contained" 
+                    <Button
+                        onClick={handleCreateVehicle}
+                        variant="contained"
                         disabled={creatingVehicle || !newVehicleData.name.trim()}
                     >
                         {creatingVehicle ? 'Creando...' : 'Crear'}

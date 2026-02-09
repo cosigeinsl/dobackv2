@@ -11,7 +11,7 @@ router.use(authenticate);
 router.get('/sessions', async (req, res) => {
     try {
         const userRole = req.user?.role;
-        const organizationId = req.user?.organizationId;
+        const organizationId = req.orgId;
         const { page = 1, limit = 20, vehicleId, from, to } = req.query;
 
         // Para usuarios ADMIN sin organización, devolver lista vacía
@@ -58,7 +58,7 @@ router.get('/sessions/:id', async (req, res) => {
     try {
         const { id } = req.params;
         const userRole = req.user?.role;
-        const organizationId = req.user?.organizationId;
+        const organizationId = req.orgId;
 
         // Para usuarios ADMIN sin organización, devolver sesión vacía
         if (!organizationId && userRole === 'ADMIN') {
@@ -89,7 +89,7 @@ router.get('/sessions/:id/points', async (req, res) => {
         const { id } = req.params;
         const { downsample = '5s' } = req.query;
         const userRole = req.user?.role;
-        const organizationId = req.user?.organizationId;
+        const organizationId = req.orgId;
 
         // Para usuarios ADMIN sin organización, devolver lista vacía
         if (!organizationId && userRole === 'ADMIN') {

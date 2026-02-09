@@ -1,4 +1,6 @@
-import { Alert, Snackbar, Stack } from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Snackbar from '@mui/material/Snackbar';
+import Stack from '@mui/material/Stack';
 import React, { useEffect, useState } from 'react';
 import { StabilityEvent } from '../types/stability';
 interface NotificationManagerProps {
@@ -31,7 +33,12 @@ export const NotificationManager: React.FC<NotificationManagerProps> = ({
     }, [currentNotification, notifications]);
 
     const getEventMessage = (event: StabilityEvent) => {
-        return `${event.message} - LTR: ${event.metrics.ltr.toFixed(2)}, SSF: ${event.metrics.ssf.toFixed(2)}, DRS: ${event.metrics.drs.toFixed(2)}`;
+        const msg = event.message ?? 'Evento de estabilidad';
+        const m = event.metrics;
+        if (m && (m.ltr != null || m.ssf != null || m.drs != null)) {
+            return `${msg} - LTR: ${(m.ltr ?? 0).toFixed(2)}, SSF: ${(m.ssf ?? 0).toFixed(2)}, DRS: ${(m.drs ?? 0).toFixed(2)}`;
+        }
+        return msg;
     };
 
     return (

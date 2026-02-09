@@ -53,7 +53,7 @@ export const DiagnosticPanel: React.FC = () => {
             setError(null);
 
             // Cargar datos de diagnóstico desde el backend
-            const response = await apiService.get<{ success: boolean; data: DiagnosticData }>('/api/diagnostics/dashboard');
+            const response = await apiService.get<DiagnosticData>('/api/diagnostics/dashboard');
 
             if (response.success && response.data) {
                 setData(response.data);

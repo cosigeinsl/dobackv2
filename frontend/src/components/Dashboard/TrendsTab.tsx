@@ -1,0 +1,186 @@
+/**
+ * M4-2: Tab Tendencias — series temporales desde GET /api/trends/kpis.
+ * Gráficas con datos reales; filtro de período 30/90/365 días.
+ */
+
+import Box from '@mui/material/Box';
+import FormControl from '@mui/material/FormControl';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Select from '@mui/material/Select';
+import Typography from '@mui/material/Typography';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+    CartesianGrid,
+    Legend,
+    Line,
+    LineChart,
+    ResponsiveContainer,
+    Tooltip,
+    XAxis,
+    YAxis,
+} from 'recharts';
+import { apiService } from '../../services/api';
+import { logger } from '../../utils/logger';
+
+const PERIODS = [30, 90, 365] as const;
+
+interface TrendsKpiPoint {
+    date: string;
+    totalTimeOperational: number;
+    totalTimeInPark: number;
+    totalTimeInWorkshop: number;
+    totalDistanceKm: number;
+    totalEvents: number;
+    clave0Minutes: number;
+    clave1Minutes: number;
+    clave2Minutes: number;
+    clave3Minutes: number;
+    clave4Minutes: number;
+    clave5Minutes: number;
+}
+
+interface TrendsKpisResponse {
+    success: boolean;
+    period?: number;
+    from?: string;
+    to?: string;
+    series?: TrendsKpiPoint[];
+}
+
+const formatMinutes = (mins: number) => {
+    if (mins < 60) return `${Math.round(mins)} min`;
+    const h = Math.floor(mins / 60);
+    const m = Math.round(mins % 60);
+    return m ? `${h}h ${m}m` : `${h}h`;
+};
+
+export const TrendsTab: React.FC = () => {
+    const [period, setPeriod] = useState<number>(30);
+    const [series, setSeries] = useState<TrendsKpiPoint[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+
+    const fetchTrends = useCallback(async (p: number) => {
+        setLoading(true);
+        setError(null);
+        try {
+            const res = await apiService.get<TrendsKpisResponse>(`/api/trends/kpis?period=${p}`);
+            const data = res.data ?? res;
+            if (data.success && Array.isArray(data.series)) {
+                setSeries(data.series);
+            } else {
+                setSeries([]);
+            }
+        } catch (e: unknown) {
+            const msg = e && typeof e === 'object' && 'message' in e ? String((e as any).message) : 'Error cargando tendencias';
+            logger.error('TrendsTab fetch error', { error: msg });
+            setError(msg);
+            setSeries([]);
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        fetchTrends(period);
+    }, [period, fetchTrends]);
+
+    const chartData = series.map((s) => ({
+        ...s,
+        totalTimeOperationalMin: s.totalTimeOperational / 60,
+        dateShort: s.date.slice(0, 7), // YYYY-MM para agrupar si hay muchos puntos
+    }));
+
+    return (
+        <Box sx={{ p: 2, width: '100%' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, flexWrap: 'wrap', gap: 1 }}>
+                <Typography variant="h6" color="text.primary">
+                    Tendencias KPIs
+                </Typography>
+                <FormControl size="small" sx={{ minWidth: 120 }}>
+                    <Select
+                        value={period}
+                        onChange={(e) => setPeriod(Number(e.target.value))}
+                        displayEmpty
+                        aria-label="Período en días"
+                    >
+                        {PERIODS.map((d) => (
+                            <MenuItem key={d} value={d}>
+                                Últimos {d} días
+                            </MenuItem>
+                        ))}
+                    </Select>
+                </FormControl>
+            </Box>
+
+            {error && (
+                <Typography color="error" sx={{ mb: 2 }}>
+                    {error}
+                </Typography>
+            )}
+
+            {loading && (
+                <Typography color="text.secondary">Cargando...</Typography>
+            )}
+
+            {!loading && !error && chartData.length === 0 && (
+                <Typography color="text.secondary">No hay datos de KPIs para el período seleccionado.</Typography>
+            )}
+
+            {!loading && chartData.length > 0 && (
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    <Paper variant="outlined" sx={{ p: 2 }}>
+                        <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                            Distancia (km) por día
+                        </Typography>
+                        <ResponsiveContainer width="100%" height={280}>
+                            <LineChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+                                <CartesianGrid strokeDasharray="3 3" />
+                                <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                                <YAxis tick={{ fontSize: 11 }} />
+                                <Tooltip formatter={(v: number) => [v?.toFixed(1) ?? 0, 'km']} labelFormatter={(l) => l} />
+                                <Legend />
+                                <Line type="monotone" dataKey="totalDistanceKm" name="Km" stroke="#0ea5e9" strokeWidth={2} dot={false} />
+                            </LineChart>
+                        </ResponsiveContainer>
+                    </Paper>
+
+                    <Paper variant="outlined" sx={{ p: 2 }}>
+                        <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                            Tiempo operacional (min) por día
+                        </Typography>
+                        <ResponsiveContainer width="100%" height={280}>
+                            <LineChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+                                <CartesianGrid strokeDasharray="3 3" />
+                                <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                                <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => (v >= 60 ? `${Math.round(v / 60)}h` : `${v}`)} />
+                                <Tooltip formatter={(v: number) => [formatMinutes(v), 'Tiempo']} labelFormatter={(l) => l} />
+                                <Legend />
+                                <Line type="monotone" dataKey="totalTimeOperationalMin" name="Operacional (min)" stroke="#22c55e" strokeWidth={2} dot={false} />
+                            </LineChart>
+                        </ResponsiveContainer>
+                    </Paper>
+
+                    <Paper variant="outlined" sx={{ p: 2 }}>
+                        <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                            Eventos por día
+                        </Typography>
+                        <ResponsiveContainer width="100%" height={280}>
+                            <LineChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+                                <CartesianGrid strokeDasharray="3 3" />
+                                <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                                <YAxis tick={{ fontSize: 11 }} />
+                                <Tooltip formatter={(v: number) => [v ?? 0, 'Eventos']} labelFormatter={(l) => l} />
+                                <Legend />
+                                <Line type="monotone" dataKey="totalEvents" name="Eventos" stroke="#f59e0b" strokeWidth={2} dot={false} />
+                            </LineChart>
+                        </ResponsiveContainer>
+                    </Paper>
+                </Box>
+            )}
+        </Box>
+    );
+};
+
+export default TrendsTab;

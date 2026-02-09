@@ -1,22 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { useFiltersContext } from '../contexts/FiltersContext';
+import { useOptionalFiltersContext } from '../contexts/FiltersContext';
 import { apiService } from '../services/api';
-import { DEFAULT_FILTERS, DEFAULT_FILTER_PRESETS, FilterPreset, FilterState, GlobalFilters, limitDateRange } from '../types/filters';
+import { DEFAULT_FILTERS, DEFAULT_FILTER_PRESETS, FilterPreset, FilterState, GlobalFilters } from '../types/filters';
 import { logger } from '../utils/logger';
 
 export const useGlobalFilters = () => {
-    // ⭐ USAR CONTEXT SI ESTÁ DISPONIBLE
-    try {
-        const contextValue = useFiltersContext();
-        if (contextValue) {
-            return contextValue;
-        }
-    } catch (error) {
-        // Si no hay context, continuar con la lógica original
-    }
-
-    // LÓGICA ORIGINAL (fallback)
+    // ⭐ Siempre llamar todos los hooks en el mismo orden (rules-of-hooks)
+    const contextValue = useOptionalFiltersContext();
     const { user } = useAuth();
     const [state, setState] = useState<FilterState>({
         filters: DEFAULT_FILTERS,
@@ -271,7 +262,7 @@ export const useGlobalFilters = () => {
             });
             hasLoadedRef.current = false;
             lastUserIdRef.current = user?.id;
-            lastOrgIdRef.current = user?.organizationId;
+            lastOrgIdRef.current = user?.organizationId ?? undefined;
         }
 
         // ✅ CORRECCIÓN: Solo cargar datos cuando el usuario esté completamente listo (con organizationId)
@@ -448,7 +439,7 @@ export const useGlobalFilters = () => {
     }, [saveFilters, vehicles]);
 
     // Filtrar vehículos por parque de bomberos
-    const selectFireStation = useCallback((fireStationId: string, preserveVehicles: boolean = false) => {
+    const selectFireStation = useCallback((fireStationId: string, preserveVehicles = false) => {
         setSelectedFireStation(fireStationId);
 
         if (!fireStationId) {
@@ -673,7 +664,7 @@ export const useGlobalFilters = () => {
             }
 
             const start = dateRange.start || (dateRange as any).startDate || (dateRange as any).from;
-            let end = dateRange.end || (dateRange as any).endDate || (dateRange as any).to;
+            const end = dateRange.end || (dateRange as any).endDate || (dateRange as any).to;
 
 
             return { start, end };
@@ -766,6 +757,11 @@ export const useGlobalFilters = () => {
         logger.info('🔄 MEMO FILTERS RECALCULADO con version:', filterVersion);
         return filtersObj;
     }, [state.filters, filterVersion]);
+
+    // ⭐ Si hay provider de filtros, devolver su valor (mismo orden de hooks siempre)
+    if (contextValue) {
+        return contextValue;
+    }
 
     return {
         // Estado

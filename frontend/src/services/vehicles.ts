@@ -1,3 +1,4 @@
+import { VehicleWithStats } from '../types/vehicle';
 import { apiService } from './api';
 
 export type VehicleStatus = 'ACTIVE' | 'MAINTENANCE' | 'INACTIVE' | 'REPAIR';
@@ -74,9 +75,17 @@ export async function deleteVehicle(id: string, token: string) {
   if (!response.success) throw new Error(response.message || 'Error al eliminar vehículo');
 }
 
+/** Obtiene un vehículo con estadísticas (para detalle). Id numérico por compatibilidad con rutas. */
+export async function getVehicleWithStats(id: number): Promise<VehicleWithStats> {
+  const response = await apiService.get(`/api/vehicles/${String(id)}`);
+  if (!response.success) throw new Error((response as { message?: string }).message || 'Error al obtener vehículo');
+  return (response as { data?: VehicleWithStats }).data as VehicleWithStats;
+}
+
 export const vehicleService = {
   getAllVehicles,
   getVehicleById,
+  getVehicleWithStats,
   createVehicle,
   updateVehicle,
   deleteVehicle,

@@ -8,56 +8,53 @@
  * @date 2025-01-15
  */
 
-import {
-    CalendarToday as CalendarIcon,
-    CheckCircle as CheckIcon,
-    DeleteForever as DeleteIcon,
-    Error as ErrorIcon,
-    ExpandMore as ExpandMoreIcon,
-    Folder as FolderIcon,
-    PlayArrow as PlayIcon,
-    Refresh as RefreshIcon,
-    RestartAlt as RestartIcon,
-    Schedule as ScheduleIcon,
-    Settings as SettingsIcon,
-    Timeline as TimelineIcon,
-    Visibility as VisibilityIcon,
-    VisibilityOff as VisibilityOffIcon,
-    Warning as WarningIcon
-} from '@mui/icons-material';
-import {
-    Accordion,
-    AccordionDetails,
-    AccordionSummary,
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Container,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    FormControl,
-    Grid,
-    InputLabel,
-    MenuItem,
-    Paper,
-    Select,
-    Snackbar,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    TextField,
-    Typography
-} from '@mui/material';
+import CalendarIcon from '@mui/icons-material/CalendarToday';
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import DeleteIcon from '@mui/icons-material/DeleteForever';
+import ErrorIcon from '@mui/icons-material/Error';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import FolderIcon from '@mui/icons-material/Folder';
+import PlayIcon from '@mui/icons-material/PlayArrow';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import RestartIcon from '@mui/icons-material/RestartAlt';
+import ScheduleIcon from '@mui/icons-material/Schedule';
+import SettingsIcon from '@mui/icons-material/Settings';
+import TimelineIcon from '@mui/icons-material/Timeline';
+import VisibilityIcon from '@mui/icons-material/Visibility';
+import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
+import WarningIcon from '@mui/icons-material/Warning';
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Container from '@mui/material/Container';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import FormControl from '@mui/material/FormControl';
+import Grid from '@mui/material/Grid';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Select from '@mui/material/Select';
+import Snackbar from '@mui/material/Snackbar';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
+import { INGESTION_ENDPOINTS } from '../config/api';
 import { useAuth } from '../contexts/AuthContext';
 import { apiService } from '../services/api';
 import { logger } from '../utils/logger';
@@ -209,7 +206,7 @@ const IngestionDashboard: React.FC = () => {
 
     const loadFileWatcherStatus = async () => {
         try {
-            const response = await apiService.get<{ success: boolean; status: { isWatching: boolean; autoProcess: boolean } }>('/api/ingestion/filewatcher/status');
+            const response = await apiService.get<{ success: boolean; status: { isWatching: boolean; autoProcess: boolean } }>(INGESTION_ENDPOINTS.FILEWATCHER_STATUS);
             if (response.success && response.status) {
                 setFileWatcherStatus(response.status);
             }
@@ -240,7 +237,7 @@ const IngestionDashboard: React.FC = () => {
         try {
             setDeletingVehicleData(true);
             const response = await apiService.post<{ success: boolean; message?: string; error?: string }>(
-                '/api/ingestion/delete-vehicle-all-data',
+                INGESTION_ENDPOINTS.DELETE_VEHICLE_ALL_DATA,
                 { vehicleId: vehicleToDeleteId }
             );
             if (response?.success) {
@@ -276,7 +273,7 @@ const IngestionDashboard: React.FC = () => {
         try {
             setFileWatcherLoading(true);
             const response = await apiService.post<{ success: boolean; message: string; status: { isWatching: boolean; autoProcess: boolean } }>(
-                '/api/ingestion/filewatcher/start',
+                INGESTION_ENDPOINTS.FILEWATCHER_START,
                 { autoProcess }
             );
 
@@ -306,7 +303,7 @@ const IngestionDashboard: React.FC = () => {
         try {
             setFileWatcherLoading(true);
             const response = await apiService.post<{ success: boolean; message: string; status: { isWatching: boolean; autoProcess: boolean } }>(
-                '/api/ingestion/filewatcher/stop'
+                INGESTION_ENDPOINTS.FILEWATCHER_STOP
             );
 
             if (response.success) {
@@ -352,7 +349,7 @@ const IngestionDashboard: React.FC = () => {
                     try {
                         logger.info(`🔍 Probando fecha: ${dateStr}`);
                         const dailyResponse = await apiService.get<{ success: boolean; data: DailySummary }>(
-                            `/api/ingestion/daily-summary?date=${dateStr}`
+                            INGESTION_ENDPOINTS.DAILY_SUMMARY(dateStr)
                         );
 
                         if (dailyResponse.success && dailyResponse.data && dailyResponse.data.summary.totalVehicles > 0) {
@@ -379,7 +376,7 @@ const IngestionDashboard: React.FC = () => {
                 }
             } else {
                 const dailyResponse = await apiService.get<{ success: boolean; data: DailySummary }>(
-                    `/api/ingestion/daily-summary?date=${dateToUse}`
+                    INGESTION_ENDPOINTS.DAILY_SUMMARY(dateToUse)
                 );
                 if (dailyResponse.success && dailyResponse.data) {
                     setDailySummary(dailyResponse.data);
@@ -387,13 +384,13 @@ const IngestionDashboard: React.FC = () => {
             }
 
             // Cargar resumen original
-            const summaryResponse = await apiService.get<{ success: boolean; data: IngestionSummary }>('/api/ingestion/summary');
+            const summaryResponse = await apiService.get<{ success: boolean; data: IngestionSummary }>(INGESTION_ENDPOINTS.SUMMARY);
             if (summaryResponse.success && summaryResponse.data) {
                 setSummary(summaryResponse.data);
             }
 
             // Cargar últimos jobs (filtrar CAN - no se procesa)
-            const jobsResponse = await apiService.get<{ success: boolean; data: { jobs: IngestionJob[] } }>('/api/ingestion/jobs?limit=50');
+            const jobsResponse = await apiService.get<{ success: boolean; data: { jobs: IngestionJob[] } }>(`${INGESTION_ENDPOINTS.JOBS}?limit=50`);
             if (jobsResponse.success && jobsResponse.data) {
                 // Filtrar CAN ya que no se procesa en el sistema de ingesta
                 const filteredJobs = jobsResponse.data.jobs.filter(job =>
@@ -466,7 +463,7 @@ const IngestionDashboard: React.FC = () => {
                 payload.startDate = scanStartDate;
             }
 
-            const response = await apiService.post<{ success: boolean; data: any }>('/api/ingestion/scan', payload);
+            const response = await apiService.post<{ success: boolean; data: any }>(INGESTION_ENDPOINTS.SCAN, payload);
 
             if (response.success) {
                 setSnackbar({
@@ -496,7 +493,7 @@ const IngestionDashboard: React.FC = () => {
             data: any;
             pendingJobsRemaining?: number;
             suggestContinue?: boolean;
-        }>('/api/ingestion/process', limit !== undefined ? { limit } : {});
+        }>(INGESTION_ENDPOINTS.PROCESS, limit !== undefined ? { limit } : {});
         if (!response.success) throw new Error(response.error || 'Error en procesamiento');
         return response;
     };
@@ -556,7 +553,7 @@ const IngestionDashboard: React.FC = () => {
                 payload.startDate = forceStartDate;
             }
 
-            const response = await apiService.post<{ success: boolean; data: any; message?: string }>('/api/ingestion/force-rescan', payload);
+            const response = await apiService.post<{ success: boolean; data: any; message?: string }>(INGESTION_ENDPOINTS.FORCE_RESCAN, payload);
 
             if (response.success) {
                 setSnackbar({
@@ -584,7 +581,7 @@ const IngestionDashboard: React.FC = () => {
         try {
             setFixingPending(true);
 
-            const response = await apiService.post<{ success: boolean; data: any; message?: string }>('/api/ingestion/fix-pending', {});
+            const response = await apiService.post<{ success: boolean; data: any; message?: string }>(INGESTION_ENDPOINTS.FIX_PENDING, {});
 
             if (response.success) {
                 const fixedCount = response.data?.fixed || 0;

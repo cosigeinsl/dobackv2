@@ -6,7 +6,7 @@ interface StabilityEventPopupProps {
     event: any;
 }
 
-const StabilityEventPopup: React.FC<StabilityEventPopupProps> = ({ event }) => {
+const StabilityEventPopup: React.FC<StabilityEventPopupProps> = ({ event }): React.ReactElement | null => {
     
     // Memoizar las coordenadas para evitar re-renderizados innecesarios
     const coords = useMemo(() => ({
@@ -330,5 +330,5 @@ const StabilityEventPopup: React.FC<StabilityEventPopupProps> = ({ event }) => {
     );
 };
 
-export default StabilityEventPopup;
+export default StabilityEventPopup as React.FC<StabilityEventPopupProps>;
 

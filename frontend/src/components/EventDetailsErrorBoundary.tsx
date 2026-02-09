@@ -1,5 +1,9 @@
-import { ErrorOutline as ErrorIcon, Refresh as RefreshIcon } from '@mui/icons-material';
-import { Alert, Box, Button, Typography } from '@mui/material';
+import ErrorIcon from '@mui/icons-material/ErrorOutline';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 import { logger } from '../utils/logger';
 
@@ -28,7 +32,7 @@ class EventDetailsErrorBoundary extends React.Component<ErrorBoundaryProps, Erro
     }
 
     componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-        logger.error('EventDetailsErrorBoundary capturó un error:', error, errorInfo);
+        logger.error('EventDetailsErrorBoundary capturó un error', { error: error.message, componentStack: errorInfo.componentStack });
         this.setState({
             error,
             errorInfo

@@ -7,8 +7,11 @@
  * @date 2025-12-09
  */
 
-import { Help as HelpIcon } from '@mui/icons-material';
-import { Box, IconButton, Tooltip, Typography } from '@mui/material';
+import HelpIcon from '@mui/icons-material/Help';
+import Box from '@mui/material/Box';
+import IconButton from '@mui/material/IconButton';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 
 interface ExplanationTooltipProps {
@@ -23,7 +26,7 @@ export const ExplanationTooltip: React.FC<ExplanationTooltipProps> = ({
     placement = 'top'
 }) => {
     const content = Array.isArray(explanation) ? explanation.join('\n') : explanation;
-    
+
     return (
         <Tooltip
             title={

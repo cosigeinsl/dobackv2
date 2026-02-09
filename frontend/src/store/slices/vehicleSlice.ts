@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import { vehicleService } from '../../services/vehicleService';
+import { vehicleService } from '../../services/vehicles';
 import { Vehicle } from '../../types';
 import { t } from "../../i18n";
 

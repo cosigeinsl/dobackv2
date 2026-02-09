@@ -143,11 +143,11 @@ export const useVehicleStats = (vehicleId: string): UseVehicleStatsReturn => {
                 logger.debug('Petición de estadísticas cancelada');
                 return;
             }
-
             const error = err instanceof Error ? err : new Error('Error desconocido');
             logger.error(`Error obteniendo estadísticas del vehículo ${vehicleId}:`, error);
             setError(error);
             setStats(null);
+            return;
         } finally {
             setLoading(false);
         }
@@ -232,12 +232,12 @@ export const useVehicleWithStats = (vehicleId: string): UseVehicleWithStatsRetur
                 logger.debug('Petición de datos del vehículo cancelada');
                 return;
             }
-
             const error = err instanceof Error ? err : new Error('Error desconocido');
             logger.error(`Error obteniendo datos del vehículo ${vehicleId}:`, error);
             setError(error);
             setVehicle(null);
             setStats(null);
+            return;
         } finally {
             setLoading(false);
         }

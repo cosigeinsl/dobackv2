@@ -5,6 +5,7 @@ import {
     PanelReportData,
     ReportFilters,
     ReportGenerationOptions,
+    ReportJobDTO,
     ReportSchedule,
     ReportTemplate,
     StabilityReportData,
@@ -38,8 +39,8 @@ export const useReports = () => {
             queryKey: ['reports', 'job', jobId],
             queryFn: () => ReportsAPI.getReportJob(jobId),
             staleTime: 5 * 1000, // 5 segundos
-            refetchInterval: (data) => {
-                // Solo refetch si el job está en progreso
+            refetchInterval: (query) => {
+                const data = query.state?.data as ReportJobDTO | undefined;
                 return data?.status === 'processing' || data?.status === 'pending' ? 5 * 1000 : false;
             },
             enabled: !!jobId,

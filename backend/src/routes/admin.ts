@@ -10,28 +10,42 @@
 import { Request, Response, Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
+import { requireRole } from '../middleware/authorization';
+import { requireOrg } from '../middleware/requireOrg';
 import { kpiCacheService } from '../services/KPICacheService';
+import { setMaintenanceMode } from '../services/maintenanceModeService';
+import { UserRole } from '../types/domain';
 import { createLogger } from '../utils/logger';
 
 const router = Router();
 const logger = createLogger('AdminAPI');
+
+/** Middleware: solo ADMIN o MANAGER; requireOrg garantiza req.orgId */
+const adminOrManager = [requireOrg, requireRole([UserRole.ADMIN, UserRole.MANAGER])];
+
+/**
+ * PUT /api/admin/maintenance-mode
+ * Activa o desactiva el modo mantenimiento del sistema (solo ADMIN).
+ */
+router.put('/maintenance-mode', authenticate, requireRole([UserRole.ADMIN]), async (req: Request, res: Response) => {
+    try {
+        const enabled = req.body?.enabled === true;
+        setMaintenanceMode(enabled);
+        logger.info('Modo mantenimiento actualizado', { enabled, userId: req.user?.id });
+        return res.json({ success: true, enabled });
+    } catch (error: any) {
+        logger.error('Error actualizando modo mantenimiento', error);
+        return res.status(500).json({ success: false, error: 'Error al actualizar modo mantenimiento' });
+    }
+});
 
 /**
  * POST /api/admin/delete-all-data
  * Elimina TODOS los datos de una organización
  * ⚠️ ACCIÓN IRREVERSIBLE - Para ADMIN o MANAGER
  */
-router.post('/delete-all-data', authenticate, async (req: Request, res: Response) => {
+router.post('/delete-all-data', authenticate, ...adminOrManager, async (req: Request, res: Response) => {
     try {
-        // Verificar que el usuario es ADMIN o MANAGER
-        if (req.user?.role !== 'ADMIN' && req.user?.role !== 'MANAGER') {
-            logger.warn(`⚠️ Intento de borrado total por usuario no autorizado: ${req.user?.id} (rol: ${req.user?.role})`);
-            return res.status(403).json({
-                success: false,
-                error: 'Solo usuarios ADMIN o MANAGER pueden ejecutar esta acción'
-            });
-        }
-
         const { confirmacion } = req.body;
 
         if (confirmacion !== 'ELIMINAR_TODO') {
@@ -41,7 +55,7 @@ router.post('/delete-all-data', authenticate, async (req: Request, res: Response
             });
         }
 
-        const orgId = req.user.organizationId;
+        const orgId = req.orgId;
 
         logger.warn(`🚨 BORRADO TOTAL DE DATOS iniciado`, {
             userId: req.user.id,
@@ -167,17 +181,8 @@ router.post('/delete-all-data', authenticate, async (req: Request, res: Response
  * Elimina TODOS los datos de un vehículo específico
  * ⚠️ ACCIÓN IRREVERSIBLE - Para ADMIN o MANAGER
  */
-router.post('/delete-vehicle-data', authenticate, async (req: Request, res: Response) => {
+router.post('/delete-vehicle-data', authenticate, ...adminOrManager, async (req: Request, res: Response) => {
     try {
-        // Verificar que el usuario es ADMIN o MANAGER
-        if (req.user?.role !== 'ADMIN' && req.user?.role !== 'MANAGER') {
-            logger.warn(`⚠️ Intento de borrado de vehículo por usuario no autorizado: ${req.user?.id} (rol: ${req.user?.role})`);
-            return res.status(403).json({
-                success: false,
-                error: 'Solo usuarios ADMIN o MANAGER pueden ejecutar esta acción'
-            });
-        }
-
         const { vehicleIdentifier, confirmacion } = req.body;
 
         if (!vehicleIdentifier) {
@@ -194,7 +199,7 @@ router.post('/delete-vehicle-data', authenticate, async (req: Request, res: Resp
             });
         }
 
-        const orgId = req.user.organizationId;
+        const orgId = req.orgId;
 
         // Buscar el vehículo por identificador dentro de la organización
         const vehicle = await prisma.vehicle.findFirst({

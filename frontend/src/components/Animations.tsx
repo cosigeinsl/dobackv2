@@ -1,4 +1,5 @@
-import { Box, keyframes } from '@mui/material';
+import Box from '@mui/material/Box';
+import { keyframes } from '@mui/material/styles';
 import React, { ReactNode, useEffect, useState } from 'react';
 
 // Definir keyframes para diferentes animaciones
@@ -143,9 +144,9 @@ export const StaggeredAnimation: React.FC<StaggeredAnimationProps> = ({
     if (trigger) {
       const timer = setTimeout(() => setIsVisible(true), delay * 1000);
       return () => clearTimeout(timer);
-    } else {
-      setIsVisible(false);
     }
+    setIsVisible(false);
+    return undefined;
   }, [trigger, delay]);
 
   const childrenArray = React.Children.toArray(children);

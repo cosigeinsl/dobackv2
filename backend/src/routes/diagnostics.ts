@@ -1,15 +1,21 @@
 import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 
 const router = Router();
 const prisma = new PrismaClient();
 
+// Mismo patrón que dashboard/panel: auth + org
+router.use(authenticate);
+router.use(requireOrg);
+
 /**
- * GET /api/diagnostics/dashboard
- * Obtiene datos de diagnóstico del dashboard
+ * Handler compartido: datos de diagnóstico del dashboard.
+ * Usado por GET /api/diagnostics y GET /api/diagnostics/dashboard.
  */
-router.get('/dashboard', async (req, res) => {
+async function getDiagnosticsDashboard(_req: import('express').Request, res: import('express').Response) {
     try {
         logger.info('Obteniendo datos de diagnóstico del dashboard');
 
@@ -110,7 +116,12 @@ router.get('/dashboard', async (req, res) => {
             details: (error as Error).message
         });
     }
-});
+}
+
+/** GET /api/diagnostics — alias de /dashboard (para que Swagger/GET raíz respondan 200) */
+router.get('/', getDiagnosticsDashboard);
+/** GET /api/diagnostics/dashboard — datos de diagnóstico del dashboard */
+router.get('/dashboard', getDiagnosticsDashboard);
 
 export default router;
 

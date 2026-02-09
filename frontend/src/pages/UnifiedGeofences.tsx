@@ -1,25 +1,20 @@
-import {
-    Analytics,
-    LocationOn,
-    Rule,
-    Settings
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    CircularProgress,
-    Paper,
-    Tab,
-    Tabs,
-    Typography
-} from '@mui/material';
+import Analytics from '@mui/icons-material/Analytics';
+import LocationOn from '@mui/icons-material/LocationOn';
+import Rule from '@mui/icons-material/Rule';
+import Settings from '@mui/icons-material/Settings';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
 import React, { Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ErrorBoundary from '../components/ErrorBoundary';
-import { OptimizedLoadingSpinner } from '../components/ui/OptimizedLoadingSpinner';
 import { GeofenceAnalytics } from '../components/geofences/GeofenceAnalytics';
 import { GeofenceMapManager } from '../components/geofences/GeofenceMapManager';
 import { GeofenceRulesManager } from '../components/geofences/GeofenceRulesManager';
+import { OptimizedLoadingSpinner } from '../components/ui/OptimizedLoadingSpinner';
 import { useAuth } from '../contexts/AuthContext';
 import { logger } from '../utils/logger';
 

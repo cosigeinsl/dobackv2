@@ -31,7 +31,7 @@ export class IndependentUploadController {
                 return;
             }
 
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 logger.warn('Intento de procesamiento sin organizationId');
                 res.status(400).json({ error: 'Usuario no tiene organización asignada' });
                 return;
@@ -41,7 +41,7 @@ export class IndependentUploadController {
             const vehicle = await prisma.vehicle.findFirst({
                 where: {
                     id: vehicleId,
-                    organizationId: req.user.organizationId
+                    organizationId: req.orgId
                 }
             });
 
@@ -71,7 +71,7 @@ export class IndependentUploadController {
 
             // Crear procesador independiente
             const processor = new IndependentDataProcessor({
-                organizationId: req.user.organizationId,
+                organizationId: req.orgId,
                 vehicleId: vehicle.id,
                 date: targetDate,
                 basePath: finalBasePath
@@ -120,7 +120,7 @@ export class IndependentUploadController {
                 user: req.user
             });
 
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 logger.warn('Intento de procesamiento sin organizationId');
                 res.status(400).json({ error: 'Usuario no tiene organización asignada' });
                 return;
@@ -129,7 +129,7 @@ export class IndependentUploadController {
             // Obtener todos los vehículos de la organización
             const vehicles = await prisma.vehicle.findMany({
                 where: {
-                    organizationId: req.user.organizationId,
+                    organizationId: req.orgId,
                     active: true
                 }
             });
@@ -168,7 +168,7 @@ export class IndependentUploadController {
                     }
 
                     const processor = new IndependentDataProcessor({
-                        organizationId: req.user.organizationId,
+                        organizationId: req.orgId,
                         vehicleId: vehicle.id,
                         date: targetDate,
                         basePath: vehiclePath
@@ -239,7 +239,7 @@ export class IndependentUploadController {
                 return;
             }
 
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 res.status(400).json({ error: 'Usuario no tiene organización asignada' });
                 return;
             }
@@ -248,7 +248,7 @@ export class IndependentUploadController {
             const vehicle = await prisma.vehicle.findFirst({
                 where: {
                     id: vehicleId,
-                    organizationId: req.user.organizationId
+                    organizationId: req.orgId
                 }
             });
 
@@ -261,7 +261,7 @@ export class IndependentUploadController {
             const recentSessions = await prisma.session.findMany({
                 where: {
                     vehicleId: vehicle.id,
-                    organizationId: req.user.organizationId
+                    organizationId: req.orgId
                 },
                 orderBy: {
                     createdAt: 'desc'
@@ -285,7 +285,7 @@ export class IndependentUploadController {
                     where: {
                         Session: {
                             vehicleId: vehicle.id,
-                            organizationId: req.user.organizationId
+                            organizationId: req.orgId
                         }
                     }
                 }),
@@ -293,7 +293,7 @@ export class IndependentUploadController {
                     where: {
                         Session: {
                             vehicleId: vehicle.id,
-                            organizationId: req.user.organizationId
+                            organizationId: req.orgId
                         }
                     }
                 }),
@@ -301,7 +301,7 @@ export class IndependentUploadController {
                     where: {
                         Session: {
                             vehicleId: vehicle.id,
-                            organizationId: req.user.organizationId
+                            organizationId: req.orgId
                         }
                     }
                 }),
@@ -309,7 +309,7 @@ export class IndependentUploadController {
                     where: {
                         Session: {
                             vehicleId: vehicle.id,
-                            organizationId: req.user.organizationId
+                            organizationId: req.orgId
                         }
                     }
                 })
@@ -358,7 +358,7 @@ export class IndependentUploadController {
      */
     async getProcessingStatistics(req: AuthenticatedRequest, res: Response): Promise<void> {
         try {
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 res.status(400).json({ error: 'Usuario no tiene organización asignada' });
                 return;
             }
@@ -367,40 +367,40 @@ export class IndependentUploadController {
             const stats = await prisma.$transaction([
                 prisma.vehicle.count({
                     where: {
-                        organizationId: req.user.organizationId,
+                        organizationId: req.orgId,
                         active: true
                     }
                 }),
                 prisma.session.count({
                     where: {
-                        organizationId: req.user.organizationId
+                        organizationId: req.orgId
                     }
                 }),
                 prisma.gpsMeasurement.count({
                     where: {
                         Session: {
-                            organizationId: req.user.organizationId
+                            organizationId: req.orgId
                         }
                     }
                 }),
                 prisma.stabilityMeasurement.count({
                     where: {
                         Session: {
-                            organizationId: req.user.organizationId
+                            organizationId: req.orgId
                         }
                     }
                 }),
                 prisma.canMeasurement.count({
                     where: {
                         Session: {
-                            organizationId: req.user.organizationId
+                            organizationId: req.orgId
                         }
                     }
                 }),
                 prisma.rotativoMeasurement.count({
                     where: {
                         Session: {
-                            organizationId: req.user.organizationId
+                            organizationId: req.orgId
                         }
                     }
                 })
@@ -412,7 +412,7 @@ export class IndependentUploadController {
             const topVehicles = await prisma.session.groupBy({
                 by: ['vehicleId'],
                 where: {
-                    organizationId: req.user.organizationId
+                    organizationId: req.orgId
                 },
                 _count: {
                     id: true
@@ -430,7 +430,7 @@ export class IndependentUploadController {
             const vehicles = await prisma.vehicle.findMany({
                 where: {
                     id: { in: vehicleIds },
-                    organizationId: req.user.organizationId
+                    organizationId: req.orgId
                 },
                 select: {
                     id: true,

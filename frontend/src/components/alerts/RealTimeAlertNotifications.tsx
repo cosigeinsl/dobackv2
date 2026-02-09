@@ -1,18 +1,14 @@
-import {
-    Close,
-    Error,
-    Info,
-    Notifications,
-    Warning
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    IconButton,
-    Slide,
-    Snackbar,
-    Typography
-} from '@mui/material';
+import Close from '@mui/icons-material/Close';
+import Error from '@mui/icons-material/Error';
+import Info from '@mui/icons-material/Info';
+import Notifications from '@mui/icons-material/Notifications';
+import Warning from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import IconButton from '@mui/material/IconButton';
+import Slide from '@mui/material/Slide';
+import Snackbar from '@mui/material/Snackbar';
+import Typography from '@mui/material/Typography';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
@@ -195,6 +191,7 @@ export const RealTimeAlertNotifications: React.FC<RealTimeAlertNotificationsProp
                 setCheckingInterval(null);
             };
         }
+        return undefined;
     }, [enabled, user?.organizationId, checkForNewAlerts]);
 
     // Limpiar intervalos al desmontar

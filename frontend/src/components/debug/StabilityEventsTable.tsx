@@ -7,10 +7,25 @@
  * @date 2025-12-09
  */
 
-import { Info as InfoIcon } from '@mui/icons-material';
-import { Box, Card, CardContent, Chip, Grid, IconButton, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography } from '@mui/material';
-import React, { useMemo, useState, memo, useCallback } from 'react';
-import type { StabilityEvent } from '../../../backend/src/services/debug/types';
+import InfoIcon from '@mui/icons-material/Info';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
+import React, { memo, useCallback, useMemo, useState } from 'react';
+import type { StabilityEvent } from '../../types/debug';
 
 interface StabilityEventsTableProps {
     eventos: StabilityEvent[];
@@ -34,12 +49,12 @@ export const StabilityEventsTable: React.FC<StabilityEventsTableProps> = memo(({
 
     const filteredEventos = useMemo(() => {
         return eventos.filter(evento => {
-            const matchesSearch = searchTerm === '' || 
+            const matchesSearch = searchTerm === '' ||
                 evento.tipo.toLowerCase().includes(searchTerm.toLowerCase()) ||
                 evento.descripcion.toLowerCase().includes(searchTerm.toLowerCase());
-            
+
             const matchesSeverity = severityFilter === 'ALL' || evento.severidad === severityFilter;
-            
+
             return matchesSearch && matchesSeverity;
         });
     }, [eventos, searchTerm, severityFilter]);
@@ -110,9 +125,9 @@ export const StabilityEventsTable: React.FC<StabilityEventsTableProps> = memo(({
                         </Typography>
                         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                             {Object.entries(porTipo).map(([tipo, count]) => (
-                                <Chip 
-                                    key={tipo} 
-                                    label={`${tipo}: ${count}`} 
+                                <Chip
+                                    key={tipo}
+                                    label={`${tipo}: ${count}`}
                                     color="default"
                                     variant="outlined"
                                     size="small"
@@ -126,8 +141,8 @@ export const StabilityEventsTable: React.FC<StabilityEventsTableProps> = memo(({
                         </Typography>
                         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                             {(porSeveridadAgrupada?.['GRAVE'] || 0) > 0 && (
-                                <Chip 
-                                    label={`GRAVE: ${porSeveridadAgrupada?.['GRAVE']}`} 
+                                <Chip
+                                    label={`GRAVE: ${porSeveridadAgrupada?.['GRAVE']}`}
                                     color="error"
                                     size="small"
                                     onClick={() => handleSeverityFilter('GRAVE')}
@@ -135,8 +150,8 @@ export const StabilityEventsTable: React.FC<StabilityEventsTableProps> = memo(({
                                 />
                             )}
                             {(porSeveridadAgrupada?.['MODERADA'] || 0) > 0 && (
-                                <Chip 
-                                    label={`MODERADA: ${porSeveridadAgrupada?.['MODERADA']}`} 
+                                <Chip
+                                    label={`MODERADA: ${porSeveridadAgrupada?.['MODERADA']}`}
                                     color="warning"
                                     size="small"
                                     onClick={() => handleSeverityFilter('MODERADA')}
@@ -144,8 +159,8 @@ export const StabilityEventsTable: React.FC<StabilityEventsTableProps> = memo(({
                                 />
                             )}
                             {(porSeveridadAgrupada?.['LEVE'] || 0) > 0 && (
-                                <Chip 
-                                    label={`LEVE: ${porSeveridadAgrupada?.['LEVE']}`} 
+                                <Chip
+                                    label={`LEVE: ${porSeveridadAgrupada?.['LEVE']}`}
                                     color="info"
                                     size="small"
                                     onClick={() => handleSeverityFilter('LEVE')}
@@ -185,17 +200,17 @@ export const StabilityEventsTable: React.FC<StabilityEventsTableProps> = memo(({
                         </TableHead>
                         <TableBody>
                             {filteredEventos.map((evento, idx) => (
-                                <TableRow 
+                                <TableRow
                                     key={idx}
                                     hover
                                     onClick={() => handleEventClick(evento)}
-                                    sx={{ 
+                                    sx={{
                                         cursor: onEventClick ? 'pointer' : 'default',
-                                        bgcolor: evento.severidad === 'GRAVE' ? 'error.50' : 
-                                                evento.severidad === 'MODERADA' ? 'warning.50' : 'inherit',
+                                        bgcolor: evento.severidad === 'GRAVE' ? 'error.50' :
+                                            evento.severidad === 'MODERADA' ? 'warning.50' : 'inherit',
                                         '&:hover': {
-                                            bgcolor: evento.severidad === 'GRAVE' ? 'error.100' : 
-                                                    evento.severidad === 'MODERADA' ? 'warning.100' : 'grey.100'
+                                            bgcolor: evento.severidad === 'GRAVE' ? 'error.100' :
+                                                evento.severidad === 'MODERADA' ? 'warning.100' : 'grey.100'
                                         }
                                     }}
                                 >
@@ -208,12 +223,12 @@ export const StabilityEventsTable: React.FC<StabilityEventsTableProps> = memo(({
                                         </Typography>
                                     </TableCell>
                                     <TableCell>
-                                        <Chip 
+                                        <Chip
                                             label={evento.severidad}
                                             size="small"
                                             color={
                                                 evento.severidad === 'GRAVE' ? 'error' :
-                                                evento.severidad === 'MODERADA' ? 'warning' : 'info'
+                                                    evento.severidad === 'MODERADA' ? 'warning' : 'info'
                                             }
                                         />
                                     </TableCell>
@@ -223,7 +238,7 @@ export const StabilityEventsTable: React.FC<StabilityEventsTableProps> = memo(({
                                         </Typography>
                                     </TableCell>
                                     <TableCell align="right">
-                                        {evento.valores?.si !== undefined 
+                                        {evento.valores?.si !== undefined
                                             ? `${(evento.valores.si * 100).toFixed(1)}%`
                                             : '-'
                                         }
@@ -233,7 +248,7 @@ export const StabilityEventsTable: React.FC<StabilityEventsTableProps> = memo(({
                         </TableBody>
                     </Table>
                 </TableContainer>
-                
+
                 <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
                     ✅ Mostrando {filteredEventos.length} de {total} eventos {searchTerm || severityFilter !== 'ALL' ? '(filtrados)' : ''}
                 </Typography>

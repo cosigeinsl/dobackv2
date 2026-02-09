@@ -28,14 +28,7 @@ interface DashboardReportsTabProps {
 
 export const DashboardReportsTab: React.FC<DashboardReportsTabProps> = ({ className = '' }) => {
     const { user } = useAuth();
-    const { exportDashboard, isExporting } = usePDFExport({
-        onSuccess: (fileName: string) => {
-            logger.info('Reporte generado exitosamente', { fileName, userId: user?.id });
-        },
-        onError: (error: string) => {
-            logger.error('Error generando reporte', { error, userId: user?.id });
-        }
-    });
+    const { exportFullDashboard, isExporting } = usePDFExport();
 
     const [reports, setReports] = useState<ReportTemplate[]>([
         {
@@ -221,7 +214,7 @@ export const DashboardReportsTab: React.FC<DashboardReportsTabProps> = ({ classN
                     </div>
                     <div className="flex space-x-3">
                         <button
-                            onClick={() => exportDashboard()}
+                            onClick={() => exportFullDashboard([])}
                             disabled={isExporting}
                             className="flex items-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
                         >

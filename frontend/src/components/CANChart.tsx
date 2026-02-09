@@ -1,21 +1,19 @@
 import AddIcon from '@mui/icons-material/Add';
-import {
-    Box,
-    Button,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    FormControl,
-    Grid,
-    IconButton,
-    InputLabel,
-    MenuItem,
-    Paper,
-    Select,
-    TextField,
-    Typography,
-} from '@mui/material';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import FormControl from '@mui/material/FormControl';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Select from '@mui/material/Select';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { format } from 'date-fns';
 import React, { useMemo, useState } from 'react';
 import {
@@ -28,8 +26,8 @@ import {
     XAxis,
     YAxis,
 } from 'recharts';
-import { CANAlarmRule, CANData } from '../types/vehicleData';
 import { t } from "../i18n";
+import { CANAlarmRule, CANData } from '../types/vehicleData';
 
 interface Props {
     data: CANData[];

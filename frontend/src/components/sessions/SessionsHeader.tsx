@@ -3,7 +3,8 @@
  * Componente modularizado con título y controles principales
  */
 
-import { Typography, Box } from '@mui/material';
+import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 
 interface SessionsHeaderProps {
@@ -22,7 +23,7 @@ export const SessionsHeader: React.FC<SessionsHeaderProps> = ({
             <Typography variant="h5" sx={{ fontWeight: 600, color: '#1e3a8a', mb: 1 }}>
                 📋 Visor Operativo - Sesiones y Recorridos
             </Typography>
-            
+
             {selectedVehicleName && selectedDate ? (
                 <Typography variant="body2" color="text.secondary">
                     Vehículo: <strong>{selectedVehicleName}</strong> · Fecha: <strong>{new Date(selectedDate).toLocaleDateString('es-ES')}</strong> · Total sesiones: <strong>{totalSessions}</strong>

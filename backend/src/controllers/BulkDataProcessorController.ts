@@ -29,16 +29,16 @@ export class BulkDataProcessorController {
         try {
             logger.info('📊 Obteniendo vista general de datos masivos', {
                 user: req.user?.id,
-                organizationId: req.user?.organizationId
+                organizationId: req.orgId
             });
 
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 return res.status(400).json({ error: 'Usuario no tiene organización asignada' });
             }
 
             // Obtener el name de la organización
             const org = await prisma.organization.findUnique({
-                where: { id: req.user.organizationId },
+                where: { id: req.orgId },
                 select: { name: true }
             });
             if (!org) {
@@ -103,16 +103,16 @@ export class BulkDataProcessorController {
         try {
             logger.info('🚀 Iniciando procesamiento masivo de datos', {
                 user: req.user?.id,
-                organizationId: req.user?.organizationId
+                organizationId: req.orgId
             });
 
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 return res.status(400).json({ error: 'Usuario no tiene organización asignada' });
             }
 
             // Obtener el name de la organización
             const org = await prisma.organization.findUnique({
-                where: { id: req.user.organizationId },
+                where: { id: req.orgId },
                 select: { name: true }
             });
             if (!org) {
@@ -293,16 +293,16 @@ export class BulkDataProcessorController {
         try {
             logger.info('🔎 Emparejamiento de cabeceras: obteniendo agrupación de archivos por sesión', {
                 user: req.user?.id,
-                organizationId: req.user?.organizationId
+                organizationId: req.orgId
             });
 
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 return res.status(400).json({ error: 'Usuario no tiene organización asignada' });
             }
 
             // Obtener el name de la organización
             const org = await prisma.organization.findUnique({
-                where: { id: req.user.organizationId },
+                where: { id: req.orgId },
                 select: { name: true }
             });
             if (!org) {

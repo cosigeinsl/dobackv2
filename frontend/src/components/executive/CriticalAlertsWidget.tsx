@@ -47,18 +47,18 @@ const CriticalAlertsWidget: React.FC<CriticalAlertsWidgetProps> = ({ organizatio
     try {
       setLoading(true);
       // Timeout optimizado para alertas (20 segundos)
-      const response = await apiService.get('/api/alerts/critical', {
+      const response = await apiService.get<{ alerts?: unknown[] }>('/api/alerts/critical', {
         timeout: 20000
       });
 
       // Backend devuelve { alerts: [...], count: N }
-      const fetchedAlerts = response.data?.alerts || [];
+      const fetchedAlerts = (response.data && 'alerts' in response.data ? (response.data as { alerts?: unknown[] }).alerts : []) || [];
 
       // Si no hay alertas del backend, mostrar ejemplos
       if (fetchedAlerts.length === 0) {
         setAlerts(getMockAlerts());
       } else {
-        setAlerts(fetchedAlerts);
+        setAlerts(fetchedAlerts as Alert[]);
       }
       setError(null);
     } catch (err: any) {

@@ -32,7 +32,7 @@ router.use(authenticate);
  */
 router.get('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user?.organizationId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -73,7 +73,7 @@ router.get('/', async (req: Request, res: Response) => {
  */
 router.get('/pending', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user?.organizationId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -104,7 +104,7 @@ router.get('/pending', async (req: Request, res: Response) => {
  */
 router.get('/:id', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user?.organizationId;
+        const organizationId = req.orgId;
         const { id } = req.params;
 
         if (!organizationId) {
@@ -143,7 +143,7 @@ router.get('/:id', async (req: Request, res: Response) => {
  */
 router.get('/:id/compare', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user?.organizationId;
+        const organizationId = req.orgId;
         const { id } = req.params;
 
         if (!organizationId) {
@@ -175,7 +175,7 @@ router.get('/:id/compare', async (req: Request, res: Response) => {
  */
 router.post('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user?.organizationId;
+        const organizationId = req.orgId;
         const userId = req.user?.id;
 
         if (!organizationId) {
@@ -237,7 +237,7 @@ router.post('/', async (req: Request, res: Response) => {
  */
 router.post('/:id/review', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user?.organizationId;
+        const organizationId = req.orgId;
         const instructorId = req.user?.id;
         const { id } = req.params;
 

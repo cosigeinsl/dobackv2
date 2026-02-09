@@ -13,10 +13,10 @@ export const TelemetryMetrics: React.FC<TelemetryMetricsProps> = ({ metrics }) =
                 <Card>
                     <Statistic
                         title="Velocidad"
-                        value={metrics.speed}
+                        value={metrics.speed ?? metrics.averageSpeed ?? 0}
                         precision={1}
                         suffix="km/h"
-                        valueStyle={{ color: getMetricColor('speed', metrics.speed) }}
+                        valueStyle={{ color: getMetricColor('speed', metrics.speed ?? metrics.averageSpeed ?? 0) }}
                     />
                 </Card>
             </Col>
@@ -24,10 +24,10 @@ export const TelemetryMetrics: React.FC<TelemetryMetricsProps> = ({ metrics }) =
                 <Card>
                     <Statistic
                         title="Inclinación"
-                        value={metrics.inclination}
+                        value={metrics.inclination ?? 0}
                         precision={1}
                         suffix="°"
-                        valueStyle={{ color: getMetricColor('inclination', metrics.inclination) }}
+                        valueStyle={{ color: getMetricColor('inclination', metrics.inclination ?? 0) }}
                     />
                 </Card>
             </Col>
@@ -35,10 +35,10 @@ export const TelemetryMetrics: React.FC<TelemetryMetricsProps> = ({ metrics }) =
                 <Card>
                     <Statistic
                         title="Carga"
-                        value={metrics.load}
+                        value={metrics.load ?? 0}
                         precision={1}
                         suffix="%"
-                        valueStyle={{ color: getMetricColor('load', metrics.load) }}
+                        valueStyle={{ color: getMetricColor('load', metrics.load ?? 0) }}
                     />
                 </Card>
             </Col>
@@ -46,10 +46,10 @@ export const TelemetryMetrics: React.FC<TelemetryMetricsProps> = ({ metrics }) =
                 <Card>
                     <Statistic
                         title="Temperatura"
-                        value={metrics.temperature}
+                        value={metrics.temperature ?? 0}
                         precision={1}
                         suffix="°C"
-                        valueStyle={{ color: getMetricColor('temperature', metrics.temperature) }}
+                        valueStyle={{ color: getMetricColor('temperature', metrics.temperature ?? 0) }}
                     />
                 </Card>
             </Col>
@@ -57,10 +57,10 @@ export const TelemetryMetrics: React.FC<TelemetryMetricsProps> = ({ metrics }) =
                 <Card>
                     <Statistic
                         title="Altitud"
-                        value={metrics.altitude}
+                        value={metrics.altitude ?? 0}
                         precision={1}
                         suffix="m"
-                        valueStyle={{ color: getMetricColor('altitude', metrics.altitude) }}
+                        valueStyle={{ color: getMetricColor('altitude', metrics.altitude ?? 0) }}
                     />
                 </Card>
             </Col>

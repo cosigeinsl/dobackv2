@@ -1,4 +1,4 @@
-﻿import tt, { LngLatBounds, LngLatLike } from '@tomtom-international/web-sdk-maps';
+import tt, { LngLatBounds, LngLatLike } from '@tomtom-international/web-sdk-maps';
 import '@tomtom-international/web-sdk-maps/dist/maps.css';
 import { useCallback, useEffect, useRef } from 'react';
 import { RadarGeofence } from '../../api/radar';
@@ -128,7 +128,7 @@ export const TelemetryMap: React.FC<TelemetryMapProps> = ({ points, geofences = 
                         geofenceLayerRef.current.push(circle);
                     }
                 } catch (error) {
-                    logger.error('Error rendering geofence', geofence.id, error);
+                    logger.error(`Error rendering geofence ${geofence.id}`, error);
                 }
             });
         },

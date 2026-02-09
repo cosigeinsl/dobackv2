@@ -13,7 +13,7 @@ export class AlertController {
      */
     static async getAlerts(req: AuthRequest, res: Response): Promise<void> {
         try {
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
             if (!organizationId) {
                 res.status(400).json({
                     success: false,
@@ -50,7 +50,7 @@ export class AlertController {
      */
     static async getStats(req: AuthRequest, res: Response): Promise<void> {
         try {
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
             if (!organizationId) {
                 res.status(400).json({
                     success: false,

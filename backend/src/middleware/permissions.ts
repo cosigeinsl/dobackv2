@@ -8,9 +8,20 @@ interface AuthRequest extends Request {
     user?: RequestUser;
 }
 
-// Roles y sus permisos
+// Roles y sus permisos (VIEWER = USER; MANAGER = VIEWER + export/sessions)
 const rolePermissions = {
     ADMIN: ['*'],
+    MANAGER: [
+        'read:vehicles',
+        'read:sessions',
+        'write:sessions',
+        'read:events',
+        'read:telemetry',
+        'read:geofences',
+        'read:reports',
+        'read:stability',
+        'read:operational-keys'
+    ],
     OPERATOR: [
         'read:vehicles',
         'write:vehicles',

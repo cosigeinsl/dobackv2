@@ -1,69 +1,55 @@
-import React, { useState, useEffect, memo } from 'react';
-import {
-    Container,
-    Typography,
-    Box,
-    Paper,
-    Tabs,
-    Tab,
-    Grid,
-    Card,
-    CardContent,
-    Button,
-    Chip,
-    Stack,
-    Alert,
-    CircularProgress,
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogActions,
-    TextField,
-    FormControl,
-    InputLabel,
-    Select,
-    MenuItem,
-    Checkbox,
-    FormControlLabel,
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableRow,
-    TableContainer,
-    IconButton,
-    Tooltip,
-    Accordion,
-    AccordionSummary,
-    AccordionDetails,
-    List,
-    ListItem,
-    ListItemText
-} from '@mui/material';
-import {
-    Assessment as AssessmentIcon,
-    Speed as SpeedIcon,
-    Warning as AlertIcon,
-    Map as MapIcon,
-    Timeline as TimelineIcon,
-    Assignment as ReportIcon,
-    Add as AddIcon,
-    History as HistoryIcon,
-    Schedule as ScheduleIcon,
-    Settings as SettingsIcon,
-    ExpandMore as ExpandMoreIcon,
-    Download as DownloadIcon,
-    Visibility as ViewIcon,
-    Print as PrintIcon,
-    Email as EmailIcon,
-    Refresh as RefreshIcon,
-    Business as CompanyIcon
-} from '@mui/icons-material';
-
+import AddIcon from '@mui/icons-material/Add';
+import AssessmentIcon from '@mui/icons-material/Assessment';
+import ReportIcon from '@mui/icons-material/Assignment';
+import DownloadIcon from '@mui/icons-material/Download';
+import HistoryIcon from '@mui/icons-material/History';
+import MapIcon from '@mui/icons-material/Map';
+import ScheduleIcon from '@mui/icons-material/Schedule';
+import SettingsIcon from '@mui/icons-material/Settings';
+import SpeedIcon from '@mui/icons-material/Speed';
+import ViewIcon from '@mui/icons-material/Visibility';
+import AlertIcon from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Checkbox from '@mui/material/Checkbox';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Container from '@mui/material/Container';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import FormControl from '@mui/material/FormControl';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemText from '@mui/material/ListItemText';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Select from '@mui/material/Select';
+import Stack from '@mui/material/Stack';
 import { useTheme } from '@mui/material/styles';
+import Tab from '@mui/material/Tab';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Tabs from '@mui/material/Tabs';
+import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { logger } from '../utils/logger';
+import React, { memo, useEffect, useState } from 'react';
 import { apiService } from '../services/api';
+import { logger } from '../utils/logger';
 
 // Interfaces combinadas
 interface TabPanelProps {
@@ -239,75 +225,24 @@ const ReportesUnificadosPage: React.FC = () => {
         }
     ];
 
-    // Datos mock para reportes generados
-    const mockReports: GeneratedReport[] = [
-        {
-            id: '1',
-            name: 'Estados & Tiempos - Panel de Control Diciembre 2024',
-            type: 'estados-tiempos-kpis',
-            status: 'READY',
-            createdAt: '2024-12-20T10:30:00Z',
-            expiresAt: '2025-06-20T10:30:00Z',
-            sizeBytes: 2048576,
-            parameters: { startDate: '2024-12-01', endDate: '2024-12-20', includeAvailability: true }
-        },
-        {
-            id: '2',
-            name: 'Puntos Negros y Eventos Críticos - DOBACK027',
-            type: 'puntos-negros-eventos',
-            status: 'READY',
-            createdAt: '2024-12-19T15:45:00Z',
-            expiresAt: '2025-06-19T15:45:00Z',
-            sizeBytes: 1536000,
-            parameters: { startDate: '2024-12-01', endDate: '2024-12-19', severityLevel: 'Crítico' }
-        },
-        {
-            id: '3',
-            name: 'Análisis de Velocidad Avanzado - Q4 2024',
-            type: 'analisis-velocidad',
-            status: 'PENDING',
-            createdAt: '2024-12-20T09:15:00Z',
-            expiresAt: '2025-06-20T09:15:00Z',
-            sizeBytes: 0,
-            parameters: { startDate: '2024-10-01', endDate: '2024-12-31', vehicleId: 'Todos' }
-        },
-        {
-            id: '4',
-            name: 'Visor Operativo - Análisis de Rutas',
-            type: 'sesiones-recorridos',
-            status: 'READY',
-            createdAt: '2024-12-18T14:20:00Z',
-            expiresAt: '2025-06-18T14:20:00Z',
-            sizeBytes: 1876543,
-            parameters: { startDate: '2024-12-01', endDate: '2024-12-18', includeRoutes: true }
-        }
-    ];
-
-    // Plantillas automáticas mock
-    const mockAutomatedTemplates: AutomatedTemplate[] = [
-        {
-            id: '1',
-            name: 'Reporte Semanal Ejecutivo',
-            description: 'Envío semanal de todos los KPIs principales y alertas críticas',
-            reportTemplates: ['estados-tiempos-kpis', 'puntos-negros-eventos'],
-            frequency: 'weekly',
-            recipients: ['admin@empresa.com', 'gerencia@empresa.com'],
-            enabled: true,
-            lastSent: '2024-12-20T09:00:00Z',
-            nextScheduled: '2024-12-27T09:00:00Z'
-        },
-        {
-            id: '2',
-            name: 'Análisis Mensual de Flota',
-            description: 'Reporte mensual completo con análisis de velocidad y rutas',
-            reportTemplates: ['analisis-velocidad', 'sesiones-recorridos', 'estados-tiempos-kpis'],
-            frequency: 'monthly',
-            recipients: ['operaciones@empresa.com'],
-            enabled: false,
-            lastSent: '2024-11-01T09:00:00Z',
-            nextScheduled: '2025-01-01T09:00:00Z'
-        }
-    ];
+    const mapBackendReportToGenerated = (r: any): GeneratedReport => {
+        const created = typeof r.created_at === 'string' ? r.created_at : r.created_at?.toISOString?.() ?? '';
+        const exp = r.expires_at ? (typeof r.expires_at === 'string' ? r.expires_at : r.expires_at?.toISOString?.() ?? '') : '';
+        const s = (r.status || '').toLowerCase();
+        const status: 'PENDING' | 'READY' | 'FAILED' = s === 'ready' ? 'READY' : s === 'failed' ? 'FAILED' : 'PENDING';
+        return {
+            id: r.id,
+            name: r.title || `Reporte ${r.id}`,
+            type: r.type || 'dashboard',
+            status,
+            createdAt: created,
+            expiresAt: exp,
+            sizeBytes: r.file_size ?? 0,
+            downloadUrl: r.file_path ? `/api/reports/download/${r.id}` : undefined,
+            parameters: r.parameters ?? r.params ?? {},
+            isAutomated: r.isAutomated
+        };
+    };
 
     // Cargar datos iniciales
     useEffect(() => {
@@ -316,13 +251,8 @@ const ReportesUnificadosPage: React.FC = () => {
 
     const loadInitialData = async () => {
         try {
-            // Cargar configuración automática
             await loadConfig();
-
-            // Cargar reportes existentes
-            setReports(mockReports);
-
-            // Cargar plantillas automáticas desde el backend
+            await loadReports();
             await loadAutoTemplates();
         } catch (error) {
             logger.error('Error cargando datos iniciales', error);
@@ -331,16 +261,25 @@ const ReportesUnificadosPage: React.FC = () => {
         }
     };
 
+    const loadReports = async () => {
+        try {
+            const res = await apiService.get<{ success?: boolean; data?: any[] }>('/api/reports');
+            const list = Array.isArray((res as any)?.data) ? (res as any).data : [];
+            setReports(list.map(mapBackendReportToGenerated));
+        } catch (error) {
+            logger.error('Error cargando reportes', error);
+            setReports([]);
+        }
+    };
+
     const loadAutoTemplates = async () => {
         try {
-            const response = await apiService.get('/api/automated-reports/templates');
-            if (response.data) {
-                setAutomatedTemplates(response.data);
-            }
+            const response = await apiService.get<{ success?: boolean; data?: AutomatedTemplate[] }>('/api/automated-reports/templates');
+            const list = Array.isArray((response as any)?.data) ? (response as any).data : [];
+            setAutomatedTemplates(list);
         } catch (error) {
             logger.error('Error cargando plantillas automáticas', error);
-            // Fallback a datos mock
-            setAutomatedTemplates(mockAutomatedTemplates);
+            setAutomatedTemplates([]);
         }
     };
 

@@ -239,7 +239,7 @@ export class OperationsService {
             if (params?.offset) queryParams.append('offset', params.offset.toString());
 
             const response = await apiService.get<any>(
-                `/api/operations/maintenance?${queryParams.toString()}`
+                `/api/maintenance/tasks?${queryParams.toString()}`
             );
 
             if (!response.success) {
@@ -256,6 +256,53 @@ export class OperationsService {
             logger.error('[OperationsService] Error obteniendo mantenimiento:', error);
             throw error;
         }
+    }
+
+    async getMaintenanceStats(): Promise<{ total: number; scheduled: number; in_progress: number; completed: number; cancelled: number; totalCost: number }> {
+        const response = await apiService.get<any>('/api/maintenance/stats');
+        if (!response.success) throw new Error(response.error || 'Error obteniendo estadísticas');
+        return response.data;
+    }
+
+    async createMaintenanceTask(body: { vehicleId: string; type?: string; title: string; description?: string; scheduledDate?: string; priority?: string; cost?: number; notes?: string; parts?: string[] }): Promise<MaintenanceTask> {
+        const response = await apiService.post<any>('/api/maintenance/tasks', body);
+        if (!response.success) throw new Error(response.error || 'Error creando tarea');
+        return response.data;
+    }
+
+    async updateMaintenanceTask(id: string, body: Partial<{ type: string; title: string; description: string; scheduledDate: string; status: string; priority: string; cost: number; notes: string; parts: string[] }>): Promise<MaintenanceTask> {
+        const response = await apiService.put<any>(`/api/maintenance/tasks/${id}`, body);
+        if (!response.success) throw new Error(response.error || 'Error actualizando tarea');
+        return response.data;
+    }
+
+    async deleteMaintenanceTask(id: string): Promise<void> {
+        await apiService.delete(`/api/maintenance/tasks/${id}`);
+    }
+
+    async getMaintenanceSchedules(params?: { vehicleId?: string; isActive?: boolean }): Promise<Array<{ id: string; vehicleId: string; vehicleName: string; type: string; interval: string; intervalValue: number; lastPerformed: string | null; nextDue: string; isActive: boolean; description: string; department: string }>> {
+        const queryParams = new URLSearchParams();
+        if (params?.vehicleId) queryParams.append('vehicleId', params.vehicleId);
+        if (params?.isActive !== undefined) queryParams.append('isActive', String(params.isActive));
+        const response = await apiService.get<any>(`/api/maintenance/schedules?${queryParams.toString()}`);
+        if (!response.success) throw new Error(response.error || 'Error obteniendo programaciones');
+        return response.data;
+    }
+
+    async createMaintenanceSchedule(body: { vehicleId: string; type?: string; interval: string; intervalValue?: number; nextDue: string; isActive?: boolean; description?: string; department?: string }): Promise<unknown> {
+        const response = await apiService.post<any>('/api/maintenance/schedules', body);
+        if (!response.success) throw new Error(response.error || 'Error creando programación');
+        return response.data;
+    }
+
+    async updateMaintenanceSchedule(id: string, body: Partial<{ type: string; interval: string; intervalValue: number; lastPerformed: string; nextDue: string; isActive: boolean; description: string; department: string }>): Promise<unknown> {
+        const response = await apiService.put<any>(`/api/maintenance/schedules/${id}`, body);
+        if (!response.success) throw new Error(response.error || 'Error actualizando programación');
+        return response.data;
+    }
+
+    async deleteMaintenanceSchedule(id: string): Promise<void> {
+        await apiService.delete(`/api/maintenance/schedules/${id}`);
     }
 
     /**

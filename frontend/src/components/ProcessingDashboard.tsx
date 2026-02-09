@@ -1,52 +1,48 @@
-import {
-    Download as DownloadIcon,
-    Error as ErrorIcon,
-    Info as InfoIcon,
-    PlayArrow as PlayIcon,
-    Refresh as RefreshIcon,
-    Assessment as ReportIcon,
-    Stop as StopIcon,
-    Storage as StorageIcon,
-    CheckCircle as SuccessIcon,
-    CloudUpload as UploadIcon,
-    Visibility as ViewIcon,
-    Warning as WarningIcon
-} from '@mui/icons-material';
-import { logger } from '../utils/logger';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    Divider,
-    Grid,
-    IconButton,
-    LinearProgress,
-    List,
-    ListItem,
-    ListItemIcon,
-    ListItemText,
-    Paper,
-    Tab,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Tabs,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import ReportIcon from '@mui/icons-material/Assessment';
+import SuccessIcon from '@mui/icons-material/CheckCircle';
+import UploadIcon from '@mui/icons-material/CloudUpload';
+import DownloadIcon from '@mui/icons-material/Download';
+import ErrorIcon from '@mui/icons-material/Error';
+import InfoIcon from '@mui/icons-material/Info';
+import PlayIcon from '@mui/icons-material/PlayArrow';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import StopIcon from '@mui/icons-material/Stop';
+import StorageIcon from '@mui/icons-material/Storage';
+import ViewIcon from '@mui/icons-material/Visibility';
+import WarningIcon from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import LinearProgress from '@mui/material/LinearProgress';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Paper from '@mui/material/Paper';
+import Tab from '@mui/material/Tab';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Tabs from '@mui/material/Tabs';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/api';
+import { logger } from '../utils/logger';
 
 interface ProcessingStats {
     totalFiles: number;
@@ -233,7 +229,7 @@ const ProcessingDashboard: React.FC = () => {
             <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
                 <Tabs value={activeTab} onChange={(_, newValue) => setActiveTab(newValue)}>
                     {tabs.map((tab, index) => (
-                        <Tab key={index} icon={tab.icon} label={tab.label} />
+                        <Tab key={tab.label} icon={tab.icon} label={tab.label} />
                     ))}
                 </Tabs>
             </Box>
@@ -596,7 +592,7 @@ const ProcessingDashboard: React.FC = () => {
 
                                 <List>
                                     {logs.slice(0, 10).map((log, index) => (
-                                        <ListItem key={index}>
+                                        <ListItem key={`log-${index}-${String(log).slice(0, 50)}`}>
                                             <ListItemIcon>
                                                 {getLogIcon(log.level)}
                                             </ListItemIcon>
@@ -622,7 +618,7 @@ const ProcessingDashboard: React.FC = () => {
                         <Button
                             variant="outlined"
                             onClick={() => setSelectedLogType('main')}
-                            color={selectedLogType === 'main' ? 'primary' : 'default'}
+                            color={selectedLogType === 'main' ? 'primary' : 'inherit'}
                             size="small"
                         >
                             Principal
@@ -630,7 +626,7 @@ const ProcessingDashboard: React.FC = () => {
                         <Button
                             variant="outlined"
                             onClick={() => setSelectedLogType('errors')}
-                            color={selectedLogType === 'errors' ? 'error' : 'default'}
+                            color={selectedLogType === 'errors' ? 'error' : 'inherit'}
                             size="small"
                         >
                             Errores
@@ -638,7 +634,7 @@ const ProcessingDashboard: React.FC = () => {
                         <Button
                             variant="outlined"
                             onClick={() => setSelectedLogType('progress')}
-                            color={selectedLogType === 'progress' ? 'info' : 'default'}
+                            color={selectedLogType === 'progress' ? 'info' : 'inherit'}
                             size="small"
                         >
                             Progreso
@@ -649,7 +645,7 @@ const ProcessingDashboard: React.FC = () => {
                     <Box sx={{ height: '400px', overflow: 'auto' }}>
                         <List>
                             {logs.map((log, index) => (
-                                <ListItem key={index} divider>
+                                <ListItem key={`log-${index}-${String(log).slice(0, 50)}`} divider>
                                     <ListItemIcon>
                                         {getLogIcon(log.level)}
                                     </ListItemIcon>

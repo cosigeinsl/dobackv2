@@ -1,38 +1,34 @@
-import {
-    Assessment,
-    CheckCircle,
-    Error,
-    Memory,
-    Notifications,
-    People,
-    Refresh,
-    Speed,
-    Storage,
-    Warning,
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Container,
-    Grid,
-    LinearProgress,
-    Paper,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Typography,
-} from '@mui/material';
+import { API_CONFIG } from '@/config/api';
+import Assessment from '@mui/icons-material/Assessment';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import Error from '@mui/icons-material/Error';
+import Memory from '@mui/icons-material/Memory';
+import Notifications from '@mui/icons-material/Notifications';
+import People from '@mui/icons-material/People';
+import Refresh from '@mui/icons-material/Refresh';
+import Speed from '@mui/icons-material/Speed';
+import Storage from '@mui/icons-material/Storage';
+import Warning from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Container from '@mui/material/Container';
+import Grid from '@mui/material/Grid';
+import LinearProgress from '@mui/material/LinearProgress';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { API_CONFIG } from '@/config/api';
 import { usePermissions } from '../hooks/usePermissions';
 
 interface SystemStatus {
@@ -115,11 +111,6 @@ const SystemStatusPage: React.FC = () => {
     const [error, setError] = useState<string | null>(null);
     const [autoRefresh, setAutoRefresh] = useState(false);
 
-    // Solo ADMIN puede acceder
-    if (!isAdmin()) {
-        return <Navigate to="/" replace />;
-    }
-
     const fetchStatus = async () => {
         try {
             setLoading(true);
@@ -151,6 +142,11 @@ const SystemStatusPage: React.FC = () => {
             if (interval) clearInterval(interval);
         };
     }, [autoRefresh]);
+
+    // Solo ADMIN puede acceder (después de todos los hooks)
+    if (!isAdmin()) {
+        return <Navigate to="/" replace />;
+    }
 
     const getStatusColor = (status: 'healthy' | 'degraded' | 'down') => {
         switch (status) {

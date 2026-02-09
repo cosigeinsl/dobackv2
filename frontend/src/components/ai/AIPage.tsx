@@ -1,31 +1,27 @@
-import {
-    Assessment,
-    CloudUpload,
-    Psychology,
-    Refresh,
-    Send,
-    Settings,
-    Speed,
-    Timeline
-} from '@mui/icons-material';
-import {
-    Alert,
-    Avatar,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Grid,
-    IconButton,
-    Paper,
-    Tab,
-    Tabs,
-    TextField,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import Assessment from '@mui/icons-material/Assessment';
+import CloudUpload from '@mui/icons-material/CloudUpload';
+import Psychology from '@mui/icons-material/Psychology';
+import Refresh from '@mui/icons-material/Refresh';
+import Send from '@mui/icons-material/Send';
+import Settings from '@mui/icons-material/Settings';
+import Speed from '@mui/icons-material/Speed';
+import Timeline from '@mui/icons-material/Timeline';
+import Alert from '@mui/material/Alert';
+import Avatar from '@mui/material/Avatar';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
 import { AIChatMessage, AIExplanationDTO } from '../../types/ai';
 import { logger } from '../../utils/logger';

@@ -1,4 +1,7 @@
-import { Alert, Box, useMediaQuery, useTheme } from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { DashboardErrorBoundary } from '../components/Dashboard/DashboardErrorBoundary';
@@ -16,13 +19,14 @@ const EstadosYTiemposTab = lazy(() => import('../components/Dashboard/EstadosYTi
 const BlackSpotsTab = lazy(() => import('../components/stability/BlackSpotsTab'));
 const SpeedAnalysisTab = lazy(() => import('../components/speed/SpeedAnalysisTab'));
 const KPIsTab = lazy(() => import('../components/Dashboard/ExecutiveDashboard/tabs/KPIsTab'));
-const GeofencesReportTab = lazy(() =>
+const _GeofencesReportTab = lazy(() =>
     import('../components/Dashboard/ExecutiveDashboard/tabs/GeofencesReportTab')
         .then(module => ({ default: module.GeofencesReportTab }))
 );
-const KPIDocumentationTab = lazy(() =>
+const _KPIDocumentationTab = lazy(() =>
     import('../components/kpi/KPIDocumentationTab').then(module => ({ default: module.KPIDocumentationTab }))
 );
+const TrendsTab = lazy(() => import('../components/Dashboard/TrendsTab'));
 // ✅ OCULTADO TEMPORALMENTE: Informe Diario Operativo
 // const DailyOperativeReportTab = lazy(() =>
 //     import('../components/Dashboard/DailyOperativeReportTab').then(module => ({ default: module.DailyOperativeReportTab }))
@@ -41,6 +45,7 @@ const DASHBOARD_ROUTES = {
     '/dashboard/velocidad': { tabIndex: 3, permission: Permission.STABILITY_VIEW_BLACK_SPOTS },
     '/dashboard/sesiones': { tabIndex: 4, permission: Permission.SESSIONS_VIEW },
     '/dashboard/visor-operativo': { tabIndex: 5, permission: Permission.SESSIONS_VIEW },
+    '/dashboard/tendencias': { tabIndex: 6, permission: Permission.DASHBOARD_VIEW_MANAGER },
 } as const;
 
 interface TabPanelProps {
@@ -48,6 +53,9 @@ interface TabPanelProps {
     index: number;
     value: number;
 }
+
+// Contenedor consistente para todas las pestañas del Panel de Control (misma interfaz)
+const TAB_PANEL_CONTAINER_CLASS = 'w-full min-h-0 bg-slate-50 p-0 m-0';
 
 function TabPanel(props: TabPanelProps) {
     const { children, value, index, ...other } = props;
@@ -59,19 +67,23 @@ function TabPanel(props: TabPanelProps) {
             aria-labelledby={`dashboard-tab-${index}`}
             {...other}
         >
-            {value === index && <Box sx={{ py: 0, px: 0, margin: 0, padding: 0, width: '100%', backgroundColor: '#ffffff' }}>{children}</Box>}
+            {value === index && (
+                <div className={TAB_PANEL_CONTAINER_CLASS} style={{ width: '100%' }}>
+                    {children}
+                </div>
+            )}
         </div>
     );
 }
 
 const UnifiedDashboard: React.FC = () => {
     const theme = useTheme();
-    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-    const { user, isAuthenticated } = useAuth();
+    const _isMobile = useMediaQuery(theme.breakpoints.down('md'));
+    const { user: _user, isAuthenticated } = useAuth();
     const { isAdmin, isManager, hasPermission } = usePermissions();
     const location = useLocation();
     const navigate = useNavigate();
-    const [searchParams, setSearchParams] = useSearchParams();
+    const [searchParams, _setSearchParams] = useSearchParams();
 
     const [activeTab, setActiveTab] = useState(0);
     const { setIsVisorOperativoTab } = useVisorOperativo();
@@ -166,7 +178,7 @@ const UnifiedDashboard: React.FC = () => {
                     return;
                 }
 
-                // Para managers: decrementar índices mayores que 0
+                // Para managers: display index = tabIndex - 1 (salvo 0). Tendencias (tabIndex 6) → display 5.
                 adjustedTabIndex = routeConfig.tabIndex > 0 ? routeConfig.tabIndex - 1 : 0;
             }
 
@@ -193,8 +205,8 @@ const UnifiedDashboard: React.FC = () => {
                     setActiveTab(0);
                     return;
                 }
-                if (tabIndex === 6 && !hasPermission(Permission.GEOFENCES_VIEW)) {
-                    // Tab 6 (Geocercas) solo para ADMIN
+                if (tabIndex === 6 && !hasPermission(Permission.DASHBOARD_VIEW_MANAGER)) {
+                    // Tab 6 (Tendencias) requiere permiso dashboard
                     navigate('/dashboard', { replace: true });
                     setActiveTab(0);
                     return;
@@ -206,16 +218,17 @@ const UnifiedDashboard: React.FC = () => {
 
         // Default: Panel de Control
         setActiveTab(0);
-    }, [location.pathname, searchParams, hasPermission, isAdmin, navigate]);
+    }, [location.pathname, searchParams, hasPermission, isAdmin, isManager, navigate]);
 
-    // ✅ Mapeo de tab index a ruta amigable
-    const getRouteForTab = (tabIndex: number): string => {
+    // ✅ Mapeo de display tab index a ruta amigable (ADMIN: display = tabIndex; MANAGER: display 5 → tabIndex 6)
+    const getRouteForTab = (displayTabIndex: number): string => {
         const routes = Object.entries(DASHBOARD_ROUTES);
-        const routeEntry = routes.find(([_, config]) => config.tabIndex === tabIndex);
+        const canonicalIndex = isManager() ? (displayTabIndex === 0 ? 0 : displayTabIndex + 1) : displayTabIndex;
+        const routeEntry = routes.find(([_, config]) => config.tabIndex === canonicalIndex);
         return routeEntry ? routeEntry[0] : '/dashboard';
     };
 
-    const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
+    const _handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
         // Validar permisos antes de cambiar de tab
         const routeConfig = Object.values(DASHBOARD_ROUTES).find(config => config.tabIndex === newValue);
         if (routeConfig) {
@@ -243,7 +256,7 @@ const UnifiedDashboard: React.FC = () => {
     if (isVerifying || isInitializing) {
         return (
             <OptimizedLoadingSpinner
-                message="Inicializando dashboard..."
+                message="Inicializando panel de control"
                 variant="spinner"
             />
         );
@@ -262,7 +275,7 @@ const UnifiedDashboard: React.FC = () => {
     if (!isReady) {
         return (
             <OptimizedLoadingSpinner
-                message="Cargando datos del dashboard..."
+                message="Preparando datos del panel"
                 variant="skeleton"
             />
         );
@@ -272,24 +285,13 @@ const UnifiedDashboard: React.FC = () => {
     return (
         <FilteredPageWrapper showFilters={shouldShowFilters}>
             <DashboardErrorBoundary>
-                <Box sx={{
-                    minHeight: 'auto',
-                    height: 'auto',
-                    pb: 0,
-                    mb: 0,
-                    pt: 0,
-                    px: 0,
-                    margin: 0,
-                    padding: 0,
-                    width: '100%',
-                    backgroundColor: '#ffffff'
-                }}>
+                <div className="w-full min-h-0 bg-slate-50 p-0 m-0">
                     {/* ✅ Pestañas eliminadas: la navegación principal ya gestiona las secciones.
                          Las TabPanel siguen funcionando por rutas (DASHBOARD_ROUTES). */}
 
                     {/* Panel 1: Panel de Control (interfaz tipo Grafana) */}
                     <TabPanel value={activeTab} index={0}>
-                        <Suspense fallback={<OptimizedLoadingSpinner message="Cargando KPIs..." variant="skeleton" />}>
+                        <Suspense fallback={<OptimizedLoadingSpinner message="Preparando KPIs e indicadores" variant="skeleton" />}>
                             <KPIsTab />
                         </Suspense>
                     </TabPanel>
@@ -297,7 +299,7 @@ const UnifiedDashboard: React.FC = () => {
                     {/* Panel 2: Estados & Tiempos (gráficos) - SOLO ADMIN */}
                     {!isManager() && (
                         <TabPanel value={activeTab} index={1}>
-                            <Suspense fallback={<OptimizedLoadingSpinner message="Cargando estados..." variant="skeleton" />}>
+                            <Suspense fallback={<OptimizedLoadingSpinner message="Preparando estados y tiempos" variant="skeleton" />}>
                                 <EstadosYTiemposTab />
                             </Suspense>
                         </TabPanel>
@@ -305,14 +307,14 @@ const UnifiedDashboard: React.FC = () => {
 
                     {/* Panel 2/3: Puntos Negros */}
                     <TabPanel value={activeTab} index={isManager() ? 1 : 2}>
-                        <Suspense fallback={<OptimizedLoadingSpinner message="Cargando puntos negros..." variant="skeleton" />}>
+                        <Suspense fallback={<OptimizedLoadingSpinner message="Preparando análisis de puntos negros" variant="skeleton" />}>
                             <BlackSpotsTab />
                         </Suspense>
                     </TabPanel>
 
                     {/* Panel 3/4: Velocidad */}
                     <TabPanel value={activeTab} index={isManager() ? 2 : 3}>
-                        <Suspense fallback={<OptimizedLoadingSpinner message="Cargando análisis de velocidad..." variant="skeleton" />}>
+                        <Suspense fallback={<OptimizedLoadingSpinner message="Preparando análisis de velocidad" variant="skeleton" />}>
                             <SpeedAnalysisTab />
                         </Suspense>
                     </TabPanel>
@@ -325,10 +327,17 @@ const UnifiedDashboard: React.FC = () => {
                     {/* Panel 5/6: Visor Operativo - SOLO ADMIN */}
                     {isAdmin() && (
                         <TabPanel value={activeTab} index={isManager() ? 4 : 5}>
-                            <SessionsAndRoutesView onSessionDataChange={() => { }} />
+                            <SessionsAndRoutesView onSessionDataChange={() => { /* noop */ }} />
                         </TabPanel>
                     )}
-                </Box>
+
+                    {/* Panel 6/5: Tendencias KPIs (M4-2) — datos reales desde /api/trends/kpis */}
+                    <TabPanel value={activeTab} index={isManager() ? 5 : 6}>
+                        <Suspense fallback={<OptimizedLoadingSpinner message="Preparando tendencias de KPIs" variant="skeleton" />}>
+                            <TrendsTab />
+                        </Suspense>
+                    </TabPanel>
+                </div>
             </DashboardErrorBoundary>
         </FilteredPageWrapper>
     );
