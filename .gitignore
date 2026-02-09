@@ -24,9 +24,11 @@ var/
 reporte_local.txt
 reporte_docker.txt
 
-# Logs
+# Logs (no subir a repo)
 logs/
 *.log
+restore_*_log.txt
+restore_*log*.txt
 application.log
 complete_processor.log
 database_validation.log
