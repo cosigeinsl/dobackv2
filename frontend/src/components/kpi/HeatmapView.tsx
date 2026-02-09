@@ -29,7 +29,7 @@ export function HeatmapView() {
                             <div>
                                 <p>Severidad: {point.severity}</p>
                                 {point.speed && <p>Velocidad: {point.speed} km/h</p>}
-                                {point.count && <p>Eventos: {point.count}</p>}
+                                {(point.count ?? 0) > 0 ? <p>Eventos: {point.count}</p> : null}
                             </div>
                         </Tooltip>
                     </CircleMarker>

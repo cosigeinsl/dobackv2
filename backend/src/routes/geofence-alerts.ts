@@ -4,14 +4,15 @@
  */
 
 import express, { Request, Response } from 'express';
-import { requireAuth } from '../middleware/auth';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { geofenceAlertService } from '../services/GeofenceAlertService';
 import { logger } from '../utils/logger';
 
 const router = express.Router();
 
-// Middleware de autenticación para todas las rutas
-router.use(requireAuth);
+// Autenticación y organización (handlers usan req.orgId)
+router.use(authenticate, requireOrg);
 
 /**
  * GET /api/geofence-alerts
@@ -19,7 +20,7 @@ router.use(requireAuth);
  */
 router.get('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = req.orgId;
         const limit = parseInt(req.query.limit as string) || 50;
         const severity = req.query.severity as string;
 
@@ -51,7 +52,7 @@ router.get('/', async (req: Request, res: Response) => {
 router.post('/:id/acknowledge', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const acknowledgedBy = (req as any).user.id;
+        const acknowledgedBy = (req as unknown as { user?: { id: string } }).user?.id;
 
         const success = await geofenceAlertService.acknowledgeAlert(id, acknowledgedBy);
 
@@ -141,9 +142,9 @@ router.put('/config', async (req: Request, res: Response) => {
  */
 router.post('/check-long-stay', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = req.orgId;
 
-        await geofenceAlertService.checkLongStayOutside(organizationId);
+        await geofenceAlertService.checkLongStayOutside(organizationId!);
 
         res.json({
             success: true,
@@ -164,7 +165,7 @@ router.post('/check-long-stay', async (req: Request, res: Response) => {
  */
 router.get('/stats', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user.organizationId;
+        const organizationId = req.orgId;
         const alerts = await geofenceAlertService.getActiveAlerts(organizationId, 1000);
 
         const stats = {

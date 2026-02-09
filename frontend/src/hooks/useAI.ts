@@ -62,7 +62,7 @@ export const useAI = (): UseAIReturn => {
     async (
       message: string,
       previousResponseId?: string,
-      includeContext: boolean = true
+      includeContext = true
     ): Promise<ChatResponse | null> => {
       setLoading(true);
       setError(null);
@@ -90,7 +90,7 @@ export const useAI = (): UseAIReturn => {
    * Análisis de riesgo estructurado
    */
   const analyzeRisk = useCallback(
-    async (timeRange: string = '30d'): Promise<RiskAnalysis | null> => {
+    async (timeRange = '30d'): Promise<RiskAnalysis | null> => {
       setLoading(true);
       setError(null);
 
@@ -142,7 +142,7 @@ export const useAI = (): UseAIReturn => {
    * Detección de patrones
    */
   const detectPatterns = useCallback(
-    async (timeRange: string = '7d'): Promise<PatternDetection | null> => {
+    async (timeRange = '7d'): Promise<PatternDetection | null> => {
       setLoading(true);
       setError(null);
 

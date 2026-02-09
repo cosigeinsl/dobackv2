@@ -7,12 +7,15 @@
  * - Velocidad angular
  */
 
+import Box from '@mui/material/Box';
+import Grid from '@mui/material/Grid';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
 import React from 'react';
-import { Box, Grid, Paper, Typography } from '@mui/material';
 import { StabilityDataPoint } from '../../types/stability';
-import { StabilityIndexChart } from './StabilityIndexChart';
-import { RollPitchChart } from './RollPitchChart';
 import { AngularVelocityChart } from './AngularVelocityChart';
+import { RollPitchChart } from './RollPitchChart';
+import { StabilityIndexChart } from './StabilityIndexChart';
 
 interface StabilityChartsPanelProps {
     data: StabilityDataPoint[];

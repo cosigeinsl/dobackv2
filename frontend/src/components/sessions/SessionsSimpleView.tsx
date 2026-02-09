@@ -10,7 +10,9 @@
  */
 
 import { MapIcon } from '@heroicons/react/24/outline';
-import { Button, CircularProgress, Typography } from '@mui/material';
+import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
+import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import React, { useEffect, useMemo, useState } from 'react';
 import { FixedSizeList } from 'react-window';
@@ -87,7 +89,7 @@ export const SessionsSimpleView: React.FC = () => {
     };
 
     const vehicleIds = filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : [];
-    let startDate = filters.dateRange?.start;
+    const startDate = filters.dateRange?.start;
     let endDate = filters.dateRange?.end;
     if (startDate && !endDate) endDate = startDate;
     const enabled = vehicleIds.length > 0 || !!startDate;
@@ -95,8 +97,8 @@ export const SessionsSimpleView: React.FC = () => {
     const { data: sessionsData, isFetching: sessionsLoading } = useQuery({
         queryKey: ['sessions', 'simple', filters.dateRange?.start, filters.dateRange?.end, filters.vehicles, page, vehicleMap],
         queryFn: async (): Promise<{ sessions: Session[]; paginationTotal: number }> => {
-            let start = startDate;
-            let end = endDate;
+            const start = startDate;
+            const end = endDate;
             let queryParams = '';
             if (vehicleIds.length === 1) queryParams += `vehicleId=${vehicleIds[0]}`;
             else if (vehicleIds.length > 1) queryParams += `vehicleIds=${vehicleIds.join(',')}`;
@@ -276,30 +278,30 @@ export const SessionsSimpleView: React.FC = () => {
                                 // Validar coordenadas
                                 const hasValidCoords = v.lat && v.lng && !isNaN(parseFloat(v.lat)) && !isNaN(parseFloat(v.lng));
                                 if (!hasValidCoords) return false;
-                                
+
                                 // Si el evento tiene sessionId, debe coincidir exactamente
                                 if (v.sessionId) {
                                     return v.sessionId === selectedSessionId;
                                 }
-                                
+
                                 // Si no tiene sessionId, verificar que esté en el rango de tiempo de la sesión
                                 if (session.startTime && session.endTime) {
                                     try {
                                         const eventTime = new Date(v.timestamp);
                                         const sessionStart = new Date(session.startTime);
                                         const sessionEnd = new Date(session.endTime);
-                                        
+
                                         // Añadir un margen de 5 minutos antes y después para eventos cercanos
                                         const margin = 5 * 60 * 1000; // 5 minutos en ms
-                                        
-                                        return eventTime >= new Date(sessionStart.getTime() - margin) && 
-                                               eventTime <= new Date(sessionEnd.getTime() + margin);
+
+                                        return eventTime >= new Date(sessionStart.getTime() - margin) &&
+                                            eventTime <= new Date(sessionEnd.getTime() + margin);
                                     } catch (e) {
                                         logger.warn('Error comparando tiempos para evento de velocidad:', e);
                                         return false;
                                     }
                                 }
-                                
+
                                 // Si no tenemos tiempos de sesión, incluir todas (el backend ya filtró por fecha/vehículo)
                                 return true;
                             })
@@ -340,7 +342,7 @@ export const SessionsSimpleView: React.FC = () => {
                             speed: e.speed,
                             speedLimit: e.speedLimit
                         })),
-                        stabilityEventsSample: allStabilityEvents.slice(0, 2).map(e => ({
+                        stabilityEventsSample: allStabilityEvents.slice(0, 2).map((e: { id?: string; lat?: number; lng?: number; eventType?: string; severity?: string }) => ({
                             id: e.id,
                             lat: e.lat,
                             lng: e.lng,
@@ -350,7 +352,7 @@ export const SessionsSimpleView: React.FC = () => {
                     });
 
                     const allEvents = [...allStabilityEvents, ...speedEvents];
-                    
+
                     logger.info('📊 Resumen final de eventos para mapa:', {
                         totalEvents: allEvents.length,
                         stability: allStabilityEvents.length,
@@ -444,7 +446,7 @@ export const SessionsSimpleView: React.FC = () => {
         if (filters.dateRange?.start) {
             filtered = daySessions.length > 0 ? daySessions : sessions;
         }
-        
+
         // Aplicar ordenamiento
         const sorted = [...filtered].sort((a, b) => {
             switch (sortBy) {
@@ -464,7 +466,7 @@ export const SessionsSimpleView: React.FC = () => {
                     return new Date(b.startTime).getTime() - new Date(a.startTime).getTime();
             }
         });
-        
+
         return sorted;
     }, [filters.dateRange?.start, daySessions, sessions, sortBy]);
 
@@ -482,16 +484,16 @@ export const SessionsSimpleView: React.FC = () => {
     }
 
     return (
-        <div style={{ padding: '24px 0', backgroundColor: '#ffffff' }}>
-            {/* Barra de filtros seleccionados (igual que SpeedAnalysisTab) */}
-            <div style={{ margin: '0 24px 16px 24px' }}>
+        <div className="min-h-full bg-slate-50 p-6">
+            {/* Barra de filtros seleccionados */}
+            <div className="mb-4">
                 <SelectedFiltersBar />
             </div>
 
             {/* Sesiones del día seleccionado */}
             {filters.dateRange?.start && daySessions.length > 0 && (
-                <div style={{ margin: '0 24px 16px 24px' }}>
-                    <div className="rounded-xl shadow-sm border border-blue-300 p-3" style={{ backgroundColor: '#ffffff' }}>
+                <div className="mb-4">
+                    <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
                         <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-sm font-semibold text-slate-700">
                                 Sesiones del día ({daySessions.length}):
@@ -517,13 +519,13 @@ export const SessionsSimpleView: React.FC = () => {
             )}
 
             {/* Grid: Mapa izquierda (2/3), Ranking derecha (1/3) */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" style={{ margin: '0 24px', minHeight: '600px' }}>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" style={{ minHeight: '600px' }}>
                 {/* Mapa a la izquierda */}
                 <div className="lg:col-span-2">
-                    <div className="rounded-xl shadow-sm border border-slate-200 p-4 bg-white h-full flex flex-col" style={{ minHeight: '600px' }}>
-                        <div className="flex items-center gap-2 mb-3" style={{ backgroundColor: '#1e3a8a', padding: '10px', borderRadius: '8px' }}>
+                    <div className="rounded-lg border border-slate-100 bg-white p-4 h-full flex flex-col shadow-[0_1px_3px_rgba(0,0,0,0.06)]" style={{ minHeight: '600px' }}>
+                        <div className="flex items-center gap-2 mb-3 px-4 py-3 rounded-t-lg text-white text-sm font-semibold uppercase tracking-wide" style={{ backgroundColor: '#1e3a8a' }}>
                             <MapIcon className="h-4 w-4 text-white" />
-                            <h3 className="text-base font-semibold text-white">
+                            <h3 className="text-sm font-semibold uppercase tracking-wide text-white">
                                 Mapa de Sesión
                             </h3>
                         </div>
@@ -620,11 +622,14 @@ export const SessionsSimpleView: React.FC = () => {
                                 </div>
                             ) : (
                                 <div className="flex items-center justify-center h-full">
-                                    <div className="flex flex-col items-center gap-2 text-slate-500">
-                                        <MapIcon className="h-12 w-12 text-slate-400" />
-                                        <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                                            {sessionsToDisplay.length > 0 ? 'Selecciona una sesión' : 'No hay sesiones disponibles'}
-                                        </Typography>
+                                    <div className="rounded-lg border border-slate-100 bg-white p-6 shadow-[0_1px_3px_rgba(0,0,0,0.06)] max-w-sm text-center">
+                                        <MapIcon className="h-10 w-10 text-slate-400 mx-auto mb-3" />
+                                        <p className="font-semibold text-slate-700 text-sm">
+                                            {sessionsToDisplay.length > 0 ? 'Selecciona una sesión' : 'Sin sesiones'}
+                                        </p>
+                                        <p className="text-slate-500 text-xs mt-1">
+                                            {sessionsToDisplay.length > 0 ? 'Elige una de la lista para ver el mapa y la ruta.' : 'Elige vehículo y rango de fechas para cargar datos.'}
+                                        </p>
                                     </div>
                                 </div>
                             )}
@@ -634,9 +639,9 @@ export const SessionsSimpleView: React.FC = () => {
 
                 {/* Ranking a la derecha */}
                 <div className="lg:col-span-1">
-                    <div className="rounded-lg shadow-md border border-slate-200 p-3 bg-white h-full flex flex-col" style={{ minHeight: '600px' }}>
-                        <div className="mb-2" style={{ flexShrink: 0 }}>
-                            <h3 className="text-sm font-semibold text-white mb-2" style={{ backgroundColor: '#1e3a8a', padding: '10px', borderRadius: '8px' }}>
+                    <div className="rounded-lg border border-slate-100 bg-white p-4 h-full flex flex-col shadow-[0_1px_3px_rgba(0,0,0,0.06)]" style={{ minHeight: '600px' }}>
+                        <div className="mb-3 flex-shrink-0">
+                            <h3 className="text-sm font-semibold uppercase tracking-wide text-white px-4 py-3 rounded-t-lg" style={{ backgroundColor: '#1e3a8a' }}>
                                 🏁 Ranking de Sesiones
                             </h3>
                             {/* Selector de ordenamiento */}
@@ -655,10 +660,10 @@ export const SessionsSimpleView: React.FC = () => {
                         </div>
 
                         {sessionsToDisplay.length === 0 ? (
-                            <div className="text-center py-8 text-slate-500">
-                                <Typography variant="body2" sx={{ fontSize: '0.875rem' }}>
-                                    No hay sesiones disponibles
-                                </Typography>
+                            <div className="rounded-lg border border-slate-100 bg-white p-6 shadow-[0_1px_3px_rgba(0,0,0,0.06)] mx-2 text-center">
+                                <MapIcon className="h-10 w-10 text-slate-400 mx-auto mb-3" />
+                                <p className="font-semibold text-slate-700 text-sm">Sin sesiones</p>
+                                <p className="text-slate-500 text-xs mt-1">Elige vehículo y rango de fechas para ver el listado.</p>
                             </div>
                         ) : (
                             <div style={{ flex: '1 1 auto', minHeight: 0 }}>
@@ -676,9 +681,9 @@ export const SessionsSimpleView: React.FC = () => {
                                         return (
                                             <div style={{ ...style, padding: '0 8px 8px 0' }}>
                                                 <div
-                                                    className={`border rounded-lg p-2 cursor-pointer transition-all ${isSelected
+                                                    className={`border rounded-lg p-2 cursor-pointer transition-all duration-200 ${isSelected
                                                         ? 'border-blue-500 bg-blue-50 shadow-md'
-                                                        : 'border-slate-200 bg-white hover:shadow-md hover:border-blue-300'
+                                                        : 'border-slate-200 bg-white hover:shadow-md hover:border-blue-300 hover:-translate-y-0.5'
                                                         }`}
                                                     style={{ minHeight: '128px' }}
                                                     onClick={() => setSelectedSessionId(session.id)}

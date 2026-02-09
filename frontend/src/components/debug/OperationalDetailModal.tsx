@@ -8,33 +8,25 @@
  * @date 2025-12-15
  */
 
-import {
-    Close as CloseIcon,
-    LocationOn as LocationIcon,
-    Speed as SpeedIcon,
-    LocalFireDepartment as FireIcon,
-    Home as HomeIcon,
-    Build as BuildIcon,
-    DirectionsCar as CarIcon,
-    Map as MapIcon
-} from '@mui/icons-material';
-import {
-    Box,
-    Button,
-    Chip,
-    Dialog,
-    DialogContent,
-    DialogTitle,
-    Divider,
-    Grid,
-    IconButton,
-    Paper,
-    Typography
-} from '@mui/material';
-import React, { useMemo } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, Polyline, Polygon, CircleMarker, Tooltip } from 'react-leaflet';
-import 'leaflet/dist/leaflet.css';
+import BuildIcon from '@mui/icons-material/Build';
+import CloseIcon from '@mui/icons-material/Close';
+import CarIcon from '@mui/icons-material/DirectionsCar';
+import HomeIcon from '@mui/icons-material/Home';
+import FireIcon from '@mui/icons-material/LocalFireDepartment';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import Dialog from '@mui/material/Dialog';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
 import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import React, { useMemo } from 'react';
+import { CircleMarker, MapContainer, Marker, Polygon, Polyline, Popup, TileLayer, Tooltip } from 'react-leaflet';
 
 // Fix para iconos de Leaflet
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -141,24 +133,24 @@ export const OperationalDetailModal: React.FC<OperationalDetailModalProps> = ({
     // Encontrar segmento activo y siguiente cambio de estado
     const segmentInfo = useMemo(() => {
         if (!instant) return null;
-        
+
         // Buscar el segmento que contiene este instante
         const currentSegment = segments.find(seg => {
             const segStart = new Date(seg.startTime).getTime();
             const segEnd = new Date(seg.endTime).getTime();
             return instant.tMs >= segStart && instant.tMs <= segEnd && seg.clave === instant.opKey;
         });
-        
+
         // Si no encontramos segmento exacto, buscar por timeline
         let activeSegment: any = null;
         if (!currentSegment) {
             const window = 10; // ±10 puntos
             const startIdx = Math.max(0, instant.idx - window);
             const endIdx = Math.min(timeline.length - 1, instant.idx + window);
-            
+
             const segmentPoints = timeline.slice(startIdx, endIdx + 1);
             const sameKeyPoints = segmentPoints.filter(p => p.opKey === instant.opKey);
-            
+
             if (sameKeyPoints.length > 0) {
                 activeSegment = {
                     startTime: sameKeyPoints[0].timestamp,
@@ -181,18 +173,18 @@ export const OperationalDetailModal: React.FC<OperationalDetailModalProps> = ({
                 };
             }
         }
-        
+
         // Calcular tiempo total parado en este estado (suma de todos los segmentos con esta clave)
         const totalTimeInState = segments
             .filter(seg => seg.clave === instant.opKey)
             .reduce((sum, seg) => sum + seg.duracionSegundos, 0);
-        
+
         // Encontrar siguiente cambio de estado
         const nextSegment = segments.find(seg => {
             const segStart = new Date(seg.startTime).getTime();
             return segStart > instant.tMs && seg.clave !== instant.opKey;
         });
-        
+
         return {
             currentSegment: currentSegment || null,
             activeSegment,
@@ -221,7 +213,7 @@ export const OperationalDetailModal: React.FC<OperationalDetailModalProps> = ({
                 sx: { height: '90vh' }
             }}
         >
-            <DialogTitle sx={{ 
+            <DialogTitle sx={{
                 bgcolor: opKeyInfo.color,
                 color: 'white',
                 display: 'flex',
@@ -250,13 +242,13 @@ export const OperationalDetailModal: React.FC<OperationalDetailModalProps> = ({
                             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                                 <Box>
                                     <Typography variant="caption" color="text.secondary">Clave Operativa</Typography>
-                                    <Chip 
+                                    <Chip
                                         label={opKeyInfo.name}
-                                        icon={opKeyInfo.icon}
+                                        icon={opKeyInfo.icon as React.ReactElement}
                                         sx={{ bgcolor: opKeyInfo.color, color: 'white', mt: 0.5 }}
                                     />
                                 </Box>
-                                
+
                                 <Box>
                                     <Typography variant="caption" color="text.secondary">Velocidad</Typography>
                                     <Typography variant="h6">
@@ -266,7 +258,7 @@ export const OperationalDetailModal: React.FC<OperationalDetailModalProps> = ({
 
                                 <Box>
                                     <Typography variant="caption" color="text.secondary">Rotativo</Typography>
-                                    <Chip 
+                                    <Chip
                                         label={instant.rotativo}
                                         color={instant.rotativo === 'ON' ? 'error' : 'default'}
                                         sx={{ mt: 0.5 }}
@@ -277,7 +269,7 @@ export const OperationalDetailModal: React.FC<OperationalDetailModalProps> = ({
                                     <Typography variant="caption" color="text.secondary">Geocerca</Typography>
                                     {instant.inGeofence ? (
                                         <Box sx={{ mt: 0.5 }}>
-                                            <Chip 
+                                            <Chip
                                                 label={instant.geofenceName || instant.geofenceId || 'Geocerca'}
                                                 color="success"
                                                 size="small"
@@ -298,7 +290,7 @@ export const OperationalDetailModal: React.FC<OperationalDetailModalProps> = ({
                                 <Box>
                                     <Typography variant="caption" color="text.secondary">Coordenadas</Typography>
                                     <Typography variant="body2" sx={{ fontFamily: 'monospace', mt: 0.5 }}>
-                                        {instant.lat !== undefined && instant.lon !== undefined 
+                                        {instant.lat !== undefined && instant.lon !== undefined
                                             ? `${instant.lat.toFixed(6)}, ${instant.lon.toFixed(6)}`
                                             : 'N/A'}
                                     </Typography>
@@ -319,7 +311,7 @@ export const OperationalDetailModal: React.FC<OperationalDetailModalProps> = ({
                                 <Typography variant="subtitle2" gutterBottom color="text.secondary">
                                     Información del Segmento
                                 </Typography>
-                                
+
                                 {segmentInfo.activeSegment && (
                                     <Box sx={{ mb: 2 }}>
                                         <Typography variant="body2" fontWeight="bold">
@@ -330,7 +322,7 @@ export const OperationalDetailModal: React.FC<OperationalDetailModalProps> = ({
                                         </Typography>
                                     </Box>
                                 )}
-                                
+
                                 {segmentInfo.totalTimeInState > 0 && (
                                     <Box sx={{ mb: 2, p: 1.5, bgcolor: 'info.50', borderRadius: 1 }}>
                                         <Typography variant="body2" fontWeight="bold" color="info.main">
@@ -344,7 +336,7 @@ export const OperationalDetailModal: React.FC<OperationalDetailModalProps> = ({
                                         </Typography>
                                     </Box>
                                 )}
-                                
+
                                 {segmentInfo.nextChange && (
                                     <Box sx={{ p: 1.5, bgcolor: 'success.50', borderRadius: 1 }}>
                                         <Typography variant="body2" fontWeight="bold" color="success.main">
@@ -358,7 +350,7 @@ export const OperationalDetailModal: React.FC<OperationalDetailModalProps> = ({
                                         </Typography>
                                     </Box>
                                 )}
-                                
+
                                 {!segmentInfo.nextChange && (
                                     <Typography variant="caption" color="text.secondary">
                                         No hay más cambios de estado después de este punto
@@ -434,9 +426,9 @@ export const OperationalDetailModal: React.FC<OperationalDetailModalProps> = ({
                                     {/* Punto actual */}
                                     <Marker position={[instant.lat, instant.lon]}>
                                         <Popup>
-                                            <strong>{opKeyInfo.name}</strong><br/>
-                                            {instant.speedKmh !== null ? `${instant.speedKmh.toFixed(1)} km/h` : 'N/A'}<br/>
-                                            Rotativo: {instant.rotativo}<br/>
+                                            <strong>{opKeyInfo.name}</strong><br />
+                                            {instant.speedKmh !== null ? `${instant.speedKmh.toFixed(1)} km/h` : 'N/A'}<br />
+                                            Rotativo: {instant.rotativo}<br />
                                             {new Date(instant.timestamp).toLocaleString('es-ES')}
                                         </Popup>
                                     </Marker>
@@ -451,14 +443,14 @@ export const OperationalDetailModal: React.FC<OperationalDetailModalProps> = ({
                                                 radius={8}
                                                 fillColor={
                                                     evt.type === 'stability' ? '#f59e0b' :
-                                                    evt.type === 'speed' ? '#8b5cf6' : '#22c55e'
+                                                        evt.type === 'speed' ? '#8b5cf6' : '#22c55e'
                                                 }
                                                 fillOpacity={0.8}
                                                 color="#fff"
                                                 weight={2}
                                             >
                                                 <Tooltip>
-                                                    <strong>{evt.type}</strong><br/>
+                                                    <strong>{evt.type}</strong><br />
                                                     {new Date(evt.timestamp).toLocaleTimeString('es-ES')}
                                                 </Tooltip>
                                             </CircleMarker>

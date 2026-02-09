@@ -1,8 +1,8 @@
-import { Box } from '@mui/material';
+import Box from '@mui/material/Box';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { logger } from '../utils/logger';
 import ConfigurableStabilityChart from './ConfigurableStabilityChart';
 import ErrorBoundary from './ErrorBoundary';
-import { logger } from '../utils/logger';
 
 // Tipos de datos mejorados con validación estricta
 export interface StabilityDataPoint {

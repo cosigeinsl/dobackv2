@@ -10,7 +10,7 @@ export const useUploadsData = () => {
             queryKey: ['upload-batches', params],
             queryFn: () => UploadsAPI.getBatches(params),
             staleTime: 2 * 60 * 1000, // 2 minutos
-            cacheTime: 5 * 60 * 1000, // 5 minutos
+            gcTime: 5 * 60 * 1000, // 5 minutos
         });
     };
 
@@ -20,7 +20,7 @@ export const useUploadsData = () => {
             queryFn: () => UploadsAPI.getBatch(batchId),
             enabled: !!batchId,
             staleTime: 1 * 60 * 1000, // 1 minuto
-            cacheTime: 3 * 60 * 1000, // 3 minutos
+            gcTime: 3 * 60 * 1000, // 3 minutos
         });
     };
 
@@ -29,7 +29,7 @@ export const useUploadsData = () => {
             queryKey: ['upload-stats', filters],
             queryFn: () => UploadsAPI.getUploadStats(filters),
             staleTime: 5 * 60 * 1000, // 5 minutos
-            cacheTime: 10 * 60 * 1000, // 10 minutos
+            gcTime: 10 * 60 * 1000, // 10 minutos
         });
     };
 
@@ -38,7 +38,7 @@ export const useUploadsData = () => {
             queryKey: ['upload-settings'],
             queryFn: () => UploadsAPI.getUploadSettings(),
             staleTime: 10 * 60 * 1000, // 10 minutos
-            cacheTime: 30 * 60 * 1000, // 30 minutos
+            gcTime: 30 * 60 * 1000, // 30 minutos
         });
     };
 
@@ -47,7 +47,7 @@ export const useUploadsData = () => {
             queryKey: ['file-patterns'],
             queryFn: () => UploadsAPI.getFilePatterns(),
             staleTime: 10 * 60 * 1000, // 10 minutos
-            cacheTime: 30 * 60 * 1000, // 30 minutos
+            gcTime: 30 * 60 * 1000, // 30 minutos
         });
     };
 
@@ -58,7 +58,7 @@ export const useUploadsData = () => {
             enabled: !!batchId,
             refetchInterval: 2000, // Refrescar cada 2 segundos
             staleTime: 0, // Siempre considerar stale
-            cacheTime: 1 * 60 * 1000, // 1 minuto
+            gcTime: 1 * 60 * 1000, // 1 minuto
         });
     };
 

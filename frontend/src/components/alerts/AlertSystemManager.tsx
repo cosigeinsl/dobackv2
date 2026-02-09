@@ -9,41 +9,37 @@
  * - Historial
  */
 
-import {
-    CheckCircle as CheckIcon,
-    Close as CloseIcon,
-    Error as ErrorIcon,
-    Info as InfoIcon,
-    Warning as WarningIcon
-} from '@mui/icons-material';
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    Grid,
-    List,
-    ListItem,
-    ListItemText,
-    Tab,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Tabs,
-    TextField,
-    Typography
-} from '@mui/material';
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import CloseIcon from '@mui/icons-material/Close';
+import ErrorIcon from '@mui/icons-material/Error';
+import InfoIcon from '@mui/icons-material/Info';
+import WarningIcon from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Badge from '@mui/material/Badge';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Grid from '@mui/material/Grid';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemText from '@mui/material/ListItemText';
+import Tab from '@mui/material/Tab';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Tabs from '@mui/material/Tabs';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
@@ -308,7 +304,7 @@ const AlertSystemManager: React.FC = () => {
                                             <TableCell>
                                                 <List dense>
                                                     {alert.missingFiles.map((file, idx) => (
-                                                        <ListItem key={idx}>
+                                                        <ListItem key={`file-${idx}-${file}`}>
                                                             <ListItemText primary={file} />
                                                         </ListItem>
                                                     ))}

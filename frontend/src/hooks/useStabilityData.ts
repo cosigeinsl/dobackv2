@@ -4,10 +4,7 @@ import { apiService } from '../services/api';
 import { StabilityDataPoint } from '../types/stability';
 import { logger } from '../utils/logger';
 
-// Import dinámico del worker sólo en cliente
-// @ts-ignore - Vite resolverá la URL del worker
-// eslint-disable-next-line import/no-webpack-loader-syntax
-// Note: Utilizamos nuevo URL para que Vite empaquete el worker.
+// Import dinámico del worker sólo en cliente (Vite resolverá la URL del worker).
 // El archivo se creará en src/workers/stabilityWorker.ts
 const StabilityWorker = typeof window !== 'undefined' && window.Worker ? new Worker(new URL('../workers/stabilityWorker.ts', import.meta.url), { type: 'module' }) : null;
 

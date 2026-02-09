@@ -283,7 +283,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                             vehiclesInWorkshop: selectedVehicle ? 0 : filteredData.vehiclesInWorkshop
                         };
 
-                        logger.info('🎯 Datos filtrados para vehículo:', selectedVehicle, filteredData);
+                        logger.info('🎯 Datos filtrados para vehículo:', { selectedVehicle, filteredData });
                     }
 
                     setData(filteredData);

@@ -54,11 +54,11 @@ export const usePDFExportContext = () => {
     if (!context) {
         // Retornar valores por defecto si no hay provider (para compatibilidad)
         return {
-            registerExportFunction: () => { },
-            unregisterExportFunction: () => { },
-            exportPDF: () => { },
+            registerExportFunction: () => { /* noop */ },
+            unregisterExportFunction: () => { /* noop */ },
+            exportPDF: () => { /* noop */ },
             isExporting: false,
-            setIsExporting: () => { }
+            setIsExporting: () => { /* noop */ }
         };
     }
     return context;

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { UserController } from '../controllers/UserController';
 import { UserService } from '../services/UserService';
 import { authenticate, authorize } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { validate, userSchema } from '../middleware/validation';
 
 const router = Router();
@@ -10,11 +11,19 @@ const controller = new UserController(userService);
 
 // Rutas protegidas
 router.use(authenticate);
+router.use(requireOrg);
 
-// Rutas para administradores
-router.get('/', authorize(['ADMIN']), controller.getUsers);
+// Perfil y config del usuario actual (antes de /:id para no capturar como id)
+router.put('/profile', controller.updateMyProfile);
+router.get('/config', controller.getMyConfig);
+router.put('/config', controller.updateMyConfig);
+
+// Rutas para administradores y managers (manager solo ve/crea en su org)
+router.get('/', authorize(['ADMIN', 'MANAGER']), controller.getUsers);
+router.post('/', authorize(['ADMIN', 'MANAGER']), validate(userSchema), controller.createUser);
+
+// Rutas solo ADMIN (por id)
 router.get('/:id', authorize(['ADMIN']), controller.getUserById);
-router.post('/', authorize(['ADMIN']), validate(userSchema), controller.createUser);
 router.put('/:id', authorize(['ADMIN']), validate(userSchema), controller.updateUser);
 router.delete('/:id', authorize(['ADMIN']), controller.deleteUser);
 router.post('/:id/activate', authorize(['ADMIN']), controller.activateUser);

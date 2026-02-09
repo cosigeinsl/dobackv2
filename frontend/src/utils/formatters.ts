@@ -211,7 +211,7 @@ export function getSeverityColorByType(severity: string, type: 'stability' | 'sp
  */
 export function getSeverityColorWithOpacity(
     severity: 'grave' | 'moderada' | 'leve',
-    opacity: number = 0.1
+    opacity = 0.1
 ): string {
     const color = getSeverityColor(severity);
     const alpha = Math.round(opacity * 255).toString(16).padStart(2, '0');
@@ -224,7 +224,7 @@ export function getSeverityColorWithOpacity(
  * @param decimals - Número de decimales (por defecto 0)
  * @returns String formateado: "1,234.56"
  */
-export function formatNumber(value: number, decimals: number = 0): string {
+export function formatNumber(value: number, decimals = 0): string {
     if (!Number.isFinite(value)) {
         return '0';
     }

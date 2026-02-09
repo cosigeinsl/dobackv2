@@ -1,0 +1,248 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "DobackSoft StabilSafe V3 API",
+    "description": "API del sistema de análisis de estabilidad vehicular. Autenticación por cookie (JWT) o Bearer. Para probar desde Swagger: 1) POST /api/auth/login con email y password; 2) Copiar data.access_token de la respuesta; 3) Pulsar 'Authorize' arriba e introducir solo ese valor (Swagger añade 'Bearer ' automáticamente).",
+    "version": "3.0.0"
+  },
+  "servers": [{ "url": "http://localhost:9998" }],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "JWT obtenido de POST /api/auth/login (data.access_token)"
+      }
+    }
+  },
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/health": {
+      "get": { "summary": "Health check", "tags": ["Sistema"], "security": [], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/health": {
+      "get": { "summary": "Health check (alias)", "tags": ["Sistema"], "security": [], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/auth/login": {
+      "post": { "summary": "Login", "tags": ["Auth"], "security": [], "requestBody": { "content": { "application/json": { "schema": { "type": "object", "required": ["email", "password"], "properties": { "email": { "type": "string", "format": "email", "example": "admin@demo.com" }, "password": { "type": "string", "format": "password", "example": "demo123" } } } } } }, "responses": { "200": { "description": "OK (data.access_token para usar en Authorize)" }, "401": { "description": "Credenciales inválidas" }, "429": { "description": "Demasiados intentos" } } }
+    },
+    "/api/auth/register": {
+      "post": { "summary": "Registro de usuario", "tags": ["Auth"], "security": [], "requestBody": { "content": { "application/json": { "schema": { "type": "object", "required": ["email", "password"], "properties": { "email": { "type": "string", "format": "email" }, "password": { "type": "string", "minLength": 6 }, "username": { "type": "string" }, "firstName": { "type": "string" }, "lastName": { "type": "string" }, "role": { "type": "string", "enum": ["ADMIN", "MANAGER", "VIEWER"] } } } } } }, "responses": { "201": { "description": "Creado" }, "400": { "description": "Validación (email ya registrado, contraseña corta, etc.)" }, "429": { "description": "Demasiados intentos" } } }
+    },
+    "/api/auth/refresh-token": {
+      "post": { "summary": "Refresco de token (único endpoint; no existe /api/auth/refresh)", "tags": ["Auth"], "security": [], "requestBody": { "content": { "application/json": { "schema": { "type": "object", "required": ["refresh_token"], "properties": { "refresh_token": { "type": "string", "description": "data.refresh_token del login" } } } } } }, "responses": { "200": { "description": "OK (data.access_token)" }, "401": { "description": "Token de refresco inválido o expirado" } } }
+    },
+    "/api/dashboard/vehicles": {
+      "get": { "summary": "Vehículos del dashboard", "tags": ["Dashboard"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/dashboard/stats": {
+      "get": { "summary": "Estadísticas del panel", "tags": ["Dashboard"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/stability/sessions": {
+      "get": { "summary": "Sesiones de estabilidad (query: vehicleId, from, to, status, riskLevel, limit, offset)", "tags": ["Estabilidad"], "responses": { "200": { "description": "OK" }, "500": { "description": "Error interno" } } }
+    },
+    "/api/vehicles": {
+      "get": { "summary": "Listar vehículos", "tags": ["Vehículos"], "responses": { "200": { "description": "OK" } } },
+      "post": { "summary": "Crear vehículo", "tags": ["Vehículos"], "responses": { "201": { "description": "Creado" } } }
+    },
+    "/api/notifications": {
+      "get": { "summary": "Notificaciones del usuario", "tags": ["Notificaciones"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/notifications/{id}/read": {
+      "patch": { "summary": "Marcar notificación como leída", "tags": ["Notificaciones"], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/trends/kpis": {
+      "get": { "summary": "Tendencias KPIs (30/90/365 días)", "tags": ["Tendencias"], "parameters": [{ "name": "period", "in": "query", "schema": { "type": "integer", "enum": [30, 90, 365] } }], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/kpis/dashboard": {
+      "get": { "summary": "KPIs del dashboard ejecutivo", "tags": ["KPIs"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/parks": {
+      "get": { "summary": "Parques (organización)", "tags": ["Parques"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/fire-stations": {
+      "get": { "summary": "Parques de bomberos", "tags": ["Parques"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/observability/logs": {
+      "get": { "summary": "Logs de observabilidad", "tags": ["Observabilidad"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/observability/logs/export": {
+      "get": { "summary": "Exportar logs", "tags": ["Observabilidad"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/reports": {
+      "get": { "summary": "Reportes", "tags": ["Reportes"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/ingestion/status": {
+      "get": { "summary": "Estado de ingesta", "tags": ["Ingesta"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/upload-unified/unified": {
+      "post": { "summary": "Subida unificada", "tags": ["Upload"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/geofences": {
+      "get": { "summary": "Geocercas", "tags": ["Geocercas"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/alerts": {
+      "get": { "summary": "Alertas", "tags": ["Alertas"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/alert-rules": {
+      "get": { "summary": "Reglas de alertas", "tags": ["Alertas"], "responses": { "200": { "description": "OK" } } },
+      "post": { "summary": "Crear regla de alerta", "tags": ["Alertas"], "responses": { "201": { "description": "Creado" } } }
+    },
+    "/api/maintenance/tasks": {
+      "get": { "summary": "Tareas de mantenimiento", "tags": ["Mantenimiento"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/diagnostics": {
+      "get": { "summary": "Diagnósticos (dashboard: geocercas, eventos GPS, sesiones rotativo)", "tags": ["Sistema"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/diagnostics/dashboard": {
+      "get": { "summary": "Diagnósticos dashboard (mismo payload que GET /api/diagnostics)", "tags": ["Sistema"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/telemetry-v2/sessions": {
+      "get": { "summary": "Sesiones telemetría v2", "tags": ["Telemetría"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/users": {
+      "get": { "summary": "Usuarios", "tags": ["Usuarios"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/stability-events": {
+      "get": { "summary": "Eventos de estabilidad (críticos)", "tags": ["Estabilidad"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/hotspots": {
+      "get": { "summary": "Puntos negros", "tags": ["Estabilidad"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/vehicles/{id}": {
+      "get": { "summary": "Obtener vehículo", "tags": ["Vehículos"], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "OK" } } },
+      "put": { "summary": "Actualizar vehículo", "tags": ["Vehículos"], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "OK" } } },
+      "delete": { "summary": "Eliminar vehículo", "tags": ["Vehículos"], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/auth/logout": {
+      "post": { "summary": "Cerrar sesión", "tags": ["Auth"], "responses": { "200": { "description": "OK" }, "401": { "description": "Token no proporcionado o inválido" } } }
+    },
+    "/api/auth/me": {
+      "get": { "summary": "Usuario actual", "tags": ["Auth"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/auth/profile": {
+      "get": { "summary": "Perfil del usuario", "tags": ["Auth"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/sessions": {
+      "get": { "summary": "Sesiones (lista)", "tags": ["Telemetría"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/sessions/ranking": {
+      "get": { "summary": "Ranking de sesiones", "tags": ["Telemetría"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/sessions/timeline": {
+      "get": { "summary": "Timeline de sesiones", "tags": ["Telemetría"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/sessions/daily-report": {
+      "get": { "summary": "Informe diario de sesiones", "tags": ["Telemetría"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/sessions/events-summary": {
+      "get": { "summary": "Resumen de eventos por sesión", "tags": ["Telemetría"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/sessions/{id}": {
+      "get": { "summary": "Sesión por ID", "tags": ["Telemetría"], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/sessions/{id}/points": {
+      "get": { "summary": "Puntos de sesión", "tags": ["Telemetría"], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/executive-dashboard/fleet-health": {
+      "get": { "summary": "Métricas salud de flota (HOY vs AYER vs SEMANA vs OBJETIVO)", "tags": ["Dashboard"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/executive-dashboard/roi": {
+      "get": { "summary": "Métricas ROI económico mensual", "tags": ["Dashboard"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/road-types": {
+      "get": { "summary": "Tipos de vía", "tags": ["Telemetría"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/dashboard/sessions": {
+      "get": { "summary": "Sesiones del panel", "tags": ["Dashboard"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/dashboard/alarms": {
+      "get": { "summary": "Alarmas del panel", "tags": ["Dashboard"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/events": {
+      "get": { "summary": "Eventos", "tags": ["Operaciones"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/ingestion/summary": {
+      "get": { "summary": "Resumen de ingesta", "tags": ["Ingesta"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/ingestion/jobs": {
+      "get": { "summary": "Jobs de ingesta", "tags": ["Ingesta"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/observability/metrics": {
+      "get": { "summary": "Métricas de observabilidad", "tags": ["Observabilidad"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/observability/health": {
+      "get": { "summary": "Health observabilidad", "tags": ["Observabilidad"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/geofences/events": {
+      "get": { "summary": "Eventos de geocercas", "tags": ["Geocercas"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/alert-rules/{id}": {
+      "get": { "summary": "Regla de alerta por ID", "tags": ["Alertas"], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "OK" } } },
+      "put": { "summary": "Actualizar regla", "tags": ["Alertas"], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "OK" } } },
+      "delete": { "summary": "Eliminar regla", "tags": ["Alertas"], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/maintenance/stats": {
+      "get": { "summary": "Estadísticas de mantenimiento", "tags": ["Mantenimiento"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/maintenance/schedules": {
+      "get": { "summary": "Programaciones de mantenimiento", "tags": ["Mantenimiento"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/operations/critical-events": {
+      "get": { "summary": "Eventos críticos (operaciones)", "tags": ["Operaciones"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/operations/alerts": {
+      "get": { "summary": "Alertas (operaciones)", "tags": ["Operaciones"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/operations/maintenance": {
+      "get": { "summary": "Mantenimiento (operaciones)", "tags": ["Operaciones"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/operations/stats": {
+      "get": { "summary": "Estadísticas operaciones", "tags": ["Operaciones"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/settings/preferences": {
+      "get": { "summary": "Preferencias de usuario", "tags": ["Usuarios"], "responses": { "200": { "description": "OK" } } },
+      "put": { "summary": "Actualizar preferencias", "tags": ["Usuarios"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/upload/upload": {
+      "post": { "summary": "Subida de archivo (legacy)", "tags": ["Upload"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/notifications/read-all": {
+      "patch": { "summary": "Marcar todas como leídas", "tags": ["Notificaciones"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/telemetry/sessions": {
+      "get": { "summary": "Sesiones telemetría v1", "tags": ["Telemetría"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/speed": {
+      "get": { "summary": "Análisis de velocidad", "tags": ["Estabilidad"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/route-analysis/summary": {
+      "get": { "summary": "Resumen análisis de rutas", "tags": ["Reportes"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/organizations": {
+      "get": { "summary": "Organizaciones", "tags": ["Administración"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/panel/kpis": {
+      "get": { "summary": "KPIs del panel", "tags": ["Dashboard"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/panel/vehicles/stats": {
+      "get": { "summary": "Estadísticas vehículos del panel", "tags": ["Dashboard"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/pdf-export/dashboard-pdf": {
+      "post": { "summary": "Exportar panel a PDF", "tags": ["Reportes"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/system/status": {
+      "get": { "summary": "Estado del sistema", "tags": ["Sistema"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/admin/maintenance-mode": {
+      "put": { "summary": "Modo mantenimiento (ADMIN)", "tags": ["Administración"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/case-studies": {
+      "get": { "summary": "Casos de estudio", "tags": ["Formación"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/knowledge": {
+      "get": { "summary": "Base de conocimiento", "tags": ["Administración"], "responses": { "200": { "description": "OK" } } }
+    }
+  }
+}

@@ -12,27 +12,23 @@
  * @date 2026-01-13
  */
 
-import React, { useState, useEffect } from 'react';
-import {
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    Box,
-    IconButton,
-    Typography,
-    CircularProgress,
-    Alert,
-    Button,
-    Paper
-} from '@mui/material';
-import {
-    Close as CloseIcon,
-    CompareArrows as CompareIcon
-} from '@mui/icons-material';
-import { VehicleSessionSelector } from '../selectors/VehicleSessionSelector';
-import { DualTimelineViewer } from './DualTimelineViewer';
+import CloseIcon from '@mui/icons-material/Close';
+import CompareIcon from '@mui/icons-material/CompareArrows';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
+import React, { useEffect, useState } from 'react';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
+import { VehicleSessionSelector } from '../selectors/VehicleSessionSelector';
+import { DualTimelineViewer } from './DualTimelineViewer';
 
 interface ComparisonViewProps {
     open: boolean;
@@ -116,8 +112,8 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({
             logger.info(`🔍 Cargando info de sesión ${side}:`, sessionId);
 
             // Obtener datos básicos de la sesión
-            const response = await apiService.get(`/api/stability/session/${sessionId}/data`);
-            
+            const response = await apiService.get<{ startTime?: string; vehicleId?: string; vehicleName?: string; sessionId?: string }>(`/api/stability/session/${sessionId}/data`);
+
             if (!response.success || !response.data) {
                 throw new Error('No se pudieron cargar los datos de la sesión');
             }
@@ -125,13 +121,13 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({
             const sessionData = response.data;
 
             // Extraer fecha en formato YYYY-MM-DD
-            const sessionDate = sessionData.startTime 
+            const sessionDate = sessionData.startTime
                 ? new Date(sessionData.startTime).toISOString().split('T')[0]
                 : '';
 
             const sessionInfo: SessionInfo = {
-                vehicleId: sessionData.vehicleId,
-                vehicleName: sessionData.vehicleName || `Vehículo ${sessionData.vehicleId}`,
+                vehicleId: sessionData.vehicleId ?? '',
+                vehicleName: sessionData.vehicleName || `Vehículo ${sessionData.vehicleId ?? ''}`,
                 date: sessionDate,
                 sessionId: sessionData.sessionId || sessionId
             };

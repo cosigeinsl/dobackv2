@@ -3,7 +3,9 @@
  * Accesible por ADMIN y MANAGER desde /alerts
  */
 
-import { Box, Container, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import Container from '@mui/material/Container';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 import AlertSystemManager from '../components/alerts/AlertSystemManager';
 import FilteredPageWrapper from '../components/filters/FilteredPageWrapper';

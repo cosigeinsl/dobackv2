@@ -3,13 +3,15 @@
  */
 
 import express, { Request, Response } from 'express';
-import { requireAuth } from '../middleware/auth';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
 const router = express.Router();
 
-router.use(requireAuth);
+router.use(authenticate);
+router.use(requireOrg);
 
 export interface UserPreferencesPayload {
     language?: string;

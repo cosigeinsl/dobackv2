@@ -1,26 +1,22 @@
-import {
-    RadioButtonUnchecked as CircleIcon,
-    Delete as DeleteIcon,
-    Edit as EditIcon,
-    LocationOn as LocationIcon,
-    RectangleOutlined as RectangleIcon
-} from '@mui/icons-material';
-import {
-    Box,
-    Chip,
-    IconButton,
-    Stack,
-    Switch,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TablePagination,
-    TableRow,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import DeleteIcon from '@mui/icons-material/Delete';
+import EditIcon from '@mui/icons-material/Edit';
+import LocationIcon from '@mui/icons-material/LocationOn';
+import CircleIcon from '@mui/icons-material/RadioButtonUnchecked';
+import RectangleIcon from '@mui/icons-material/RectangleOutlined';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import IconButton from '@mui/material/IconButton';
+import Stack from '@mui/material/Stack';
+import Switch from '@mui/material/Switch';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TablePagination from '@mui/material/TablePagination';
+import TableRow from '@mui/material/TableRow';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 import { Geofence } from '../../types/geofence';
 import { formatDateTZ } from '../../utils/formatDateTZ';

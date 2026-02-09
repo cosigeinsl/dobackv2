@@ -53,6 +53,24 @@ export class DataService {
         }
     }
 
+    /** Carga datos del dashboard en formato DashboardData (para useDashboardData). */
+    public async loadDashboardData(): Promise<DashboardData> {
+        const stats = await this.getDashboardStats();
+        return {
+            vehiclesCount: stats.vehicleCount ?? 0,
+            activeAlerts: stats.alarmCount ?? 0,
+            criticalEvents: 0,
+            stabilityScore: 85,
+            recentEvents: [],
+            processedData: {
+                stabilitySessions: stats.sessionCount ?? 0,
+                canData: '0 GB',
+                gpsRoutes: stats.telemetryCount ?? 0,
+                totalTime: '0h'
+            }
+        };
+    }
+
     public async loadTelemetryData(vehicleId: string, startTime: number, endTime: number): Promise<TelemetryData[]> {
         try {
             logger.info('Cargando datos de telemetría', { vehicleId, startTime, endTime });

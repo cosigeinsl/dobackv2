@@ -1,5 +1,11 @@
-import { ExpandMore as ExpandMoreIcon } from '@mui/icons-material';
-import { Accordion, AccordionDetails, AccordionSummary, Box, CircularProgress, Snackbar, Typography } from '@mui/material';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
+import Box from '@mui/material/Box';
+import CircularProgress from '@mui/material/CircularProgress';
+import Snackbar from '@mui/material/Snackbar';
+import Typography from '@mui/material/Typography';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { useAuth } from '../../hooks/useAuth';
@@ -156,7 +162,7 @@ export const SessionsAndRoutesViewRefactored: React.FC<SessionsAndRoutesViewProp
     }, []);
 
     const handleSessionSelect = useCallback((sessionId: string) => {
-        const session = sessions.find(s => s.id === sessionId);
+        const session = sessions.find((s: { id: string }) => s.id === sessionId);
         if (session) {
             setSelectedSession(session);
             setSelectedSessionId(sessionId);
@@ -236,7 +242,7 @@ export const SessionsAndRoutesViewRefactored: React.FC<SessionsAndRoutesViewProp
                     totalPages={pagination?.totalPages || 1}
                     totalItems={pagination?.total || sessions.length}
                     onPageChange={handlePageChange}
-                    onLimitChange={() => { }} // TODO: implementar cambio de límite
+                    onLimitChange={() => { /* noop */ }} // TODO: implementar cambio de límite
                     selectedVehicleId={selectedVehicleId}
                     selectedDay={selectedDay}
                     vehicleCount={vehicles.length}

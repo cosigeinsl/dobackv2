@@ -4,10 +4,13 @@
  * Maneja el reproductor temporal y sus controles
  */
 
-import { Alert, Box, CircularProgress, Typography } from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import CircularProgress from '@mui/material/CircularProgress';
+import Typography from '@mui/material/Typography';
 import React, { useRef } from 'react';
-import { OperationalTimelinePlayer, OperationalTimelinePlayerRef } from '../debug/OperationalTimelinePlayer';
 import { logger } from '../../utils/logger';
+import { OperationalTimelinePlayer, OperationalTimelinePlayerRef } from '../debug/OperationalTimelinePlayer';
 
 interface TimelineSectionProps {
     timelineData: any;

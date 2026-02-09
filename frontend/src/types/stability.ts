@@ -168,6 +168,12 @@ export interface StabilityEventDTO {
         roadType?: string;
     };
     metadata?: Record<string, any>;
+    /** Presente cuando el backend/envío incluye mensaje para notificaciones */
+    message?: string;
+    /** Métricas opcionales para visualización (LTR, SSF, DRS) */
+    metrics?: { ltr?: number; ssf?: number; drs?: number };
+    acknowledged?: boolean;
+    resolved?: boolean;
 }
 
 export interface StabilitySummary {

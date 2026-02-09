@@ -7,43 +7,39 @@
  * @date 2025-10-11
  */
 
-import {
-    Assessment as AssessmentIcon,
-    Cancel as CancelIcon,
-    CheckCircle as CheckCircleIcon,
-    CloudDone as CloudDoneIcon,
-    ExpandMore as ExpandMoreIcon,
-    Description as FileIcon,
-    Info as InfoIcon
-} from '@mui/icons-material';
-import {
-    Accordion,
-    AccordionDetails,
-    AccordionSummary,
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    Grid,
-    LinearProgress,
-    List,
-    ListItem,
-    ListItemText,
-    Paper,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Typography
-} from '@mui/material';
+import AssessmentIcon from '@mui/icons-material/Assessment';
+import CancelIcon from '@mui/icons-material/Cancel';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import CloudDoneIcon from '@mui/icons-material/CloudDone';
+import FileIcon from '@mui/icons-material/Description';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import InfoIcon from '@mui/icons-material/Info';
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Grid from '@mui/material/Grid';
+import LinearProgress from '@mui/material/LinearProgress';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemText from '@mui/material/ListItemText';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
 
 interface SessionDetail {
@@ -494,7 +490,7 @@ export const DetailedProcessingReport: React.FC<DetailedProcessingReportProps> =
                                                         <TableBody>
                                                             {file.sessionDetails.map((session, idx) => (
                                                                 <TableRow
-                                                                    key={idx}
+                                                                    key={(session as { sessionId?: string }).sessionId ?? `sess-${idx}-${(session as { startTime?: string }).startTime}`}
                                                                     sx={{
                                                                         bgcolor: session.status === 'CREADA'
                                                                             ? 'success.50'
@@ -560,7 +556,7 @@ export const DetailedProcessingReport: React.FC<DetailedProcessingReportProps> =
                                                         </Typography>
                                                         <Grid container spacing={2}>
                                                             {file.sessionDetails.map((session, idx) => (
-                                                                <Grid item xs={12} key={idx}>
+                                                                <Grid item xs={12} key={(session as { sessionId?: string }).sessionId ?? `sess-${idx}`}>
                                                                     <Paper variant="outlined" sx={{ p: 2, bgcolor: 'grey.50' }}>
                                                                         <Typography variant="caption" fontWeight="bold" color="primary">
                                                                             Sesión #{session.sessionNumber}
@@ -690,7 +686,7 @@ export const DetailedProcessingReport: React.FC<DetailedProcessingReportProps> =
                                                 </Typography>
                                                 <List dense>
                                                     {file.errors.map((error, idx) => (
-                                                        <ListItem key={idx} sx={{ py: 0 }}>
+                                                        <ListItem key={`err-${idx}-${String(error).slice(0, 30)}`} sx={{ py: 0 }}>
                                                             <ListItemText
                                                                 primary={error}
                                                                 primaryTypographyProps={{ variant: 'caption' }}
@@ -709,7 +705,7 @@ export const DetailedProcessingReport: React.FC<DetailedProcessingReportProps> =
                                                 </Typography>
                                                 <List dense>
                                                     {file.warnings.map((warning, idx) => (
-                                                        <ListItem key={idx} sx={{ py: 0 }}>
+                                                        <ListItem key={`warn-${idx}-${String(warning).slice(0, 30)}`} sx={{ py: 0 }}>
                                                             <ListItemText
                                                                 primary={warning}
                                                                 primaryTypographyProps={{ variant: 'caption' }}
@@ -773,7 +769,7 @@ export const DetailedProcessingReport: React.FC<DetailedProcessingReportProps> =
                         </Typography>
                         <List dense>
                             {results.errors.map((error, idx) => (
-                                <ListItem key={idx}>
+                                <ListItem key={`err-${idx}-${String(error).slice(0, 30)}`}>
                                     <ListItemText
                                         primary={`${error.file}: ${error.error}`}
                                         primaryTypographyProps={{ variant: 'body2' }}

@@ -1,60 +1,60 @@
-import {
-    ManageAccounts as AccountIcon,
-    AdminPanelSettings as AdminIcon,
-    Psychology as AIIcon,
-    Notifications as BellIcon,
-    CloudUpload as CloudUploadIcon,
-    Dashboard as DashboardIcon,
-    LocationOn as GeofenceIcon,
-    MenuBook as KnowledgeIcon,
-    LocalFireDepartment as LogoIcon,
-    Logout as LogoutIcon,
-    Settings as ManagementIcon,
-    Build as OperationsIcon,
-    Person as ProfileIcon,
-    Assignment as ReportIcon,
-    School as FormacionIcon,
-    ShowChart as StabilityIcon,
-    Memory as TelemetryIcon,
-    Assessment as AssessmentIcon,
-    History as HistoryIcon,
-    Email as EmailIcon,
-    MonitorHeart as ObservabilityIcon,
-    Home as HomeIcon,
-    DirectionsCar as VehiclesIcon,
-    Event as EventIcon,
-    Construction as MaintenanceIcon,
-    Route as RouteAnalysisIcon,
-    Insights as AnalyticsIcon,
-    BugReport as DiagnosticsIcon,
-    Monitor as SystemStatusIcon,
-    ExpandMore as ExpandMoreIcon,
-    Menu as MenuIcon
-} from '@mui/icons-material';
-import {
-    AppBar,
-    Avatar,
-    Box,
-    Collapse,
-    Drawer,
-    IconButton,
-    List,
-    ListItem,
-    ListItemButton,
-    ListItemIcon,
-    ListItemText,
-    Menu,
-    MenuItem,
-    Tab,
-    Tabs,
-    Toolbar,
-    Tooltip,
-    Typography,
-    useTheme
-} from '@mui/material';
-import React, { ReactElement, useMemo, useState } from 'react';
+import AdminIcon from '@mui/icons-material/AdminPanelSettings';
+import AssessmentIcon from '@mui/icons-material/Assessment';
+import ReportIcon from '@mui/icons-material/Assignment';
+import DiagnosticsIcon from '@mui/icons-material/BugReport';
+import OperationsIcon from '@mui/icons-material/Build';
+import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+import MaintenanceIcon from '@mui/icons-material/Construction';
+import DashboardIcon from '@mui/icons-material/Dashboard';
+import VehiclesIcon from '@mui/icons-material/DirectionsCar';
+import EmailIcon from '@mui/icons-material/Email';
+import EventIcon from '@mui/icons-material/Event';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import HistoryIcon from '@mui/icons-material/History';
+import HomeIcon from '@mui/icons-material/Home';
+import AnalyticsIcon from '@mui/icons-material/Insights';
+import LogoIcon from '@mui/icons-material/LocalFireDepartment';
+import GeofenceIcon from '@mui/icons-material/LocationOn';
+import LogoutIcon from '@mui/icons-material/Logout';
+import AccountIcon from '@mui/icons-material/ManageAccounts';
+import TelemetryIcon from '@mui/icons-material/Memory';
+import MenuIcon from '@mui/icons-material/Menu';
+import KnowledgeIcon from '@mui/icons-material/MenuBook';
+import SystemStatusIcon from '@mui/icons-material/Monitor';
+import ObservabilityIcon from '@mui/icons-material/MonitorHeart';
+import BellIcon from '@mui/icons-material/Notifications';
+import ProfileIcon from '@mui/icons-material/Person';
+import AIIcon from '@mui/icons-material/Psychology';
+import RouteAnalysisIcon from '@mui/icons-material/Route';
+import FormacionIcon from '@mui/icons-material/School';
+import ManagementIcon from '@mui/icons-material/Settings';
+import StabilityIcon from '@mui/icons-material/ShowChart';
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
+import AppBar from '@mui/material/AppBar';
+import Avatar from '@mui/material/Avatar';
+import Badge from '@mui/material/Badge';
+import Box from '@mui/material/Box';
+import Collapse from '@mui/material/Collapse';
+import Drawer from '@mui/material/Drawer';
+import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemButton from '@mui/material/ListItemButton';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Toolbar from '@mui/material/Toolbar';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
+import React, { ReactElement, useCallback, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useMaintenanceMode } from '../contexts/MaintenanceModeContext';
+import { useNotifications } from '../hooks/useNotifications';
 import { usePermissions } from '../hooks/usePermissions';
 import { t } from "../i18n";
 import { UserRole } from '../types/auth';
@@ -77,6 +77,9 @@ interface NavCategory {
     items: NavItem[];
 }
 
+/** Rutas ocultas del menú hasta que estén listas (FAKE/PARCIAL). Siguen accesibles por URL. */
+const HIDE_MENU_PATHS = ['/admin', '/ai', '/alerts', '/maintenance', '/reports'];
+
 interface NavigationProps {
     isMobile: boolean;
     isOpen: boolean;
@@ -87,14 +90,19 @@ interface NavigationProps {
 const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) => {
     const location = useLocation();
     const navigate = useNavigate();
-    const { user, logout } = useAuth();
+    const { user, logout, switchRole } = useAuth();
     const { hasPermission } = usePermissions();
     const [userMenuAnchor, setUserMenuAnchor] = useState<null | HTMLElement>(null);
     const [categoryMenuAnchor, setCategoryMenuAnchor] = useState<null | HTMLElement>(null);
     const [categoryMenuId, setCategoryMenuId] = useState<string | null>(null);
     const [mainMenuAnchor, setMainMenuAnchor] = useState<null | HTMLElement>(null);
+    const [notifMenuAnchor, setNotifMenuAnchor] = useState<null | HTMLElement>(null);
     const [mobileExpanded, setMobileExpanded] = useState<Record<string, boolean>>({});
+    const [isSwitchingRole, setIsSwitchingRole] = useState(false);
+    const [isTogglingMaintenance, setIsTogglingMaintenance] = useState(false);
+    const { enabled: maintenanceEnabled, setEnabled: setMaintenanceEnabled } = useMaintenanceMode();
     const theme = useTheme();
+    const { list: notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications(!!user);
 
     const handleCategoryMenuOpen = (event: React.MouseEvent<HTMLElement>, categoryId: string) => {
         setCategoryMenuAnchor(event.currentTarget);
@@ -129,6 +137,33 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
         logout();
         navigate('/login');
     };
+
+    const canSwitchRole = user?.role === UserRole.ADMIN || (user as { originalRole?: string })?.originalRole === 'ADMIN';
+    const isTemporaryManager = canSwitchRole && user?.role !== UserRole.ADMIN;
+    const handleSwitchRole = useCallback(async () => {
+        if (!canSwitchRole || isSwitchingRole) return;
+        const newRole = user?.role === UserRole.ADMIN ? UserRole.MANAGER : UserRole.ADMIN;
+        try {
+            setIsSwitchingRole(true);
+            handleUserMenuClose();
+            await switchRole(newRole);
+            navigate('/dashboard', { replace: true });
+        } finally {
+            setIsSwitchingRole(false);
+        }
+    }, [canSwitchRole, isSwitchingRole, user?.role, switchRole, navigate]);
+
+    const isAdminReal = user?.role === UserRole.ADMIN;
+    const handleToggleMaintenance = useCallback(async () => {
+        if (!isAdminReal || isTogglingMaintenance) return;
+        try {
+            setIsTogglingMaintenance(true);
+            await setMaintenanceEnabled(!maintenanceEnabled);
+            handleUserMenuClose();
+        } finally {
+            setIsTogglingMaintenance(false);
+        }
+    }, [isAdminReal, isTogglingMaintenance, maintenanceEnabled, setMaintenanceEnabled]);
 
     // ✅ Array mejorado con permisos granulares - Estructura V3 DobackSoft
     const navItems: NavItem[] = useMemo(() => [
@@ -342,6 +377,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                 { text: 'Velocidad', path: '/dashboard/velocidad', icon: <StabilityIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.OPERATOR, UserRole.VIEWER] },
                 { text: 'Sesiones', path: '/dashboard/sesiones', icon: <ReportIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.OPERATOR, UserRole.VIEWER] },
                 { text: 'Visor Operativo', path: '/dashboard/visor-operativo', icon: <FormacionIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Tendencias', path: '/dashboard/tendencias', icon: <AnalyticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.OPERATOR, UserRole.VIEWER] },
             ]
         },
         {
@@ -445,6 +481,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
         const itemsToFilter = useDashboardMenu ? dashboardTabs : navItems;
 
         return itemsToFilter.filter(item => {
+            if (HIDE_MENU_PATHS.includes(item.path)) return false;
             // En menú dashboard: MANAGER o usuario demo no-admin ve todos los ítems
             if (useDashboardMenu) {
                 if (item.requiredPermission) {
@@ -481,6 +518,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             .map(cat => ({
                 ...cat,
                 items: cat.items.filter(item => {
+                    if (HIDE_MENU_PATHS.includes(item.path)) return false;
                     if (item.allowedRoles && user?.role && !item.allowedRoles.includes(user.role as UserRole)) return false;
                     if (item.requiredPermission && !hasPermission(item.requiredPermission)) return false;
                     return true;
@@ -488,6 +526,59 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             }))
             .filter(cat => cat.items.length > 0);
     }, [isAdmin, navCategories, user?.role, hasPermission]);
+
+    // M3-4: Menú ADMIN — exactamente 6 bloques MVP (Vehículos, Geofences, Usuarios/Org, Ingesta, Diagnóstico, Reportes)
+    const adminMenuMvpCategories: NavCategory[] = useMemo(() => [
+        {
+            id: 'vehiculos', title: 'Vehículos', icon: <VehiclesIcon fontSize="small" />, items: [
+                { text: 'Vehículos', path: '/vehicles', icon: <VehiclesIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+            ]
+        },
+        {
+            id: 'geofences', title: 'Geofences', icon: <GeofenceIcon fontSize="small" />, items: [
+                { text: 'Geocercas', path: '/geofences', icon: <GeofenceIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.GEOFENCES_VIEW },
+            ]
+        },
+        {
+            id: 'usuarios-org', title: 'Usuarios/Org', icon: <ManagementIcon fontSize="small" />, items: [
+                { text: 'Administración', path: '/administration', icon: <ManagementIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+            ]
+        },
+        {
+            id: 'ingesta', title: 'Ingesta', icon: <CloudUploadIcon fontSize="small" />, items: [
+                { text: 'Subir Archivos', path: '/upload', icon: <CloudUploadIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.SESSIONS_UPLOAD },
+                { text: 'Ingesta Automática', path: '/ingestion', icon: <AssessmentIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER], requiredPermission: Permission.SESSIONS_UPLOAD },
+            ]
+        },
+        {
+            id: 'diagnostico', title: 'Diagnóstico', icon: <DiagnosticsIcon fontSize="small" />, items: [
+                { text: 'Diagnósticos', path: '/diagnostics', icon: <DiagnosticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Observabilidad', path: '/observability', icon: <ObservabilityIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Estado del sistema', path: '/system-status', icon: <SystemStatusIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+            ]
+        },
+        {
+            id: 'reportes', title: 'Reportes', icon: <ReportIcon fontSize="small" />, items: [
+                { text: 'Reportes', path: '/reports', icon: <ReportIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.REPORTS_VIEW },
+                { text: 'Analytics', path: '/analytics', icon: <AnalyticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+            ]
+        },
+    ], []);
+
+    const filteredAdminMenuMvp = useMemo(() => {
+        if (!isAdmin) return [];
+        return adminMenuMvpCategories
+            .map(cat => ({
+                ...cat,
+                items: cat.items.filter(item => {
+                    if (HIDE_MENU_PATHS.includes(item.path)) return false;
+                    if (item.allowedRoles && user?.role && !item.allowedRoles.includes(user.role as UserRole)) return false;
+                    if (item.requiredPermission && !hasPermission(item.requiredPermission)) return false;
+                    return true;
+                })
+            }))
+            .filter(cat => cat.items.length > 0);
+    }, [isAdmin, adminMenuMvpCategories, user?.role, hasPermission]);
 
     // ADMIN con menú categorizado; MANAGER/demo con menú plano
     const useCategorizedMenu = isAdmin && filteredNavCategories.length > 0;
@@ -498,11 +589,13 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
         const idsInBar = ['inicio', 'panel'];
         return filteredNavCategories.filter(c => idsInBar.includes(c.id));
     }, [useCategorizedMenu, filteredNavCategories]);
+    // M3-4: Dropdown "Menú" para ADMIN muestra exactamente las 6 categorías MVP
     const menuOnlyCategories = useMemo(() => {
         if (!useCategorizedMenu) return [];
+        if (filteredAdminMenuMvp.length > 0) return filteredAdminMenuMvp;
         const idsInBar = ['inicio', 'panel'];
         return filteredNavCategories.filter(c => !idsInBar.includes(c.id));
-    }, [useCategorizedMenu, filteredNavCategories]);
+    }, [useCategorizedMenu, filteredAdminMenuMvp, filteredNavCategories]);
 
     // Navegación para dispositivos móviles (drawer)
     const mobileNavigation = (
@@ -664,6 +757,36 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                         primaryTypographyProps={{ fontSize: '0.85rem' }}
                     />
                 </MenuItem>
+                {canSwitchRole && (
+                    <MenuItem
+                        onClick={() => { onToggle(); handleSwitchRole(); }}
+                        disabled={isSwitchingRole}
+                        dense
+                    >
+                        <ListItemIcon>
+                            <SwapHorizIcon fontSize="small" />
+                        </ListItemIcon>
+                        <ListItemText
+                            primary={isSwitchingRole ? 'Cambiando...' : (isTemporaryManager ? 'Volver a ADMIN' : 'Ver como MANAGER')}
+                            primaryTypographyProps={{ fontSize: '0.85rem' }}
+                        />
+                    </MenuItem>
+                )}
+                {isAdminReal && (
+                    <MenuItem
+                        onClick={async () => { onToggle(); setIsTogglingMaintenance(true); try { await setMaintenanceEnabled(!maintenanceEnabled); } finally { setIsTogglingMaintenance(false); } }}
+                        disabled={isTogglingMaintenance}
+                        dense
+                    >
+                        <ListItemIcon>
+                            <MaintenanceIcon fontSize="small" />
+                        </ListItemIcon>
+                        <ListItemText
+                            primary={isTogglingMaintenance ? 'Actualizando...' : (maintenanceEnabled ? 'Desactivar modo mantenimiento' : 'Activar modo mantenimiento')}
+                            primaryTypographyProps={{ fontSize: '0.85rem' }}
+                        />
+                    </MenuItem>
+                )}
                 <MenuItem onClick={handleLogout} dense>
                     <ListItemIcon>
                         <LogoutIcon fontSize="small" />
@@ -761,10 +884,10 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                                 iconPosition="start"
                                 onClick={handleMainMenuOpen}
                                 sx={{
-                                    color: Boolean(mainMenuAnchor) ? '#fbbf24' : '#ffffff',
-                                    fontWeight: Boolean(mainMenuAnchor) ? 600 : 500,
+                                    color: mainMenuAnchor ? '#fbbf24' : '#ffffff',
+                                    fontWeight: mainMenuAnchor ? 600 : 500,
                                     cursor: 'pointer',
-                                    '& .MuiTab-iconWrapper': { color: Boolean(mainMenuAnchor) ? '#fbbf24' : '#ffffff' },
+                                    '& .MuiTab-iconWrapper': { color: mainMenuAnchor ? '#fbbf24' : '#ffffff' },
                                 }}
                             />
                         </>
@@ -795,7 +918,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                 {useCategorizedMenu && menuOnlyCategories.length > 0 && (
                     <Menu
                         anchorEl={mainMenuAnchor}
-                        open={Boolean(mainMenuAnchor)}
+                        open={!!mainMenuAnchor}
                         onClose={handleMainMenuClose}
                         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
                         transformOrigin={{ vertical: 'top', horizontal: 'center' }}
@@ -857,15 +980,87 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                     </Menu>
                 )}
 
+                {/* M5-2: Centro de notificaciones — badge y lista */}
+                <Tooltip title="Notificaciones">
+                    <IconButton
+                        onClick={(e) => setNotifMenuAnchor(e.currentTarget)}
+                        size="small"
+                        sx={{ ml: 1 }}
+                        aria-label={`Notificaciones${unreadCount > 0 ? `, ${unreadCount} sin leer` : ''}`}
+                    >
+                        <Badge badgeContent={unreadCount} color="error">
+                            <BellIcon sx={{ color: '#ffffff' }} fontSize="small" />
+                        </Badge>
+                    </IconButton>
+                </Tooltip>
+                <Menu
+                    anchorEl={notifMenuAnchor}
+                    open={!!notifMenuAnchor}
+                    onClose={() => setNotifMenuAnchor(null)}
+                    anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                    transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                    PaperProps={{ sx: { minWidth: 320, maxHeight: 360 } }}
+                >
+                    {notifications.length === 0 && (
+                        <MenuItem disabled>
+                            <ListItemText primary="Sin notificaciones" primaryTypographyProps={{ fontSize: '0.85rem' }} />
+                        </MenuItem>
+                    )}
+                    {notifications.slice(0, 20).map((n) => (
+                        <MenuItem
+                            key={n.id}
+                            dense
+                            onClick={() => { markAsRead(n.id); }}
+                            sx={{ opacity: n.status === 'READ' ? 0.8 : 1 }}
+                        >
+                            <ListItemText
+                                primary={n.message}
+                                secondary={n.createdAt ? new Date(n.createdAt).toLocaleString() : ''}
+                                primaryTypographyProps={{ fontSize: '0.85rem' }}
+                                secondaryTypographyProps={{ fontSize: '0.75rem' }}
+                            />
+                        </MenuItem>
+                    ))}
+                    {notifications.length > 0 && (
+                        <>
+                            {unreadCount > 0 && (
+                                <MenuItem
+                                    dense
+                                    onClick={() => markAllAsRead()}
+                                    sx={{ borderTop: 1, borderColor: 'divider', justifyContent: 'center' }}
+                                >
+                                    <ListItemText primary="Marcar todas como leídas" primaryTypographyProps={{ fontSize: '0.85rem' }} />
+                                </MenuItem>
+                            )}
+                            <MenuItem
+                                dense
+                                onClick={() => { setNotifMenuAnchor(null); navigate('/notificaciones'); }}
+                                sx={{ justifyContent: 'center' }}
+                            >
+                                <ListItemText primary="Ver historial" primaryTypographyProps={{ fontSize: '0.85rem' }} />
+                            </MenuItem>
+                        </>
+                    )}
+                    {notifications.length === 0 && (
+                        <MenuItem
+                            dense
+                            onClick={() => { setNotifMenuAnchor(null); navigate('/notificaciones'); }}
+                            sx={{ justifyContent: 'center' }}
+                        >
+                            <ListItemText primary="Ver historial" primaryTypographyProps={{ fontSize: '0.85rem' }} />
+                        </MenuItem>
+                    )}
+                </Menu>
+
                 {/* Perfil de usuario */}
                 <Tooltip title={user?.name || 'Usuario'}>
                     <IconButton
                         onClick={handleUserMenuOpen}
                         size="small"
                         sx={{ ml: 1 }}
-                        aria-controls={Boolean(userMenuAnchor) ? 'user-menu' : undefined}
+                        aria-controls={userMenuAnchor ? 'user-menu' : undefined}
                         aria-haspopup="true"
-                        aria-expanded={Boolean(userMenuAnchor) ? 'true' : undefined}
+                        aria-expanded={userMenuAnchor ? 'true' : undefined}
                     >
                         <Avatar sx={{ width: 30, height: 30, bgcolor: theme.palette.primary.main }}>
                             {user?.name?.charAt(0) || 'U'}
@@ -876,10 +1071,10 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                 <Menu
                     id="user-menu"
                     anchorEl={userMenuAnchor}
-                    open={Boolean(userMenuAnchor)}
+                    open={!!userMenuAnchor}
                     onClose={handleUserMenuClose}
-                transformOrigin={{ horizontal: 'right', vertical: 'top' }}
-                anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
+                    transformOrigin={{ horizontal: 'right', vertical: 'top' }}
+                    anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
                 >
                     <MenuItem onClick={() => { handleUserMenuClose(); navigate('/profile'); }} dense>
                         <ListItemIcon>
@@ -907,6 +1102,30 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                             </ListItemIcon>
                             <ListItemText
                                 primary="Reportes Automatizados"
+                                primaryTypographyProps={{ fontSize: '0.85rem' }}
+                            />
+                        </MenuItem>
+                    )}
+                    {/* Cambio de rol temporal - Solo ADMIN (o volver a ADMIN si está en rol temporal) */}
+                    {canSwitchRole && (
+                        <MenuItem onClick={handleSwitchRole} disabled={isSwitchingRole} dense>
+                            <ListItemIcon>
+                                <SwapHorizIcon fontSize="small" />
+                            </ListItemIcon>
+                            <ListItemText
+                                primary={isSwitchingRole ? 'Cambiando...' : (isTemporaryManager ? 'Volver a ADMIN' : 'Ver como MANAGER')}
+                                primaryTypographyProps={{ fontSize: '0.85rem' }}
+                            />
+                        </MenuItem>
+                    )}
+                    {/* Modo mantenimiento - Solo ADMIN real */}
+                    {isAdminReal && (
+                        <MenuItem onClick={handleToggleMaintenance} disabled={isTogglingMaintenance} dense>
+                            <ListItemIcon>
+                                <MaintenanceIcon fontSize="small" />
+                            </ListItemIcon>
+                            <ListItemText
+                                primary={isTogglingMaintenance ? 'Actualizando...' : (maintenanceEnabled ? 'Desactivar modo mantenimiento' : 'Activar modo mantenimiento')}
                                 primaryTypographyProps={{ fontSize: '0.85rem' }}
                             />
                         </MenuItem>

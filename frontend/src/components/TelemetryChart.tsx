@@ -1,5 +1,7 @@
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
-import { Box, IconButton, Stack } from '@mui/material';
+import Box from '@mui/material/Box';
+import IconButton from '@mui/material/IconButton';
+import Stack from '@mui/material/Stack';
 import type { Chart } from 'chart.js';
 import {
     CategoryScale,
@@ -16,7 +18,7 @@ import {
 import zoomPlugin from 'chartjs-plugin-zoom';
 import { forwardRef, useEffect, useMemo, useState } from 'react';
 import { Line } from 'react-chartjs-2';
-import { TelemetryDataPoint, VariableGroup } from '../types/telemetry';
+import { TelemetryDataPoint, TelemetryVariableGroup } from '../types/telemetry';
 ChartJS.register(
     CategoryScale,
     LinearScale,
@@ -31,7 +33,7 @@ ChartJS.register(
 export interface TelemetryChartProps {
     data: TelemetryDataPoint[];
     selectedVariables: Record<keyof TelemetryDataPoint, boolean>;
-    variableGroups: VariableGroup[];
+    variableGroups: TelemetryVariableGroup[];
     onHover: (point: TelemetryDataPoint | null) => void;
     handleVariableChange: (variable: keyof TelemetryDataPoint) => void;
     onZoomChange?: (zoom: { x: number, y: number } | null) => void;
@@ -52,10 +54,13 @@ const TelemetryChart = forwardRef<Chart, TelemetryChartProps>(({
     const chartData: ChartData<'line'> = useMemo(() => {
         const datasets = variableGroups.flatMap(group =>
             group.variables
-                .filter(variable => selectedVariables[variable])
-                .map(variable => ({
+                .filter((variable: keyof TelemetryDataPoint) => selectedVariables[variable])
+                .map((variable: keyof TelemetryDataPoint) => ({
                     label: variable,
-                    data: data.map(point => point[variable]),
+                    data: data.map(point => {
+                        const v = point[variable];
+                        return typeof v === 'number' && !Number.isNaN(v) ? v : null;
+                    }),
                     borderColor: group.color,
                     backgroundColor: group.color,
                     tension: 0.4,
@@ -140,11 +145,14 @@ const TelemetryChart = forwardRef<Chart, TelemetryChartProps>(({
     };
 
     useEffect(() => {
-        if (ref && 'current' in ref && ref.current) {
-            ref.current.options.plugins.zoom.zoom.onZoom = () => {
-                const newZoom = ref.current.getZoomLevel();
-                setZoom(newZoom);
-                onZoomChange?.(newZoom);
+        const chart = ref && 'current' in ref ? ref.current : null;
+        const zoomPlugin = chart?.options?.plugins?.zoom?.zoom;
+        if (chart && zoomPlugin) {
+            zoomPlugin.onZoom = () => {
+                const level = chart.getZoomLevel?.() ?? 1;
+                const zoomState = { x: level, y: level };
+                setZoom(zoomState);
+                onZoomChange?.(zoomState);
             };
         }
     }, [ref, onZoomChange]);
@@ -160,7 +168,8 @@ const TelemetryChart = forwardRef<Chart, TelemetryChartProps>(({
                     <RestartAltIcon />
                 </IconButton>
             </Stack>
-            <Line ref={ref} data={chartData} options={options} />
+            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+            <Line ref={ref as any} data={chartData} options={options} />
         </Box>
     );
 });

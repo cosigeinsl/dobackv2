@@ -6,6 +6,5 @@ export * from './fileService';
 export * from './stabilityService';
 export * from './telemetryService';
 export * from './userService';
-export * from './vehicleService';
 export * from './websocket';
 

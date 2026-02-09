@@ -106,12 +106,16 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
             return res.status(401).json({ error: 'Usuario inactivo' });
         }
 
-        // Establecer la información del usuario en el request (org siempre desde BD, no desde JWT para evitar org obsoleta)
+        // Establecer la información del usuario: rol efectivo desde JWT si hay rol temporal (para "volver a ADMIN")
+        const decodedPayload = decoded as TokenPayload & { originalRole?: string; tempRole?: boolean };
+        const effectiveRole = decodedPayload.role ?? user.role;
         req.user = {
             id: user.id,
             email: user.email,
-            role: user.role,
-            organizationId: user.organizationId ?? null
+            role: effectiveRole,
+            organizationId: user.organizationId ?? null,
+            ...(decodedPayload.originalRole != null && { originalRole: decodedPayload.originalRole }),
+            ...(decodedPayload.tempRole != null && { tempRole: decodedPayload.tempRole })
         };
 
         logger.info(`✅ AUTH: Usuario autenticado correctamente para ${req.method} ${req.path}`, {
@@ -269,7 +273,7 @@ export const checkOrganization = async (req: Request, res: Response, next: NextF
             return next();
         }
 
-        if (req.user.organizationId !== organizacionId) {
+        if ((req as any).orgId !== organizacionId) {
             return res.status(403).json({ error: 'Forbidden' });
         }
 
@@ -281,10 +285,16 @@ export const checkOrganization = async (req: Request, res: Response, next: NextF
 };
 
 // Middleware para verificar JWT y añadir usuario a req.user
+// Usa el mismo secret que authenticate (config.jwt.secret). Sin fallback a literal para evitar forja de tokens.
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
-    // Permitir solicitudes OPTIONS sin autenticación (CORS preflight)
     if (req.method === 'OPTIONS') {
         return next();
+    }
+
+    const secret = config.jwt.secret;
+    if (!secret || secret.length === 0) {
+        logger.error('JWT_SECRET no configurado; requireAuth no puede validar tokens');
+        return res.status(500).json({ error: 'Configuración de servidor incompleta' });
     }
 
     const authHeader = req.headers.authorization;
@@ -293,7 +303,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
     }
     const token = authHeader.split(' ')[1];
     try {
-        const user = jwt.verify(token, process.env.JWT_SECRET || 'secret');
+        const user = jwt.verify(token, secret);
         (req as any).user = user;
         next();
     } catch (err) {
@@ -316,6 +326,7 @@ export function extractOrganizationId(req: Request, res: Response, next: NextFun
     }
 
     (req as any).organizationId = user.organizationId;
+    (req as any).orgId = user.organizationId;
     next();
 }
 

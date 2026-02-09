@@ -1,30 +1,26 @@
-import {
-    TrendingDown as TrendingDownIcon,
-    TrendingFlat as TrendingFlatIcon,
-    TrendingUp as TrendingUpIcon
-} from '@mui/icons-material';
-import {
-    Box,
-    Card,
-    CardContent,
-    Chip,
-    FormControl,
-    Grid,
-    InputLabel,
-    MenuItem,
-    Paper,
-    Select,
-    SelectChangeEvent,
-    Stack,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Typography,
-    useTheme
-} from '@mui/material';
+import TrendingDownIcon from '@mui/icons-material/TrendingDown';
+import TrendingFlatIcon from '@mui/icons-material/TrendingFlat';
+import TrendingUpIcon from '@mui/icons-material/TrendingUp';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import FormControl from '@mui/material/FormControl';
+import Grid from '@mui/material/Grid';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import type { SelectChangeEvent } from '@mui/material/Select';
+import Select from '@mui/material/Select';
+import Stack from '@mui/material/Stack';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import React, { lazy, Suspense, useMemo, useState } from 'react';
 import { useStabilityData } from '../hooks/useStabilityData';
 import { StabilitySession } from '../types/stability';
@@ -118,16 +114,17 @@ const StabilityComparison: React.FC<StabilityComparisonProps> = ({
                 new Date(primaryData[0].timestamp).getTime()) / 1000 / 60
             : 0;
 
+        const primaryAvgSI = primarySI.length > 0 ? primarySI.reduce((a, b) => a + b, 0) / primarySI.length : 0;
         const primaryMetrics = {
-            averageSI: primarySI.length > 0 ? primarySI.reduce((a, b) => a + b, 0) / primarySI.length : 0,
+            averageSI: primaryAvgSI,
             maxSI: primarySI.length > 0 ? Math.max(...primarySI) : 0,
             minSI: primarySI.length > 0 ? Math.min(...primarySI) : 0,
             criticalEvents: primaryEvents.length,
             averageSpeed: primarySpeed.length > 0 ? primarySpeed.reduce((a, b) => a + b, 0) / primarySpeed.length : 0,
             maxSpeed: primarySpeed.length > 0 ? Math.max(...primarySpeed) : 0,
             duration: primaryDuration,
-            riskLevel: primaryMetrics.averageSI < 0.3 || primaryEvents.length > 10 ? 'ALTO' :
-                primaryMetrics.averageSI < 0.6 || primaryEvents.length > 5 ? 'MEDIO' : 'BAJO'
+            riskLevel: (primaryAvgSI < 0.3 || primaryEvents.length > 10 ? 'ALTO' :
+                primaryAvgSI < 0.6 || primaryEvents.length > 5 ? 'MEDIO' : 'BAJO') as 'BAJO' | 'MEDIO' | 'ALTO'
         };
 
         // Calcular métricas para sesión de comparación
@@ -138,16 +135,17 @@ const StabilityComparison: React.FC<StabilityComparisonProps> = ({
                 new Date(comparisonData[0].timestamp).getTime()) / 1000 / 60
             : 0;
 
+        const comparisonAvgSI = comparisonSI.length > 0 ? comparisonSI.reduce((a, b) => a + b, 0) / comparisonSI.length : 0;
         const comparisonMetrics = {
-            averageSI: comparisonSI.length > 0 ? comparisonSI.reduce((a, b) => a + b, 0) / comparisonSI.length : 0,
+            averageSI: comparisonAvgSI,
             maxSI: comparisonSI.length > 0 ? Math.max(...comparisonSI) : 0,
             minSI: comparisonSI.length > 0 ? Math.min(...comparisonSI) : 0,
             criticalEvents: comparisonEvents.length,
             averageSpeed: comparisonSpeed.length > 0 ? comparisonSpeed.reduce((a, b) => a + b, 0) / comparisonSpeed.length : 0,
             maxSpeed: comparisonSpeed.length > 0 ? Math.max(...comparisonSpeed) : 0,
             duration: comparisonDuration,
-            riskLevel: comparisonMetrics.averageSI < 0.3 || comparisonEvents.length > 10 ? 'ALTO' :
-                comparisonMetrics.averageSI < 0.6 || comparisonEvents.length > 5 ? 'MEDIO' : 'BAJO'
+            riskLevel: (comparisonAvgSI < 0.3 || comparisonEvents.length > 10 ? 'ALTO' :
+                comparisonAvgSI < 0.6 || comparisonEvents.length > 5 ? 'MEDIO' : 'BAJO') as 'BAJO' | 'MEDIO' | 'ALTO'
         };
 
         // Calcular diferencias
@@ -305,7 +303,7 @@ const StabilityComparison: React.FC<StabilityComparisonProps> = ({
                             .filter(session => session.id !== primarySessionId)
                             .map((session) => (
                                 <MenuItem key={session.id} value={session.id}>
-                                    {new Date(session.startTime).toLocaleString()}
+                                    {new Date(session.startTime ?? '').toLocaleString()}
                                 </MenuItem>
                             ))}
                     </Select>
@@ -495,10 +493,10 @@ const StabilityComparison: React.FC<StabilityComparisonProps> = ({
                         </Box>}>
                             <StabilityChart
                                 data={primaryData}
-                                selectedVariables={selectedVariables}
+                                selectedVariables={selectedVariables as Record<string, boolean>}
                                 variableGroups={variableGroups}
-                                onHover={() => { }}
-                                handleVariableChange={() => { }}
+                                onHover={() => { return; }}
+                                handleVariableChange={() => { return; }}
                             />
                         </Suspense>
                     </Paper>
@@ -513,10 +511,10 @@ const StabilityComparison: React.FC<StabilityComparisonProps> = ({
                         </Box>}>
                             <StabilityChart
                                 data={comparisonData}
-                                selectedVariables={selectedVariables}
+                                selectedVariables={selectedVariables as Record<string, boolean>}
                                 variableGroups={variableGroups}
-                                onHover={() => { }}
-                                handleVariableChange={() => { }}
+                                onHover={() => { return; }}
+                                handleVariableChange={() => { return; }}
                             />
                         </Suspense>
                     </Paper>

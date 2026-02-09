@@ -1,8 +1,15 @@
-import { FilterList, Refresh } from '@mui/icons-material';
-import { Box, Card, CardContent, IconButton, Menu, MenuItem, Typography } from '@mui/material';
+import FilterList from '@mui/icons-material/FilterList';
+import Refresh from '@mui/icons-material/Refresh';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import IconButton from '@mui/material/IconButton';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
-import { Event } from '../types/events';
 import { t } from "../i18n";
+import { Event } from '../types/events';
 
 interface EventManagerProps {
     events: Event[];

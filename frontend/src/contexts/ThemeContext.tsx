@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { ThemeProvider as MuiThemeProvider } from '@mui/material/styles';
-import { theme } from '../theme';
+import theme from '../theme';
 import { THEME_MODE_KEY, THEME_COLORS } from '../config';
 interface ThemeContextType {
   mode: 'light' | 'dark';

@@ -14,7 +14,9 @@
  * @date 2026-01-09
  */
 
-import { Box, Button, LinearProgress, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import LinearProgress from '@mui/material/LinearProgress';
+import Typography from '@mui/material/Typography';
 import React, { useCallback, useState } from 'react';
 import { apiService } from '../../services/api';
 import { formatDuration } from '../../utils/formatters';
@@ -117,7 +119,7 @@ export const MonthlyReportGenerator: React.FC<MonthlyReportGeneratorProps> = ({
                 let totalDurationSeconds = 0;
                 let totalEvents = 0;
                 let maxSpeed = 0;
-                let severity = { leve: 0, moderada: 0, grave: 0 };
+                const severity = { leve: 0, moderada: 0, grave: 0 };
 
                 for (const session of sessionsForDay) {
                     if (session.route && Array.isArray(session.route)) {
@@ -142,8 +144,8 @@ export const MonthlyReportGenerator: React.FC<MonthlyReportGeneratorProps> = ({
                     }
                 }
 
-                const avgSpeed = totalDurationSeconds > 0 
-                    ? (totalDistanceKm / (totalDurationSeconds / 3600)) 
+                const avgSpeed = totalDurationSeconds > 0
+                    ? (totalDistanceKm / (totalDurationSeconds / 3600))
                     : 0;
 
                 const dayExportContext = {
@@ -281,7 +283,7 @@ export const MonthlyReportGenerator: React.FC<MonthlyReportGeneratorProps> = ({
             <Typography variant="h6" gutterBottom>
                 Generando reportes del mes
             </Typography>
-            
+
             {reportGenerationProgress && (
                 <>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
@@ -290,9 +292,9 @@ export const MonthlyReportGenerator: React.FC<MonthlyReportGeneratorProps> = ({
                     <Typography variant="body2" color="primary" sx={{ mb: 2 }}>
                         {reportGenerationProgress.currentDate}
                     </Typography>
-                    <LinearProgress 
-                        variant="determinate" 
-                        value={(reportGenerationProgress.current / reportGenerationProgress.total) * 100} 
+                    <LinearProgress
+                        variant="determinate"
+                        value={(reportGenerationProgress.current / reportGenerationProgress.total) * 100}
                     />
                 </>
             )}

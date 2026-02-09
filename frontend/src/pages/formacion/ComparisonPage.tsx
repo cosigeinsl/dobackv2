@@ -9,30 +9,26 @@
  * @date 2026-01-13
  */
 
-import {
-    ArrowBack as ArrowBackIcon,
-    CompareArrows as CompareIcon
-} from '@mui/icons-material';
-import {
-    Alert,
-    AppBar,
-    Box,
-    Button,
-    CircularProgress,
-    Grid,
-    IconButton,
-    Paper,
-    Toolbar,
-    Typography
-} from '@mui/material';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import CompareIcon from '@mui/icons-material/CompareArrows';
+import Alert from '@mui/material/Alert';
+import AppBar from '@mui/material/AppBar';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Toolbar from '@mui/material/Toolbar';
+import Typography from '@mui/material/Typography';
 import { styled } from '@mui/material/styles';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { OperationalTimelinePlayer, OperationalTimelinePlayerRef } from '../../components/debug/OperationalTimelinePlayer';
 import { StabilometreHUD } from '../../components/debug/StabilometreHUD';
+import { FormacionReportButton } from '../../components/formacion/FormacionReportButton';
 import { SharedRouteMap } from '../../components/formacion/SharedRouteMap';
 import { VehicleSessionSelector } from '../../components/selectors/VehicleSessionSelector';
-import { FormacionReportButton } from '../../components/formacion/FormacionReportButton';
 import { useStabilometreSettings } from '../../hooks/useStabilometreSettings';
 import { useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
 import { apiService } from '../../services/api';
@@ -99,6 +95,14 @@ interface SessionInfo {
     vehicleName: string;
     date: string;
     sessionId: string;
+}
+
+/** Respuesta de /api/stability/session/:id/data */
+interface SessionStabilityData {
+    startTime?: string;
+    vehicleId: string;
+    vehicleName?: string;
+    sessionId?: string;
 }
 
 export const ComparisonPage: React.FC = () => {
@@ -179,7 +183,8 @@ export const ComparisonPage: React.FC = () => {
         try {
             logger.info(`🔍 Cargando info de sesión ${side}:`, sessionId);
 
-            const response = await apiService.get(`/api/stability/session/${sessionId}/data`);
+            type Res = { success: boolean; data?: SessionStabilityData };
+            const response = (await apiService.get(`/api/stability/session/${sessionId}/data`)) as unknown as Res;
 
             if (!response.success || !response.data) {
                 throw new Error('No se pudieron cargar los datos de la sesión');
@@ -408,7 +413,7 @@ export const ComparisonPage: React.FC = () => {
                 maxWidth: '100%',
                 display: 'flex',
                 flexDirection: 'column',
-                bgcolor: 'background.default',
+                bgcolor: '#f8fafc', // slate-50, mismo base que dashboard/formacion
                 overflow: 'auto',
                 '& .MuiPaper-root': {
                     padding: '0 !important',
@@ -525,15 +530,17 @@ export const ComparisonPage: React.FC = () => {
                     overflow: 'hidden'
                 }}>
                     {/* Selector Sesión A */}
-                    <NoPaddingPaper elevation={1} sx={{
+                    <NoPaddingPaper elevation={0} sx={{
                         flex: 1,
-                        bgcolor: '#eff6ff',
-                        border: '1px solid #3b82f6',
+                        bgcolor: '#ffffff',
+                        border: '1px solid #f1f5f9',
+                        borderLeft: '4px solid #3b82f6',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
                         minWidth: 0,
                         maxWidth: '50%',
                         overflow: 'hidden'
                     }}>
-                        <Typography variant="caption" fontWeight="bold" sx={{ mb: 0, color: '#3b82f6', fontSize: '0.7rem', display: 'block' }}>
+                        <Typography variant="caption" fontWeight="bold" sx={{ mb: 0, color: '#1e40af', fontSize: '0.7rem', display: 'block' }}>
                             Sesión A (Principal)
                         </Typography>
                         {loadingA && <CircularProgress size={16} sx={{ mb: 0 }} />}
@@ -565,16 +572,18 @@ export const ComparisonPage: React.FC = () => {
                     </NoPaddingPaper>
 
                     {/* Selector Sesión B */}
-                    <NoPaddingPaper elevation={1} sx={{
+                    <NoPaddingPaper elevation={0} sx={{
                         flex: 1,
-                        bgcolor: '#f0fdf4',
-                        border: '1px solid #10b981',
+                        bgcolor: '#ffffff',
+                        border: '1px solid #f1f5f9',
+                        borderLeft: '4px solid #22c55e',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
                         minWidth: 0,
                         maxWidth: '50%',
                         overflow: 'hidden',
-                        p: 0.5 // Padding mínimo para legibilidad
+                        p: 0.5
                     }}>
-                        <Typography variant="caption" fontWeight="bold" sx={{ mb: 0.25, color: '#10b981', fontSize: '0.7rem', display: 'block' }}>
+                        <Typography variant="caption" fontWeight="bold" sx={{ mb: 0.25, color: '#15803d', fontSize: '0.7rem', display: 'block' }}>
                             Sesión B (Comparación)
                         </Typography>
                         {loadingB && <CircularProgress size={16} sx={{ mb: 0 }} />}
@@ -607,8 +616,11 @@ export const ComparisonPage: React.FC = () => {
                             gap: 0
                         }}>
                             <CircularProgress />
-                            <Typography variant="body2" color="text.secondary">
-                                Cargando timelines...
+                            <Typography variant="body1" fontWeight={600} color="text.secondary" sx={{ textAlign: 'center', maxWidth: '100%', whiteSpace: 'normal' }}>
+                                Preparando comparación
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', maxWidth: '100%' }}>
+                                Cargando timelines y mapas…
                             </Typography>
                         </Box>
                     ) : canRenderSessions ? (
@@ -836,8 +848,11 @@ export const ComparisonPage: React.FC = () => {
                                     gap: 1
                                 }}>
                                     <CircularProgress />
-                                    <Typography variant="body2" color="text.secondary">
-                                        Cargando sesiones...
+                                    <Typography variant="body1" fontWeight={600} color="text.secondary" sx={{ textAlign: 'center', maxWidth: '100%', whiteSpace: 'normal' }}>
+                                        Preparando sesiones
+                                    </Typography>
+                                    <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', maxWidth: '100%' }}>
+                                        Un momento…
                                     </Typography>
                                 </Box>
                             )}
@@ -858,8 +873,8 @@ export const ComparisonPage: React.FC = () => {
                                 Esperando datos de las sesiones...
                             </Typography>
                             <Typography variant="body2" color="text.secondary">
-                                {!primaryTimelineData && 'Cargando sesión A...'}
-                                {!comparisonTimelineData && 'Cargando sesión B...'}
+                                {!primaryTimelineData && 'Preparando sesión A…'}
+                                {!comparisonTimelineData && 'Preparando sesión B…'}
                                 {primaryTimelineData && !primaryTimelineData.timeline && 'Sesión A sin timeline'}
                                 {comparisonTimelineData && !comparisonTimelineData.timeline && 'Sesión B sin timeline'}
                             </Typography>

@@ -1,33 +1,29 @@
-import {
-    CheckCircle,
-    Error,
-    Info,
-    OpenInNew,
-    Schedule,
-    Search,
-    Warning
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Divider,
-    FormControl,
-    IconButton,
-    InputLabel,
-    List,
-    ListItem,
-    ListItemIcon,
-    ListItemText,
-    MenuItem,
-    Select,
-    TextField,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import Error from '@mui/icons-material/Error';
+import Info from '@mui/icons-material/Info';
+import OpenInNew from '@mui/icons-material/OpenInNew';
+import Schedule from '@mui/icons-material/Schedule';
+import Search from '@mui/icons-material/Search';
+import Warning from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Divider from '@mui/material/Divider';
+import FormControl from '@mui/material/FormControl';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
 import { Alert as AlertType } from '../../types/panel';
 

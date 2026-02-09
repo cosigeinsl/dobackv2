@@ -5,50 +5,51 @@ import {
     KeyIcon,
     TruckIcon
 } from '@heroicons/react/24/outline';
-import { Alert, Box, Button, Card, CardContent, Chip, Grid, Typography } from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
+import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { toast } from 'react-hot-toast';
 import { Bar, Pie } from 'react-chartjs-2';
+import { toast } from 'react-hot-toast';
 import { useAuth } from '../../../../contexts/AuthContext';
 import { usePDFExportContext } from '../../../../contexts/PDFExportContext';
 import { usePDFExportOptions } from '../../../../contexts/PDFExportOptionsContext';
 import { useGlobalFilters } from '../../../../hooks/useGlobalFilters';
-import { useKPIsData, useTimeDistribution } from '../../../../hooks/useUnifiedDataLoader';
 import { usePDFExport } from '../../../../hooks/usePDFExport';
-import { apiService } from '../../../../services/api';
+import { useKPIsData, useTimeDistribution } from '../../../../hooks/useUnifiedDataLoader';
 import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData, PDFSection } from '../../../../services/enhancedPDFExportService';
 import { ActivityMetrics, EventDetail, StatesSummary } from '../../../../services/kpiService';
+import { logger } from '../../../../utils/logger';
 import { NormalizedStabilityMetrics, normalizeStabilityMetrics } from '../../../../utils/normalizeKPIs';
 import { KPICard } from '../components/KPICard';
-import { logger } from '../../../../utils/logger';
-import { format } from 'date-fns';
-import { es } from 'date-fns/locale';
 
 const OPERATIONAL_KEY_DETAILS: Record<number, { label: string; description: string; formula: string }> = {
-    0: { 
-        label: 'Clave 0 · Taller', 
+    0: {
+        label: 'Clave 0 · Taller',
         description: 'Vehículo detectado dentro de la geocerca Taller. Estado de mantenimiento/preparación.',
         formula: 'geocerca_taller = verdadero'
     },
-    1: { 
-        label: 'Clave 1 · Parque', 
+    1: {
+        label: 'Clave 1 · Parque',
         description: 'Unidad detectada dentro de la geocerca del parque (velocidad irrelevante).',
         formula: 'geocerca_parque = verdadero'
     },
-    2: { 
-        label: 'Clave 2 · Emergencia en movimiento', 
+    2: {
+        label: 'Clave 2 · Emergencia en movimiento',
         description: 'Salida urgente fuera del parque con señalización prioritaria activa.',
         formula: 'velocidad_kmh > 0 Y rotativo_encendido = verdadero'
     },
-    3: { 
-        label: 'Clave 3 · Emergencia detenida', 
+    3: {
+        label: 'Clave 3 · Emergencia detenida',
         // ✅ CORRECCIÓN: Reemplazar caracteres especiales que causan problemas de encoding
         description: 'Intervención fija fuera de cualquier geocerca. Consideramos detenido si velocidad_kmh < 5 durante >=60 s aunque el GPS genere micro-variaciones.',
         formula: '0 <= velocidad_kmh < 5 (promedio 60s) Y rotativo_encendido = verdadero Y geocerca = falso'
     },
-    5: { 
-        label: 'Clave 5 · Fuera de parque sin rotativo', 
+    5: {
+        label: 'Clave 5 · Fuera de parque sin rotativo',
         description: 'Servicios o traslados fuera de parque sin prioridad.',
         formula: 'rotativo_encendido = falso Y geocerca = falso'
     }
@@ -60,6 +61,25 @@ const getOperationalKeyDetail = (key: number) => {
         description: 'Clave operativa no documentada en la guía actual.'
     };
 };
+
+// Tokens de interfaz — Panel de Control (interface-design: elevación sutil, bordes ligeros)
+const PANEL_UI = {
+    // Identidad
+    headerBg: '#1e3a8a',
+    headerText: 'text-white',
+    headerIcon: 'h-5 w-5 text-white',
+    headerPadding: 'px-6 py-4',
+    headerTitle: 'text-sm font-semibold uppercase tracking-wide text-white',
+    // Superficie elevada: sombra única suave + borde apenas visible (craft: subtle layering)
+    cardWrapper: 'rounded-lg overflow-hidden flex flex-col bg-white border border-slate-100 shadow-[0_1px_3px_rgba(0,0,0,0.06)]',
+    contentPadding: 'p-6',
+    contentGap: 'gap-4',
+    // Barra de contexto: misma jerarquía sutil
+    barBorder: 'border border-slate-100',
+    barBg: 'bg-white',
+    barRadius: 'rounded-lg',
+    barShadow: 'shadow-[0_1px_2px_rgba(0,0,0,0.04)]',
+} as const;
 
 const formatNumber = (value: number | null | undefined, options?: Intl.NumberFormatOptions): string => {
     const safe = typeof value === 'number' && Number.isFinite(value) ? value : 0;
@@ -107,7 +127,7 @@ const formatDateTime = (value: Date | string): string => {
     });
 };
 
-const waitForChartRendering = (delayMs: number = 400) =>
+const waitForChartRendering = (delayMs = 400) =>
     new Promise(resolve => setTimeout(resolve, delayMs));
 
 const buildKPIsExportData = async (
@@ -223,7 +243,7 @@ const buildKPIsExportData = async (
     ];
 
     const tables: EnhancedTableData[] = [];
-    
+
     // Tabla de claves operacionales (si está habilitada)
     if (keyRows.length > 0 && (exportOptions?.includeOperationalKeys !== false)) {
         tables.push({
@@ -235,7 +255,7 @@ const buildKPIsExportData = async (
             columnWidths: [50, 50] // Ajustar anchos sin las columnas eliminadas
         });
     }
-    
+
     // Tabla de incidencias por tipo
     if (incidentRows.length > 0) {
         tables.push({
@@ -260,7 +280,7 @@ const buildKPIsExportData = async (
             moderateCount: stability.eventos_detallados.moderate?.length || 0,
             lightCount: stability.eventos_detallados.light?.length || 0
         });
-        
+
         // Eventos críticos
         const criticalEvents = stability.eventos_detallados.critical || [];
         if (criticalEvents.length > 0) {
@@ -271,7 +291,7 @@ const buildKPIsExportData = async (
                 event.timestamp ? formatDateTime(event.timestamp) : 'N/A',
                 event.session_date ? formatDateTime(event.session_date) : 'N/A'
             ]);
-            
+
             tables.push({
                 title: `Eventos Críticos Detallados (${criticalEvents.length} eventos)`,
                 subtitle: 'Todos los eventos con SI < 0.20 (severidad grave)',
@@ -291,7 +311,7 @@ const buildKPIsExportData = async (
                 event.timestamp ? formatDateTime(event.timestamp) : 'N/A',
                 event.session_date ? formatDateTime(event.session_date) : 'N/A'
             ]);
-            
+
             tables.push({
                 title: `Eventos Moderados Detallados (${moderateEvents.length} eventos)`,
                 // ✅ CORRECCIÓN: Reemplazar caracteres especiales que causan problemas de encoding
@@ -312,7 +332,7 @@ const buildKPIsExportData = async (
                 event.timestamp ? formatDateTime(event.timestamp) : 'N/A',
                 event.session_date ? formatDateTime(event.session_date) : 'N/A'
             ]);
-            
+
             tables.push({
                 title: `Eventos Leves Detallados (${lightEvents.length} eventos)`,
                 // ✅ CORRECCIÓN: Reemplazar caracteres especiales que causan problemas de encoding
@@ -340,16 +360,16 @@ const buildKPIsExportData = async (
                 });
             }
 
-                    // Capturar gráfica de barras de eventos por severidad
-                    const barChartImage = await captureElementEnhanced('kpis-bar-chart-canvas', 2);
-                    if (barChartImage) {
-                        charts.push({
-                            type: 'bar',
-                            title: 'Eventos por Severidad',
-                            subtitle: 'Distribución de eventos de estabilidad según severidad',
-                            image: barChartImage
-                        });
-                    }
+            // Capturar gráfica de barras de eventos por severidad
+            const barChartImage = await captureElementEnhanced('kpis-bar-chart-canvas', 2);
+            if (barChartImage) {
+                charts.push({
+                    type: 'bar',
+                    title: 'Eventos por Severidad',
+                    subtitle: 'Distribución de eventos de estabilidad según severidad',
+                    image: barChartImage
+                });
+            }
 
         } catch (error) {
             logger.warn('Error capturando gráficas para PDF de KPIs', { error });
@@ -376,7 +396,7 @@ export const KPIsTab: React.FC = () => {
     const theme = useTheme();
     const { user } = useAuth();
     const { filters, updateTrigger, vehicles, selectedFireStation } = useGlobalFilters();
-    
+
     // Usar hook unificado para cargar KPIs (refetchWithForce para Actualizar/Reintentar y bypass de caché)
     const {
         data: kpisData,
@@ -410,7 +430,7 @@ export const KPIsTab: React.FC = () => {
     // Estado para modal de eventos detallados
     const [selectedSeverity, setSelectedSeverity] = useState<'critical' | 'moderate' | 'light' | null>(null);
     const [showEventsModal, setShowEventsModal] = useState(false);
-    
+
     // ✅ CORRECCIÓN P1: Usar hook unificado para distribución temporal
     const { timeDistribution = [] } = useTimeDistribution({
         enabled: !!user?.organizationId
@@ -426,7 +446,7 @@ export const KPIsTab: React.FC = () => {
 
     // ✅ OPTIMIZACIÓN: Memoizar state intervals
     const stateIntervals = useMemo(() => (states as StatesSummary | undefined)?.states ?? [], [states]);
-    
+
     // ✅ OPTIMIZACIÓN: Datos para gráfica de pastel de claves operacionales (ya memoizado)
     const { pieData, pieDataMap } = useMemo(() => {
         const orderedKeys = [0, 1, 2, 3, 5];
@@ -489,7 +509,7 @@ export const KPIsTab: React.FC = () => {
                 labels: {
                     font: {
                         size: 16,
-                        weight: 'bold'
+                        weight: 'bold' as const
                     },
                     padding: 15,
                     usePointStyle: true,
@@ -557,10 +577,10 @@ export const KPIsTab: React.FC = () => {
                     // ✅ CORRECCIÓN: Aumentar tamaño de fuente de labels para mayor profesionalidad
                     font: {
                         size: 16,
-                        weight: 'bold'
+                        weight: 'bold' as const
                     },
                     // ✅ CORRECCIÓN: Forzar los labels correctos
-                    callback: function(value: any, index: number) {
+                    callback: function (value: any, index: number) {
                         const labels = ['Críticos', 'Moderados', 'Leves'];
                         return labels[index] || '';
                     }
@@ -578,7 +598,7 @@ export const KPIsTab: React.FC = () => {
 
     // Datos para gráfica de barras temporal (distribución por día)
     const hasTimeDistribution = timeDistribution && Array.isArray(timeDistribution) && timeDistribution.length > 0;
-    
+
     const formatHours = (value: number | undefined | null) => Number(((value ?? 0)).toFixed(2));
 
     const temporalBarData = useMemo(() => {
@@ -674,9 +694,9 @@ export const KPIsTab: React.FC = () => {
             setContextExporting(true);
             try {
                 const exportData = await buildKPIsExportData(
-                    activity as ActivityMetrics | undefined, 
-                    avgSpeed, 
-                    states as StatesSummary | undefined, 
+                    activity as ActivityMetrics | undefined,
+                    avgSpeed,
+                    states as StatesSummary | undefined,
                     stabilityNormalized,
                     exportOptions,
                     captureElementEnhanced
@@ -786,47 +806,49 @@ export const KPIsTab: React.FC = () => {
     };
 
     return (
-        <div 
-            className="relative flex flex-col w-full pb-0" 
-            id="kpis-tab-content" 
-            style={{ 
-                minHeight: '100%', 
-                height: '100%',
+        <div
+            className="relative flex flex-col w-full pb-0 bg-slate-50 min-h-full overflow-auto"
+            id="kpis-tab-content"
+            style={{
                 padding: 0,
                 margin: 0,
                 width: '100%',
-                backgroundColor: '#ffffff',
-                overflow: 'auto',
-                scrollbarWidth: 'none', // Firefox
-                msOverflowStyle: 'none' // IE/Edge
+                scrollbarWidth: 'none',
+                msOverflowStyle: 'none'
             }}
         >
             {loading && (
-                <div 
+                <div
                     className="absolute inset-0 z-10 flex flex-col items-center justify-center backdrop-blur-sm"
                     style={{ backgroundColor: 'rgba(219, 234, 254, 0.8)' }}
                 >
-                    <div 
+                    <div
                         className="h-16 w-16 rounded-full border-4 animate-spin"
                         style={{
                             borderColor: `${theme.palette.primary.light}80`,
                             borderTopColor: theme.palette.primary.main
                         }}
                     />
-                    <p 
-                        className="mt-4 text-sm font-semibold uppercase tracking-wide"
+                    <p
+                        className="mt-4 text-sm font-semibold uppercase tracking-wide text-center max-w-full break-words"
                         style={{ color: theme.palette.text.secondary }}
                     >
-                        Cargando KPIs…
+                        Preparando indicadores del panel
+                    </p>
+                    <p
+                        className="mt-1 text-xs text-center max-w-full opacity-90"
+                        style={{ color: theme.palette.text.secondary }}
+                    >
+                        Cargando KPIs y métricas…
                     </p>
                 </div>
             )}
 
             {/* ✅ Manejo de errores */}
             {error && !loading && (
-                <Alert 
-                    severity="error" 
-                    sx={{ 
+                <Alert
+                    severity="error"
+                    sx={{
                         mb: 3,
                         backgroundColor: '#ffffff',
                         '& .MuiAlert-message': {
@@ -834,9 +856,9 @@ export const KPIsTab: React.FC = () => {
                         }
                     }}
                     action={
-                        <Button 
-                            color="inherit" 
-                            size="small" 
+                        <Button
+                            color="inherit"
+                            size="small"
                             onClick={() => {
                                 logger.info('Reintentando cargar KPIs después de error (force para bypass caché)');
                                 refetchWithForce();
@@ -863,9 +885,9 @@ export const KPIsTab: React.FC = () => {
                 const vehicleText = selectedCount === 0 || selectedCount === vehicleCount
                     ? `Todos los vehículos (${vehicleCount})`
                     : (() => {
-                        const selected = vehicles.filter(v => 
-                            filters.vehicles.includes(v.id) || 
-                            filters.vehicles.includes(v.identifier) || 
+                        const selected = vehicles.filter(v =>
+                            filters.vehicles.includes(v.id) ||
+                            filters.vehicles.includes(v.identifier) ||
                             filters.vehicles.includes(v.dobackId)
                         );
                         if (selected.length === 1) {
@@ -891,45 +913,35 @@ export const KPIsTab: React.FC = () => {
 
                 // Detectar si no hay datos
                 const hasNoData = !loading && !error && kpis && (
-                    ((!activity || (activity.km_total === 0 && activity.driving_hours === 0)) && 
-                     (!states || states.states.length === 0) && 
-                     (!stability || stability.total_incidents === 0))
+                    ((!activity || (activity.km_total === 0 && activity.driving_hours === 0)) &&
+                        (!states || states.states.length === 0) &&
+                        (!stability || stability.total_incidents === 0))
                 );
 
                 return (
-                    <div 
-                        className="border border-blue-200 rounded-lg mx-4 mt-2"
-                        style={{ 
-                            backgroundColor: '#ffffff', 
-                            padding: '6px 12px',
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            alignItems: 'center',
-                            gap: '4px 16px',
-                            fontSize: '0.75rem',
-                            lineHeight: '1.5'
-                        }}
+                    <div
+                        className={`${PANEL_UI.barBorder} ${PANEL_UI.barRadius} ${PANEL_UI.barBg} ${PANEL_UI.barShadow} mx-4 mt-2 flex flex-wrap items-center py-2 px-3 gap-x-4 gap-y-1 text-xs leading-normal`}
                     >
                         {/* Vehículos */}
                         {vehicleCount > 0 && (
-                            <span style={{ display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
-                                <span style={{ fontWeight: 700, color: '#1e40af' }}>Vehículos:</span>
-                                <span style={{ fontWeight: 500, color: '#1e3a8a' }}>{vehicleText}</span>
+                            <span className="flex items-center gap-1 whitespace-nowrap">
+                                <span className="font-bold text-blue-800">Vehículos:</span>
+                                <span className="font-medium text-slate-800">{vehicleText}</span>
                             </span>
                         )}
 
                         {/* Fechas */}
                         {dateText && (
-                            <span style={{ display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
-                                <span style={{ fontWeight: 700, color: '#1e40af' }}>Fechas:</span>
-                                <span style={{ fontWeight: 500, color: '#1e3a8a' }}>{dateText}</span>
+                            <span className="flex items-center gap-1 whitespace-nowrap">
+                                <span className="font-bold text-blue-800">Fechas:</span>
+                                <span className="font-medium text-slate-800">{dateText}</span>
                             </span>
                         )}
 
                         {/* No hay datos */}
                         {hasNoData && (
-                            <span style={{ color: '#2563eb', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <svg style={{ width: '14px', height: '14px', flexShrink: 0 }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <span className="text-blue-600 font-medium flex items-center gap-1">
+                                <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
                                 No hay datos disponibles. No se encontraron datos para el rango de fechas y filtros seleccionados.
@@ -940,29 +952,24 @@ export const KPIsTab: React.FC = () => {
             })()}
 
             {/* Grid de cajas de KPIs */}
-            <div 
-                className={`grid w-full grid-cols-1 xl:grid-cols-3 transition-opacity ${loading ? 'opacity-40 pointer-events-none' : 'opacity-100'}`} 
+            <div
+                className={`grid w-full grid-cols-1 xl:grid-cols-3 transition-opacity gap-5 ${loading ? 'opacity-40 pointer-events-none' : 'opacity-100'}`}
                 id="kpis-main-grid"
-                style={{ gap: theme.spacing(2.5), padding: `${theme.spacing(2)} ${theme.spacing(2)} 0 ${theme.spacing(2)}` }}
+                style={{ padding: `${theme.spacing(2)}` }}
             >
                 {/* COLUMNA 1: MÉTRICAS GENERALES */}
-                <div 
-                    className="rounded-lg shadow-md overflow-hidden flex flex-col bg-white border border-slate-200"
-                >
-                    <div 
-                        className="px-6 py-4 flex items-center gap-2 flex-shrink-0 border-b border-slate-200"
-                        style={{
-                            backgroundColor: '#1e3a8a',
-                            color: '#ffffff'
-                        }}
+                <div className={PANEL_UI.cardWrapper}>
+                    <div
+                        className={`${PANEL_UI.headerPadding} flex items-center gap-2 flex-shrink-0 border-b border-white/20 ${PANEL_UI.headerText}`}
+                        style={{ backgroundColor: PANEL_UI.headerBg }}
                     >
-                        <ChartBarIcon className="h-5 w-5" />
-                        <h3 className="text-sm font-semibold uppercase tracking-wide text-white">
-                        Métricas Generales
-                    </h3>
+                        <ChartBarIcon className={PANEL_UI.headerIcon} />
+                        <h3 className={PANEL_UI.headerTitle}>
+                            Métricas Generales
+                        </h3>
                     </div>
-                    <div 
-                        className="grid grid-cols-1 gap-4 flex-1 overflow-hidden p-6"
+                    <div
+                        className={`grid grid-cols-1 ${PANEL_UI.contentGap} flex-1 overflow-hidden ${PANEL_UI.contentPadding}`}
                     >
                         {(() => {
                             const clave2Interval = stateIntervals.find(s => s.key === 2);
@@ -1058,23 +1065,18 @@ export const KPIsTab: React.FC = () => {
                 </div>
 
                 {/* COLUMNA 2: ESTADOS OPERACIONALES */}
-                <div 
-                    className="rounded-lg shadow-md overflow-hidden flex flex-col bg-white border border-slate-200"
-                >
-                    <div 
-                        className="px-6 py-4 flex items-center gap-2 flex-shrink-0 border-b border-slate-200"
-                        style={{
-                            backgroundColor: '#1e3a8a',
-                            color: '#ffffff'
-                        }}
+                <div className={PANEL_UI.cardWrapper}>
+                    <div
+                        className={`${PANEL_UI.headerPadding} flex items-center gap-2 flex-shrink-0 border-b border-white/20 ${PANEL_UI.headerText}`}
+                        style={{ backgroundColor: PANEL_UI.headerBg }}
                     >
-                        <KeyIcon className="h-5 w-5" />
-                        <h3 className="text-sm font-semibold uppercase tracking-wide text-white">
-                        Estados Operacionales
-                    </h3>
+                        <KeyIcon className={PANEL_UI.headerIcon} />
+                        <h3 className={PANEL_UI.headerTitle}>
+                            Estados Operacionales
+                        </h3>
                     </div>
-                    <div 
-                        className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 overflow-hidden p-4"
+                    <div
+                        className={`grid grid-cols-1 sm:grid-cols-2 ${PANEL_UI.contentGap} flex-1 overflow-hidden ${PANEL_UI.contentPadding}`}
                     >
                         <KPICard
                             title="Clave 0"
@@ -1140,23 +1142,18 @@ export const KPIsTab: React.FC = () => {
                 </div>
 
                 {/* COLUMNA 3: INCIDENCIAS */}
-                <div 
-                    className="rounded-lg shadow-md overflow-hidden flex flex-col bg-white border border-slate-200"
-                >
-                    <div 
-                        className="px-6 py-4 flex items-center gap-2 flex-shrink-0 border-b border-slate-200"
-                        style={{
-                            backgroundColor: '#1e3a8a',
-                            color: '#ffffff'
-                        }}
+                <div className={PANEL_UI.cardWrapper}>
+                    <div
+                        className={`${PANEL_UI.headerPadding} flex items-center gap-2 flex-shrink-0 border-b border-white/20 ${PANEL_UI.headerText}`}
+                        style={{ backgroundColor: PANEL_UI.headerBg }}
                     >
-                        <ExclamationTriangleIcon className="h-5 w-5" />
-                        <h3 className="text-sm font-semibold uppercase tracking-wide text-white">
-                        Incidencias de Estabilidad
-                    </h3>
+                        <ExclamationTriangleIcon className={PANEL_UI.headerIcon} />
+                        <h3 className={PANEL_UI.headerTitle}>
+                            Incidencias de Estabilidad
+                        </h3>
                     </div>
-                    <div 
-                        className="grid grid-cols-1 gap-4 flex-1 overflow-hidden p-6"
+                    <div
+                        className={`grid grid-cols-1 ${PANEL_UI.contentGap} flex-1 overflow-hidden ${PANEL_UI.contentPadding}`}
                     >
                         <KPICard
                             title="Graves (SI < 0.20)"
@@ -1224,9 +1221,9 @@ export const KPIsTab: React.FC = () => {
             {/* Modal de eventos detallados */}
             {showEventsModal && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => setShowEventsModal(false)}>
-                    <div className="rounded-lg shadow-xl max-w-4xl w-full max-h-[80vh] overflow-hidden" style={{ backgroundColor: '#ffffff' }} onClick={(e) => e.stopPropagation()}>
-                        <div className="p-4 border-b border-slate-200 flex justify-between items-center" style={{ backgroundColor: '#ffffff' }}>
-                            <h3 className="text-lg font-semibold text-slate-800 flex items-center gap-2">
+                    <div className={`${PANEL_UI.cardWrapper} max-w-4xl w-full max-h-[80vh]`} onClick={(e) => e.stopPropagation()}>
+                        <div className={`${PANEL_UI.headerPadding} flex justify-between items-center ${PANEL_UI.headerText}`} style={{ backgroundColor: PANEL_UI.headerBg }}>
+                            <h3 className={`text-lg font-semibold flex items-center gap-2 ${PANEL_UI.headerText}`}>
                                 <ExclamationTriangleIcon className="h-6 w-6" />
                                 Eventos {selectedSeverity === 'critical' ? 'Críticos' : selectedSeverity === 'moderate' ? 'Moderados' : 'Leves'}
                                 ({getSelectedEvents().length})
@@ -1262,7 +1259,7 @@ export const KPIsTab: React.FC = () => {
                                     </thead>
                                     <tbody className="divide-y divide-slate-200" style={{ backgroundColor: '#ffffff' }}>
                                         {getSelectedEvents().map((evento, idx) => (
-                                            <tr key={idx} className="hover:bg-slate-50">
+                                            <tr key={(evento as { id?: string }).id ?? `ev-${evento.vehicle_identifier}-${evento.session_date}-${idx}`} className="hover:bg-slate-50">
                                                 <td className="px-4 py-3 whitespace-nowrap text-sm font-semibold text-slate-900">
                                                     {evento.vehicle_identifier}
                                                     {evento.vehicle_name && (

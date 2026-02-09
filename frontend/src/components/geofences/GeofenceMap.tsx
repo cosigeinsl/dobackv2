@@ -1,4 +1,9 @@
-import { Alert, Box, Card, CardContent, CircularProgress, Typography } from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import CircularProgress from '@mui/material/CircularProgress';
+import Typography from '@mui/material/Typography';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import React, { useEffect, useRef, useState } from 'react';
@@ -28,7 +33,7 @@ export const GeofenceMap: React.FC<GeofenceMapProps> = ({
 }) => {
     const mapRef = useRef<HTMLDivElement>(null);
     const mapInstanceRef = useRef<L.Map | null>(null);
-    const markersRef = useRef<L.LayerGroup>(new L.LayerGroup());
+    const markersRef = useRef<L.FeatureGroup>(new L.FeatureGroup());
     const [mapLoaded, setMapLoaded] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -294,17 +299,17 @@ export const GeofenceMap: React.FC<GeofenceMapProps> = ({
                     Visualización de todas las geofences activas con sus zonas de influencia
                 </Typography>
 
-                    <Box
-                        ref={mapRef}
-                        sx={{
-                            height: height || '800px', // ✅ Altura más grande por defecto
-                            width: '100%',
-                            borderRadius: 2,
-                            overflow: 'hidden',
-                            position: 'relative',
-                            border: '2px solid',
-                            borderColor: 'divider',
-                            boxShadow: 2,
+                <Box
+                    ref={mapRef}
+                    sx={{
+                        height: height || '800px', // ✅ Altura más grande por defecto
+                        width: '100%',
+                        borderRadius: 2,
+                        overflow: 'hidden',
+                        position: 'relative',
+                        border: '2px solid',
+                        borderColor: 'divider',
+                        boxShadow: 2,
                         '& .leaflet-control-zoom': {
                             borderRadius: '8px !important',
                         },

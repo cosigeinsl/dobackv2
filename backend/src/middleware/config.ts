@@ -40,8 +40,7 @@ const getConfig = async (key: string, organizationId?: string, vehicleId?: strin
 export const configGetMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const key = req.params.key as string;
-        const organizationId =
-            req.query.organizationId != null ? String(req.query.organizationId) : undefined;
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId ?? undefined;
         const vehicleId = req.query.vehicleId != null ? String(req.query.vehicleId) : undefined;
 
         const config = await getConfig(key, organizationId, vehicleId);
@@ -103,8 +102,7 @@ export const configSetMiddleware = async (req: Request, res: Response, next: Nex
 // Middleware para listar configuración
 export const configListMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const organizationId =
-            req.query.organizationId != null ? String(req.query.organizationId) : undefined;
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId ?? undefined;
         const vehicleId = req.query.vehicleId != null ? String(req.query.vehicleId) : undefined;
 
         const configEvents = await prisma.event.findMany({
@@ -143,8 +141,7 @@ export const configListMiddleware = async (req: Request, res: Response, next: Ne
 export const configDeleteMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const key = req.params.key as string;
-        const organizationId =
-            req.query.organizationId != null ? String(req.query.organizationId) : undefined;
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId ?? undefined;
         const vehicleId = req.query.vehicleId != null ? String(req.query.vehicleId) : undefined;
 
         const config = await getConfig(key, organizationId, vehicleId);

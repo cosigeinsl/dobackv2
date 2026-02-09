@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { AdvancedKPIController } from '../controllers/AdvancedKPIController';
-import { extractOrganizationId, requireAuth } from '../middleware/auth';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = Router();
 
-// Todas las rutas requieren autenticación y scoping por organización
-router.use(requireAuth, extractOrganizationId);
+// Autenticación y organización (handlers usan req.orgId)
+router.use(authenticate, requireOrg);
 
 // Obtener KPIs avanzados de un vehículo específico
 router.get('/vehicle/:vehicleId', AdvancedKPIController.getVehicleAdvancedKPI);

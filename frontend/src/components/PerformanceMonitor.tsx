@@ -1,5 +1,17 @@
-import { Memory, NetworkCheck, Refresh, Speed, Storage } from '@mui/icons-material';
-import { Box, Card, CardContent, Chip, Grid, IconButton, LinearProgress, Tooltip, Typography } from '@mui/material';
+import Memory from '@mui/icons-material/Memory';
+import NetworkCheck from '@mui/icons-material/NetworkCheck';
+import Refresh from '@mui/icons-material/Refresh';
+import Speed from '@mui/icons-material/Speed';
+import Storage from '@mui/icons-material/Storage';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import LinearProgress from '@mui/material/LinearProgress';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { getCacheStats, useOptimizedDataFetching } from '../hooks/useOptimizedDataFetching';
@@ -116,6 +128,7 @@ export const PerformanceMonitor: React.FC<PerformanceMonitorProps> = ({
             const interval = setInterval(collectMetrics, refreshInterval);
             return () => clearInterval(interval);
         }
+        return undefined;
     }, [autoRefresh, refreshInterval, collectMetrics]);
 
     useEffect(() => {
@@ -277,7 +290,7 @@ export const PerformanceMonitor: React.FC<PerformanceMonitorProps> = ({
                     </Box>
                 )}
 
-                {backendMetrics && (
+                {backendMetrics != null ? (
                     <Box mt={2}>
                         <Typography variant="subtitle2" gutterBottom>
                             Métricas del Backend
@@ -286,7 +299,7 @@ export const PerformanceMonitor: React.FC<PerformanceMonitorProps> = ({
                             Estado: {backendLoading ? 'Cargando...' : 'Conectado'}
                         </Typography>
                     </Box>
-                )}
+                ) : null}
             </CardContent>
         </Card>
     );

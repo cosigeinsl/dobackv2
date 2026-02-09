@@ -15,10 +15,18 @@
  * @date 2026-01-09
  */
 
+import AccessTime from '@mui/icons-material/AccessTime';
+import Route from '@mui/icons-material/Route';
+import Speed from '@mui/icons-material/Speed';
+import Warning from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import React from 'react';
 import { FixedSizeList, ListChildComponentProps } from 'react-window';
-import { Box, Card, CardContent, Chip, Typography, useTheme } from '@mui/material';
-import { AccessTime, Route, Speed, Warning } from '@mui/icons-material';
 
 interface Session {
     id: string;
@@ -90,14 +98,14 @@ export const VirtualizedSessionList: React.FC<VirtualizedSessionListProps> = ({
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1 }}>
                             <AccessTime sx={{ fontSize: 16, color: 'text.secondary' }} />
                             <Typography variant="body2" color="text.secondary">
-                                {new Date(session.startTime).toLocaleTimeString('es-ES', { 
-                                    hour: '2-digit', 
-                                    minute: '2-digit' 
+                                {new Date(session.startTime).toLocaleTimeString('es-ES', {
+                                    hour: '2-digit',
+                                    minute: '2-digit'
                                 })}
                                 {' - '}
-                                {new Date(session.endTime).toLocaleTimeString('es-ES', { 
-                                    hour: '2-digit', 
-                                    minute: '2-digit' 
+                                {new Date(session.endTime).toLocaleTimeString('es-ES', {
+                                    hour: '2-digit',
+                                    minute: '2-digit'
                                 })}
                                 {' '}({session.duration})
                             </Typography>

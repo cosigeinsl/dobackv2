@@ -129,10 +129,10 @@ export class StabilityController {
 
             logger.info('Obteniendo sesiones de estabilidad', { vehicleId, orgId });
 
-            // Construir filtros
+            // Construir filtros (relación en Prisma: StabilityMeasurement, PascalCase)
             const where: any = {
                 organizationId: orgId,
-                stabilityMeasurements: {
+                StabilityMeasurement: {
                     some: {}
                 }
             };

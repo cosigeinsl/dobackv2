@@ -19,7 +19,9 @@ export enum EventSeverity {
     LOW = 'LOW',
     MEDIUM = 'MEDIUM',
     HIGH = 'HIGH',
-    CRITICAL = 'CRITICAL'
+    CRITICAL = 'CRITICAL',
+    INFO = 'LOW',
+    WARNING = 'MEDIUM'
 }
 
 export type EventTypeValue = `${EventType}`;
@@ -43,6 +45,7 @@ export interface Event {
     displayData?: Record<string, unknown>;
     organizationId?: string;
     timestamp?: string;
+    severity?: EventSeverity;
 }
 
 export interface EventFormData {
@@ -76,6 +79,7 @@ export interface CreateEventDTO {
     autoEvaluate: boolean;
     conditions: any[];
     vehicles: string[];
+    severity?: EventSeverity;
 }
 
 export interface UpdateEventDTO extends CreateEventDTO {

@@ -44,8 +44,9 @@ const FleetHealthWidget: React.FC<FleetHealthWidgetProps> = ({ organizationId })
   const loadFleetMetrics = async () => {
     try {
       setLoading(true);
-      const response = await apiService.get('/api/executive-dashboard/fleet-health');
-      setMetrics(response.data.data);
+      const response = await apiService.get<{ data?: FleetMetrics }>('/api/executive-dashboard/fleet-health');
+      const payload = response.data && typeof response.data === 'object' && 'data' in response.data ? (response.data as { data: FleetMetrics }).data : (response.data as FleetMetrics | undefined);
+      setMetrics(payload ?? null);
     } catch (err: any) {
       logger.error('Error loading fleet metrics', { error: err.message });
       // Mock data for development

@@ -1,17 +1,13 @@
-import {
-    Analytics as AnalyticsIcon,
-    Dashboard as DashboardIcon,
-    Speed as SpeedIcon,
-    Timeline as TimelineIcon
-} from '@mui/icons-material';
-import {
-    Box,
-    Button,
-    ButtonGroup,
-    Paper,
-    Tooltip,
-    useTheme
-} from '@mui/material';
+import AnalyticsIcon from '@mui/icons-material/Analytics';
+import DashboardIcon from '@mui/icons-material/Dashboard';
+import SpeedIcon from '@mui/icons-material/Speed';
+import TimelineIcon from '@mui/icons-material/Timeline';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import ButtonGroup from '@mui/material/ButtonGroup';
+import Paper from '@mui/material/Paper';
+import Tooltip from '@mui/material/Tooltip';
+import { useTheme } from '@mui/material/styles';
 import React from 'react';
 
 interface DashboardNavigationProps {

@@ -5,23 +5,19 @@
  * en sesiones de formación
  */
 
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import EmojiEvents from '@mui/icons-material/EmojiEvents';
+import PersonOutline from '@mui/icons-material/PersonOutline';
+import School from '@mui/icons-material/School';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import type { SelectChangeEvent } from '@mui/material/Select';
+import Select from '@mui/material/Select';
+import Typography from '@mui/material/Typography';
 import React from 'react';
-import {
-    FormControl,
-    InputLabel,
-    Select,
-    MenuItem,
-    Chip,
-    Box,
-    Typography,
-    SelectChangeEvent
-} from '@mui/material';
-import {
-    PersonOutline,
-    School,
-    EmojiEvents,
-    CheckCircle
-} from '@mui/icons-material';
 
 export type DriverProfile = 'novice' | 'intermediate' | 'expert';
 
@@ -30,37 +26,37 @@ export interface DriverProfileSelectorProps {
      * Perfil actual seleccionado
      */
     value: DriverProfile | null;
-    
+
     /**
      * Callback cuando cambia el perfil
      */
     onChange: (profile: DriverProfile) => void;
-    
+
     /**
      * Indica si la sesión está marcada como formación
      */
     isTrainingSession?: boolean;
-    
+
     /**
      * Indica si la sesión ha sido evaluada
      */
     evaluated?: boolean;
-    
+
     /**
      * Puntuación de la evaluación (0-100)
      */
     evaluationScore?: number;
-    
+
     /**
      * Tamaño del selector
      */
     size?: 'small' | 'medium';
-    
+
     /**
      * Deshabilitar selector
      */
     disabled?: boolean;
-    
+
     /**
      * Mostrar badges adicionales
      */
@@ -111,10 +107,10 @@ export const DriverProfileSelector: React.FC<DriverProfileSelectorProps> = ({
         const newProfile = event.target.value as DriverProfile;
         onChange(newProfile);
     };
-    
+
     const currentProfile = value ? PROFILE_CONFIG[value] : null;
     const Icon = currentProfile?.icon || PersonOutline;
-    
+
     return (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
             <FormControl size={size} sx={{ minWidth: 180 }} disabled={disabled}>
@@ -154,7 +150,7 @@ export const DriverProfileSelector: React.FC<DriverProfileSelectorProps> = ({
                     })}
                 </Select>
             </FormControl>
-            
+
             {/* Badges adicionales */}
             {showBadges && (
                 <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
@@ -167,7 +163,7 @@ export const DriverProfileSelector: React.FC<DriverProfileSelectorProps> = ({
                             variant="outlined"
                         />
                     )}
-                    
+
                     {evaluated && (
                         <Chip
                             label={
@@ -181,8 +177,8 @@ export const DriverProfileSelector: React.FC<DriverProfileSelectorProps> = ({
                                 evaluationScore && evaluationScore >= 80
                                     ? 'success'
                                     : evaluationScore && evaluationScore >= 60
-                                    ? 'warning'
-                                    : 'default'
+                                        ? 'warning'
+                                        : 'default'
                             }
                             variant="outlined"
                         />
@@ -202,7 +198,7 @@ export const DriverProfileBadge: React.FC<{
 }> = ({ profile, size = 'small' }) => {
     const config = PROFILE_CONFIG[profile];
     const Icon = config.icon;
-    
+
     return (
         <Chip
             label={config.label}

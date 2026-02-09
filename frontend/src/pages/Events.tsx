@@ -1,28 +1,27 @@
-import { ExpandLess as ExpandLessIcon, ExpandMore as ExpandMoreIcon } from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Collapse,
-    Container,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    Divider,
-    FormControl,
-    IconButton,
-    InputLabel,
-    MenuItem,
-    Select,
-    Snackbar,
-    TextField,
-    Typography
-} from '@mui/material';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Collapse from '@mui/material/Collapse';
+import Container from '@mui/material/Container';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
+import FormControl from '@mui/material/FormControl';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import Snackbar from '@mui/material/Snackbar';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
 import PageHeader from '../components/PageHeader';
 import { useVehicleLocations } from '../hooks/useVehicleLocations';
@@ -75,15 +74,16 @@ const Events = () => {
     useEffect(() => {
         setLoading(true);
         fetchEvents();
-        get('/event-types')
-            .then((data) => setEventTypes(Array.isArray(data.data) ? data.data : []))
+        api.get('/event-types')
+            .then((data: { data?: unknown }) => setEventTypes(Array.isArray(data.data) ? (data.data as unknown[]) : []))
             .catch(() => setEventTypes([]));
         // Cargar información de vehículos (marca, modelo, placa, etc.)
         const token = authService.getToken() || '';
         vehicleService.getAllVehicles(token)
-            .then(list => {
+            .then((list: unknown) => {
                 const map: Record<string, any> = {};
-                (list.data || list).forEach(v => { map[v.id] = v; });
+                const arr = Array.isArray((list as { data?: unknown }).data) ? (list as { data: unknown[] }).data : Array.isArray(list) ? list : [];
+                arr.forEach((v: { id: string }) => { map[v.id] = v; });
                 setVehicles(map);
             })
             .catch(() => { /* ignorar errores por ahora */ });

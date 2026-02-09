@@ -1,19 +1,17 @@
-import {
-    Box,
-    Card,
-    CardContent,
-    Chip,
-    FormControl,
-    InputLabel,
-    MenuItem,
-    Paper,
-    Select,
-    SelectChangeEvent,
-    ToggleButton,
-    ToggleButtonGroup,
-    Typography,
-    useTheme
-} from '@mui/material';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import type { SelectChangeEvent } from '@mui/material/Select';
+import Select from '@mui/material/Select';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import { format } from 'date-fns';
 import React, { useMemo, useState } from 'react';
 import {
@@ -108,30 +106,6 @@ const AdvancedSensorChart: React.FC<AdvancedSensorChartProps> = ({
     const [selectedAxis, setSelectedAxis] = useState<AxisType>(initialAxis);
     const [chartMode, setChartMode] = useState<ChartMode>('normal');
     const [showThresholds, setShowThresholds] = useState<boolean>(true);
-
-    // Si no hay datos, mostrar un mensaje indicativo
-    if (!telemetryData || telemetryData.length === 0) {
-        return (
-            <Paper
-                elevation={3}
-                sx={{
-                    borderRadius: 2,
-                    overflow: 'hidden',
-                    height: '100%',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    padding: 3
-                }}
-            >
-                <Typography variant="body1" color="text.secondary" align="center" gutterBottom>
-                    {t('no_hay_datos_de_telemetria_disponibles_para_mostrar_graficas')}</Typography>
-                <Typography variant="body2" color="text.secondary" align="center">
-                    {t('los_datos_de_sensores_apareceran_aqui_cuando_esten_disponibles')}</Typography>
-            </Paper>
-        );
-    }
 
     // Mapeo de nombres de sensores
     const sensorNames = {
@@ -434,7 +408,7 @@ const AdvancedSensorChart: React.FC<AdvancedSensorChartProps> = ({
             : [selectedAxis];
 
         // Obtener las líneas de alarma si hay umbrales y estamos en modo normal
-        let alarmLines = [];
+        const alarmLines = [];
         if (showThresholds && hasThresholds && chartMode === 'normal') {
             // Para aceleración lateral (eje Y)
             if (selectedSensor === 'acceleration' && (selectedAxis === 'y' || selectedAxis === 'all')) {
@@ -566,6 +540,30 @@ const AdvancedSensorChart: React.FC<AdvancedSensorChartProps> = ({
             );
         }
     };
+
+    // Si no hay datos, mostrar un mensaje indicativo (después de todos los hooks)
+    if (!telemetryData || telemetryData.length === 0) {
+        return (
+            <Paper
+                elevation={3}
+                sx={{
+                    borderRadius: 2,
+                    overflow: 'hidden',
+                    height: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    padding: 3
+                }}
+            >
+                <Typography variant="body1" color="text.secondary" align="center" gutterBottom>
+                    {t('no_hay_datos_de_telemetria_disponibles_para_mostrar_graficas')}</Typography>
+                <Typography variant="body2" color="text.secondary" align="center">
+                    {t('los_datos_de_sensores_apareceran_aqui_cuando_esten_disponibles')}</Typography>
+            </Paper>
+        );
+    }
 
     return (
         <Paper

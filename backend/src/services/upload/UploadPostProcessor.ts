@@ -115,23 +115,34 @@ export class UploadPostProcessor {
             return results;
         }
 
-        // #region agent log - Post-process batch entry (H5)
-        const firstSession = await prisma.session.findUnique({ where: { id: sessionIds[0] }, select: { vehicleId: true } });
-        fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'UploadPostProcessor.ts:process', message: 'Post-process batch entry', data: { sessionIdsCount: sessionIds.length, firstSessionId: sessionIds[0]?.slice(0, 8), vehicleId: firstSession?.vehicleId?.slice(0, 8) }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'H5' }) }).catch(() => {});
-        // #endregion
-
-        // Procesar cada sesión
-        for (const sessionId of sessionIds) {
-            try {
-                const sessionSummary = await this.processSession(sessionId, results);
-                if (sessionSummary) {
-                    results.sessionDetails!.push(sessionSummary);
+        const runPass = async (ids: string[], isRetry: boolean) => {
+            const prefix = isRetry ? '[reintento] ' : '';
+            for (const sessionId of ids) {
+                try {
+                    const sessionSummary = await this.processSession(sessionId, results);
+                    if (sessionSummary) {
+                        results.sessionDetails!.push(sessionSummary);
+                    }
+                } catch (error: any) {
+                    logger.error(`${prefix}❌ Error procesando sesión ${sessionId}:`, error);
+                    results.errors.push(`${prefix}Sesión ${sessionId}: ${error.message}`);
                 }
-            } catch (error: any) {
-                logger.error(`❌ Error procesando sesión ${sessionId}:`, error);
-                results.errors.push(`Sesión ${sessionId}: ${error.message}`);
+            }
+        };
+
+        // Primera pasada
+        await runPass(sessionIds, false);
+
+        // ✅ PR-M2.5-2: Reintento al menos 1 vez para sesiones que fallaron
+        const firstPassErrors = results.errors.length;
+        if (firstPassErrors > 0) {
+            const toRetry = sessionIds.filter(id => results.errors.some(e => e.includes(id) && !e.includes('[reintento]')));
+            if (toRetry.length > 0) {
+                logger.info(`🔄 Reintentando post-proceso para ${toRetry.length} sesiones que fallaron`);
+                await runPass(toRetry, true);
             }
         }
+        // Desde M2.5-3: GeofenceEvents son idempotentes (dedupe por sessionId+geofenceId+eventType+timestamp).
 
         // Invalidar cache de KPIs para la organización
         try {
@@ -180,6 +191,35 @@ export class UploadPostProcessor {
         });
 
         return results;
+    }
+
+    /**
+     * Clave de deduplicación Geofence (PR-M2.5-3): sessionId + geofenceId + eventType + timestamp.
+     * Devuelve un Set de claves "geofenceId|type|tsMs" para los eventos ya existentes en la sesión.
+     */
+    private static async getExistingGeofenceEventKeys(sessionId: string): Promise<Set<string>> {
+        const keys = new Set<string>();
+        try {
+            const rows = await prisma.$queryRaw<Array<{ geofenceId: string; type: string; timestamp: Date }>>`
+                SELECT "geofenceId", type, timestamp FROM "GeofenceEvent" WHERE "sessionId" = ${sessionId}
+            `;
+            for (const r of rows) keys.add(`${r.geofenceId}|${r.type}|${new Date(r.timestamp).getTime()}`);
+        } catch (e: any) {
+            if (e?.code === '42703') {
+                try {
+                    const rows = await prisma.$queryRaw<Array<{ geofenceId: string; eventType: string; occurredAt: Date }>>`
+                        SELECT "geofenceId", "eventType"::text as "eventType", "occurredAt"
+                        FROM "GeofenceEvent" WHERE "sessionId" = ${sessionId}
+                    `;
+                    for (const r of rows) keys.add(`${r.geofenceId}|${r.eventType}|${new Date(r.occurredAt).getTime()}`);
+                } catch (e2: any) {
+                    logger.warn(`getExistingGeofenceEventKeys: ${e2?.message}`);
+                }
+            } else {
+                logger.warn(`getExistingGeofenceEventKeys: ${e?.message}`);
+            }
+        }
+        return keys;
     }
 
     /**
@@ -279,9 +319,6 @@ export class UploadPostProcessor {
             const detector = new EventDetectorWithGPS();
             const detectionResult = await detector.detectarYGuardarEventos(sessionId);
             const eventsCount = detectionResult.guardados;
-            // #region agent log - After detector per session (H1, H4)
-            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'UploadPostProcessor.ts:processSession', message: 'After detector', data: { sessionId: sessionId.slice(0, 8), stabilityMeasurements: summary.stabilityMeasurements, gpsPoints: summary.gpsPoints, totalDetected: detectionResult.total, guardados: detectionResult.guardados }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'H1' }) }).catch(() => {});
-            // #endregion
             results.eventsGenerated += eventsCount;
             summary.eventsGenerated = eventsCount;
 
@@ -444,7 +481,7 @@ export class UploadPostProcessor {
             // No fallar el procesamiento completo si falla el cálculo de distancia
         }
 
-        // 4.2. ✅ DETECCIÓN DE GEOCERCAS (HABILITADO)
+        // 4.2. ✅ DETECCIÓN DE GEOCERCAS (HABILITADO) — PR-M2.5-3: idempotente (dedupe por sessionId+geofenceId+eventType+timestamp)
         // Detecta eventos de entrada/salida de geocercas
         // NO requiere TomTom API, usa solo PostGIS + Turf.js
         try {
@@ -463,23 +500,30 @@ export class UploadPostProcessor {
                     }))
                 );
 
-                // Guardar eventos en BD
                 const session = await prisma.session.findUnique({
                     where: { id: sessionId },
                     select: { vehicleId: true, organizationId: true }
                 });
 
-                if (session) {
-                    for (const event of geofenceEvents) {
+                if (session && geofenceEvents.length > 0) {
+                    // Clave de deduplicación: sessionId + geofenceId + eventType + timestamp (idempotencia M2.5-3)
+                    const existingKeys = await UploadPostProcessor.getExistingGeofenceEventKeys(sessionId);
+                    const toInsert = geofenceEvents.filter(e => {
+                        const key = `${e.geofenceId}|${e.type}|${e.timestamp.getTime()}`;
+                        return !existingKeys.has(key);
+                    });
+
+                    for (const event of toInsert) {
                         await prisma.$executeRaw`
                             INSERT INTO "GeofenceEvent" (
-                                id, "geofenceId", "vehicleId", "organizationId",
+                                id, "geofenceId", "vehicleId", "organizationId", "sessionId",
                                 type, timestamp, latitude, longitude, status, "updatedAt"
                             ) VALUES (
                                 (gen_random_uuid())::text,
                                 ${event.geofenceId},
                                 ${session.vehicleId},
                                 ${session.organizationId},
+                                ${sessionId},
                                 ${event.type}::text::"GeofenceEventType",
                                 ${event.timestamp},
                                 ${event.lat},
@@ -489,10 +533,16 @@ export class UploadPostProcessor {
                             )
                         `;
                     }
-                }
 
-                summary.geofenceEvents = geofenceEvents.length;
-                logger.info(`✅ Geocercas OK: ${geofenceEvents.length} eventos detectados en sesión ${sessionId}`);
+                    summary.geofenceEvents = toInsert.length;
+                    if (toInsert.length < geofenceEvents.length) {
+                        logger.debug(`🗺️ Geocercas: ${toInsert.length} nuevos de ${geofenceEvents.length} (${geofenceEvents.length - toInsert.length} ya existían, idempotente)`);
+                    } else {
+                        logger.info(`✅ Geocercas OK: ${toInsert.length} eventos detectados en sesión ${sessionId}`);
+                    }
+                } else if (session) {
+                    summary.geofenceEvents = 0;
+                }
             }
         } catch (geoError: any) {
             logger.warn(`⚠️ Error en detección de geocercas: ${geoError.message}`);

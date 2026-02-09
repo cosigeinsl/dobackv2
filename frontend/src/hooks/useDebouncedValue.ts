@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
  * @param delay - Delay en milisegundos (default: 300ms)
  * @returns Valor debounceado
  */
-export function useDebouncedValue<T>(value: T, delay: number = 300): T {
+export function useDebouncedValue<T>(value: T, delay = 300): T {
     const [debouncedValue, setDebouncedValue] = useState<T>(value);
 
     useEffect(() => {

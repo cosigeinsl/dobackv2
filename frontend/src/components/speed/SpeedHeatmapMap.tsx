@@ -1,12 +1,13 @@
-import {
-    Cancel,
-    CenterFocusStrong,
-    CheckCircle,
-    Warning,
-    ZoomIn,
-    ZoomOut
-} from '@mui/icons-material';
-import { Box, IconButton, Tooltip, Typography } from '@mui/material';
+import Cancel from '@mui/icons-material/Cancel';
+import CenterFocusStrong from '@mui/icons-material/CenterFocusStrong';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import Warning from '@mui/icons-material/Warning';
+import ZoomIn from '@mui/icons-material/ZoomIn';
+import ZoomOut from '@mui/icons-material/ZoomOut';
+import Box from '@mui/material/Box';
+import IconButton from '@mui/material/IconButton';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import { styled } from '@mui/material/styles';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 

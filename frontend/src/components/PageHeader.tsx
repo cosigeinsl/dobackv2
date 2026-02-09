@@ -1,5 +1,10 @@
-import { Add as AddIcon, Search as SearchIcon } from '@mui/icons-material';
-import { Box, Button, InputAdornment, TextField, Typography } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import SearchIcon from '@mui/icons-material/Search';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import InputAdornment from '@mui/material/InputAdornment';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 interface PageHeaderProps {
     title: string;

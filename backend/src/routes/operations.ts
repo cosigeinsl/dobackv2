@@ -23,7 +23,7 @@ router.use(requireOrg);
 router.get('/critical-events', async (req: Request, res: Response) => {
     try {
         const { sessionId, severity, limit = '50', offset = '0', vehicleId } = req.query;
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -157,12 +157,13 @@ router.get('/critical-events', async (req: Request, res: Response) => {
 
 /**
  * GET /api/operations/alerts
- * Obtiene alertas basadas en eventos críticos y reglas configuradas
+ * Obtiene alertas basadas en eventos críticos y reglas configuradas.
+ * NOTA: No existe API de acknowledge/resolve para estas alertas; el frontend solo actualiza estado en UI (no persiste).
  */
 router.get('/alerts', async (req: Request, res: Response) => {
     try {
         const { status, severity, limit = '50', offset = '0' } = req.query;
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -318,7 +319,7 @@ router.get('/alerts', async (req: Request, res: Response) => {
 router.get('/maintenance', async (req: Request, res: Response) => {
     try {
         const { vehicleId, type, status, limit = '50', offset = '0' } = req.query;
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -447,7 +448,7 @@ router.get('/maintenance', async (req: Request, res: Response) => {
  */
 router.get('/stats', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({

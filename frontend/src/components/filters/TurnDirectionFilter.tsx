@@ -6,8 +6,8 @@
 
 import React from 'react';
 import { 
-    ArrowTurnRightIcon, 
-    ArrowTurnLeftIcon, 
+    ArrowUturnRightIcon, 
+    ArrowUturnLeftIcon, 
     ArrowUpIcon,
     ArrowRightIcon
 } from '@heroicons/react/24/outline';
@@ -28,8 +28,8 @@ export function TurnDirectionFilter({ value, onChange, className = '' }: TurnDir
         icon: React.ComponentType<{ className?: string }>;
     }> = [
         { value: 'all', label: 'Todas', icon: ArrowRightIcon },
-        { value: 'derecha', label: 'Derecha', icon: ArrowTurnRightIcon },
-        { value: 'izquierda', label: 'Izquierda', icon: ArrowTurnLeftIcon },
+        { value: 'derecha', label: 'Derecha', icon: ArrowUturnRightIcon },
+        { value: 'izquierda', label: 'Izquierda', icon: ArrowUturnLeftIcon },
         { value: 'frontal', label: 'Frontal', icon: ArrowUpIcon },
         { value: 'recto', label: 'Recto', icon: ArrowRightIcon }
     ];
@@ -75,8 +75,8 @@ export function TurnDirectionFilter({ value, onChange, className = '' }: TurnDir
 export function TurnDirectionFilterCompact({ value, onChange }: TurnDirectionFilterProps) {
     const options = [
         { value: 'all' as const, icon: ArrowRightIcon, title: 'Todas las direcciones' },
-        { value: 'derecha' as const, icon: ArrowTurnRightIcon, title: 'Solo derecha' },
-        { value: 'izquierda' as const, icon: ArrowTurnLeftIcon, title: 'Solo izquierda' },
+        { value: 'derecha' as const, icon: ArrowUturnRightIcon, title: 'Solo derecha' },
+        { value: 'izquierda' as const, icon: ArrowUturnLeftIcon, title: 'Solo izquierda' },
         { value: 'frontal' as const, icon: ArrowUpIcon, title: 'Solo frontal' }
     ];
     

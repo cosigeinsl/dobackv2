@@ -1,4 +1,7 @@
-import { Alert, Box, CircularProgress, Typography } from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import CircularProgress from '@mui/material/CircularProgress';
+import Typography from '@mui/material/Typography';
 import React, { ComponentType, Suspense, lazy } from 'react';
 import { logger } from '../utils/logger';
 
@@ -76,7 +79,7 @@ class LazyErrorBoundary extends React.Component<
     }
 
     componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-        logger.error('Error en componente lazy:', error, errorInfo);
+        logger.error('Error en componente lazy:', { error, errorInfo });
     }
 
     render() {

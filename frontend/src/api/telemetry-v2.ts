@@ -134,25 +134,23 @@ export class TelemetryAPI {
     }>> {
         try {
             const response = await apiService.get<{
-                data: {
-                    summaries: Array<{
-                        vehicleId: string;
-                        vehicleName: string;
-                        vehicleIdentifier: string;
-                        date: string;
-                        sessionIds: string[];
-                        totalDistanceKm: number;
-                        totalDurationSeconds: number;
-                        avgSpeed: number;
-                        maxSpeed: number;
-                        totalEvents: number;
-                        severity: {
-                            grave: number;
-                            moderada: number;
-                            leve: number;
-                        };
-                    }>;
-                };
+                summaries: Array<{
+                    vehicleId: string;
+                    vehicleName: string;
+                    vehicleIdentifier: string;
+                    date: string;
+                    sessionIds: string[];
+                    totalDistanceKm: number;
+                    totalDurationSeconds: number;
+                    avgSpeed: number;
+                    maxSpeed: number;
+                    totalEvents: number;
+                    severity: {
+                        grave: number;
+                        moderada: number;
+                        leve: number;
+                    };
+                }>;
             }>('/api/telemetry-v2/sessions/daily-summary', {
                 params: {
                     from: params.from,
@@ -167,8 +165,7 @@ export class TelemetryAPI {
                 throw new Error(response.error || 'No se pudieron obtener los resúmenes diarios');
             }
 
-            // ✅ CORRECCIÓN CRÍTICA: Backend devuelve { data: { summaries: [...] } }
-            // Necesitamos extraer el array de summaries, no data directamente
+            // Backend devuelve { success, data: { summaries: [...] } }; apiService devuelve ApiResponse<T> = { success, data: T }
             return response.data?.summaries || [];
         } catch (error) {
             logger.error('Error obteniendo resúmenes diarios', { error, params });
@@ -289,7 +286,6 @@ export class TelemetryAPI {
     }> {
         try {
             const response = await apiService.get<{
-                success: boolean;
                 data: TelemetryPointDTO[];
                 mode: 'overview';
                 totalPoints: number;
@@ -301,12 +297,13 @@ export class TelemetryAPI {
                 throw new Error(response.error || 'No se pudo obtener la ruta simplificada');
             }
 
+            const payload = response.data;
             return {
-                data: response.data || [],
-                mode: response.mode || 'overview',
-                totalPoints: response.totalPoints || 0,
-                simplifiedPoints: response.simplifiedPoints || 0,
-                compressionRatio: response.compressionRatio || '1.00'
+                data: payload?.data ?? [],
+                mode: (payload?.mode as 'overview') ?? 'overview',
+                totalPoints: payload?.totalPoints ?? 0,
+                simplifiedPoints: payload?.simplifiedPoints ?? 0,
+                compressionRatio: payload?.compressionRatio ?? '1.00'
             };
         } catch (error) {
             logger.error('Error obteniendo ruta simplificada', { error, sessionId });
@@ -330,7 +327,6 @@ export class TelemetryAPI {
     }> {
         try {
             const response = await apiService.get<{
-                success: boolean;
                 data: TelemetryPointDTO[];
                 mode: 'range';
                 from: string;
@@ -347,12 +343,13 @@ export class TelemetryAPI {
                 throw new Error(response.error || 'No se pudo obtener la ruta del rango');
             }
 
+            const payload = response.data;
             return {
-                data: response.data || [],
-                mode: response.mode || 'range',
-                from: response.from || params.from,
-                to: response.to || params.to,
-                count: response.count || 0
+                data: payload?.data ?? [],
+                mode: (payload?.mode as 'range') ?? 'range',
+                from: payload?.from ?? params.from,
+                to: payload?.to ?? params.to,
+                count: payload?.count ?? 0
             };
         } catch (error) {
             logger.error('Error obteniendo ruta del rango', { error, sessionId, params });
@@ -479,7 +476,7 @@ export class TelemetryAPI {
     /**
      * Obtiene tiles de TomTom (proxy)
      */
-    static async getTomTomTiles(x: number, y: number, z: number, style: string = 'basic-main'): Promise<Blob> {
+    static async getTomTomTiles(x: number, y: number, z: number, style = 'basic-main'): Promise<Blob> {
         try {
             const response = await fetch(`/api/tomtom/tiles/${style}/${z}/${x}/${y}`);
 

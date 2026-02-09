@@ -5,7 +5,7 @@ import { logger } from '../utils/logger';
 export class MantenimientoController {
     async crearMantenimiento(req: AuthRequest, res: Response) {
         try {
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
             if (!organizationId) {
                 return res.status(400).json({
                     success: false,
@@ -30,7 +30,7 @@ export class MantenimientoController {
     async actualizarMantenimiento(req: AuthRequest, res: Response) {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
             if (!organizationId) {
                 return res.status(400).json({
                     success: false,
@@ -55,7 +55,7 @@ export class MantenimientoController {
     async eliminarMantenimiento(req: AuthRequest, res: Response) {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
             if (!organizationId) {
                 return res.status(400).json({
                     success: false,
@@ -80,7 +80,7 @@ export class MantenimientoController {
     async obtenerMantenimiento(req: AuthRequest, res: Response) {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
             if (!organizationId) {
                 return res.status(400).json({
                     success: false,
@@ -104,7 +104,7 @@ export class MantenimientoController {
 
     async listarMantenimientos(req: AuthRequest, res: Response) {
         try {
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
             if (!organizationId) {
                 return res.status(400).json({
                     success: false,
@@ -129,7 +129,7 @@ export class MantenimientoController {
     async asignarResponsable(req: AuthRequest, res: Response) {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
             if (!organizationId) {
                 return res.status(400).json({
                     success: false,
@@ -154,7 +154,7 @@ export class MantenimientoController {
     async agregarComentario(req: AuthRequest, res: Response) {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
             if (!organizationId) {
                 return res.status(400).json({
                     success: false,
@@ -179,7 +179,7 @@ export class MantenimientoController {
     async agregarArchivo(req: AuthRequest, res: Response) {
         try {
             const { id } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
             if (!organizationId) {
                 return res.status(400).json({
                     success: false,
@@ -204,7 +204,7 @@ export class MantenimientoController {
     async listarPorVehiculo(req: AuthRequest, res: Response) {
         try {
             const { vehiculoId } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
             if (!organizationId) {
                 return res.status(400).json({
                     success: false,
@@ -229,7 +229,7 @@ export class MantenimientoController {
     async listarPorUsuario(req: AuthRequest, res: Response) {
         try {
             const { responsableId } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
             if (!organizationId) {
                 return res.status(400).json({
                     success: false,

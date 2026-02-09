@@ -78,6 +78,53 @@ export class NotificacionService {
         });
     }
 
+    /** M5-1: Marcar notificación como leída (status READ, receivedAt) */
+    async marcarComoLeida(id: string) {
+        return prisma.notification.update({
+            where: { id },
+            data: { status: 'READ', receivedAt: new Date(), updatedAt: new Date() }
+        });
+    }
+
+    /** Marcar todas las notificaciones del usuario como leídas */
+    async marcarTodasComoLeidas(userId: string) {
+        const now = new Date();
+        await prisma.notification.updateMany({
+            where: { userId, status: { not: 'READ' } },
+            data: { status: 'READ', receivedAt: now, updatedAt: now }
+        });
+        return { count: true };
+    }
+
+    /** M5-1: Crear notificaciones IN_APP para usuarios de la org cuando hay evento crítico */
+    async notifyOrgUsersCriticalEvent(organizationId: string, sessionId: string, message: string): Promise<void> {
+        try {
+            const users = await prisma.user.findMany({
+                where: { organizationId, status: 'ACTIVE' },
+                select: { id: true },
+                take: 50
+            });
+            const now = new Date();
+            for (const u of users) {
+                await prisma.notification.create({
+                    data: {
+                        userId: u.id,
+                        type: 'ALERT',
+                        channel: 'IN_APP',
+                        message,
+                        status: 'PENDING',
+                        updatedAt: now
+                    }
+                });
+            }
+            if (users.length > 0) {
+                logger.info('Notificaciones de evento crítico creadas', { organizationId, sessionId, count: users.length });
+            }
+        } catch (err) {
+            logger.error('Error creando notificaciones por evento crítico', { organizationId, sessionId, error: err });
+        }
+    }
+
     async listarPorUsuario(usuarioId: string) {
         return prisma.notification.findMany({ where: { userId: usuarioId } });
     }

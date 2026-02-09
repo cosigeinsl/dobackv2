@@ -21,66 +21,6 @@ try {
 } catch (error: any) {
     logger.debug('⚠️ Error importando report worker', { error: error.message });
 }
-// Reload trigger - corrección de cálculos de sesiones duplicadas
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore dependencias internas
-
-// Importar el emparejador mejorado de sesiones
-import { spawn } from 'child_process';
-import { join } from 'path';
-
-// Función para ejecutar el emparejador de sesiones
-async function runSessionMatcher() {
-    try {
-        logger.info('🔄 Iniciando emparejador de sesiones mejorado...');
-
-        // Ruta al script del emparejador
-        const sessionMatcherPath = join(__dirname, '..', 'agrupar_sesiones.py');
-
-        // Ejecutar el emparejador como proceso separado
-        const sessionMatcher = spawn(
-            'python',
-            [
-                sessionMatcherPath,
-                '--base-path',
-                'data/datosDoback/CMadrid',
-                '--gps-offset',
-                '2',
-                '--tolerance',
-                '30'
-            ],
-            {
-                cwd: join(__dirname, '..'),
-                stdio: ['pipe', 'pipe', 'pipe']
-            }
-        );
-
-        // Capturar salida
-        sessionMatcher.stdout.on('data', (data) => {
-            logger.info(`📋 Emparejador: ${data.toString().trim()}`);
-        });
-
-        sessionMatcher.stderr.on('data', (data) => {
-            logger.warn(`⚠️ Emparejador: ${data.toString().trim()}`);
-        });
-
-        // Manejar finalización
-        sessionMatcher.on('close', (code) => {
-            if (code === 0) {
-                logger.info('✅ Emparejador de sesiones completado exitosamente');
-            } else {
-                logger.error(`❌ Emparejador de sesiones falló con código: ${code}`);
-            }
-        });
-
-        sessionMatcher.on('error', (error) => {
-            logger.error(`❌ Error ejecutando emparejador: ${error.message}`);
-        });
-    } catch (error) {
-        logger.error(`❌ Error iniciando emparejador: ${error}`);
-    }
-}
-
 // Crear servidor HTTP
 const server = createServer(app);
 
@@ -117,9 +57,6 @@ server.listen(PORT, HOST, async () => {
     //     logger.error('Error iniciando servicio automático de subida:', error);
     // });
 
-    // Ejecutar emparejador de sesiones al iniciar
-    // await runSessionMatcher();
-
     // Procesador de reportes deshabilitado temporalmente
     // processPendingReports().catch((e) => logger.error('Error procesando reportes', e));
 });
@@ -134,4 +71,26 @@ process.on('unhandledRejection', (error) => {
     logger.error('Promesa rechazada no manejada:', error);
     process.exit(1);
 });
+
+// Shutdown graceful (SIGTERM/SIGINT): cerrar servidor HTTP y Redis antes de salir
+function gracefulShutdown(signal: string) {
+    logger.info(`Recibida señal ${signal}; cerrando servidor y conexiones...`);
+    server.close(() => {
+        redisService.disconnect()
+            .then(() => {
+                logger.info('Cierre graceful completado');
+                process.exit(0);
+            })
+            .catch((err) => {
+                logger.error('Error cerrando Redis en shutdown', { error: err?.message });
+                process.exit(1);
+            });
+    });
+    setTimeout(() => {
+        logger.warn('Shutdown forzado tras timeout');
+        process.exit(1);
+    }, 15000);
+}
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 

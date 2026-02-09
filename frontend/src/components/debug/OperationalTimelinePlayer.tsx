@@ -24,23 +24,19 @@
  * @updated 2025-12-15 - Mejoras visuales: Paper components, mejor jerarquía, transiciones suaves
  */
 
-import {
-    Build as BuildIcon,
-    DirectionsCar as CarIcon,
-    Fence as FenceIcon,
-    LocalFireDepartment as FireIcon,
-    Home as HomeIcon,
-    Speed as SpeedIcon,
-    Warning as WarningIcon
-} from '@mui/icons-material';
-import {
-    Box,
-    Chip,
-    Grid,
-    Typography,
-    useMediaQuery,
-    useTheme
-} from '@mui/material';
+import BuildIcon from '@mui/icons-material/Build';
+import CarIcon from '@mui/icons-material/DirectionsCar';
+import FenceIcon from '@mui/icons-material/Fence';
+import HomeIcon from '@mui/icons-material/Home';
+import FireIcon from '@mui/icons-material/LocalFireDepartment';
+import SpeedIcon from '@mui/icons-material/Speed';
+import WarningIcon from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import Grid from '@mui/material/Grid';
+import { useTheme } from '@mui/material/styles';
+import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useStabilometreSettings } from '../../hooks/useStabilometreSettings';
 import '../../styles/timeline-compact.css';
@@ -506,7 +502,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
             stability: currentInstant.stability ? {
                 tipo: currentInstant.stability.tipo,
                 severidad: currentInstant.stability.severidad,
-                si: currentInstant.stability.si
+                si: currentInstant.stability.si ?? 0
             } : null,
             speed: currentInstant.speedViolation ? {
                 limite: currentInstant.speedViolation.limite,
@@ -766,7 +762,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                     // Calcular siguiente índice: avanzar 'step' puntos según la velocidad actual
                     const currentSpeed = playSpeedRef.current;
                     const currentStep = Math.max(1, Math.ceil(currentSpeed));
-                    let nextIdx = prevIdx + currentStep;
+                    const nextIdx = prevIdx + currentStep;
 
                     if (nextIdx >= timeline.length) {
                         // ✅ AUTO-STOP: Detener reproducción al llegar al final

@@ -1,41 +1,48 @@
 /**
  * SaveCaseStudyModal - Modal para guardar una sesión como caso de estudio
- * 
- * Permite al instructor guardar una sesión visualizada como caso de estudio
- * para formación futura, con categorización y anotaciones.
- * 
- * @version 1.0
+ *
+ * Diseño alineado con .interface-design/system.md: cabecera #1e3a8a, superficies
+ * con borde #f1f5f9 y sombra suave, espaciado consistente, estados claros.
+ *
+ * @version 1.1
  * @date 2026-01-13
  */
 
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import CloseIcon from '@mui/icons-material/Close';
+import ErrorIcon from '@mui/icons-material/Error';
+import SaveIcon from '@mui/icons-material/Save';
+import WarningIcon from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Autocomplete from '@mui/material/Autocomplete';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
-import {
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogActions,
-    Button,
-    TextField,
-    FormControl,
-    InputLabel,
-    Select,
-    MenuItem,
-    Chip,
-    Box,
-    Typography,
-    Alert,
-    Autocomplete,
-    CircularProgress,
-} from '@mui/material';
-import {
-    CheckCircle as CheckIcon,
-    Warning as WarningIcon,
-    Error as ErrorIcon,
-    Save as SaveIcon,
-    Close as CloseIcon
-} from '@mui/icons-material';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
+
+// Tokens del sistema (system.md): cabecera, superficie, borde, sombra
+const TOKENS = {
+    headerBg: '#1e3a8a',
+    headerText: '#ffffff',
+    surface: '#ffffff',
+    border: '#f1f5f9',
+    shadow: '0 1px 3px rgba(0,0,0,0.06)',
+    radius: 8,
+    spacing: 2  // 8px base
+} as const;
 
 interface SaveCaseStudyModalProps {
     open: boolean;
@@ -152,14 +159,14 @@ export const SaveCaseStudyModal: React.FC<SaveCaseStudyModalProps> = ({
 
             if (response.success) {
                 logger.info('✅ Caso de estudio guardado:', response.data);
-                
+
                 // Reset form
                 setTitle('');
                 setDescription('');
                 setType('buena-practica');
                 setTags([]);
                 setScore(75);
-                
+
                 onSuccess?.();
                 onClose();
             } else {
@@ -187,45 +194,92 @@ export const SaveCaseStudyModal: React.FC<SaveCaseStudyModalProps> = ({
             maxWidth="md"
             fullWidth
             PaperProps={{
-                sx: { borderRadius: 2 }
+                sx: {
+                    borderRadius: 0,
+                    boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+                    border: `1px solid ${TOKENS.border}`,
+                    overflow: 'hidden'
+                }
             }}
         >
-            <DialogTitle sx={{
-                bgcolor: 'primary.main',
-                color: 'white',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1
-            }}>
-                <SaveIcon />
-                <Typography variant="h6" component="span">
-                    Guardar como Caso de Estudio
-                </Typography>
+            <DialogTitle
+                sx={{
+                    bgcolor: TOKENS.headerBg,
+                    color: '#ffffff',
+                    py: 1.5,
+                    px: 3,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1.5,
+                    fontSize: '0.9375rem',
+                    fontWeight: 600,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    '& .MuiDialogTitle-root': { color: '#ffffff' }
+                }}
+            >
+                <SaveIcon sx={{ fontSize: '1.25rem', color: '#ffffff', opacity: 0.95 }} />
+                <span style={{ color: '#ffffff' }}>Guardar como caso de estudio</span>
             </DialogTitle>
 
-            <DialogContent sx={{ mt: 2 }}>
+            <DialogContent
+                sx={{
+                    mt: 0,
+                    p: 3,
+                    bgcolor: '#f8fafc',
+                    '&:first-of-type': { paddingTop: 3 }
+                }}
+            >
+                {!sessionData && (
+                    <Box
+                        sx={{
+                            mb: TOKENS.spacing,
+                            p: 2,
+                            borderRadius: 0,
+                            border: `1px solid #fcd34d`,
+                            bgcolor: '#fffbeb',
+                            color: '#92400e'
+                        }}
+                    >
+                        <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                            Selecciona un vehículo y un día con sesiones en el visor para poder guardar la sesión actual como caso de estudio.
+                        </Typography>
+                    </Box>
+                )}
                 {sessionData && (
-                    <Alert severity="info" sx={{ mb: 3, borderRadius: 2 }}>
-                        <Typography variant="body2" fontWeight="bold" gutterBottom>
-                            Sesión seleccionada:
+                    <Box
+                        sx={{
+                            mb: 3,
+                            p: 2,
+                            borderRadius: 0,
+                            border: `1px solid ${TOKENS.border}`,
+                            borderLeft: `3px solid ${TOKENS.headerBg}`,
+                            bgcolor: TOKENS.surface,
+                            boxShadow: TOKENS.shadow
+                        }}
+                    >
+                        <Typography variant="caption" sx={{ fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', mb: 1 }}>
+                            Sesión seleccionada
                         </Typography>
-                        <Typography variant="caption" display="block">
-                            • Vehículo: {sessionData.vehicleName} ({sessionData.vehicleId})
-                        </Typography>
-                        <Typography variant="caption" display="block">
-                            • Fecha: {new Date(sessionData.date).toLocaleString('es-ES')}
-                        </Typography>
-                        <Typography variant="caption" display="block">
-                            • Duración: {Math.floor(sessionData.duration / 60)} min
-                        </Typography>
-                        <Typography variant="caption" display="block">
-                            • Eventos: {sessionData.eventCount}
-                        </Typography>
-                    </Alert>
+                        <Box component="ul" sx={{ m: 0, pl: 2.5, fontSize: '0.8125rem', color: '#334155', '& li': { mb: 0.25 } }}>
+                            <li>Vehículo: {sessionData.vehicleName}</li>
+                            <li>Fecha: {new Date(sessionData.date).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })}</li>
+                            <li>Duración: {Math.floor(sessionData.duration / 60)} min · Eventos: {sessionData.eventCount}</li>
+                        </Box>
+                    </Box>
                 )}
 
                 {error && (
-                    <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }} onClose={() => setError(null)}>
+                    <Alert
+                        severity="error"
+                        onClose={() => setError(null)}
+                        sx={{
+                            mb: TOKENS.spacing,
+                            borderRadius: 0,
+                            border: '1px solid #fecaca',
+                            bgcolor: '#fef2f2'
+                        }}
+                    >
                         {error}
                     </Alert>
                 )}
@@ -234,39 +288,25 @@ export const SaveCaseStudyModal: React.FC<SaveCaseStudyModalProps> = ({
                 <TextField
                     label="Título del caso *"
                     fullWidth
+                    disabled={!sessionData}
                     value={title}
-                    onChange={(e) => {
-                        // Asegurar que se permite cualquier carácter incluyendo espacios
-                        setTitle(e.target.value);
-                    }}
-                    onKeyDown={(e) => {
-                        // Permitir todos los caracteres, especialmente espacios
-                        if (e.key === ' ' || e.key === 'Space') {
-                            // No hacer preventDefault, permitir el espacio
-                            return;
-                        }
-                    }}
+                    onChange={(e) => setTitle(e.target.value)}
+                    onKeyDown={(e) => e.key === ' ' && e.stopPropagation()}
                     placeholder="Ej: Intervención modelo en accidente de tráfico"
-                    sx={{ 
-                        mb: 2,
-                        '& .MuiOutlinedInput-input': {
-                            textTransform: 'none !important',
-                            '&::placeholder': {
-                                textTransform: 'none !important'
-                            }
-                        }
+                    sx={{
+                        mb: TOKENS.spacing,
+                        '& .MuiOutlinedInput-root': {
+                            bgcolor: TOKENS.surface,
+                            borderRadius: 0,
+                            '& fieldset': { borderColor: TOKENS.border },
+                            '&:hover fieldset': { borderColor: '#cbd5e1' },
+                            '&.Mui-focused fieldset': { borderColor: TOKENS.headerBg, borderWidth: 1 }
+                        },
+                        '& .MuiOutlinedInput-input': { textTransform: 'none' },
+                        '& .MuiFormHelperText-root': { color: '#64748b' }
                     }}
-                    InputProps={{
-                        onKeyDown: (e) => {
-                            // No bloquear ningún carácter
-                            e.stopPropagation();
-                        }
-                    }}
-                    inputProps={{ 
-                        maxLength: 200,
-                        type: 'text',
-                        style: { textTransform: 'none' }
-                    }}
+                    InputProps={{ onKeyDown: (e) => e.stopPropagation() }}
+                    inputProps={{ maxLength: 200, type: 'text', style: { textTransform: 'none' } }}
                     helperText={`${title.length}/200 caracteres`}
                     required
                 />
@@ -277,44 +317,43 @@ export const SaveCaseStudyModal: React.FC<SaveCaseStudyModalProps> = ({
                     fullWidth
                     multiline
                     rows={4}
+                    disabled={!sessionData}
                     value={description}
-                    onChange={(e) => {
-                        // Asegurar que se permite cualquier carácter incluyendo espacios
-                        setDescription(e.target.value);
-                    }}
-                    onKeyDown={(e) => {
-                        // Permitir todos los caracteres, especialmente espacios
-                        if (e.key === ' ' || e.key === 'Space') {
-                            // No hacer preventDefault, permitir el espacio
-                            return;
-                        }
-                    }}
+                    onChange={(e) => setDescription(e.target.value)}
+                    onKeyDown={(e) => e.key === ' ' && e.stopPropagation()}
                     placeholder="Describe qué hace especial esta sesión y qué se puede aprender de ella..."
-                    sx={{ 
-                        mb: 2,
-                        '& .MuiOutlinedInput-input': {
-                            textTransform: 'none !important',
-                            '&::placeholder': {
-                                textTransform: 'none !important'
-                            }
-                        }
+                    sx={{
+                        mb: TOKENS.spacing,
+                        '& .MuiOutlinedInput-root': {
+                            bgcolor: TOKENS.surface,
+                            borderRadius: 0,
+                            '& fieldset': { borderColor: TOKENS.border },
+                            '&:hover fieldset': { borderColor: '#cbd5e1' },
+                            '&.Mui-focused fieldset': { borderColor: TOKENS.headerBg, borderWidth: 1 }
+                        },
+                        '& .MuiOutlinedInput-input': { textTransform: 'none' },
+                        '& .MuiFormHelperText-root': { color: '#64748b' }
                     }}
-                    InputProps={{
-                        onKeyDown: (e) => {
-                            // No bloquear ningún carácter
-                            e.stopPropagation();
-                        }
-                    }}
-                    inputProps={{ 
-                        maxLength: 500,
-                        type: 'text',
-                        style: { textTransform: 'none' }
-                    }}
+                    InputProps={{ onKeyDown: (e) => e.stopPropagation() }}
+                    inputProps={{ maxLength: 500, type: 'text', style: { textTransform: 'none' } }}
                     helperText={`${description.length}/500 caracteres`}
                 />
 
                 {/* Tipo de caso */}
-                <FormControl fullWidth sx={{ mb: 2 }}>
+                <FormControl
+                    fullWidth
+                    disabled={!sessionData}
+                    sx={{
+                        mb: TOKENS.spacing,
+                        '& .MuiOutlinedInput-root': {
+                            bgcolor: TOKENS.surface,
+                            borderRadius: 0,
+                            '& fieldset': { borderColor: TOKENS.border },
+                            '&:hover fieldset': { borderColor: '#cbd5e1' },
+                            '&.Mui-focused fieldset': { borderColor: TOKENS.headerBg, borderWidth: 1 }
+                        }
+                    }}
+                >
                     <InputLabel>Tipo de caso *</InputLabel>
                     <Select
                         value={type}
@@ -324,9 +363,7 @@ export const SaveCaseStudyModal: React.FC<SaveCaseStudyModalProps> = ({
                         {typeOptions.map((option) => (
                             <MenuItem key={option.value} value={option.value}>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                    <Box sx={{ color: option.color, display: 'flex' }}>
-                                        {option.icon}
-                                    </Box>
+                                    <Box sx={{ color: option.color, display: 'flex' }}>{option.icon}</Box>
                                     {option.label}
                                 </Box>
                             </MenuItem>
@@ -336,87 +373,120 @@ export const SaveCaseStudyModal: React.FC<SaveCaseStudyModalProps> = ({
 
                 {/* Puntuación */}
                 <Box sx={{ mb: 3 }}>
-                    <Typography variant="body2" color="text.secondary" gutterBottom>
+                    <Typography variant="caption" sx={{ fontWeight: 600, color: '#64748b', display: 'block', mb: 1 }}>
                         Puntuación (0-100)
                     </Typography>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                         <TextField
                             type="number"
                             value={score}
+                            disabled={!sessionData}
                             onChange={(e) => {
                                 const val = parseInt(e.target.value, 10);
-                                if (val >= 0 && val <= 100) {
-                                    setScore(val);
-                                }
+                                if (!isNaN(val) && val >= 0 && val <= 100) setScore(val);
                             }}
                             inputProps={{ min: 0, max: 100 }}
-                            sx={{ width: 100 }}
+                            size="small"
+                            sx={{
+                                width: 100,
+                                '& .MuiOutlinedInput-root': {
+                                    bgcolor: TOKENS.surface,
+                                    borderRadius: 0,
+                                    '& fieldset': { borderColor: TOKENS.border }
+                                }
+                            }}
                         />
                         <Chip
                             label={`${score} pts`}
+                            size="small"
                             sx={{
                                 bgcolor: selectedTypeConfig?.color,
                                 color: 'white',
-                                fontWeight: 'bold'
+                                fontWeight: 600,
+                                borderRadius: 0
                             }}
                         />
                     </Box>
                 </Box>
 
                 {/* Tags */}
-                <Box sx={{ mb: 2 }}>
-                    <Typography variant="body2" color="text.secondary" gutterBottom>
-                        Etiquetas (tags)
+                <Box sx={{ mb: 0 }}>
+                    <Typography variant="caption" sx={{ fontWeight: 600, color: '#64748b', display: 'block', mb: 1 }}>
+                        Etiquetas
                     </Typography>
                     <Autocomplete
                         multiple
                         freeSolo
+                        disabled={!sessionData}
                         options={commonTags}
                         value={tags}
                         onChange={(_, newValue) => setTags(newValue)}
                         renderTags={(value, getTagProps) =>
-                            value.map((option, index) => (
-                                <Chip
-                                    label={option}
-                                    {...getTagProps({ index })}
-                                    size="small"
-                                    sx={{ borderRadius: 1 }}
-                                />
-                            ))
+                            value.map((option, index) => {
+                                const { key, ...tagProps } = getTagProps({ index });
+                                return <Chip key={key ?? `tag-${index}`} {...tagProps} label={option} size="small" sx={{ borderRadius: 0, border: `1px solid ${TOKENS.border}` }} />;
+                            })
                         }
                         renderInput={(params) => (
                             <TextField
                                 {...params}
                                 placeholder="Añade etiquetas..."
-                                helperText="Selecciona de la lista o escribe nuevas etiquetas"
+                                size="small"
+                                    sx={{
+                                        '& .MuiOutlinedInput-root': {
+                                            bgcolor: TOKENS.surface,
+                                            borderRadius: 0,
+                                            '& fieldset': { borderColor: TOKENS.border },
+                                            '&:hover fieldset': { borderColor: '#cbd5e1' }
+                                        }
+                                    }}
                             />
                         )}
                     />
                 </Box>
             </DialogContent>
 
-            <DialogActions sx={{ px: 3, pb: 2 }}>
+            <DialogActions
+                sx={{
+                    px: 3,
+                    py: 2,
+                    gap: 1.5,
+                    borderTop: `1px solid ${TOKENS.border}`,
+                    bgcolor: TOKENS.surface
+                }}
+            >
                 <Button
                     onClick={onClose}
                     disabled={saving}
                     startIcon={<CloseIcon />}
+                    variant="outlined"
+                    sx={{
+                        borderColor: TOKENS.border,
+                        color: '#475569',
+                        '&:hover': { borderColor: '#cbd5e1', bgcolor: '#f8fafc' },
+                        '&:disabled': { opacity: 0.6 }
+                    }}
                 >
                     Cancelar
                 </Button>
                 <Button
                     onClick={handleSave}
                     variant="contained"
-                    disabled={saving || !title.trim()}
-                    startIcon={saving ? <CircularProgress size={20} /> : <SaveIcon />}
+                    disabled={saving || !sessionData || !title.trim()}
+                    startIcon={saving ? <CircularProgress size={18} color="inherit" /> : <SaveIcon sx={{ fontSize: '1.1rem' }} />}
                     sx={{
-                        bgcolor: selectedTypeConfig?.color,
+                        bgcolor: selectedTypeConfig?.color ?? '#1e3a8a',
+                        color: 'white',
+                        boxShadow: 'none',
                         '&:hover': {
-                            bgcolor: selectedTypeConfig?.color,
-                            filter: 'brightness(0.9)'
-                        }
+                            bgcolor: selectedTypeConfig?.color ?? '#1e3a8a',
+                            boxShadow: 'none',
+                            filter: 'brightness(0.92)'
+                        },
+                        '&:disabled': { opacity: 0.7 }
                     }}
                 >
-                    {saving ? 'Guardando...' : 'Guardar Caso'}
+                    {saving ? 'Guardando...' : 'Guardar caso'}
                 </Button>
             </DialogActions>
         </Dialog>

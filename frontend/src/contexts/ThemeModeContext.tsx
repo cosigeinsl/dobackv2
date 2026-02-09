@@ -7,7 +7,7 @@ interface ColorModeContextProps {
     toggleColorMode: () => void;
 }
 
-const ColorModeContext = createContext<ColorModeContextProps>({ mode: 'light', toggleColorMode: () => { } });
+const ColorModeContext = createContext<ColorModeContextProps>({ mode: 'light', toggleColorMode: () => { /* noop */ } });
 
 export const useColorMode = () => useContext(ColorModeContext);
 

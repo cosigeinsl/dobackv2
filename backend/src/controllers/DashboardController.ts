@@ -12,7 +12,7 @@ export class DashboardController {
 
     async getStats(req: AuthRequest, res: Response) {
         try {
-            const organizationId = (req as any).orgId ?? req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso sin organizationId');
@@ -48,7 +48,7 @@ export class DashboardController {
 
     async getVehicleStats(req: AuthRequest, res: Response) {
         try {
-            const organizationId = (req as any).orgId ?? req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso sin organizationId');
@@ -78,7 +78,7 @@ export class DashboardController {
 
     async getRecentSessions(req: AuthRequest, res: Response) {
         try {
-            const organizationId = (req as any).orgId ?? req.user?.organizationId;
+            const organizationId = req.orgId;
             const limit = parseInt(req.query.limit as string) || 5;
 
             if (!organizationId) {

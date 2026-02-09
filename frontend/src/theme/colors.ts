@@ -66,7 +66,7 @@ export const getThemeColors = (theme: Theme) => ({
         primary: theme.palette.text.primary,
         secondary: theme.palette.text.secondary,
         disabled: theme.palette.text.disabled,
-        hint: theme.palette.text.hint,
+        hint: (theme.palette.text as { hint?: string }).hint ?? theme.palette.text.secondary,
     },
     
     // Colores de borde

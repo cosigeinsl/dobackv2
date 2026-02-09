@@ -1,12 +1,8 @@
-import {
-    LocalFireDepartment
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Paper,
-    Typography
-} from '@mui/material';
+import LocalFireDepartment from '@mui/icons-material/LocalFireDepartment';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EmergencyModulesStatus } from '../components/emergency/EmergencyModulesStatus';

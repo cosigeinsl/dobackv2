@@ -1,5 +1,9 @@
-import { PictureAsPdf as PictureAsPdfIcon } from '@mui/icons-material';
-import { Box, Fab, Box as MuiBox, Stack, Tooltip, Typography } from '@mui/material';
+import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
+import Box from '@mui/material/Box';
+import Fab from '@mui/material/Fab';
+import Stack from '@mui/material/Stack';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import type { Map as LeafletMap, Marker as LeafletMarker } from 'leaflet';
 import { divIcon, Icon, latLngBounds, LatLngBounds } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -13,6 +17,8 @@ import { TelemetryData } from '../types/telemetry';
 import { VehicleLocation } from '../types/vehicle';
 import { logger } from '../utils/logger';
 import MapLegend from './MapLegend';
+
+const MuiBox = Box;
 
 // Definir interface EventCluster localmente para evitar dependencia circular
 interface EventCluster {
@@ -191,7 +197,7 @@ const MapUpdater: React.FC<{ center: [number, number]; zoom: number }> = ({ cent
 // Componente para mostrar la información del evento en el popup
 const EventPopup: React.FC<{ evt: StabilityIndexEvent; nearest?: TelemetryData; fallbackDesc: string }> = ({ evt, nearest, fallbackDesc }) => {
     const stabilityPairs = Object.entries(evt.valores || {}).filter(([k]) => k === 'si');
-    const isOverspeed = evt.tipos.includes('limite_superado_velocidad');
+    const isOverspeed = (evt.tipos ?? []).includes('limite_superado_velocidad');
 
     const varLabels: Record<string, string> = {
         si: 'Índice de estabilidad',
@@ -205,7 +211,7 @@ const EventPopup: React.FC<{ evt: StabilityIndexEvent; nearest?: TelemetryData; 
         return v.toFixed(2);
     };
 
-    const cacheKey = React.useMemo(() => `geo_${evt.lat.toFixed(5)}_${evt.lon.toFixed(5)}`, [evt.lat, evt.lon]);
+    const cacheKey = React.useMemo(() => `geo_${(evt.lat ?? 0).toFixed(5)}_${(evt.lon ?? 0).toFixed(5)}`, [evt.lat, evt.lon]);
     const [street, setStreet] = React.useState<string | null>(() => {
         // 1) Si viene en nearest, úsalo
         const raw = (nearest as any)?.street;
@@ -275,20 +281,20 @@ const EventPopup: React.FC<{ evt: StabilityIndexEvent; nearest?: TelemetryData; 
             cancelled = true;
             if (timeoutId) clearTimeout(timeoutId);
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [cacheKey, street]);
+    }, [cacheKey, street, evt.lat, evt.lon]);
 
     // Obtener el nivel de severidad del evento
     const severityLevel = evt.level || 'moderate';
     const severityText = t(severityLevel);
 
     // Obtener el tipo de evento principal (excluyendo niveles de severidad y causas genéricas)
-    const specificEventTypes = evt.tipos.filter(t =>
+    const tipos = evt.tipos ?? [];
+    const specificEventTypes = tipos.filter(t =>
         !['sin_causa_clara', 'pendiente_lateral', 'curva_brusca', 'maniobra_brusca', 'terreno_irregular', 'perdida_adherencia', 'critical', 'danger', 'moderate', 'moderado'].includes(t)
     );
 
     // Si no hay tipos específicos, usar el primero que no sea un nivel de severidad
-    const nonSeverityTypes = evt.tipos.filter(t => !['critical', 'danger', 'moderate', 'moderado'].includes(t));
+    const nonSeverityTypes = tipos.filter(t => !['critical', 'danger', 'moderate', 'moderado'].includes(t));
     const primaryEventType = specificEventTypes.length > 0 ? specificEventTypes[0] : (nonSeverityTypes.length > 0 ? nonSeverityTypes[0] : 'sin_causa_clara');
 
     // Función para formatear texto
@@ -333,7 +339,7 @@ const EventPopup: React.FC<{ evt: StabilityIndexEvent; nearest?: TelemetryData; 
                 <Box sx={{ mb: 1 }}>
                     <Typography variant="caption" sx={{ fontWeight: 600 }}>Datos del vehículo:</Typography>
                     <Typography variant="caption" display="block">
-                        Velocidad: {evt.can.vehicleSpeed > 0 ? `${evt.can.vehicleSpeed.toFixed(1)} km/h` : 'No disponible'}
+                        Velocidad: {((evt.can.vehicleSpeed ?? 0) > 0 ? `${(evt.can.vehicleSpeed ?? 0).toFixed(1)} km/h` : 'No disponible')}
                     </Typography>
                     {/* Mostrar RPM solo si está disponible y es > 0 */}
                     {typeof evt.can.engineRPM === 'number' && evt.can.engineRPM > 0 && (
@@ -414,8 +420,8 @@ export const GPSMap: React.FC<GPSMapProps> = ({
     const mapRef = useRef<LeafletMap | null>(null);
     const markerRefs = useRef<Record<string, LeafletMarker>>({});
 
-    // Estado para ruta real
-    const [realRoutePoints, setRealRoutePoints] = React.useState<[number, number][]>([]);
+    // Estado para ruta real (un segmento por sesión/tramo para no unir con línea recta)
+    const [realRouteSegments, setRealRouteSegments] = React.useState<[number, number][][]>([]);
     const [isLoadingRoute, setIsLoadingRoute] = React.useState(false);
 
     // Calcular puntos y segmentos de la ruta (antes de cualquier hook que los use)
@@ -435,18 +441,27 @@ export const GPSMap: React.FC<GPSMapProps> = ({
             accuracy?: number;
         };
 
-        // Usar selectedSession.gpsData si está disponible y tiene puntos
-        let gps: GPSPoint[] = (selectedSession?.gpsData && selectedSession.gpsData.length > 0)
-            ? selectedSession.gpsData.filter(p => {
-                return !isNaN(p.latitude) && !isNaN(p.longitude) &&
-                    p.latitude >= -90 && p.latitude <= 90 &&
-                    p.longitude >= -180 && p.longitude <= 180;
-            })
-            : telemetryData.filter(p => {
-                return !isNaN(p.latitude) && !isNaN(p.longitude) &&
-                    p.latitude >= -90 && p.latitude <= 90 &&
-                    p.longitude >= -180 && p.longitude <= 180;
-            });
+        // Usar selectedSession.gpsData si está disponible y tiene puntos; si no, normalizar telemetryData a GPSPoint[]
+        const rawPoints = (selectedSession?.gpsData && selectedSession.gpsData.length > 0)
+            ? selectedSession.gpsData
+            : (Array.isArray(telemetryData) ? telemetryData.map((p: TelemetryData) => {
+                const q = p as unknown as Record<string, unknown>;
+                return {
+                    timestamp: String(q.timestamp ?? ''),
+                    latitude: Number(q.latitude ?? 0),
+                    longitude: Number(q.longitude ?? 0),
+                    altitude: 0,
+                    speed: 0,
+                    heading: 0,
+                    satellites: 0,
+                    accuracy: 0
+                };
+            }) : []);
+        let gps: GPSPoint[] = rawPoints.filter((p: { latitude: number; longitude: number }) => {
+            return !isNaN(p.latitude) && !isNaN(p.longitude) &&
+                p.latitude >= -90 && p.latitude <= 90 &&
+                p.longitude >= -180 && p.longitude <= 180;
+        }) as GPSPoint[];
         // Corrección de coordenadas corruptas
         gps = gps.map(point => {
             let { latitude, longitude } = point;
@@ -521,15 +536,37 @@ export const GPSMap: React.FC<GPSMapProps> = ({
             downsampledGps = filteredGps.filter((_, idx) => idx % step === 0);
         }
 
-        // Simplificar la lógica: usar todos los puntos válidos sin filtros adicionales
-        if (downsampledGps.length > 0) {
-            points = downsampledGps.map(point => [point.latitude, point.longitude] as [number, number]);
+        // Partir en segmentos por hueco temporal: no dibujar línea entre sesiones (ej. 15:00 → 18:00)
+        const MAX_GAP_MS = 15 * 60 * 1000; // 15 minutos
+        const segmentsGps: GPSPoint[][] = [];
+        let current: GPSPoint[] = [];
+        for (let i = 0; i < downsampledGps.length; i++) {
+            const p = downsampledGps[i];
+            if (current.length === 0) {
+                current.push(p);
+                continue;
+            }
+            const prev = current[current.length - 1];
+            const dt = new Date(p.timestamp).getTime() - new Date(prev.timestamp).getTime();
+            if (dt > MAX_GAP_MS) {
+                if (current.length > 0) segmentsGps.push([...current]);
+                current = [p];
+            } else {
+                current.push(p);
+            }
+        }
+        if (current.length > 0) segmentsGps.push(current);
+
+        const routeSegmentsCoords = segmentsGps.map(seg =>
+            seg.map(point => [point.latitude, point.longitude] as [number, number])
+        );
+        if (routeSegmentsCoords.length > 0) {
+            points = routeSegmentsCoords.flat();
         }
 
-        // Por ahora no usamos segmentos coloreados, solo una línea continua
         segments = [];
 
-        return [points, segments];
+        return [points, routeSegmentsCoords];
     }, [selectedSession, telemetryData, stabilityData]);
 
     // Componente interno para capturar la instancia de Leaflet Map una vez que el MapContainer esté listo
@@ -574,26 +611,27 @@ export const GPSMap: React.FC<GPSMapProps> = ({
         return routePoints.length ? latLngBounds(routePoints as any) : null;
     }, [routePoints]);
 
-    // Obtener ruta real cuando cambien los puntos GPS
+    // Obtener ruta real por segmento (evita línea recta entre sesiones)
     React.useEffect(() => {
-        if (routePoints.length > 1) {
-            setIsLoadingRoute(true);
-            getRealRoute(routePoints)
-                .then(realRoute => {
-                    setRealRoutePoints(realRoute);
-                    logger.info(`🗺️ Ruta real obtenida: ${realRoute.length} puntos`);
-                })
-                .catch(error => {
-                    logger.warn('Error obteniendo ruta real:', error);
-                    setRealRoutePoints(routePoints); // Fallback a puntos originales
-                })
-                .finally(() => {
-                    setIsLoadingRoute(false);
-                });
-        } else {
-            setRealRoutePoints([]);
+        const segmentsToFetch = (routeSegments || []).filter(seg => seg.length > 1);
+        if (segmentsToFetch.length === 0) {
+            setRealRouteSegments([]);
+            return;
         }
-    }, [routePoints]);
+        setIsLoadingRoute(true);
+        Promise.all(segmentsToFetch.map(seg => getRealRoute(seg)))
+            .then(realSegs => {
+                setRealRouteSegments(realSegs);
+                logger.info(`🗺️ Ruta real por segmentos: ${realSegs.length} tramos`);
+            })
+            .catch(error => {
+                logger.warn('Error obteniendo ruta real por segmentos:', error);
+                setRealRouteSegments(segmentsToFetch); // Fallback a puntos originales por segmento
+            })
+            .finally(() => {
+                setIsLoadingRoute(false);
+            });
+    }, [routeSegments]);
 
     const adjustPan = (lat: number, lon: number) => {
         const map = mapRef.current;
@@ -650,6 +688,7 @@ export const GPSMap: React.FC<GPSMapProps> = ({
         }
 
         fitBoundsToRoute();
+        return undefined;
     }, [routePoints.length]);
 
     const fitBoundsToRoute = () => {
@@ -738,10 +777,10 @@ export const GPSMap: React.FC<GPSMapProps> = ({
                     <div>🎯 Centro: {center[0].toFixed(4)}, {center[1].toFixed(4)}</div>
                     <div>🔍 Zoom: {zoom}</div>
                     <div>📊 Sesión: {selectedSession?.id || 'Ninguna'}</div>
-                    <div>📅 Fecha: {selectedSession?.date || 'N/A'}</div>
-                    <div>🕐 Hora: {selectedSession?.startTime || 'N/A'}</div>
-                    <div>🔗 Ruta Original: {routePoints.length > 1 ? 'SÍ' : 'NO'}</div>
-                    <div>🛣️ Ruta Real: {realRoutePoints.length > 1 ? 'SÍ' : 'NO'}</div>
+                    <div>📅 Fecha: {(selectedSession as { date?: string })?.date ?? 'N/A'}</div>
+                    <div>🕐 Hora: {(selectedSession as { startTime?: string })?.startTime ?? 'N/A'}</div>
+                    <div>🔗 Ruta Original: {(routeSegments || []).some(s => s.length > 1) ? 'SÍ' : 'NO'}</div>
+                    <div>🛣️ Ruta Real: {(realRouteSegments || []).some(s => s.length > 1) ? 'SÍ' : 'NO'}</div>
                     <div>⏳ Cargando: {isLoadingRoute ? 'SÍ' : 'NO'}</div>
                     <div style={{ marginTop: '5px', padding: '3px', background: '#f0f0f0', borderRadius: '3px' }}>
                         <strong>⚠️ Verificar sincronización:</strong><br />
@@ -772,27 +811,33 @@ export const GPSMap: React.FC<GPSMapProps> = ({
                     </Marker>
                 ))}
 
-                {/* Línea de ruta real (siguiendo carreteras) */}
-                {realRoutePoints.length > 1 && (
-                    <Polyline
-                        positions={realRoutePoints}
-                        color="#0066cc"
-                        weight={4}
-                        opacity={0.8}
-                        smoothFactor={2}
-                        dashArray="10, 5"
-                    />
+                {/* Línea de ruta real por segmento (sin unir sesiones con línea recta) */}
+                {(realRouteSegments || []).map((seg, idx) =>
+                    seg.length > 1 ? (
+                        <Polyline
+                            key={`real-${idx}`}
+                            positions={seg}
+                            color="#0066cc"
+                            weight={4}
+                            opacity={0.8}
+                            smoothFactor={2}
+                            dashArray="10, 5"
+                        />
+                    ) : null
                 )}
 
-                {/* Línea de ruta original (puntos GPS directos) - Solo para debug */}
-                {routePoints.length > 1 && (
-                    <Polyline
-                        positions={routePoints}
-                        color="#ff0000"
-                        weight={2}
-                        opacity={0.3}
-                        smoothFactor={1}
-                    />
+                {/* Línea de ruta original por segmento (puntos GPS, sin línea entre huecos) */}
+                {(routeSegments || []).map((seg, idx) =>
+                    seg.length > 1 ? (
+                        <Polyline
+                            key={`raw-${idx}`}
+                            positions={seg}
+                            color="#ff0000"
+                            weight={2}
+                            opacity={0.3}
+                            smoothFactor={1}
+                        />
+                    ) : null
                 )}
 
                 {/* Puntos de la ruta para debug - Solo cada 5 puntos para no saturar */}
@@ -807,9 +852,7 @@ export const GPSMap: React.FC<GPSMapProps> = ({
                                 fillColor="#ff0000"
                                 fillOpacity={0.6}
                             >
-                                <Tooltip>
-                                    Punto {index + 1}: {point[0].toFixed(6)}, {point[1].toFixed(6)}
-                                </Tooltip>
+                                <Tooltip title={`Punto ${index + 1}: ${point[0].toFixed(6)}, ${point[1].toFixed(6)}`}><span>Punto {index + 1}: {point[0].toFixed(6)}, {point[1].toFixed(6)}</span></Tooltip>
                             </CircleMarker>
                         );
                     }
@@ -826,7 +869,7 @@ export const GPSMap: React.FC<GPSMapProps> = ({
                     return (
                         <Marker
                             key={`${id}-${idx}`}
-                            position={[event.lat, event.lon]}
+                            position={[Number(event.lat ?? 0), Number(event.lon ?? 0)]}
                             icon={divIcon({
                                 className: 'custom-div-icon',
                                 html: `<div style="background-color: ${getEventColor(event.tipos || [], event.level)}; width: 12px; height: 12px; border-radius: 50%; border: 2px solid white;"></div>`,
@@ -870,9 +913,10 @@ export const GPSMap: React.FC<GPSMapProps> = ({
                             <Popup minWidth={300} maxWidth={420} offset={[0, 20]} keepInView={true}>
                                 <EventPopup evt={event} nearest={(() => {
                                     if (telemetryData.length === 0) return undefined;
+                                    const getTs = (x: TelemetryData) => new Date(String((x as unknown as Record<string, unknown>).timestamp ?? 0)).getTime();
                                     return telemetryData.reduce((prev, curr) => {
-                                        const currTime = new Date(curr.timestamp).getTime();
-                                        const prevTime = new Date(prev.timestamp).getTime();
+                                        const currTime = getTs(curr);
+                                        const prevTime = getTs(prev);
                                         const eventTime = new Date(event.timestamp).getTime();
                                         return Math.abs(currTime - eventTime) < Math.abs(prevTime - eventTime) ? curr : prev;
                                     }, telemetryData[0]);

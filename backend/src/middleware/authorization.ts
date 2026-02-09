@@ -237,17 +237,17 @@ export const requireOrganizationAccess = (organizationIdParam: string = 'organiz
             if (!requestedOrgId) {
                 logger.debug('No se especificó organizationId, usando la del usuario', {
                     userId: req.user.id,
-                    userOrganizationId: req.user.organizationId
+                    userOrganizationId: req.orgId
                 });
                 return next();
             }
 
             // Validar que el usuario accede solo a su organización
-            if (requestedOrgId !== req.user.organizationId) {
+            if (requestedOrgId !== req.orgId) {
                 logger.warn('Intento de acceso a organización no autorizada', {
                     userId: req.user.id,
                     userRole: req.user.role,
-                    userOrganizationId: req.user.organizationId,
+                    userOrganizationId: req.orgId,
                     requestedOrganizationId: requestedOrgId,
                     path: req.path,
                     method: req.method,
@@ -307,11 +307,11 @@ export const applyOrganizationFilter = () => {
             } else {
                 // MANAGER/OPERATOR/VIEWER: filtrar por su organización
                 (req as any).organizationFilter = {
-                    organizationId: req.user.organizationId
+                    organizationId: req.orgId
                 };
                 logger.debug('Filtro de organización aplicado', {
                     userId: req.user.id,
-                    organizationId: req.user.organizationId
+                    organizationId: req.orgId
                 });
             }
 

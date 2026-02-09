@@ -164,12 +164,14 @@ export function classifySpeedViolation(
 }
 
 // Función para obtener el color según el tipo de violación
-export function getViolationColor(violationType: 'correcto' | 'leve' | 'grave'): string {
+export function getViolationColor(violationType: 'correcto' | 'leve' | 'grave' | 'moderada'): string {
     switch (violationType) {
         case 'correcto':
             return '#3B82F6'; // Azul
         case 'leve':
             return '#F59E0B'; // Amarillo
+        case 'moderada':
+            return '#F97316'; // Naranja
         case 'grave':
             return '#EF4444'; // Rojo
         default:

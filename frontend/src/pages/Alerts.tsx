@@ -1,20 +1,21 @@
 import React from 'react';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
-import { useAppDispatch, useAppSelector } from '../hooks';
+import { useAppDispatch } from '../hooks/useAppDispatch';
+import { useAppSelector } from '../hooks/useAppSelector';
 import { acknowledgeAlert, resolveAlert } from '../store/slices/alertSlice';
-import { Alert } from '../types';
+import type { Alert } from '../services/alert.service';
 import { t } from "../i18n";
 
 const Alerts: React.FC = () => {
   const dispatch = useAppDispatch();
-  const { alerts, isLoading } = useAppSelector((state) => state.alerts);
+  const { alerts, isLoading } = useAppSelector((state) => state.alert);
 
-  const handleAcknowledge = (id: number) => {
+  const handleAcknowledge = (id: string | number) => {
     dispatch(acknowledgeAlert(id));
   };
 
-  const handleResolve = (id: number) => {
+  const handleResolve = (id: string | number) => {
     dispatch(resolveAlert(id));
   };
 
@@ -61,7 +62,7 @@ const Alerts: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 gap-6">
-        {alerts.map((alert) => (
+        {alerts.map((alert: Alert) => (
           <Card key={alert.id}>
             <div className="p-4">
               <div className="flex justify-between items-start">
@@ -86,7 +87,7 @@ const Alerts: React.FC = () => {
                     {alert.message}
                   </h3>
                   <p className="mt-1 text-sm text-gray-500">
-                    {new Date(alert.createdAt).toLocaleString()}
+                    {new Date((alert as { createdAt?: string }).createdAt ?? alert.timestamp).toLocaleString()}
                   </p>
                 </div>
                 <div className="ml-4 flex-shrink-0 space-x-2">

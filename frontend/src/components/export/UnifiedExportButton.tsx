@@ -3,22 +3,18 @@
  * Reutilizable en todas las páginas principales
  */
 
+import WordIcon from '@mui/icons-material/Description';
+import DownloadIcon from '@mui/icons-material/Download';
+import PdfIcon from '@mui/icons-material/PictureAsPdf';
+import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Tooltip from '@mui/material/Tooltip';
 import React, { useState } from 'react';
 import { toast } from 'react-hot-toast';
-import {
-    Button,
-    Menu,
-    MenuItem,
-    ListItemIcon,
-    ListItemText,
-    CircularProgress,
-    Tooltip
-} from '@mui/material';
-import {
-    Download as DownloadIcon,
-    PictureAsPdf as PdfIcon,
-    Description as WordIcon
-} from '@mui/icons-material';
 import { usePDFExport } from '../../hooks/usePDFExport';
 import { useWordExport } from '../../hooks/useWordExport';
 import { logger } from '../../utils/logger';

@@ -1,5 +1,11 @@
 import { ClockIcon, TruckIcon } from '@heroicons/react/24/outline';
-import { Box, FormControl, Grid, InputLabel, MenuItem, Select, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import FormControl from '@mui/material/FormControl';
+import Grid from '@mui/material/Grid';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
@@ -89,13 +95,13 @@ export const VehicleSessionSelector: React.FC<VehicleSessionSelectorProps> = ({
             setLoading(true);
             try {
                 const data = await apiService.get(`/api/sessions?vehicleId=${selectedVehicleId}&limit=20`);
-                logger.info('📥 Respuesta de /api/sessions:', { 
-                    success: data.success, 
-                    dataExists: !!data.data, 
+                logger.info('📥 Respuesta de /api/sessions:', {
+                    success: data.success,
+                    dataExists: !!data.data,
                     isArray: Array.isArray(data.data),
-                    count: data.data?.length || 0
+                    count: Array.isArray((data as { data?: unknown }).data) ? (data as { data: unknown[] }).data.length : 0
                 });
-                
+
                 if (data.success && data.data && Array.isArray(data.data)) {
                     // Mapear sesiones de PostgreSQL al formato esperado
                     // Solo incluir sesiones que tienen datos GPS válidos (pointsCount > 0)
@@ -151,7 +157,7 @@ export const VehicleSessionSelector: React.FC<VehicleSessionSelectorProps> = ({
                     setSessions([]);
                 }
             } catch (error: any) {
-                logger.error('❌ Error cargando sesiones:', { 
+                logger.error('❌ Error cargando sesiones:', {
                     error: error.message,
                     vehicleId: selectedVehicleId,
                     endpoint: `/api/sessions?vehicleId=${selectedVehicleId}&limit=20`

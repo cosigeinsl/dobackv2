@@ -7,28 +7,19 @@
  * @date 2026-01-08
  */
 
-import {
-    FastForward,
-    Pause,
-    PlayArrow,
-    SkipNext,
-    SkipPrevious,
-    SlowMotionVideo,
-    Warning as WarningIcon,
-    FastForward as NextEventIcon
-} from '@mui/icons-material';
-import {
-    Box,
-    Button,
-    ButtonGroup,
-    FormControl,
-    IconButton,
-    MenuItem,
-    Select,
-    Tooltip,
-    ToggleButton,
-    Typography
-} from '@mui/material';
+import NextEventIcon from '@mui/icons-material/FastForward';
+import Pause from '@mui/icons-material/Pause';
+import PlayArrow from '@mui/icons-material/PlayArrow';
+import SkipNext from '@mui/icons-material/SkipNext';
+import SkipPrevious from '@mui/icons-material/SkipPrevious';
+import WarningIcon from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import ButtonGroup from '@mui/material/ButtonGroup';
+import IconButton from '@mui/material/IconButton';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import ToggleButton from '@mui/material/ToggleButton';
 import React from 'react';
 import '../../styles/timeline-visual-improvements.css';
 
@@ -66,24 +57,24 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
     onJumpToNextEvent
 }) => {
     return (
-        <Box 
-            sx={{ 
-                display: 'flex', 
-                alignItems: 'center', 
-                justifyContent: 'center', 
+        <Box
+            sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
                 gap: 0.5,
-                flexWrap: 'nowrap', 
+                flexWrap: 'nowrap',
                 p: 0.5,
                 bgcolor: 'transparent'
             }}
         >
             {/* Play/Pause y Step ultra-mini */}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.2 }}>
-                <IconButton 
-                    onClick={onStepBack} 
+                <IconButton
+                    onClick={onStepBack}
                     size="small"
                     aria-label="Retroceder un punto"
-                    sx={{ 
+                    sx={{
                         width: '24px',
                         height: '24px',
                         minWidth: 0,
@@ -95,12 +86,12 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
                     <SkipPrevious sx={{ fontSize: '16px' }} />
                 </IconButton>
 
-                <IconButton 
-                    onClick={onPlayPause} 
+                <IconButton
+                    onClick={onPlayPause}
                     size="small"
                     aria-label={isPlaying ? 'Pausar reproducción' : 'Reproducir timeline'}
                     aria-pressed={isPlaying}
-                    sx={{ 
+                    sx={{
                         width: '28px',
                         height: '28px',
                         minWidth: 0,
@@ -113,11 +104,11 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
                     {isPlaying ? <Pause sx={{ fontSize: '18px' }} /> : <PlayArrow sx={{ fontSize: '18px' }} />}
                 </IconButton>
 
-                <IconButton 
-                    onClick={onStepForward} 
+                <IconButton
+                    onClick={onStepForward}
                     size="small"
                     aria-label="Avanzar un punto"
-                    sx={{ 
+                    sx={{
                         width: '24px',
                         height: '24px',
                         minWidth: 0,
@@ -136,7 +127,7 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
                 onChange={(e) => onSpeedChange(Number(e.target.value))}
                 size="small"
                 aria-label="Velocidad de reproducción"
-                sx={{ 
+                sx={{
                     minWidth: '60px',
                     height: '24px',
                     fontSize: '11px',
@@ -159,7 +150,7 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
                     variant={playMode === 'points' ? 'contained' : 'outlined'}
                     onClick={() => onModeChange('points')}
                     aria-pressed={playMode === 'points'}
-                    sx={{ 
+                    sx={{
                         fontSize: '10px',
                         padding: '2px 8px',
                         minWidth: '60px',
@@ -173,7 +164,7 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
                     variant={playMode === 'time' ? 'contained' : 'outlined'}
                     onClick={() => onModeChange('time')}
                     aria-pressed={playMode === 'time'}
-                    sx={{ 
+                    sx={{
                         fontSize: '10px',
                         padding: '2px 8px',
                         minWidth: '60px',
@@ -193,7 +184,7 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
                 size="small"
                 aria-label={pauseOnEvents ? 'Desactivar pausa en eventos' : 'Activar pausa en eventos'}
                 aria-pressed={pauseOnEvents}
-                sx={{ 
+                sx={{
                     fontSize: '9px',
                     padding: '2px 6px',
                     height: '24px',
@@ -210,7 +201,7 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
                     onClick={onJumpToNextEvent}
                     variant="outlined"
                     size="small"
-                    sx={{ 
+                    sx={{
                         fontSize: '9px',
                         padding: '2px 6px',
                         height: '24px',

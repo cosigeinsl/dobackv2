@@ -25,10 +25,10 @@ export class BeepEngine {
     private beepInterval: number | null = null;
     private oscillator: OscillatorNode | null = null;
     private gainNode: GainNode | null = null;
-    private isArmed: boolean = false;
-    private isMuted: boolean = true; // Mute por defecto
+    private isArmed = false;
+    private isMuted = true; // Mute por defecto
     private currentBeepMode: BeepMode = 'NONE';
-    private currentIsPlaying: boolean = false;
+    private currentIsPlaying = false;
 
     /**
      * Armar audio (requiere interacción del usuario)

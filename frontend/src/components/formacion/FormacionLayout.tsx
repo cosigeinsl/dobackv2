@@ -8,23 +8,18 @@
  * @date 2026-01-12
  */
 
-import {
-    LocalFireDepartment as FireIcon,
-    Logout as LogoutIcon
-} from '@mui/icons-material';
-import {
-    AppBar,
-    Box,
-    CssBaseline,
-    IconButton,
-    Tab,
-    Tabs,
-    ThemeProvider,
-    Toolbar,
-    Tooltip,
-    Typography,
-    createTheme
-} from '@mui/material';
+import FireIcon from '@mui/icons-material/LocalFireDepartment';
+import LogoutIcon from '@mui/icons-material/Logout';
+import AppBar from '@mui/material/AppBar';
+import Box from '@mui/material/Box';
+import CssBaseline from '@mui/material/CssBaseline';
+import IconButton from '@mui/material/IconButton';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Toolbar from '@mui/material/Toolbar';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
+import { createTheme, ThemeProvider } from '@mui/material/styles';
 import React, { useMemo } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';

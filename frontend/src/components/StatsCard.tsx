@@ -1,5 +1,10 @@
-import { ArrowDownward, ArrowUpward } from '@mui/icons-material';
-import { Box, Card, CardContent, Typography, useTheme } from '@mui/material';
+import ArrowDownward from '@mui/icons-material/ArrowDownward';
+import ArrowUpward from '@mui/icons-material/ArrowUpward';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import React, { ReactNode } from 'react';
 interface StatsCardProps {
     /**

@@ -1,4 +1,11 @@
-import { Box, Button, FormControl, InputLabel, MenuItem, Select, TextField, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useMemo, useState } from 'react';
 import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet';
 import { useEventClusters } from '../hooks/useEventClusters';
@@ -116,7 +123,7 @@ export const EventClusterMap: React.FC<EventClusterMapProps> = ({ token, parks, 
                     <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
                     {clusters && clusters.map((cluster: any, idx: number) => (
                         <CircleMarker
-                            key={idx}
+                            key={(cluster as { id?: string }).id ?? `cluster-${idx}-${(cluster as { lat?: number }).lat}`}
                             center={[cluster.lat, cluster.lon] as [number, number]}
                             radius={Math.max(8, Math.min(30, cluster.count))}
                             pathOptions={{ color: (selectedEvent && cluster.lat === selectedEvent.lat && cluster.lon === selectedEvent.lon) ? 'lime' : (cluster.severity === 'critical' ? 'red' : cluster.severity === 'moderate' ? 'orange' : 'blue'), fillOpacity: 0.5 }}

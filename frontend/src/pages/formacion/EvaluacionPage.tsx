@@ -10,45 +10,41 @@
  * @date 2026-01-12
  */
 
-import React, { useState, useMemo } from 'react';
-import {
-    Box,
-    Grid,
-    Paper,
-    Typography,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Chip,
-    LinearProgress,
-    Button,
-    Card,
-    CardContent,
-    Avatar,
-    IconButton,
-    Tooltip
-} from '@mui/material';
-import {
-    TrendingUp as TrendingUpIcon,
-    TrendingDown as TrendingDownIcon,
-    TrendingFlat as TrendingFlatIcon,
-    Download as DownloadIcon,
-    Visibility as ViewIcon,
-    Star as StarIcon,
-    EmojiEvents as TrophyIcon,
-    School as SchoolIcon,
-    Timeline as TimelineIcon,
-    Assessment as AssessmentIcon
-} from '@mui/icons-material';
-import { useAuth } from '../../contexts/AuthContext';
+import AssessmentIcon from '@mui/icons-material/Assessment';
+import DownloadIcon from '@mui/icons-material/Download';
+import TrophyIcon from '@mui/icons-material/EmojiEvents';
+import SchoolIcon from '@mui/icons-material/School';
+import StarIcon from '@mui/icons-material/Star';
+import TimelineIcon from '@mui/icons-material/Timeline';
+import TrendingDownIcon from '@mui/icons-material/TrendingDown';
+import TrendingFlatIcon from '@mui/icons-material/TrendingFlat';
+import TrendingUpIcon from '@mui/icons-material/TrendingUp';
+import ViewIcon from '@mui/icons-material/Visibility';
+import Alert from '@mui/material/Alert';
+import Avatar from '@mui/material/Avatar';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import LinearProgress from '@mui/material/LinearProgress';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { evaluationsService, Evaluation as EvaluationType } from '../../services/evaluations';
+import { useAuth } from '../../contexts/AuthContext';
+import { evaluationsService } from '../../services/evaluations';
 import { logger } from '../../utils/logger';
-import { useEffect } from 'react';
-import { CircularProgress, Alert } from '@mui/material';
 
 interface Evaluation {
     id: string;
@@ -86,24 +82,24 @@ export const EvaluacionPage: React.FC = () => {
             try {
                 setLoading(true);
                 setError(null);
-                
+
                 logger.info('📋 Cargando evaluaciones desde API');
                 const result = await evaluationsService.list();
-                
+
                 // Transformar datos de la API al formato esperado
                 const transformedEvaluations: Evaluation[] = result.evaluations.map((evaluation, index, arr) => {
                     // Buscar evaluación anterior para calcular previousScore
-                    const previousEval = arr.slice(index + 1).find(e => 
-                        e.studentId === evaluation.studentId || 
+                    const previousEval = arr.slice(index + 1).find(e =>
+                        e.studentId === evaluation.studentId ||
                         e.vehicleId === evaluation.vehicleId
                     );
-                    
+
                     return {
                         id: evaluation.id,
                         sessionId: evaluation.sessionId,
                         vehicleId: evaluation.vehicleId,
                         vehicleName: evaluation.vehicleName || evaluation.vehicleId || 'Sin vehículo',
-                        date: evaluation.sessionDate 
+                        date: evaluation.sessionDate
                             ? new Date(evaluation.sessionDate).toISOString().split('T')[0]
                             : evaluation.createdAt.split('T')[0],
                         sessionDate: evaluation.sessionDate,
@@ -117,7 +113,7 @@ export const EvaluacionPage: React.FC = () => {
                         status: evaluation.status
                     };
                 });
-                
+
                 setEvaluations(transformedEvaluations);
                 logger.info('✅ Evaluaciones cargadas', { count: transformedEvaluations.length });
             } catch (err: any) {
@@ -127,7 +123,7 @@ export const EvaluacionPage: React.FC = () => {
                 setLoading(false);
             }
         };
-        
+
         loadEvaluations();
     }, [user]);
 
@@ -169,10 +165,10 @@ export const EvaluacionPage: React.FC = () => {
 
     if (loading) {
         return (
-            <Box sx={{ 
-                display: 'flex', 
-                justifyContent: 'center', 
-                alignItems: 'center', 
+            <Box sx={{
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
                 height: '100%',
                 flexDirection: 'column',
                 gap: 2
@@ -339,98 +335,98 @@ export const EvaluacionPage: React.FC = () => {
                                 </TableRow>
                             ) : (
                                 evaluations.map((evaluation) => {
-                                const config = statusConfig[evaluation.status];
-                                return (
-                                    <TableRow key={evaluation.id} hover>
-                                        <TableCell>
-                                            <Typography variant="body2" fontWeight="medium">
-                                                {new Date(evaluation.date).toLocaleDateString()}
-                                            </Typography>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Typography variant="body2">
-                                                {evaluation.vehicleName}
-                                            </Typography>
-                                            <Typography variant="caption" color="text.secondary">
-                                                {evaluation.vehicleId}
-                                            </Typography>
-                                        </TableCell>
-                                        <TableCell align="center">
-                                            <Typography
-                                                variant="h6"
-                                                fontWeight="bold"
-                                                sx={{ color: config.color }}
-                                            >
-                                                {evaluation.score}
-                                            </Typography>
-                                        </TableCell>
-                                        <TableCell align="center">
-                                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.5 }}>
-                                                {getTrendIcon(evaluation.score, evaluation.previousScore)}
-                                                {evaluation.previousScore !== null && (
+                                    const config = statusConfig[evaluation.status];
+                                    return (
+                                        <TableRow key={evaluation.id} hover>
+                                            <TableCell>
+                                                <Typography variant="body2" fontWeight="medium">
+                                                    {new Date(evaluation.date).toLocaleDateString()}
+                                                </Typography>
+                                            </TableCell>
+                                            <TableCell>
+                                                <Typography variant="body2">
+                                                    {evaluation.vehicleName}
+                                                </Typography>
+                                                <Typography variant="caption" color="text.secondary">
+                                                    {evaluation.vehicleId}
+                                                </Typography>
+                                            </TableCell>
+                                            <TableCell align="center">
+                                                <Typography
+                                                    variant="h6"
+                                                    fontWeight="bold"
+                                                    sx={{ color: config.color }}
+                                                >
+                                                    {evaluation.score}
+                                                </Typography>
+                                            </TableCell>
+                                            <TableCell align="center">
+                                                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.5 }}>
+                                                    {getTrendIcon(evaluation.score, evaluation.previousScore)}
+                                                    {evaluation.previousScore !== null && (
+                                                        <Typography variant="caption" color="text.secondary">
+                                                            ({evaluation.score - evaluation.previousScore > 0 ? '+' : ''}
+                                                            {evaluation.score - evaluation.previousScore})
+                                                        </Typography>
+                                                    )}
+                                                </Box>
+                                            </TableCell>
+                                            <TableCell align="center">
+                                                <Chip
+                                                    label={evaluation.eventCount}
+                                                    size="small"
+                                                    color={evaluation.eventCount > 5 ? 'error' : evaluation.eventCount > 3 ? 'warning' : 'success'}
+                                                />
+                                            </TableCell>
+                                            <TableCell align="center">
+                                                <Chip
+                                                    label={config.label}
+                                                    size="small"
+                                                    sx={{ bgcolor: config.bgcolor, color: config.color, fontWeight: 'medium' }}
+                                                />
+                                            </TableCell>
+                                            <TableCell align="center">
+                                                {evaluation.rating ? (
+                                                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                        {[...Array(5)].map((_, i) => (
+                                                            <StarIcon
+                                                                key={i}
+                                                                sx={{
+                                                                    fontSize: 16,
+                                                                    color: i < evaluation.rating! ? '#ffc107' : 'action.disabled'
+                                                                }}
+                                                            />
+                                                        ))}
+                                                    </Box>
+                                                ) : (
                                                     <Typography variant="caption" color="text.secondary">
-                                                        ({evaluation.score - evaluation.previousScore > 0 ? '+' : ''}
-                                                        {evaluation.score - evaluation.previousScore})
+                                                        Sin valorar
                                                     </Typography>
                                                 )}
-                                            </Box>
-                                        </TableCell>
-                                        <TableCell align="center">
-                                            <Chip
-                                                label={evaluation.eventCount}
-                                                size="small"
-                                                color={evaluation.eventCount > 5 ? 'error' : evaluation.eventCount > 3 ? 'warning' : 'success'}
-                                            />
-                                        </TableCell>
-                                        <TableCell align="center">
-                                            <Chip
-                                                label={config.label}
-                                                size="small"
-                                                sx={{ bgcolor: config.bgcolor, color: config.color, fontWeight: 'medium' }}
-                                            />
-                                        </TableCell>
-                                        <TableCell align="center">
-                                            {evaluation.rating ? (
-                                                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                                    {[...Array(5)].map((_, i) => (
-                                                        <StarIcon
-                                                            key={i}
-                                                            sx={{
-                                                                fontSize: 16,
-                                                                color: i < evaluation.rating! ? '#ffc107' : 'action.disabled'
-                                                            }}
-                                                        />
-                                                    ))}
-                                                </Box>
-                                            ) : (
-                                                <Typography variant="caption" color="text.secondary">
-                                                    Sin valorar
+                                            </TableCell>
+                                            <TableCell>
+                                                <Typography variant="body2">
+                                                    {evaluation.instructorName}
                                                 </Typography>
-                                            )}
-                                        </TableCell>
-                                        <TableCell>
-                                            <Typography variant="body2">
-                                                {evaluation.instructorName}
-                                            </Typography>
-                                        </TableCell>
-                                        <TableCell align="right">
-                                            <Tooltip title="Ver sesión">
-                                                <IconButton
-                                                    size="small"
-                                                    onClick={() => navigate(`/formacion/visor?session=${evaluation.sessionId}`)}
-                                                >
-                                                    <ViewIcon />
-                                                </IconButton>
-                                            </Tooltip>
-                                            <Tooltip title="Descargar informe">
-                                                <IconButton size="small">
-                                                    <DownloadIcon />
-                                                </IconButton>
-                                            </Tooltip>
-                                        </TableCell>
-                                    </TableRow>
-                                );
-                            }))}
+                                            </TableCell>
+                                            <TableCell align="right">
+                                                <Tooltip title="Ver sesión">
+                                                    <IconButton
+                                                        size="small"
+                                                        onClick={() => navigate(`/formacion/visor?session=${evaluation.sessionId}`)}
+                                                    >
+                                                        <ViewIcon />
+                                                    </IconButton>
+                                                </Tooltip>
+                                                <Tooltip title="Descargar informe">
+                                                    <IconButton size="small">
+                                                        <DownloadIcon />
+                                                    </IconButton>
+                                                </Tooltip>
+                                            </TableCell>
+                                        </TableRow>
+                                    );
+                                }))}
                         </TableBody>
                     </Table>
                 </TableContainer>

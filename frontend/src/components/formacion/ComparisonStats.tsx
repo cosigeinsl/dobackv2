@@ -7,27 +7,23 @@
  * @date 2026-01-13
  */
 
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import ErrorIcon from '@mui/icons-material/Error';
+import TrendingDownIcon from '@mui/icons-material/TrendingDown';
+import TrendingFlatIcon from '@mui/icons-material/TrendingFlat';
+import TrendingUpIcon from '@mui/icons-material/TrendingUp';
+import WarningIcon from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Typography from '@mui/material/Typography';
 import React from 'react';
-import {
-    Paper,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Typography,
-    Box,
-    Chip
-} from '@mui/material';
-import {
-    TrendingUp as TrendingUpIcon,
-    TrendingDown as TrendingDownIcon,
-    TrendingFlat as TrendingFlatIcon,
-    CheckCircle as CheckIcon,
-    Warning as WarningIcon,
-    Error as ErrorIcon
-} from '@mui/icons-material';
 
 interface SessionStats {
     vehicleName: string;
@@ -69,7 +65,7 @@ export const ComparisonStats: React.FC<ComparisonStatsProps> = ({ sessionA, sess
     } => {
         const diff = valueA - valueB;
         const percentage = valueB !== 0 ? ((diff / valueB) * 100).toFixed(1) : '0';
-        
+
         // Para eventos, menos es mejor (inverse = true)
         const isBetter = inverse ? diff < 0 : diff > 0;
         const isWorse = inverse ? diff > 0 : diff < 0;
@@ -264,7 +260,7 @@ export const ComparisonStats: React.FC<ComparisonStatsProps> = ({ sessionA, sess
                                 : null;
 
                             return (
-                                <TableRow key={index} hover>
+                                <TableRow key={metric.label} hover>
                                     <TableCell sx={{ fontWeight: 500 }}>{metric.label}</TableCell>
                                     <TableCell align="center" sx={{ bgcolor: '#eff6ff15' }}>
                                         <Typography variant="body2" fontWeight="bold">

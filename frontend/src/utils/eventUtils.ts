@@ -5,8 +5,9 @@ import { logger } from '../utils/logger';
  * @param backendSeverity Severidad recibida del backend
  * @returns Severidad mapeada al enum del frontend
  */
-export function mapBackendSeverity(severity: string): EventSeverity {
+export function mapBackendSeverity(severity: string | undefined): EventSeverity {
     logger.debug('Mapeando severidad del backend:', { severity });
+    if (severity == null || severity === '') return EventSeverity.WARNING;
     switch (severity.toUpperCase()) {
         case 'INFO':
             return EventSeverity.INFO;

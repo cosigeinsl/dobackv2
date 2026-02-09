@@ -8,13 +8,26 @@ export class UserController {
     public getUsers = async (req: Request, res: Response) => {
         try {
             const { page, limit, search, role, status } = req.query;
-            const users = await this.userService.getUsers({
+            const authUser = (req as any).user;
+            const orgId = (req as any).orgId ?? authUser?.organizationId;
+            const options: {
+                page?: number;
+                limit?: number;
+                search?: string;
+                role?: string;
+                status?: string;
+                organizationId?: string;
+            } = {
                 page: page ? parseInt(page as string) : undefined,
                 limit: limit ? parseInt(limit as string) : undefined,
                 search: search as string,
                 role: role as string,
                 status: status as string
-            });
+            };
+            if (authUser?.role === 'MANAGER' && orgId) {
+                options.organizationId = orgId;
+            }
+            const users = await this.userService.getUsers(options);
 
             res.json({
                 success: true,
@@ -43,7 +56,22 @@ export class UserController {
 
     public createUser = async (req: Request, res: Response) => {
         try {
-            const userData = req.body;
+            const authUser = (req as any).user;
+            let userData = { ...req.body };
+            if (authUser?.role === 'MANAGER') {
+                const orgId = (req as any).orgId ?? authUser.organizationId;
+                if (!orgId) {
+                    return res.status(403).json({
+                        success: false,
+                        error: 'Su cuenta no está asociada a ninguna organización'
+                    });
+                }
+                userData = {
+                    ...userData,
+                    organizationId: orgId,
+                    role: 'MANAGER'
+                };
+            }
             const user = await this.userService.createUser(userData);
 
             res.status(201).json({
@@ -332,6 +360,68 @@ export class UserController {
             });
         } catch (error) {
             logger.error('Error getting user permissions', { error });
+            throw error;
+        }
+    };
+
+    public updateMyProfile = async (req: Request, res: Response) => {
+        try {
+            const userId = (req as any).user?.id;
+            if (!userId) {
+                return res.status(401).json({ success: false, error: 'No autenticado' });
+            }
+            const { name, currentPassword, newPassword } = req.body ?? {};
+            const user = await this.userService.updateMyProfile(userId, {
+                name,
+                currentPassword,
+                newPassword
+            });
+            res.json({
+                success: true,
+                data: { id: user.id, name: user.name, email: user.email }
+            });
+        } catch (error) {
+            logger.error('Error updating profile', { error });
+            throw error;
+        }
+    };
+
+    public getMyConfig = async (req: Request, res: Response) => {
+        try {
+            const userId = (req as any).user?.id;
+            if (!userId) {
+                return res.status(401).json({ success: false, error: 'No autenticado' });
+            }
+            const config = await this.userService.getMyConfig(userId);
+            res.json({
+                success: true,
+                data: config
+            });
+        } catch (error) {
+            logger.error('Error getting user config', { error });
+            throw error;
+        }
+    };
+
+    public updateMyConfig = async (req: Request, res: Response) => {
+        try {
+            const userId = (req as any).user?.id;
+            if (!userId) {
+                return res.status(401).json({ success: false, error: 'No autenticado' });
+            }
+            const { notificationPreferences, reportPreferences, language, timezone } = req.body ?? {};
+            const config = await this.userService.updateMyConfig(userId, {
+                notificationPreferences,
+                reportPreferences,
+                language,
+                timezone
+            });
+            res.json({
+                success: true,
+                data: config
+            });
+        } catch (error) {
+            logger.error('Error updating user config', { error });
             throw error;
         }
     };

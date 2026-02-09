@@ -21,10 +21,20 @@ module.exports = {
     },
     plugins: ['@typescript-eslint', 'react', 'react-hooks'],
     rules: {
+        'react/prop-types': 'off',
         'react/react-in-jsx-scope': 'off',
         '@typescript-eslint/explicit-module-boundary-types': 'off',
         '@typescript-eslint/no-explicit-any': 'warn',
-        '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
+        '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+        // bundle-barrel-imports: evitar barrel de MUI; usar path imports (ej. @mui/material/Box)
+        'no-restricted-imports': ['warn', {
+            paths: [
+                { name: '@mui/material', message: "Use path imports e.g. import Box from '@mui/material/Box'" },
+                { name: '@mui/icons-material', message: "Use path imports e.g. import Delete from '@mui/icons-material/Delete'" },
+            ],
+        }],
+        'no-case-declarations': 'warn',
+        '@typescript-eslint/no-empty-interface': 'warn',
     },
     settings: {
         react: {

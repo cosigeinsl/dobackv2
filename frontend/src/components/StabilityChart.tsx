@@ -1,5 +1,7 @@
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
-import { Box, IconButton, Stack } from '@mui/material';
+import Box from '@mui/material/Box';
+import IconButton from '@mui/material/IconButton';
+import Stack from '@mui/material/Stack';
 import type { Chart } from 'chart.js';
 import {
     CategoryScale,

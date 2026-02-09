@@ -1,50 +1,48 @@
-import {
-    ExpandMore as ExpandMoreIcon
-} from '@mui/icons-material';
-import {
-    Accordion,
-    AccordionDetails,
-    AccordionSummary,
-    Alert,
-    Box,
-    Button,
-    Chip,
-    CircularProgress,
-    LinearProgress,
-    Pagination,
-    Paper,
-    Snackbar,
-    Typography,
-    useTheme
-} from '@mui/material';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import TableChartIcon from '@mui/icons-material/TableChart';
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Pagination from '@mui/material/Pagination';
+import Paper from '@mui/material/Paper';
+import Snackbar from '@mui/material/Snackbar';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { SESSION_ENDPOINTS, SPEED_ENDPOINTS } from '../../config/api';
 import { getOrganizationId } from '../../config/organization';
+import { useFormacionContextOptional } from '../../contexts/FormacionContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
-import { useFormacionContext } from '../../contexts/FormacionContext';
 import { useVisorOperativo } from '../../contexts/VisorOperativoContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { useRouteExportFunction } from '../../hooks/useRouteExportFunction';
+import { useSessionDaySync } from '../../hooks/useSessionDaySync';
+import { useNarratives } from '../../hooks/useNarratives';
 import { useDailyReport, useSessionsData, useSessionsRanking, useSessionsTimeline, useStabilityDataForSession, useStabilityMeasurementsForSessions, useVisorBootstrap } from '../../hooks/useUnifiedDataLoader';
 import { useVehicles } from '../../hooks/useVehicles';
 import { apiService } from '../../services/api';
+import { pdfExportService } from '../../services/pdfExportService';
+import { StabilityDataPoint } from '../../types/stability';
 import { formatDuration } from '../../utils/formatters';
 import { normalizeBackendViolations } from '../../utils/kpiTransformers';
 import { logger } from '../../utils/logger';
+import { PageLoadingMessage } from '../ui/PageLoadingMessage';
 import { NarrativeViewer } from '../debug/NarrativeViewer';
-import { useNarratives } from '../../hooks/useNarratives';
-import { DailyTimelineContainer } from './DailyTimelineContainer';
 import { DualTimelineViewer } from '../formacion/DualTimelineViewer';
-import { SaveCaseStudyModal } from '../formacion/SaveCaseStudyModal';
 import { EvaluateSessionModal } from '../formacion/EvaluateSessionModal';
 import { FormacionReportButton } from '../formacion/FormacionReportButton';
+import { SaveCaseStudyModal } from '../formacion/SaveCaseStudyModal';
 import { StabilityHUD3D } from '../formacion/StabilityHUD3D';
 import { StabilityChartsPanel } from '../stability/StabilityChartsPanel';
-import { StabilityDataPoint } from '../../types/stability';
-import { formatDateForAPI } from '../../utils/dateFormatters';
+import { DailyTimelineContainer } from './DailyTimelineContainer';
 
 interface Session {
     id: string;
@@ -134,11 +132,11 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
     const { data: vehicles = [] } = useVehicles(); // ✅ Obtener lista de vehículos para nombres
-    
+
     // ✅ CORRECCIÓN: Estado para rastrear si los datos iniciales están listos
     const [isInitialDataReady, setIsInitialDataReady] = useState(false);
     const initialLoadTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-    
+
     // ✅ CORRECCIÓN: Efecto para detectar cuando los vehículos están disponibles
     useEffect(() => {
         // Limpiar timeout anterior si existe
@@ -146,7 +144,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             clearTimeout(initialLoadTimeoutRef.current);
             initialLoadTimeoutRef.current = null;
         }
-        
+
         if (user?.organizationId) {
             if (globalVehicles.length > 0 || vehicles.length > 0) {
                 // Si hay vehículos disponibles, marcar como listo
@@ -169,7 +167,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             // Si no hay usuario, resetear estado
             setIsInitialDataReady(false);
         }
-        
+
         return () => {
             if (initialLoadTimeoutRef.current) {
                 clearTimeout(initialLoadTimeoutRef.current);
@@ -242,7 +240,6 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     // #region agent log
     useEffect(() => {
         const rawLen = Array.isArray(sessionsDataRaw) ? sessionsDataRaw.length : (sessionsDataRaw ? -1 : 0);
-        fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.tsx:sessionsDataRaw',message:'visor data source',data:{useBootstrap,from:filters.dateRange?.start,to:filters.dateRange?.end||filters.dateRange?.start,vehicleId:selectedVehicleId,sessionsDataRawLength:rawLen,source:useBootstrap&&bootstrapData&&(bootstrapSessions?.length!==undefined)?'bootstrap':'api',bootstrapSessionsLength:bootstrapSessions?.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
     }, [useBootstrap, filters.dateRange?.start, filters.dateRange?.end, selectedVehicleId, sessionsDataRaw, bootstrapData, bootstrapSessions]);
     // #endregion
     const sessionsLoading = useBootstrap && bootstrapLoading ? bootstrapLoading : sessionsLoadingFromApi;
@@ -255,18 +252,18 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         if (!sessionsDataRaw) {
             return [];
         }
-        
+
         // Si ya es un array, retornarlo directamente
         if (Array.isArray(sessionsDataRaw)) {
             return sessionsDataRaw;
         }
-        
+
         // Si es un objeto con propiedad 'sessions'
         if (typeof sessionsDataRaw === 'object' && 'sessions' in sessionsDataRaw) {
             const sessions = sessionsDataRaw.sessions;
             return Array.isArray(sessions) ? sessions : [];
         }
-        
+
         // Si es un objeto pero no tiene 'sessions', puede ser que sea el objeto completo de respuesta
         if (typeof sessionsDataRaw === 'object' && 'data' in sessionsDataRaw) {
             const data = sessionsDataRaw.data;
@@ -277,7 +274,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 return Array.isArray(data.sessions) ? data.sessions : [];
             }
         }
-        
+
         // Cualquier otro caso: loggear y retornar array vacío
         logger.warn('sessionsDataRaw tiene formato inesperado:', sessionsDataRaw);
         return [];
@@ -342,11 +339,11 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     // ✅ MEJORA: Estado para indicador de progreso en exportación PDF
     const [exportingPDF, setExportingPDF] = useState(false);
-    
+
     // Estado para modales de formación
     const [saveCaseModalOpen, setSaveCaseModalOpen] = useState(false);
     const [evaluateModalOpen, setEvaluateModalOpen] = useState(false);
-    
+
     // Estado para gráficas avanzadas
     const [chartsExpanded, setChartsExpanded] = useState(false);
 
@@ -406,7 +403,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     // ✅ Declarar dailySummaries ANTES de usarlo en useMemo
     const [dailySummaries, setDailySummaries] = useState<DailySummary[]>([]);
     const [calendarDate, setCalendarDate] = useState<Date | null>(null);
-    const viewMode: 'day' = 'day'; // Siempre modo día completo
+    const viewMode = 'day' as const; // Siempre modo día completo
 
     // ✅ Sincronizar dailySummaries desde bootstrap cuando usamos bootstrap
     useEffect(() => {
@@ -430,9 +427,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         setDailySummaries(summaries);
     }, [useBootstrap, bootstrapDailySummary]);
 
-    // ✅ NUEVO: Estado para lazy loading de narrativas
+
     const [narrativesExpanded, setNarrativesExpanded] = useState(false);
-    
     // ✅ Estado vista básica/avanzada (compartido con barra de filtros vía VisorOperativoContext)
     const { useAdvancedTimeline, setUseAdvancedTimeline } = useVisorOperativo();
     /** Índice actual del timeline principal (vista avanzada), para sincronizar HUD 3D con scrubber/reproducción */
@@ -531,13 +527,14 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     // ✅ Sincronizar días con sesiones al contexto para marcar el calendario (solo en rutas de formación).
     // Actualizar siempre que tengamos más días que los actuales (o no haya fecha): así no pisamos el rango de 5 meses con el mes del día elegido.
-    const { setDaysWithSessions, daysWithSessions: currentDaysInCalendar } = useFormacionContext();
+    const formacionContext = useFormacionContextOptional();
+    const { setDaysWithSessions, daysWithSessions: currentDaysInCalendar } = formacionContext ?? {};
     useEffect(() => {
         if (!location.pathname.includes('/formacion/visor') && !location.pathname.includes('/formacion/visor-operativo')) return;
+        if (!setDaysWithSessions) return;
         if (!selectedVehicleId || !dailySummaries.length) {
             setDaysWithSessions([]);
             // #region agent log
-            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.daysWithSessions',message:'set empty',data:{selectedVehicleId,dailySummariesLen:dailySummaries.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'load-flow'})}).catch(()=>{});
             // #endregion
             return;
         }
@@ -552,9 +549,17 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         }
         setDaysWithSessions(dates);
         // #region agent log
-        fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.daysWithSessions',message:'set dates',data:{selectedVehicleId,datesLen:dates.length,datesSample:dates.slice(0,5)},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'load-flow'})}).catch(()=>{});
         // #endregion
     }, [location.pathname, selectedVehicleId, dailySummaries, setDaysWithSessions, filters.dateRange?.start, currentDaysInCalendar?.length]);
+
+    // ✅ Registrar en la barra de filtros el callback "Añadir nuevo caso" (abre modal guardar caso) cuando estamos en visor formación
+    const registerAddCaseHandler = formacionContext?.registerAddCaseHandler;
+    const isFormacionVisor = location.pathname.includes('/formacion/visor') || location.pathname.includes('/formacion/visor-operativo');
+    useEffect(() => {
+        if (!registerAddCaseHandler || !isFormacionVisor) return;
+        registerAddCaseHandler(() => setSaveCaseModalOpen(true));
+        return () => registerAddCaseHandler(null);
+    }, [registerAddCaseHandler, isFormacionVisor]);
 
     // ✅ CORRECCIÓN P2: Usar hook unificado para timeline
     // ✅ DEBUG: Log cuando timelineSessionIds cambia
@@ -599,17 +604,17 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         enabled: useAdvancedTimeline && timelineSessionIds.length > 0,
         limitPerSession: 5000
     });
-    
+
     // ✅ NUEVO: Convertir datos completos de estabilidad a StabilityDataPoint[]
     const stabilityDataForCharts = useMemo<StabilityDataPoint[]>(() => {
         // Prioridad 1: Usar datos completos de estabilidad si están disponibles
         if (fullStabilityData?.measurements && fullStabilityData.measurements.length > 0) {
             return fullStabilityData.measurements.map(m => {
                 // Correlacionar con GPS si está disponible
-                const gpsPoint = fullStabilityData.gpsData?.find(g => 
+                const gpsPoint = fullStabilityData.gpsData?.find(g =>
                     Math.abs(new Date(g.timestamp).getTime() - new Date(m.timestamp).getTime()) < 1000
                 );
-                
+
                 return {
                     timestamp: m.timestamp,
                     time: new Date(m.timestamp).getTime(),
@@ -631,21 +636,21 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 } as StabilityDataPoint;
             });
         }
-        
+
         // Fallback: Usar datos del timeline si no hay datos completos disponibles
         const timelineDataTyped = timelineData as any;
         if (!timelineDataTyped?.siSeries || !timelineDataTyped?.timeline) {
             return [];
         }
-        
+
         return timelineDataTyped.siSeries
             .map((siPoint: { tMs: number; si: number | null }, idx: number) => {
                 if (siPoint.si === null || siPoint.si === undefined) {
                     return null;
                 }
-                
+
                 const timelinePoint = timelineDataTyped.timeline.find((p: any) => Math.abs(p.tMs - siPoint.tMs) < 100);
-                
+
                 return {
                     timestamp: timelinePoint?.timestamp || new Date(siPoint.tMs).toISOString(),
                     time: siPoint.tMs,
@@ -670,7 +675,6 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             .filter((point: StabilityDataPoint | null): point is StabilityDataPoint => point !== null);
     }, [fullStabilityData, timelineData]);
 
-    // ✅ Hook de narrativas (lazy loading - solo carga cuando se expande el acordeón)
     const {
         narrativas,
         isLoading: loadingNarrativas,
@@ -692,7 +696,11 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     });
 
     // Convertir error de React Query a string para compatibilidad
-    const dailyReportError = dailyReportQueryError ? (dailyReportQueryError instanceof Error ? dailyReportQueryError.message : String(dailyReportQueryError)) : null;
+    const dailyReportError: string | null = dailyReportQueryError != null
+        ? ((dailyReportQueryError as unknown) instanceof Error
+            ? (dailyReportQueryError as unknown as Error).message
+            : String(dailyReportQueryError))
+        : null;
     const [generatingAllReports, setGeneratingAllReports] = useState(false);
     const [reportGenerationProgress, setReportGenerationProgress] = useState<{
         current: number;
@@ -760,209 +768,129 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
     /** Caché por vehículo (máx. 5) para no refetch al cambiar entre 4–5 vehículos cuando no hay fecha seleccionada */
     const dailySummaryCacheRef = useRef<Map<string, { from: string; to: string; summaries: DailySummary[] }>>(new Map());
+    const updateFiltersRef = useRef(updateFilters);
+    updateFiltersRef.current = updateFilters;
+
+    const loadDailySummaries = useCallback(async () => {
+        if (useBootstrap && bootstrapData && (bootstrapDailySummary?.length !== undefined)) return;
+
+        if (!selectedVehicleId) {
+            logger.debug('⚠️ loadDailySummaries: No hay selectedVehicleId, manteniendo dailySummaries existentes', {
+                dailySummariesCount: dailySummaries.length,
+                dailySummariesDates: dailySummaries.map(s => s.date)
+            });
+            lastLoadRef.current = '';
+            isLoadingRef.current = false;
+            return;
+        }
+
+        let from: string | undefined = filters.dateRange?.start || undefined;
+        let to: string | undefined = filters.dateRange?.end || undefined;
+
+        const isSingleDayMode = !to || to === from;
+        if (from && isSingleDayMode) {
+            const [y, m] = from.split('-').map(Number);
+            const firstDay = `${y}-${String(m).padStart(2, '0')}-01`;
+            const lastDayOfMonth = new Date(y, m, 0);
+            to = `${lastDayOfMonth.getFullYear()}-${String(lastDayOfMonth.getMonth() + 1).padStart(2, '0')}-${String(lastDayOfMonth.getDate()).padStart(2, '0')}`;
+            from = firstDay;
+        } else if (!from && selectedVehicleId) {
+            const now = new Date();
+            const toY = now.getFullYear();
+            const toM = now.getMonth() + 1;
+            const lastDayCur = new Date(toY, toM, 0);
+            to = `${toY}-${String(toM).padStart(2, '0')}-${String(lastDayCur.getDate()).padStart(2, '0')}`;
+            const fromDate = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+            const fromY = fromDate.getFullYear();
+            const fromM = fromDate.getMonth() + 1;
+            from = `${fromY}-${String(fromM).padStart(2, '0')}-01`;
+        }
+
+        if (!from || !to) {
+            logger.debug('No hay fechas disponibles para cargar resúmenes diarios', { from, to, hasDateRange: !!filters.dateRange, dateRangeStart: filters.dateRange?.start, dateRangeEnd: filters.dateRange?.end, selectedVehicleId, selectedDay: selectedDay });
+            isLoadingRef.current = false;
+            return;
+        }
+
+        const loadKey = `${selectedVehicleId}-${from}-${to}`;
+        const isNoDateMode = !filters.dateRange?.start;
+
+        if (isNoDateMode) {
+            const cached = dailySummaryCacheRef.current.get(selectedVehicleId);
+            if (cached && cached.from === from && cached.to === to) {
+                setDailySummaries(cached.summaries);
+                lastLoadRef.current = loadKey;
+                isLoadingRef.current = false;
+                return;
+            }
+        }
+
+        if (lastLoadRef.current === loadKey || isLoadingRef.current) {
+            logger.debug('Evitando llamada duplicada a daily-summary', { loadKey, isLoading: isLoadingRef.current });
+            return;
+        }
+
+        lastLoadRef.current = loadKey;
+        isLoadingRef.current = true;
+
+        try {
+            const { TelemetryAPI } = await import('../../api/telemetry-v2');
+            const backendSummaries = await TelemetryAPI.getDailySummary({
+                from,
+                to,
+                vehicleId: selectedVehicleId || undefined
+            });
+
+            const summaries: DailySummary[] = backendSummaries.map(summary => ({
+                vehicleId: summary.vehicleId,
+                vehicleName: summary.vehicleName,
+                date: summary.date,
+                displayDate: new Date(`${summary.date}T00:00:00`).toLocaleDateString('es-ES'),
+                sessionIds: summary.sessionIds,
+                totalDistanceKm: summary.totalDistanceKm,
+                totalDurationSeconds: summary.totalDurationSeconds,
+                totalEvents: summary.totalEvents,
+                severity: summary.severity,
+                avgSpeed: summary.avgSpeed,
+                maxSpeed: summary.maxSpeed
+            })).sort((a, b) => {
+                if (a.date === b.date) return a.vehicleName.localeCompare(b.vehicleName);
+                return new Date(b.date).getTime() - new Date(a.date).getTime();
+            });
+
+            logger.debug('Estableciendo dailySummaries', { count: summaries.length, dates: summaries.map(s => s.date), selectedVehicleId, selectedDay });
+            setDailySummaries(summaries);
+            if (isNoDateMode && selectedVehicleId) {
+                const cache = dailySummaryCacheRef.current;
+                cache.set(selectedVehicleId, { from, to, summaries });
+                if (cache.size > 5) {
+                    const firstKey = cache.keys().next().value;
+                    if (firstKey !== undefined) cache.delete(firstKey);
+                }
+            }
+            if (timeoutRef.current) clearTimeout(timeoutRef.current);
+            timeoutRef.current = setTimeout(() => {
+                logger.debug('Post-setDailySummaries', { dailySummariesCount: summaries.length, selectedVehicleId, selectedDay });
+                timeoutRef.current = null;
+            }, 100);
+            isLoadingRef.current = false;
+        } catch (error) {
+            logger.error('Error cargando resúmenes diarios del backend', { error });
+            setDailySummaries([]);
+            lastLoadRef.current = '';
+            isLoadingRef.current = false;
+        }
+    }, [selectedVehicleId, filters.dateRange?.start, filters.dateRange?.end, useBootstrap, bootstrapData, bootstrapDailySummary?.length]);
+
     useEffect(() => {
-        const loadDailySummaries = async () => {
-            // #region agent log
-            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.loadDailySummaries',message:'entry',data:{selectedVehicleId,dateRangeStart:filters.dateRange?.start,dateRangeEnd:filters.dateRange?.end,useBootstrap,hasBootstrapData:!!bootstrapData,bootstrapDailySummaryLen:bootstrapDailySummary?.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'load-flow'})}).catch(()=>{});
-            // #endregion
-            // ✅ Saltar getDailySummary solo cuando bootstrap ya devolvió dailySummary; si bootstrap falla, cargar por API
-            if (useBootstrap && bootstrapData && (bootstrapDailySummary?.length !== undefined)) return;
-
-            if (!selectedVehicleId) {
-                // ✅ CORRECCIÓN: No limpiar dailySummaries si ya hay datos válidos
-                // Solo limpiar si realmente no hay vehículo seleccionado
-                logger.debug('⚠️ loadDailySummaries: No hay selectedVehicleId, manteniendo dailySummaries existentes', {
-                    dailySummariesCount: dailySummaries.length,
-                    dailySummariesDates: dailySummaries.map(s => s.date)
-                });
-                lastLoadRef.current = '';
-                isLoadingRef.current = false;
-                return;
-            }
-
-            // ✅ CORRECCIÓN: Determinar fechas ANTES de crear loadKey
-            // Usar filtros de fecha de los filtros globales
-            let from: string | undefined = filters.dateRange?.start || undefined;
-            let to: string | undefined = filters.dateRange?.end || undefined;
-
-            // ✅ FIX "la mayoría de días dicen que no hay sesiones": pedir resumen por RANGO (mes).
-            // Si hay día seleccionado: pedir todo ese mes. Si no hay fecha pero sí vehículo: pedir mes actual
-            // para que el calendario muestre qué días tienen sesiones (dots).
-            const isSingleDayMode = !to || to === from;
-            if (from && isSingleDayMode) {
-                const [y, m] = from.split('-').map(Number);
-                const firstDay = `${y}-${String(m).padStart(2, '0')}-01`;
-                const lastDayOfMonth = new Date(y, m, 0);
-                to = `${lastDayOfMonth.getFullYear()}-${String(lastDayOfMonth.getMonth() + 1).padStart(2, '0')}-${String(lastDayOfMonth.getDate()).padStart(2, '0')}`;
-                from = firstDay;
-            } else if (!from && selectedVehicleId) {
-                // Sin fecha seleccionada pero sí vehículo: cargar últimos 5 meses hasta fin del mes actual
-                // (optimizado para 4–5 vehículos: menos payload y caché por vehículo evita refetch)
-                const now = new Date();
-                const toY = now.getFullYear();
-                const toM = now.getMonth() + 1;
-                const lastDayCur = new Date(toY, toM, 0);
-                to = `${toY}-${String(toM).padStart(2, '0')}-${String(lastDayCur.getDate()).padStart(2, '0')}`;
-                const fromDate = new Date(now.getFullYear(), now.getMonth() - 5, 1);
-                const fromY = fromDate.getFullYear();
-                const fromM = fromDate.getMonth() + 1;
-                from = `${fromY}-${String(fromM).padStart(2, '0')}-01`;
-            }
-
-            // Si no hay fechas, no hacer la llamada
-            if (!from || !to) {
-                logger.debug('No hay fechas disponibles para cargar resúmenes diarios', {
-                    from,
-                    to,
-                    hasDateRange: !!filters.dateRange,
-                    dateRangeStart: filters.dateRange?.start,
-                    dateRangeEnd: filters.dateRange?.end,
-                    selectedVehicleId,
-                    selectedDay
-                });
-                isLoadingRef.current = false;
-                return;
-            }
-
-            // Crear clave única para esta llamada (usando las fechas ya determinadas)
-            const loadKey = `${selectedVehicleId}-${from}-${to}`;
-            const isNoDateMode = !filters.dateRange?.start;
-            // #region agent log
-            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.loadDailySummaries',message:'range',data:{from,to,loadKey,isNoDateMode,cacheSize:dailySummaryCacheRef.current.size},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'load-flow'})}).catch(()=>{});
-            // #endregion
-
-            // Sin fecha: usar caché por vehículo para no refetch al cambiar entre 4–5 vehículos
-            if (isNoDateMode) {
-                const cached = dailySummaryCacheRef.current.get(selectedVehicleId);
-                if (cached && cached.from === from && cached.to === to) {
-                    // #region agent log
-                    fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.loadDailySummaries',message:'cache hit',data:{selectedVehicleId,from,to,cachedCount:cached.summaries.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'load-flow'})}).catch(()=>{});
-                    // #endregion
-                    setDailySummaries(cached.summaries);
-                    lastLoadRef.current = loadKey;
-                    isLoadingRef.current = false;
-                    return;
-                }
-            }
-
-            // Evitar llamadas duplicadas o en progreso
-            if (lastLoadRef.current === loadKey || isLoadingRef.current) {
-                logger.debug('Evitando llamada duplicada a daily-summary', { loadKey, isLoading: isLoadingRef.current });
-                return;
-            }
-
-            lastLoadRef.current = loadKey;
-            isLoadingRef.current = true;
-
-            try {
-                logger.debug('Parámetros getDailySummary', {
-                    from,
-                    to,
-                    selectedVehicleId,
-                    vehicleIdParam: selectedVehicleId || undefined,
-                    filtersVehicles: filters.vehicles,
-                    filterVersion: (filters as any).filterVersion
-                });
-                // #region agent log
-                fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.loadDailySummaries',message:'api call start',data:{from,to,vehicleId:selectedVehicleId},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'load-flow'})}).catch(()=>{});
-                // #endregion
-
-                // Obtener resúmenes diarios del backend
-                const { TelemetryAPI } = await import('../../api/telemetry-v2');
-                const backendSummaries = await TelemetryAPI.getDailySummary({
-                    from,
-                    to,
-                    vehicleId: selectedVehicleId || undefined
-                    // Sin refresh en carga inicial; usar caché. Pasar refresh: true solo en "Actualizar"
-                });
-
-                logger.debug('Respuesta getDailySummary', {
-                    count: backendSummaries.length,
-                    summaries: backendSummaries.map(s => ({
-                        vehicleId: s.vehicleId,
-                        vehicleName: s.vehicleName,
-                        date: s.date,
-                        sessionIdsCount: s.sessionIds?.length || 0
-                    })),
-                    selectedVehicleId,
-                    selectedDay
-                });
-                // #region agent log
-                fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.loadDailySummaries',message:'api response',data:{count:backendSummaries.length,dates:backendSummaries.slice(0,10).map(s=>s.date),vehicleId:selectedVehicleId},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'load-flow'})}).catch(()=>{});
-                // #endregion
-
-                // Convertir a formato DailySummary
-                const summaries: DailySummary[] = backendSummaries.map(summary => ({
-                    vehicleId: summary.vehicleId,
-                    vehicleName: summary.vehicleName,
-                    date: summary.date,
-                    displayDate: new Date(`${summary.date}T00:00:00`).toLocaleDateString('es-ES'),
-                    sessionIds: summary.sessionIds,
-                    totalDistanceKm: summary.totalDistanceKm,
-                    totalDurationSeconds: summary.totalDurationSeconds,
-                    totalEvents: summary.totalEvents,
-                    severity: summary.severity,
-                    avgSpeed: summary.avgSpeed,
-                    maxSpeed: summary.maxSpeed
-                })).sort((a, b) => {
-                    if (a.date === b.date) {
-                        return a.vehicleName.localeCompare(b.vehicleName);
-                    }
-                    return new Date(b.date).getTime() - new Date(a.date).getTime();
-                });
-
-                logger.debug('Estableciendo dailySummaries', {
-                    count: summaries.length,
-                    dates: summaries.map(s => s.date),
-                    selectedVehicleId,
-                    selectedDay
-                });
-                setDailySummaries(summaries);
-                // Guardar en caché por vehículo (máx. 5) cuando no hay fecha para optimizar cambio entre 4–5 vehículos
-                if (isNoDateMode && selectedVehicleId) {
-                    const cache = dailySummaryCacheRef.current;
-                    cache.set(selectedVehicleId, { from, to, summaries });
-                    if (cache.size > 5) {
-                        const firstKey = cache.keys().next().value;
-                        if (firstKey !== undefined) cache.delete(firstKey);
-                    }
-                    // #region agent log
-                    fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.loadDailySummaries',message:'cache set',data:{vehicleId:selectedVehicleId,cacheSize:cache.size,summariesCount:summaries.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'load-flow'})}).catch(()=>{});
-                    // #endregion
-                }
-                if (timeoutRef.current) {
-                    clearTimeout(timeoutRef.current);
-                }
-                timeoutRef.current = setTimeout(() => {
-                    logger.debug('Post-setDailySummaries', {
-                        dailySummariesCount: summaries.length,
-                        selectedVehicleId,
-                        selectedDay
-                    });
-                    timeoutRef.current = null;
-                }, 100);
-                isLoadingRef.current = false;
-            } catch (error) {
-                logger.error('Error cargando resúmenes diarios del backend', { error });
-                setDailySummaries([]);
-                lastLoadRef.current = ''; // Reset en caso de error para permitir reintento
-                isLoadingRef.current = false;
-            }
-        };
-
         loadDailySummaries();
-        // ✅ CORRECCIÓN: Solo depender de las fechas y vehicleId, NO de selectedDay
-        // selectedDay se deriva de dateRange.start, así que no necesitamos incluirlo
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        
-        // ✅ FIX: Cleanup function para limpiar timeout
         return () => {
             if (timeoutRef.current) {
                 clearTimeout(timeoutRef.current);
                 timeoutRef.current = null;
             }
         };
-    }, [selectedVehicleId, filters.dateRange?.start]);
+    }, [loadDailySummaries]);
 
     const sessionDayIdentifier = useMemo(() => {
         if (!selectedVehicleId || !selectedDay) {
@@ -1273,45 +1201,14 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return dailySummaries.map(s => `${s.vehicleId}-${s.date}-${s.sessionIds?.join(',') || ''}`).sort().join('|');
     }, [dailySummaries]);
 
-    // ✅ useRef para rastrear si ya se actualizó la fecha y evitar loops
-    const lastDateUpdateRef = useRef<string>('');
-    useEffect(() => {
-        if (!selectedVehicleId) {
-            const emptyKey = `empty-${selectedVehicleId}`;
-            if (lastDateUpdateRef.current !== emptyKey) {
-                lastDateUpdateRef.current = emptyKey;
-                updateFilters({ dateRange: { start: '', end: filters.dateRange?.end || '' } });
-            }
-            setRouteData(null);
-            return;
-        }
-
-        const summariesForVehicle = dailySummaries.filter(summary => summary.vehicleId === selectedVehicleId);
-        if (summariesForVehicle.length === 0) {
-            const noSummariesKey = `no-summaries-${selectedVehicleId}`;
-            if (lastDateUpdateRef.current !== noSummariesKey) {
-                lastDateUpdateRef.current = noSummariesKey;
-                updateFilters({ dateRange: { start: '', end: filters.dateRange?.end || '' } });
-            }
-            setRouteData(null);
-            return;
-        }
-
-        // Solo auto-marcar fecha cuando NO hay día seleccionado; nunca pisar un día que ya eligió el usuario
-        if (!selectedDay) {
-            const firstAvailableDate = summariesForVehicle[0]?.date;
-            if (firstAvailableDate) {
-                const updateKey = `${selectedVehicleId}-${firstAvailableDate}`;
-                if (lastDateUpdateRef.current !== updateKey) {
-                    lastDateUpdateRef.current = updateKey;
-                    updateFilters({ dateRange: { start: firstAvailableDate, end: filters.dateRange?.end || firstAvailableDate } });
-                }
-            }
-        } else if (summariesForVehicle.some(summary => summary.date === selectedDay)) {
-            lastDateUpdateRef.current = '';
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selectedVehicleId, dailySummaries.length, selectedDay, filters.dateRange?.end]); // ✅ Removido updateFilters para evitar loops (protegido con refs)
+    useSessionDaySync({
+        selectedVehicleId,
+        dailySummaries,
+        selectedDay,
+        dateRangeEnd: filters.dateRange?.end,
+        updateFiltersRef,
+        onClearRoute: useCallback(() => setRouteData(null), [])
+    });
 
     // ✅ Usar useMemo para calcular el summary una sola vez y evitar recargas
     const currentSummary = useMemo(() => {
@@ -1354,7 +1251,6 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         const currentSessions = sessionsRef.current;
 
         // #region agent log
-        fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.tsx:effectRoute',message:'effect entry',data:{selectedVehicleId,selectedDay,currentSessionsLength:currentSessions.length,summarySessionIdsLength:summary?.sessionIds?.length ?? 0},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
         // #endregion
 
         let sessionsForDay: Session[] = [];
@@ -1383,7 +1279,6 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             );
 
             // #region agent log
-            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'SessionsAndRoutesView.tsx:afterFilterSessionIds',message:'after filter by sessionIds',data:{sessionsForDayLength:sessionsForDay.length,summarySessionIdsLength:summary.sessionIds.length,totalSessionsReceived:currentSessions.length,expectedVsShown:summary.sessionIds.length+' vs '+sessionsForDay.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
             // #endregion
 
             logger.info('Sesiones encontradas usando sessionIds del resumen', {
@@ -1534,13 +1429,13 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     let sessionData = sessionRouteCache.current.get(session.id);
                     if (!sessionData) {
                         logger.info(`Cargando ruta para sesión ${session.id}`, { session });
-                        
+
                         // ✅ OPTIMIZADO: Intentar primero endpoint optimizado /route/overview
                         let response: any = null;
                         try {
                             const { TelemetryAPI } = await import('../../api/telemetry-v2');
                             const overview = await TelemetryAPI.getRouteOverview(session.id);
-                            
+
                             // Adaptar formato para compatibilidad
                             response = {
                                 success: true,
@@ -1557,22 +1452,22 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                     simplifiedPoints: overview.simplifiedPoints
                                 }
                             };
-                            
+
                             logger.info(`✅ Ruta overview cargada para sesión ${session.id}`, {
                                 simplifiedPoints: overview.simplifiedPoints,
                                 totalPoints: overview.totalPoints,
                                 compressionRatio: overview.compressionRatio
                             });
                         } catch (overviewError) {
-                            logger.warn(`Error cargando ruta overview, fallback a legacy`, { 
-                                error: overviewError, 
-                                sessionId: session.id 
+                            logger.warn(`Error cargando ruta overview, fallback a legacy`, {
+                                error: overviewError,
+                                sessionId: session.id
                             });
-                            
+
                             // Fallback a endpoint legacy
                             response = await apiService.get<any>(`/api/session-route/${session.id}`);
                         }
-                        
+
                         if (!response || !response.success || !response.data) {
                             logger.warn(`No se pudo cargar ruta para sesión ${session.id}`, { response });
                             continue;
@@ -1659,7 +1554,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     const events = sessionData.events;
 
                     aggregatedRoute.push(...routePoints);
-                    aggregatedEvents.push(...events);
+                    aggregatedEvents.push(...(events as Array<{ id: string; lat: number; lng: number; type: string; severity: string; timestamp: Date }>));
 
                     aggregatedStats.validRoutePoints += sessionData.stats?.validRoutePoints || routePoints.length;
                     aggregatedStats.validEvents += sessionData.stats?.validEvents || events.length;
@@ -2045,7 +1940,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         return 0;
                     })(),
                     distance: sessionForExport.distance,
-                    status: (sessionForExport.status || 'completed') as const,
+                    status: (sessionForExport.status || 'completed') as 'completed' | 'active' | 'failed',
                     events: [],
                     avgSpeed: sessionForExport.avgSpeed || 0,
                     maxSpeed: realMaxSpeed > 0 ? realMaxSpeed : (sessionForExport.maxSpeed && sessionForExport.maxSpeed < 200 ? sessionForExport.maxSpeed : 0)
@@ -2128,9 +2023,10 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 const exportViewMode: 'session' | 'day' = dailySummaryForExport ? 'day' : 'session';
 
                 // ✅ Filtrar sesiones según el tipo
-                const sessionsToInclude = dailySummaryForExport
-                    ? sessionsForExport.filter(s => s.vehicleId === dailySummaryForExport.vehicleId && s.dateKey === dailySummaryForExport.date)
+                const sessionsToIncludeRaw = dailySummaryForExport
+                    ? sessionsForExport.filter(s => s && s.vehicleId === dailySummaryForExport.vehicleId && s.dateKey === dailySummaryForExport.date)
                     : [sessionForExport].filter(Boolean);
+                const sessionsToInclude = sessionsToIncludeRaw.filter((s): s is NonNullable<typeof s> => s != null);
 
                 logger.info('Exportando reporte desde modal de exportación avanzada', {
                     exportContextId: exportContext.id,
@@ -2159,11 +2055,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return () => {
             unregisterExportFunction();
         };
-        // ✅ CORRECCIÓN: registerExportFunction y unregisterExportFunction son estables (useCallback),
-        // no necesitan estar en las dependencias. exportFunction tampoco cambia la referencia.
-        // Solo incluir dependencias que realmente necesitan re-registrar la función
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []); // ✅ CORRECCIÓN: Dependencias vacías porque handleExport usa refs que siempre tienen los valores actuales
+    }, [registerExportFunction, unregisterExportFunction, routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, sessions, eventDisplayMode, setContextExporting, exportFunction, vehicles, formatDuration]);
 
     // ✅ ELIMINADO: useEffect para fetchDailyReport - ahora se usa useDailyReport hook
 
@@ -2232,7 +2124,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 {mission.notes && mission.notes.length > 0 && (
                     <Box sx={{ mb: 1.5, pl: 1, borderLeft: `3px solid ${theme.palette.primary.main}` }}>
                         {mission.notes.map((note: string, idx: number) => (
-                            <Typography key={idx} variant="body2" color="text.secondary">
+                            <Typography key={`note-${idx}-${note.slice(0, 40)}`} variant="body2" color="text.secondary">
                                 • {note}
                             </Typography>
                         ))}
@@ -2242,7 +2134,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 {events.length > 0 ? (
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                         {events.map((line, idx) => (
-                            <Typography key={idx} variant="body2" sx={{ color: theme.palette.text.primary }}>
+                            <Typography key={`line-${idx}-${String(line).slice(0, 40)}`} variant="body2" sx={{ color: theme.palette.text.primary }}>
                                 {line}
                             </Typography>
                         ))}
@@ -2416,7 +2308,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                             try {
                                 const { TelemetryAPI } = await import('../../api/telemetry-v2');
                                 const overview = await TelemetryAPI.getRouteOverview(session.id);
-                                
+
                                 // Adaptar formato para compatibilidad
                                 response = {
                                     success: true,
@@ -2435,7 +2327,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                 // Fallback a endpoint legacy
                                 response = await apiService.get<any>(`/api/session-route/${session.id}`);
                             }
-                            
+
                             if (!response || !response.success || !response.data) {
                                 logger.warn(`No se pudo cargar ruta para sesión ${session.id}`);
                                 continue;
@@ -2486,7 +2378,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     }
 
                     aggregatedRoute.push(...sessionData.route);
-                    aggregatedEvents.push(...sessionData.events);
+                    aggregatedEvents.push(...(sessionData.events as Array<{ id: string; lat: number; lng: number; type: string; severity: string; timestamp: Date }>));
                     aggregatedStats.validRoutePoints += sessionData.stats?.validRoutePoints || 0;
                     aggregatedStats.validEvents += sessionData.stats?.validEvents || 0;
                     aggregatedStats.totalGpsPoints += sessionData.stats?.totalGpsPoints || 0;
@@ -2619,18 +2511,43 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return maxSpeed;
     }, [routeData?.route]);
 
+    const handleExportListToExcel = useCallback(() => {
+        const list = sessionsRef.current || sessions;
+        if (!list.length) {
+            toast.error('No hay sesiones para exportar');
+            return;
+        }
+        const rows = list.map((s: Session) => ({
+            Vehículo: s.vehicleName || s.vehicleId || '',
+            Fecha: s.dateKey || s.startDateIso || '',
+            Inicio: s.startTime || '',
+            Fin: s.endTime || '',
+            Duración: s.duration || '',
+            'Distancia (km)': typeof s.distance === 'number' ? s.distance.toFixed(2) : s.distance ?? '',
+            'Nº eventos': Array.isArray(s.events) ? s.events.length : 0,
+            'Velocidad media (km/h)': typeof s.avgSpeed === 'number' ? s.avgSpeed.toFixed(1) : s.avgSpeed ?? '',
+            'Velocidad máx (km/h)': typeof s.maxSpeed === 'number' ? s.maxSpeed.toFixed(1) : s.maxSpeed ?? '',
+            Estado: s.status || ''
+        }));
+        const filename = `lista-sesiones-${selectedDay || 'filtro'}-${Date.now()}`;
+        pdfExportService.exportToExcel(rows, filename).catch((err) => {
+            logger.error('Error exportando lista de sesiones a Excel', { error: err });
+            toast.error('Error al exportar la lista');
+        });
+        toast.success(`Exportadas ${rows.length} sesiones`);
+    }, [sessions, selectedDay]);
+
     // ✅ CORRECCIÓN: Mostrar loading si los filtros están cargando o si no hay vehículos disponibles aún
     // También verificar si los datos iniciales están listos
     const isInitialLoading = filtersLoading || (user?.organizationId && !isInitialDataReady && (globalVehicles.length === 0 && vehicles.length === 0));
-    
+
     if (sessionsLoading || isInitialLoading) {
         return (
-            <Box sx={{ p: 3 }}>
-                <LinearProgress />
-                <Typography variant="body2" sx={{ mt: 2 }}>
-                    {filtersLoading || !isInitialDataReady ? 'Cargando datos iniciales...' : 'Cargando sesiones...'}
-                </Typography>
-            </Box>
+            <PageLoadingMessage
+                message={filtersLoading || !isInitialDataReady ? 'Preparando datos iniciales' : 'Cargando sesiones y recorridos'}
+                subtitle={filtersLoading || !isInitialDataReady ? 'Vehículos y filtros…' : 'Un momento, por favor.'}
+                minHeight={260}
+            />
         );
     }
 
@@ -2639,447 +2556,448 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             {/* Espacio superior para que el botón Vista Básica/Avanzada no se corte con la barra de filtros/tabs */}
             <div>
 
-            {/* ✅ MEJORA: Controles de paginación más visibles */}
-            {sessions.length > 0 && pagination && (
-                <Paper elevation={0} sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    p: 1,
-                    mt: 0.5,
-                    mb: 0.5,
-                    mx: 0.5,
-                    borderRadius: 1,
-                    border: '1px solid #e5e7eb',
-                    backgroundColor: '#ffffff'
-                }}>
-                    <Box>
-                        <Typography variant="body1" fontWeight={600}>
-                            Página {page} de {pagination.totalPages || 1}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                            Mostrando {((page - 1) * limit) + 1} - {Math.min(page * limit, pagination.total || sessions.length)} de {pagination.total || sessions.length} sesiones
-                        </Typography>
-                    </Box>
-                    <Pagination
-                        count={pagination.totalPages || Math.ceil((pagination.total || sessions.length) / limit)}
-                        page={page}
-                        onChange={(event, value) => {
-                            setPage(value);
-                            // Scroll al inicio del contenido
-                            const content = document.getElementById('sesiones-tab-content');
-                            if (content) {
-                                content.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                            }
-                        }}
-                        color="primary"
-                        size="large"
-                        siblingCount={2}
-                        boundaryCount={1}
-                        showFirstButton
-                        showLastButton
-                    />
-                </Paper>
-            )}
-
-            {/* Botones Exportar PDF - Movidos a GlobalFiltersBar */}
-
-            {/* ✅ NUEVO: Reproducción Temporal Operativa (reemplaza mapa y ranking) */}
-            <div style={{ margin: '0', padding: '0' }}>
-                {/* ✅ Aviso visible cuando no hay sesiones para el día seleccionado (tras terminar la carga) */}
-                {selectedVehicleId && selectedDay && !sessionsLoading && timelineSessionIds.length === 0 && (
-                    <Alert
-                        severity="warning"
-                        sx={{
-                            mx: 1,
-                            mb: 1,
-                            '&.MuiAlert-root': {
-                                borderLeft: 'none',
-                                backgroundColor: 'transparent',
-                                backgroundImage: 'none'
-                            },
-                            '& .MuiAlert-icon': { display: 'none' },
-                            '& .MuiAlert-message': { whiteSpace: 'normal', overflow: 'visible', wordBreak: 'normal', color: 'text.primary' }
-                        }}
-                    >
-                        <Typography component="span" variant="body2">
-                            No se encontraron sesiones para el día seleccionado ({selectedDay}). Compruebe la fecha o intente actualizar.
-                        </Typography>
-                    </Alert>
-                )}
-                {/* Botón Vista Básica/Avanzada movido a la barra de filtros (GlobalFiltersBar) */}
-
-                {/* Vista básica (por defecto): no montar cuando no hay sesiones para evitar "Cargando resúmenes diarios..." */}
-                {!useAdvancedTimeline && (timelineSessionIds.length > 0 || sessionsLoading) && (
-                    <DailyTimelineContainer
-                        selectedVehicleId={selectedVehicleId}
-                        selectedDay={selectedDay}
-                        currentDailySummary={currentDailySummary}
-                        vehicles={vehicles}
-                    />
-                )}
-                {/* Estado vacío centrado en el área de contenido cuando no hay sesiones (visible en la zona blanca) */}
-                {selectedVehicleId && selectedDay && !sessionsLoading && timelineSessionIds.length === 0 && !useAdvancedTimeline && (
-                    <Box
-                        sx={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            minHeight: 280,
-                            py: 4,
-                            px: 2,
-                            bgcolor: 'background.paper',
-                            borderRadius: 2,
-                            border: '1px solid',
-                            borderColor: 'warning.light',
-                            mx: 1,
-                            mt: 1
-                        }}
-                    >
-                        <Typography variant="h6" color="text.secondary" sx={{ textAlign: 'center', mb: 1 }}>
-                            No se encontraron sesiones para el día seleccionado
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', whiteSpace: 'normal' }}>
-                            Fecha: {selectedDay}. Compruebe la fecha o intente actualizar.
-                        </Typography>
-                    </Box>
-                )}
-                
-                {/* Vista avanzada: layout en fila para que el 3D no se superponga al hacer scroll */}
-                {useAdvancedTimeline && selectedVehicleId && selectedDay && (
-                    <Box sx={{
-                        minHeight: '920px',
-                        height: 'auto',
+                {/* ✅ MEJORA: Controles de paginación más visibles */}
+                {sessions.length > 0 && pagination && (
+                    <Paper elevation={0} sx={{
                         display: 'flex',
-                        flexDirection: 'row',
-                        gap: 2,
-                        overflow: 'visible',
-                        alignItems: 'flex-start'
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        p: 1,
+                        mt: 0.5,
+                        mb: 0.5,
+                        mx: 0.5,
+                        borderRadius: 1,
+                        border: '1px solid #e5e7eb',
+                        backgroundColor: '#ffffff'
                     }}>
-                        {/* Columna principal: timeline + mapa */}
-                        <Box sx={{ flex: 1, minWidth: 0, minHeight: 700, display: 'flex', flexDirection: 'column', overflow: 'visible' }}>
-                            <DualTimelineViewer
-                                mode="single"
-                                primaryVehicleId={selectedVehicleId}
-                                primaryDate={selectedDay}
-                                comparisonSessionId={null}
-                                onComparisonSelect={() => {}}
-                                onPrimaryCurrentIdxChange={setPrimaryTimelineCurrentIdx}
-                            />
+                        <Box>
+                            <Typography variant="body1" fontWeight={600}>
+                                Página {page} de {pagination.totalPages || 1}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                                Mostrando {((page - 1) * limit) + 1} - {Math.min(page * limit, pagination.total || sessions.length)} de {pagination.total || sessions.length} sesiones
+                            </Typography>
                         </Box>
-                        {/* Columna derecha: Visualización 3D en el flujo (no superpuesta) */}
-                        {(() => {
-                            // Calcular datos 3D desde timelineData; índice sincronizado con posición del timeline (scrub/reproducción)
-                            const timeline = (timelineData as any)?.timeline;
-                            if (!timeline || timeline.length === 0) {
-                                return null;
-                            }
-
-                            const currentIdx = primaryTimelineCurrentIdx !== null && primaryTimelineCurrentIdx >= 0 && primaryTimelineCurrentIdx < timeline.length
-                                ? primaryTimelineCurrentIdx
-                                : Math.floor(timeline.length / 2);
-                            const currentPoint = timeline[currentIdx];
-                            if (!currentPoint) return null;
-
-                            const currentTMs = (currentPoint as { tMs?: number }).tMs ?? new Date((currentPoint as { timestamp?: string }).timestamp ?? 0).getTime();
-                            const MEASUREMENT_WINDOW_MS = 5000;   // ventana preferente
-                            const MEASUREMENT_MAX_MS = 30000;    // usar medición más cercana hasta 30 s
-
-                            let roll = 0;
-                            let pitch = 0;
-                            let longitudinalAccel = 0;
-
-                            const measurements = mergedStabilityMeasurements.length > 0 ? mergedStabilityMeasurements : fullStabilityData?.measurements ?? [];
-                            if (measurements.length > 0) {
-                                let nearest = { diff: Infinity, m: measurements[0] };
-                                for (let i = 0; i < measurements.length; i++) {
-                                    const m = measurements[i];
-                                    const t = new Date(m.timestamp).getTime();
-                                    const diff = Math.abs(t - currentTMs);
-                                    if (diff < nearest.diff) {
-                                        nearest = { diff, m };
-                                    }
-                                }
-                                if (nearest.diff <= MEASUREMENT_MAX_MS) {
-                                    const m = nearest.m;
-                                    const ax = m.ax ?? 0;
-                                    const ay = m.ay ?? 0;
-                                    roll = (m.roll != null && m.roll !== 0) ? m.roll : (ay !== 0 ? Math.atan(ay / 9.81) * (180 / Math.PI) : 0);
-                                    pitch = (m.pitch != null && m.pitch !== 0) ? m.pitch : (ax !== 0 ? Math.atan(ax / 9.81) * (180 / Math.PI) : 0);
-                                    longitudinalAccel = ax;
-                                }
-                            }
-
-                            if (roll === 0 && pitch === 0) {
-                                const stabilityEvents = (timelineData as any)?.stabilityEvents ?? [];
-                                let lateralAccel = currentPoint.stability?.lateralAccel ?? 0;
-                                let longAccel = currentPoint.stability?.longitudinalAccel ?? 0;
-                                if (lateralAccel === 0 && longAccel === 0 && stabilityEvents.length > 0) {
-                                    const withAnchor = stabilityEvents
-                                        .filter((e: { anchorIdx?: number }) => e.anchorIdx != null)
-                                        .map((e: { anchorIdx?: number; lateralAccel?: number; longitudinalAccel?: number }) => ({
-                                            e,
-                                            d: Math.abs((e.anchorIdx ?? 0) - currentIdx)
-                                        }))
-                                        .sort((a, b) => a.d - b.d)[0];
-                                    if (withAnchor?.e) {
-                                        lateralAccel = withAnchor.e.lateralAccel ?? 0;
-                                        longAccel = withAnchor.e.longitudinalAccel ?? 0;
-                                    }
-                                }
-                                roll = lateralAccel !== 0 ? Math.atan(lateralAccel / 9.81) * (180 / Math.PI) : 0;
-                                pitch = longAccel !== 0 ? Math.atan(longAccel / 9.81) * (180 / Math.PI) : 0;
-                                longitudinalAccel = longAccel;
-                            }
-
-                            const speed = currentPoint.speedKmh ?? 0;
-                            const acceleration = longitudinalAccel;
-
-                            const nextIdx = Math.min(currentIdx + 1, timeline.length - 1);
-                            const nextPoint = timeline[nextIdx];
-                            
-                            let yaw = 0;
-                            if (currentPoint && nextPoint && 
-                                currentPoint.lat && currentPoint.lon && 
-                                nextPoint.lat && nextPoint.lon) {
-                                const lat1 = currentPoint.lat * Math.PI / 180;
-                                const lat2 = nextPoint.lat * Math.PI / 180;
-                                const dLon = (nextPoint.lon - currentPoint.lon) * Math.PI / 180;
-                                
-                                const y = Math.sin(dLon) * Math.cos(lat2);
-                                const x = Math.cos(lat1) * Math.sin(lat2) - 
-                                          Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
-                                
-                                const bearing = Math.atan2(y, x) * 180 / Math.PI;
-                                yaw = (bearing + 360) % 360;
-                            } else if (currentPoint?.heading !== undefined) {
-                                yaw = currentPoint.heading;
-                            }
-
-                            const vehicle3DData = {
-                                roll: Math.max(-45, Math.min(45, roll)),
-                                pitch: Math.max(-45, Math.min(45, pitch)),
-                                yaw,
-                                speed,
-                                acceleration
-                            };
-
-                            return (
-                                <Paper
-                                    elevation={2}
-                                    sx={{
-                                        width: 280,
-                                        flexShrink: 0,
-                                        p: 2,
-                                        bgcolor: 'background.paper',
-                                        borderRadius: 2,
-                                        border: '1px solid',
-                                        borderColor: 'divider'
-                                    }}
-                                >
-                                    <Typography variant="caption" fontWeight="bold" sx={{ mb: 1, display: 'block' }}>
-                                        Visualización 3D
-                                    </Typography>
-                                    <StabilityHUD3D
-                                        roll={vehicle3DData.roll}
-                                        pitch={vehicle3DData.pitch}
-                                        yaw={vehicle3DData.yaw}
-                                        speed={vehicle3DData.speed}
-                                        acceleration={vehicle3DData.acceleration}
-                                        size="medium"
-                                        showValues={true}
-                                        vehicleName={dailySummaries.find(s => s.vehicleId === selectedVehicleId)?.vehicleName ?? selectedVehicleId}
-                                    />
-                                </Paper>
-                            );
-                        })()}
-                    </Box>
-                )}
-            </div>
-
-            {/* ✅ NUEVO: Gráficas Avanzadas de Estabilidad */}
-            {timelineData && (stabilityDataForCharts.length > 0 || loadingStabilityData) && (
-                <Box sx={{ mx: 1, my: 1 }}>
-                    <Accordion
-                        expanded={chartsExpanded}
-                        onChange={(_, isExpanded) => setChartsExpanded(isExpanded)}
-                        sx={{ border: '1px solid', borderColor: 'divider', boxShadow: 1 }}
-                    >
-                        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                <Typography variant="subtitle1" fontWeight={600}>
-                                    📊 Gráficas Avanzadas de Estabilidad
-                                </Typography>
-                                {loadingStabilityData ? (
-                                    <CircularProgress size={16} thickness={5} />
-                                ) : (
-                                    <Chip
-                                        label={`${stabilityDataForCharts.length} puntos${fullStabilityData ? ' (completos)' : ' (limitados)'}`}
-                                        size="small"
-                                        color={fullStabilityData ? 'success' : 'default'}
-                                        variant="outlined"
-                                    />
-                                )}
-                            </Box>
-                        </AccordionSummary>
-                        <AccordionDetails sx={{ overflow: 'visible', display: 'block' }}>
-                            {loadingStabilityData ? (
-                                <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
-                                    <CircularProgress />
-                                    <Typography variant="body2" sx={{ ml: 2 }}>
-                                        Cargando datos completos de estabilidad...
-                                    </Typography>
-                                </Box>
-                            ) : stabilityDataForCharts.length > 0 ? (
-                                <React.Suspense fallback={
-                                    <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
-                                        <CircularProgress />
-                                    </Box>
-                                }>
-                                    <StabilityChartsPanel data={stabilityDataForCharts} height={400} />
-                                </React.Suspense>
-                            ) : (
-                                <Box sx={{ p: 3, textAlign: 'center' }}>
-                                    <Typography variant="body1" color="text.secondary">
-                                        No hay datos de estabilidad disponibles para esta sesión
-                                    </Typography>
-                                </Box>
-                            )}
-                        </AccordionDetails>
-                    </Accordion>
-                </Box>
-            )}
-
-            {/* ✅ NUEVO: Reporte narrativo cronológico del día (lazy loading) - sin scroll, todo visible */}
-            {timelineData && timelineSessionIds.length > 0 && (
-                <Box sx={{ mx: 1, my: 1 }}>
-                    <Accordion
-                        expanded={narrativesExpanded}
-                        onChange={(_, isExpanded) => setNarrativesExpanded(isExpanded)}
-                        sx={{ border: '1px solid', borderColor: 'divider', boxShadow: 1 }}
-                    >
-                        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                <Typography variant="subtitle1" fontWeight={600}>
-                                    📝 Reporte Narrativo del Día
-                                </Typography>
-                                {loadingNarrativas && (
-                                    <CircularProgress size={16} thickness={5} />
-                                )}
-                                {narrativas && (
-                                    <Chip
-                                        label={`${narrativas.totalSalidas} salidas, ${narrativas.totalIntervenciones} intervenciones`}
-                                        size="small"
-                                        color="primary"
-                                        variant="outlined"
-                                    />
-                                )}
-                            </Box>
-                        </AccordionSummary>
-                        <AccordionDetails sx={{ overflow: 'visible', display: 'block' }}>
-                            {/* ✅ MEJORADO: Usar nuevo componente con indicador de progreso integrado */}
-                            <NarrativeViewer
-                                narrativas={narrativas || null}
-                                isLoading={loadingNarrativas}
-                                error={errorNarrativas ? new Error('Error al cargar narrativas') : null}
-                                onSegmentClick={(anchorIdx, timestamp) => {
-                                    if (process.env.NODE_ENV === 'development') {
-                                        logger.info('📍 Click en segmento narrativo', { anchorIdx, timestamp });
-                                    }
-
-                                    // ✅ Navegar al punto del timeline
-                                    // Nota: timelinePlayerRef se maneja dentro de DailyTimelineContainer
-                                    if (anchorIdx !== undefined) {
-                                        // Buscar el elemento del timeline player y hacer scroll
-                                        const timelinePlayerElement = document.querySelector('[data-timeline-player]');
-                                        if (timelinePlayerElement) {
-                                            timelinePlayerElement.scrollIntoView({
-                                                behavior: 'smooth',
-                                                block: 'start'
-                                            });
-                                        }
-
-                                        // Feedback visual
-                                        setSnackbar({
-                                            open: true,
-                                            message: `Navegando a ${timestamp || 'punto seleccionado'}`,
-                                            severity: 'info'
-                                        });
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                            <Button
+                                size="small"
+                                variant="outlined"
+                                startIcon={<TableChartIcon />}
+                                onClick={handleExportListToExcel}
+                            >
+                                Exportar lista a Excel
+                            </Button>
+                            <Pagination
+                                count={pagination.totalPages || Math.ceil((pagination.total || sessions.length) / limit)}
+                                page={page}
+                                onChange={(event, value) => {
+                                    setPage(value);
+                                    // Scroll al inicio del contenido
+                                    const content = document.getElementById('sesiones-tab-content');
+                                    if (content) {
+                                        content.scrollIntoView({ behavior: 'smooth', block: 'start' });
                                     }
                                 }}
+                                color="primary"
+                                size="large"
+                                siblingCount={2}
+                                boundaryCount={1}
+                                showFirstButton
+                                showLastButton
                             />
-                        </AccordionDetails>
-                    </Accordion>
-                </Box>
-            )}
+                        </Box>
+                    </Paper>
+                )}
 
-            {/* ✅ ELIMINADO: Botón PDF duplicado - usar el botón PDF de GlobalFiltersBar */}
-            {/* ✅ MANTENIDO: Botón Word específico para sesiones (no duplicado, es funcionalidad diferente) */}
-            {user?.role === 'ADMIN' && (() => {
-                // Determinar sessionIds para Word export
-                const wordSessionIds = (() => {
-                    if (selectedSessionId) {
-                        return [selectedSessionId];
-                    }
-                    if (currentDailySummary?.sessionIds && currentDailySummary.sessionIds.length > 0) {
-                        return currentDailySummary.sessionIds;
-                    }
-                    if (timelineSessionIds && timelineSessionIds.length > 0) {
-                        return timelineSessionIds;
-                    }
-                    return [];
-                })();
+                {/* Botones Exportar PDF - Movidos a GlobalFiltersBar */}
 
-                const hasWordSessions = wordSessionIds.length > 0;
-                const hasWordData = hasWordSessions && (currentDailySummary || selectedSession);
+                {/* ✅ NUEVO: Reproducción Temporal Operativa (reemplaza mapa y ranking) */}
+                <div style={{ margin: '0', padding: '0' }}>
+                    {/* ✅ Aviso visible cuando no hay sesiones para el día seleccionado (tras terminar la carga) */}
+                    {selectedVehicleId && selectedDay && !sessionsLoading && timelineSessionIds.length === 0 && (
+                        <Alert
+                            severity="warning"
+                            sx={{
+                                mx: 1,
+                                mb: 1,
+                                '&.MuiAlert-root': {
+                                    borderLeft: 'none',
+                                    backgroundColor: 'transparent',
+                                    backgroundImage: 'none'
+                                },
+                                '& .MuiAlert-icon': { display: 'none' },
+                                '& .MuiAlert-message': { whiteSpace: 'normal', overflow: 'visible', wordBreak: 'normal', color: 'text.primary' }
+                            }}
+                        >
+                            <Typography component="span" variant="body2">
+                                No se encontraron sesiones para el día seleccionado ({selectedDay}). Compruebe la fecha o intente actualizar.
+                            </Typography>
+                        </Alert>
+                    )}
+                    {/* Botón Vista Básica/Avanzada movido a la barra de filtros (GlobalFiltersBar) */}
 
-                return hasWordData ? (
-                    <div className="rounded-xl shadow-sm border border-slate-200 p-2" style={{ margin: '0 12px', backgroundColor: '#ffffff' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                            <h3 className="text-sm font-semibold text-white" style={{ backgroundColor: '#1e3a8a', padding: '8px 12px', borderRadius: '6px', margin: 0 }}>
-                                Exportar Word
-                            </h3>
-                            <FormacionReportButton
-                                type="visor"
-                                sessionIds={wordSessionIds}
-                                disabled={!hasWordData}
-                                variant="outlined"
-                                size="small"
-                            />
+                    {/* Vista básica (por defecto): no montar cuando no hay sesiones para evitar "Cargando resúmenes diarios..." */}
+                    {!useAdvancedTimeline && (timelineSessionIds.length > 0 || sessionsLoading) && (
+                        <DailyTimelineContainer
+                            selectedVehicleId={selectedVehicleId}
+                            selectedDay={selectedDay}
+                            currentDailySummary={currentDailySummary}
+                            vehicles={vehicles}
+                        />
+                    )}
+                    {/* Estado vacío centrado en el área de contenido cuando no hay sesiones (visible en la zona blanca) */}
+                    {selectedVehicleId && selectedDay && !sessionsLoading && timelineSessionIds.length === 0 && !useAdvancedTimeline && (
+                        <Box
+                            sx={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                minHeight: 280,
+                                py: 4,
+                                px: 2,
+                                bgcolor: 'background.paper',
+                                borderRadius: 2,
+                                border: '1px solid',
+                                borderColor: 'warning.light',
+                                mx: 1,
+                                mt: 1
+                            }}
+                        >
+                            <Typography variant="h6" color="text.secondary" sx={{ textAlign: 'center', mb: 1 }}>
+                                No se encontraron sesiones para el día seleccionado
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', whiteSpace: 'normal' }}>
+                                Fecha: {selectedDay}. Compruebe la fecha o intente actualizar.
+                            </Typography>
+                        </Box>
+                    )}
+
+                    {/* Vista avanzada: layout en fila para que el 3D no se superponga al hacer scroll */}
+                    {useAdvancedTimeline && selectedVehicleId && selectedDay && (
+                        <Box sx={{
+                            minHeight: '920px',
+                            height: 'auto',
+                            display: 'flex',
+                            flexDirection: 'row',
+                            gap: 2,
+                            overflow: 'visible',
+                            alignItems: 'flex-start'
+                        }}>
+                            {/* Columna principal: timeline + mapa */}
+                            <Box sx={{ flex: 1, minWidth: 0, minHeight: 700, display: 'flex', flexDirection: 'column', overflow: 'visible' }}>
+                                <DualTimelineViewer
+                                    mode="single"
+                                    primaryVehicleId={selectedVehicleId}
+                                    primaryDate={selectedDay}
+                                    comparisonSessionId={null}
+                                    onComparisonSelect={() => { /* noop */ }}
+                                    onPrimaryCurrentIdxChange={setPrimaryTimelineCurrentIdx}
+                                />
+                            </Box>
+                            {/* Columna derecha: Visualización 3D en el flujo (no superpuesta) */}
+                            {(() => {
+                                // Calcular datos 3D desde timelineData; índice sincronizado con posición del timeline (scrub/reproducción)
+                                const timeline = (timelineData as any)?.timeline;
+                                if (!timeline || timeline.length === 0) {
+                                    return null;
+                                }
+
+                                const currentIdx = primaryTimelineCurrentIdx !== null && primaryTimelineCurrentIdx >= 0 && primaryTimelineCurrentIdx < timeline.length
+                                    ? primaryTimelineCurrentIdx
+                                    : Math.floor(timeline.length / 2);
+                                const currentPoint = timeline[currentIdx];
+                                if (!currentPoint) return null;
+
+                                const currentTMs = (currentPoint as { tMs?: number }).tMs ?? new Date((currentPoint as { timestamp?: string }).timestamp ?? 0).getTime();
+                                const MEASUREMENT_WINDOW_MS = 5000;   // ventana preferente
+                                const MEASUREMENT_MAX_MS = 30000;    // usar medición más cercana hasta 30 s
+
+                                let roll = 0;
+                                let pitch = 0;
+                                let longitudinalAccel = 0;
+
+                                const measurements = mergedStabilityMeasurements.length > 0 ? mergedStabilityMeasurements : fullStabilityData?.measurements ?? [];
+                                if (measurements.length > 0) {
+                                    let nearest = { diff: Infinity, m: measurements[0] };
+                                    for (let i = 0; i < measurements.length; i++) {
+                                        const m = measurements[i];
+                                        const t = new Date(m.timestamp).getTime();
+                                        const diff = Math.abs(t - currentTMs);
+                                        if (diff < nearest.diff) {
+                                            nearest = { diff, m };
+                                        }
+                                    }
+                                    if (nearest.diff <= MEASUREMENT_MAX_MS) {
+                                        const m = nearest.m;
+                                        const ax = m.ax ?? 0;
+                                        const ay = m.ay ?? 0;
+                                        roll = (m.roll != null && m.roll !== 0) ? m.roll : (ay !== 0 ? Math.atan(ay / 9.81) * (180 / Math.PI) : 0);
+                                        pitch = (m.pitch != null && m.pitch !== 0) ? m.pitch : (ax !== 0 ? Math.atan(ax / 9.81) * (180 / Math.PI) : 0);
+                                        longitudinalAccel = ax;
+                                    }
+                                }
+
+                                if (roll === 0 && pitch === 0) {
+                                    const stabilityEvents = (timelineData as any)?.stabilityEvents ?? [];
+                                    let lateralAccel = currentPoint.stability?.lateralAccel ?? 0;
+                                    let longAccel = currentPoint.stability?.longitudinalAccel ?? 0;
+                                    if (lateralAccel === 0 && longAccel === 0 && stabilityEvents.length > 0) {
+                                        const withAnchor = stabilityEvents
+                                            .filter((e: { anchorIdx?: number }) => e.anchorIdx != null)
+                                            .map((e: { anchorIdx?: number; lateralAccel?: number; longitudinalAccel?: number }) => ({
+                                                e,
+                                                d: Math.abs((e.anchorIdx ?? 0) - currentIdx)
+                                            }))
+                                            .sort((a: { d: number }, b: { d: number }) => a.d - b.d)[0];
+                                        if (withAnchor?.e) {
+                                            lateralAccel = withAnchor.e.lateralAccel ?? 0;
+                                            longAccel = withAnchor.e.longitudinalAccel ?? 0;
+                                        }
+                                    }
+                                    roll = lateralAccel !== 0 ? Math.atan(lateralAccel / 9.81) * (180 / Math.PI) : 0;
+                                    pitch = longAccel !== 0 ? Math.atan(longAccel / 9.81) * (180 / Math.PI) : 0;
+                                    longitudinalAccel = longAccel;
+                                }
+
+                                const speed = currentPoint.speedKmh ?? 0;
+                                const acceleration = longitudinalAccel;
+
+                                const nextIdx = Math.min(currentIdx + 1, timeline.length - 1);
+                                const nextPoint = timeline[nextIdx];
+
+                                let yaw = 0;
+                                if (currentPoint && nextPoint &&
+                                    currentPoint.lat && currentPoint.lon &&
+                                    nextPoint.lat && nextPoint.lon) {
+                                    const lat1 = currentPoint.lat * Math.PI / 180;
+                                    const lat2 = nextPoint.lat * Math.PI / 180;
+                                    const dLon = (nextPoint.lon - currentPoint.lon) * Math.PI / 180;
+
+                                    const y = Math.sin(dLon) * Math.cos(lat2);
+                                    const x = Math.cos(lat1) * Math.sin(lat2) -
+                                        Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+
+                                    const bearing = Math.atan2(y, x) * 180 / Math.PI;
+                                    yaw = (bearing + 360) % 360;
+                                } else if (currentPoint?.heading !== undefined) {
+                                    yaw = currentPoint.heading;
+                                }
+
+                                const vehicle3DData = {
+                                    roll: Math.max(-45, Math.min(45, roll)),
+                                    pitch: Math.max(-45, Math.min(45, pitch)),
+                                    yaw,
+                                    speed,
+                                    acceleration
+                                };
+
+                                return (
+                                    <Paper
+                                        elevation={2}
+                                        sx={{
+                                            width: 280,
+                                            flexShrink: 0,
+                                            p: 2,
+                                            bgcolor: 'background.paper',
+                                            borderRadius: 2,
+                                            border: '1px solid',
+                                            borderColor: 'divider'
+                                        }}
+                                    >
+                                        <Typography variant="caption" fontWeight="bold" sx={{ mb: 1, display: 'block' }}>
+                                            Visualización 3D
+                                        </Typography>
+                                        <StabilityHUD3D
+                                            roll={vehicle3DData.roll}
+                                            pitch={vehicle3DData.pitch}
+                                            yaw={vehicle3DData.yaw}
+                                            speed={vehicle3DData.speed}
+                                            acceleration={vehicle3DData.acceleration}
+                                            size="medium"
+                                            showValues={true}
+                                            vehicleName={dailySummaries.find(s => s.vehicleId === selectedVehicleId)?.vehicleName ?? selectedVehicleId}
+                                        />
+                                    </Paper>
+                                );
+                            })()}
+                        </Box>
+                    )}
+                </div>
+
+                {/* ✅ NUEVO: Gráficas Avanzadas de Estabilidad */}
+                {timelineData && (stabilityDataForCharts.length > 0 || loadingStabilityData) && (
+                    <Box sx={{ mx: 1, my: 1 }}>
+                        <Accordion
+                            expanded={chartsExpanded}
+                            onChange={(_, isExpanded) => setChartsExpanded(isExpanded)}
+                            sx={{ border: '1px solid', borderColor: 'divider', boxShadow: 1 }}
+                        >
+                            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                    <Typography variant="subtitle1" fontWeight={600}>
+                                        📊 Gráficas Avanzadas de Estabilidad
+                                    </Typography>
+                                    {loadingStabilityData ? (
+                                        <CircularProgress size={16} thickness={5} />
+                                    ) : (
+                                        <Chip
+                                            label={`${stabilityDataForCharts.length} puntos${fullStabilityData ? ' (completos)' : ' (limitados)'}`}
+                                            size="small"
+                                            color={fullStabilityData ? 'success' : 'default'}
+                                            variant="outlined"
+                                        />
+                                    )}
+                                </Box>
+                            </AccordionSummary>
+                            <AccordionDetails sx={{ overflow: 'visible', display: 'block' }}>
+                                {loadingStabilityData ? (
+                                    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 4, gap: 2 }}>
+                                        <CircularProgress />
+                                        <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', maxWidth: '100%', whiteSpace: 'normal' }}>
+                                            Preparando gráficas de estabilidad
+                                        </Typography>
+                                    </Box>
+                                ) : stabilityDataForCharts.length > 0 ? (
+                                    <React.Suspense fallback={
+                                        <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+                                            <CircularProgress />
+                                        </Box>
+                                    }>
+                                        <StabilityChartsPanel data={stabilityDataForCharts} height={400} />
+                                    </React.Suspense>
+                                ) : (
+                                    <Box sx={{ p: 3, textAlign: 'center' }}>
+                                        <Typography variant="body1" color="text.secondary">
+                                            No hay datos de estabilidad disponibles para esta sesión
+                                        </Typography>
+                                    </Box>
+                                )}
+                            </AccordionDetails>
+                        </Accordion>
+                    </Box>
+                )}
+
+                {/* ✅ Reporte narrativo del día (DESPUÉS de gráficas; el de antes de gráficas está quitado en DailyTimelineContainer) */}
+                {timelineData && timelineSessionIds.length > 0 && (
+                    <Box sx={{ mx: 1, my: 1 }}>
+                        <Accordion
+                            expanded={narrativesExpanded}
+                            onChange={(_, isExpanded) => setNarrativesExpanded(isExpanded)}
+                            sx={{ border: '1px solid', borderColor: 'divider', boxShadow: 1 }}
+                        >
+                            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                    <Typography variant="subtitle1" fontWeight={600}>
+                                        📝 Reporte Narrativo del Día
+                                    </Typography>
+                                    {loadingNarrativas && (
+                                        <CircularProgress size={16} thickness={5} />
+                                    )}
+                                    {narrativas && (
+                                        <Chip
+                                            label={`${narrativas.totalSalidas} salidas, ${narrativas.totalIntervenciones} intervenciones`}
+                                            size="small"
+                                            color="primary"
+                                            variant="outlined"
+                                        />
+                                    )}
+                                </Box>
+                            </AccordionSummary>
+                            <AccordionDetails sx={{ overflow: 'visible', display: 'block' }}>
+                                <NarrativeViewer
+                                    narrativas={(narrativas as import('../../types/debug').NarrativasMetrics) || null}
+                                    isLoading={loadingNarrativas}
+                                    error={errorNarrativas ? new Error('Error al cargar narrativas') : null}
+                                    onSegmentClick={(anchorIdx, timestamp) => {
+                                        if (process.env.NODE_ENV === 'development') {
+                                            logger.info('📍 Click en segmento narrativo', { anchorIdx, timestamp });
+                                        }
+                                        if (anchorIdx !== undefined) {
+                                            const timelinePlayerElement = document.querySelector('[data-timeline-player]');
+                                            if (timelinePlayerElement) {
+                                                timelinePlayerElement.scrollIntoView({
+                                                    behavior: 'smooth',
+                                                    block: 'start'
+                                                });
+                                            }
+                                            setSnackbar({
+                                                open: true,
+                                                message: `Navegando a ${timestamp || 'punto seleccionado'}`,
+                                                severity: 'info'
+                                            });
+                                        }
+                                    }}
+                                />
+                            </AccordionDetails>
+                        </Accordion>
+                    </Box>
+                )}
+
+                {/* ✅ ELIMINADO: Botón PDF duplicado - usar el botón PDF de GlobalFiltersBar */}
+                {/* ✅ MANTENIDO: Botón Word específico para sesiones (no duplicado, es funcionalidad diferente) */}
+                {user?.role === 'ADMIN' && (() => {
+                    // Determinar sessionIds para Word export
+                    const wordSessionIds = (() => {
+                        if (selectedSessionId) {
+                            return [selectedSessionId];
+                        }
+                        if (currentDailySummary?.sessionIds && currentDailySummary.sessionIds.length > 0) {
+                            return currentDailySummary.sessionIds;
+                        }
+                        if (timelineSessionIds && timelineSessionIds.length > 0) {
+                            return timelineSessionIds;
+                        }
+                        return [];
+                    })();
+
+                    const hasWordSessions = wordSessionIds.length > 0;
+                    const hasWordData = hasWordSessions && (currentDailySummary || selectedSession);
+
+                    return hasWordData ? (
+                        <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                            <div className="flex justify-between items-center">
+                                <h3 className="text-sm font-semibold uppercase tracking-wide text-white px-4 py-3 rounded-t-lg" style={{ backgroundColor: '#1e3a8a' }}>
+                                    Exportar Word
+                                </h3>
+                                <FormacionReportButton
+                                    type="visor"
+                                    sessionIds={wordSessionIds}
+                                    disabled={!hasWordData}
+                                    variant="outlined"
+                                    size="small"
+                                />
+                            </div>
                         </div>
-                    </div>
-                ) : null;
-            })()}
+                    ) : null;
+                })()}
             </div>
 
 
-            {/* Modal para guardar caso de estudio */}
-            {currentDailySummary && routeData && (
-                <SaveCaseStudyModal
-                    open={saveCaseModalOpen}
-                    onClose={() => setSaveCaseModalOpen(false)}
-                    sessionData={{
-                        sessionId: currentDailySummary.sessionIds?.[0] || '',
-                        vehicleId: selectedVehicleId,
-                        vehicleName: currentDailySummary.vehicleName,
-                        date: selectedDay,
-                        duration: currentDailySummary.totalDurationSeconds || 0,
-                        distance: currentDailySummary.totalDistanceKm || 0,
-                        avgSpeed: currentDailySummary.avgSpeed || 0,
-                        maxSpeed: currentDailySummary.maxSpeed || 0,
-                        eventCount: currentDailySummary.totalEvents || 0,
-                        rotativoTime: undefined // No disponible en DailySummary
-                    }}
-                    onSuccess={() => {
-                        setSnackbar({
-                            open: true,
-                            message: '✅ Caso de estudio guardado correctamente',
-                            severity: 'success'
-                        });
-                    }}
-                />
-            )}
+            {/* Modal para guardar caso de estudio - siempre montado para que "Añadir nuevo caso" lo abra */}
+            <SaveCaseStudyModal
+                open={saveCaseModalOpen}
+                onClose={() => setSaveCaseModalOpen(false)}
+                sessionData={currentDailySummary && routeData && selectedVehicleId && selectedDay ? {
+                    sessionId: currentDailySummary.sessionIds?.[0] || '',
+                    vehicleId: selectedVehicleId,
+                    vehicleName: currentDailySummary.vehicleName,
+                    date: selectedDay,
+                    duration: currentDailySummary.totalDurationSeconds || 0,
+                    distance: currentDailySummary.totalDistanceKm || 0,
+                    avgSpeed: currentDailySummary.avgSpeed || 0,
+                    maxSpeed: currentDailySummary.maxSpeed || 0,
+                    eventCount: currentDailySummary.totalEvents || 0,
+                    rotativoTime: undefined
+                } : null}
+                onSuccess={() => {
+                    setSnackbar({
+                        open: true,
+                        message: '✅ Caso de estudio guardado correctamente',
+                        severity: 'success'
+                    });
+                }}
+            />
 
             {/* Modal para evaluar sesión */}
             {currentDailySummary && routeData && (

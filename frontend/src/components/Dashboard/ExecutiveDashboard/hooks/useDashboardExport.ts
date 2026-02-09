@@ -352,13 +352,14 @@ export const useDashboardExport = () => {
                     vehicleCount: filters.vehicles?.length || 0
                 });
 
-                const response = await apiService.get<{ success: boolean; data: any[] }>(
+                const response = await apiService.get<any[]>(
                     `/api/stability-events?${params.toString()}`
                 );
 
-                if (response.success && response.data && response.data.length > 0) {
-                    logger.info('Incidencias obtenidas para PDF', { count: response.data.length });
-                    allIncidentsRows = response.data.map((event: any) => {
+                const incidentsList = Array.isArray(response.data) ? response.data : [];
+                if (response.success && incidentsList.length > 0) {
+                    logger.info('Incidencias obtenidas para PDF', { count: incidentsList.length });
+                    allIncidentsRows = incidentsList.map((event: any) => {
                         const vehicleLabel = formatVehicleLabel({
                             vehicleName: event.vehicle_name || event.vehicleName,
                             vehicleId: event.vehicle_id || event.vehicleId,
@@ -1106,17 +1107,19 @@ export const useDashboardExport = () => {
                     : 'Sin datos';
 
                 // ✅ CORRECCIÓN: Usar función helper para formatear vehículo
+                const v = vehicle as { name?: string | null; plate?: string | null; licensePlate?: string | null; identifier?: string | null };
                 const vehicleLabel = formatVehicleLabel({
-                    vehicleName: vehicle.vehicleName,
-                    vehicleId: vehicle.vehicleId,
-                    name: (vehicle as any).name,
-                    plate: (vehicle as any).plate,
-                    licensePlate: (vehicle as any).licensePlate,
-                    identifier: (vehicle as any).identifier
+                    vehicleName: vehicle.vehicleName != null ? vehicle.vehicleName : undefined,
+                    vehicleId: vehicle.vehicleId != null ? vehicle.vehicleId : undefined,
+                    name: v.name != null ? v.name : undefined,
+                    plate: v.plate != null ? v.plate : undefined,
+                    licensePlate: v.licensePlate != null ? v.licensePlate : undefined,
+                    identifier: v.identifier != null ? v.identifier : undefined
                 });
 
+                const firstCell = (vehicleLabel == null || vehicleLabel === '') ? undefined : String(vehicleLabel);
                 return [
-                    vehicleLabel,
+                    firstCell ?? undefined,
                     formatNumber(samples),
                     formatSecondsToClock(duration),
                     formatKm(distance),

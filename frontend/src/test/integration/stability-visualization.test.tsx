@@ -95,7 +95,7 @@ describe('Stability Visualization', () => {
         const { container } = render(
             <EventDetailsModal
                 open={true}
-                onClose={() => {}}
+                onClose={() => { /* noop */ }}
                 events={mockEvents}
                 location={mockLocation}
                 coordinates={mockCoordinates}
@@ -168,7 +168,7 @@ describe('Stability Visualization', () => {
         const { container } = render(
             <EventDetailsModal
                 open={true}
-                onClose={() => {}}
+                onClose={() => { /* noop */ }}
                 events={mockEventsPartial}
                 location={mockLocation}
                 coordinates={mockCoordinates}
@@ -222,7 +222,7 @@ describe('Stability Visualization', () => {
             const { container, unmount } = render(
                 <EventDetailsModal
                     open={true}
-                    onClose={() => {}}
+                    onClose={() => { /* noop */ }}
                     events={mockEvent}
                     location={mockLocation}
                     coordinates={mockCoordinates}
@@ -257,7 +257,7 @@ describe('Stability Visualization', () => {
         const { container } = render(
             <EventDetailsModal
                 open={true}
-                onClose={() => {}}
+                onClose={() => { /* noop */ }}
                 events={mockEventOutOfRange}
                 location={mockLocation}
                 coordinates={mockCoordinates}

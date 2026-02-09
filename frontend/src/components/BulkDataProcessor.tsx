@@ -1,29 +1,25 @@
-import {
-    Storage as DataIcon,
-    Error as ErrorIcon,
-    ExpandMore as ExpandIcon,
-    Speed as ProcessIcon,
-    PlayArrow as StartIcon,
-    CheckCircle as SuccessIcon
-} from '@mui/icons-material';
-import {
-    Accordion,
-    AccordionDetails,
-    AccordionSummary,
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Divider,
-    Grid,
-    List,
-    ListItem,
-    ListItemText,
-    Typography
-} from '@mui/material';
+import SuccessIcon from '@mui/icons-material/CheckCircle';
+import ErrorIcon from '@mui/icons-material/Error';
+import ExpandIcon from '@mui/icons-material/ExpandMore';
+import StartIcon from '@mui/icons-material/PlayArrow';
+import ProcessIcon from '@mui/icons-material/Speed';
+import DataIcon from '@mui/icons-material/Storage';
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Divider from '@mui/material/Divider';
+import Grid from '@mui/material/Grid';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemText from '@mui/material/ListItemText';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
 import { apiService } from '../services/api';
 import { logger } from '../utils/logger';
@@ -203,7 +199,7 @@ const BulkDataProcessor: React.FC = () => {
                         </Typography>
 
                         {overview.stats.vehicles.map((vehicle, idx) => (
-                            <Accordion key={idx} sx={{ mb: 1 }}>
+                            <Accordion key={(vehicle as { id?: string }).id ?? `vehicle-${idx}-${(vehicle as { name?: string }).name}`} sx={{ mb: 1 }}>
                                 <AccordionSummary expandIcon={<ExpandIcon />}>
                                     <Box sx={{ display: 'flex', alignItems: 'center', width: '100%' }}>
                                         <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
@@ -336,7 +332,7 @@ const BulkDataProcessor: React.FC = () => {
                                 </Typography>
                                 <List dense>
                                     {processingSummary.results.errors.map((error, idx) => (
-                                        <ListItem key={idx}>
+                                        <ListItem key={`err-${idx}-${String(error).slice(0, 40)}`}>
                                             <ListItemText
                                                 primary={error}
                                                 sx={{ '& .MuiListItemText-primary': { color: 'error.main' } }}
@@ -360,7 +356,7 @@ const BulkDataProcessor: React.FC = () => {
                                     <AccordionDetails>
                                         <List dense>
                                             {processingSummary.results.details.map((detail, idx) => (
-                                                <ListItem key={idx}>
+                                                <ListItem key={`detail-${idx}-${(detail as { file?: string }).file ?? idx}`}>
                                                     <ListItemText
                                                         primary={`${detail.vehicleName} - ${detail.sessionKey}`}
                                                         secondary={

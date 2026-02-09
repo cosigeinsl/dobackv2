@@ -9,27 +9,23 @@
  * @date 2025-10-12
  */
 
-import {
-    CheckCircle as CheckIcon,
-    ErrorOutline as EventIcon,
-    Description as FileIcon,
-    Warning as WarningIcon
-} from '@mui/icons-material';
-import {
-    Box,
-    Button,
-    Card,
-    Chip,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    Divider,
-    List,
-    ListItem,
-    Stack,
-    Typography
-} from '@mui/material';
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import FileIcon from '@mui/icons-material/Description';
+import EventIcon from '@mui/icons-material/ErrorOutline';
+import WarningIcon from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import Chip from '@mui/material/Chip';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 
 interface SessionEvent {

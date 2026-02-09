@@ -12,53 +12,43 @@
  * @date 2026-01-13
  */
 
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import {
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    Box,
-    IconButton,
-    Typography,
-    Grid,
-    Paper,
-    CircularProgress,
-    Alert,
-    Button,
-    Slider,
-    Tooltip,
-    Chip,
-    ToggleButton,
-    ToggleButtonGroup,
-    LinearProgress,
-    Divider
-} from '@mui/material';
-import {
-    Close as CloseIcon,
-    CompareArrows as CompareIcon,
-    PlayArrow as PlayIcon,
-    Pause as PauseIcon,
-    Replay as ReplayIcon,
-    FastForward as FastForwardIcon,
-    Speed as SpeedIcon,
-    Sync as SyncIcon,
-    SyncDisabled as SyncDisabledIcon,
-    SwapHoriz as SwapIcon,
-    SkipNext as SkipNextIcon,
-    SkipPrevious as SkipPreviousIcon,
-    DirectionsCar as VehicleIcon,
-    MyLocation as LocationIcon,
-    Warning as WarningIcon,
-    Speed as SpeedoIcon,
-    Timer as TimerIcon,
-    Route as RouteIcon,
-    Event as EventIcon
-} from '@mui/icons-material';
+import CloseIcon from '@mui/icons-material/Close';
+import CompareIcon from '@mui/icons-material/CompareArrows';
+import VehicleIcon from '@mui/icons-material/DirectionsCar';
+import EventIcon from '@mui/icons-material/Event';
+import LocationIcon from '@mui/icons-material/MyLocation';
+import PauseIcon from '@mui/icons-material/Pause';
+import PlayIcon from '@mui/icons-material/PlayArrow';
+import ReplayIcon from '@mui/icons-material/Replay';
+import RouteIcon from '@mui/icons-material/Route';
+import { default as SpeedIcon, default as SpeedoIcon } from '@mui/icons-material/Speed';
+import SwapIcon from '@mui/icons-material/SwapHoriz';
+import SyncIcon from '@mui/icons-material/Sync';
+import SyncDisabledIcon from '@mui/icons-material/SyncDisabled';
+import TimerIcon from '@mui/icons-material/Timer';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import LinearProgress from '@mui/material/LinearProgress';
+import Paper from '@mui/material/Paper';
+import Slider from '@mui/material/Slider';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { apiService } from '../../services/api';
+import { formatDistance, formatDuration, formatSpeed } from '../../utils/formatters';
+import { logger } from '../../utils/logger';
 import RouteMapComponent from '../maps/RouteMapComponent';
 import { VehicleSessionSelector } from '../selectors/VehicleSessionSelector';
-import { apiService } from '../../services/api';
-import { logger } from '../../utils/logger';
-import { formatDuration, formatDistance, formatSpeed } from '../../utils/formatters';
 
 interface DualVisorComparisonProps {
     open: boolean;
@@ -167,18 +157,27 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
         try {
             logger.info(`🔍 Cargando datos para sesión ${side}:`, sessionId);
 
-            const routeResponse = await apiService.get(`/api/stability/session/${sessionId}/data`);
+            interface SessionRouteResponse {
+                startTime?: string;
+                endTime?: string;
+                gpsData?: Array<{ latitude: number; longitude: number; speed?: number; timestamp: string }>;
+                sessionId?: string;
+                vehicleId?: string;
+                vehicleName?: string;
+                events?: unknown[];
+            }
+            const routeResponse = await apiService.get<SessionRouteResponse>(`/api/stability/session/${sessionId}/data`);
 
             if (!routeResponse.success || !routeResponse.data) {
                 throw new Error('No se pudieron cargar los datos de la sesión');
             }
 
             const data = routeResponse.data;
-            
+
             // Calcular duración en segundos
             const startTime = data.startTime ? new Date(data.startTime) : null;
             const endTime = data.endTime ? new Date(data.endTime) : null;
-            const durationSeconds = startTime && endTime 
+            const durationSeconds = startTime && endTime
                 ? Math.floor((endTime.getTime() - startTime.getTime()) / 1000)
                 : 0;
 
@@ -193,23 +192,23 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                     const lat2 = curr.latitude * Math.PI / 180;
                     const dLat = (curr.latitude - prev.latitude) * Math.PI / 180;
                     const dLon = (curr.longitude - prev.longitude) * Math.PI / 180;
-                    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-                              Math.cos(lat1) * Math.cos(lat2) *
-                              Math.sin(dLon/2) * Math.sin(dLon/2);
-                    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                        Math.cos(lat1) * Math.cos(lat2) *
+                        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+                    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
                     totalDistance += 6371000 * c; // Radio de la Tierra en metros
                 }
             }
 
             // Calcular velocidad promedio
-            const speeds = data.gpsData?.map(g => g.speed || 0).filter(s => s > 0) || [];
-            const avgSpeed = speeds.length > 0 
-                ? speeds.reduce((a, b) => a + b, 0) / speeds.length 
+            const speeds = data.gpsData?.map((g: { speed?: number }) => g.speed || 0).filter((s: number) => s > 0) || [];
+            const avgSpeed = speeds.length > 0
+                ? speeds.reduce((a: number, b: number) => a + b, 0) / speeds.length
                 : 0;
             const maxSpeed = speeds.length > 0 ? Math.max(...speeds) : 0;
 
             // Convertir gpsData a formato route (array de puntos con lat/lng)
-            const route = data.gpsData?.map(g => ({
+            const route = data.gpsData?.map((g: { latitude: number; longitude: number; timestamp: string; speed?: number }) => ({
                 lat: g.latitude,
                 lng: g.longitude,
                 timestamp: g.timestamp,
@@ -218,8 +217,8 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
 
             const sessionData: SessionData = {
                 sessionId: data.sessionId || sessionId,
-                vehicleId: data.vehicleId,
-                vehicleName: data.vehicleName || `Vehículo ${data.vehicleId}`,
+                vehicleId: data.vehicleId ?? '',
+                vehicleName: data.vehicleName || `Vehículo ${data.vehicleId ?? ''}`,
                 date: data.startTime ? new Date(data.startTime).toISOString().split('T')[0] : '',
                 duration: durationSeconds,
                 distance: totalDistance,
@@ -232,7 +231,7 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
             };
 
             setData(sessionData);
-            
+
             // Reset playback al cargar nueva sesión
             if (side === 'A') {
                 setPlaybackA({ isPlaying: false, currentTime: 0, playbackSpeed: globalSpeed });
@@ -278,34 +277,34 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
             const routeLength = sessionData.route.length;
             const tickInterval = 100; // Actualizar cada 100ms
             const totalDuration = sessionData.duration * 1000; // en ms
-            
+
             intervalRef.current = setInterval(() => {
                 setPlayback(prev => {
                     const newTime = prev.currentTime + (tickInterval / 1000) * prev.playbackSpeed;
-                    
+
                     if (newTime >= sessionData.duration) {
                         if (intervalRef.current) {
                             clearInterval(intervalRef.current);
                         }
                         return { ...prev, isPlaying: false, currentTime: sessionData.duration };
                     }
-                    
+
                     // Calcular posición en la ruta
                     const progress = newTime / sessionData.duration;
                     const newPosition = Math.floor(progress * routeLength);
                     setPosition(Math.min(newPosition, routeLength - 1));
-                    
+
                     // Actualizar eventos visibles
                     const visibleEvents = sessionData.events.filter((event: any) => {
                         const eventTime = event.timestamp ? new Date(event.timestamp).getTime() : 0;
-                        const startTime = sessionData.route[0]?.timestamp 
-                            ? new Date(sessionData.route[0].timestamp).getTime() 
+                        const startTime = sessionData.route[0]?.timestamp
+                            ? new Date(sessionData.route[0].timestamp).getTime()
                             : 0;
                         const elapsed = (eventTime - startTime) / 1000;
                         return elapsed <= newTime;
                     });
                     setVisibleEvents(visibleEvents);
-                    
+
                     return { ...prev, currentTime: newTime };
                 });
             }, tickInterval);
@@ -348,7 +347,7 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
 
     const togglePlayPause = useCallback(() => {
         const isAnyPlaying = playbackA.isPlaying || playbackB.isPlaying;
-        
+
         if (syncPlayback) {
             if (isAnyPlaying) {
                 pausePlayback('both');
@@ -383,19 +382,19 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
     // Intercambiar sesiones
     const handleSwap = () => {
         pausePlayback('both');
-        
+
         const tempVehicle = vehicleIdA;
         const tempSession = sessionIdA;
         const tempData = sessionDataA;
-        
+
         setVehicleIdA(vehicleIdB);
         setSessionIdA(sessionIdB);
         setSessionDataA(sessionDataB);
-        
+
         setVehicleIdB(tempVehicle);
         setSessionIdB(tempSession);
         setSessionDataB(tempData);
-        
+
         resetPlayback('both');
     };
 
@@ -447,24 +446,24 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                         Comparador Dual de Sesiones
                     </Typography>
                     {bothSessionsLoaded && (
-                        <Chip 
-                            label="2 sesiones cargadas" 
-                            size="small" 
-                            sx={{ bgcolor: 'rgba(255,255,255,0.2)', color: 'white' }} 
+                        <Chip
+                            label="2 sesiones cargadas"
+                            size="small"
+                            sx={{ bgcolor: 'rgba(255,255,255,0.2)', color: 'white' }}
                         />
                     )}
                 </Box>
                 <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                     {/* Control de sincronización */}
                     <Tooltip title={syncPlayback ? 'Reproducción sincronizada' : 'Reproducción independiente'}>
-                        <IconButton 
+                        <IconButton
                             onClick={() => setSyncPlayback(!syncPlayback)}
                             sx={{ color: 'white' }}
                         >
                             {syncPlayback ? <SyncIcon /> : <SyncDisabledIcon />}
                         </IconButton>
                     </Tooltip>
-                    
+
                     {bothSessionsLoaded && (
                         <Tooltip title="Intercambiar sesiones">
                             <IconButton onClick={handleSwap} sx={{ color: 'white' }}>
@@ -472,7 +471,7 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                             </IconButton>
                         </Tooltip>
                     )}
-                    
+
                     <IconButton onClick={onClose} sx={{ color: 'white' }}>
                         <CloseIcon />
                     </IconButton>
@@ -488,30 +487,30 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
 
                 {/* Controles de reproducción globales */}
                 {bothSessionsLoaded && (
-                    <Paper 
-                        elevation={2} 
-                        sx={{ 
-                            mx: 1, 
-                            mt: 1, 
-                            p: 1.5, 
-                            display: 'flex', 
-                            alignItems: 'center', 
+                    <Paper
+                        elevation={2}
+                        sx={{
+                            mx: 1,
+                            mt: 1,
+                            p: 1.5,
+                            display: 'flex',
+                            alignItems: 'center',
                             gap: 2,
                             bgcolor: 'white'
                         }}
                     >
                         {/* Play/Pause */}
-                        <IconButton 
+                        <IconButton
                             onClick={togglePlayPause}
-                            sx={{ 
-                                bgcolor: 'primary.main', 
+                            sx={{
+                                bgcolor: 'primary.main',
                                 color: 'white',
                                 '&:hover': { bgcolor: 'primary.dark' }
                             }}
                         >
                             {isPlaying ? <PauseIcon /> : <PlayIcon />}
                         </IconButton>
-                        
+
                         {/* Reset */}
                         <Tooltip title="Reiniciar">
                             <IconButton onClick={() => resetPlayback('both')}>
@@ -524,9 +523,9 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                             <Typography variant="caption" sx={{ minWidth: 50 }}>
                                 {formatDuration(playbackA.currentTime)}
                             </Typography>
-                            <LinearProgress 
-                                variant="determinate" 
-                                value={Math.max(progressA, progressB)} 
+                            <LinearProgress
+                                variant="determinate"
+                                value={Math.max(progressA, progressB)}
                                 sx={{ flex: 1, height: 8, borderRadius: 4 }}
                             />
                             <Typography variant="caption" sx={{ minWidth: 50, textAlign: 'right' }}>
@@ -557,11 +556,11 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                 {/* Área de los dos visores */}
                 <Box sx={{ flex: 1, display: 'flex', gap: 1, p: 1, overflow: 'hidden' }}>
                     {/* Visor A */}
-                    <Paper 
-                        elevation={3} 
-                        sx={{ 
-                            flex: 1, 
-                            display: 'flex', 
+                    <Paper
+                        elevation={3}
+                        sx={{
+                            flex: 1,
+                            display: 'flex',
                             flexDirection: 'column',
                             borderRadius: 2,
                             overflow: 'hidden',
@@ -569,9 +568,9 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                         }}
                     >
                         {/* Header Sesión A */}
-                        <Box sx={{ 
-                            bgcolor: '#3b82f6', 
-                            color: 'white', 
+                        <Box sx={{
+                            bgcolor: '#3b82f6',
+                            color: 'white',
                             p: 1.5,
                             display: 'flex',
                             justifyContent: 'space-between',
@@ -598,26 +597,26 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                             <>
                                 {/* HUD de estadísticas */}
                                 <Box sx={{ px: 1.5, py: 1, bgcolor: '#eff6ff', display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                                    <Chip 
-                                        icon={<TimerIcon />} 
+                                    <Chip
+                                        icon={<TimerIcon />}
                                         label={formatDuration(playbackA.currentTime)}
                                         size="small"
                                         color="primary"
                                     />
-                                    <Chip 
-                                        icon={<SpeedoIcon />} 
+                                    <Chip
+                                        icon={<SpeedoIcon />}
                                         label={`${currentPointA?.speed?.toFixed(0) || 0} km/h`}
                                         size="small"
                                         variant="outlined"
                                     />
-                                    <Chip 
-                                        icon={<RouteIcon />} 
+                                    <Chip
+                                        icon={<RouteIcon />}
                                         label={formatDistance(sessionDataA.distance * (progressA / 100))}
                                         size="small"
                                         variant="outlined"
                                     />
-                                    <Chip 
-                                        icon={<EventIcon />} 
+                                    <Chip
+                                        icon={<EventIcon />}
                                         label={`${visibleEventsA.length}/${sessionDataA.eventCount} eventos`}
                                         size="small"
                                         color={visibleEventsA.length > 5 ? 'error' : 'default'}
@@ -635,8 +634,6 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                                             route={sessionDataA.route.slice(0, currentPositionA + 1)}
                                             events={visibleEventsA}
                                             vehicleName={sessionDataA.vehicleName}
-                                            showVehicleMarker={true}
-                                            vehiclePosition={currentPointA ? { lat: currentPointA.lat, lng: currentPointA.lng } : undefined}
                                         />
                                     ) : (
                                         <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: '#f5f5f5' }}>
@@ -677,7 +674,7 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                                                 setCurrentPositionA(Math.min(newPos, sessionDataA.route.length - 1));
                                             }
                                         }}
-                                        sx={{ 
+                                        sx={{
                                             color: '#3b82f6',
                                             '& .MuiSlider-thumb': { width: 16, height: 16 }
                                         }}
@@ -695,11 +692,11 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                     </Paper>
 
                     {/* Visor B */}
-                    <Paper 
-                        elevation={3} 
-                        sx={{ 
-                            flex: 1, 
-                            display: 'flex', 
+                    <Paper
+                        elevation={3}
+                        sx={{
+                            flex: 1,
+                            display: 'flex',
                             flexDirection: 'column',
                             borderRadius: 2,
                             overflow: 'hidden',
@@ -707,9 +704,9 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                         }}
                     >
                         {/* Header Sesión B */}
-                        <Box sx={{ 
-                            bgcolor: '#10b981', 
-                            color: 'white', 
+                        <Box sx={{
+                            bgcolor: '#10b981',
+                            color: 'white',
                             p: 1.5,
                             display: 'flex',
                             justifyContent: 'space-between',
@@ -736,26 +733,26 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                             <>
                                 {/* HUD de estadísticas */}
                                 <Box sx={{ px: 1.5, py: 1, bgcolor: '#f0fdf4', display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                                    <Chip 
-                                        icon={<TimerIcon />} 
+                                    <Chip
+                                        icon={<TimerIcon />}
                                         label={formatDuration(playbackB.currentTime)}
                                         size="small"
                                         sx={{ bgcolor: '#10b981', color: 'white' }}
                                     />
-                                    <Chip 
-                                        icon={<SpeedoIcon />} 
+                                    <Chip
+                                        icon={<SpeedoIcon />}
                                         label={`${currentPointB?.speed?.toFixed(0) || 0} km/h`}
                                         size="small"
                                         variant="outlined"
                                     />
-                                    <Chip 
-                                        icon={<RouteIcon />} 
+                                    <Chip
+                                        icon={<RouteIcon />}
                                         label={formatDistance(sessionDataB.distance * (progressB / 100))}
                                         size="small"
                                         variant="outlined"
                                     />
-                                    <Chip 
-                                        icon={<EventIcon />} 
+                                    <Chip
+                                        icon={<EventIcon />}
                                         label={`${visibleEventsB.length}/${sessionDataB.eventCount} eventos`}
                                         size="small"
                                         color={visibleEventsB.length > 5 ? 'error' : 'default'}
@@ -773,8 +770,6 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                                             route={sessionDataB.route.slice(0, currentPositionB + 1)}
                                             events={visibleEventsB}
                                             vehicleName={sessionDataB.vehicleName}
-                                            showVehicleMarker={true}
-                                            vehiclePosition={currentPointB ? { lat: currentPointB.lat, lng: currentPointB.lng } : undefined}
                                         />
                                     ) : (
                                         <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: '#f5f5f5' }}>
@@ -815,7 +810,7 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                                                 setCurrentPositionB(Math.min(newPos, sessionDataB.route.length - 1));
                                             }
                                         }}
-                                        sx={{ 
+                                        sx={{
                                             color: '#10b981',
                                             '& .MuiSlider-thumb': { width: 16, height: 16 }
                                         }}
@@ -859,7 +854,7 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                             <Grid item xs={4}><Typography variant="body2" fontWeight="bold">{formatDuration(sessionDataA.duration)}</Typography></Grid>
                             <Grid item xs={4}><Typography variant="body2" fontWeight="bold">{formatDuration(sessionDataB.duration)}</Typography></Grid>
                             <Grid item xs={2}>
-                                <Chip 
+                                <Chip
                                     label={`${sessionDataA.duration > sessionDataB.duration ? '+' : ''}${Math.round((sessionDataA.duration - sessionDataB.duration) / 60)} min`}
                                     size="small"
                                     color={sessionDataA.duration > sessionDataB.duration ? 'warning' : 'success'}
@@ -871,7 +866,7 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                             <Grid item xs={4}><Typography variant="body2" fontWeight="bold">{formatDistance(sessionDataA.distance)}</Typography></Grid>
                             <Grid item xs={4}><Typography variant="body2" fontWeight="bold">{formatDistance(sessionDataB.distance)}</Typography></Grid>
                             <Grid item xs={2}>
-                                <Chip 
+                                <Chip
                                     label={`${((sessionDataA.distance - sessionDataB.distance) / sessionDataB.distance * 100).toFixed(0)}%`}
                                     size="small"
                                     variant="outlined"
@@ -883,7 +878,7 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                             <Grid item xs={4}><Typography variant="body2" fontWeight="bold">{sessionDataA.eventCount}</Typography></Grid>
                             <Grid item xs={4}><Typography variant="body2" fontWeight="bold">{sessionDataB.eventCount}</Typography></Grid>
                             <Grid item xs={2}>
-                                <Chip 
+                                <Chip
                                     label={`${sessionDataA.eventCount < sessionDataB.eventCount ? '' : '+'}${sessionDataA.eventCount - sessionDataB.eventCount}`}
                                     size="small"
                                     color={sessionDataA.eventCount < sessionDataB.eventCount ? 'success' : 'error'}
@@ -895,7 +890,7 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                             <Grid item xs={4}><Typography variant="body2" fontWeight="bold">{formatSpeed(sessionDataA.avgSpeed)}</Typography></Grid>
                             <Grid item xs={4}><Typography variant="body2" fontWeight="bold">{formatSpeed(sessionDataB.avgSpeed)}</Typography></Grid>
                             <Grid item xs={2}>
-                                <Chip 
+                                <Chip
                                     label={`${(sessionDataA.avgSpeed - sessionDataB.avgSpeed).toFixed(1)} km/h`}
                                     size="small"
                                     variant="outlined"

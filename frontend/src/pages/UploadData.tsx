@@ -1,32 +1,28 @@
 
-import {
-    CloudUpload as CloudUploadIcon,
-    FlashOn as RotativoIcon,
-    Memory as MemoryIcon,
-    Public as GpsIcon,
-    ShowChart as StabilityIcon
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    FormControl,
-    Grid,
-    InputLabel,
-    MenuItem,
-    Paper,
-    Select,
-    Step,
-    StepLabel,
-    Stepper,
-    Tab,
-    Tabs,
-    Typography
-} from '@mui/material';
+import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+import RotativoIcon from '@mui/icons-material/FlashOn';
+import MemoryIcon from '@mui/icons-material/Memory';
+import GpsIcon from '@mui/icons-material/Public';
+import StabilityIcon from '@mui/icons-material/ShowChart';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import FormControl from '@mui/material/FormControl';
+import Grid from '@mui/material/Grid';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
 import type { SelectChangeEvent } from '@mui/material/Select';
+import Select from '@mui/material/Select';
+import Step from '@mui/material/Step';
+import StepLabel from '@mui/material/StepLabel';
+import Stepper from '@mui/material/Stepper';
 import { styled } from '@mui/material/styles';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
 import { useEffect, useState, type ReactNode, type SyntheticEvent } from 'react';
 import BackButton from '../components/BackButton';
 import MassUpload from '../components/MassUpload';
@@ -296,9 +292,10 @@ const UploadData = () => {
             } else {
                 setError(response.error ?? response.message ?? 'Error al subir el archivo.');
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const e = err as { response?: { data?: { error?: string; message?: string } }; message?: string };
             const errorMessage =
-                err?.response?.data?.error || err?.response?.data?.message || err?.message || 'Error al subir el archivo.';
+                e?.response?.data?.error || e?.response?.data?.message || e?.message || 'Error al subir el archivo.';
             setError(errorMessage);
         } finally {
             setLoading(false);
@@ -559,7 +556,7 @@ const UploadData = () => {
                         Procesamiento masivo de datos (beta)
                     </Typography>
                     <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-                        Esta pesta�a se encuentra en modo prueba para validar integraciones masivas. Usa la pesta�a "Subida simple" para cargar sesiones manuales.
+                        Esta pesta�a se encuentra en modo prueba para validar integraciones masivas. Usa la pesta�a &quot;Subida simple&quot; para cargar sesiones manuales.
                     </Typography>
                     <Alert severity="info" sx={{ mb: 3 }}>
                         <Typography variant="body2">

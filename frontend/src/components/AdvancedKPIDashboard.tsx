@@ -1,28 +1,24 @@
-import {
-    DirectionsCar as CarIcon,
-    Error as ErrorIcon,
-    Info as InfoIcon,
-    LocationOn as LocationIcon,
-    Refresh as RefreshIcon,
-    Settings as SettingsIcon,
-    Speed as SpeedIcon,
-    Timeline as TimelineIcon,
-    Warning as WarningIcon
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Divider,
-    Grid,
-    IconButton,
-    Paper,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import CarIcon from '@mui/icons-material/DirectionsCar';
+import ErrorIcon from '@mui/icons-material/Error';
+import InfoIcon from '@mui/icons-material/Info';
+import LocationIcon from '@mui/icons-material/LocationOn';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import SettingsIcon from '@mui/icons-material/Settings';
+import SpeedIcon from '@mui/icons-material/Speed';
+import TimelineIcon from '@mui/icons-material/Timeline';
+import WarningIcon from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Divider from '@mui/material/Divider';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 // import { styled } from '@mui/material/styles'; // Removido para evitar errores
 import React, { useEffect, useState } from 'react';
 
@@ -43,7 +39,7 @@ interface AdvancedKPIData {
     eventBoxes: KPICard[];
     statsBoxes: KPICard[];
     operationalKeys: KPICard[];
-    rawData: any;
+    rawData: Record<string, unknown>;
 }
 
 interface AdvancedKPIDashboardProps {
@@ -52,7 +48,7 @@ interface AdvancedKPIDashboardProps {
 }
 
 // Componentes estilizados
-const DashboardContainer = (props: any) => (
+const DashboardContainer = (props: React.ComponentProps<typeof Box>) => (
     <Box
         sx={{
             padding: 3,
@@ -63,7 +59,7 @@ const DashboardContainer = (props: any) => (
     />
 );
 
-const SectionTitle = (props: any) => (
+const SectionTitle = (props: React.ComponentProps<typeof Typography>) => (
     <Typography
         variant="h6"
         sx={{
@@ -81,14 +77,16 @@ const SectionTitle = (props: any) => (
     />
 );
 
-const KPICard = ({ status, ...props }: any) => (
+const KPICard = ({ status, $status, ...props }: { status?: string; $status?: string } & React.ComponentProps<typeof Card>) => {
+    const s = status ?? $status;
+    return (
     <Card
         sx={{
             height: '100%',
             transition: 'all 0.3s ease',
-            border: `2px solid ${status === 'danger' ? 'error.main' :
-                    status === 'warning' ? 'warning.main' :
-                        'success.main'
+            border: `2px solid ${s === 'danger' ? 'error.main' :
+                s === 'warning' ? 'warning.main' :
+                    'success.main'
                 }`,
             '&:hover': {
                 transform: 'translateY(-2px)',
@@ -97,24 +95,26 @@ const KPICard = ({ status, ...props }: any) => (
         }}
         {...props}
     />
-);
+); };
 
-const StatusChip = ({ status, ...props }: any) => (
+const StatusChip = ({ status, $status, ...props }: { status?: string; $status?: string } & React.ComponentProps<typeof Chip>) => {
+    const s = status ?? $status;
+    return (
     <Chip
         sx={{
             backgroundColor:
-                status === 'danger' ? 'error.main' :
-                    status === 'warning' ? 'warning.main' :
+                s === 'danger' ? 'error.main' :
+                    s === 'warning' ? 'warning.main' :
                         'success.main',
             color: 'common.white',
             fontWeight: 600
         }}
         {...props}
     />
-);
+); };
 
 // Función para obtener el color del tema
-function getThemeColor(color: string, theme: any) {
+function getThemeColor(color: string, theme: { palette: Record<string, { main: string }> }) {
     switch (color) {
         case 'success': return theme.palette.success.main;
         case 'warning': return theme.palette.warning.main;
@@ -122,7 +122,7 @@ function getThemeColor(color: string, theme: any) {
         case 'info': return theme.palette.info.main;
         case 'primary': return theme.palette.primary.main;
         case 'secondary': return theme.palette.secondary.main;
-        default: return theme.palette.grey[500];
+        default: return (theme.palette.grey as Record<string, string>)[500] ?? theme.palette.grey.main;
     }
 }
 
@@ -205,7 +205,7 @@ export const AdvancedKPIDashboard: React.FC<AdvancedKPIDashboardProps> = ({
     }, [vehicleId, date]);
 
     const renderKPICard = (card: KPICard, index: number) => (
-        <Grid item xs={12} sm={6} md={4} lg={3} key={index}>
+        <Grid item xs={12} sm={6} md={4} lg={3} key={card.title}>
             <KPICard $status={card.status}>
                 <CardContent>
                     <Box display="flex" justifyContent="space-between" alignItems="flex-start" mb={2}>
@@ -354,24 +354,24 @@ export const AdvancedKPIDashboard: React.FC<AdvancedKPIDashboardProps> = ({
                 <Grid container spacing={2}>
                     <Grid item xs={12} md={6}>
                         <Typography variant="body2" color="text.secondary">
-                            <strong>Tiempo total operativo:</strong> {kpiData.rawData.totalTiempo} minutos
+                            <strong>Tiempo total operativo:</strong> {String(kpiData.rawData.totalTiempo ?? '')} minutos
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
-                            <strong>Distancia recorrida:</strong> {kpiData.rawData.distanciaRecorrida} km
+                            <strong>Distancia recorrida:</strong> {String(kpiData.rawData.distanciaRecorrida ?? '')} km
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
-                            <strong>Velocidad máxima:</strong> {kpiData.rawData.maxVelocidadAlcanzada} km/h
+                            <strong>Velocidad máxima:</strong> {String(kpiData.rawData.maxVelocidadAlcanzada ?? '')} km/h
                         </Typography>
                     </Grid>
                     <Grid item xs={12} md={6}>
                         <Typography variant="body2" color="text.secondary">
-                            <strong>Eventos críticos:</strong> {kpiData.rawData.eventosCriticos}
+                            <strong>Eventos críticos:</strong> {String(kpiData.rawData.eventosCriticos ?? '')}
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
-                            <strong>Eventos peligrosos:</strong> {kpiData.rawData.eventosPeligrosos}
+                            <strong>Eventos peligrosos:</strong> {String(kpiData.rawData.eventosPeligrosos ?? '')}
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
-                            <strong>Puntos GPS analizados:</strong> {kpiData.rawData.totalPuntosGPS}
+                            <strong>Puntos GPS analizados:</strong> {String(kpiData.rawData.totalPuntosGPS ?? '')}
                         </Typography>
                     </Grid>
                 </Grid>

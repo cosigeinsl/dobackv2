@@ -1,6 +1,7 @@
-import React from 'react';
-import { TextField, TextFieldProps } from '@mui/material';
+import type { TextFieldProps } from '@mui/material/TextField';
+import TextField from '@mui/material/TextField';
 import { useField } from 'formik';
+import React from 'react';
 interface FormFieldProps extends Omit<TextFieldProps, 'name'> {
   name: string;
 }

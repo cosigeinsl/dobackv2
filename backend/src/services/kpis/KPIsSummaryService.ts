@@ -214,14 +214,13 @@ export class KPIsSummaryService {
             dateToExclusive: dateToExclusive?.toISOString()
         });
         
-        // ✅ LOG ADICIONAL: Console.log para ver en terminal
-        console.log('🔍 KPIsSummaryService - Tiempos calculados:', {
-            'Clave 0 (Taller)': `${durations[0]}s = ${formatDurationForLog(durations[0])}`,
-            'Clave 1 (Parque)': `${durations[1]}s = ${formatDurationForLog(durations[1])}`,
-            'Clave 2 (Emergencia)': `${durations[2]}s = ${formatDurationForLog(durations[2])}`,
-            'Clave 3 (Incendio)': `${durations[3]}s = ${formatDurationForLog(durations[3])}`,
-            'Clave 5 (Regreso)': `${durations[5]}s = ${formatDurationForLog(durations[5])}`,
-            'Total': `${timelineResult.totalSeconds}s = ${formatDurationForLog(timelineResult.totalSeconds)}`
+        logger.debug('KPIsSummaryService - Tiempos calculados', {
+            clave0Taller: `${durations[0]}s = ${formatDurationForLog(durations[0])}`,
+            clave1Parque: `${durations[1]}s = ${formatDurationForLog(durations[1])}`,
+            clave2Emergencia: `${durations[2]}s = ${formatDurationForLog(durations[2])}`,
+            clave3Incendio: `${durations[3]}s = ${formatDurationForLog(durations[3])}`,
+            clave5Regreso: `${durations[5]}s = ${formatDurationForLog(durations[5])}`,
+            total: `${timelineResult.totalSeconds}s = ${formatDurationForLog(timelineResult.totalSeconds)}`
         });
 
         // #region agent log - Timeline calculation result

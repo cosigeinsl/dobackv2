@@ -1,11 +1,12 @@
 /**
  * FormacionContext - Context para compartir estado de filtros en la app de formación
- * 
- * @version 1.0
+ * y acciones de la barra del visor (ej. añadir nuevo caso).
+ *
+ * @version 1.1
  * @date 2026-01-12
  */
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 
 interface FormacionContextType {
     selectedVehicleId: string;
@@ -15,6 +16,10 @@ interface FormacionContextType {
     setSelectedVehicleId: (id: string) => void;
     setSelectedDate: (date: string) => void;
     setDaysWithSessions: (dates: string[]) => void;
+    /** Registrar callback para el botón "Añadir nuevo caso" de la barra (visor). Pasar null para desregistrar. */
+    registerAddCaseHandler: (fn: (() => void) | null) => void;
+    /** Disparar la acción de añadir caso (abre modal en el visor cuando está registrado). */
+    triggerAddCase: () => void;
 }
 
 const FormacionContext = createContext<FormacionContextType | undefined>(undefined);
@@ -35,6 +40,15 @@ export const FormacionProvider: React.FC<FormacionProviderProps> = ({ children }
 
     const [daysWithSessions, setDaysWithSessions] = useState<string[]>([]);
 
+    // Ref para el callback "Añadir nuevo caso" (registrado por SessionsAndRoutesView en el visor)
+    const addCaseHandlerRef = useRef<(() => void) | null>(null);
+    const registerAddCaseHandler = useCallback((fn: (() => void) | null) => {
+        addCaseHandlerRef.current = fn;
+    }, []);
+    const triggerAddCase = useCallback(() => {
+        addCaseHandlerRef.current?.();
+    }, []);
+
     // Guardar en localStorage cuando cambian
     useEffect(() => {
         if (selectedVehicleId) {
@@ -54,7 +68,9 @@ export const FormacionProvider: React.FC<FormacionProviderProps> = ({ children }
         daysWithSessions,
         setSelectedVehicleId,
         setSelectedDate,
-        setDaysWithSessions
+        setDaysWithSessions,
+        registerAddCaseHandler,
+        triggerAddCase
     };
 
     return (
@@ -70,4 +86,9 @@ export const useFormacionContext = (): FormacionContextType => {
         throw new Error('useFormacionContext must be used within a FormacionProvider');
     }
     return context;
+};
+
+/** Versión opcional: devuelve undefined si no está dentro de FormacionProvider (ej. barra en MainLayout). */
+export const useFormacionContextOptional = (): FormacionContextType | undefined => {
+    return useContext(FormacionContext);
 };

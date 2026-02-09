@@ -1,7 +1,8 @@
 import { Request, Response, Router } from 'express';
 import multer from 'multer';
 import { prisma } from '../lib/prisma';
-import { extractOrganizationId, requireAuth } from '../middleware/auth';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { kpiCacheService } from '../services/KPICacheService';
 import { unifiedFileProcessorV2 } from '../services/upload/UnifiedFileProcessorV2';
 import { createLogger } from '../utils/logger';
@@ -37,8 +38,8 @@ const upload = multer({
     }
 });
 
-// Middleware de autenticación
-router.use(requireAuth, extractOrganizationId);
+router.use(authenticate);
+router.use(requireOrg);
 
 /**
  * POST /api/upload/unified
@@ -71,7 +72,7 @@ router.post('/unified', upload.array('files', 20), async (req: Request, res: Res
             });
         }
 
-        const organizationId = (req as any).organizationId;
+        const organizationId = (req as any).orgId;
         const userId = (req as any).user?.id;
 
         if (!organizationId || !userId) {
@@ -81,9 +82,6 @@ router.post('/unified', upload.array('files', 20), async (req: Request, res: Res
             });
         }
 
-        // #region agent log - Unified upload entry (full flow debug)
-        fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'upload-unified.ts:unifiedEntry', message: 'Unified upload entry', data: { filesCount: files.length, fileNames: files.map((f: any) => f.originalname).slice(0, 10) }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'H_upload' }) }).catch(() => {});
-        // #endregion
         logger.info(`Recibidos ${files.length} archivos para procesar`, {
             organizationId,
             userId,
@@ -247,7 +245,15 @@ router.post('/unified', upload.array('files', 20), async (req: Request, res: Res
  */
 router.get('/unified/quality/:sessionId', async (req: Request, res: Response) => {
     try {
+        const orgId = (req as any).orgId as string;
         const { sessionId } = req.params;
+        if (!orgId) return res.status(403).json({ success: false, error: 'Organización no resuelta' });
+
+        const session = await prisma.session.findFirst({
+            where: { id: sessionId, organizationId: orgId },
+            select: { id: true }
+        });
+        if (!session) return res.status(404).json({ success: false, error: 'Sesión no encontrada o sin acceso' });
 
         const calidad = await prisma.dataQualityMetrics.findUnique({
             where: { sessionId }

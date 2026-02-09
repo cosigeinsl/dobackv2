@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { EventController } from '../controllers/EventController';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = Router();
 const eventController = new EventController();
@@ -15,8 +16,8 @@ const boundController = {
     deleteEvent: eventController.deleteEvent.bind(eventController)
 };
 
-// Rutas protegidas por autenticación
-router.use(authenticate);
+// Autenticación y organización (handlers usan req.orgId)
+router.use(authenticate, requireOrg);
 
 // Obtener eventos
 router.get('/', boundController.getEvents);

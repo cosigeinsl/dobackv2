@@ -23,7 +23,7 @@ export const useFileProcessing = () => {
         // ✅ MEJORA: useRef para manejar cleanup de intervals/timeouts
         let pollInterval: NodeJS.Timeout | null = null;
         let timeoutId: NodeJS.Timeout | null = null;
-        let mounted = true;
+        const mounted = true;
 
         try {
             logger.info('🚀 Iniciando procesamiento automático de todos los vehículos...');

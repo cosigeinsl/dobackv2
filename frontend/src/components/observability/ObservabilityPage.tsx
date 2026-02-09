@@ -1,56 +1,53 @@
-import {
-    BugReport,
-    CheckCircle,
-    DeleteForever,
-    Download,
-    Error,
-    Memory,
-    MonitorHeart,
-    NetworkCheck,
-    PlayArrow,
-    Refresh,
-    Settings,
-    Speed,
-    Storage,
-    Timeline,
-    Visibility,
-    Warning
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogContentText,
-    DialogTitle,
-    Divider,
-    Grid,
-    IconButton,
-    LinearProgress,
-    List,
-    ListItem,
-    ListItemIcon,
-    ListItemText,
-    Paper,
-    Tab,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Tabs,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import BugReport from '@mui/icons-material/BugReport';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import DeleteForever from '@mui/icons-material/DeleteForever';
+import Download from '@mui/icons-material/Download';
+import Error from '@mui/icons-material/Error';
+import Memory from '@mui/icons-material/Memory';
+import MonitorHeart from '@mui/icons-material/MonitorHeart';
+import NetworkCheck from '@mui/icons-material/NetworkCheck';
+import PlayArrow from '@mui/icons-material/PlayArrow';
+import Refresh from '@mui/icons-material/Refresh';
+import Settings from '@mui/icons-material/Settings';
+import Speed from '@mui/icons-material/Speed';
+import Storage from '@mui/icons-material/Storage';
+import Timeline from '@mui/icons-material/Timeline';
+import Visibility from '@mui/icons-material/Visibility';
+import Warning from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
+import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import LinearProgress from '@mui/material/LinearProgress';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Paper from '@mui/material/Paper';
+import Tab from '@mui/material/Tab';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Tabs from '@mui/material/Tabs';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
 import { ObservabilityAPI } from '../../api/observability';
+import { useAuth } from '../../hooks/useAuth';
 import { useObservabilityData } from '../../hooks/useObservabilityData';
 import {
     AlertDTO,
@@ -60,7 +57,6 @@ import {
     TestSuiteDTO
 } from '../../types/observability';
 import { logger } from '../../utils/logger';
-import { useAuth } from '../../hooks/useAuth';
 
 interface ObservabilityPageProps {
     initialTab?: number;
@@ -510,10 +506,10 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
     }
 
     if (error) {
-        const errorMessage = error && typeof error === 'object' && 'message' in error 
-            ? String(error.message) 
-            : error 
-                ? String(error) 
+        const errorMessage = error && typeof error === 'object' && 'message' in error
+            ? String(error.message)
+            : error
+                ? String(error)
                 : 'Error cargando observabilidad';
         return (
             <Box className="h-full p-4">
@@ -819,7 +815,7 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
                                                 variant="determinate"
                                                 value={(systemMetrics ?? mockSystemMetrics).cpu.usage}
                                                 className="mb-1"
-                                                size="small"
+                                                sx={{ height: 8 }}
                                             />
                                             <Typography variant="caption" className="text-gray-600">
                                                 Load: {(systemMetrics ?? mockSystemMetrics).cpu.load.join(', ')}
@@ -845,7 +841,7 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
                                                 variant="determinate"
                                                 value={(systemMetrics ?? mockSystemMetrics).memory.percentage}
                                                 className="mb-1"
-                                                size="small"
+                                                sx={{ height: 8 }}
                                             />
                                             <Typography variant="caption" className="text-gray-600">
                                                 {(systemMetrics ?? mockSystemMetrics).memory.used}MB / {(systemMetrics ?? mockSystemMetrics).memory.total}MB
@@ -871,7 +867,7 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
                                                 variant="determinate"
                                                 value={(systemMetrics ?? mockSystemMetrics).disk.percentage}
                                                 className="mb-1"
-                                                size="small"
+                                                sx={{ height: 8 }}
                                             />
                                             <Typography variant="caption" className="text-gray-600">
                                                 {(systemMetrics ?? mockSystemMetrics).disk.used}GB / {(systemMetrics ?? mockSystemMetrics).disk.total}GB
@@ -1018,7 +1014,7 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
                                                     </TableCell>
                                                     <TableCell align="center">
                                                         <Box className="flex items-center justify-center gap-1">
-                                                            {!alert.acknowledged && !alert.resolved && (
+                                                            {!alert.acknowledgedBy && !alert.resolvedAt && (
                                                                 <Tooltip title="Reconocer">
                                                                     <IconButton
                                                                         size="small"
@@ -1029,7 +1025,7 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
                                                                     </IconButton>
                                                                 </Tooltip>
                                                             )}
-                                                            {!alert.resolved && (
+                                                            {!alert.resolvedAt && (
                                                                 <Tooltip title="Resolver">
                                                                     <IconButton
                                                                         size="small"
@@ -1116,7 +1112,7 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
                                                 </Box>
 
                                                 <Typography variant="caption" className="text-gray-600 mb-2 block">
-                                                    {suite.type.toUpperCase()} • {formatDuration(suite.duration)}
+                                                    {suite.type.toUpperCase()} • {formatDuration(suite.duration ?? 0)}
                                                 </Typography>
 
                                                 <Box className="space-y-1">

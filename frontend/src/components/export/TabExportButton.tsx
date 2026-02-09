@@ -1,6 +1,6 @@
-import React from 'react';
-import { useTheme } from '@mui/material';
 import { DocumentArrowDownIcon } from '@heroicons/react/24/outline';
+import { useTheme } from '@mui/material/styles';
+import React from 'react';
 import { logger } from '../../utils/logger';
 
 interface TabExportButtonProps {
@@ -63,13 +63,13 @@ const TabExportButton: React.FC<TabExportButtonProps> = ({
 
   const variantStyles: React.CSSProperties = variant === 'primary'
     ? {
-        backgroundColor: theme.palette.primary.main,
-        color: theme.palette.primary.contrastText,
-      }
+      backgroundColor: theme.palette.primary.main,
+      color: theme.palette.primary.contrastText,
+    }
     : {
-        backgroundColor: theme.palette.secondary.main,
-        color: theme.palette.secondary.contrastText,
-      };
+      backgroundColor: theme.palette.secondary.main,
+      color: theme.palette.secondary.contrastText,
+    };
 
   const buttonStyles: React.CSSProperties = {
     ...baseStyles,

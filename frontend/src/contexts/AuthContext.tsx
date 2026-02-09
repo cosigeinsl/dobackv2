@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { apiService } from '../services/api';
 import { authService } from '../services/auth';
-import { AuthContextType, AuthState, RegisterPayload, UserRole } from '../types/auth';
+import { AuthContextType, AuthState, RegisterPayload, User, UserRole } from '../types/auth';
 import { logger } from '../utils/logger';
 
 const initialState: AuthState = {
@@ -97,11 +97,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           apiService.post('/api/auth/refresh-profile')
             .then(profileResponse => {
               if (profileResponse.success && profileResponse.data) {
-                authService['currentUser'] = profileResponse.data;
-                localStorage.setItem('auth_user', JSON.stringify(profileResponse.data));
+                const userData = profileResponse.data as User;
+                authService['currentUser'] = userData;
+                localStorage.setItem('auth_user', JSON.stringify(userData));
                 setState((prev) => ({
                   ...prev,
-                  user: profileResponse.data,
+                  user: userData,
                 }));
                 logger.info('✅ Perfil actualizado desde backend (organizationId y datos al día)');
               }
@@ -127,13 +128,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           apiService.post('/api/auth/refresh-profile')
             .then(profileResponse => {
               if (profileResponse.success && profileResponse.data) {
+                const userData = profileResponse.data as User;
                 logger.info('✅ Perfil obtenido del backend:', profileResponse.data);
-                authService['currentUser'] = profileResponse.data;
-                localStorage.setItem('auth_user', JSON.stringify(profileResponse.data));
+                authService['currentUser'] = userData;
+                localStorage.setItem('auth_user', JSON.stringify(userData));
 
                 setState((prev) => ({
                   ...prev,
-                  user: profileResponse.data,
+                  user: userData,
                   isAuthenticated: true,
                   isLoading: false,
                   isInitialized: true,
@@ -175,13 +177,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           apiService.post('/api/auth/refresh-profile')
             .then(profileResponse => {
               if (profileResponse.success && profileResponse.data) {
+                const userData = profileResponse.data as User;
                 logger.info('✅ Perfil obtenido del backend:', profileResponse.data);
-                authService['currentUser'] = profileResponse.data;
-                localStorage.setItem('auth_user', JSON.stringify(profileResponse.data));
+                authService['currentUser'] = userData;
+                localStorage.setItem('auth_user', JSON.stringify(userData));
 
                 setState((prev) => ({
                   ...prev,
-                  user: profileResponse.data,
+                  user: userData,
                   isAuthenticated: true,
                   isLoading: false,
                   isInitialized: true,
@@ -258,7 +261,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const profileResponse = await apiService.get('/api/auth/profile');
         if (profileResponse.success && profileResponse.data) {
           // Actualizar usuario en localStorage y authService
-          const updatedUser = profileResponse.data;
+          const updatedUser = profileResponse.data as User;
           authService['currentUser'] = updatedUser;
           localStorage.setItem('auth_user', JSON.stringify(updatedUser));
           logger.info('✅ Perfil de usuario actualizado desde backend:', updatedUser);
@@ -280,7 +283,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       setState((prev) => ({
         ...prev,
-        user,
+        user: user as User | null,
         isAuthenticated,
         isLoading: false,
         isInitialized: true,
@@ -369,7 +372,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const hasRole = useCallback((role: UserRole): boolean => authService.hasRole(role), []);
-  const isAdmin = useCallback((): boolean => authService.hasRole('ADMIN'), []);
+  const isAdmin = useCallback((): boolean => authService.hasRole(UserRole.ADMIN), []);
 
   const switchRole = useCallback(async (newRole: string) => {
     try {
@@ -381,7 +384,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       setState((prev) => ({
         ...prev,
-        user: updatedUser,
+        user: updatedUser as User | null,
         isLoading: false,
       }));
 

@@ -5,6 +5,7 @@ import {
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'react-hot-toast';
 import {
     CircleMarker,
     Tooltip as LeafletTooltip,
@@ -14,8 +15,8 @@ import {
 } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
 import { FixedSizeList } from 'react-window';
-import { SEVERITY_COLORS_SPEED } from '../../constants/severityColors';
 import { MAP_CONFIG } from '../../config/api';
+import { SEVERITY_COLORS_SPEED } from '../../constants/severityColors';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
@@ -27,20 +28,20 @@ import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData } from '../..
 import { captureMapElement } from '../../services/mapCaptureService';
 import { staticMapService } from '../../services/staticMapService';
 import { SpeedViolation, SpeedViolationRoadType } from '../../types/deviceControl';
-import { toast } from 'react-hot-toast';
+import { PageLoadingMessage } from '../ui/PageLoadingMessage';
 import { formatNumber, formatPercentage, formatTimestamp } from '../../utils/formatters';
 import { normalizeBackendViolations } from '../../utils/kpiTransformers';
 import { logger } from '../../utils/logger';
-import { PDF_SPEED_VIOLATION_LIMITS, PDF_TABLE_LIMITS } from '../../utils/pdfLimits';
 import { getVehicleParkCenter } from '../../utils/mapHelpers';
+import { PDF_SPEED_VIOLATION_LIMITS, PDF_TABLE_LIMITS } from '../../utils/pdfLimits';
+import LocationDisplay from '../LocationDisplay';
+import SpeedViolationPopup from '../SpeedViolationPopup';
 
 /** Generic coordinate validity check: lat ∈ [-90, 90], lng ∈ [-180, 180] */
 const isValidCoordinate = (lat: number, lng: number): boolean => {
     if (lat == null || lng == null || isNaN(lat) || isNaN(lng)) return false;
     return lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
 };
-import LocationDisplay from '../LocationDisplay';
-import SpeedViolationPopup from '../SpeedViolationPopup';
 // ✅ P0 CRÍTICO: Usar componentes compartidos en lugar de duplicados locales
 import SelectedFiltersBar from '../filters/SelectedFiltersBar';
 import { MapControls } from '../maps/MapControls';
@@ -58,7 +59,15 @@ const ViolationMarker: React.FC<{
     getViolationColor: (type: string) => string;
     getRoadTypeText: (roadType: string) => string;
 }> = React.memo(({ violation, getViolationColor, getRoadTypeText }) => {
-    // ✅ VALIDACIÓN: Solo renderizar si las coordenadas son válidas
+    const violationColor = getViolationColor(violation.violationType);
+    const pathOptions = useMemo(() => ({
+        color: violationColor,
+        fillColor: violationColor,
+        fillOpacity: 0.7,
+        weight: 2
+    }), [violationColor]);
+
+    // ✅ VALIDACIÓN: Solo renderizar si las coordenadas son válidas (después de hooks)
     if (!isValidCoordinate(violation.lat, violation.lng)) {
         logger.warn('Violación con coordenadas inválidas omitida', {
             violationId: violation.id,
@@ -67,14 +76,6 @@ const ViolationMarker: React.FC<{
         });
         return null;
     }
-
-    const violationColor = getViolationColor(violation.violationType);
-    const pathOptions = useMemo(() => ({
-        color: violationColor,
-        fillColor: violationColor,
-        fillOpacity: 0.7,
-        weight: 2
-    }), [violationColor]);
 
     return (
         <CircleMarker
@@ -460,325 +461,329 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                     try {
                         // ✅ No bloquear el hilo principal: agregaciones y generación PDF en idle o timeout
                         // ✅ Usar backend stats/summary cuando existan (evitar reduce/filter sobre lista grande)
-            const totalCount = backendStats?.total ?? violations.length;
-            const graveCount = backendStats?.graves ?? violations.filter(v => v.violationType === 'grave').length;
-            const moderadaCount = backendStats?.moderadas ?? violations.filter(v => v.violationType === 'moderada').length;
-            const leveCount = backendStats?.leves ?? violations.filter(v => v.violationType === 'leve').length;
-            const withRotativoCount = backendStats?.withRotativo ?? violations.filter(v => v.rotativoOn).length;
-            const avgExcess = backendStats?.avgSpeedExcess ?? (violations.length > 0
-                ? violations.reduce((sum, v) => sum + (v.speed - v.speedLimit), 0) / violations.length
-                : 0);
+                        const totalCount = backendStats?.total ?? violations.length;
+                        const graveCount = backendStats?.graves ?? violations.filter(v => v.violationType === 'grave').length;
+                        const moderadaCount = backendStats?.moderadas ?? violations.filter(v => v.violationType === 'moderada').length;
+                        const leveCount = backendStats?.leves ?? violations.filter(v => v.violationType === 'leve').length;
+                        const withRotativoCount = backendStats?.withRotativo ?? violations.filter(v => v.rotativoOn).length;
+                        const avgExcess = backendStats?.avgSpeedExcess ?? (violations.length > 0
+                            ? violations.reduce((sum, v) => sum + (v.speed - v.speedLimit), 0) / violations.length
+                            : 0);
 
-            // Arrays solo para tablas detalladas (filas por violación)
-            const graveViolations = violations.filter(v => v.violationType === 'grave');
-            const moderadaViolations = violations.filter(v => v.violationType === 'moderada');
-            const leveViolations = violations.filter(v => v.violationType === 'leve');
+                        // Arrays solo para tablas detalladas (filas por violación)
+                        const graveViolations = violations.filter(v => v.violationType === 'grave');
+                        const moderadaViolations = violations.filter(v => v.violationType === 'moderada');
+                        const leveViolations = violations.filter(v => v.violationType === 'leve');
 
-            // ✅ CORRECCIÓN: Solo generar KPIs si la opción está habilitada
-            const kpis: EnhancedKPIData[] = exportOptions?.includeKPIs !== false ? [
-                {
-                    title: 'Total Excesos Detectados',
-                    value: totalCount,
-                    category: totalCount > 20 ? 'danger' : 'success',
-                    description: 'Total de excesos de velocidad detectados durante el periodo. Incluye todas las clasificaciones segun normativa DGT para vehiculos de emergencia.'
-                },
-                {
-                    title: 'Excesos Graves (>20 km/h)',
-                    value: graveCount,
-                    category: 'danger',
-                    description: 'Excesos superiores a 20 km/h sobre el limite permitido. Requieren revision inmediata y pueden indicar necesidad de formacion adicional.'
-                },
-                {
-                    title: 'Excesos Moderadas (10-20 km/h)',
-                    value: moderadaCount,
-                    category: 'warning',
-                    description: 'Excesos entre 10-20 km/h. Situaciones de riesgo medio que deben monitorearse para evitar recurrencia.'
-                },
-                {
-                    title: 'Excesos Leves (1-10 km/h)',
-                    value: leveCount,
-                    category: 'success',
-                    description: 'Excesos de 1-10 km/h. Variaciones menores que pueden considerarse normales en contexto de emergencias.'
-                },
-                {
-                    title: 'Exceso Promedio',
-                    value: typeof avgExcess === 'number' ? avgExcess.toFixed(2) : String(avgExcess),
-                    unit: 'km/h',
-                    category: (typeof avgExcess === 'number' ? avgExcess : 0) > 15 ? 'warning' : 'success',
-                    description: 'Promedio de exceso de velocidad en todas las violaciones. Indica el nivel general de cumplimiento de limites.'
-                },
-                {
-                    title: 'Excesos con Rotativo Encendido',
-                    value: withRotativoCount,
-                    category: 'info',
-                    description: 'Excesos ocurridos durante emergencias con rotativo encendido. Limites mas permisivos segun normativa de vehiculos prioritarios.'
-                }
-            ] : [];
+                        // ✅ CORRECCIÓN: Solo generar KPIs si la opción está habilitada
+                        const kpis: EnhancedKPIData[] = exportOptions?.includeKPIs !== false ? [
+                            {
+                                title: 'Total Excesos Detectados',
+                                value: totalCount,
+                                category: totalCount > 20 ? 'danger' : 'success',
+                                description: 'Total de excesos de velocidad detectados durante el periodo. Incluye todas las clasificaciones segun normativa DGT para vehiculos de emergencia.'
+                            },
+                            {
+                                title: 'Excesos Graves (>20 km/h)',
+                                value: graveCount,
+                                category: 'danger',
+                                description: 'Excesos superiores a 20 km/h sobre el limite permitido. Requieren revision inmediata y pueden indicar necesidad de formacion adicional.'
+                            },
+                            {
+                                title: 'Excesos Moderadas (10-20 km/h)',
+                                value: moderadaCount,
+                                category: 'warning',
+                                description: 'Excesos entre 10-20 km/h. Situaciones de riesgo medio que deben monitorearse para evitar recurrencia.'
+                            },
+                            {
+                                title: 'Excesos Leves (1-10 km/h)',
+                                value: leveCount,
+                                category: 'success',
+                                description: 'Excesos de 1-10 km/h. Variaciones menores que pueden considerarse normales en contexto de emergencias.'
+                            },
+                            {
+                                title: 'Exceso Promedio',
+                                value: typeof avgExcess === 'number' ? avgExcess.toFixed(2) : String(avgExcess),
+                                unit: 'km/h',
+                                category: (typeof avgExcess === 'number' ? avgExcess : 0) > 15 ? 'warning' : 'success',
+                                description: 'Promedio de exceso de velocidad en todas las violaciones. Indica el nivel general de cumplimiento de limites.'
+                            },
+                            {
+                                title: 'Excesos con Rotativo Encendido',
+                                value: withRotativoCount,
+                                category: 'info',
+                                description: 'Excesos ocurridos durante emergencias con rotativo encendido. Limites mas permisivos segun normativa de vehiculos prioritarios.'
+                            }
+                        ] : [];
 
-            const violationsToInclude = exportOptions?.includeAllEvents === true
-                ? violations
-                : violations.slice(0, PDF_SPEED_VIOLATION_LIMITS.MAX_VIOLATIONS_IN_TABLE);
+                        const violationsToInclude = exportOptions?.includeAllEvents === true
+                            ? violations
+                            : violations.slice(0, PDF_SPEED_VIOLATION_LIMITS.MAX_VIOLATIONS_IN_TABLE);
 
-            const violationsData = violationsToInclude.map(v => ({
-                timestamp: formatTimestamp(v.timestamp), // ✅ Usa función helper con validación
-                vehicleName: v.vehicleName || 'N/A',
-                location: `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
-                speed: v.speed,
-                speedLimit: v.speedLimit,
-                excess: parseFloat((v.speed - v.speedLimit).toFixed(2)),
-                violationType: v.violationType,
-                rotativoOn: v.rotativoOn,
-                roadType: v.roadType,
-                coordinates: { lat: v.lat, lng: v.lng }
-            }));
+                        const violationsData = violationsToInclude.map(v => ({
+                            timestamp: formatTimestamp(v.timestamp), // ✅ Usa función helper con validación
+                            vehicleName: v.vehicleName || 'N/A',
+                            location: `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
+                            speed: v.speed,
+                            speedLimit: v.speedLimit,
+                            excess: parseFloat((v.speed - v.speedLimit).toFixed(2)),
+                            violationType: v.violationType,
+                            rotativoOn: v.rotativoOn,
+                            roadType: v.roadType,
+                            coordinates: { lat: v.lat, lng: v.lng }
+                        }));
 
-            // ✅ CORRECCIÓN: Solo generar tablas si la opción está habilitada
-            const tables: EnhancedTableData[] = [];
+                        // ✅ CORRECCIÓN: Solo generar tablas si la opción está habilitada
+                        const tables: EnhancedTableData[] = [];
 
-            if (exportOptions?.includeTables !== false) {
-                const totalForPct = totalCount > 0 ? totalCount : 1;
-                tables.push({
-                    title: 'Resumen por Severidad',
-                    headers: ['Severidad', 'Cantidad', 'Porcentaje'],
-                    rows: [
-                        ['Graves (>20 km/h)', formatNumber(graveCount), formatPercentage((graveCount / totalForPct) * 100)],
-                        ['Moderadas (10-20 km/h)', formatNumber(moderadaCount), formatPercentage((moderadaCount / totalForPct) * 100)],
-                        ['Leves (1-10 km/h)', formatNumber(leveCount), formatPercentage((leveCount / totalForPct) * 100)]
-                    ],
-                    footerText: `Total: ${formatNumber(totalCount)} excesos`,
-                    columnWidths: [60, 50, 70]
-                });
+                        if (exportOptions?.includeTables !== false) {
+                            const totalForPct = totalCount > 0 ? totalCount : 1;
+                            tables.push({
+                                title: 'Resumen por Severidad',
+                                headers: ['Severidad', 'Cantidad', 'Porcentaje'],
+                                rows: [
+                                    ['Graves (>20 km/h)', formatNumber(graveCount), formatPercentage((graveCount / totalForPct) * 100)],
+                                    ['Moderadas (10-20 km/h)', formatNumber(moderadaCount), formatPercentage((moderadaCount / totalForPct) * 100)],
+                                    ['Leves (1-10 km/h)', formatNumber(leveCount), formatPercentage((leveCount / totalForPct) * 100)]
+                                ],
+                                footerText: `Total: ${formatNumber(totalCount)} excesos`,
+                                columnWidths: [60, 50, 70]
+                            });
 
-                // Tabla de excesos graves
-                if (graveViolations.length > 0) {
-                    const graveRows = graveViolations
-                        .slice(0, exportOptions?.includeAllEvents ? graveViolations.length : PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE)
-                        .map(v => [
-                            formatTimestamp(v.timestamp),
-                            v.vehicleName || 'N/A',
-                            v.location || `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
-                            `${v.speed} km/h`,
-                            `${v.speedLimit} km/h`,
-                            `+${(v.speed - v.speedLimit).toFixed(1)} km/h`,
-                            v.rotativoOn ? 'Sí' : 'No'
-                        ]);
+                            // Tabla de excesos graves
+                            if (graveViolations.length > 0) {
+                                const graveRows = graveViolations
+                                    .slice(0, exportOptions?.includeAllEvents ? graveViolations.length : PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE)
+                                    .map(v => [
+                                        formatTimestamp(v.timestamp),
+                                        v.vehicleName || 'N/A',
+                                        v.location || `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
+                                        `${v.speed} km/h`,
+                                        `${v.speedLimit} km/h`,
+                                        `+${(v.speed - v.speedLimit).toFixed(1)} km/h`,
+                                        v.rotativoOn ? 'Sí' : 'No'
+                                    ]);
 
-                    tables.push({
-                        title: 'Excesos Graves (>20 km/h)',
-                        subtitle: `${graveViolations.length} exceso(s) grave(s) detectado(s)`,
-                        headers: ['Fecha/Hora', 'Vehículo', 'Ubicación', 'Velocidad', 'Límite', 'Exceso', 'Rotativo'],
-                        rows: graveRows,
-                        footerText: exportOptions?.includeAllEvents ? `Total: ${formatNumber(graveViolations.length)} excesos graves` : `Mostrando ${Math.min(PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE, graveViolations.length)} de ${formatNumber(graveViolations.length)} excesos graves`,
-                        columnWidths: [35, 30, 40, 20, 20, 20, 15]
-                    });
-                }
+                                tables.push({
+                                    title: 'Excesos Graves (>20 km/h)',
+                                    subtitle: `${graveViolations.length} exceso(s) grave(s) detectado(s)`,
+                                    headers: ['Fecha/Hora', 'Vehículo', 'Ubicación', 'Velocidad', 'Límite', 'Exceso', 'Rotativo'],
+                                    rows: graveRows,
+                                    footerText: exportOptions?.includeAllEvents ? `Total: ${formatNumber(graveViolations.length)} excesos graves` : `Mostrando ${Math.min(PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE, graveViolations.length)} de ${formatNumber(graveViolations.length)} excesos graves`,
+                                    columnWidths: [35, 30, 40, 20, 20, 20, 15]
+                                });
+                            }
 
-                // Tabla de excesos moderados
-                if (moderadaViolations.length > 0) {
-                    const moderadaRows = moderadaViolations
-                        .slice(0, exportOptions?.includeAllEvents ? moderadaViolations.length : PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE)
-                        .map(v => [
-                            formatTimestamp(v.timestamp),
-                            v.vehicleName || 'N/A',
-                            v.location || `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
-                            `${v.speed} km/h`,
-                            `${v.speedLimit} km/h`,
-                            `+${(v.speed - v.speedLimit).toFixed(1)} km/h`,
-                            v.rotativoOn ? 'Sí' : 'No'
-                        ]);
+                            // Tabla de excesos moderados
+                            if (moderadaViolations.length > 0) {
+                                const moderadaRows = moderadaViolations
+                                    .slice(0, exportOptions?.includeAllEvents ? moderadaViolations.length : PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE)
+                                    .map(v => [
+                                        formatTimestamp(v.timestamp),
+                                        v.vehicleName || 'N/A',
+                                        v.location || `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
+                                        `${v.speed} km/h`,
+                                        `${v.speedLimit} km/h`,
+                                        `+${(v.speed - v.speedLimit).toFixed(1)} km/h`,
+                                        v.rotativoOn ? 'Sí' : 'No'
+                                    ]);
 
-                    tables.push({
-                        title: 'Excesos Moderados (10-20 km/h)',
-                        subtitle: `${moderadaViolations.length} exceso(s) moderado(s) detectado(s)`,
-                        headers: ['Fecha/Hora', 'Vehículo', 'Ubicación', 'Velocidad', 'Límite', 'Exceso', 'Rotativo'],
-                        rows: moderadaRows,
-                        footerText: exportOptions?.includeAllEvents ? `Total: ${formatNumber(moderadaViolations.length)} excesos moderados` : `Mostrando ${Math.min(PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE, moderadaViolations.length)} de ${formatNumber(moderadaViolations.length)} excesos moderados`,
-                        columnWidths: [35, 30, 40, 20, 20, 20, 15]
-                    });
-                }
+                                tables.push({
+                                    title: 'Excesos Moderados (10-20 km/h)',
+                                    subtitle: `${moderadaViolations.length} exceso(s) moderado(s) detectado(s)`,
+                                    headers: ['Fecha/Hora', 'Vehículo', 'Ubicación', 'Velocidad', 'Límite', 'Exceso', 'Rotativo'],
+                                    rows: moderadaRows,
+                                    footerText: exportOptions?.includeAllEvents ? `Total: ${formatNumber(moderadaViolations.length)} excesos moderados` : `Mostrando ${Math.min(PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE, moderadaViolations.length)} de ${formatNumber(moderadaViolations.length)} excesos moderados`,
+                                    columnWidths: [35, 30, 40, 20, 20, 20, 15]
+                                });
+                            }
 
-                // Tabla de excesos leves
-                if (leveViolations.length > 0) {
-                    const leveRows = leveViolations
-                        .slice(0, exportOptions?.includeAllEvents ? leveViolations.length : PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE)
-                        .map(v => [
-                            formatTimestamp(v.timestamp),
-                            v.vehicleName || 'N/A',
-                            v.location || `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
-                            `${v.speed} km/h`,
-                            `${v.speedLimit} km/h`,
-                            `+${(v.speed - v.speedLimit).toFixed(1)} km/h`,
-                            v.rotativoOn ? 'Sí' : 'No'
-                        ]);
+                            // Tabla de excesos leves
+                            if (leveViolations.length > 0) {
+                                const leveRows = leveViolations
+                                    .slice(0, exportOptions?.includeAllEvents ? leveViolations.length : PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE)
+                                    .map(v => [
+                                        formatTimestamp(v.timestamp),
+                                        v.vehicleName || 'N/A',
+                                        v.location || `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
+                                        `${v.speed} km/h`,
+                                        `${v.speedLimit} km/h`,
+                                        `+${(v.speed - v.speedLimit).toFixed(1)} km/h`,
+                                        v.rotativoOn ? 'Sí' : 'No'
+                                    ]);
 
-                    tables.push({
-                        title: 'Excesos Leves (1-10 km/h)',
-                        subtitle: `${leveViolations.length} exceso(s) leve(s) detectado(s)`,
-                        headers: ['Fecha/Hora', 'Vehículo', 'Ubicación', 'Velocidad', 'Límite', 'Exceso', 'Rotativo'],
-                        rows: leveRows,
-                        footerText: exportOptions?.includeAllEvents ? `Total: ${formatNumber(leveViolations.length)} excesos leves` : `Mostrando ${Math.min(PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE, leveViolations.length)} de ${formatNumber(leveViolations.length)} excesos leves`,
-                        columnWidths: [35, 30, 40, 20, 20, 20, 15]
-                    });
-                }
+                                tables.push({
+                                    title: 'Excesos Leves (1-10 km/h)',
+                                    subtitle: `${leveViolations.length} exceso(s) leve(s) detectado(s)`,
+                                    headers: ['Fecha/Hora', 'Vehículo', 'Ubicación', 'Velocidad', 'Límite', 'Exceso', 'Rotativo'],
+                                    rows: leveRows,
+                                    footerText: exportOptions?.includeAllEvents ? `Total: ${formatNumber(leveViolations.length)} excesos leves` : `Mostrando ${Math.min(PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE, leveViolations.length)} de ${formatNumber(leveViolations.length)} excesos leves`,
+                                    columnWidths: [35, 30, 40, 20, 20, 20, 15]
+                                });
+                            }
 
-                // Tabla de análisis por vehículo
-                const vehicleStats = violations.reduce((acc, v) => {
-                    const vehicle = v.vehicleName || 'Desconocido';
-                    if (!acc[vehicle]) {
-                        acc[vehicle] = { total: 0, grave: 0, moderada: 0, leve: 0, avgExcess: 0, excessSum: 0 };
-                    }
-                    acc[vehicle].total++;
-                    acc[vehicle].excessSum += (v.speed - v.speedLimit);
-                    if (v.violationType === 'grave') acc[vehicle].grave++;
-                    else if (v.violationType === 'moderada') acc[vehicle].moderada++;
-                    else if (v.violationType === 'leve') acc[vehicle].leve++;
-                    return acc;
-                }, {} as Record<string, { total: number; grave: number; moderada: number; leve: number; avgExcess: number; excessSum: number }>);
+                            // Tabla de análisis por vehículo
+                            const vehicleStats = violations.reduce((acc, v) => {
+                                const vehicle = v.vehicleName || 'Desconocido';
+                                if (!acc[vehicle]) {
+                                    acc[vehicle] = { total: 0, grave: 0, moderada: 0, leve: 0, avgExcess: 0, excessSum: 0 };
+                                }
+                                acc[vehicle].total++;
+                                acc[vehicle].excessSum += (v.speed - v.speedLimit);
+                                if (v.violationType === 'grave') acc[vehicle].grave++;
+                                else if (v.violationType === 'moderada') acc[vehicle].moderada++;
+                                else if (v.violationType === 'leve') acc[vehicle].leve++;
+                                return acc;
+                            }, {} as Record<string, { total: number; grave: number; moderada: number; leve: number; avgExcess: number; excessSum: number }>);
 
-                if (Object.keys(vehicleStats).length > 0) {
-                    const vehicleRows = Object.entries(vehicleStats)
-                        .sort((a, b) => b[1].total - a[1].total)
-                        .map(([vehicle, stats]) => {
-                            const avgExcess = stats.total > 0 ? (stats.excessSum / stats.total) : 0;
-                            return [
-                                vehicle,
-                                stats.total.toString(),
-                                stats.grave.toString(),
-                                stats.moderada.toString(),
-                                stats.leve.toString(),
-                                `${avgExcess.toFixed(1)} km/h`
-                            ];
-                        });
+                            if (Object.keys(vehicleStats).length > 0) {
+                                type RowStats = { total: number; grave: number; moderada: number; leve: number; avgExcess: number; excessSum: number };
+                                const vehicleRows = (Object.entries(vehicleStats) as [string, RowStats][])
+                                    .sort((a, b) => b[1].total - a[1].total)
+                                    .map(([vehicle, stats]: [string, RowStats]) => {
+                                        const avgExcess = stats.total > 0 ? (stats.excessSum / stats.total) : 0;
+                                        return [
+                                            vehicle,
+                                            stats.total.toString(),
+                                            stats.grave.toString(),
+                                            stats.moderada.toString(),
+                                            stats.leve.toString(),
+                                            `${avgExcess.toFixed(1)} km/h`
+                                        ];
+                                    });
 
-                    tables.push({
-                        title: 'Resumen por Vehículo',
-                        subtitle: 'Distribución de violaciones según vehículo',
-                        headers: ['Vehículo', 'Total', 'Graves', 'Moderadas', 'Leves', 'Exceso Promedio'],
-                        rows: vehicleRows,
-                        footerText: `Total vehículos: ${formatNumber(vehicleRows.length)}`,
-                        columnWidths: [40, 15, 15, 15, 15, 20]
-                    });
-                }
-            }
+                                tables.push({
+                                    title: 'Resumen por Vehículo',
+                                    subtitle: 'Distribución de violaciones según vehículo',
+                                    headers: ['Vehículo', 'Total', 'Graves', 'Moderadas', 'Leves', 'Exceso Promedio'],
+                                    rows: vehicleRows,
+                                    footerText: `Total vehículos: ${formatNumber(vehicleRows.length)}`,
+                                    columnWidths: [40, 15, 15, 15, 15, 20]
+                                });
+                            }
+                        }
 
-            // Incluir gráficas si la opción no está desactivada (por defecto sí; respeta Exportación Avanzada)
-            const charts: any[] = [];
-            if (exportOptions?.includeCharts !== false && captureElementEnhanced) {
-                try {
-                    // Capturar gráfica de distribución por tipo
-                    const typeChartImage = await captureElementEnhanced('speed-type-chart-canvas', 2);
-                    if (typeChartImage) {
-                        charts.push({
-                            type: 'bar',
-                            title: 'Distribución por Tipo de Violación',
-                            subtitle: 'Número de excesos según severidad',
-                            image: typeChartImage
-                        });
-                    }
+                        // Incluir gráficas si la opción no está desactivada (por defecto sí; respeta Exportación Avanzada)
+                        const charts: any[] = [];
+                        if (exportOptions?.includeCharts !== false && captureElementEnhanced) {
+                            try {
+                                // Capturar gráfica de distribución por tipo
+                                const typeChartImage = await captureElementEnhanced('speed-type-chart-canvas', 2);
+                                if (typeChartImage) {
+                                    charts.push({
+                                        type: 'bar',
+                                        title: 'Distribución por Tipo de Violación',
+                                        subtitle: 'Número de excesos según severidad',
+                                        image: typeChartImage
+                                    });
+                                }
 
-                    // Capturar gráfica de análisis por vehículo
-                    const vehicleChartImage = await captureElementEnhanced('speed-vehicle-chart-canvas', 2);
-                    if (vehicleChartImage) {
-                        charts.push({
-                            type: 'bar',
-                            title: 'Análisis por Vehículo',
-                            subtitle: 'Violaciones por vehículo',
-                            image: vehicleChartImage
-                        });
-                    }
-                } catch (error) {
-                    logger.warn('Error capturando gráficas para PDF de velocidad', { error });
-                }
-            }
+                                // Capturar gráfica de análisis por vehículo
+                                const vehicleChartImage = await captureElementEnhanced('speed-vehicle-chart-canvas', 2);
+                                if (vehicleChartImage) {
+                                    charts.push({
+                                        type: 'bar',
+                                        title: 'Análisis por Vehículo',
+                                        subtitle: 'Violaciones por vehículo',
+                                        image: vehicleChartImage
+                                    });
+                                }
+                            } catch (error) {
+                                logger.warn('Error capturando gráficas para PDF de velocidad', { error });
+                            }
+                        }
 
-            // Capturar mapa si se solicita: servicio unificado (html2canvas + fallback), luego mapa estático
-            let mapImage: string | null = null;
-            if (exportOptions?.includeMaps) {
-                const mapWrapper = document.querySelector('#speed-analysis-map-pdf');
-                const mapElement = (mapWrapper?.querySelector('.leaflet-container') ?? document.querySelector('.leaflet-container')) as HTMLElement | null;
-                mapImage = await captureMapElement(mapElement, { backgroundColor: '#e5e7eb' });
-                if (!mapImage) {
-                    const center = calculateMapCenter();
-                    mapImage = await staticMapService.getStaticImage({
-                        center,
-                        zoom: violations.length > 0 ? 13 : 12,
-                        width: 800,
-                        height: 500,
-                        markers: violations.filter(v => v.lat != null && v.lng != null).map(v => ({ lat: v.lat!, lng: v.lng! }))
-                    });
-                    if (mapImage) logger.info('Mapa de velocidad generado con mapa estatico del backend');
-                }
-            }
+                        // Capturar mapa si se solicita: servicio unificado (html2canvas + fallback), luego mapa estático
+                        let mapImage: string | null = null;
+                        if (exportOptions?.includeMaps) {
+                            const mapWrapper = document.querySelector('#speed-analysis-map-pdf');
+                            const mapElement = (mapWrapper?.querySelector('.leaflet-container') ?? document.querySelector('.leaflet-container')) as HTMLElement | null;
+                            mapImage = await captureMapElement(mapElement, { backgroundColor: '#e5e7eb' });
+                            if (!mapImage) {
+                                const center = calculateMapCenter();
+                                mapImage = await staticMapService.getStaticImage({
+                                    center,
+                                    zoom: violations.length > 0 ? 13 : 12,
+                                    width: 800,
+                                    height: 500,
+                                    markers: violations.filter(v => v.lat != null && v.lng != null).map(v => ({ lat: v.lat!, lng: v.lng! }))
+                                });
+                                if (mapImage) logger.info('Mapa de velocidad generado con mapa estatico del backend');
+                            }
+                        }
 
-            const exportData: EnhancedTabExportData = {
-                tabName: 'Análisis de Velocidad',
-                tabIndex: 2,
-                subtitle: 'Control de Excesos de Velocidad según Normativa DGT',
-                description: 'Análisis detallado de excesos de velocidad detectados en la flota, clasificados según normativa DGT para vehículos de emergencia. Incluye límites diferenciados por tipo de vía y estado del rotativo.',
-                kpis,
-                speedViolations: violationsData,
-                tables,
-                charts,
-                mapData: mapImage ? {
-                    type: 'speed' as const,
-                    center: calculateMapCenter(), // ✅ Calcula dinámicamente basado en violaciones
-                    zoom: violations.length > 0 ? 13 : 12, // ✅ Zoom más cercano si hay violaciones
-                    points: violations.length,
-                    image: mapImage
-                } : undefined,
-                sections: [
-                    {
-                        title: 'Limites de Velocidad Aplicados',
-                        type: 'list',
-                        content: [
-                            'VIA URBANA: 50 km/h (normal) | 80 km/h (emergencia con rotativo)',
-                            'VIA INTERURBANA: 90 km/h (normal) | 120 km/h (emergencia con rotativo)',
-                            'AUTOPISTA: 120 km/h (normal) | 140 km/h (emergencia con rotativo)',
-                            'DENTRO DEL PARQUE: 20 km/h (limite fijo para todos los vehiculos)'
-                        ]
-                    },
-                    {
-                        title: 'Clasificacion de Severidad',
-                        type: 'list',
-                        content: [
-                            'GRAVE: Exceso superior a 20 km/h - Requiere accion inmediata',
-                            'MODERADO: Exceso entre 10-20 km/h - Requiere monitoreo',
-                            'LEVE: Exceso entre 1-10 km/h - Variacion aceptable'
-                        ]
-                    },
-                    {
-                        title: 'Analisis de Resultados',
-                        type: 'text',
-                        content: `Se detectaron ${totalCount} excesos de velocidad en el periodo analizado. ${graveCount} fueron clasificados como graves (>20 km/h), ${moderadaCount} como moderados y ${leveCount} como leves. El exceso promedio fue de ${(typeof avgExcess === 'number' ? avgExcess : 0).toFixed(2)} km/h. ${withRotativoCount} excesos ocurrieron con rotativo encendido durante emergencias.`
-                    },
-                    {
-                        title: 'Comentarios y Recomendaciones',
-                        type: 'text',
-                        content: generateSpeedAnalysisComment(
-                            totalCount,
-                            violations.length > 0 ? Math.max(...violations.map(v => v.speed - v.speedLimit), 0) : 0,
-                            violations.length > 0 ? violations.reduce((sum, v) => sum + v.speed, 0) / violations.length : 0,
-                            violations.length > 0 ? Math.max(...violations.map(v => v.speed), 0) : 0,
-                            withRotativoCount
-                        )
-                    }
-                ]
-            };
+                        const exportData: EnhancedTabExportData = {
+                            tabName: 'Análisis de Velocidad',
+                            tabIndex: 2,
+                            subtitle: 'Control de Excesos de Velocidad según Normativa DGT',
+                            description: 'Análisis detallado de excesos de velocidad detectados en la flota, clasificados según normativa DGT para vehículos de emergencia. Incluye límites diferenciados por tipo de vía y estado del rotativo.',
+                            kpis,
+                            speedViolations: violationsData,
+                            tables,
+                            charts,
+                            mapData: mapImage ? {
+                                type: 'speed' as const,
+                                center: calculateMapCenter(), // ✅ Calcula dinámicamente basado en violaciones
+                                zoom: violations.length > 0 ? 13 : 12, // ✅ Zoom más cercano si hay violaciones
+                                points: violations.length,
+                                image: mapImage
+                            } : undefined,
+                            sections: [
+                                {
+                                    title: 'Limites de Velocidad Aplicados',
+                                    type: 'list',
+                                    content: [
+                                        'VIA URBANA: 50 km/h (normal) | 80 km/h (emergencia con rotativo)',
+                                        'VIA INTERURBANA: 90 km/h (normal) | 120 km/h (emergencia con rotativo)',
+                                        'AUTOPISTA: 120 km/h (normal) | 140 km/h (emergencia con rotativo)',
+                                        'DENTRO DEL PARQUE: 20 km/h (limite fijo para todos los vehiculos)'
+                                    ]
+                                },
+                                {
+                                    title: 'Clasificacion de Severidad',
+                                    type: 'list',
+                                    content: [
+                                        'GRAVE: Exceso superior a 20 km/h - Requiere accion inmediata',
+                                        'MODERADO: Exceso entre 10-20 km/h - Requiere monitoreo',
+                                        'LEVE: Exceso entre 1-10 km/h - Variacion aceptable'
+                                    ]
+                                },
+                                {
+                                    title: 'Analisis de Resultados',
+                                    type: 'text',
+                                    content: `Se detectaron ${totalCount} excesos de velocidad en el periodo analizado. ${graveCount} fueron clasificados como graves (>20 km/h), ${moderadaCount} como moderados y ${leveCount} como leves. El exceso promedio fue de ${(typeof avgExcess === 'number' ? avgExcess : 0).toFixed(2)} km/h. ${withRotativoCount} excesos ocurrieron con rotativo encendido durante emergencias.`
+                                },
+                                {
+                                    title: 'Comentarios y Recomendaciones',
+                                    type: 'text',
+                                    content: generateSpeedAnalysisComment(
+                                        totalCount,
+                                        violations.length > 0 ? Math.max(...violations.map(v => v.speed - v.speedLimit), 0) : 0,
+                                        violations.length > 0 ? violations.reduce((sum, v) => sum + v.speed, 0) / violations.length : 0,
+                                        violations.length > 0 ? Math.max(...violations.map(v => v.speed), 0) : 0,
+                                        withRotativoCount
+                                    )
+                                }
+                            ]
+                        };
 
-            // ✅ CORRECCIÓN: Pasar opciones de exportación al exportData
-            // Si exportOptions está definido, usarlo tal cual (puede tener valores false)
-            // Si no está definido, usar valores por defecto (todo true)
-            exportData.exportOptions = exportOptions ? { ...exportOptions } : {
-                includeKPIs: true,
-                includeCharts: true,
-                includeMaps: true,
-                includeEvents: true,
-                includeTables: true,
-                includeAllEvents: false
-            };
-            await exportEnhancedTabToPDF(exportData);
-            logger.info('PDF de velocidad exportado exitosamente');
-            resolve();
+                        // ✅ CORRECCIÓN: Pasar opciones de exportación al exportData
+                        // Si exportOptions está definido, usarlo tal cual (puede tener valores false)
+                        // Si no está definido, usar valores por defecto (todo true)
+                        exportData.exportOptions = exportOptions ? { ...exportOptions } : {
+                            includeKPIs: true,
+                            includeCharts: true,
+                            includeMaps: true,
+                            includeEvents: true,
+                            includeTables: true,
+                            includeAllEvents: false,
+                            includeOperationalKeys: false,
+                            includeFullDayMap: false,
+                            includeSessionAnalysis: false
+                        };
+                        await exportEnhancedTabToPDF(exportData);
+                        logger.info('PDF de velocidad exportado exitosamente');
+                        resolve();
                     } catch (error) {
                         logger.error('Error exportando PDF de velocidad', { error });
                         toast.error('Error al exportar PDF. Por favor, inténtelo de nuevo.');
@@ -866,10 +871,11 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
 
     if (loading) {
         return (
-            <div className="flex items-center justify-center p-8">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
-                <span className="ml-2 text-slate-600">Cargando análisis de velocidad...</span>
-            </div>
+            <PageLoadingMessage
+                message="Preparando análisis de velocidad"
+                subtitle="Cargando excesos y estadísticas por vía…"
+                minHeight={280}
+            />
         );
     }
 
@@ -897,56 +903,25 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
 
     if (violations.length === 0) {
         return (
-            <div style={{ padding: '24px' }}>
-                <div style={{ margin: '0 0 16px 0' }}>
-                    <SelectedFiltersBar />
-                </div>
-                <div
-                    className="rounded-xl border border-blue-200 p-6"
-                    style={{ backgroundColor: '#eff6ff' }}
-                >
-                    <div className="flex items-start gap-3">
-                        <svg
-                            className="h-6 w-6 text-blue-600 flex-shrink-0 mt-0.5"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                        >
-                            <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                            />
-                        </svg>
-                        <div>
-                            <h3 className="text-base font-semibold text-blue-800">
-                                Sin excesos de velocidad
-                            </h3>
-                            <p className="text-sm text-blue-700 mt-1">
-                                No se han detectado excesos de velocidad para los filtros seleccionados.
-                                Esto indica que la conducción se mantuvo dentro de los límites establecidos.
-                            </p>
-                            <p className="text-xs text-blue-600 mt-2">
-                                Prueba a ampliar el rango de fechas o seleccionar otros vehículos para ver resultados.
-                            </p>
-                        </div>
-                    </div>
+            <div className="min-h-full bg-slate-50 p-6">
+                <div className="mb-4">
+                    <SelectedFiltersBar
+                        emptyStateMessage="Sin excesos de velocidad. No se detectaron excesos para los filtros seleccionados. Prueba otro rango de fechas o vehículos."
+                    />
                 </div>
             </div>
         );
     }
 
     return (
-        <div style={{ padding: '24px 0', backgroundColor: '#ffffff' }}>
+        <div className="min-h-full bg-slate-50 p-6">
             {/* Barra de vehículos y filtros seleccionados */}
-            <div style={{ margin: '0 24px 16px 24px' }}>
+            <div className="mb-4">
                 <SelectedFiltersBar />
             </div>
 
-            {/* ✅ ELIMINADO: Botón de exportación duplicado - usar el botón PDF de GlobalFiltersBar */}
-            {/* Filtros */}
-            <div className="rounded-xl shadow-sm border border-blue-300 p-2" style={{ margin: '4px 24px 0 24px', backgroundColor: '#ffffff' }}>
+            {/* Filtros (mismo lenguaje visual que Panel de Control y Puntos Negros) */}
+            <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] mb-4">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                     {/* Filtro de rotativo */}
                     <div>
@@ -1013,15 +988,14 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
             </div>
 
             {/* Estadísticas */}
-            <div className="grid grid-cols-2 md:grid-cols-6 gap-4" style={{ margin: '0 24px' }}>
-                <div className="bg-slate-100 rounded-xl shadow-sm border-2 border-slate-300 p-4" style={{ borderColor: 'rgba(100, 116, 139, 0.3)' }}>
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
+                <div className="rounded-lg border border-slate-100 bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
                     <div className="text-sm font-medium text-slate-700 mb-1">Total</div>
                     <div className="text-2xl font-bold text-slate-800">{stats.total}</div>
                 </div>
 
                 <div
-                    className="bg-red-100 rounded-xl shadow-sm border-2 border-red-300 p-4 cursor-pointer hover:bg-red-200 hover:shadow-md transition-all"
-                    style={{ borderColor: 'rgba(220, 38, 38, 0.3)' }}
+                    className="bg-red-50 rounded-lg border border-red-100 p-4 cursor-pointer hover:bg-red-100 hover:shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-all"
                     onClick={() => stats.grave > 0 && handleCategoryClick('grave')}
                 >
                     <div className="flex items-center justify-between mb-1">
@@ -1038,8 +1012,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                 </div>
 
                 <div
-                    className="bg-orange-100 rounded-xl shadow-sm border-2 border-orange-300 p-4 cursor-pointer hover:bg-orange-200 hover:shadow-md transition-all"
-                    style={{ borderColor: 'rgba(249, 115, 22, 0.3)' }}
+                    className="bg-orange-50 rounded-lg border border-orange-100 p-4 cursor-pointer hover:bg-orange-100 hover:shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-all"
                     onClick={() => stats.moderada > 0 && handleCategoryClick('moderada')}
                 >
                     <div className="flex items-center justify-between mb-1">
@@ -1056,8 +1029,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                 </div>
 
                 <div
-                    className="bg-yellow-100 rounded-xl shadow-sm border-2 border-yellow-300 p-4 cursor-pointer hover:bg-yellow-200 hover:shadow-md transition-all"
-                    style={{ borderColor: 'rgba(234, 179, 8, 0.3)' }}
+                    className="bg-amber-50 rounded-lg border border-amber-100 p-4 cursor-pointer hover:bg-amber-100 hover:shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-all"
                     onClick={() => stats.leve > 0 && handleCategoryClick('leve')}
                 >
                     <div className="flex items-center justify-between mb-1">
@@ -1074,8 +1046,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                 </div>
 
                 <div
-                    className="bg-blue-100 rounded-xl shadow-sm border-2 border-blue-300 p-4 cursor-pointer hover:bg-blue-200 hover:shadow-md transition-all"
-                    style={{ borderColor: 'rgba(37, 99, 235, 0.3)' }}
+                    className="bg-blue-50 rounded-lg border border-blue-100 p-4 cursor-pointer hover:bg-blue-100 hover:shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-all"
                     onClick={() => stats.withRotativo > 0 && handleCategoryClick('rotativo')}
                 >
                     <div className="flex items-center justify-between mb-1">
@@ -1088,21 +1059,21 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                     <div className="text-xs text-blue-500 mt-1">Emergencias</div>
                 </div>
 
-                <div className="bg-cyan-100 rounded-xl shadow-sm border-2 border-cyan-300 p-4" style={{ borderColor: 'rgba(6, 182, 212, 0.3)' }}>
+                <div className="rounded-lg border border-cyan-100 bg-cyan-50 p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
                     <div className="text-sm font-medium text-cyan-700 mb-1">Exceso Promedio</div>
                     <div className="text-2xl font-bold text-cyan-600">{stats.avgExcess}</div>
                     <div className="text-xs text-cyan-500 mt-1">km/h</div>
                 </div>
             </div>
 
-            {/* Grid de mapa y ranking (misma estética que Sesiones) */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" style={{ margin: '0 24px', minHeight: '600px' }}>
+            {/* Grid de mapa y ranking (mismo lenguaje visual que Panel de Control) */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" style={{ minHeight: '600px' }}>
                 {/* Mapa de calor con clustering */}
                 <div className="lg:col-span-2">
-                    <div className="rounded-xl shadow-sm border border-slate-200 p-4 bg-white h-full flex flex-col" style={{ minHeight: '600px' }}>
-                        <div className="flex items-center gap-2 mb-3" style={{ backgroundColor: '#1e3a8a', padding: '10px', borderRadius: '8px' }}>
+                    <div className="rounded-lg border border-slate-100 bg-white p-4 h-full flex flex-col shadow-[0_1px_3px_rgba(0,0,0,0.06)]" style={{ minHeight: '600px' }}>
+                        <div className="flex items-center gap-2 mb-3 px-4 py-3 rounded-t-lg text-white text-sm font-semibold uppercase tracking-wide" style={{ backgroundColor: '#1e3a8a' }}>
                             <MapIcon className="h-4 w-4 text-white" />
-                            <h3 className="text-base font-semibold text-white">
+                            <h3 className="text-sm font-semibold uppercase tracking-wide text-white">
                                 Mapa de Excesos de Velocidad
                             </h3>
                         </div>
@@ -1125,7 +1096,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                         <div
                             id="speed-analysis-map-pdf"
                             ref={mapContainerRef}
-                            className={`${isFullscreen ? 'fixed inset-0 z-[9999]' : 'h-[500px]'} rounded-xl border border-slate-300 overflow-hidden`}
+                            className={`${isFullscreen ? 'fixed inset-0 z-[9999]' : 'h-[500px]'} rounded-lg border border-slate-100 overflow-hidden`}
                             style={isFullscreen ? { height: '100vh', width: '100vw' } : { height: '500px' }}
                         >
                             <MapContainer
@@ -1182,11 +1153,11 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                     </div>
                 </div>
 
-                {/* Ranking de tramos con excesos (misma estética que Sesiones) */}
+                {/* Ranking de tramos con excesos */}
                 <div className="lg:col-span-1">
-                    <div className="rounded-lg shadow-md border border-slate-200 p-3 bg-white h-full flex flex-col" style={{ minHeight: '600px' }}>
-                        <div className="mb-2" style={{ flexShrink: 0 }}>
-                            <h3 className="text-sm font-semibold text-white mb-2" style={{ backgroundColor: '#1e3a8a', padding: '10px', borderRadius: '8px' }}>
+                    <div className="rounded-lg border border-slate-100 bg-white p-4 h-full flex flex-col shadow-[0_1px_3px_rgba(0,0,0,0.06)]" style={{ minHeight: '600px' }}>
+                        <div className="mb-3 flex-shrink-0">
+                            <h3 className="text-sm font-semibold uppercase tracking-wide text-white px-4 py-3 rounded-t-lg" style={{ backgroundColor: '#1e3a8a' }}>
                                 🏁 Ranking de Tramos con Excesos
                             </h3>
                             <select
@@ -1203,15 +1174,12 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                         </div>
 
                         {criticalZones.length === 0 ? (
-                            <div className="text-center py-8 text-slate-500">
-                                <p className="text-sm">No hay tramos críticos para mostrar</p>
-                                {violations.length > 0 ? (
-                                    <p className="text-xs mt-2 text-slate-600">
-                                        Hay {violations.length} exceso(s) pero no se formaron clusters con los filtros actuales.
-                                    </p>
-                                ) : (
-                                    <p className="text-xs mt-2">Ajusta los filtros para ver más resultados</p>
-                                )}
+                            <div className="rounded-lg border border-slate-100 bg-white p-6 shadow-[0_1px_3px_rgba(0,0,0,0.06)] mx-2 text-center">
+                                <ExclamationTriangleIcon className="h-10 w-10 text-slate-400 mx-auto mb-3" />
+                                <p className="font-semibold text-slate-700 text-sm">Sin tramos críticos</p>
+                                <p className="text-slate-500 text-xs mt-1">
+                                    {violations.length > 0 ? `${violations.length} exceso(s) sin clusters con los filtros actuales.` : 'Ajusta los filtros para ver resultados.'}
+                                </p>
                             </div>
                         ) : (
                             <div style={{ flex: '1 1 auto', minHeight: 0 }}>
@@ -1231,7 +1199,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                                     key={zone.rank}
                                                     className={`border rounded-lg p-2 cursor-pointer transition-all ${isSelected
                                                         ? 'border-blue-500 bg-blue-50 shadow-md'
-                                                        : 'border-slate-200 bg-white hover:shadow-md hover:border-blue-300'
+                                                        : 'border-slate-200 bg-white hover:shadow-md hover:border-blue-300 hover:-translate-y-0.5'
                                                         }`}
                                                     style={{ minHeight: '98px' }}
                                                     onClick={() => handleZoneClick(zone)}
@@ -1331,7 +1299,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                 {getIncidentsByCategory(expandedCategory).map((incident, index) => (
                                     <div
                                         key={`incident-${index}`}
-                                        className="border border-slate-200 rounded-lg p-4 cursor-pointer hover:shadow-md transition-all"
+                                        className="border border-slate-200 rounded-lg p-4 cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
                                         style={{ backgroundColor: '#ffffff' }}
                                         onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#bfdbfe'}
                                         onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#ffffff'}

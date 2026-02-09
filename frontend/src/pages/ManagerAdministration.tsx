@@ -9,40 +9,43 @@
  * - Ver logs de auditoría
  */
 
-import {
-    Add as AddIcon,
-    Business as BusinessIcon,
-    Delete as DeleteIcon,
-    Edit as EditIcon,
-    Person as PersonIcon,
-    Save as SaveIcon,
-    Settings as SettingsIcon
-} from '@mui/icons-material';
-import {
-    Box,
-    Button,
-    Card,
-    Container,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    FormControlLabel,
-    Grid,
-    IconButton,
-    Switch,
-    Tab,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Tabs,
-    TextField,
-    Typography
-} from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import BusinessIcon from '@mui/icons-material/Business';
+import DeleteIcon from '@mui/icons-material/Delete';
+import DirectionsCar from '@mui/icons-material/DirectionsCar';
+import EditIcon from '@mui/icons-material/Edit';
+import Layers from '@mui/icons-material/Layers';
+import LocationOn from '@mui/icons-material/LocationOn';
+import PersonIcon from '@mui/icons-material/Person';
+import SaveIcon from '@mui/icons-material/Save';
+import SettingsIcon from '@mui/icons-material/Settings';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import Container from '@mui/material/Container';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import Switch from '@mui/material/Switch';
+import Tab from '@mui/material/Tab';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Tabs from '@mui/material/Tabs';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
+import { GeofencesManagement } from '../components/admin/GeofencesManagement';
+import { VehiclesManagement } from '../components/admin/VehiclesManagement';
+import { ZonesManagement } from '../components/admin/ZonesManagement';
 import FilteredPageWrapper from '../components/filters/FilteredPageWrapper';
 import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../hooks/usePermissions';
@@ -69,11 +72,16 @@ function TabPanel(props: TabPanelProps) {
     );
 }
 
+interface ParkGeometry {
+    type: string;
+    coordinates: number[];
+}
+
 interface Park {
     id: string;
     name: string;
-    address?: string;
-    capacity?: number;
+    identifier: string;
+    geometry?: ParkGeometry;
 }
 
 interface ManagerUser {
@@ -98,14 +106,15 @@ const ManagerAdministration: React.FC = () => {
         confirmPassword: ''
     });
 
-    // Estado para parques
+    // Estado para parques (Opción B: name, identifier, geometry)
+    const defaultGeometry: ParkGeometry = { type: 'Point', coordinates: [0, 0] };
     const [parks, setParks] = useState<Park[]>([]);
     const [parkDialogOpen, setParkDialogOpen] = useState(false);
     const [editingPark, setEditingPark] = useState<Park | null>(null);
     const [parkForm, setParkForm] = useState({
         name: '',
-        address: '',
-        capacity: 10
+        identifier: '',
+        geometry: defaultGeometry
     });
 
     // Estado para usuarios
@@ -124,6 +133,9 @@ const ManagerAdministration: React.FC = () => {
         emailDailySummary: false
     });
 
+    // Diálogo confirmación eliminar parque
+    const [deleteParkId, setDeleteParkId] = useState<string | null>(null);
+
     useEffect(() => {
         if (isManager()) {
             fetchParks();
@@ -137,8 +149,9 @@ const ManagerAdministration: React.FC = () => {
             const response = await apiService.get('/api/parks', {
                 params: { organizationId: user?.organizationId }
             });
-            if (response.success) {
-                setParks(response.data as Park[]);
+            if (response.success && response.data) {
+                const list = Array.isArray(response.data) ? response.data : (response.data as { data?: Park[] })?.data ?? [];
+                setParks(list as Park[]);
             }
         } catch (error) {
             logger.error('Error cargando parques', error);
@@ -150,9 +163,10 @@ const ManagerAdministration: React.FC = () => {
             const response = await apiService.get('/api/users', {
                 params: { organizationId: user?.organizationId }
             });
-            if (response.success) {
-                const usersData = response.data as any[];
-                setUsers(usersData.filter((u: any) => u.role === 'MANAGER') as ManagerUser[]);
+            if (response.success && response.data) {
+                const data = response.data as { users?: unknown[] } | unknown[];
+                const list = Array.isArray(data) ? data : (data as { users?: unknown[] }).users ?? [];
+                setUsers(list.filter((u: any) => u.role === 'MANAGER') as ManagerUser[]);
             }
         } catch (error) {
             logger.error('Error cargando usuarios', error);
@@ -162,13 +176,13 @@ const ManagerAdministration: React.FC = () => {
     const fetchConfig = async () => {
         try {
             const response = await apiService.get('/api/users/config');
-            if (response.success) {
-                const configData = response.data as any;
-                const prefs = configData.notificationPreferences;
+            if (response.success && response.data) {
+                const configData = response.data as { notificationPreferences?: Record<string, unknown> };
+                const prefs = configData.notificationPreferences ?? {};
                 setConfig({
-                    emailAlerts: prefs.emailAlerts !== false,
-                    emailReports: prefs.emailReports !== false,
-                    emailDailySummary: prefs.emailDailySummary === true
+                    emailAlerts: (prefs.emailAlerts as boolean) !== false,
+                    emailReports: (prefs.emailReports as boolean) !== false,
+                    emailDailySummary: (prefs.emailDailySummary as boolean) === true
                 });
             }
         } catch (error) {
@@ -185,29 +199,33 @@ const ManagerAdministration: React.FC = () => {
             });
 
             if (response.success) {
-                alert('Perfil actualizado correctamente');
+                toast.success('Perfil actualizado correctamente');
                 setProfile({ ...profile, currentPassword: '', newPassword: '', confirmPassword: '' });
             }
         } catch (error) {
             logger.error('Error actualizando perfil', error);
-            alert('Error actualizando perfil');
+            toast.error('Error actualizando perfil');
         }
     };
 
     const handleCreatePark = async () => {
         try {
             const response = await apiService.post('/api/parks', {
-                ...parkForm,
+                name: parkForm.name,
+                identifier: parkForm.identifier.trim() || parkForm.name,
+                geometry: parkForm.geometry,
                 organizationId: user?.organizationId
             });
 
             if (response.success) {
+                toast.success('Parque creado correctamente');
                 setParkDialogOpen(false);
                 resetParkForm();
                 fetchParks();
             }
         } catch (error) {
             logger.error('Error creando parque', error);
+            toast.error('Error creando parque');
         }
     };
 
@@ -215,9 +233,14 @@ const ManagerAdministration: React.FC = () => {
         if (!editingPark) return;
 
         try {
-            const response = await apiService.put(`/api/parks/${editingPark.id}`, parkForm);
+            const response = await apiService.put(`/api/parks/${editingPark.id}`, {
+                name: parkForm.name,
+                identifier: parkForm.identifier,
+                geometry: parkForm.geometry
+            });
 
             if (response.success) {
+                toast.success('Parque actualizado correctamente');
                 setParkDialogOpen(false);
                 setEditingPark(null);
                 resetParkForm();
@@ -225,20 +248,29 @@ const ManagerAdministration: React.FC = () => {
             }
         } catch (error) {
             logger.error('Error actualizando parque', error);
+            toast.error('Error actualizando parque');
         }
     };
 
-    const handleDeletePark = async (parkId: string) => {
-        if (!confirm('¿Estás seguro de eliminar este parque?')) return;
+    const handleDeleteParkClick = (parkId: string) => {
+        setDeleteParkId(parkId);
+    };
 
+    const handleDeleteParkConfirm = async () => {
+        if (!deleteParkId) return;
         try {
-            const response = await apiService.delete(`/api/parks/${parkId}`);
-
+            const response = await apiService.delete(`/api/parks/${deleteParkId}`);
             if (response.success) {
+                toast.success('Parque eliminado');
                 fetchParks();
+            } else {
+                toast.error('Error al eliminar el parque');
             }
         } catch (error) {
             logger.error('Error eliminando parque', error);
+            toast.error('Error eliminando parque');
+        } finally {
+            setDeleteParkId(null);
         }
     };
 
@@ -254,11 +286,11 @@ const ManagerAdministration: React.FC = () => {
                 setUserDialogOpen(false);
                 resetUserForm();
                 fetchUsers();
-                alert('Usuario creado. Se ha enviado un email de bienvenida.');
+                toast.success('Usuario creado correctamente');
             }
         } catch (error) {
             logger.error('Error creando usuario', error);
-            alert('Error creando usuario');
+            toast.error('Error creando usuario');
         }
     };
 
@@ -269,15 +301,16 @@ const ManagerAdministration: React.FC = () => {
             });
 
             if (response.success) {
-                alert('Configuración actualizada');
+                toast.success('Configuración actualizada');
             }
         } catch (error) {
             logger.error('Error actualizando configuración', error);
+            toast.error('Error actualizando configuración');
         }
     };
 
     const resetParkForm = () => {
-        setParkForm({ name: '', address: '', capacity: 10 });
+        setParkForm({ name: '', identifier: '', geometry: defaultGeometry });
         setEditingPark(null);
     };
 
@@ -287,10 +320,12 @@ const ManagerAdministration: React.FC = () => {
 
     const handleEditPark = (park: Park) => {
         setEditingPark(park);
+        const geom = park.geometry ?? defaultGeometry;
+        const coords = geom.coordinates && geom.coordinates.length >= 2 ? geom.coordinates : [0, 0];
         setParkForm({
             name: park.name,
-            address: park.address || '',
-            capacity: park.capacity || 10
+            identifier: park.identifier ?? '',
+            geometry: { type: geom.type || 'Point', coordinates: coords }
         });
         setParkDialogOpen(true);
     };
@@ -310,6 +345,9 @@ const ManagerAdministration: React.FC = () => {
                         <Tabs value={activeTab} onChange={(_, v) => setActiveTab(v)}>
                             <Tab icon={<PersonIcon />} label="Mi Perfil" iconPosition="start" />
                             <Tab icon={<BusinessIcon />} label="Parques/Talleres" iconPosition="start" />
+                            <Tab icon={<DirectionsCar />} label="Vehículos" iconPosition="start" />
+                            <Tab icon={<LocationOn />} label="Geocercas" iconPosition="start" />
+                            <Tab icon={<Layers />} label="Zonas" iconPosition="start" />
                             <Tab icon={<PersonIcon />} label="Usuarios" iconPosition="start" />
                             <Tab icon={<SettingsIcon />} label="Configuración" iconPosition="start" />
                         </Tabs>
@@ -398,41 +436,70 @@ const ManagerAdministration: React.FC = () => {
                                     <TableHead>
                                         <TableRow>
                                             <TableCell>Nombre</TableCell>
-                                            <TableCell>Dirección</TableCell>
-                                            <TableCell>Capacidad</TableCell>
+                                            <TableCell>Identificador</TableCell>
+                                            <TableCell>Ubicación</TableCell>
                                             <TableCell>Acciones</TableCell>
                                         </TableRow>
                                     </TableHead>
                                     <TableBody>
-                                        {parks.map((park) => (
-                                            <TableRow key={park.id}>
-                                                <TableCell>{park.name}</TableCell>
-                                                <TableCell>{park.address || '-'}</TableCell>
-                                                <TableCell>{park.capacity || '-'}</TableCell>
-                                                <TableCell>
-                                                    <IconButton
-                                                        size="small"
-                                                        onClick={() => handleEditPark(park)}
-                                                    >
-                                                        <EditIcon fontSize="small" />
-                                                    </IconButton>
-                                                    <IconButton
-                                                        size="small"
-                                                        color="error"
-                                                        onClick={() => handleDeletePark(park.id)}
-                                                    >
-                                                        <DeleteIcon fontSize="small" />
-                                                    </IconButton>
+                                        {parks.length === 0 ? (
+                                            <TableRow>
+                                                <TableCell colSpan={4} align="center" sx={{ py: 3 }}>
+                                                    <Typography color="textSecondary">
+                                                        No hay parques. Crea el primero con el botón &quot;Nuevo Parque&quot;.
+                                                    </Typography>
                                                 </TableCell>
                                             </TableRow>
-                                        ))}
+                                        ) : (
+                                            parks.map((park) => (
+                                                <TableRow key={park.id}>
+                                                    <TableCell>{park.name}</TableCell>
+                                                    <TableCell>{park.identifier ?? '-'}</TableCell>
+                                                    <TableCell>
+                                                        {park.geometry?.type === 'Point' && park.geometry?.coordinates?.length >= 2
+                                                            ? `${park.geometry.coordinates[1].toFixed(4)}, ${park.geometry.coordinates[0].toFixed(4)}`
+                                                            : park.geometry?.type ?? '-'}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <IconButton
+                                                            size="small"
+                                                            onClick={() => handleEditPark(park)}
+                                                        >
+                                                            <EditIcon fontSize="small" />
+                                                        </IconButton>
+                                                        <IconButton
+                                                            size="small"
+                                                            color="error"
+                                                            onClick={() => handleDeleteParkClick(park.id)}
+                                                        >
+                                                            <DeleteIcon fontSize="small" />
+                                                        </IconButton>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))
+                                        )}
                                     </TableBody>
                                 </Table>
                             </TableContainer>
                         </TabPanel>
 
-                        {/* Panel 3: Usuarios */}
+                        {/* Panel 3: Vehículos */}
                         <TabPanel value={activeTab} index={2}>
+                            <VehiclesManagement />
+                        </TabPanel>
+
+                        {/* Panel 4: Geocercas */}
+                        <TabPanel value={activeTab} index={3}>
+                            <GeofencesManagement />
+                        </TabPanel>
+
+                        {/* Panel 5: Zonas */}
+                        <TabPanel value={activeTab} index={4}>
+                            <ZonesManagement />
+                        </TabPanel>
+
+                        {/* Panel 6: Usuarios */}
+                        <TabPanel value={activeTab} index={5}>
                             <Box display="flex" justifyContent="space-between" mb={2}>
                                 <Typography variant="h6">Usuarios MANAGER</Typography>
                                 <Button
@@ -455,23 +522,33 @@ const ManagerAdministration: React.FC = () => {
                                         </TableRow>
                                     </TableHead>
                                     <TableBody>
-                                        {users.map((u) => (
-                                            <TableRow key={u.id}>
-                                                <TableCell>{u.name}</TableCell>
-                                                <TableCell>{u.email}</TableCell>
-                                                <TableCell>{u.role}</TableCell>
-                                                <TableCell>
-                                                    {new Date(u.createdAt).toLocaleDateString('es-ES')}
+                                        {users.length === 0 ? (
+                                            <TableRow>
+                                                <TableCell colSpan={4} align="center" sx={{ py: 3 }}>
+                                                    <Typography color="textSecondary">
+                                                        No hay usuarios MANAGER. Crea el primero con el botón &quot;Crear Usuario&quot;.
+                                                    </Typography>
                                                 </TableCell>
                                             </TableRow>
-                                        ))}
+                                        ) : (
+                                            users.map((u) => (
+                                                <TableRow key={u.id}>
+                                                    <TableCell>{u.name}</TableCell>
+                                                    <TableCell>{u.email}</TableCell>
+                                                    <TableCell>{u.role}</TableCell>
+                                                    <TableCell>
+                                                        {new Date(u.createdAt).toLocaleDateString('es-ES')}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))
+                                        )}
                                     </TableBody>
                                 </Table>
                             </TableContainer>
                         </TabPanel>
 
-                        {/* Panel 4: Configuración */}
-                        <TabPanel value={activeTab} index={3}>
+                        {/* Panel 7: Configuración */}
+                        <TabPanel value={activeTab} index={6}>
                             <Typography variant="h6" gutterBottom>
                                 Notificaciones
                             </Typography>
@@ -523,7 +600,7 @@ const ManagerAdministration: React.FC = () => {
                         </TabPanel>
                     </Card>
 
-                    {/* Dialog Crear/Editar Parque */}
+                    {/* Dialog Crear/Editar Parque (Opción B: name, identifier, geometry) */}
                     <Dialog open={parkDialogOpen} onClose={() => setParkDialogOpen(false)} maxWidth="sm" fullWidth>
                         <DialogTitle>
                             {editingPark ? 'Editar Parque' : 'Nuevo Parque'}
@@ -541,18 +618,44 @@ const ManagerAdministration: React.FC = () => {
                                 <Grid item xs={12}>
                                     <TextField
                                         fullWidth
-                                        label="Dirección"
-                                        value={parkForm.address}
-                                        onChange={(e) => setParkForm({ ...parkForm, address: e.target.value })}
+                                        label="Identificador"
+                                        value={parkForm.identifier}
+                                        onChange={(e) => setParkForm({ ...parkForm, identifier: e.target.value })}
+                                        placeholder="Código único del parque"
                                     />
                                 </Grid>
-                                <Grid item xs={12}>
+                                <Grid item xs={12} sm={6}>
                                     <TextField
                                         fullWidth
                                         type="number"
-                                        label="Capacidad"
-                                        value={parkForm.capacity}
-                                        onChange={(e) => setParkForm({ ...parkForm, capacity: Number(e.target.value) })}
+                                        label="Latitud"
+                                        value={parkForm.geometry?.coordinates?.[1] ?? 0}
+                                        onChange={(e) => {
+                                            const lat = parseFloat(e.target.value) || 0;
+                                            const lon = parkForm.geometry?.coordinates?.[0] ?? 0;
+                                            setParkForm({
+                                                ...parkForm,
+                                                geometry: { type: 'Point', coordinates: [lon, lat] }
+                                            });
+                                        }}
+                                        inputProps={{ min: -90, max: 90, step: 0.0001 }}
+                                    />
+                                </Grid>
+                                <Grid item xs={12} sm={6}>
+                                    <TextField
+                                        fullWidth
+                                        type="number"
+                                        label="Longitud"
+                                        value={parkForm.geometry?.coordinates?.[0] ?? 0}
+                                        onChange={(e) => {
+                                            const lon = parseFloat(e.target.value) || 0;
+                                            const lat = parkForm.geometry?.coordinates?.[1] ?? 0;
+                                            setParkForm({
+                                                ...parkForm,
+                                                geometry: { type: 'Point', coordinates: [lon, lat] }
+                                            });
+                                        }}
+                                        inputProps={{ min: -180, max: 180, step: 0.0001 }}
                                     />
                                 </Grid>
                             </Grid>
@@ -605,6 +708,20 @@ const ManagerAdministration: React.FC = () => {
                             <Button onClick={() => setUserDialogOpen(false)}>Cancelar</Button>
                             <Button variant="contained" onClick={handleCreateUser}>
                                 Crear
+                            </Button>
+                        </DialogActions>
+                    </Dialog>
+
+                    {/* Dialog confirmar eliminar parque */}
+                    <Dialog open={!!deleteParkId} onClose={() => setDeleteParkId(null)}>
+                        <DialogTitle>Eliminar parque</DialogTitle>
+                        <DialogContent>
+                            <Typography>¿Estás seguro de eliminar este parque?</Typography>
+                        </DialogContent>
+                        <DialogActions>
+                            <Button onClick={() => setDeleteParkId(null)}>Cancelar</Button>
+                            <Button variant="contained" color="error" onClick={handleDeleteParkConfirm}>
+                                Eliminar
                             </Button>
                         </DialogActions>
                     </Dialog>

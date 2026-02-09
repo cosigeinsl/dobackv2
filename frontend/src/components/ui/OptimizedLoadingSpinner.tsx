@@ -1,4 +1,7 @@
-import { Box, CircularProgress, Skeleton, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import CircularProgress from '@mui/material/CircularProgress';
+import Skeleton from '@mui/material/Skeleton';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 
 interface OptimizedLoadingSpinnerProps {
@@ -55,7 +58,15 @@ export const OptimizedLoadingSpinner: React.FC<OptimizedLoadingSpinnerProps> = R
                 <Typography
                     variant="body1"
                     color="text.secondary"
-                    sx={{ mt: 2, textAlign: 'center' }}
+                    sx={{
+                        mt: 2,
+                        textAlign: 'center',
+                        maxWidth: '100%',
+                        minWidth: 0,
+                        whiteSpace: 'normal',
+                        overflow: 'visible',
+                        wordBreak: 'normal'
+                    }}
                 >
                     {message}
                 </Typography>

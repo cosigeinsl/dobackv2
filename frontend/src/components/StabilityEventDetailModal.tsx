@@ -52,6 +52,10 @@ const StabilityEventDetailModal: React.FC<StabilityEventDetailModalProps> = ({
         { fallbackToCoords: true }
     );
 
+    const displayLocation = useMemo(() => {
+        return geocodingLoading ? 'Cargando dirección...' : (address || `${event?.lat?.toFixed(4) ?? '0'}, ${event?.lng?.toFixed(4) ?? '0'}`);
+    }, [geocodingLoading, address, event?.lat, event?.lng]);
+
     if (!event || !open) return null;
 
     // ✅ Obtener velocidad desde diferentes fuentes
@@ -167,9 +171,6 @@ const StabilityEventDetailModal: React.FC<StabilityEventDetailModalProps> = ({
 
     const severityColor = getSeverityColor(event.severity);
     const siPercent = si !== null ? (si > 1 ? si : si * 100) : null;
-    const displayLocation = useMemo(() => {
-        return geocodingLoading ? 'Cargando dirección...' : (address || `${event.lat?.toFixed(4)}, ${event.lng?.toFixed(4)}`);
-    }, [geocodingLoading, address, event.lat, event.lng]);
 
     return (
         <div

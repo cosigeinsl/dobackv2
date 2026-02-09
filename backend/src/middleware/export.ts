@@ -147,8 +147,7 @@ const exportStability = async (config: ExportConfig) => {
 // Middleware de exportación. En rutas autenticadas inyectar org desde req.orgId/req.user.
 export const exportMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const organizationId =
-            (req as any).orgId ?? (req as any).user?.organizationId ?? (req.query.organizationId != null ? String(req.query.organizationId) : undefined);
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId ?? undefined;
         const config: ExportConfig = {
             type: req.query.type as 'vehicle' | 'event' | 'session' | 'stability',
             format: req.query.format as 'csv' | 'json',

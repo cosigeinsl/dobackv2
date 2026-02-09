@@ -199,7 +199,7 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
             lastAuthStateRef.current = {
                 isAuthenticated,
                 userId: user?.id,
-                orgId: user?.organizationId
+                orgId: user?.organizationId ?? undefined
             };
             
             // ✅ Si el usuario se acaba de autenticar, forzar carga
@@ -285,12 +285,14 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 isAuthenticated,
                 hasUser: !!user
             });
+            return undefined;
         } else if (authLoading) {
             logger.info('⏳ FiltersContext: Autenticación en progreso, esperando...', {
                 authLoading,
                 isAuthenticated,
                 hasUser: !!user
             });
+            return undefined;
         } else {
             logger.debug('FiltersContext: Usuario no autenticado o datos incompletos', {
                 hasUser: !!user,
@@ -299,6 +301,7 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 hasUserId: !!user?.id,
                 hasOrgId: !!user?.organizationId
             });
+            return undefined;
         }
     }, [user?.id, user?.organizationId, isAuthenticated, authLoading]);
     
@@ -327,7 +330,7 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setFilterVersion(prev => prev + 1);
     }, [saveFilters]);
 
-    const selectFireStation = useCallback((fireStationId: string, preserveVehicles: boolean = false) => {
+    const selectFireStation = useCallback((fireStationId: string, preserveVehicles = false) => {
         setSelectedFireStation(fireStationId);
         if (!fireStationId) {
             setVehicles(allVehicles);
@@ -548,3 +551,7 @@ export const useFiltersContext = () => {
     return context;
 };
 
+/** Devuelve el contexto o undefined si no hay provider (no lanza). Para useGlobalFilters y cumplir rules-of-hooks. */
+export const useOptionalFiltersContext = (): FiltersContextType | undefined => {
+    return useContext(FiltersContext);
+};

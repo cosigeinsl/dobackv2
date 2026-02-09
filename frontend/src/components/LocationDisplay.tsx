@@ -14,7 +14,7 @@ const LocationDisplay: React.FC<LocationDisplayProps> = ({
     fallbackText,
     showCoords = true
 }) => {
-    const { address, loading } = useGeocoding(lat, lng, {
+    const { address, loading } = useGeocoding(lat ?? null, lng ?? null, {
         fallbackToCoords: showCoords
     });
 

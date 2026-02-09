@@ -288,7 +288,13 @@ export class AuthController {
             });
         } catch (error) {
             logger.error('Error en refresh token', { error });
-            if (error instanceof AppError) {
+            if (error instanceof ApiError) {
+                res.status(error.statusCode).json({
+                    success: false,
+                    error: error.message,
+                    details: error.details
+                });
+            } else if (error instanceof AppError) {
                 res.status(error.statusCode).json({
                     success: false,
                     error: error.message,

@@ -37,6 +37,45 @@ async function createParkWithPostgis(organizationId: string, identifier: string)
     return result[0]?.id ?? '';
 }
 
+/** Asegura que la organización demo tenga al menos una geocerca habilitada con geometry_postgis (detección al subir archivos). */
+async function ensureDemoGeofence(organizationId: string): Promise<void> {
+    const withPostgis = await prisma.$queryRaw<[{ count: bigint }]>`
+        SELECT COUNT(*)::bigint as count
+        FROM "Geofence"
+        WHERE "organizationId" = ${organizationId}::uuid
+          AND enabled = true
+          AND geometry_postgis IS NOT NULL
+    `;
+    if (Number(withPostgis[0]?.count ?? 0) > 0) {
+        return;
+    }
+    const demoPolygonGeoJson = {
+        type: 'Polygon' as const,
+        coordinates: [[[-3.71, 40.41], [-3.69, 40.41], [-3.69, 40.43], [-3.71, 40.43], [-3.71, 40.41]]]
+    };
+    const geofence = await prisma.geofence.create({
+        data: {
+            name: 'Zona demo',
+            description: 'Geocerca de ejemplo para la organización demo',
+            type: 'POLYGON',
+            mode: 'CAR',
+            enabled: true,
+            live: true,
+            geometry: demoPolygonGeoJson,
+            organizationId,
+            updatedAt: new Date()
+        }
+    });
+    const wkt = 'POLYGON((-3.71 40.41, -3.69 40.41, -3.69 40.43, -3.71 40.43, -3.71 40.41))';
+    await prisma.$executeRaw`
+        UPDATE "Geofence"
+        SET geometry_postgis = ST_SetSRID(ST_GeomFromText(${wkt}), 4326)
+        WHERE id = ${geofence.id}::uuid
+    `;
+    // eslint-disable-next-line no-console -- script CLI
+    console.log('Geocerca demo creada (Zona demo) para detección en subida de archivos');
+}
+
 async function main() {
     const existingOrg = await prisma.organization.findFirst({
         where: { name: { equals: DEMO_ORG_NAME, mode: 'insensitive' } }
@@ -128,8 +167,8 @@ async function main() {
                 data: {
                     ...v,
                     status: 'ACTIVE',
-                    parkId: demoPark.id,
-                    Organization: { connect: { id: organization.id } },
+                    organizationId: organization.id,
+                    ...(demoPark ? { parkId: demoPark.id } : {}),
                     updatedAt: new Date()
                 }
             });

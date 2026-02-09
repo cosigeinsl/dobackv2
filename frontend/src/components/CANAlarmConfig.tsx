@@ -4,20 +4,18 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import LocalGasStationIcon from '@mui/icons-material/LocalGasStation';
 import NotificationsIcon from '@mui/icons-material/Notifications';
 import SpeedIcon from '@mui/icons-material/Speed';
-import {
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    FormControl,
-    IconButton,
-    InputLabel,
-    MenuItem,
-    Select,
-    TextField,
-    Typography
-} from '@mui/material';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import FormControl from '@mui/material/FormControl';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
 import { t } from "../i18n";
 

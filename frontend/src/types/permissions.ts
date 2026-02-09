@@ -334,6 +334,16 @@ export const rolePermissions: Record<UserRole, Permission[]> = {
         Permission.ALERTS_VIEW,
         Permission.USERS_EDIT_OWN,
     ],
+
+    // ==================== USER: Rol legacy / mínimo ====================
+    [UserRole.USER]: [
+        Permission.DASHBOARD_VIEW_MANAGER,
+        Permission.VEHICLES_VIEW,
+        Permission.SESSIONS_VIEW,
+        Permission.REPORTS_VIEW,
+        Permission.ALERTS_VIEW,
+        Permission.USERS_EDIT_OWN,
+    ],
 };
 
 /**

@@ -1,7 +1,16 @@
 import CloseIcon from '@mui/icons-material/Close';
-import { Alert, Avatar, Box, Button, Card, CardContent, Snackbar, Tab, Tabs, Typography } from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Avatar from '@mui/material/Avatar';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
 import Drawer from '@mui/material/Drawer';
 import IconButton from '@mui/material/IconButton';
+import Snackbar from '@mui/material/Snackbar';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
 import React, { useMemo, useState } from 'react';
 import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
 import { useAuth } from '../contexts/AuthContext';
@@ -234,7 +243,7 @@ export const ManagementDashboard: React.FC = () => {
                         <Card>
                             <CardContent>
                                 <Typography variant="h6" sx={{ mb: 2 }}>Gestión de Vehículos</Typography>
-                                <VehicleList key={refreshKey} token={token} onEdit={userRole === 'ADMIN' ? handleEdit : undefined} onDelete={userRole === 'ADMIN' ? handleDeleteVehicle : undefined} />
+                                <VehicleList key={refreshKey} onEdit={userRole === 'ADMIN' ? handleEdit : undefined} onDelete={userRole === 'ADMIN' ? handleDeleteVehicle : undefined} />
                             </CardContent>
                         </Card>
                     )}

@@ -1,9 +1,15 @@
+/**
+ * Hooks unificados para carga de datos (KPIs, sesiones, timeline, rutas, estabilidad, daily report).
+ * Plan de división: extraer por dominio a useUnifiedDataLoader/sessions.ts, daily.ts, stability.ts, kpis.ts
+ * y reexportar desde este archivo para no romper imports.
+ */
 import { useQuery, UseQueryOptions } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { TelemetryAPI } from '../api/telemetry-v2';
 import { SPEED_ENDPOINTS } from '../config/api';
 import { useAuth } from '../contexts/AuthContext';
 import { apiService } from '../services/api';
+import type { ApiResponse } from '../types/api';
 import {
     KPIData,
     loadKPIData,
@@ -32,7 +38,7 @@ export function useKPIsData(options?: {
     const vehicleIdsFromVehicles = apiQuery.vehicles ? apiQuery.vehicles.split(',').map((s: string) => s.trim()).filter(Boolean) : undefined;
     const vehicleIds = vehicleIdsFromArray || vehicleIdsFromField || vehicleIdsFromVehicles;
     const queryOptions: UnifiedDataOptions = {
-        organizationId: user?.organizationId,
+        organizationId: user?.organizationId ?? undefined,
         startDate: apiQuery.startDate || apiQuery.from,
         endDate: apiQuery.endDate || apiQuery.to,
         vehicleIds
@@ -1017,6 +1023,30 @@ export function useSessionsRanking(options?: {
     };
 }
 
+/** Payload que devuelve el backend en /api/sessions/timeline (datos en la raíz, no en .data) */
+export interface SessionsTimelinePayload {
+    success: boolean;
+    timeline?: unknown[];
+    segments?: unknown[];
+    cached?: boolean;
+    ruta?: {
+        puntos?: unknown[];
+        eventosEstabilidad?: unknown;
+        eventosVelocidad?: unknown;
+        eventosGeocerca?: unknown;
+        geocercas?: unknown;
+        bounds?: { north: number; south: number; east: number; west: number };
+    };
+    geofences?: unknown;
+    siSeries?: unknown[];
+    maxGapMsUsed?: number;
+    officialMetrics?: unknown;
+    stabilityEvents?: unknown[];
+    speedViolations?: unknown[];
+    geofenceEvents?: unknown[];
+    data?: unknown;
+}
+
 /**
  * Hook opcional para timeline operativo de sesiones
  * Usado en SessionsAndRoutesView para mostrar timeline con eventos
@@ -1053,9 +1083,10 @@ export function useSessionsTimeline(options?: {
             }
 
             const sessionIdsParam = sessionIds.join(',');
-            const response = await apiService.get<any>(`/api/sessions/timeline?sessionIds=${sessionIdsParam}`, {
+            const raw = await apiService.get<SessionsTimelinePayload>(`/api/sessions/timeline?sessionIds=${sessionIdsParam}`, {
                 timeout: 120000 // 2 minutos para timeline (puede tener muchos puntos GPS)
             });
+            const response = raw as unknown as SessionsTimelinePayload;
 
             if (process.env.NODE_ENV === 'development') {
                 logger.info('📥 Respuesta de timeline operativo recibida', {
@@ -1099,27 +1130,23 @@ export function useSessionsTimeline(options?: {
         retryDelay: 1000
     });
 
-    // ✅ DEBUG: Log del estado de la query (solo en desarrollo)
-    // CORRECCIÓN: Eliminar queryKey de dependencias para evitar loop infinito
-    useEffect(() => {
-        if (process.env.NODE_ENV === 'development') {
-            const calculatedEnabled = options?.enabled !== false && !!user?.organizationId && sessionIds.length > 0;
-            logger.info('🔍 useSessionsTimeline query state', {
-                enabled: isEnabled,
-                calculatedEnabled,
-                isLoading: query.isLoading,
-                isFetching: query.isFetching,
-                isError: query.isError,
-                error: query.error,
-                hasData: !!query.data,
-                sessionIdsCount: sessionIds.length,
-                sessionIds: sessionIds.slice(0, 5),
-                organizationId: user?.organizationId,
-                optionsEnabled: options?.enabled
-            });
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [query.isLoading, query.isFetching, query.isError, sessionIds.length, isEnabled]);
+    // DEBUG: Log del estado de la query (solo en desarrollo, en cuerpo del hook para no silenciar exhaustive-deps)
+    if (process.env.NODE_ENV === 'development') {
+        const calculatedEnabled = options?.enabled !== false && !!user?.organizationId && sessionIds.length > 0;
+        logger.info('🔍 useSessionsTimeline query state', {
+            enabled: isEnabled,
+            calculatedEnabled,
+            isLoading: query.isLoading,
+            isFetching: query.isFetching,
+            isError: query.isError,
+            error: query.error,
+            hasData: !!query.data,
+            sessionIdsCount: sessionIds.length,
+            sessionIds: sessionIds.slice(0, 5),
+            organizationId: user?.organizationId,
+            optionsEnabled: options?.enabled
+        });
+    }
 
     return {
         ...query,
@@ -1383,18 +1410,20 @@ export function useStabilityMeasurementsForSessions(options?: {
             }
 
             const { STABILITY_ENDPOINTS } = await import('../config/api');
+            type SessionDataPayload = ApiResponse<{ measurements?: StabilityMeasurementItem[] }>;
             const responses = await Promise.all(
                 sessionIds.map((id) =>
-                    apiService.get<{ data?: { measurements?: StabilityMeasurementItem[] } }>(
+                    apiService.get<SessionDataPayload>(
                         `${STABILITY_ENDPOINTS.SESSION_DATA(id)}?limit=${limitPerSession}`
                     )
                 )
-            );
+            ) as unknown as SessionDataPayload[];
 
             const allMeasurements: StabilityMeasurementItem[] = [];
-            for (const response of responses) {
-                if (response.success && response.data?.measurements?.length) {
-                    allMeasurements.push(...response.data.measurements);
+            for (const res of responses) {
+                const measurements = res.data?.measurements;
+                if (res.success && measurements?.length) {
+                    allMeasurements.push(...measurements);
                 }
             }
             allMeasurements.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());

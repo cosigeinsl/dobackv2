@@ -18,14 +18,36 @@ export interface SuccessResponse<T = any> {
     timestamp?: string;
 }
 
+/** Detalle de error por campo (validación) */
+export interface ErrorDetail {
+    field?: string;
+    message: string;
+    code?: string;
+}
+
+/** Contexto opcional para enriquecer la respuesta de error (trazabilidad y detalles) */
+export interface ErrorContext {
+    requestId?: string;
+    path?: string;
+    method?: string;
+    traceId?: string;
+    details?: ErrorDetail[];
+}
+
 /**
- * Formato estándar de respuesta de error
+ * Formato estándar de respuesta de error (alineado con api-error-handling)
+ * Incluye requestId/path/method para trazabilidad; details para validación.
  */
 export interface ErrorResponse {
     success: false;
     error: string;
     code?: string;
     timestamp?: string;
+    requestId?: string;
+    path?: string;
+    method?: string;
+    traceId?: string;
+    details?: ErrorDetail[];
 }
 
 /**
@@ -42,38 +64,57 @@ export function sendSuccess<T>(res: Response, data: T, statusCode: number = 200)
         data,
         timestamp: new Date().toISOString()
     };
-    
+
     res.status(statusCode).json(response);
 }
 
 /**
- * Envía una respuesta de error estandarizada
+ * Envía una respuesta de error estandarizada (formato api-error-handling).
+ * Incluye requestId, path, method y opcionalmente details para trazabilidad y validación.
  */
 export function sendError(
     res: Response,
     error: string | Error,
     statusCode: number = 500,
-    code?: string
+    code?: string,
+    context?: ErrorContext
 ): void {
     const errorMessage = error instanceof Error ? error.message : error;
-    
+    const effectiveCode = code || `ERR_${statusCode}`;
+
     const response: ErrorResponse = {
         success: false,
         error: errorMessage,
-        code: code || `ERR_${statusCode}`,
-        timestamp: new Date().toISOString()
+        code: effectiveCode,
+        timestamp: new Date().toISOString(),
+        ...(context?.requestId && { requestId: context.requestId }),
+        ...(context?.path && { path: context.path }),
+        ...(context?.method && { method: context.method }),
+        ...(context?.traceId && { traceId: context.traceId }),
+        ...(context?.details && context.details.length > 0 && { details: context.details }),
     };
-    
-    // Log error para debugging
+
+    // Log por severidad: 5xx → error, 4xx → warn (nunca exponer stack al cliente)
     if (statusCode >= 500) {
         logger.error('Error en API', {
             error: errorMessage,
-            code: response.code,
+            code: effectiveCode,
             statusCode,
-            stack: error instanceof Error ? error.stack : undefined
+            requestId: context?.requestId,
+            path: context?.path,
+            method: context?.method,
+            stack: error instanceof Error ? error.stack : undefined,
+        });
+    } else if (statusCode >= 400) {
+        logger.warn('Error cliente API', {
+            error: errorMessage,
+            code: effectiveCode,
+            statusCode,
+            requestId: context?.requestId,
+            path: context?.path,
         });
     }
-    
+
     res.status(statusCode).json(response);
 }
 
@@ -115,7 +156,7 @@ export function normalizeResponse<T>(data: any): SuccessResponse<T> {
     if (data && typeof data === 'object' && 'success' in data && 'data' in data) {
         return data as SuccessResponse<T>;
     }
-    
+
     // Si es un array o objeto directo, envolverlo
     return {
         success: true,
@@ -131,12 +172,12 @@ export function wrapResponse<T>(handler: (req: any, res: Response) => Promise<T>
     return async (req: any, res: Response, next: any) => {
         try {
             const result = await handler(req, res);
-            
+
             // Si la respuesta ya fue enviada, no hacer nada
             if (res.headersSent) {
                 return;
             }
-            
+
             // Normalizar y enviar respuesta
             const normalized = normalizeResponse(result);
             sendSuccess(res, normalized.data);
@@ -144,7 +185,7 @@ export function wrapResponse<T>(handler: (req: any, res: Response) => Promise<T>
             if (res.headersSent) {
                 return next(error);
             }
-            
+
             const statusCode = error.statusCode || error.status || 500;
             const code = error.code || error.name;
             sendError(res, error, statusCode, code);

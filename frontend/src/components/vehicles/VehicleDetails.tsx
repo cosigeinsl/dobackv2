@@ -1,39 +1,36 @@
-import {
-  Build as BuildIcon,
-  DirectionsCar as CarIcon,
-  Event as EventIcon,
-  LocalFireDepartment as FireIcon,
-  Speed as SpeedIcon,
-  Timeline as TimelineIcon,
-  Warning as WarningIcon,
-  WaterDrop as WaterDropIcon,
-} from '@mui/icons-material';
-import {
-  Alert,
-  Box,
-  Card,
-  CardContent,
-  Chip,
-  CircularProgress,
-  Grid,
-  List,
-  ListItem,
-  ListItemIcon,
-  ListItemText,
-  Typography
-} from '@mui/material';
+import BuildIcon from '@mui/icons-material/Build';
+import CarIcon from '@mui/icons-material/DirectionsCar';
+import EventIcon from '@mui/icons-material/Event';
+import FireIcon from '@mui/icons-material/LocalFireDepartment';
+import SpeedIcon from '@mui/icons-material/Speed';
+import TimelineIcon from '@mui/icons-material/Timeline';
+import WarningIcon from '@mui/icons-material/Warning';
+import WaterDropIcon from '@mui/icons-material/WaterDrop';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Grid from '@mui/material/Grid';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import React from 'react';
 import { useParams } from 'react-router-dom';
+import { t } from "../../i18n";
+import { VehicleWithStats } from '../../types/vehicle';
 import { getVehicleWithStats } from '../../services/vehicles';
 import { formatDate } from '../../utils/date';
-import { t } from "../../i18n";
 
 const VehicleDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const vehicleId = parseInt(id || '0', 10);
 
-  const { data: vehicle, isLoading, error } = useQuery({
+  const { data: vehicle, isLoading, error } = useQuery<VehicleWithStats>({
     queryKey: ['vehicle', vehicleId],
     queryFn: () => getVehicleWithStats(vehicleId),
     enabled: !!vehicleId,
@@ -72,7 +69,7 @@ const VehicleDetails: React.FC = () => {
                     {vehicle.brand} {vehicle.model}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    {t('matricula_5')}{vehicle.plateNumber}
+                    {t('matricula_5')}{vehicle.plate ?? (vehicle as { plateNumber?: string }).plateNumber}
                   </Typography>
                 </Box>
               </Box>

@@ -13,11 +13,11 @@
  * @date 2026-01-13
  */
 
-import { Router, Request, Response } from 'express';
+import { Request, Response, Router } from 'express';
+import pool from '../config/database';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { CaseStudyService } from '../services/CaseStudyService';
-import pool from '../config/database';
 import { logger } from '../utils/logger';
 
 const router = Router();
@@ -33,8 +33,7 @@ router.use(requireOrg);
  */
 router.get('/stats', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
-        const organizationId = user?.organizationId;
+        const organizationId = (req as any).orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -76,8 +75,7 @@ router.get('/stats', async (req: Request, res: Response) => {
  */
 router.get('/', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
-        const organizationId = user?.organizationId;
+        const organizationId = (req as any).orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -135,8 +133,7 @@ router.get('/', async (req: Request, res: Response) => {
 router.get('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const user = (req as any).user;
-        const organizationId = user?.organizationId;
+        const organizationId = (req as any).orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -194,7 +191,7 @@ router.get('/:id', async (req: Request, res: Response) => {
 router.post('/', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
-        const organizationId = user?.organizationId;
+        const organizationId = (req as any).orgId;
         const userId = user?.userId;
 
         if (!organizationId) {
@@ -270,8 +267,7 @@ router.post('/', async (req: Request, res: Response) => {
 router.put('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const user = (req as any).user;
-        const organizationId = user?.organizationId;
+        const organizationId = (req as any).orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -315,7 +311,7 @@ router.delete('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
         const user = (req as any).user;
-        const organizationId = user?.organizationId;
+        const organizationId = (req as any).orgId;
         const userRole = user?.role;
 
         if (!organizationId) {
@@ -325,11 +321,12 @@ router.delete('/:id', async (req: Request, res: Response) => {
             });
         }
 
-        // Solo ADMIN puede eliminar
-        if (userRole !== 'ADMIN') {
+        // ADMIN o MANAGER de la organización pueden eliminar (el caso ya está filtrado por org)
+        const canDelete = userRole === 'ADMIN' || userRole === 'MANAGER';
+        if (!canDelete) {
             return res.status(403).json({
                 success: false,
-                error: 'Solo administradores pueden eliminar casos de estudio'
+                error: 'No tienes permiso para eliminar casos de estudio'
             });
         }
 
@@ -365,8 +362,7 @@ router.delete('/:id', async (req: Request, res: Response) => {
 router.post('/:id/favorite', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const user = (req as any).user;
-        const organizationId = user?.organizationId;
+        const organizationId = (req as any).orgId;
 
         if (!organizationId) {
             return res.status(400).json({

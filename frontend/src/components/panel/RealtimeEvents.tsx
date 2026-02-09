@@ -1,32 +1,28 @@
-import {
-    CheckCircle,
-    Error,
-    Info,
-    LocationOn,
-    PlayArrow,
-    Refresh,
-    Schedule,
-    Warning
-} from '@mui/icons-material';
-import {
-    Alert,
-    Badge,
-    Box,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Divider,
-    FormControlLabel,
-    IconButton,
-    List,
-    ListItem,
-    ListItemIcon,
-    ListItemText,
-    Switch,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import Error from '@mui/icons-material/Error';
+import Info from '@mui/icons-material/Info';
+import LocationOn from '@mui/icons-material/LocationOn';
+import PlayArrow from '@mui/icons-material/PlayArrow';
+import Refresh from '@mui/icons-material/Refresh';
+import Schedule from '@mui/icons-material/Schedule';
+import Warning from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Badge from '@mui/material/Badge';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Divider from '@mui/material/Divider';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Switch from '@mui/material/Switch';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
 import { RealtimeEvent } from '../../types/panel';
 

@@ -5,27 +5,22 @@ import { logger } from '../utils/logger';
  * Optimización de rendimiento para el frontend
  */
 
-// Configuración de lazy loading para componentes pesados
+// Configuración de lazy loading para componentes pesados (solo rutas que existen en el proyecto)
 export const LAZY_COMPONENTS = {
-    // Componentes de mapas (Leaflet es pesado)
-    MapComponent: () => import('../components/maps/MapComponent'),
-    HeatmapComponent: () => import('../components/maps/HeatmapComponent'),
+    // Mapas (Leaflet es pesado)
+    UnifiedMapComponent: () => import('../components/maps/UnifiedMapComponent'),
+    EnhancedHeatmapMap: () => import('../components/maps/EnhancedHeatmapMap').then(m => ({ default: m.EnhancedHeatmapMap })),
 
-    // Componentes de gráficos (Chart.js es pesado)
-    ChartComponent: () => import('../components/charts/ChartComponent'),
-    AdvancedChart: () => import('../components/charts/AdvancedChart'),
+    // IA
+    AIPage: () => import('../components/ai/AIPage').then(m => ({ default: m.AIPage })),
+    OptimizedAIAnalysis: () => import('../components/ai/OptimizedAIAnalysis').then(m => ({ default: m.OptimizedAIAnalysis })),
 
-    // Componentes de IA (potencialmente pesados)
-    AIChatComponent: () => import('../components/ai/AIChatComponent'),
-    AIAnalysisComponent: () => import('../components/ai/AIAnalysisComponent'),
+    // Exportación (PDF pesado)
+    ExportDialog: () => import('../components/export/ExportDialog').then(m => ({ default: m.ExportDialog })),
 
-    // Componentes de reportes (pueden ser pesados)
-    ReportGenerator: () => import('../components/reports/ReportGenerator'),
-    PDFViewer: () => import('../components/reports/PDFViewer'),
-
-    // Componentes de administración
-    AdminPanel: () => import('../components/admin/AdminPanel'),
-    UserManagement: () => import('../components/admin/UserManagement'),
+    // Administración (default export)
+    VehiclesManagement: () => import('../components/admin/VehiclesManagement'),
+    ZonesManagement: () => import('../components/admin/ZonesManagement'),
 };
 
 // Configuración de chunks para code splitting
@@ -43,11 +38,11 @@ export const CHUNK_CONFIG = {
     utils: ['date-fns', 'lodash', 'axios'],
 };
 
-// Función para precargar componentes críticos
+// Función para precargar componentes críticos (solo entradas existentes en LAZY_COMPONENTS)
 export const preloadCriticalComponents = async () => {
     const criticalComponents = [
-        LAZY_COMPONENTS.MapComponent,
-        LAZY_COMPONENTS.ChartComponent,
+        LAZY_COMPONENTS.UnifiedMapComponent,
+        LAZY_COMPONENTS.ExportDialog,
     ];
 
     try {

@@ -15,43 +15,48 @@
  * @date 2026-01-12
  */
 
-import React, { useRef, useMemo, useState, useCallback } from 'react';
-import {
-    Box,
-    Typography,
-    CircularProgress,
-    Alert,
-    Paper,
-    IconButton,
-    Tooltip,
-    Chip,
-    Button,
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogActions,
-    List,
-    ListItem,
-    ListItemButton,
-    ListItemText,
-    ListItemIcon
-} from '@mui/material';
-import {
-    PlayArrow as PlayIcon,
-    Pause as PauseIcon,
-    Sync as SyncIcon,
-    SyncDisabled as SyncDisabledIcon,
-    DirectionsCar as VehicleIcon,
-    Close as CloseIcon,
-    Map as MapIcon
-} from '@mui/icons-material';
-import { useSessionsTimeline, useSessionsData } from '../../hooks/useUnifiedDataLoader';
-import { useNarratives } from '../../hooks/useNarratives';
+import CloseIcon from '@mui/icons-material/Close';
+import VehicleIcon from '@mui/icons-material/DirectionsCar';
+import MapIcon from '@mui/icons-material/Map';
+import SyncIcon from '@mui/icons-material/Sync';
+import SyncDisabledIcon from '@mui/icons-material/SyncDisabled';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemButton from '@mui/material/ListItemButton';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Paper from '@mui/material/Paper';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { useSessionsData, useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
 import { formatDateForAPI } from '../../utils/dateFormatters';
 import { logger } from '../../utils/logger';
 import { OperationalTimelinePlayer, OperationalTimelinePlayerRef } from '../debug/OperationalTimelinePlayer';
-import { NarrativeViewer } from '../debug/NarrativeViewer';
 import { ComparisonOverlay } from './ComparisonOverlay';
+
+/** Forma del payload de timeline (backend envía en raíz o en .data) */
+interface TimelineData {
+    timeline: unknown[];
+    siSeries?: unknown[];
+    maxGapMsUsed?: number;
+    segments?: unknown[];
+    stabilityEvents?: unknown[];
+    speedViolations?: unknown[];
+    geofenceEvents?: unknown[];
+    geofences?: unknown[];
+    ruta?: { puntos?: unknown[]; bounds?: { north: number; south: number; east: number; west: number } };
+}
 
 interface DualTimelineViewerProps {
     mode: 'single' | 'dual' | 'overlay';
@@ -127,14 +132,14 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
         // Filtrar sesiones que coincidan con vehículo y fecha
         const matchingSessions = sessionsData.filter((s: any) => {
             const vehicleMatch = s.vehicleId === primaryVehicleId;
-            
+
             // Normalizar fecha de la sesión
             let sessionDate = '';
             if (s.startTime) {
                 try {
                     sessionDate = new Date(s.startTime).toISOString().split('T')[0];
                 } catch (e) {
-                    logger.warn('Error parseando startTime en DualTimelineViewer:', s.startTime, e);
+                    logger.warn('Error parseando startTime en DualTimelineViewer', { startTime: s.startTime, error: e });
                 }
             } else if (s.startDateIso) {
                 sessionDate = s.startDateIso;
@@ -163,31 +168,24 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
 
     // Cargar timeline principal
     const {
-        data: primaryTimelineData,
+        data: primaryTimelineDataRaw,
         isLoading: primaryLoading,
         error: primaryError
     } = useSessionsTimeline({
         sessionIds: primarySessionIds,
         enabled: primarySessionIds.length > 0
     });
-
-    // Cargar narrativas principales
-    const {
-        data: primaryNarratives,
-        isLoading: narrativesLoading
-    } = useNarratives({
-        sessionIds: primarySessionIds,
-        enabled: primarySessionIds.length > 0
-    });
+    const primaryTimelineData = primaryTimelineDataRaw as TimelineData | null | undefined;
 
     // Cargar timeline de comparación
     const {
-        data: comparisonTimelineData,
+        data: comparisonTimelineDataRaw,
         isLoading: comparisonLoading
     } = useSessionsTimeline({
         sessionIds: comparisonSessionId ? [comparisonSessionId] : [],
         enabled: !!comparisonSessionId && mode !== 'single'
     });
+    const comparisonTimelineData = comparisonTimelineDataRaw as TimelineData | null | undefined;
 
     // Control de reproducción sincronizada
     const handlePlay = useCallback(() => {
@@ -265,7 +263,7 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
         // Verificar si hay sesiones pero no timeline
         const hasSessions = primarySessionIds.length > 0;
         const hasSessionsData = sessionsData.length > 0;
-        
+
         return (
             <Box
                 sx={{
@@ -279,11 +277,11 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                 }}
             >
                 <Alert severity="info">
-                    {hasSessions 
+                    {hasSessions
                         ? `Se encontraron ${primarySessionIds.length} sesión(es) pero no hay datos de timeline disponibles. Esto puede deberse a que las sesiones no tienen puntos GPS o hay un problema al cargar los datos.`
                         : hasSessionsData
-                        ? `No se encontraron sesiones para el vehículo "${primaryVehicleId}" en la fecha "${primaryDate}". Hay ${sessionsData.length} sesión(es) disponibles en total.`
-                        : 'No hay datos disponibles para la fecha y vehículo seleccionados. Verifica que los filtros sean correctos y que haya sesiones disponibles.'
+                            ? `No se encontraron sesiones para el vehículo "${primaryVehicleId}" en la fecha "${primaryDate}". Hay ${sessionsData.length} sesión(es) disponibles en total.`
+                            : 'No hay datos disponibles para la fecha y vehículo seleccionados. Verifica que los filtros sean correctos y que haya sesiones disponibles.'
                     }
                 </Alert>
                 {process.env.NODE_ENV === 'development' && (
@@ -296,12 +294,12 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                             - sessionsData count: {sessionsData.length}{'\n'}
                             - sessionsLoading: {sessionsLoading ? 'true' : 'false'}{'\n'}
                             - primaryLoading: {primaryLoading ? 'true' : 'false'}{'\n'}
-                            - primaryError: {primaryError ? primaryError.message : 'null'}{'\n'}
+                            - primaryError: {primaryError && 'message' in primaryError ? String((primaryError as Error).message) : 'null'}{'\n'}
                             - primaryTimelineData: {primaryTimelineData ? 'exists' : 'null'}{'\n'}
                             {sessionsData.length > 0 && (
                                 <>
                                     - Sample sessions:{'\n'}
-                                    {sessionsData.slice(0, 3).map((s: any, idx: number) => 
+                                    {sessionsData.slice(0, 3).map((s: any, idx: number) =>
                                         `  [${idx}] id: ${s.id || s.sessionId}, vehicleId: ${s.vehicleId}, date: ${s.startTime ? new Date(s.startTime).toISOString().split('T')[0] : 'N/A'}${'\n'}`
                                     ).join('')}
                                 </>
@@ -314,10 +312,10 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
     }
 
     return (
-        <Box sx={{ 
-            flex: 1, 
-            display: 'flex', 
-            flexDirection: 'column', 
+        <Box sx={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
             minHeight: 0,
             overflow: 'hidden' // ✅ Solo overflow hidden en el contenedor principal
         }}>
@@ -374,8 +372,8 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
             )}
 
             {/* Área del visor - SIN OVERFLOW ANIDADO */}
-            <Box sx={{ 
-                flex: 1, 
+            <Box sx={{
+                flex: 1,
                 display: 'flex',
                 minHeight: 0,
                 overflow: 'hidden' // ✅ Solo overflow hidden aquí
@@ -383,17 +381,17 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                 {mode === 'overlay' && comparisonSessionId && comparisonTimelineData ? (
                     // Modo overlay: un solo mapa con dos rutas
                     <ComparisonOverlay
-                        primaryTimeline={primaryTimelineData}
-                        comparisonTimeline={comparisonTimelineData}
+                        primaryTimeline={primaryTimelineData as any}
+                        comparisonTimeline={comparisonTimelineData as any}
                         primaryLabel={`${primaryVehicleId} - ${primaryDate}`}
                         comparisonLabel="Sesión comparada"
                     />
                 ) : mode === 'dual' && comparisonSessionId && comparisonTimelineData ? (
                     // Modo dual: dos timelines lado a lado - MÁXIMO ESPACIO VERTICAL
-                    <Box sx={{ 
-                        flex: 1, 
-                        display: 'flex', 
-                        gap: 0.5, 
+                    <Box sx={{
+                        flex: 1,
+                        display: 'flex',
+                        gap: 0.5,
                         p: 0.25,
                         minHeight: 0,
                         minWidth: 0,
@@ -403,15 +401,15 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                         height: '100%' // ✅ Forzar altura completa
                     }}>
                         {/* Timeline principal */}
-                        <Box sx={{ 
-                            flex: 1, 
+                        <Box sx={{
+                            flex: 1,
                             display: 'flex',
                             flexDirection: 'column',
                             minHeight: 0,
                             minWidth: 0,
                             overflow: 'hidden',
-                            border: '3px solid', 
-                            borderColor: 'primary.main', 
+                            border: '3px solid',
+                            borderColor: 'primary.main',
                             borderRadius: 2,
                             height: '100%' // ✅ Forzar altura completa
                         }}>
@@ -420,8 +418,8 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                                     PRINCIPAL: {primaryVehicleId} · {primaryDate}
                                 </Typography>
                             </Box>
-                            <Box sx={{ 
-                                flex: 1, 
+                            <Box sx={{
+                                flex: 1,
                                 minHeight: 0,
                                 minWidth: 0,
                                 overflow: 'hidden',
@@ -429,28 +427,28 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                                 flexDirection: 'column',
                                 height: '100%' // ✅ Forzar altura completa
                             }}>
-                                <Box sx={{ 
-                                    flex: 1, 
+                                <Box sx={{
+                                    flex: 1,
                                     minHeight: 0,
                                     minWidth: 0,
-                                    overflow: 'auto', 
+                                    overflow: 'auto',
                                     width: '100%',
                                     maxWidth: '100%',
                                     height: '100%' // ✅ Forzar altura completa
                                 }}>
                                     <OperationalTimelinePlayer
                                         ref={primaryTimelineRef}
-                                        timeline={primaryTimelineData.timeline || []}
-                                        siSeries={primaryTimelineData.siSeries || []}
-                                        maxGapMsUsed={primaryTimelineData.maxGapMsUsed}
-                                        segments={primaryTimelineData.segments || []}
-                                        stabilityEvents={primaryTimelineData.stabilityEvents || []}
-                                        speedViolations={primaryTimelineData.speedViolations || []}
-                                        geofenceEvents={primaryTimelineData.geofenceEvents || []}
-                                        geofences={primaryTimelineData.geofences || []}
+                                        timeline={(primaryTimelineData?.timeline ?? []) as any}
+                                        siSeries={(primaryTimelineData?.siSeries ?? []) as any}
+                                        maxGapMsUsed={primaryTimelineData?.maxGapMsUsed}
+                                        segments={(primaryTimelineData?.segments ?? []) as any}
+                                        stabilityEvents={(primaryTimelineData?.stabilityEvents ?? []) as any}
+                                        speedViolations={(primaryTimelineData?.speedViolations ?? []) as any}
+                                        geofenceEvents={(primaryTimelineData?.geofenceEvents ?? []) as any}
+                                        geofences={(primaryTimelineData?.geofences ?? []) as any}
                                         ruta={{
-                                            puntos: primaryTimelineData.ruta?.puntos || [],
-                                            bounds: primaryTimelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
+                                            puntos: (primaryTimelineData?.ruta?.puntos ?? []) as any,
+                                            bounds: primaryTimelineData?.ruta?.bounds ?? { north: 0, south: 0, east: 0, west: 0 }
                                         }}
                                         onCurrentIdxChange={onPrimaryCurrentIdxChange}
                                     />
@@ -459,15 +457,15 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                         </Box>
 
                         {/* Timeline comparación */}
-                        <Box sx={{ 
-                            flex: 1, 
+                        <Box sx={{
+                            flex: 1,
                             display: 'flex',
                             flexDirection: 'column',
                             minHeight: 0,
                             minWidth: 0,
                             overflow: 'hidden',
-                            border: '3px solid', 
-                            borderColor: 'secondary.main', 
+                            border: '3px solid',
+                            borderColor: 'secondary.main',
                             borderRadius: 2,
                             height: '100%' // ✅ Forzar altura completa
                         }}>
@@ -476,8 +474,8 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                                     COMPARACIÓN: {comparisonSessionId.slice(0, 12)}...
                                 </Typography>
                             </Box>
-                            <Box sx={{ 
-                                flex: 1, 
+                            <Box sx={{
+                                flex: 1,
                                 minHeight: 0,
                                 minWidth: 0,
                                 overflow: 'hidden',
@@ -485,28 +483,28 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                                 flexDirection: 'column',
                                 height: '100%' // ✅ Forzar altura completa
                             }}>
-                                <Box sx={{ 
-                                    flex: 1, 
+                                <Box sx={{
+                                    flex: 1,
                                     minHeight: 0,
                                     minWidth: 0,
-                                    overflow: 'auto', 
+                                    overflow: 'auto',
                                     width: '100%',
                                     maxWidth: '100%',
                                     height: '100%' // ✅ Forzar altura completa
                                 }}>
                                     <OperationalTimelinePlayer
                                         ref={comparisonTimelineRef}
-                                        timeline={comparisonTimelineData.timeline || []}
-                                        siSeries={comparisonTimelineData.siSeries || []}
-                                        maxGapMsUsed={comparisonTimelineData.maxGapMsUsed}
-                                        segments={comparisonTimelineData.segments || []}
-                                        stabilityEvents={comparisonTimelineData.stabilityEvents || []}
-                                        speedViolations={comparisonTimelineData.speedViolations || []}
-                                        geofenceEvents={comparisonTimelineData.geofenceEvents || []}
-                                        geofences={comparisonTimelineData.geofences || []}
+                                        timeline={(comparisonTimelineData?.timeline ?? []) as any}
+                                        siSeries={(comparisonTimelineData?.siSeries ?? []) as any}
+                                        maxGapMsUsed={comparisonTimelineData?.maxGapMsUsed}
+                                        segments={(comparisonTimelineData?.segments ?? []) as any}
+                                        stabilityEvents={(comparisonTimelineData?.stabilityEvents ?? []) as any}
+                                        speedViolations={(comparisonTimelineData?.speedViolations ?? []) as any}
+                                        geofenceEvents={(comparisonTimelineData?.geofenceEvents ?? []) as any}
+                                        geofences={(comparisonTimelineData?.geofences ?? []) as any}
                                         ruta={{
-                                            puntos: comparisonTimelineData.ruta?.puntos || [],
-                                            bounds: comparisonTimelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
+                                            puntos: (comparisonTimelineData?.ruta?.puntos ?? []) as any,
+                                            bounds: comparisonTimelineData?.ruta?.bounds ?? { north: 0, south: 0, east: 0, west: 0 }
                                         }}
                                     />
                                 </Box>
@@ -519,32 +517,24 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                         <Box sx={{ flex: 1, minHeight: 680, overflow: 'hidden' }}>
                             <OperationalTimelinePlayer
                                 ref={primaryTimelineRef}
-                                timeline={primaryTimelineData.timeline || []}
-                                siSeries={primaryTimelineData.siSeries || []}
-                                maxGapMsUsed={primaryTimelineData.maxGapMsUsed}
-                                segments={primaryTimelineData.segments || []}
-                                stabilityEvents={primaryTimelineData.stabilityEvents || []}
-                                speedViolations={primaryTimelineData.speedViolations || []}
-                                geofenceEvents={primaryTimelineData.geofenceEvents || []}
-                                geofences={primaryTimelineData.geofences || []}
+                                timeline={(primaryTimelineData?.timeline ?? []) as any}
+                                siSeries={(primaryTimelineData?.siSeries ?? []) as any}
+                                maxGapMsUsed={primaryTimelineData?.maxGapMsUsed}
+                                segments={(primaryTimelineData?.segments ?? []) as any}
+                                stabilityEvents={(primaryTimelineData?.stabilityEvents ?? []) as any}
+                                speedViolations={(primaryTimelineData?.speedViolations ?? []) as any}
+                                geofenceEvents={(primaryTimelineData?.geofenceEvents ?? []) as any}
+                                geofences={(primaryTimelineData?.geofences ?? []) as any}
                                 ruta={{
-                                    puntos: primaryTimelineData.ruta?.puntos || [],
-                                    bounds: primaryTimelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
+                                    puntos: (primaryTimelineData?.ruta?.puntos ?? []) as any,
+                                    bounds: primaryTimelineData?.ruta?.bounds ?? { north: 0, south: 0, east: 0, west: 0 }
                                 }}
                                 onCurrentIdxChange={onPrimaryCurrentIdxChange}
                                 noRootScroll
                             />
                         </Box>
 
-                        {/* Narrativas (solo en modo single) - sin scroll, todo visible */}
-                        {primaryNarratives && (
-                            <Box sx={{ borderTop: '1px solid', borderColor: 'divider', overflow: 'visible' }}>
-                                <NarrativeViewer
-                                    narrativas={primaryNarratives}
-                                    isLoading={narrativesLoading}
-                                />
-                            </Box>
-                        )}
+                        {/* Narrativas: no se muestran aquí para evitar duplicado; solo en el acordeón "Reporte Narrativo del Día" (SessionsAndRoutesView) */}
                     </Box>
                 )}
             </Box>

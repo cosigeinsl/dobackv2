@@ -7,8 +7,18 @@
  * @date 2025-12-09
  */
 
-import { CloudUpload as UploadIcon, Error as ErrorIcon } from '@mui/icons-material';
-import { Box, Button, Card, CardContent, FormControlLabel, Grid, IconButton, Paper, Switch, Typography } from '@mui/material';
+import UploadIcon from '@mui/icons-material/CloudUpload';
+import ErrorIcon from '@mui/icons-material/Error';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Switch from '@mui/material/Switch';
+import Typography from '@mui/material/Typography';
 import React, { useCallback, useMemo } from 'react';
 import { useDropzone } from 'react-dropzone';
 
@@ -48,7 +58,7 @@ export const FileUploadZone: React.FC<FileUploadZoneProps> = ({
 
     const onDrop = useCallback((acceptedFiles: File[]) => {
         const newFiles: FileInfo[] = [];
-        
+
         for (const file of acceptedFiles) {
             const type = getFileType(file.name);
             if (type) {
@@ -64,7 +74,7 @@ export const FileUploadZone: React.FC<FileUploadZoneProps> = ({
                 }
             }
         }
-        
+
         if (newFiles.length > 0) {
             onFilesChange([...files, ...newFiles]);
         }
@@ -181,7 +191,7 @@ export const FileUploadZone: React.FC<FileUploadZoneProps> = ({
                                     📍 Geocodificar direcciones
                                 </Typography>
                                 <Typography variant="caption" color="text.secondary">
-                                    {geocodificar 
+                                    {geocodificar
                                         ? 'Las coordenadas se convertirán a direcciones (más lento, ~1s por punto)'
                                         : 'Se mostrarán coordenadas sin convertir (más rápido)'
                                     }
@@ -190,7 +200,7 @@ export const FileUploadZone: React.FC<FileUploadZoneProps> = ({
                         }
                         sx={{ mb: 2 }}
                     />
-                    
+
                     <Button
                         variant="contained"
                         color="primary"

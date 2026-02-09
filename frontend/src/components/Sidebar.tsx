@@ -1,39 +1,35 @@
-import {
-    Analytics as AnalyticsIcon,
-    Brightness4,
-    Brightness7,
-    Close as CloseIcon,
-    Dashboard as DashboardIcon,
-    BugReport as DiagnosticsIcon,
-    EventNote as GestorEventosIcon,
-    Psychology as ProcessingIcon,
-    Assessment as ReportsIcon,
-    Speed as SpeedIcon,
-    Memory as TelemetriaIcon,
-    DirectionsCar as VehiclesIcon
-} from '@mui/icons-material';
-import { logger } from '../utils/logger';
-import {
-    Box,
-    Divider,
-    Drawer,
-    FormControl,
-    IconButton,
-    InputLabel,
-    List,
-    ListItem,
-    ListItemButton,
-    ListItemIcon,
-    ListItemText,
-    MenuItem,
-    Select,
-    Typography
-} from '@mui/material';
+import AnalyticsIcon from '@mui/icons-material/Analytics';
+import ReportsIcon from '@mui/icons-material/Assessment';
+import Brightness4 from '@mui/icons-material/Brightness4';
+import Brightness7 from '@mui/icons-material/Brightness7';
+import DiagnosticsIcon from '@mui/icons-material/BugReport';
+import CloseIcon from '@mui/icons-material/Close';
+import DashboardIcon from '@mui/icons-material/Dashboard';
+import VehiclesIcon from '@mui/icons-material/DirectionsCar';
+import GestorEventosIcon from '@mui/icons-material/EventNote';
+import TelemetriaIcon from '@mui/icons-material/Memory';
+import ProcessingIcon from '@mui/icons-material/Psychology';
+import SpeedIcon from '@mui/icons-material/Speed';
+import Box from '@mui/material/Box';
+import Divider from '@mui/material/Divider';
+import Drawer from '@mui/material/Drawer';
+import FormControl from '@mui/material/FormControl';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemButton from '@mui/material/ListItemButton';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useColorMode } from '../contexts/ThemeModeContext';
 import { apiService } from '../services/api';
+import { logger } from '../utils/logger';
 
 interface Vehicle {
     id: string;

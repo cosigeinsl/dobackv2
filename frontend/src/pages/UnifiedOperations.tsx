@@ -1,24 +1,20 @@
-import {
-    Notifications as AlertsIcon,
-    Event as EventsIcon,
-    Build as MaintenanceIcon,
-    CloudUpload as UploadIcon
-} from '@mui/icons-material';
-import {
-    Box,
-    Card,
-    Tab,
-    Tabs,
-    Typography,
-    useMediaQuery,
-    useTheme
-} from '@mui/material';
-import React, { Suspense, lazy, useState, useEffect } from 'react';
-import { useSearchParams, Navigate } from 'react-router-dom';
+import MaintenanceIcon from '@mui/icons-material/Build';
+import UploadIcon from '@mui/icons-material/CloudUpload';
+import EventsIcon from '@mui/icons-material/Event';
+import AlertsIcon from '@mui/icons-material/Notifications';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import { useTheme } from '@mui/material/styles';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { OptimizedLoadingSpinner } from '../components/ui/OptimizedLoadingSpinner';
-import { logger } from '../utils/logger';
 import { useAuth } from '../hooks/useAuth';
+import { logger } from '../utils/logger';
 
 // Lazy loading de componentes
 const GestorEventos = lazy(() => import('../components/events/GestorEventos'));

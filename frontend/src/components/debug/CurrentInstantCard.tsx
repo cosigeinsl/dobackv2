@@ -10,19 +10,19 @@
  * @date 2025-01-08
  */
 
+import BuildIcon from '@mui/icons-material/Build';
+import CarIcon from '@mui/icons-material/DirectionsCar';
+import HomeIcon from '@mui/icons-material/Home';
+import RotativoOnIcon from '@mui/icons-material/LightMode';
+import FireIcon from '@mui/icons-material/LocalFireDepartment';
+import GeofenceIcon from '@mui/icons-material/Map';
+import RotativoOffIcon from '@mui/icons-material/Nightlight';
+import SpeedIcon from '@mui/icons-material/Speed';
+import StabilityIcon from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import Typography from '@mui/material/Typography';
 import React from 'react';
-import { Box, Chip, Paper, Typography } from '@mui/material';
-import {
-    DirectionsCar as CarIcon,
-    Warning as StabilityIcon,
-    Speed as SpeedIcon,
-    Map as GeofenceIcon,
-    LightMode as RotativoOnIcon,
-    Nightlight as RotativoOffIcon,
-    Build as BuildIcon,
-    Home as HomeIcon,
-    LocalFireDepartment as FireIcon
-} from '@mui/icons-material';
 
 interface CurrentInstantCardProps {
     currentInstant: {
@@ -112,8 +112,8 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
                     }}
                 />
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.2 }}>
-                    {currentInstant.rotativo === 'ON' ? 
-                        <RotativoOnIcon sx={{ fontSize: '0.8rem', color: '#ef4444' }} /> : 
+                    {currentInstant.rotativo === 'ON' ?
+                        <RotativoOnIcon sx={{ fontSize: '0.8rem', color: '#ef4444' }} /> :
                         <RotativoOffIcon sx={{ fontSize: '0.8rem', color: '#9ca3af' }} />
                     }
                     <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 600, lineHeight: 1 }}>
@@ -123,7 +123,7 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
                 <Typography variant="caption" sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'primary.main', fontFamily: 'monospace', lineHeight: 1 }}>
                     {currentInstant.speedKmh !== null ? `${currentInstant.speedKmh.toFixed(1)}km/h` : 'N/A'}
                 </Typography>
-                
+
                 {activeSegment && (
                     <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'text.secondary', ml: 'auto', lineHeight: 1 }}>
                         {activeSegment.labelHuman || activeSegment.nombre || 'Segmento'}
@@ -132,12 +132,12 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
             </Box>
 
             {/* Eventos Activos - SIEMPRE VISIBLE */}
-            <Box sx={{ 
-                display: 'flex', 
-                flexDirection: 'column', 
-                gap: 0.5, 
-                p: '2px', 
-                m: 0, 
+            <Box sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 0.5,
+                p: '2px',
+                m: 0,
                 mt: '2px',
                 borderTop: '1px solid #e5e7eb',
                 minHeight: hasEvents ? 'auto' : '18px',
@@ -145,12 +145,12 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
             }}>
                 {/* Evento de Estabilidad */}
                 {eventsAtCurrent.stability && (
-                    <Box sx={{ 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        gap: 0.3, 
-                        p: '1px 2px', 
-                        bgcolor: '#fee2e2', 
+                    <Box sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 0.3,
+                        p: '1px 2px',
+                        bgcolor: '#fee2e2',
                         borderRadius: '4px',
                         border: '1px solid #fecaca',
                         animation: 'pulse 1.5s ease-in-out infinite',
@@ -184,12 +184,12 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
 
                 {/* Evento de Velocidad */}
                 {eventsAtCurrent.speed && (
-                    <Box sx={{ 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        gap: 0.3, 
-                        p: '1px 2px', 
-                        bgcolor: '#fed7aa', 
+                    <Box sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 0.3,
+                        p: '1px 2px',
+                        bgcolor: '#fed7aa',
                         borderRadius: '4px',
                         border: '1px solid #fdba74',
                         animation: 'pulse 1.5s ease-in-out infinite',
@@ -210,12 +210,12 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
 
                 {/* Evento de Geocerca */}
                 {eventsAtCurrent.geofence && (
-                    <Box sx={{ 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        gap: 0.3, 
-                        p: '1px 2px', 
-                        bgcolor: eventsAtCurrent.geofence.type === 'ENTER' ? '#d1fae5' : '#fee2e2', 
+                    <Box sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 0.3,
+                        p: '1px 2px',
+                        bgcolor: eventsAtCurrent.geofence.type === 'ENTER' ? '#d1fae5' : '#fee2e2',
                         borderRadius: '4px',
                         border: eventsAtCurrent.geofence.type === 'ENTER' ? '1px solid #a7f3d0' : '1px solid #fecaca',
                         animation: 'pulse 1.5s ease-in-out infinite',
@@ -233,12 +233,12 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
                         </Typography>
                     </Box>
                 )}
-                
+
                 {/* Mensaje cuando no hay eventos */}
                 {!hasEvents && (
-                    <Box sx={{ 
-                        display: 'flex', 
-                        alignItems: 'center', 
+                    <Box sx={{
+                        display: 'flex',
+                        alignItems: 'center',
                         justifyContent: 'center',
                         p: '2px',
                         opacity: 0.5

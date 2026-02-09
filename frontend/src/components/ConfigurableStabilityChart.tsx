@@ -1,17 +1,15 @@
 import InfoIcon from '@mui/icons-material/Info';
-import {
-    Box,
-    Checkbox,
-    FormControlLabel,
-    FormGroup,
-    Grid,
-    IconButton,
-    Paper,
-    Popover,
-    Slider,
-    Typography,
-    useTheme
-} from '@mui/material';
+import Box from '@mui/material/Box';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import FormGroup from '@mui/material/FormGroup';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Popover from '@mui/material/Popover';
+import Slider from '@mui/material/Slider';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     CartesianGrid,
@@ -114,8 +112,9 @@ const cleanupCache = () => {
 if (typeof window !== 'undefined') {
     const cacheCleanupInterval = setInterval(cleanupCache, 60 * 1000);
     // Cleanup cuando se descarga el módulo (en desarrollo con HMR)
-    if (module.hot) {
-        module.hot.dispose(() => {
+    const mod = module as unknown as { hot?: { dispose: (cb: () => void) => void } };
+    if (typeof module !== 'undefined' && mod.hot) {
+        mod.hot.dispose(() => {
             clearInterval(cacheCleanupInterval);
         });
     }
@@ -238,7 +237,7 @@ const CustomTooltip = memo(({ active, payload, label }: TooltipProps<number, str
         currentPoint.ltr > 0.8 ? theme.palette.success.main :
             currentPoint.ltr > 0.65 ? theme.palette.warning.main : theme.palette.error.main;
 
-    const formatValue = (value: number, decimals: number = 2) => {
+    const formatValue = (value: number, decimals = 2) => {
         if (value === null || value === undefined || isNaN(value)) return "N/A";
         return value.toFixed(decimals);
     };

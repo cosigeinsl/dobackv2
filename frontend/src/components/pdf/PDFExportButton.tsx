@@ -1,23 +1,19 @@
-import {
-    Assessment,
-    Map,
-    PictureAsPdf,
-    Speed,
-    TableChart,
-    TrendingUp,
-    Warning
-} from '@mui/icons-material';
-import {
-    Button,
-    CircularProgress,
-    ListItemIcon,
-    ListItemText,
-    Menu,
-    MenuItem,
-    Tooltip
-} from '@mui/material';
+import Assessment from '@mui/icons-material/Assessment';
+import Map from '@mui/icons-material/Map';
+import PictureAsPdf from '@mui/icons-material/PictureAsPdf';
+import Speed from '@mui/icons-material/Speed';
+import TableChart from '@mui/icons-material/TableChart';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import Warning from '@mui/icons-material/Warning';
+import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Tooltip from '@mui/material/Tooltip';
 import React from 'react';
-import { usePDFExport, UsePDFExportOptions } from '../../hooks/usePDFExport';
+import { usePDFExport } from '../../hooks/usePDFExport';
 import { PDFExportOptions } from '../../services/pdfExport';
 
 export interface PDFExportButtonProps {
@@ -30,7 +26,7 @@ export interface PDFExportButtonProps {
 
     // Opciones de exportación
     exportOptions?: PDFExportOptions;
-    hookOptions?: UsePDFExportOptions;
+    hookOptions?: Record<string, unknown>;
 
     // Props del botón
     variant?: 'text' | 'outlined' | 'contained';
@@ -73,53 +69,23 @@ export const PDFExportButton: React.FC<PDFExportButtonProps> = ({
 
     const {
         isExporting,
-        error,
-        exportDashboard,
-        exportTelemetry,
-        exportStability,
-        exportSpeedAnalysis,
-        exportEvents,
-        exportKPIs
-    } = usePDFExport({
-        ...hookOptions,
-        onSuccess: (fileName: string) => {
-            hookOptions.onSuccess?.(fileName);
-            onExportComplete?.(fileName);
-        },
-        onError: (error: string) => {
-            hookOptions.onError?.(error);
-            onExportError?.(error);
-        }
-    });
+        exportError,
+        exportFullDashboard,
+        exportTabToPDF
+    } = usePDFExport();
 
     const handleExport = async () => {
         onExportStart?.();
-
         try {
             switch (exportType) {
                 case 'dashboard':
-                    await exportDashboard(exportOptions);
-                    break;
-                case 'telemetry':
-                    if (!sessionId) throw new Error('SessionId requerido para exportar telemetría');
-                    await exportTelemetry(sessionId, exportOptions);
-                    break;
-                case 'stability':
-                    if (!sessionId) throw new Error('SessionId requerido para exportar estabilidad');
-                    await exportStability(sessionId, exportOptions);
-                    break;
-                case 'speed':
-                    await exportSpeedAnalysis(events, exportOptions);
-                    break;
-                case 'events':
-                    await exportEvents(events, exportOptions);
-                    break;
-                case 'kpis':
-                    await exportKPIs(exportOptions);
+                    await exportFullDashboard([]);
                     break;
                 default:
-                    throw new Error(`Tipo de exportación no soportado: ${exportType}`);
+                    await exportTabToPDF({ tabName: exportType, tabIndex: 0, kpis: [], filters: {} });
+                    break;
             }
+            onExportComplete?.('export.pdf');
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : 'Error en la exportación';
             onExportError?.(errorMessage);
@@ -177,7 +143,7 @@ export const PDFExportButton: React.FC<PDFExportButtonProps> = ({
 
     const getTooltip = () => {
         if (isExporting) return 'Generando PDF...';
-        if (error) return `Error: ${error}`;
+        if (exportError) return `Error: ${exportError}`;
         return `Descargar ${getLabel().toLowerCase()}`;
     };
 

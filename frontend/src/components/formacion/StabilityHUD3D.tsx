@@ -8,15 +8,16 @@
  * @date 2026-02-06
  */
 
-import React, { useEffect, useState, useRef } from 'react';
-import { Box, Typography, Chip, Paper } from '@mui/material';
-import {
-    Speed as SpeedIcon,
-    RotateLeft as RollIcon,
-    SwapVert as PitchIcon,
-    Warning as WarningIcon,
-    Navigation as CompassIcon
-} from '@mui/icons-material';
+import CompassIcon from '@mui/icons-material/Navigation';
+import RollIcon from '@mui/icons-material/RotateLeft';
+import SpeedIcon from '@mui/icons-material/Speed';
+import PitchIcon from '@mui/icons-material/SwapVert';
+import WarningIcon from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
+import React, { useEffect, useRef, useState } from 'react';
 
 interface StabilityHUD3DProps {
     roll?: number;

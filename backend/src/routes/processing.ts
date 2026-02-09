@@ -3,25 +3,34 @@ import { spawn } from 'child_process';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 
 const router = express.Router();
 const prisma = new PrismaClient();
 
-// Estadísticas del sistema de procesamiento
+router.use(authenticate);
+router.use(requireOrg);
+
+// Estadísticas del sistema de procesamiento (scoped by organization)
 router.get('/stats', async (req, res) => {
     try {
-        const totalSessions = await prisma.session.count();
-        const totalStabilityMeasurements = await prisma.stabilityMeasurement.count();
-        const totalCanMeasurements = await prisma.canMeasurement.count();
-        const totalGpsMeasurements = await prisma.gpsMeasurement.count();
-        const totalRotativoMeasurements = await prisma.rotativoMeasurement.count();
+        const orgId = (req as any).orgId as string;
+        if (!orgId) return res.status(403).json({ error: 'Organización no resuelta' });
+
+        const totalSessions = await prisma.session.count({ where: { organizationId: orgId } });
+        const totalStabilityMeasurements = await prisma.stabilityMeasurement.count({ where: { Session: { organizationId: orgId } } });
+        const totalCanMeasurements = await prisma.canMeasurement.count({ where: { Session: { organizationId: orgId } } });
+        const totalGpsMeasurements = await prisma.gpsMeasurement.count({ where: { Session: { organizationId: orgId } } });
+        const totalRotativoMeasurements = await prisma.rotativoMeasurement.count({ where: { Session: { organizationId: orgId } } });
 
         // Calcular archivos procesados (aproximación basada en mediciones)
         const processedFiles = Math.floor((totalStabilityMeasurements + totalCanMeasurements + totalGpsMeasurements + totalRotativoMeasurements) / 1000);
 
         // Obtener última sesión para timestamp
         const lastSession = await prisma.session.findFirst({
+            where: { organizationId: orgId },
             orderBy: { createdAt: 'desc' }
         });
 
@@ -48,10 +57,14 @@ router.get('/stats', async (req, res) => {
     }
 });
 
-// Sesiones recientes
+// Sesiones recientes (scoped by organization)
 router.get('/sessions', async (req, res) => {
     try {
+        const orgId = (req as any).orgId as string;
+        if (!orgId) return res.status(403).json({ error: 'Organización no resuelta' });
+
         const sessions = await prisma.session.findMany({
+            where: { organizationId: orgId },
             take: 20,
             orderBy: { createdAt: 'desc' },
             include: {
@@ -181,17 +194,30 @@ router.post('/stop', async (req, res) => {
     }
 });
 
-// Limpiar base de datos
+// Limpiar datos de la organización (solo dev con secret; en producción → 404)
 router.post('/reset', async (req, res) => {
+    if (process.env.NODE_ENV === 'production') {
+        return res.status(404).json({ error: 'Not Found' });
+    }
+    const secret = process.env.INTERNAL_SEED_SECRET;
+    if (!secret || (req.headers['x-internal-seed-secret'] as string) !== secret) {
+        return res.status(404).json({ error: 'Not Found' });
+    }
     try {
-        await prisma.stabilityMeasurement.deleteMany();
-        await prisma.canMeasurement.deleteMany();
-        await prisma.gpsMeasurement.deleteMany();
-        await prisma.rotativoMeasurement.deleteMany();
-        await prisma.stability_events.deleteMany();
-        await prisma.session.deleteMany();
+        const orgId = (req as any).orgId as string;
+        if (!orgId) return res.status(403).json({ error: 'Organización no resuelta' });
 
-        res.json({ message: 'Base de datos limpiada exitosamente' });
+        const sessionIds = await prisma.session.findMany({ where: { organizationId: orgId }, select: { id: true } }).then((s) => s.map((x) => x.id));
+        if (sessionIds.length > 0) {
+            await prisma.stabilityMeasurement.deleteMany({ where: { sessionId: { in: sessionIds } } });
+            await prisma.canMeasurement.deleteMany({ where: { sessionId: { in: sessionIds } } });
+            await prisma.gpsMeasurement.deleteMany({ where: { sessionId: { in: sessionIds } } });
+            await prisma.rotativoMeasurement.deleteMany({ where: { sessionId: { in: sessionIds } } });
+            await prisma.stability_events.deleteMany({ where: { session_id: { in: sessionIds } } });
+        }
+        await prisma.session.deleteMany({ where: { organizationId: orgId } });
+
+        res.json({ message: 'Datos de la organización limpiados' });
     } catch (error) {
         logger.error('Error resetting database:', error);
         res.status(500).json({ error: 'Error al limpiar base de datos' });
@@ -227,20 +253,23 @@ router.get('/report/:type', async (req, res) => {
             });
 
         } else if (type === 'json') {
-            // Generar reporte JSON
+            const orgId = (req as any).orgId as string;
+            if (!orgId) return res.status(403).json({ error: 'Organización no resuelta' });
+
             const stats = await prisma.session.groupBy({
                 by: ['vehicleId'],
+                where: { organizationId: orgId },
                 _count: { id: true }
             });
 
             const report = {
                 timestamp: new Date().toISOString(),
                 summary: {
-                    totalSessions: await prisma.session.count(),
-                    totalStabilityMeasurements: await prisma.stabilityMeasurement.count(),
-                    totalCanMeasurements: await prisma.canMeasurement.count(),
-                    totalGpsMeasurements: await prisma.gpsMeasurement.count(),
-                    totalRotativoMeasurements: await prisma.rotativoMeasurement.count()
+                    totalSessions: await prisma.session.count({ where: { organizationId: orgId } }),
+                    totalStabilityMeasurements: await prisma.stabilityMeasurement.count({ where: { Session: { organizationId: orgId } } }),
+                    totalCanMeasurements: await prisma.canMeasurement.count({ where: { Session: { organizationId: orgId } } }),
+                    totalGpsMeasurements: await prisma.gpsMeasurement.count({ where: { Session: { organizationId: orgId } } }),
+                    totalRotativoMeasurements: await prisma.rotativoMeasurement.count({ where: { Session: { organizationId: orgId } } })
                 },
                 sessionsByVehicle: stats
             };
@@ -258,10 +287,14 @@ router.get('/report/:type', async (req, res) => {
     }
 });
 
-// Verificar estructura de sesiones
+// Verificar estructura de sesiones (scoped by organization)
 router.get('/validate-sessions', async (req, res) => {
     try {
+        const orgId = (req as any).orgId as string;
+        if (!orgId) return res.status(403).json({ error: 'Organización no resuelta' });
+
         const sessions = await prisma.session.findMany({
+            where: { organizationId: orgId },
             include: {
                 Vehicle: {
                     select: { name: true }

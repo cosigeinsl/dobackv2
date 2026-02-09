@@ -1,58 +1,55 @@
-import {
-    Add as AddIcon,
-    Analytics as AnalyticsIcon,
-    CheckCircle as CheckIcon,
-    Business as CompanyIcon,
-    Delete as DeleteIcon,
-    CloudDownload as DownloadIcon,
-    Edit as EditIcon,
-    Warning as EmergencyIcon,
-    GetApp as ExportIcon,
-    Person as PersonIcon,
-    Refresh as RefreshIcon,
-    Search as SearchIcon,
-    Settings as SettingsIcon,
-    CloudUpload as UploadIcon,
-    DirectionsCar as VehicleIcon,
-    Email as EmailIcon
-} from '@mui/icons-material';
-import {
-    Alert,
-    Avatar,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Container,
-    FormControl,
-    Grid,
-    IconButton,
-    InputLabel,
-    LinearProgress,
-    MenuItem,
-    Paper,
-    Select,
-    Snackbar,
-    Stack,
-    Tab,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TablePagination,
-    TableRow,
-    Tabs,
-    TextField,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import AnalyticsIcon from '@mui/icons-material/Analytics';
+import CompanyIcon from '@mui/icons-material/Business';
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import DownloadIcon from '@mui/icons-material/CloudDownload';
+import UploadIcon from '@mui/icons-material/CloudUpload';
+import DeleteIcon from '@mui/icons-material/Delete';
+import VehicleIcon from '@mui/icons-material/DirectionsCar';
+import EditIcon from '@mui/icons-material/Edit';
+import EmailIcon from '@mui/icons-material/Email';
+import ExportIcon from '@mui/icons-material/GetApp';
+import PersonIcon from '@mui/icons-material/Person';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import SearchIcon from '@mui/icons-material/Search';
+import SettingsIcon from '@mui/icons-material/Settings';
+import EmergencyIcon from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Avatar from '@mui/material/Avatar';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Container from '@mui/material/Container';
+import FormControl from '@mui/material/FormControl';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import LinearProgress from '@mui/material/LinearProgress';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Select from '@mui/material/Select';
+import Snackbar from '@mui/material/Snackbar';
+import Stack from '@mui/material/Stack';
+import Tab from '@mui/material/Tab';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TablePagination from '@mui/material/TablePagination';
+import TableRow from '@mui/material/TableRow';
+import Tabs from '@mui/material/Tabs';
+import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { logger } from '../utils/logger';
+import { AdminAPI } from '../api/admin';
 import AutomatedReportsManagement from '../components/admin/AutomatedReportsManagement';
+import { logger } from '../utils/logger';
 
 // Interfaces
 interface TabPanelProps {
@@ -157,132 +154,76 @@ const UnifiedAdmin: React.FC = () => {
     const [page, setPage] = useState(0);
     const [rowsPerPage, setRowsPerPage] = useState(10);
 
-    // Datos simulados para Bomberos Madrid
-    const mockUsers: User[] = [
-        {
-            id: '1',
-            name: 'Carlos Rodríguez',
-            email: 'carlos.rodriguez@bomberosmadrid.es',
-            role: 'ADMIN',
-            status: 'active',
-            department: 'Central',
-            lastLogin: '2024-12-20T08:30:00Z',
-            createdAt: '2024-01-15T10:00:00Z'
-        },
-        {
-            id: '2',
-            name: 'María González',
-            email: 'maria.gonzalez@bomberosmadrid.es',
-            role: 'MANAGER',
-            status: 'active',
-            department: 'Distrito Norte',
-            lastLogin: '2024-12-20T07:45:00Z',
-            createdAt: '2024-02-20T14:30:00Z'
-        },
-        {
-            id: '3',
-            name: 'Antonio López',
-            email: 'antonio.lopez@bomberosmadrid.es',
-            role: 'OPERATOR',
-            status: 'active',
-            department: 'Distrito Sur',
-            lastLogin: '2024-12-19T22:15:00Z',
-            createdAt: '2024-03-10T09:20:00Z'
-        }
-    ];
-
-    const mockVehicles: Vehicle[] = [
-        {
-            id: '1',
-            name: 'Bomba Escalera 027',
-            type: 'BOMBA',
-            status: 'ON_EMERGENCY',
-            department: 'Central',
-            lastMaintenance: '2024-12-15T10:00:00Z',
-            createdAt: '2024-01-01T00:00:00Z',
-            licensePlate: 'M-1234-AB'
-        },
-        {
-            id: '2',
-            name: 'Escalera Automática 015',
-            type: 'ESCALERA',
-            status: 'AVAILABLE',
-            department: 'Distrito Norte',
-            lastMaintenance: '2024-12-18T14:30:00Z',
-            createdAt: '2024-01-15T00:00:00Z',
-            licensePlate: 'M-5678-CD'
-        },
-        {
-            id: '3',
-            name: 'Unidad de Urgencia 042',
-            type: 'URGENCIA',
-            status: 'MAINTENANCE',
-            department: 'Distrito Sur',
-            lastMaintenance: '2024-12-20T08:00:00Z',
-            createdAt: '2024-02-01T00:00:00Z',
-            licensePlate: 'M-9012-EF'
-        }
-    ];
-
-    const mockDepartments: Department[] = [
-        {
-            id: '1',
-            name: 'Central',
-            code: 'CENTRAL',
-            manager: 'Carlos Rodríguez',
-            vehicleCount: 15,
-            userCount: 45,
-            status: 'active'
-        },
-        {
-            id: '2',
-            name: 'Distrito Norte',
-            code: 'NORTE',
-            manager: 'María González',
-            vehicleCount: 8,
-            userCount: 25,
-            status: 'active'
-        },
-        {
-            id: '3',
-            name: 'Distrito Sur',
-            code: 'SUR',
-            manager: 'Antonio López',
-            vehicleCount: 12,
-            userCount: 30,
-            status: 'active'
-        }
-    ];
-
-    const mockSystemStats: SystemStats = {
-        totalUsers: 100,
-        activeUsers: 95,
-        totalVehicles: 35,
-        availableVehicles: 28,
-        emergencyVehicles: 5,
-        maintenanceVehicles: 2,
-        totalDepartments: 3,
-        systemHealth: 'good',
-        lastBackup: '2024-12-20T02:00:00Z',
-        storageUsed: 75,
-        storageTotal: 100
-    };
-
     useEffect(() => {
         loadData();
     }, []);
 
     const loadData = async () => {
         setLoading(true);
+        setError(null);
         try {
-            // Simular carga de datos
-            await new Promise(resolve => setTimeout(resolve, 1000));
-            setUsers(mockUsers);
-            setVehicles(mockVehicles);
-            setDepartments(mockDepartments);
-            setSystemStats(mockSystemStats);
-        } catch (error) {
-            logger.error('Error cargando datos de administración:', error);
+            const [usersList, orgsList, stats] = await Promise.all([
+                AdminAPI.getUsers().catch(() => []),
+                AdminAPI.getOrganizations().catch(() => []),
+                AdminAPI.getAdminStats().catch(() => null)
+            ]);
+
+            const mappedUsers: User[] = (Array.isArray(usersList) ? usersList : []).map((u: any) => ({
+                id: u.id ?? '',
+                name: u.name ?? '',
+                email: u.email ?? '',
+                role: (u.role === 'ADMIN' || u.role === 'MANAGER' || u.role === 'OPERATOR' ? u.role : u.role === 'VIEWER' ? 'OPERATOR' : 'OPERATOR') as 'ADMIN' | 'MANAGER' | 'OPERATOR',
+                status: (u.status === 'ACTIVE' ? 'active' : u.status === 'INACTIVE' ? 'inactive' : u.status === 'SUSPENDED' ? 'suspended' : 'active') as 'active' | 'inactive' | 'suspended',
+                department: u.organizationId ?? u.orgId ?? '-',
+                lastLogin: u.lastLoginAt ? new Date(u.lastLoginAt).toISOString() : '',
+                createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : ''
+            }));
+
+            const mappedDepartments: Department[] = (Array.isArray(orgsList) ? orgsList : []).map((o: any) => ({
+                id: o.id ?? '',
+                name: o.name ?? '',
+                code: o.id ?? o.name ?? '',
+                manager: '-',
+                vehicleCount: 0,
+                userCount: 0,
+                status: 'active' as const
+            }));
+
+            setUsers(mappedUsers);
+            setDepartments(mappedDepartments);
+            setVehicles([]);
+
+            if (stats) {
+                setSystemStats({
+                    totalUsers: stats.totalUsers ?? mappedUsers.length,
+                    activeUsers: stats.activeSessions ?? mappedUsers.length,
+                    totalVehicles: 0,
+                    availableVehicles: 0,
+                    emergencyVehicles: 0,
+                    maintenanceVehicles: 0,
+                    totalDepartments: stats.totalOrganizations ?? mappedDepartments.length,
+                    systemHealth: 'good',
+                    lastBackup: '',
+                    storageUsed: 0,
+                    storageTotal: 100
+                });
+            } else {
+                setSystemStats({
+                    totalUsers: mappedUsers.length,
+                    activeUsers: mappedUsers.length,
+                    totalVehicles: 0,
+                    availableVehicles: 0,
+                    emergencyVehicles: 0,
+                    maintenanceVehicles: 0,
+                    totalDepartments: mappedDepartments.length,
+                    systemHealth: 'good',
+                    lastBackup: '',
+                    storageUsed: 0,
+                    storageTotal: 100
+                });
+            }
+        } catch (err) {
+            logger.error('Error cargando datos de administración:', err);
             setError('Error al cargar los datos');
         } finally {
             setLoading(false);
@@ -328,12 +269,11 @@ const UnifiedAdmin: React.FC = () => {
 
     const handleDeleteUser = async (userId: string) => {
         try {
-            // Simular eliminación
-            await new Promise(resolve => setTimeout(resolve, 500));
+            await AdminAPI.deleteUser(userId);
             setUsers(prev => prev.filter(u => u.id !== userId));
             setSuccess('Usuario eliminado correctamente');
-        } catch (error) {
-            logger.error('Error eliminando usuario:', error);
+        } catch (err) {
+            logger.error('Error eliminando usuario:', err);
             setError('Error al eliminar el usuario');
         }
     };

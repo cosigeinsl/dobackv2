@@ -1,4 +1,6 @@
-import { Box, Pagination, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import Pagination from '@mui/material/Pagination';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 
 interface PaginationControlsProps {
@@ -33,10 +35,10 @@ export const PaginationControls: React.FC<PaginationControlsProps> = ({
     }
 
     return (
-        <Box 
-            sx={{ 
-                display: 'flex', 
-                justifyContent: 'space-between', 
+        <Box
+            sx={{
+                display: 'flex',
+                justifyContent: 'space-between',
                 alignItems: 'center',
                 mt: 3,
                 mb: 2,
@@ -47,7 +49,7 @@ export const PaginationControls: React.FC<PaginationControlsProps> = ({
             <Typography variant="body2" color="text.secondary">
                 Mostrando {startItem}-{endItem} de {totalItems} sesiones
             </Typography>
-            
+
             <Pagination
                 count={totalPages}
                 page={page}

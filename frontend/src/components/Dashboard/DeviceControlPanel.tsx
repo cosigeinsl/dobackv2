@@ -37,12 +37,12 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({ className = '' 
 
             logger.info('Cargando datos de dispositivos desde backend', { organizationId: user.organizationId });
 
-            const response = await apiService.get<{ success: boolean; data: DeviceControlData }>(
+            const response = await apiService.get<DeviceControlData>(
                 `/api/devices/status?organizationId=${user.organizationId}`
             );
 
             if (response.success && response.data) {
-                const data = response.data;
+                const data = response.data as DeviceControlData;
                 setDeviceData(data);
                 setLastRefresh(new Date());
                 logger.info('Datos de dispositivos cargados exitosamente', {

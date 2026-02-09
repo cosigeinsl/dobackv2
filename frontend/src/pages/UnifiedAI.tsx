@@ -1,49 +1,44 @@
-import {
-    Analytics,
-    Assessment,
-    AutoAwesome,
-    BugReport,
-    Chat,
-    CheckCircle,
-    Insights,
-    Lightbulb,
-    Psychology,
-    Recommend,
-    Refresh,
-    Security,
-    Send,
-    Settings,
-    Speed,
-    Speed as SpeedIcon,
-    Timeline,
-    TrendingUp,
-    Warning
-} from '@mui/icons-material';
-import {
-    Alert,
-    Avatar,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Grid,
-    IconButton,
-    LinearProgress,
-    List,
-    ListItem,
-    ListItemIcon,
-    ListItemText,
-    Paper,
-    Stack,
-    Tab,
-    Tabs,
-    TextField,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import Analytics from '@mui/icons-material/Analytics';
+import Assessment from '@mui/icons-material/Assessment';
+import AutoAwesome from '@mui/icons-material/AutoAwesome';
+import BugReport from '@mui/icons-material/BugReport';
+import Chat from '@mui/icons-material/Chat';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import Insights from '@mui/icons-material/Insights';
+import Lightbulb from '@mui/icons-material/Lightbulb';
+import Psychology from '@mui/icons-material/Psychology';
+import Recommend from '@mui/icons-material/Recommend';
+import Refresh from '@mui/icons-material/Refresh';
+import Security from '@mui/icons-material/Security';
+import Send from '@mui/icons-material/Send';
+import Settings from '@mui/icons-material/Settings';
+import Speed from '@mui/icons-material/Speed';
+import Timeline from '@mui/icons-material/Timeline';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import Warning from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Avatar from '@mui/material/Avatar';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import LinearProgress from '@mui/material/LinearProgress';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
 import { styled } from '@mui/material/styles';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -56,6 +51,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { apiService } from '../services/api';
 import { AIChatMessage, AIExplanationDTO } from '../types/ai';
 import { logger } from '../utils/logger';
+
+const SpeedIcon = Speed;
 
 // Componentes styled
 const MainContainer = styled(Box)(({ theme }) => ({
@@ -298,31 +295,31 @@ const UnifiedAI: React.FC = () => {
     // Actualizar estados cuando cambian los datos
     useEffect(() => {
         if (explanationsData?.success) {
-                setExplanations(explanationsData.data || []);
+            setExplanations(explanationsData.data || []);
 
             if (statsData?.success && statsData.data) {
-                    setAiMetrics({
-                        totalExplanations: statsData.data.totalSessions || 0,
-                        totalSuggestions: statsData.data.recommendationsGenerated || 0,
-                        activeChats: 1,
-                        confidenceScore: statsData.data.averageConfidence || 90,
-                        patternsDetected: statsData.data.patternsDetected || 0,
-                        recommendationsGenerated: statsData.data.recommendationsGenerated || 0,
-                        issuesResolved: 0,
-                        performanceImprovement: 0
-                    });
-                }
+                setAiMetrics({
+                    totalExplanations: statsData.data.totalSessions || 0,
+                    totalSuggestions: statsData.data.recommendationsGenerated || 0,
+                    activeChats: 1,
+                    confidenceScore: statsData.data.averageConfidence || 90,
+                    patternsDetected: statsData.data.patternsDetected || 0,
+                    recommendationsGenerated: statsData.data.recommendationsGenerated || 0,
+                    issuesResolved: 0,
+                    performanceImprovement: 0
+                });
+            }
 
             if (patternsData?.success) {
-                    setPatterns(patternsData.data || []);
-                }
+                setPatterns(patternsData.data || []);
+            }
 
             // Extraer sugerencias
-                const explanationSuggestions = explanationsData.data?.flatMap((exp: any) => exp.suggestions || []) || [];
+            const explanationSuggestions = explanationsData.data?.flatMap((exp: any) => exp.suggestions || []) || [];
             const vehicleSuggestions = vehicleRecommendationsData?.success ? (vehicleRecommendationsData.data || []) : [];
-                const allSuggestions = [...explanationSuggestions, ...vehicleSuggestions];
-                setSuggestions(allSuggestions);
-            }
+            const allSuggestions = [...explanationSuggestions, ...vehicleSuggestions];
+            setSuggestions(allSuggestions);
+        }
     }, [explanationsData, statsData, patternsData, vehicleRecommendationsData]);
 
     const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
@@ -353,8 +350,8 @@ const UnifiedAI: React.FC = () => {
         try {
             // Enviar mensaje real a la API usando apiService
             const response = await apiService.post(AI_ENDPOINTS.CHAT_MESSAGES('session-1'), {
-                    content: currentMessage,
-                    context: { module: selectedModule }
+                content: currentMessage,
+                context: { module: selectedModule }
             });
 
             const data = response.data || response;
@@ -400,7 +397,7 @@ const UnifiedAI: React.FC = () => {
             setError(null);
 
             const response = await apiService.post(AI_ENDPOINTS.SUGGESTION_EXPLAIN(suggestionId), {
-                    context: { module: selectedModule }
+                context: { module: selectedModule }
             });
 
             const data = response.data || response;

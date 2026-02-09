@@ -5,11 +5,11 @@ import { addTelemetryData } from '../store/slices/telemetrySlice';
 import { logger } from '../utils/logger';
 
 type MessageType = 'telemetry' | 'stability' | 'alert' | 'welcome' | 'pong' | 'error';
-type MessageHandler = (data: any) => void;
+type MessageHandler = (data: unknown) => void;
 
 interface WebSocketMessage {
     type: MessageType;
-    data: any;
+    data: unknown;
     timestamp?: number;
     message?: string;
     error?: string;
@@ -186,11 +186,11 @@ class WebSocketService {
         }
     }
 
-    private isValidMessage(message: any): message is WebSocketMessage {
+    private isValidMessage(message: unknown): message is WebSocketMessage {
         return message
             && typeof message === 'object'
             && typeof message.type === 'string'
-            && message.hasOwnProperty('data')
+            && Object.hasOwn(message, 'data')
             && ['telemetry', 'stability', 'alert', 'welcome', 'pong', 'error'].includes(message.type);
     }
 
@@ -228,7 +228,7 @@ class WebSocketService {
         }
     }
 
-    private generateSimulatedData(): any {
+    private generateSimulatedData(): Record<string, number> {
         const now = Date.now();
         const time = now / 1000;
 
@@ -272,7 +272,7 @@ class WebSocketService {
         }
     }
 
-    public send(message: any): void {
+    public send(message: unknown): void {
         if (this.ws?.readyState === WebSocket.OPEN) {
             try {
                 this.ws.send(JSON.stringify(message));

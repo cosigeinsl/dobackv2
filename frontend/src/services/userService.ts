@@ -1,11 +1,15 @@
+import { ApiResponse } from '../types/api';
 import { AuthResponse, LoginForm, RegisterForm, User } from '../types';
 import { get, post } from './api';
 import { logger } from '../utils/logger';
 
+const unwrap = <T>(r: ApiResponse<T>): T => r.data;
+
 export const userService = {
   login: async (data: LoginForm): Promise<AuthResponse> => {
     try {
-      return await post<AuthResponse>('/api/auth/login', data);
+      const res = await post<ApiResponse<AuthResponse>>('/api/auth/login', data);
+      return unwrap(res);
     } catch (error) {
       logger.error('Login error:', error);
       throw error;
@@ -14,7 +18,8 @@ export const userService = {
 
   register: async (data: RegisterForm): Promise<AuthResponse> => {
     try {
-      return await post<AuthResponse>('/api/auth/register', data);
+      const res = await post<ApiResponse<AuthResponse>>('/api/auth/register', data);
+      return unwrap(res);
     } catch (error) {
       logger.error('Register error:', error);
       throw error;
@@ -23,7 +28,8 @@ export const userService = {
 
   me: async (): Promise<User> => {
     try {
-      return await get<User>('/api/auth/me');
+      const res = await get<ApiResponse<User>>('/api/auth/me');
+      return unwrap(res);
     } catch (error) {
       logger.error('Get current user error:', error);
       throw error;
@@ -32,7 +38,8 @@ export const userService = {
 
   getAll: async (): Promise<User[]> => {
     try {
-      return await get<User[]>('/users');
+      const res = await get<ApiResponse<User[]>>('/users');
+      return unwrap(res);
     } catch (error) {
       logger.error('Get all users error:', error);
       throw error;
@@ -41,7 +48,8 @@ export const userService = {
 
   getById: async (id: number): Promise<User> => {
     try {
-      return await get<User>(`/users/${id}`);
+      const res = await get<ApiResponse<User>>(`/users/${id}`);
+      return unwrap(res);
     } catch (error) {
       logger.error('Get user by id error:', error);
       throw error;
@@ -50,7 +58,8 @@ export const userService = {
 
   create: async (data: Omit<User, 'id' | 'createdAt' | 'updatedAt'>): Promise<User> => {
     try {
-      return await post<User>('/users', data);
+      const res = await post<ApiResponse<User>>('/users', data);
+      return unwrap(res);
     } catch (error) {
       logger.error('Create user error:', error);
       throw error;
@@ -59,7 +68,8 @@ export const userService = {
 
   update: async (id: number, data: Partial<User>): Promise<User> => {
     try {
-      return await post<User>(`/users/${id}`, data);
+      const res = await post<ApiResponse<User>>(`/users/${id}`, data);
+      return unwrap(res);
     } catch (error) {
       logger.error('Update user error:', error);
       throw error;
@@ -68,7 +78,7 @@ export const userService = {
 
   delete: async (id: number): Promise<void> => {
     try {
-      await post<void>(`/users/${id}/delete`);
+      await post<ApiResponse<void>>(`/users/${id}/delete`);
     } catch (error) {
       logger.error('Delete user error:', error);
       throw error;

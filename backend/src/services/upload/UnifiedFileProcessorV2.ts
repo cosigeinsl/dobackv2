@@ -133,6 +133,12 @@ interface ContinuityResult {
     notes: string[];
 }
 
+/**
+ * Tamaño del primer batch de metadata incluido en la misma transacción que la sesión (PR-M2.5-1 atomicidad).
+ * Verificación: ver docs/00-GENERAL/PIPELINE-UPLOAD-M2.5.md (sesión + ≥1 GPS en tx; measurementCount coherente).
+ */
+const FIRST_METADATA_BATCH_SIZE = 100;
+
 export class UnifiedFileProcessorV2 {
     private readonly CONTINUITY_MAX_GAP_SECONDS = 30 * 60; // 30 minutos
     private readonly CONTINUITY_RESET_SECONDS = 4 * 60 * 60; // 4 horas
@@ -245,10 +251,6 @@ export class UnifiedFileProcessorV2 {
             const groupingStart = Date.now();
             let grupos = this.agruparArchivos(archivos);
             metrics.groupingTime = Date.now() - groupingStart;
-            // #region agent log - Grouping result (full flow debug)
-            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'UnifiedFileProcessorV2.ts:afterGrouping', message: 'After agruparArchivos', data: { archivosCount: archivos.length, gruposCount: grupos.length, firstGrupoVehiculo: grupos[0]?.vehiculo, firstGrupoFecha: grupos[0]?.fecha, fileNames: archivos.map(a => a.nombre).slice(0, 5) }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'H_upload' }) }).catch(() => {});
-            // #endregion
-
             // #region agent log - File grouping result
             debugLogAfter(
                 'UnifiedFileProcessorV2.ts:153',
@@ -808,10 +810,6 @@ export class UnifiedFileProcessorV2 {
                 if (metrics) {
                     metrics.insertTime += Date.now() - saveStart;
                 }
-                // #region agent log - After guardarSesion (full flow debug)
-                fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'UnifiedFileProcessorV2.ts:afterGuardarSesion', message: 'After guardarSesion', data: { vehicleId: vehicleId?.slice(0, 12), sessionId: result.sessionId?.slice(0, 8), created: result.created, measurementCount: result.measurementCount, gpsCount: result.gps?.count, razonOmitida: result.razonOmitida?.slice(0, 80) }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'H_upload' }) }).catch(() => {});
-                // #endregion
-
                 // ✅ CORRECCIÓN: Solo agregar sessionId si la sesión fue creada
                 // Si fue rechazada (created: false), result.sessionId será vacío
                 if (result.created && result.sessionId) {
@@ -1380,102 +1378,8 @@ export class UnifiedFileProcessorV2 {
             }
         }
 
-        // ✅ NUEVO: Transaction SOLO para crear la sesión (rápida y sin timeout)
-        // ✅ CRÍTICO: Verificar duplicados antes de crear
-        const existingSession = await prisma.session.findFirst({
-            where: {
-                vehicleId,
-                startTime: session.startTime,
-                endTime: session.endTime,
-                sessionNumber: session.sessionNumber
-            }
-        });
-
-        if (existingSession) {
-            // ✅ MEJORA: Logging detallado de sesión omitida
-            const razonOmitida = `Sesión duplicada: ya existe sesión ${session.sessionNumber} para vehículo ${vehicleId} con mismo timestamp (${session.startTime.toISOString()} - ${session.endTime.toISOString()})`;
-            logger.info(`   ⚠️ Sesión ${session.sessionNumber} omitida (duplicado por timestamp)`, {
-                sessionNumber: session.sessionNumber,
-                vehicleId,
-                sesionExistenteId: existingSession.id,
-                startTime: session.startTime.toISOString(),
-                endTime: session.endTime.toISOString(),
-                razon: razonOmitida
-            });
-            return {
-                sessionId: existingSession.id,
-                created: false,
-                measurementCount: 0,
-                gps: {
-                    count: 0,
-                    inferred: false,
-                    inferenceNotes: [],
-                    lastPoint: undefined
-                }
-            };
-        }
-
-        let dbSession;
-        try {
-            dbSession = await prisma.$transaction(async (tx) => {
-                return await tx.session.create({
-                    data: {
-                        vehicleId,
-                        userId,
-                        organizationId,
-                        startTime: session.startTime,
-                        endTime: session.endTime,
-                        sessionNumber: session.sessionNumber,
-                        sequence: session.sessionNumber,
-                        source: 'UPLOAD_UNIFIED_V2',
-                        status: 'ACTIVE',
-                        type: 'ROUTINE',
-                        updatedAt: new Date()
-                    }
-                });
-            }, {
-                timeout: 30000, // ✅ AUMENTADO: 30 segundos (antes: 10s)
-                maxWait: 10000, // ✅ AUMENTADO: 10 segundos (antes: 5s)
-                isolationLevel: 'ReadCommitted' // ✅ NUEVO: Evitar deadlocks
-            });
-        } catch (error: any) {
-            // ✅ CRÍTICO: Manejar race condition (P2002 = unique constraint violation)
-            if (error.code === 'P2002') {
-                // Otro request creó la sesión simultáneamente, buscar de nuevo
-                logger.debug(`   Race condition detectada al crear sesión ${session.sessionNumber}, buscando de nuevo...`);
-                const existingSession = await prisma.session.findFirst({
-                    where: {
-                        vehicleId,
-                        sessionNumber: session.sessionNumber,
-                        startTime: session.startTime,
-                        endTime: session.endTime
-                    }
-                });
-                if (existingSession) {
-                    logger.info(`   ✅ Sesión ${session.sessionNumber} encontrada después de race condition: ${existingSession.id}`);
-                    return {
-                        sessionId: existingSession.id,
-                        created: false,
-                        measurementCount: 0,
-                        gps: {
-                            count: 0,
-                            inferred: false,
-                            inferenceNotes: [],
-                            lastPoint: undefined
-                        },
-                        razonOmitida: 'Sesión creada por otro request simultáneo'
-                    };
-                }
-            }
-            // Si no es P2002 o no se encontró, lanzar error
-            logger.error(`   ❌ Error creando sesión ${session.sessionNumber}:`, error);
-            throw error;
-        }
-
-        logger.info(`   ✅ Sesión ${session.sessionNumber} creada: ${dbSession.id}`);
-
+        // ✅ PR-M2.5-1: Inferir GPS antes de la transacción para tener puntosGPS listos y poder incluir primer batch en la misma tx
         const tieneRotativo = !!session.rotativo && !!grupo.archivos.rotativo;
-
         if (puntosGPS.length === 0 && tieneRotativo) {
             if (vehicleState.lastKnownPosition) {
                 const inferidos = this.generarPuntosGPSInferidos(
@@ -1526,6 +1430,130 @@ export class UnifiedFileProcessorV2 {
             }
         }
 
+        // ✅ NUEVO: Transaction SOLO para crear la sesión (rápida y sin timeout)
+        // ✅ CRÍTICO: Verificar duplicados antes de crear
+        const existingSession = await prisma.session.findFirst({
+            where: {
+                vehicleId,
+                startTime: session.startTime,
+                endTime: session.endTime,
+                sessionNumber: session.sessionNumber
+            }
+        });
+
+        if (existingSession) {
+            // ✅ MEJORA: Logging detallado de sesión omitida
+            const razonOmitida = `Sesión duplicada: ya existe sesión ${session.sessionNumber} para vehículo ${vehicleId} con mismo timestamp (${session.startTime.toISOString()} - ${session.endTime.toISOString()})`;
+            logger.info(`   ⚠️ Sesión ${session.sessionNumber} omitida (duplicado por timestamp)`, {
+                sessionNumber: session.sessionNumber,
+                vehicleId,
+                sesionExistenteId: existingSession.id,
+                startTime: session.startTime.toISOString(),
+                endTime: session.endTime.toISOString(),
+                razon: razonOmitida
+            });
+            return {
+                sessionId: existingSession.id,
+                created: false,
+                measurementCount: 0,
+                gps: {
+                    count: 0,
+                    inferred: false,
+                    inferenceNotes: [],
+                    lastPoint: undefined
+                }
+            };
+        }
+
+        let dbSession;
+        try {
+            dbSession = await prisma.$transaction(async (tx) => {
+                const created = await tx.session.create({
+                    data: {
+                        vehicleId,
+                        userId,
+                        organizationId,
+                        startTime: session.startTime,
+                        endTime: session.endTime,
+                        sessionNumber: session.sessionNumber,
+                        sequence: session.sessionNumber,
+                        source: 'UPLOAD_UNIFIED_V2',
+                        status: 'ACTIVE',
+                        type: 'ROUTINE',
+                        updatedAt: new Date()
+                    }
+                });
+                // ✅ PR-M2.5-1: Incluir primer batch de metadata en la misma transacción (atomicidad sesión + metadata mínima)
+                const firstGps = puntosGPS.slice(0, FIRST_METADATA_BATCH_SIZE);
+                if (firstGps.length > 0) {
+                    const data = firstGps.map((p: Record<string, unknown>) => ({
+                        sessionId: created.id,
+                        timestamp: p.timestamp as Date,
+                        latitude: p.latitude as number,
+                        longitude: p.longitude as number,
+                        altitude: p.altitude as number,
+                        hdop: (p.hdop as number) || 0,
+                        speed: p.speed as number,
+                        satellites: p.satellites as number,
+                        confidence: p.confidence as number | undefined,
+                        updatedAt: new Date()
+                    }));
+                    await tx.gpsMeasurement.createMany({ data, skipDuplicates: true });
+                    try {
+                        await tx.$executeRaw`
+                            UPDATE "GpsMeasurement"
+                            SET geog = ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography
+                            WHERE "sessionId" = ${created.id}
+                              AND latitude IS NOT NULL AND longitude IS NOT NULL
+                              AND latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180
+                              AND geog IS NULL
+                        `;
+                    } catch (_) {
+                        // geog no crítico en tx
+                    }
+                }
+                return created;
+            }, {
+                timeout: 30000, // ✅ AUMENTADO: 30 segundos (antes: 10s)
+                maxWait: 10000, // ✅ AUMENTADO: 10 segundos (antes: 5s)
+                isolationLevel: 'ReadCommitted' // ✅ NUEVO: Evitar deadlocks
+            });
+        } catch (error: any) {
+            // ✅ CRÍTICO: Manejar race condition (P2002 = unique constraint violation)
+            if (error.code === 'P2002') {
+                // Otro request creó la sesión simultáneamente, buscar de nuevo
+                logger.debug(`   Race condition detectada al crear sesión ${session.sessionNumber}, buscando de nuevo...`);
+                const existingSession = await prisma.session.findFirst({
+                    where: {
+                        vehicleId,
+                        sessionNumber: session.sessionNumber,
+                        startTime: session.startTime,
+                        endTime: session.endTime
+                    }
+                });
+                if (existingSession) {
+                    logger.info(`   ✅ Sesión ${session.sessionNumber} encontrada después de race condition: ${existingSession.id}`);
+                    return {
+                        sessionId: existingSession.id,
+                        created: false,
+                        measurementCount: 0,
+                        gps: {
+                            count: 0,
+                            inferred: false,
+                            inferenceNotes: [],
+                            lastPoint: undefined
+                        },
+                        razonOmitida: 'Sesión creada por otro request simultáneo'
+                    };
+                }
+            }
+            // Si no es P2002 o no se encontró, lanzar error
+            logger.error(`   ❌ Error creando sesión ${session.sessionNumber}:`, error);
+            throw error;
+        }
+
+        logger.info(`   ✅ Sesión ${session.sessionNumber} creada: ${dbSession.id}`);
+
         if (session.estabilidad && grupo.archivos.estabilidad) {
             try {
                 const result = parseEstabilidadRobust(grupo.archivos.estabilidad, baseDate);
@@ -1563,17 +1591,21 @@ export class UnifiedFileProcessorV2 {
             metrics.parseTime += Date.now() - parseStart;
         }
 
-        // Insertar mediciones GPS
-        if (puntosGPS.length > 0) {
+        // Insertar mediciones GPS restantes (primer batch ya se insertó en la transacción)
+        const firstGpsCount = Math.min(puntosGPS.length, FIRST_METADATA_BATCH_SIZE);
+        if (firstGpsCount > 0) measurementCount += firstGpsCount;
+        if (puntosGPS.length > FIRST_METADATA_BATCH_SIZE) {
             try {
-                await this.guardarMedicionesGPSArray(dbSession.id, puntosGPS);
-                measurementCount += puntosGPS.length;
-                logger.info(`   ✅ ${puntosGPS.length} mediciones GPS guardadas`);
+                await this.guardarMedicionesGPSArray(dbSession.id, puntosGPS.slice(FIRST_METADATA_BATCH_SIZE));
+                measurementCount += puntosGPS.length - FIRST_METADATA_BATCH_SIZE;
+                logger.info(`   ✅ ${puntosGPS.length} mediciones GPS guardadas (${firstGpsCount} en tx + ${puntosGPS.length - FIRST_METADATA_BATCH_SIZE} restantes)`);
             } catch (error: any) {
-                logger.error(`   ❌ Error guardando mediciones GPS para sesión ${session.sessionNumber}:`, error);
+                logger.error(`   ❌ Error guardando mediciones GPS restantes para sesión ${session.sessionNumber}:`, error);
                 hasErrors = true;
-                errors.push(`Error guardando GPS: ${error.message}`);
+                errors.push(`Error guardando GPS restantes: ${error.message}`);
             }
+        } else if (puntosGPS.length > 0) {
+            logger.info(`   ✅ ${puntosGPS.length} mediciones GPS guardadas (en tx)`);
         }
 
         // Insertar mediciones Estabilidad

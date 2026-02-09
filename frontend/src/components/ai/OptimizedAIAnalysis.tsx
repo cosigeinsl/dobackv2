@@ -1,23 +1,19 @@
-import {
-    Assessment,
-    Insights,
-    Psychology,
-    Speed,
-    TrendingUp,
-    Warning
-} from '@mui/icons-material';
-import {
-    Box,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Grid,
-    IconButton,
-    LinearProgress,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import Assessment from '@mui/icons-material/Assessment';
+import Insights from '@mui/icons-material/Insights';
+import Psychology from '@mui/icons-material/Psychology';
+import Speed from '@mui/icons-material/Speed';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import Warning from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import LinearProgress from '@mui/material/LinearProgress';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';

@@ -13,7 +13,7 @@ export class ScheduledReportController {
      */
     static async getScheduledReports(req: AuthRequest, res: Response): Promise<void> {
         try {
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
             if (!organizationId) {
                 res.status(400).json({
                     success: false,
@@ -43,7 +43,7 @@ export class ScheduledReportController {
     static async createScheduledReport(req: AuthRequest, res: Response): Promise<void> {
         try {
             const userId = req.user?.id;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!userId || !organizationId) {
                 res.status(401).json({

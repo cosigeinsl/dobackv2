@@ -1,8 +1,10 @@
-import React from 'react';
-import { Container, Typography, Box } from '@mui/material';
-import { Email as EmailIcon } from '@mui/icons-material';
-import AutomatedReportsManagement from '../components/admin/AutomatedReportsManagement';
 import { logger } from '@/utils/logger';
+import EmailIcon from '@mui/icons-material/Email';
+import Box from '@mui/material/Box';
+import Container from '@mui/material/Container';
+import Typography from '@mui/material/Typography';
+import React from 'react';
+import AutomatedReportsManagement from '../components/admin/AutomatedReportsManagement';
 
 /**
  * Página de Reportes Ejecutivos Automatizados
@@ -50,7 +52,7 @@ const AutomatedReportsPage: React.FC = () => {
                     </Typography>
                     <Typography variant="body2">
                         Una vez configurado, el sistema enviará reportes automáticamente sin intervención manual.
-                        Use "Probar Automático" para verificar que funciona correctamente con su configuración actual.
+                        Use &quot;Probar Automático&quot; para verificar que funciona correctamente con su configuración actual.
                     </Typography>
                 </Box>
             </Box>

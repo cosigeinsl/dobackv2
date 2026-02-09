@@ -14,7 +14,7 @@ export class TomTomAdapter {
     /**
      * Obtiene tiles de TomTom para el mapa
      */
-    static getTileUrl(x: number, y: number, z: number, style: string = 'basic-main'): string {
+    static getTileUrl(x: number, y: number, z: number, style = 'basic-main'): string {
         if (!this.apiKey) {
             throw new Error('TomTom API key no configurada');
         }

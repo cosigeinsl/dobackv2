@@ -13,9 +13,9 @@ interface VisorOperativoContextValue {
 
 const defaultValue: VisorOperativoContextValue = {
     useAdvancedTimeline: false,
-    setUseAdvancedTimeline: () => { },
+    setUseAdvancedTimeline: () => { /* noop */ },
     isVisorOperativoTab: false,
-    setIsVisorOperativoTab: () => { }
+    setIsVisorOperativoTab: () => { /* noop */ }
 };
 
 const VisorOperativoContext = createContext<VisorOperativoContextValue>(defaultValue);

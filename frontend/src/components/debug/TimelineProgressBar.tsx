@@ -7,11 +7,10 @@
  * @date 2025-01-08
  */
 
-import { Box, LinearProgress, Typography } from '@mui/material';
-import {
-    AccessTime as ClockIcon,
-    TrendingUp as ProgressIcon
-} from '@mui/icons-material';
+import ClockIcon from '@mui/icons-material/AccessTime';
+import Box from '@mui/material/Box';
+import LinearProgress from '@mui/material/LinearProgress';
+import Typography from '@mui/material/Typography';
 import React, { useMemo } from 'react';
 
 interface TimelineProgressBarProps {
@@ -39,10 +38,10 @@ export const TimelineProgressBar: React.FC<TimelineProgressBarProps> = ({
     const formatTime = (timestamp: string) => {
         try {
             const date = new Date(timestamp);
-            return date.toLocaleTimeString('es-ES', { 
-                hour: '2-digit', 
-                minute: '2-digit', 
-                second: '2-digit' 
+            return date.toLocaleTimeString('es-ES', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
             });
         } catch {
             return '--:--:--';

@@ -1,3 +1,4 @@
+/** Reexports de hooks; en rutas y componentes pesados preferir imports directos (ej. from './useAppDispatch'). */
 export { useAppDispatch } from './useAppDispatch';
 export { useAppSelector } from './useAppSelector';
 export * from './useDashboardData';

@@ -20,6 +20,8 @@ const getApiBaseUrl = (): string => {
 };
 
 const API_BASE_URL = getApiBaseUrl();
+/** @deprecated Use API_CONFIG.BASE_URL */
+export const API_URL = API_BASE_URL;
 const API_TIMEOUT = parseInt((import.meta.env.VITE_API_TIMEOUT as string) || '30000', 10);
 
 // Endpoints del dashboard
@@ -84,6 +86,32 @@ export const AI_ENDPOINTS = {
 export const GEOCODING_ENDPOINTS = {
     REVERSE: `${API_BASE_URL}/api/geocoding/reverse`,
     REVERSE_BATCH: `${API_BASE_URL}/api/geocoding/reverse-batch`,
+} as const;
+
+// Endpoints de informes de formación (visor, comparador)
+export const FORMATION_REPORT_ENDPOINTS = {
+    GENERATE: `${API_BASE_URL}/api/formacion/reports/generate`,
+} as const;
+
+// Endpoints de ingesta automática
+export const INGESTION_ENDPOINTS = {
+    SUMMARY: `${API_BASE_URL}/api/ingestion/summary`,
+    JOBS: `${API_BASE_URL}/api/ingestion/jobs`,
+    DAILY_SUMMARY: (date: string) => `${API_BASE_URL}/api/ingestion/daily-summary?date=${encodeURIComponent(date)}`,
+    FILEWATCHER_STATUS: `${API_BASE_URL}/api/ingestion/filewatcher/status`,
+    FILEWATCHER_START: `${API_BASE_URL}/api/ingestion/filewatcher/start`,
+    FILEWATCHER_STOP: `${API_BASE_URL}/api/ingestion/filewatcher/stop`,
+    DELETE_VEHICLE_ALL_DATA: `${API_BASE_URL}/api/ingestion/delete-vehicle-all-data`,
+    SCAN: `${API_BASE_URL}/api/ingestion/scan`,
+    PROCESS: `${API_BASE_URL}/api/ingestion/process`,
+    FORCE_RESCAN: `${API_BASE_URL}/api/ingestion/force-rescan`,
+    FIX_PENDING: `${API_BASE_URL}/api/ingestion/fix-pending`,
+} as const;
+
+// Modo mantenimiento del sistema (GET público, PUT solo ADMIN)
+export const MAINTENANCE_MODE_ENDPOINTS = {
+    GET: `${API_BASE_URL}/api/system/maintenance-mode`,
+    SET: `${API_BASE_URL}/api/admin/maintenance-mode`,
 } as const;
 
 // Configuración de headers por defecto

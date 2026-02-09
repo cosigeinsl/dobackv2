@@ -1,43 +1,36 @@
-import React, { useState, useEffect, memo } from 'react';
-import {
-    Box,
-    Card,
-    CardContent,
-    Typography,
-    Switch,
-    FormControl,
-    InputLabel,
-    Select,
-    MenuItem,
-    TextField,
-    Button,
-    Alert,
-    Chip,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Paper,
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogActions,
-    Grid,
-    Divider,
-    IconButton,
-    Tooltip
-} from '@mui/material';
-import {
-    PlayArrow as PlayIcon,
-    Settings as SettingsIcon,
-    Email as EmailIcon,
-    Schedule as ScheduleIcon,
-    CheckCircle as SuccessIcon,
-    Error as ErrorIcon,
-    Refresh as RefreshIcon
-} from '@mui/icons-material';
+import EmailIcon from '@mui/icons-material/Email';
+import PlayIcon from '@mui/icons-material/PlayArrow';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import ScheduleIcon from '@mui/icons-material/Schedule';
+import SettingsIcon from '@mui/icons-material/Settings';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import FormControl from '@mui/material/FormControl';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Select from '@mui/material/Select';
+import Switch from '@mui/material/Switch';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
+import React, { memo, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
@@ -64,42 +57,6 @@ interface ScheduledTask {
 const AutomatedReportsManagement: React.FC = () => {
     const { user } = useAuth();
 
-    if (process.env.NODE_ENV === 'development') {
-        logger.debug('🚀 AutomatedReportsManagement se está renderizando', { user });
-    }
-
-    // Verificación de permisos - Solo administradores
-    if (!user) {
-        if (process.env.NODE_ENV === 'development') {
-            logger.debug('⚠️ AutomatedReportsManagement: Usuario no cargado aún');
-        }
-        return (
-            <Box sx={{ textAlign: 'center', py: 4 }}>
-                <Typography variant="h6" color="warning">
-                    Cargando usuario...
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                    Verificando permisos de acceso.
-                </Typography>
-            </Box>
-        );
-    }
-
-    // Determinar permisos según el rol
-    const isAdmin = user.role?.toUpperCase() === 'ADMIN';
-    const isManager = user.role?.toUpperCase() === 'MANAGER';
-    const canConfigure = isAdmin; // Solo administradores pueden configurar reportes
-    const canSendTest = isAdmin; // Solo administradores pueden enviar reportes de prueba
-
-        if (process.env.NODE_ENV === 'development') {
-            logger.debug('✅ AutomatedReportsManagement: Usuario validado', {
-                role: user.role,
-                isAdmin,
-                isManager,
-                canConfigure,
-                canSendTest
-            });
-        }
     const [config, setConfig] = useState<AutomatedReportsConfig | null>(null);
     const [schedulerStatus, setSchedulerStatus] = useState<ScheduledTask[]>([]);
     const [loading, setLoading] = useState(true);
@@ -125,22 +82,59 @@ const AutomatedReportsManagement: React.FC = () => {
         loadSchedulerStatus();
     }, []);
 
+    if (process.env.NODE_ENV === 'development') {
+        logger.debug('🚀 AutomatedReportsManagement se está renderizando', { user });
+    }
+
+    // Verificación de permisos - Solo administradores (después de todos los hooks)
+    if (!user) {
+        if (process.env.NODE_ENV === 'development') {
+            logger.debug('⚠️ AutomatedReportsManagement: Usuario no cargado aún');
+        }
+        return (
+            <Box sx={{ textAlign: 'center', py: 4 }}>
+                <Typography variant="h6" color="warning">
+                    Cargando usuario...
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                    Verificando permisos de acceso.
+                </Typography>
+            </Box>
+        );
+    }
+
+    // Determinar permisos según el rol
+    const isAdmin = user.role?.toUpperCase() === 'ADMIN';
+    const isManager = user.role?.toUpperCase() === 'MANAGER';
+    const canConfigure = isAdmin; // Solo administradores pueden configurar reportes
+    const canSendTest = isAdmin; // Solo administradores pueden enviar reportes de prueba
+
+    if (process.env.NODE_ENV === 'development') {
+        logger.debug('✅ AutomatedReportsManagement: Usuario validado', {
+            role: user.role,
+            isAdmin,
+            isManager,
+            canConfigure,
+            canSendTest
+        });
+    }
+
     const loadConfig = async () => {
         if (configLoaded) return; // Prevenir llamadas múltiples después de la carga inicial
 
         setConfigLoaded(true); // Marcar como que se está cargando
         try {
-            const response = await apiService.get('/api/automated-reports/config');
+            const response = await apiService.get<AutomatedReportsConfig>('/api/automated-reports/config');
             if (process.env.NODE_ENV === 'development') {
                 logger.debug('Config response:', response.data);
             }
 
             if (response.data) {
-                const configData = response.data;
+                const configData = response.data as AutomatedReportsConfig;
                 setConfig(configData);
-                setEnabled(configData.automatedReportsEnabled || false);
-                setFrequency(configData.automatedReportsFrequency || 'weekly');
-                setRecipients(configData.automatedReportsRecipients?.join(', ') || '');
+                setEnabled(configData.automatedReportsEnabled ?? false);
+                setFrequency(configData.automatedReportsFrequency ?? 'weekly');
+                setRecipients(configData.automatedReportsRecipients?.join(', ') ?? '');
             } else {
                 // No configuration exists yet, set defaults
                 setConfig(null);
@@ -162,9 +156,9 @@ const AutomatedReportsManagement: React.FC = () => {
 
     const loadSchedulerStatus = async () => {
         try {
-            const response = await apiService.get('/api/automated-reports/scheduler/status');
+            const response = await apiService.get<{ data?: { tasks?: ScheduledTask[] } }>('/api/automated-reports/scheduler/status');
             logger.debug('Scheduler response:', response.data);
-            setSchedulerStatus(response.data?.data?.tasks || []);
+            setSchedulerStatus(response.data?.data?.tasks ?? []);
         } catch (error) {
             logger.error('Error cargando estado del scheduler', error);
             setSchedulerStatus([]); // Set empty array on error
@@ -196,15 +190,15 @@ const AutomatedReportsManagement: React.FC = () => {
                 recipients: emailList
             };
 
-            const response = await apiService.put('/api/automated-reports/config', configData);
+            const response = await apiService.put<AutomatedReportsConfig>('/api/automated-reports/config', configData);
 
             // Actualizar estado local con la configuración guardada
             if (response.data) {
-                const savedConfig = response.data;
+                const savedConfig = response.data as AutomatedReportsConfig;
                 setConfig(savedConfig);
-                setEnabled(savedConfig.automatedReportsEnabled || false);
-                setFrequency(savedConfig.automatedReportsFrequency || 'weekly');
-                setRecipients(savedConfig.automatedReportsRecipients?.join(', ') || '');
+                setEnabled(savedConfig.automatedReportsEnabled ?? false);
+                setFrequency(savedConfig.automatedReportsFrequency ?? 'weekly');
+                setRecipients(savedConfig.automatedReportsRecipients?.join(', ') ?? '');
             }
 
             setAlert({
@@ -257,7 +251,7 @@ const AutomatedReportsManagement: React.FC = () => {
 
             setAlert({
                 type: 'success',
-                message: `Reporte automático enviado exitosamente a ${response.data?.recipients?.length || 0} destinatarios`
+                message: `Reporte automático enviado exitosamente a ${(response.data as { recipients?: unknown[] })?.recipients?.length ?? 0} destinatarios`
             });
 
         } catch (error: any) {

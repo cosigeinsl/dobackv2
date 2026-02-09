@@ -1,28 +1,32 @@
-import { Delete as DeleteIcon, PictureAsPdf as PdfIcon, Save as SaveIcon } from '@mui/icons-material';
-import {
-    Autocomplete,
-    Box,
-    Button,
-    Chip,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    FormControl,
-    IconButton,
-    MenuItem,
-    Select,
-    TextField,
-    Typography
-} from '@mui/material';
+import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
+import DeleteIcon from '@mui/icons-material/Delete';
+import PdfIcon from '@mui/icons-material/PictureAsPdf';
+import SaveIcon from '@mui/icons-material/Save';
+import TableChartIcon from '@mui/icons-material/TableChart';
+import ViewTimelineIcon from '@mui/icons-material/ViewTimeline';
+import Autocomplete from '@mui/material/Autocomplete';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import FormControl from '@mui/material/FormControl';
+import IconButton from '@mui/material/IconButton';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { PickersDay, PickersDayProps } from '@mui/x-date-pickers/PickersDay';
 import { es } from 'date-fns/locale';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { useFormacionContextOptional } from '../../contexts/FormacionContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { useVisorOperativo } from '../../contexts/VisorOperativoContext';
 import { useCalendarSessionDates } from '../../hooks/useCalendarSessionDates';
@@ -109,11 +113,17 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     const { exportPDF, isExporting } = usePDFExportContext();
     const { useAdvancedTimeline, setUseAdvancedTimeline, isVisorOperativoTab } = useVisorOperativo();
     const location = useLocation();
+    const navigate = useNavigate();
+    const formacionOptional = useFormacionContextOptional();
     // Mostrar botón Vista Básica/Avanzada en Visor Operativo (dashboard o formación)
     const showVistaToggle = isVisorOperativoTab ||
         location.pathname === '/dashboard/visor-operativo' ||
         location.pathname === '/formacion/visor' ||
         location.pathname === '/formacion/visor-operativo';
+    // Mostrar botón "Añadir nuevo caso" en la barra del visor operativo (formación)
+    const showAddCaseButton = location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo';
+    // Modo compacto en visor para evitar superposición de iconos por falta de espacio
+    const isVisorBar = showVistaToggle || showAddCaseButton;
 
     const [showSaveDialog, setShowSaveDialog] = useState(false);
     const [presetName, setPresetName] = useState('');
@@ -196,7 +206,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     );
 
     // Componente de día personalizado con punto azul para fechas con sesiones
-    const renderSessionDay = useCallback((props: PickersDayProps<Date>) => {
+    const renderSessionDay = useCallback((props: PickersDayProps) => {
         const d = props.day as Date;
         const key = d
             ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -326,16 +336,16 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                 component="div"
                 sx={{
                     width: '100%',
-                    minHeight: '60px',
+                    minHeight: isVisorBar ? '44px' : '52px',
                     backgroundColor: '#ffffff',
                     borderBottom: '1px solid rgba(14, 165, 233, 0.2)',
                     boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    padding: '8px 24px',
+                    padding: isVisorBar ? '4px 10px' : '6px 16px',
                     boxSizing: 'border-box',
-                    gap: '12px',
+                    gap: isVisorBar ? '4px' : '8px',
                     flexWrap: 'nowrap',
                     overflowX: 'auto',
                     overflowY: 'hidden',
@@ -346,18 +356,18 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     }
                 }}
             >
-                {/* ✅ GRUPO 1: Presets (Plantillas) */}
-                {!hidePresets && (
+                {/* ✅ GRUPO 1: Presets (Plantillas) - oculto en visor para ganar espacio */}
+                {!hidePresets && !isVisorBar && (
                     <Box sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '8px',
+                        gap: '6px',
                         flexShrink: 0
                     }}>
                         <FormControl
                             size="small"
                             sx={{
-                                minWidth: '140px',
+                                minWidth: '118px',
                                 flexShrink: 0,
                                 ...commonInputStyles
                             }}
@@ -445,7 +455,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             onClick={() => setShowSaveDialog(true)}
                             sx={{
                                 ...commonButtonStyles,
-                                minWidth: '60px',
+                                minWidth: '52px',
                                 borderColor: '#10b981',
                                 color: '#10b981',
                                 '&:hover': {
@@ -464,8 +474,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                 <Box sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '12px',
-                    flexShrink: 0,
+                    gap: isVisorBar ? '4px' : '8px',
+                    flexShrink: 1,
                     flex: 1,
                     minWidth: 0
                 }}>
@@ -479,10 +489,10 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             onChange={(_, newValue: any) => selectFireStation(newValue?.id || '')}
                             size="small"
                             sx={{
-                                minWidth: '200px',
-                                flexShrink: 0,
+                                minWidth: isVisorBar ? '120px' : '170px',
+                                flexShrink: isVisorBar ? 1 : 0,
                                 '& .MuiOutlinedInput-root': {
-                                    minHeight: '36px',
+                                    minHeight: '32px',
                                     fontSize: '0.75rem',
                                     fontWeight: 600,
                                     bgcolor: 'white'
@@ -548,10 +558,10 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             disableClearable
                             size="small"
                             sx={{
-                                minWidth: '260px',
-                                flexShrink: 0,
+                                minWidth: isVisorBar ? '130px' : '200px',
+                                flexShrink: isVisorBar ? 1 : 0,
                                 '& .MuiOutlinedInput-root': {
-                                    minHeight: '36px',
+                                    minHeight: '32px',
                                     fontSize: '0.75rem',
                                     fontWeight: 600,
                                     bgcolor: 'white'
@@ -627,32 +637,32 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 ? { day: renderSessionDay }
                                 : undefined
                         }
-                        slotProps={{
-                            textField: {
-                                size: 'small',
-                                sx: {
-                                    ...commonInputStyles,
-                                    minWidth: '140px',
-                                    flexShrink: 0
-                                }
-                            },
-                            popper: {
-                                sx: {
-                                    zIndex: 10000 // ✅ Z-index muy alto para estar por encima de todo
+                            slotProps={{
+                                textField: {
+                                    size: 'small',
+                                    sx: {
+                                        ...commonInputStyles,
+                                        minWidth: isVisorBar ? '100px' : '118px',
+                                        flexShrink: isVisorBar ? 1 : 0
+                                    }
                                 },
-                                placement: 'bottom-start'
-                            },
-                            actionBar: {
-                                actions: ['clear', 'today', 'cancel', 'accept']
-                            }
-                        }}
-                        onChange={(date) => {
-                            if (date) {
-                                const year = date.getFullYear();
-                                const month = String(date.getMonth() + 1).padStart(2, '0');
-                                const day = String(date.getDate()).padStart(2, '0');
-                                const newStartDate = `${year}-${month}-${day}`;
-                                logger.info('📅 Cambiando fecha inicio:', { date, newStartDate, currentFilters: filters.dateRange });
+                                popper: {
+                                    sx: {
+                                        zIndex: 10000 // ✅ Z-index muy alto para estar por encima de todo
+                                    },
+                                    placement: 'bottom-start'
+                                },
+                                actionBar: {
+                                    actions: ['clear', 'today', 'cancel', 'accept']
+                                }
+                            }}
+                            onChange={(date) => {
+                                if (date) {
+                                    const year = date.getFullYear();
+                                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                                    const day = String(date.getDate()).padStart(2, '0');
+                                    const newStartDate = `${year}-${month}-${day}`;
+                                    logger.info('📅 Cambiando fecha inicio:', { date, newStartDate, currentFilters: filters.dateRange });
                                 updateFilters({
                                     dateRange: {
                                         ...filters.dateRange,
@@ -690,7 +700,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     size: 'small',
                                     sx: {
                                         ...commonInputStyles,
-                                        minWidth: '140px',
+                                        minWidth: '118px',
                                         flexShrink: 0
                                     }
                                 },
@@ -731,26 +741,57 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     )}
                 </Box>
 
-                {/* ✅ GRUPO 3: Acciones (Vista Básica/Avanzada en Visor Operativo, Limpiar, PDF, etc.) */}
+                {/* ✅ GRUPO 3: Acciones (Vista Básica/Avanzada en Visor Operativo, Limpiar, PDF, etc.) - compactas en visor */}
                 {(!hidePDFButton || showVistaToggle) && (
                     <Box sx={{
                         display: 'flex',
-                        gap: '8px',
+                        gap: isVisorBar ? '4px' : '6px',
                         alignItems: 'center',
                         flexShrink: 0
                     }}>
-                        {/* Botón Vista Básica/Avanzada - En Visor Operativo (por contexto o ruta) */}
+                        {/* Botón Vista Básica/Avanzada - siempre icono + texto */}
                         {showVistaToggle && (
                             <Button
                                 variant={useAdvancedTimeline ? 'contained' : 'outlined'}
                                 size="small"
                                 onClick={() => setUseAdvancedTimeline(!useAdvancedTimeline)}
+                                startIcon={useAdvancedTimeline ? <TableChartIcon sx={{ fontSize: '1rem' }} /> : <ViewTimelineIcon sx={{ fontSize: '1rem' }} />}
                                 sx={{
                                     ...commonButtonStyles,
-                                    fontSize: '0.75rem'
+                                    fontSize: isVisorBar ? '0.7rem' : '0.75rem',
+                                    minWidth: isVisorBar ? 'auto' : undefined,
+                                    px: isVisorBar ? 1 : 2
                                 }}
                             >
-                                {useAdvancedTimeline ? '📊 Vista Básica' : '🎬 Vista Avanzada'}
+                                {useAdvancedTimeline ? 'Vista Básica' : 'Vista Avanzada'}
+                            </Button>
+                        )}
+                        {/* Botón Añadir nuevo caso */}
+                        {showAddCaseButton && (
+                            <Button
+                                variant="contained"
+                                size="small"
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    if (formacionOptional?.triggerAddCase) {
+                                        formacionOptional.triggerAddCase();
+                                    } else {
+                                        navigate('/formacion/casos');
+                                    }
+                                }}
+                                startIcon={<AddCircleOutlineIcon sx={{ fontSize: '1rem' }} />}
+                                sx={{
+                                    ...commonButtonStyles,
+                                    fontSize: isVisorBar ? '0.7rem' : '0.75rem',
+                                    minWidth: isVisorBar ? 'auto' : undefined,
+                                    px: isVisorBar ? 1 : 2,
+                                    backgroundColor: '#2563eb',
+                                    color: 'white',
+                                    '&:hover': { backgroundColor: '#1d4ed8' }
+                                }}
+                            >
+                                Añadir nuevo caso
                             </Button>
                         )}
                         {/* Botón Limpiar todo */}
@@ -764,20 +805,18 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     logger.info('Limpiando todos los filtros');
                                     updateFilters({
                                         vehicles: [],
-                                        dateRange: {
-                                            start: '',
-                                            end: ''
-                                        }
+                                        dateRange: { start: '', end: '' }
                                     });
                                 }}
+                                startIcon={<DeleteIcon sx={{ fontSize: '1rem' }} />}
                                 sx={{
                                     ...commonButtonStyles,
+                                    fontSize: isVisorBar ? '0.7rem' : '0.75rem',
+                                    minWidth: isVisorBar ? 'auto' : undefined,
+                                    px: isVisorBar ? 1 : 2,
                                     borderColor: '#ef4444',
                                     color: '#ef4444',
-                                    '&:hover': {
-                                        borderColor: '#dc2626',
-                                        backgroundColor: '#fef2f2'
-                                    }
+                                    '&:hover': { borderColor: '#dc2626', backgroundColor: '#fef2f2' }
                                 }}
                             >
                                 Limpiar todo
@@ -795,18 +834,16 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     setShowAdvancedExportModal(true);
                                 }}
                                 disabled={isExporting}
+                                startIcon={<PdfIcon sx={{ fontSize: '1rem' }} />}
                                 sx={{
                                     ...commonButtonStyles,
-                                    minWidth: '60px',
+                                    fontSize: isVisorBar ? '0.7rem' : '0.75rem',
+                                    minWidth: isVisorBar ? 'auto' : '48px',
+                                    px: isVisorBar ? 1 : 1.5,
                                     borderColor: '#3b82f6',
                                     color: '#3b82f6',
-                                    '&:hover': {
-                                        borderColor: '#2563eb',
-                                        backgroundColor: '#eff6ff'
-                                    },
-                                    '&:disabled': {
-                                        opacity: 0.5
-                                    }
+                                    '&:hover': { borderColor: '#2563eb', backgroundColor: '#eff6ff' },
+                                    '&:disabled': { opacity: 0.5 }
                                 }}
                             >
                                 {isExporting ? '...' : 'PDF'}
@@ -890,7 +927,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                 {showFormacionButtons && (
                     <Box sx={{
                         display: 'flex',
-                        gap: '8px',
+                        gap: '6px',
                         alignItems: 'center',
                         flexShrink: 0
                     }}>
@@ -903,7 +940,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 ...commonButtonStyles,
                                 backgroundColor: '#9333ea',
                                 color: 'white',
-                                px: 2,
+                                px: 1.5,
                                 boxShadow: 'none',
                                 '&:hover': {
                                     backgroundColor: '#7e22ce',
@@ -923,7 +960,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 ...commonButtonStyles,
                                 backgroundColor: '#2563eb',
                                 color: 'white',
-                                px: 2,
+                                px: 1.5,
                                 boxShadow: 'none',
                                 '&:hover': {
                                     backgroundColor: '#1d4ed8',
@@ -966,7 +1003,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             autoFocus
                         />
                         <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-                            Se guardará: Parque "{fireStations.find(s => s.id === selectedFireStation)?.name || 'Todos'}",
+                            Se guardará: Parque &quot;{fireStations.find(s => s.id === selectedFireStation)?.name || 'Todos'}&quot;,
                             {filters.vehicles.length > 0
                                 ? ` ${filters.vehicles.length} vehículo(s) seleccionado(s),`
                                 : ' todos los vehículos,'}
@@ -1003,7 +1040,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     </DialogTitle>
                     <DialogContent>
                         <Typography>
-                            ¿Estás seguro de que quieres eliminar la plantilla "{presets.find(p => p.id === presetToDelete)?.name || ''}"?
+                            ¿Estás seguro de que quieres eliminar la plantilla &quot;{presets.find(p => p.id === presetToDelete)?.name || ''}&quot;?
                         </Typography>
                         <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
                             Esta acción no se puede deshacer.

@@ -652,6 +652,30 @@ export async function saveStabilityEvents(events: StabilityEvent[]): Promise<voi
             count: events.length,
             sessionId: events[0]?.sessionId
         });
+
+        // M5-1: Trigger — al menos un evento crítico (GRAVE/critical) crea notificaciones IN_APP para la org
+        const hasCritical = events.some(e => e.level === 'GRAVE' || e.level === 'critical');
+        if (hasCritical && events[0]?.sessionId) {
+            setImmediate(async () => {
+                try {
+                    const session = await prisma.session.findUnique({
+                        where: { id: events[0].sessionId },
+                        select: { organizationId: true }
+                    });
+                    if (session?.organizationId) {
+                        const { NotificacionService } = await import('./NotificacionService');
+                        const svc = new NotificacionService();
+                        await svc.notifyOrgUsersCriticalEvent(
+                            session.organizationId,
+                            events[0].sessionId,
+                            `Evento crítico de estabilidad en sesión ${events[0].sessionId}. Revise el visor de estabilidad.`
+                        );
+                    }
+                } catch (err) {
+                    logger.error('Trigger notificación evento crítico', { error: err });
+                }
+            });
+        }
     } catch (error) {
         logger.error('Error guardando eventos de estabilidad', { error });
         throw error;

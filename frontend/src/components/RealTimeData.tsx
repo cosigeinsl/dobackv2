@@ -1,4 +1,6 @@
-import { Box, Paper, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
 // import { styled } from '@mui/material/styles'; // Removido para evitar errores
 import React from 'react';
 import {
@@ -72,7 +74,7 @@ const RealTimeData: React.FC<RealTimeDataProps> = ({ session }) => {
         accuracy: 0
     };
 
-    const formatValue = (value: number, unit: string = '') => {
+    const formatValue = (value: number, unit = '') => {
         return `${value.toFixed(1)}${unit}`;
     };
 

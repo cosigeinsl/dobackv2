@@ -11,39 +11,35 @@
  * @date 2026-01-13
  */
 
-import React, { useState, useEffect } from 'react';
-import {
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogActions,
-    Button,
-    TextField,
-    Box,
-    Typography,
-    Alert,
-    CircularProgress,
-    Autocomplete,
-    Chip,
-    Paper,
-    Divider,
-    Checkbox,
-    List,
-    ListItem,
-    ListItemText,
-    ListItemButton,
-    IconButton
-} from '@mui/material';
-import {
-    Close as CloseIcon,
-    Send as SendIcon,
-    School as SchoolIcon,
-    CheckCircle as CheckIcon,
-    PlayArrow as PlayIcon
-} from '@mui/icons-material';
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import CloseIcon from '@mui/icons-material/Close';
+import PlayIcon from '@mui/icons-material/PlayArrow';
+import SchoolIcon from '@mui/icons-material/School';
+import SendIcon from '@mui/icons-material/Send';
+import Alert from '@mui/material/Alert';
+import Autocomplete from '@mui/material/Autocomplete';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
+import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemButton from '@mui/material/ListItemButton';
+import ListItemText from '@mui/material/ListItemText';
+import Paper from '@mui/material/Paper';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import React, { useEffect, useState } from 'react';
+import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
-import { useAuth } from '../../contexts/AuthContext';
 
 interface StudentExerciseModalProps {
     open: boolean;
@@ -83,7 +79,7 @@ export const StudentExerciseModal: React.FC<StudentExerciseModalProps> = ({
     const [identifiedIssues, setIdentifiedIssues] = useState<string[]>([]);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [availableEvents, setAvailableEvents] = useState<Array<{id: string; description: string; severity: string}>>([]);
+    const [availableEvents, setAvailableEvents] = useState<Array<{ id: string; description: string; severity: string }>>([]);
     const [loadingEvents, setLoadingEvents] = useState(false);
 
     // Cargar eventos de la sesión
@@ -95,7 +91,7 @@ export const StudentExerciseModal: React.FC<StudentExerciseModalProps> = ({
 
     const loadSessionEvents = async () => {
         if (!caseStudy.sessionId) return;
-        
+
         setLoadingEvents(true);
         try {
             const response = await apiService.get(`/api/telemetry-v2/sessions/timeline`, {
@@ -104,8 +100,9 @@ export const StudentExerciseModal: React.FC<StudentExerciseModalProps> = ({
                 }
             });
 
-            if (response.success && response.data?.stabilityEvents) {
-                const events = response.data.stabilityEvents.map((e: any) => ({
+            const data = response.data as { stabilityEvents?: Array<{ id?: string; anchorIdx?: number; tipo?: string; severidad?: string; si?: number }> } | undefined;
+            if (response.success && data?.stabilityEvents) {
+                const events = data.stabilityEvents.map((e: { id?: string; anchorIdx?: number; tipo?: string; severidad?: string; si?: number }) => ({
                     id: e.id || e.anchorIdx?.toString() || Math.random().toString(),
                     description: `${e.tipo || 'Evento'} - ${e.severidad || 'crítico'} - SI: ${e.si?.toFixed(2) || 'N/A'}`,
                     severity: e.severidad || 'medium'
@@ -150,11 +147,11 @@ export const StudentExerciseModal: React.FC<StudentExerciseModalProps> = ({
 
             if (response.success) {
                 logger.info('✅ Ejercicio enviado exitosamente');
-                
+
                 // Reset form
                 setIdentifiedEvents([]);
                 setIdentifiedIssues([]);
-                
+
                 onSuccess?.();
                 onClose();
             } else {
@@ -313,14 +310,10 @@ export const StudentExerciseModal: React.FC<StudentExerciseModalProps> = ({
                         value={identifiedIssues}
                         onChange={(_, newValue) => setIdentifiedIssues(newValue)}
                         renderTags={(value, getTagProps) =>
-                            value.map((option, index) => (
-                                <Chip
-                                    label={option}
-                                    {...getTagProps({ index })}
-                                    size="small"
-                                    color="warning"
-                                />
-                            ))
+                            value.map((option, index) => {
+                                const { key, ...tagProps } = getTagProps({ index });
+                                return <Chip key={key ?? `issue-${index}`} {...tagProps} label={option} size="small" color="warning" />;
+                            })
                         }
                         renderInput={(params) => (
                             <TextField

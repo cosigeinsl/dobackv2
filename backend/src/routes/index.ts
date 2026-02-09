@@ -10,7 +10,9 @@ import aiRoutes from './ai';
 import analyticsRoutes from './analytics';
 import automatedReportsRoutes from './automatedReports';
 import automaticUploadRoutes from './automaticUpload';
+import trendsRoutes from './trends';
 // import alertEscalationRoutes from './alertEscalation';
+import alertRulesRoutes from './alert-rules';
 import alertsRoutes from './alerts';
 import authRoutes from './auth';
 import dashboardRoutes from './dashboard';
@@ -29,7 +31,6 @@ import gestorDeEventosRouter from './gestorDeEventos';
 import hotspotsRoutes from './hotspots';
 import ingestionRoutes from './ingestion';
 import knowledgeRoutes from './knowledge';
-import { deleteAllVehicleData } from '../services/VehicleDataDeletionService';
 // import intelligentAlertsRoutes from './intelligentAlerts';
 import kpiCalculationRoutes from './kpiCalculation';
 import kpiRoutes from './kpiRoutes';
@@ -37,12 +38,15 @@ import kpiRoutes from './kpiRoutes';
 import cacheRoutes from './cache';
 import kpisOperationalRoutes from './kpis';
 import kpisTempRoutes from './kpis-temp';
+import maintenanceModeRoutes from './maintenanceMode';
+import maintenanceRoutes from './maintenance';
 import mantenimientosRouter from './mantenimientos';
 import observabilityRoutes from './observability';
 import operationsRoutes from './operations';
 // import operationalCostsRoutes from './operationalCosts';
 // import operationalEfficiencyRoutes from './operationalEfficiency';
 import organizationProcessorRoutes from './organizationProcessor';
+import { organizationRoutes } from './organizations';
 import panelRoutes from './panel';
 import parkKPIRoutes from './parkKPI';
 import parksRoutes from './parks';
@@ -80,8 +84,6 @@ import { kpiCacheService } from '../services/KPICacheService';
 import { haversineDistance } from '../services/parsers/gpsUtils';
 import { generateTimelineFromSessions } from '../services/TimelineGeneratorService';
 import { logger } from '../utils/logger';
-import { deleteAllVehicleData } from '../services/VehicleDataDeletionService';
-import { normalizeSeverityLower } from '../utils/severity';
 import alertEscalationRoutes from './alertEscalation';
 // ❌ DESACTIVADO: Rutas de emergencias no utilizadas según reglas del proyecto
 // (Emergencias NO es módulo, la info se refleja en KPIs)
@@ -91,6 +93,7 @@ import alertEscalationRoutes from './alertEscalation';
 import caseStudiesRoutes from './caseStudies';
 import evaluationsRoutes from './evaluations';
 import mapRoutes from './mapRoutes';
+import notificacionesRoutes from './notificaciones';
 import operationalKeysRoutes from './operationalKeys';
 import pushNotificationsRoutes from './pushNotifications';
 import studentExercisesRoutes from './studentExercises';
@@ -120,6 +123,8 @@ try {
 }
 
 const router = Router();
+
+// M6-1: Swagger UI movido a app.ts en /api-docs (assets bajo la misma ruta)
 
 function formatDuration(totalSeconds: number): string {
     if (totalSeconds <= 0) {
@@ -229,7 +234,7 @@ const telemetryV2Controller = new TelemetryV2Controller();
 router.get('/sessions', authenticate, requireOrg, unifiedCacheMiddleware, telemetryV2Controller.getSessions);
 router.get('/sessions/ranking', authenticate, requireOrg, async (req, res) => {
     try {
-        // ✅ CORRECCIÓN P1: Eliminar fallback a req.query.organizationId - usar solo req.user.organizationId
+        // ✅ Usar solo req.orgId (asignado por requireOrg)
         const orgId = (req as any).user?.organizationId || (req as any).orgId;
         if (!orgId) {
             logger.error('Organization ID no encontrado en /sessions/ranking');
@@ -2830,46 +2835,14 @@ router.use('/route-analysis', routeAnalysisRoutes);
 router.use('/simple-reports', simpleReportsRoutes);
 router.use('/uploads', uploadsRoutes);
 
-// POST /api/ingestion/delete-vehicle-all-data — DEBE ir ANTES de router.use('/ingestion', ...) para que no lo capture el submódulo
-router.post('/ingestion/delete-vehicle-all-data', authenticate, requireOrg, async (req: any, res: any) => {
-    try {
-        const user = req.user;
-        const orgId = req.orgId;
-        const { vehicleId } = req.body || {};
-        const isAdmin = user?.role === 'ADMIN';
-        const isManager = user?.role === 'MANAGER';
-        const isAllowedEmail = user?.email === 'ahermoso@rugexport.de';
-        if (!isAdmin && !(isManager && isAllowedEmail)) {
-            return res.status(403).json({ success: false, error: 'No tienes permisos para eliminar datos de vehículos' });
-        }
-        if (!vehicleId || typeof vehicleId !== 'string') {
-            return res.status(400).json({ success: false, error: 'vehicleId es obligatorio' });
-        }
-        if (!orgId) {
-            return res.status(400).json({ success: false, error: 'Organization ID requerido' });
-        }
-        const result = await deleteAllVehicleData(vehicleId.trim(), orgId);
-        if (!result.success) {
-            return res.status(400).json({ success: false, error: result.message });
-        }
-        return res.json({
-            success: true,
-            message: result.message,
-            vehicleName: result.vehicleName,
-            vehicleIdentifier: result.vehicleIdentifier,
-        });
-    } catch (error: any) {
-        logger.error('Error eliminando datos del vehículo', error);
-        return res.status(500).json({ success: false, error: error?.message || 'Error al eliminar datos del vehículo' });
-    }
-});
-
+// POST /api/ingestion/delete-vehicle-all-data está en ingestion.ts (authenticate + requireOrg)
 router.use('/ingestion', ingestionRoutes); // Ruta de ingesta automática
 router.use('/automatic-upload', automaticUploadRoutes); // Ruta de subida automática
 router.use('/upload', uploadRoutes);
 router.use('/upload-unified', uploadUnifiedRoutes); // NUEVO: Sistema unificado de subida
 router.use('/ai', unifiedCacheMiddleware, aiRoutes);
 router.use('/analytics', analyticsRoutes);
+router.use('/trends', trendsRoutes);
 router.use('/admin', adminRoutes);
 // Ruta de debug (solo si el módulo está disponible)
 if (debugRoutes) {
@@ -2878,6 +2851,7 @@ if (debugRoutes) {
 router.use('/observability', observabilityRoutes);
 router.use('/sesion', sessionsUploadRoutes);
 router.use('/organization-processor', organizationProcessorRoutes);
+router.use('/organizations', organizationRoutes);
 
 // Rutas de radar
 router.use('/radar', radarRoutes);
@@ -3023,6 +2997,9 @@ router.use('/cache', cacheRoutes);
 // Rutas de claves operacionales (NUEVO - FASE 4)
 router.use('/operational-keys', operationalKeysRoutes);
 
+// CRUD mantenimiento: tasks y schedules (filtro por org)
+router.use('/maintenance', maintenanceRoutes);
+
 // Rutas del Módulo de Operaciones (Eventos Críticos, Alertas, Mantenimiento)
 router.use('/operations', operationsRoutes);
 
@@ -3044,6 +3021,9 @@ router.use('/operations', operationsRoutes);
 
 // Rutas de Notificaciones Push - Bomberos Madrid ✅ ACTIVADAS
 router.use('/push-notifications', pushNotificationsRoutes);
+
+// M5-1: CRUD notificaciones (tabla Notification) + marcar leído; filtrado por usuario
+router.use('/notifications', authenticate, requireOrg, notificacionesRoutes);
 
 // Rutas de Escalamiento Automático de Alertas - Bomberos Madrid ✅ ACTIVADAS
 router.use('/alert-escalation', alertEscalationRoutes);
@@ -3081,6 +3061,7 @@ router.use('/stability-events', stabilityEventsRoutes);
 
 // Rutas de sistema de alertas
 router.use('/alerts', alertsRoutes);
+router.use('/alert-rules', alertRulesRoutes);
 
 // Rutas de reportes
 router.use('/reports', reportsRoutes);
@@ -3143,7 +3124,7 @@ router.use('/processing-stats', processingStatsRoutes);
  * ⚠️ CUIDADO: Esta operación es destructiva y no se puede deshacer
  * ✅ CORREGIDO: Ahora solo elimina datos de la organización del usuario autenticado
  */
-router.post('/clean-all-sessions', authenticate, async (req, res) => {
+router.post('/clean-all-sessions', authenticate, requireOrg, async (req, res) => {
     try {
         // Verificar que el usuario es ADMIN o MANAGER
         if (req.user?.role !== 'ADMIN' && req.user?.role !== 'MANAGER') {
@@ -3154,7 +3135,7 @@ router.post('/clean-all-sessions', authenticate, async (req, res) => {
             });
         }
 
-        const orgId = req.user.organizationId;
+        const orgId = req.orgId;
 
         logger.warn(`⚠️ Iniciando limpieza de base de datos - OPERACIÓN DESTRUCTIVA`);
         logger.warn(`⚠️ Esta acción eliminará TODAS las sesiones de la organización ${orgId}`);
@@ -3293,6 +3274,7 @@ router.post('/clean-all-sessions', authenticate, async (req, res) => {
 });
 
 // System status routes
+router.use('/system/maintenance-mode', maintenanceModeRoutes);
 router.use('/system', systemStatusRoutes);
 
 // Case Studies routes (Formación)

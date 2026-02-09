@@ -1,18 +1,22 @@
-import React, { useMemo } from 'react';
-import { Chip, Box, Typography } from '@mui/material';
-import { useLocation } from 'react-router-dom';
-import { useGlobalFilters } from '../../hooks/useGlobalFilters';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import Typography from '@mui/material/Typography';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import React, { useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
+import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { logger } from '../../utils/logger';
 
 interface SelectedFiltersBarProps {
     className?: string;
     hideVehicles?: boolean; // Si es true, oculta la información de vehículos
     hideEndDate?: boolean; // Si es true, solo muestra fecha de inicio
+    /** Mensaje de estado vacío integrado en la barra (ej. "Sin datos. Elige un vehículo...") para ocupar menos espacio */
+    emptyStateMessage?: string;
 }
 
-const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className, hideVehicles = false, hideEndDate = false }) => {
+const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className, hideVehicles = false, hideEndDate = false, emptyStateMessage }) => {
     const location = useLocation();
     const {
         filters,
@@ -20,11 +24,11 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className, hide
         selectedFireStation,
         fireStations
     } = useGlobalFilters();
-    
+
     // Si estamos en rutas de visores (sesiones, visor-operativo, visor), ocultar vehículos y mostrar solo fecha de inicio
-    const isVisorRoute = location.pathname === '/dashboard/sesiones' || 
-                        location.pathname === '/formacion/visor-operativo' || 
-                        location.pathname === '/formacion/visor';
+    const isVisorRoute = location.pathname === '/dashboard/sesiones' ||
+        location.pathname === '/formacion/visor-operativo' ||
+        location.pathname === '/formacion/visor';
     const shouldHideVehicles = hideVehicles || isVisorRoute;
     const shouldHideEndDate = hideEndDate || isVisorRoute;
 
@@ -34,13 +38,13 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className, hide
         if (vehicles.length === 0) {
             return null;
         }
-        
+
         // ✅ SIEMPRE mostrar "Todos los vehículos" si no hay selección o el array está vacío
         if (!filters.vehicles || filters.vehicles.length === 0) {
             logger.info('✅ SelectedFiltersBar: No hay selección, mostrando todos:', vehicles.length);
             return `Todos los vehículos (${vehicles.length})`;
         }
-        
+
         // Obtener todos los IDs posibles de cada vehículo
         const getAllVehicleIds = (v: any): string[] => {
             const ids: string[] = [];
@@ -49,26 +53,26 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className, hide
             if (v.dobackId) ids.push(String(v.dobackId));
             return ids.filter(Boolean);
         };
-        
+
         // Filtrar vehículos seleccionados usando todos los campos posibles
         const selectedVehiclesList = vehicles.filter(v => {
             const vehicleIds = getAllVehicleIds(v);
             const selectedIds = filters.vehicles.map(id => String(id));
             return vehicleIds.some(vId => selectedIds.includes(vId));
         });
-        
+
         // Si no se encontraron vehículos, mostrar "Todos los vehículos"
         if (selectedVehiclesList.length === 0) {
             logger.info('✅ SelectedFiltersBar: No se encontraron vehículos, mostrando todos:', vehicles.length);
             return `Todos los vehículos (${vehicles.length})`;
         }
-        
+
         // ✅ Verificar si todos los vehículos están seleccionados
         if (selectedVehiclesList.length === vehicles.length) {
             logger.info('✅ SelectedFiltersBar: Todos los vehículos seleccionados');
             return `Todos los vehículos (${vehicles.length})`;
         }
-        
+
         // Si hay un solo vehículo seleccionado
         if (selectedVehiclesList.length === 1) {
             const vehicle = selectedVehiclesList[0];
@@ -76,7 +80,7 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className, hide
             const model = vehicle.model ? String(vehicle.model).trim() : '';
             return model && model.length > 0 ? `${vehicleId} ${model}` : vehicleId;
         }
-        
+
         // Si hay múltiples vehículos seleccionados (pero no todos)
         const vehicleNames = selectedVehiclesList
             .slice(0, 3)
@@ -86,11 +90,11 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className, hide
                 return model && model.length > 0 ? `${vehicleId} ${model}` : vehicleId;
             })
             .join(' · ');
-        
-        const remaining = selectedVehiclesList.length > 3 
+
+        const remaining = selectedVehiclesList.length > 3
             ? ` (+${selectedVehiclesList.length - 3} más)`
             : '';
-        
+
         return `${vehicleNames}${remaining}`;
     }, [filters.vehicles, vehicles]);
 
@@ -181,7 +185,7 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className, hide
 
     // ✅ GARANTIZAR: Si hay vehículos disponibles, SIEMPRE mostrar la información
     const finalSelectedVehiclesDisplay = selectedVehiclesDisplay || (vehicles.length > 0 ? `Todos los vehículos (${vehicles.length})` : null);
-    
+
     // Verificar si hay algún filtro activo
     const hasActiveFilters = useMemo(() => {
         return !!(
@@ -217,9 +221,8 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className, hide
         return null;
     }
 
-    // ✅ SIEMPRE mostrar si hay vehículos disponibles O si hay otros filtros activos
-    // Solo ocultar si no hay vehículos Y no hay otros filtros
-    if (!hasActiveFilters && vehicles.length === 0) {
+    // ✅ SIEMPRE mostrar si hay vehículos disponibles O si hay otros filtros activos O si hay mensaje de estado vacío
+    if (!hasActiveFilters && vehicles.length === 0 && !emptyStateMessage) {
         return null;
     }
 
@@ -241,30 +244,30 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className, hide
         >
             {/* ✅ Vehículos seleccionados - Oculto si shouldHideVehicles es true */}
             {!shouldHideVehicles && finalSelectedVehiclesDisplay && (
-                <Box sx={{ 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    gap: '6px', 
+                <Box sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
                     flexShrink: 0,
                     whiteSpace: 'nowrap',
                     minWidth: 'fit-content'
                 }}>
-                    <Typography 
-                        variant="body2" 
-                        sx={{ 
-                            fontWeight: 600, 
-                            color: '#1e40af', 
-                            fontSize: '0.75rem' 
+                    <Typography
+                        variant="body2"
+                        sx={{
+                            fontWeight: 600,
+                            color: '#1e40af',
+                            fontSize: '0.75rem'
                         }}
                     >
                         {finalSelectedVehiclesDisplay.includes('Todos los vehículos') || (filters.vehicles && filters.vehicles.length > 1)
-                            ? 'Vehículos:' 
+                            ? 'Vehículos:'
                             : 'Vehículo:'}
                     </Typography>
-                    <Typography 
-                        variant="body2" 
-                        sx={{ 
-                            color: '#1e3a8a', 
+                    <Typography
+                        variant="body2"
+                        sx={{
+                            color: '#1e3a8a',
                             fontSize: '0.75rem',
                             fontWeight: 500
                         }}
@@ -273,23 +276,23 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className, hide
                     </Typography>
                 </Box>
             )}
-            
+
             {/* ✅ Filtros activos */}
             {activeFilters.length > 0 && (
-                <Box sx={{ 
-                    display: 'flex', 
-                    flexWrap: 'wrap', 
-                    gap: '6px', 
-                    alignItems: 'center', 
+                <Box sx={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '6px',
+                    alignItems: 'center',
                     flex: 1,
                     minWidth: 0
                 }}>
                     {activeFilters.map((filter, index) => (
-                        <Chip 
+                        <Chip
                             key={index}
                             label={filter.label}
                             size="small"
-                            sx={{ 
+                            sx={{
                                 backgroundColor: '#dbeafe',
                                 color: '#1e3a8a',
                                 fontWeight: 500,
@@ -307,6 +310,20 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className, hide
                         />
                     ))}
                 </Box>
+            )}
+            {/* Mensaje de estado vacío integrado en la misma barra para ocupar menos espacio */}
+            {emptyStateMessage && (
+                <Typography
+                    variant="body2"
+                    sx={{
+                        color: '#64748b',
+                        fontSize: '0.75rem',
+                        flex: '1 1 auto',
+                        minWidth: 0
+                    }}
+                >
+                    · {emptyStateMessage}
+                </Typography>
             )}
         </Box>
     );

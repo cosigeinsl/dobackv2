@@ -14,14 +14,12 @@ const ROIWidget: React.FC<ROIWidgetProps> = ({ organizationId }) => {
   const loadROI = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await apiService.get('/api/executive-dashboard/roi');
+      const response = await apiService.get<{ data?: { savings?: unknown; costs?: unknown; netROI?: unknown; annualProjection?: unknown; [k: string]: unknown }; savings?: unknown }>('/api/executive-dashboard/roi');
 
       // Backend devuelve { success: true, data: { savings, costs, netROI, annualProjection } }
-      let data = response.data?.data;
-
-      // Si no hay data.data, quizás el backend devuelve los datos directamente
+      let data: Record<string, unknown> | null = response.data && typeof response.data === 'object' && 'data' in response.data ? (response.data as { data: unknown }).data as Record<string, unknown> : null;
       if (!data && response.data && typeof response.data === 'object' && 'savings' in response.data) {
-        data = response.data; // Usar response.data directamente
+        data = response.data as Record<string, unknown>;
       }
 
       if (!data) {
@@ -29,21 +27,23 @@ const ROIWidget: React.FC<ROIWidgetProps> = ({ organizationId }) => {
       }
 
       // Formatear datos
+      const savings = (data as { savings?: { routeOptimization?: number; predictiveMaintenance?: number; accidentPrevention?: number } }).savings;
+      const costs = (data as { costs?: { speedingFines?: number; unplannedMaintenance?: number; downtime?: number } }).costs;
       setRoi({
         savings: {
-          routeOptimization: data.savings?.routeOptimization || 0,
-          predictiveMaintenance: data.savings?.predictiveMaintenance || 0,
-          accidentPrevention: data.savings?.accidentPrevention || 0,
-          total: (data.savings?.routeOptimization || 0) + (data.savings?.predictiveMaintenance || 0) + (data.savings?.accidentPrevention || 0)
+          routeOptimization: savings?.routeOptimization || 0,
+          predictiveMaintenance: savings?.predictiveMaintenance || 0,
+          accidentPrevention: savings?.accidentPrevention || 0,
+          total: (savings?.routeOptimization || 0) + (savings?.predictiveMaintenance || 0) + (savings?.accidentPrevention || 0)
         },
         costs: {
-          speedingFines: data.costs?.speedingFines || 0,
-          unplannedMaintenance: data.costs?.unplannedMaintenance || 0,
-          downtime: data.costs?.downtime || 0,
-          total: (data.costs?.speedingFines || 0) + (data.costs?.unplannedMaintenance || 0) + (data.costs?.downtime || 0)
+          speedingFines: costs?.speedingFines || 0,
+          unplannedMaintenance: costs?.unplannedMaintenance || 0,
+          downtime: costs?.downtime || 0,
+          total: (costs?.speedingFines || 0) + (costs?.unplannedMaintenance || 0) + (costs?.downtime || 0)
         },
-        netROI: data.netROI || 0,
-        projectedAnnual: data.annualProjection || 0
+        netROI: (data as { netROI?: number; annualProjection?: number }).netROI || 0,
+        projectedAnnual: (data as { netROI?: number; annualProjection?: number }).annualProjection || 0
       });
     } catch (err: any) {
       logger.error('Error loading ROI', { error: err.message });

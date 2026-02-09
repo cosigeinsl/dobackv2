@@ -47,7 +47,7 @@ export class MassUploadController {
                 user: req.user?.email
             });
 
-            if (!req.user?.organizationId) {
+            if (!req.orgId) {
                 return res.status(400).json({
                     success: false,
                     error: 'Usuario no tiene organización asignada'
@@ -89,7 +89,7 @@ export class MassUploadController {
             // ✅ Procesar con UnifiedFileProcessorV2 (correlación correcta)
             const resultado = await unifiedFileProcessorV2.procesarArchivos(
                 archivosParaProcesar,
-                req.user.organizationId,
+                req.orgId,
                 req.user.id
             );
 

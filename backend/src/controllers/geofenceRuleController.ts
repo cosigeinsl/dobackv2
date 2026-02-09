@@ -26,7 +26,7 @@ export class GeofenceRuleController {
                 priority = 1
             } = req.body;
 
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 res.status(401).json({ error: 'Usuario no autenticado' });
@@ -104,7 +104,7 @@ export class GeofenceRuleController {
      */
     async getRules(req: AuthRequest, res: Response): Promise<void> {
         try {
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 res.status(401).json({ error: 'Usuario no autenticado' });
@@ -140,7 +140,7 @@ export class GeofenceRuleController {
     async getRule(req: AuthRequest, res: Response): Promise<void> {
         try {
             const { ruleId } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 res.status(401).json({ error: 'Usuario no autenticado' });
@@ -185,7 +185,7 @@ export class GeofenceRuleController {
                 isActive
             } = req.body;
 
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 res.status(401).json({ error: 'Usuario no autenticado' });
@@ -233,7 +233,7 @@ export class GeofenceRuleController {
     async deleteRule(req: AuthRequest, res: Response): Promise<void> {
         try {
             const { ruleId } = req.params;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 res.status(401).json({ error: 'Usuario no autenticado' });
@@ -270,7 +270,7 @@ export class GeofenceRuleController {
         try {
             const { ruleId } = req.params;
             const { isActive } = req.body;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 res.status(401).json({ error: 'Usuario no autenticado' });
@@ -316,7 +316,7 @@ export class GeofenceRuleController {
      */
     async getRuleEngineStats(req: AuthRequest, res: Response): Promise<void> {
         try {
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 res.status(401).json({ error: 'Usuario no autenticado' });
@@ -343,7 +343,7 @@ export class GeofenceRuleController {
      */
     async cleanupRuleEngine(req: AuthRequest, res: Response): Promise<void> {
         try {
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 res.status(401).json({ error: 'Usuario no autenticado' });
@@ -378,7 +378,7 @@ export class GeofenceRuleController {
                 actions
             } = req.body;
 
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 res.status(401).json({ error: 'Usuario no autenticado' });

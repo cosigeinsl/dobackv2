@@ -1,17 +1,13 @@
-import {
-    DarkMode as DarkModeIcon,
-    LightMode as LightModeIcon,
-    Notifications as NotificationsIcon
-} from '@mui/icons-material';
-import {
-    AppBar,
-    Badge,
-    Box,
-    IconButton,
-    Toolbar,
-    Typography,
-    useTheme
-} from '@mui/material';
+import DarkModeIcon from '@mui/icons-material/DarkMode';
+import LightModeIcon from '@mui/icons-material/LightMode';
+import NotificationsIcon from '@mui/icons-material/Notifications';
+import AppBar from '@mui/material/AppBar';
+import Badge from '@mui/material/Badge';
+import Box from '@mui/material/Box';
+import IconButton from '@mui/material/IconButton';
+import Toolbar from '@mui/material/Toolbar';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import React, { useState } from 'react';
 import { t } from "../../i18n";
 

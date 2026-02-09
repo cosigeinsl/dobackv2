@@ -1,21 +1,19 @@
-import {
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Checkbox,
-    Chip,
-    FormControl,
-    InputLabel,
-    MenuItem,
-    Select,
-    Stack,
-    TextField,
-    Typography,
-    useTheme
-} from '@mui/material';
 import MuiAlert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Checkbox from '@mui/material/Checkbox';
+import Chip from '@mui/material/Chip';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
 import Snackbar from '@mui/material/Snackbar';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import { saveAs } from 'file-saver';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -28,6 +26,7 @@ import { StabilityIndexEvent } from '../hooks/useStabilityIndexEvents';
 interface OptimizedEventListProps {
     events: StabilityIndexEvent[];
     height: number;
+    width?: number;
     onEventClick?: (event: StabilityIndexEvent) => void;
     selectedEventId?: string | null;
     parks?: any[];
@@ -41,12 +40,14 @@ interface EventItemProps {
         events: StabilityIndexEvent[];
         onEventClick?: (event: StabilityIndexEvent) => void;
         selectedEventId?: string | null;
+        selectedIds: string[];
+        handleSelect: (id: string) => void;
     };
 }
 
 const EventItem: React.FC<EventItemProps> = ({ index, style, data }) => {
     const theme = useTheme();
-    const { events, onEventClick, selectedEventId } = data;
+    const { events, onEventClick, selectedEventId, selectedIds, handleSelect } = data;
     const event = events[index];
 
     const getLevelColor = (level: string) => {
@@ -127,7 +128,7 @@ const EventItem: React.FC<EventItemProps> = ({ index, style, data }) => {
                     )}
 
                     <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-                        📍 {event.lat.toFixed(4)}, {event.lon.toFixed(4)}
+                        📍 {(event.lat ?? 0).toFixed(4)}, {(event.lon ?? 0).toFixed(4)}
                     </Typography>
                 </CardContent>
             </Card>
@@ -138,6 +139,7 @@ const EventItem: React.FC<EventItemProps> = ({ index, style, data }) => {
 export const OptimizedEventList: React.FC<OptimizedEventListProps> = ({
     events,
     height,
+    width = 400,
     onEventClick,
     selectedEventId,
     parks = [],
@@ -300,10 +302,11 @@ export const OptimizedEventList: React.FC<OptimizedEventListProps> = ({
                 </Snackbar>
             </Stack>
             <List
+                width={width}
                 height={height}
                 itemCount={filteredEvents.length}
                 itemSize={120}
-                itemData={{ events: filteredEvents, onEventClick, selectedEventId }}
+                itemData={{ events: filteredEvents, onEventClick, selectedEventId, selectedIds, handleSelect }}
                 overscanCount={5}
             >
                 {EventItem}

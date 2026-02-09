@@ -9,7 +9,7 @@ export const TestLogin: React.FC = () => {
                 const result = await authService.login('admin@cosigein.com', 'admin123');
                 logger.info('Login exitoso:', result);
                 logger.info('Usuario autenticado:', result.user);
-                logger.info('Token de acceso:', result.access_token);
+                logger.info('Token de acceso:', result.accessToken);
             } catch (error) {
                 logger.error('Error en el login:', error);
             }

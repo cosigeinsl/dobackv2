@@ -1,4 +1,7 @@
-import { Alert, Box, Button, Typography } from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Typography from '@mui/material/Typography';
 import { Component, ErrorInfo, ReactNode } from 'react';
 import { logger } from '../../utils/logger';
 

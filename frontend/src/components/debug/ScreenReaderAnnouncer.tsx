@@ -8,8 +8,8 @@
  * @date 2026-01-08
  */
 
+import Box from '@mui/material/Box';
 import React from 'react';
-import { Box } from '@mui/material';
 
 interface ScreenReaderAnnouncerProps {
     currentSpeed?: number | null;
@@ -27,23 +27,23 @@ export const ScreenReaderAnnouncer: React.FC<ScreenReaderAnnouncerProps> = ({
     // Generar mensaje descriptivo
     const message = React.useMemo(() => {
         const parts: string[] = [];
-        
+
         if (isPlaying !== undefined) {
             parts.push(isPlaying ? 'Reproduciendo' : 'Pausado');
         }
-        
+
         if (currentSpeed !== null && currentSpeed !== undefined) {
             parts.push(`Velocidad: ${currentSpeed} kilómetros por hora`);
         }
-        
+
         if (currentSegment) {
             parts.push(`Segmento: ${currentSegment}`);
         }
-        
+
         if (currentEvent) {
             parts.push(`Evento activo: ${currentEvent}`);
         }
-        
+
         return parts.join('. ');
     }, [currentSpeed, currentEvent, currentSegment, isPlaying]);
 

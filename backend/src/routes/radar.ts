@@ -1,4 +1,4 @@
-﻿import { Router } from 'express';
+import { Router } from 'express';
 import { authenticate } from '../middleware/auth';
 import { logger } from '../utils/logger';
 
@@ -11,7 +11,7 @@ router.use(authenticate);
 router.get('/geofences', async (req, res) => {
     try {
         const userRole = req.user?.role;
-        const organizationId = req.user?.organizationId;
+        const organizationId = req.orgId;
 
         // Para usuarios ADMIN sin organización, devolver lista vacía
         if (!organizationId && userRole === 'ADMIN') {
@@ -40,7 +40,7 @@ router.get('/geofences', async (req, res) => {
 router.post('/geofences', async (req, res) => {
     try {
         const userRole = req.user?.role;
-        const organizationId = req.user?.organizationId;
+        const organizationId = req.orgId;
 
         if (!organizationId && userRole !== 'ADMIN') {
             return res.status(403).json({

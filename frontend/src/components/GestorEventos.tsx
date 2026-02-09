@@ -21,6 +21,7 @@ const GestorEventos: React.FC = () => {
         estado: EventStatus.ACTIVE,
         tipo: EventType.COMBINED,
         isPredefined: false,
+        autoEvaluate: false,
         vehicles: [],
         conditions: []
     });
@@ -58,7 +59,7 @@ const GestorEventos: React.FC = () => {
     };
 
     const handleEdit = (event: Event) => {
-        const mappedSeverity = mapBackendSeverity(event.severity);
+        const mappedSeverity = mapBackendSeverity(event.severity ?? undefined);
         logger.debug('Severidad mapeada:', { original: event.severity, mapped: mappedSeverity });
 
         setFormData({
@@ -68,6 +69,7 @@ const GestorEventos: React.FC = () => {
             estado: event.estado,
             tipo: event.tipo,
             isPredefined: event.isPredefined,
+            autoEvaluate: event.autoEvaluate ?? false,
             vehicles: event.vehicles || [],
             conditions: event.conditions || []
         });
@@ -118,19 +120,25 @@ const GestorEventos: React.FC = () => {
                 backendEvent
             });
 
+            const token = authService.getToken();
+            if (!token) {
+                throw new Error('No se encontró el token de autenticación');
+            }
+            const tokenData = JSON.parse(atob(token.split('.')[1]));
+            const organizationId = tokenData.organizationId as string | undefined;
+            if (!organizationId) {
+                throw new Error('No se pudo obtener el ID de la organización del token');
+            }
             if (editingEvent) {
-                await eventService.updateEvent(editingEvent.id, backendEvent);
+                const formDataForUpdate = {
+                    ...backendEvent,
+                    type: backendEvent.tipo,
+                    status: backendEvent.estado,
+                    organizationId
+                };
+                await eventService.updateEvent(editingEvent.id, formDataForUpdate);
                 setSuccessMessage('Evento actualizado correctamente');
             } else {
-                const token = authService.getToken();
-                if (!token) {
-                    throw new Error('No se encontró el token de autenticación');
-                }
-                const tokenData = JSON.parse(atob(token.split('.')[1]));
-                const organizationId = tokenData.organizationId;
-                if (!organizationId) {
-                    throw new Error('No se pudo obtener el ID de la organización del token');
-                }
                 await eventService.createEvent(backendEvent, organizationId);
                 setSuccessMessage('Evento creado correctamente');
             }
@@ -143,6 +151,7 @@ const GestorEventos: React.FC = () => {
                 estado: EventStatus.ACTIVE,
                 tipo: EventType.COMBINED,
                 isPredefined: false,
+                autoEvaluate: false,
                 vehicles: [],
                 conditions: []
             });
@@ -185,6 +194,7 @@ const GestorEventos: React.FC = () => {
                                 estado: EventStatus.ACTIVE,
                                 tipo: EventType.COMBINED,
                                 isPredefined: false,
+                                autoEvaluate: false,
                                 vehicles: [],
                                 conditions: []
                             });
@@ -244,14 +254,14 @@ const GestorEventos: React.FC = () => {
                                         <div className="text-sm text-gray-900">{event.type}</div>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap">
-                                        <span className={getSeverityColor(event.severity)}>
-                                            {event.severity}
+                                        <span className={getSeverityColor(event.severity ?? EventSeverity.WARNING)}>
+                                            {event.severity ?? '—'}
                                         </span>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap">
                                         <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${event.status === EventStatus.ACTIVE
                                             ? 'bg-green-100 text-green-800'
-                                            : event.status === EventStatus.PENDING
+                                            : event.status === EventStatus.TRIGGERED
                                                 ? 'bg-yellow-100 text-yellow-800'
                                                 : 'bg-gray-100 text-gray-800'
                                             }`}>

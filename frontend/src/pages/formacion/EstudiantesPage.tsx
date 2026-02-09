@@ -11,66 +11,57 @@
  * @date 2026-01-13
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-    Box,
-    Grid,
-    Paper,
-    Typography,
-    Button,
-    IconButton,
-    TextField,
-    InputAdornment,
-    Card,
-    CardContent,
-    Avatar,
-    Chip,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    TablePagination,
-    CircularProgress,
-    Alert,
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogActions,
-    FormControl,
-    InputLabel,
-    Select,
-    MenuItem,
-    Tooltip,
-    Snackbar,
-    LinearProgress,
-    Divider,
-    Collapse
-} from '@mui/material';
-import {
-    Search as SearchIcon,
-    Add as AddIcon,
-    Edit as EditIcon,
-    Delete as DeleteIcon,
-    Visibility as ViewIcon,
-    PersonAdd as PersonAddIcon,
-    School as SchoolIcon,
-    EmojiEvents as TrophyIcon,
-    Timer as TimerIcon,
-    Route as RouteIcon,
-    TrendingUp as TrendingUpIcon,
-    FilterList as FilterIcon,
-    Refresh as RefreshIcon,
-    Badge as BadgeIcon,
-    Close as CloseIcon,
-    Save as SaveIcon,
-    WorkspacePremium as CertificateIcon
-} from '@mui/icons-material';
-import { studentsService, Student, StudentProgress, StudentBadge, CreateStudentData, UpdateStudentData } from '../../services/students';
-import { logger } from '../../utils/logger';
-import { useAuth } from '../../contexts/AuthContext';
+import CloseIcon from '@mui/icons-material/Close';
+import DeleteIcon from '@mui/icons-material/Delete';
+import EditIcon from '@mui/icons-material/Edit';
+import TrophyIcon from '@mui/icons-material/EmojiEvents';
+import FilterIcon from '@mui/icons-material/FilterList';
+import PersonAddIcon from '@mui/icons-material/PersonAdd';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import SaveIcon from '@mui/icons-material/Save';
+import SchoolIcon from '@mui/icons-material/School';
+import SearchIcon from '@mui/icons-material/Search';
+import TrendingUpIcon from '@mui/icons-material/TrendingUp';
+import ViewIcon from '@mui/icons-material/Visibility';
+import CertificateIcon from '@mui/icons-material/WorkspacePremium';
+import Alert from '@mui/material/Alert';
+import Avatar from '@mui/material/Avatar';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Collapse from '@mui/material/Collapse';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
+import FormControl from '@mui/material/FormControl';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import InputAdornment from '@mui/material/InputAdornment';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Select from '@mui/material/Select';
+import Snackbar from '@mui/material/Snackbar';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TablePagination from '@mui/material/TablePagination';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
+import React, { useCallback, useEffect, useState } from 'react';
 import { CertificatePDF } from '../../components/formacion';
+import { useAuth } from '../../contexts/AuthContext';
+import { CreateStudentData, Student, StudentBadge, StudentProgress, studentsService, UpdateStudentData } from '../../services/students';
+import { logger } from '../../utils/logger';
 
 // Configuración de niveles
 const levelConfig = {
@@ -246,7 +237,7 @@ export const EstudiantesPage: React.FC = () => {
     const handleViewStudent = async (student: Student) => {
         setSelectedStudent(student);
         setDetailDialogOpen(true);
-        
+
         try {
             const [progress, badges] = await Promise.all([
                 studentsService.getProgress(student.id),
@@ -285,14 +276,14 @@ export const EstudiantesPage: React.FC = () => {
     // Generar certificado
     const handleGenerateCertificate = async (student: Student) => {
         setStudentForCertificate(student);
-        
+
         try {
             const progress = await studentsService.getProgress(student.id);
             setProgressForCertificate(progress);
         } catch (err) {
             setProgressForCertificate(null);
         }
-        
+
         setCertificateDialogOpen(true);
     };
 
@@ -531,8 +522,8 @@ export const EstudiantesPage: React.FC = () => {
                                                 <Chip
                                                     label={`${level.icon} ${level.label}`}
                                                     size="small"
-                                                    sx={{ 
-                                                        bgcolor: `${level.color}20`, 
+                                                    sx={{
+                                                        bgcolor: `${level.color}20`,
                                                         color: level.color,
                                                         fontWeight: 'medium'
                                                     }}
@@ -542,8 +533,8 @@ export const EstudiantesPage: React.FC = () => {
                                                 <Chip
                                                     label={status.label}
                                                     size="small"
-                                                    sx={{ 
-                                                        bgcolor: `${status.color}15`, 
+                                                    sx={{
+                                                        bgcolor: `${status.color}15`,
                                                         color: status.color
                                                     }}
                                                 />
@@ -562,8 +553,8 @@ export const EstudiantesPage: React.FC = () => {
                                                 {isAdmin && (
                                                     <>
                                                         <Tooltip title="Generar certificado">
-                                                            <IconButton 
-                                                                size="small" 
+                                                            <IconButton
+                                                                size="small"
                                                                 color="warning"
                                                                 onClick={() => handleGenerateCertificate(student)}
                                                             >

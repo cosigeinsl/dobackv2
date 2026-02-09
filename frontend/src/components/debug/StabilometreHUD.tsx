@@ -8,15 +8,16 @@
  * @date 2025-12-15
  */
 
+import VisibilityIcon from '@mui/icons-material/Visibility';
+import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
+import VolumeOffIcon from '@mui/icons-material/VolumeOff';
+import VolumeUpIcon from '@mui/icons-material/VolumeUp';
+import Box from '@mui/material/Box';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React from 'react';
-import { Box, Paper, Typography, IconButton, Tooltip } from '@mui/material';
-import {
-    VolumeOff as VolumeOffIcon,
-    VolumeUp as VolumeUpIcon,
-    VisibilityOff as VisibilityOffIcon,
-    Visibility as VisibilityIcon,
-    UnfoldMore as ExpandIcon
-} from '@mui/icons-material';
 import { StabilometreState } from '../../utils/stabilometre/domain';
 
 interface StabilometreHUDProps {
@@ -204,24 +205,24 @@ export const StabilometreHUD = React.memo<StabilometreHUDProps>(({
                             />
                         ))}
                     </Box>
-                    
+
                     {/* ✅ NUEVO: Indicador de dirección de curva */}
                     {turnDirection !== 'recto' && Math.abs(lateralAccel) > 0.5 && (
-                        <Box sx={{ 
-                            display: 'flex', 
-                            alignItems: 'center', 
+                        <Box sx={{
+                            display: 'flex',
+                            alignItems: 'center',
                             gap: 0.3,
                             opacity: 0.7
                         }}>
-                            <Typography sx={{ 
-                                fontSize: '8px', 
+                            <Typography sx={{
+                                fontSize: '8px',
                                 lineHeight: 1,
                                 color: 'text.secondary',
                                 fontWeight: 600
                             }}>
-                                {turnDirection === 'derecha' ? '→' : 
-                                 turnDirection === 'izquierda' ? '←' : 
-                                 turnDirection === 'frontal' ? '↑' : ''}
+                                {turnDirection === 'derecha' ? '→' :
+                                    turnDirection === 'izquierda' ? '←' :
+                                        turnDirection === 'frontal' ? '↑' : ''}
                             </Typography>
                         </Box>
                     )}
@@ -234,7 +235,7 @@ export const StabilometreHUD = React.memo<StabilometreHUDProps>(({
                         fontWeight: 700,
                         color: state.zone === 'CRITICAL' ? 'error.main' :
                             state.zone === 'DANGER' ? 'warning.dark' :
-                            state.zone === 'WARNING' ? 'warning.main' : 'success.main',
+                                state.zone === 'WARNING' ? 'warning.main' : 'success.main',
                         lineHeight: 1
                     }}
                 >
@@ -243,11 +244,11 @@ export const StabilometreHUD = React.memo<StabilometreHUDProps>(({
 
                 {/* Botón mute mini con Tooltip */}
                 <Tooltip title={muted ? 'Activar pitidos' : 'Silenciar pitidos'} arrow>
-                    <IconButton 
-                        size="small" 
-                        onClick={onMute} 
-                        sx={{ 
-                            padding: '2px', 
+                    <IconButton
+                        size="small"
+                        onClick={onMute}
+                        sx={{
+                            padding: '2px',
                             minWidth: 0,
                             bgcolor: muted ? '#fee2e2' : '#d1fae5',
                             '&:hover': {
@@ -255,8 +256,8 @@ export const StabilometreHUD = React.memo<StabilometreHUDProps>(({
                             }
                         }}
                     >
-                        {muted ? 
-                            <VolumeOffIcon sx={{ fontSize: '14px', color: '#ef4444' }} /> : 
+                        {muted ?
+                            <VolumeOffIcon sx={{ fontSize: '14px', color: '#ef4444' }} /> :
                             <VolumeUpIcon sx={{ fontSize: '14px', color: '#10b981' }} />
                         }
                     </IconButton>
@@ -274,4 +275,4 @@ export const StabilometreHUD = React.memo<StabilometreHUDProps>(({
         prevProps.hasStabilityEvent === nextProps.hasStabilityEvent
     );
 });
-
+StabilometreHUD.displayName = 'StabilometreHUD';

@@ -1,17 +1,15 @@
 import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/outline';
-import {
-    Box,
-    Checkbox,
-    Collapse,
-    FormControlLabel,
-    IconButton,
-    Paper,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import Box from '@mui/material/Box';
+import Checkbox from '@mui/material/Checkbox';
+import Collapse from '@mui/material/Collapse';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React from 'react';
-import { StabilityDataPoint, VariableGroup } from '../types/stability';
 import { t } from "../i18n";
+import { StabilityDataPoint, VariableGroup } from '../types/stability';
 
 interface VariableSelectorProps {
     variableGroups: VariableGroup[];

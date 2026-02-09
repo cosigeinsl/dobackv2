@@ -2,7 +2,7 @@ import {
     ArrowsPointingInIcon,
     ArrowsPointingOutIcon
 } from '@heroicons/react/24/outline';
-import { Box } from '@mui/material';
+import Box from '@mui/material/Box';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -17,9 +17,9 @@ import {
     useMap
 } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
-import { getStabilitySeverityColor, getSpeedSeverityColor } from '../../constants/severityColors';
-import { filterPointsInMadridLatLng, isPointInMadrid } from '../../utils/mapHelpers';
+import { getSpeedSeverityColor, getStabilitySeverityColor } from '../../constants/severityColors';
 import { logger } from '../../utils/logger';
+import { filterPointsInMadridLatLng, isPointInMadrid } from '../../utils/mapHelpers';
 import ClusterPopup from '../ClusterPopup';
 import EventDetailsErrorBoundary from '../EventDetailsErrorBoundary';
 import EventDetailsModal from '../EventDetailsModal';
@@ -74,6 +74,18 @@ interface RouteMapComponentProps {
     vehicleName: string;
 }
 
+/** Expone la instancia del mapa en window para useRouteExportFunction */
+const SessionsRouteMapExposer: React.FC = () => {
+    const map = useMap();
+    React.useEffect(() => {
+        if (map && !(window as any).sessionsRouteMap) {
+            (window as any).sessionsRouteMap = map;
+            logger.info('Instancia del mapa de sesiones expuesta en window');
+        }
+    }, [map]);
+    return null;
+};
+
 const toDate = (value: Date | string | undefined): Date | null => {
     if (!value) return null;
     if (value instanceof Date) return new Date(value.getTime());
@@ -97,7 +109,7 @@ const MapUpdater: React.FC<{ center: [number, number]; zoom: number }> = ({ cent
 // Componente para crear y exponer el Canvas Renderer
 const CanvasRendererProvider: React.FC<{ onRendererReady: (renderer: any) => void }> = ({ onRendererReady }) => {
     const map = useMap();
-    
+
     React.useEffect(() => {
         try {
             // Crear renderer de Canvas dentro del contexto del mapa
@@ -116,7 +128,7 @@ const CanvasRendererProvider: React.FC<{ onRendererReady: (renderer: any) => voi
             onRendererReady(undefined);
         }
     }, [map, onRendererReady]);
-    
+
     return null;
 };
 
@@ -755,40 +767,60 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
 
             const isSamePoint = firstPoint.lat === lastPoint.lat && firstPoint.lng === lastPoint.lng;
 
-            // Polyline del recorrido
-            // ✅ SOLUCIÓN DEFINITIVA: Usar Canvas Renderer en lugar de SVG si está disponible
-            // Esto elimina las transformaciones CSS que causan desplazamiento en la captura
-            const coordinates = points.map(p => [p.lat, p.lng] as [number, number]);
-            
-            // Crear props del Polyline (SIN key, se pasa directamente)
-            const polylineProps: any = {
-                positions: coordinates,
-                pathOptions: {
-                    color,
-                    weight: 3,
-                    opacity: 0.9
+            // Partir por hueco temporal: no dibujar línea recta entre sesiones (ej. 15:00 → 18:00)
+            const MAX_GAP_MS = 15 * 60 * 1000;
+            const segments: RoutePoint[][] = [];
+            let current: RoutePoint[] = [];
+            for (let i = 0; i < points.length; i++) {
+                const p = points[i];
+                if (current.length === 0) {
+                    current.push(p);
+                    continue;
                 }
-            };
-            
-            // Solo añadir renderer si está disponible y es válido
-            if (canvasRenderer && typeof canvasRenderer === 'object') {
-                try {
-                    polylineProps.renderer = canvasRenderer;
-                } catch (e) {
-                    logger.warn('Error asignando canvas renderer, usando SVG por defecto', { e });
+                const prev = current[current.length - 1];
+                const t1 = toDate(prev.timestamp)?.getTime() ?? 0;
+                const t2 = toDate(p.timestamp)?.getTime() ?? 0;
+                if (t2 - t1 > MAX_GAP_MS) {
+                    if (current.length > 0) segments.push([...current]);
+                    current = [p];
+                } else {
+                    current.push(p);
                 }
             }
-            
-            elements.push(
-                <Polyline
-                    key={`route-${sessionId}`}
-                    {...polylineProps}
-                >
-                    <LeafletTooltip>
-                        {formatTime(startTime)} - {formatTime(endTime)}
-                    </LeafletTooltip>
-                </Polyline>
-            );
+            if (current.length > 0) segments.push(current);
+
+            // Una Polyline por segmento (evita línea recta en huecos)
+            segments.forEach((seg, segIdx) => {
+                if (seg.length < 2) return;
+                const coordinates = seg.map(p => [p.lat, p.lng] as [number, number]);
+                const segStart = toDate(seg[0].timestamp);
+                const segEnd = toDate(seg[seg.length - 1].timestamp);
+                const polylineProps: any = {
+                    positions: coordinates,
+                    pathOptions: {
+                        color,
+                        weight: 3,
+                        opacity: 0.9
+                    }
+                };
+                if (canvasRenderer && typeof canvasRenderer === 'object') {
+                    try {
+                        polylineProps.renderer = canvasRenderer;
+                    } catch (e) {
+                        logger.warn('Error asignando canvas renderer, usando SVG por defecto', { e });
+                    }
+                }
+                elements.push(
+                    <Polyline
+                        key={`route-${sessionId}-${segIdx}`}
+                        {...polylineProps}
+                    >
+                        <LeafletTooltip>
+                            {formatTime(segStart)} - {formatTime(segEnd)}
+                        </LeafletTooltip>
+                    </Polyline>
+                );
+            });
 
             // Marcador de inicio
             if (firstPoint.lat && firstPoint.lng && !hasEventAtStartPoint) {
@@ -890,25 +922,25 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                 await new Promise(resolve => requestAnimationFrame(resolve));
                 // Esperar un poco más para que Leaflet procese el Polyline
                 await new Promise(resolve => setTimeout(resolve, 100));
-                
+
                 if (mapRef.current) {
                     const bounds = L.latLngBounds(
                         routeMadrid.map(p => [p.lat, p.lng] as [number, number])
                     );
-                    
+
                     // Invalidar tamaño antes de fitBounds
                     mapRef.current.invalidateSize();
-                    
+
                     // Hacer fitBounds con padding
                     mapRef.current.fitBounds(bounds.pad(0.1), {
                         animate: false,
                         padding: [50, 50]
                     });
-                    
+
                     window.routeBounds = bounds;
                 }
             };
-            
+
             waitForPolylineAndFitBounds();
         }
     }, [routeMadrid]);
@@ -948,14 +980,8 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                 style={{ height: '100%', width: '100%' }}
                 zoomControl={false}
                 ref={mapRef}
-                whenReady={(map) => {
-                    // ✅ CORRECCIÓN: Exponer instancia del mapa en window para acceso desde useRouteExportFunction
-                    if (map.target && !(window as any).sessionsRouteMap) {
-                        (window as any).sessionsRouteMap = map.target;
-                        logger.info('Instancia del mapa de sesiones expuesta en window');
-                    }
-                }}
             >
+                <SessionsRouteMapExposer />
                 <TileLayer
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                     attribution='© OpenStreetMap contributors'

@@ -9,7 +9,7 @@ router.use(authenticate);
 
 router.get('/', async (req, res) => {
     try {
-        const organizationId = req.user?.organizationId;
+        const organizationId = req.orgId;
         const events = await prisma.event.findMany({
             where: { organizationId },
             take: 50,

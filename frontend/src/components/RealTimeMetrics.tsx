@@ -1,7 +1,11 @@
-import { Box, Paper, Stack, Typography, useTheme } from '@mui/material';
+import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import React from 'react';
-import { STABILITY_CONFIG, StabilityDataPoint, VariableGroup } from '../types/stability';
 import { t } from "../i18n";
+import { STABILITY_CONFIG, StabilityDataPoint, VariableGroup } from '../types/stability';
 
 interface RealTimeMetricsProps {
     data: StabilityDataPoint | null;
@@ -43,13 +47,14 @@ export const RealTimeMetrics: React.FC<RealTimeMetricsProps> = ({
                                 {group.variables.map(variable => {
                                     if (!selectedVariables[variable.key]) return null;
                                     const value = data[variable.key as keyof StabilityDataPoint];
-                                    const threshold = STABILITY_CONFIG.thresholds[variable.key as keyof typeof STABILITY_CONFIG.thresholds];
+                                    const th = STABILITY_CONFIG.THRESHOLDS;
 
                                     let color = 'text.primary';
-                                    if (threshold && typeof value === 'number') {
-                                        if (Math.abs(value) >= threshold.critical) {
+                                    if (typeof value === 'number') {
+                                        const abs = Math.abs(value);
+                                        if (abs >= th.CRITICAL) {
                                             color = 'error.main';
-                                        } else if (Math.abs(value) >= threshold.warning) {
+                                        } else if (abs >= th.DANGER) {
                                             color = 'warning.main';
                                         }
                                     }

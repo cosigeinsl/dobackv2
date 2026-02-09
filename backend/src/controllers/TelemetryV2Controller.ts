@@ -249,21 +249,6 @@ export class TelemetryV2Controller {
                 limit: Number(limit)
             });
             appendDebugLog({ location: 'TelemetryV2Controller.getSessions', message: 'result', data: { sessionsCount: result.sessionsDTO?.length ?? 0 } });
-            // #region agent log
-            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    location: 'TelemetryV2Controller.getSessions',
-                    message: 'sessions result',
-                    data: { from, to, vehicleId, sessionsCount: result.sessionsDTO?.length ?? 0 },
-                    timestamp: Date.now(),
-                    sessionId: 'debug-session',
-                    runId: 'run1',
-                    hypothesisId: 'F'
-                })
-            }).catch(() => {});
-            // #endregion
             return res.json({
                 success: true,
                 data: result.sessionsDTO,
@@ -1498,21 +1483,6 @@ export class TelemetryV2Controller {
                 sessionsCount: sessionsResult.sessionsDTO?.length ?? 0,
                 dailySummaryCount: dailySummary?.length ?? 0
             });
-            // #region agent log
-            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    location: 'TelemetryV2Controller.getVisorBootstrap',
-                    message: 'bootstrap result',
-                    data: { from, to, vehicleId, sessionsCount: sessionsResult.sessionsDTO?.length ?? 0, dailySummaryCount: dailySummary?.length ?? 0, totalMs, sessionsMs, dailySummaryMs },
-                    timestamp: Date.now(),
-                    sessionId: 'debug-session',
-                    runId: 'run1',
-                    hypothesisId: 'A'
-                })
-            }).catch(() => {});
-            // #endregion
             appendDebugLog({ location: 'TelemetryV2Controller.getVisorBootstrap', message: 'result', data: { sessionsCount: sessionsResult.sessionsDTO?.length ?? 0, dailySummaryCount: dailySummary?.length ?? 0, totalMs } });
 
             return res.json({
@@ -1738,18 +1708,6 @@ export class TelemetryV2Controller {
                 sessionsCount: sessions.length,
                 gpsPointsCount: allGpsPoints.length
             });
-            fetch('http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    location: 'TelemetryV2Controller.getDailySummaryPayload',
-                    message: 'dailySummary phases',
-                    data: { msSessions, msGps, msCompute, msEvents, sessionsCount: sessions.length, gpsPointsCount: allGpsPoints.length },
-                    timestamp: Date.now(),
-                    sessionId: 'debug-session',
-                    runId: 'run1'
-                })
-            }).catch(() => {});
 
             // Agregar métricas a resúmenes
             for (const sessionData of sessionsWithDistance) {

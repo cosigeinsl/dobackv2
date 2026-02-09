@@ -212,13 +212,13 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
 
     // Función para calcular KPIs reales desde datos de PostgreSQL
     const calculateRealKPIs = (sessions: any[]) => {
-        logger.info('🧮 Calculando KPIs reales desde', sessions.length, 'sesiones');
+        logger.info('🧮 Calculando KPIs reales desde sesiones', { count: sessions.length });
 
         let totalKm = 0;
-        let totalHours = 0;
+        const totalHours = 0;
         let totalMinutes = 0;
         let activacionesClave2 = 0;
-        let incidents = { total: 0, leve: 0, moderada: 0, grave: 0 };
+        const incidents = { total: 0, leve: 0, moderada: 0, grave: 0 };
 
         sessions.forEach(session => {
             // Sumar kilómetros reales
@@ -234,14 +234,17 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                 totalMinutes += sessionMinutes;
             }
 
-            // Contar activaciones de clave 2 (simulado por ahora)
-            activacionesClave2 += Math.floor(Math.random() * 5) + 1;
+            // Contar activaciones de clave 2 desde datos reales de sesión
+            const clave2 = (session as any).clave2Minutes ?? (session as any).summary?.clave2 ?? 0;
+            activacionesClave2 += typeof clave2 === 'number' ? Math.max(0, Math.floor(clave2 / 60)) : 0;
 
-            // Contar incidentes (simulado por ahora)
-            incidents.total += Math.floor(Math.random() * 10) + 1;
-            incidents.leve += Math.floor(Math.random() * 5) + 1;
-            incidents.moderada += Math.floor(Math.random() * 3) + 1;
-            incidents.grave += Math.floor(Math.random() * 2);
+            // Contar incidentes desde datos reales de sesión
+            const ev = (session as any).eventsCount ?? (session as any).summary?.events ?? (session as any).totalEvents ?? 0;
+            const sev = (session as any).severity ?? (session as any).summary?.severity ?? {};
+            if (typeof ev === 'number') incidents.total += ev;
+            if (sev && typeof sev.leve === 'number') incidents.leve += sev.leve;
+            if (sev && typeof sev.moderada === 'number') incidents.moderada += sev.moderada;
+            if (sev && typeof sev.grave === 'number') incidents.grave += sev.grave;
         });
 
         // Convertir minutos a horas:minutos
@@ -249,8 +252,11 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
         const minutes = Math.floor(totalMinutes % 60);
         const hoursDriving = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
 
-        // Calcular porcentaje de rotativo (simulado por ahora)
-        const rotativoPct = Math.round((Math.random() * 30 + 20) * 10) / 10;
+        // Porcentaje de rotativo desde datos reales (tiempo rotativo / tiempo total) o 0
+        const rotativoMinutes = (realKPIs as any)?.rotativoMinutes ?? 0;
+        const rotativoPct = totalMinutes > 0 && typeof rotativoMinutes === 'number'
+            ? Math.round((rotativoMinutes / totalMinutes) * 1000) / 10
+            : 0;
 
         return {
             hoursDriving,
@@ -258,7 +264,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
             timeInPark: realKPIs?.timeInPark || "00:00", // ✅ Calculado desde datos reales
             timeOutPark: realKPIs?.timeOutPark || hoursDriving,
             timeInWorkshop: realKPIs?.timeInWorkshop || "00:00", // ✅ Calculado desde datos reales
-            rotativoPct: realKPIs?.rotativoPct || rotativoPct,
+            rotativoPct: realKPIs?.rotativoPct ?? rotativoPct,
             incidents: realKPIs?.incidents || incidents,
             speeding: realKPIs?.speeding || { on: { count: 0, duration: "00:00" }, off: { count: 0, duration: "00:00" } },
             clave: realKPIs?.clave || { "2": "00:00", "5": "00:00" }, // ✅ Calculado desde datos reales

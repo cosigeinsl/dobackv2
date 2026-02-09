@@ -1,54 +1,51 @@
-import {
-    Add as AddIcon,
-    CheckCircle as CheckIcon,
-    Delete as DeleteIcon,
-    Edit as EditIcon,
-    Error as ErrorIcon,
-    Info as InfoIcon,
-    LocationOn as LocationIcon,
-    Notifications as NotificationsIcon,
-    Schedule as ScheduleIcon,
-    Search as SearchIcon,
-    Settings as SettingsIcon,
-    Speed as SpeedIcon,
-    TrendingDown as TrendingDownIcon,
-    Warning as WarningIcon
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Container,
-    FormControl,
-    FormControlLabel,
-    Grid,
-    IconButton,
-    InputLabel,
-    MenuItem,
-    Paper,
-    Select,
-    Snackbar,
-    Stack,
-    Switch,
-    Tab,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TablePagination,
-    TableRow,
-    Tabs,
-    TextField,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import DeleteIcon from '@mui/icons-material/Delete';
+import EditIcon from '@mui/icons-material/Edit';
+import ErrorIcon from '@mui/icons-material/Error';
+import InfoIcon from '@mui/icons-material/Info';
+import LocationIcon from '@mui/icons-material/LocationOn';
+import NotificationsIcon from '@mui/icons-material/Notifications';
+import ScheduleIcon from '@mui/icons-material/Schedule';
+import SearchIcon from '@mui/icons-material/Search';
+import SettingsIcon from '@mui/icons-material/Settings';
+import SpeedIcon from '@mui/icons-material/Speed';
+import TrendingDownIcon from '@mui/icons-material/TrendingDown';
+import WarningIcon from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Container from '@mui/material/Container';
+import FormControl from '@mui/material/FormControl';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Select from '@mui/material/Select';
+import Snackbar from '@mui/material/Snackbar';
+import Stack from '@mui/material/Stack';
+import Switch from '@mui/material/Switch';
+import Tab from '@mui/material/Tab';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TablePagination from '@mui/material/TablePagination';
+import TableRow from '@mui/material/TableRow';
+import Tabs from '@mui/material/Tabs';
+import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { apiService } from '../services/api';
 import { Alert as OperationsAlert, operationsService } from '../services/operations';
 import { logger } from '../utils/logger';
 
@@ -151,110 +148,27 @@ const AlertsManager: React.FC = () => {
     const [page, setPage] = useState(0);
     const [rowsPerPage, setRowsPerPage] = useState(10);
 
-    // Datos simulados para Bomberos Madrid
-    const mockAlertRules: AlertRule[] = [
-        {
-            id: '1',
-            name: 'Exceso de Velocidad en Zona Urbana',
-            description: 'Alerta cuando un vehículo supera los 50 km/h en zona urbana',
-            type: 'speed',
-            condition: {
-                operator: 'greater_than',
-                value: 50,
-                field: 'speed',
-                threshold: 50
-            },
-            action: {
-                type: 'notification',
-                recipients: ['supervisor@bomberosmadrid.es'],
-                message: 'Vehículo {vehicleName} ha superado el límite de velocidad en zona urbana',
-                priority: 'high'
-            },
-            isActive: true,
+    const mapBackendRuleToAlertRule = (r: { id: string; name: string; description?: string | null; type: string; conditions: any; severity: string; enabled: boolean; createdAt: Date; updatedAt: Date }): AlertRule => {
+        const cond = (r.conditions && typeof r.conditions === 'object' && r.conditions.condition) ? r.conditions.condition : { operator: 'equals' as const, value: '', field: 'type' };
+        const act = (r.conditions && typeof r.conditions === 'object' && r.conditions.action) ? r.conditions.action : { type: 'notification' as const, recipients: [] as string[], message: '', priority: 'medium' as const };
+        const typeMap: Record<string, AlertRule['type']> = { speed: 'speed', geofence: 'geofence', stability: 'stability', maintenance: 'maintenance', emergency: 'emergency' };
+        return {
+            id: r.id,
+            name: r.name,
+            description: r.description || '',
+            type: typeMap[r.type?.toLowerCase()] ?? 'custom',
+            condition: cond,
+            action: act,
+            isActive: r.enabled,
             frequency: 'immediate',
-            vehicleTypes: ['BOMBA', 'ESCALERA', 'URGENCIA'],
-            departments: ['Central', 'Distrito Norte', 'Distrito Sur'],
-            createdAt: '2024-01-15T10:00:00Z',
-            updatedAt: '2024-12-20T15:30:00Z',
-            triggerCount: 23,
-            lastTriggered: '2024-12-20T14:30:00Z'
-        },
-        {
-            id: '2',
-            name: 'Entrada en Zona de Alto Riesgo',
-            description: 'Alerta inmediata cuando un vehículo entra en zona de alto riesgo',
-            type: 'geofence',
-            condition: {
-                operator: 'equals',
-                value: 'entry',
-                field: 'geofence_event'
-            },
-            action: {
-                type: 'notification',
-                recipients: ['comandante@bomberosmadrid.es', 'supervisor@bomberosmadrid.es'],
-                message: 'Vehículo {vehicleName} ha entrado en zona de alto riesgo: {geofence_name}',
-                priority: 'critical'
-            },
-            isActive: true,
-            frequency: 'immediate',
-            vehicleTypes: ['BOMBA', 'ESCALERA'],
-            departments: ['Central', 'Distrito Norte', 'Distrito Sur'],
-            createdAt: '2024-02-20T14:30:00Z',
-            updatedAt: '2024-12-18T09:15:00Z',
-            triggerCount: 8,
-            lastTriggered: '2024-12-19T16:45:00Z'
-        },
-        {
-            id: '3',
-            name: 'Bajo Nivel de Estabilidad',
-            description: 'Alerta cuando el LTR de un vehículo está por debajo del umbral crítico',
-            type: 'stability',
-            condition: {
-                operator: 'less_than',
-                value: 6.0,
-                field: 'ltr_score'
-            },
-            action: {
-                type: 'notification',
-                recipients: ['mantenimiento@bomberosmadrid.es'],
-                message: 'Vehículo {vehicleName} presenta estabilidad crítica (LTR: {ltr_score})',
-                priority: 'high'
-            },
-            isActive: true,
-            frequency: 'immediate',
-            vehicleTypes: ['BOMBA', 'ESCALERA', 'URGENCIA'],
-            departments: ['Central', 'Distrito Norte', 'Distrito Sur'],
-            createdAt: '2024-03-10T09:20:00Z',
-            updatedAt: '2024-12-19T16:45:00Z',
-            triggerCount: 5,
-            lastTriggered: '2024-12-18T11:20:00Z'
-        },
-        {
-            id: '4',
-            name: 'Mantenimiento Programado',
-            description: 'Recordatorio de mantenimiento preventivo',
-            type: 'maintenance',
-            condition: {
-                operator: 'equals',
-                value: 'due',
-                field: 'maintenance_status'
-            },
-            action: {
-                type: 'email',
-                recipients: ['mantenimiento@bomberosmadrid.es'],
-                message: 'Vehículo {vehicleName} requiere mantenimiento preventivo',
-                priority: 'medium'
-            },
-            isActive: true,
-            frequency: 'daily',
-            vehicleTypes: ['BOMBA', 'ESCALERA', 'URGENCIA', 'MANTENIMIENTO'],
-            departments: ['Central', 'Distrito Norte', 'Distrito Sur'],
-            createdAt: '2024-04-01T08:00:00Z',
-            updatedAt: '2024-12-15T10:30:00Z',
-            triggerCount: 12,
-            lastTriggered: '2024-12-20T08:00:00Z'
-        }
-    ];
+            vehicleTypes: [],
+            departments: [],
+            createdAt: typeof r.createdAt === 'string' ? r.createdAt : r.createdAt?.toISOString?.() ?? '',
+            updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : r.updatedAt?.toISOString?.() ?? '',
+            triggerCount: 0,
+            lastTriggered: undefined
+        };
+    };
 
     const mockAlertEvents: AlertEvent[] = [
         {
@@ -342,8 +256,9 @@ const AlertsManager: React.FC = () => {
             setAlertEvents(mappedAlerts);
             setAlertStats(alertsResponse.stats);
 
-            // Mantener reglas mock por ahora (se pueden crear dinámicamente después)
-            setAlertRules(mockAlertRules);
+            const rulesRes = await apiService.get<{ success?: boolean; data?: any[] }>('/api/alert-rules');
+            const rulesList = Array.isArray((rulesRes as any)?.data) ? (rulesRes as any).data : [];
+            setAlertRules(rulesList.map((r: any) => mapBackendRuleToAlertRule(r)));
 
             logger.info('[AlertsManager] Datos cargados correctamente');
         } catch (error) {
@@ -403,8 +318,7 @@ const AlertsManager: React.FC = () => {
 
     const handleDeleteRule = async (ruleId: string) => {
         try {
-            // Simular eliminación
-            await new Promise(resolve => setTimeout(resolve, 500));
+            await apiService.delete(`/api/alert-rules/${ruleId}`);
             setAlertRules(prev => prev.filter(r => r.id !== ruleId));
             setSuccess('Regla de alerta eliminada correctamente');
         } catch (error) {
@@ -415,8 +329,7 @@ const AlertsManager: React.FC = () => {
 
     const handleToggleRule = async (ruleId: string) => {
         try {
-            // Simular toggle
-            await new Promise(resolve => setTimeout(resolve, 300));
+            await apiService.patch(`/api/alert-rules/${ruleId}/toggle`);
             setAlertRules(prev => prev.map(r =>
                 r.id === ruleId ? { ...r, isActive: !r.isActive } : r
             ));
@@ -427,10 +340,10 @@ const AlertsManager: React.FC = () => {
         }
     };
 
+    // IMPORTANTE: Reconocer/resolver alertas operacionales NO persiste en backend.
+    // No existe API de acknowledge/resolve para GET /api/operations/alerts; solo actualización en UI.
     const handleAcknowledgeAlert = async (alertId: string) => {
         try {
-            // Simular reconocimiento
-            await new Promise(resolve => setTimeout(resolve, 300));
             setAlertEvents(prev => prev.map(event =>
                 event.id === alertId
                     ? {
@@ -448,10 +361,9 @@ const AlertsManager: React.FC = () => {
         }
     };
 
+    // IMPORTANTE: Resolver alerta NO persiste en backend (misma razón que acknowledge).
     const handleResolveAlert = async (alertId: string) => {
         try {
-            // Simular resolución
-            await new Promise(resolve => setTimeout(resolve, 300));
             setAlertEvents(prev => prev.map(event =>
                 event.id === alertId
                     ? {

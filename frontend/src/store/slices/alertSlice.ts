@@ -1,17 +1,9 @@
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { alertService } from '../../services/alertService';
-import { Alert } from '../../types';
+import { alertService, type Alert } from '../../services/alert.service';
 import { t } from "../../i18n";
 
-interface AlertData {
-    id: string;
-    type: 'warning' | 'error' | 'info';
-    message: string;
-    timestamp: string;
-}
-
 interface AlertState {
-    alerts: AlertData[];
+    alerts: Alert[];
     selectedAlert: Alert | null;
     isLoading: boolean;
     error: string | null;
@@ -33,22 +25,22 @@ export const fetchAllAlerts = createAsyncThunk(
 
 export const fetchAlertById = createAsyncThunk(
     'alerts/fetchById',
-    async (id: number) => {
-        return await alertService.getById(id);
+    async (id: number | string) => {
+        return await alertService.getById(String(id));
     }
 );
 
 export const acknowledgeAlert = createAsyncThunk(
     'alerts/acknowledge',
-    async (id: number) => {
-        return await alertService.acknowledge(id);
+    async (id: number | string) => {
+        return await alertService.acknowledge(String(id));
     }
 );
 
 export const resolveAlert = createAsyncThunk(
     'alerts/resolve',
-    async (id: number) => {
-        return await alertService.resolve(id);
+    async (id: number | string) => {
+        return await alertService.resolve(String(id));
     }
 );
 
@@ -62,7 +54,7 @@ const alertSlice = createSlice({
         setSelectedAlert: (state, action) => {
             state.selectedAlert = action.payload;
         },
-        addAlert: (state, action: PayloadAction<AlertData>) => {
+        addAlert: (state, action: PayloadAction<Alert>) => {
             state.alerts.push(action.payload);
         },
         removeAlert: (state, action: PayloadAction<string>) => {
@@ -98,28 +90,26 @@ const alertSlice = createSlice({
             })
             .addCase(fetchAlertById.fulfilled, (state, action) => {
                 state.isLoading = false;
-                state.selectedAlert = action.payload;
+                state.selectedAlert = action.payload as Alert;
             })
             .addCase(fetchAlertById.rejected, (state, action) => {
                 state.isLoading = false;
                 state.error = action.error.message || 'Error al cargar alerta';
             })
             .addCase(acknowledgeAlert.fulfilled, (state, action) => {
-                const index = state.alerts.findIndex(a => a.id === action.payload.id);
-                if (index !== -1) {
-                    state.alerts[index] = action.payload;
-                }
-                if (state.selectedAlert?.id === action.payload.id) {
-                    state.selectedAlert = action.payload;
+                const payload = action.payload as Alert | undefined;
+                if (payload?.id) {
+                    const index = state.alerts.findIndex(a => a.id === payload.id);
+                    if (index !== -1) state.alerts[index] = payload;
+                    if (state.selectedAlert?.id === payload.id) state.selectedAlert = payload;
                 }
             })
             .addCase(resolveAlert.fulfilled, (state, action) => {
-                const index = state.alerts.findIndex(a => a.id === action.payload.id);
-                if (index !== -1) {
-                    state.alerts[index] = action.payload;
-                }
-                if (state.selectedAlert?.id === action.payload.id) {
-                    state.selectedAlert = action.payload;
+                const payload = action.payload as Alert | undefined;
+                if (payload?.id) {
+                    const index = state.alerts.findIndex(a => a.id === payload.id);
+                    if (index !== -1) state.alerts[index] = payload;
+                    if (state.selectedAlert?.id === payload.id) state.selectedAlert = payload;
                 }
             });
     },

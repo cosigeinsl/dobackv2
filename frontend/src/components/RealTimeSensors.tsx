@@ -25,18 +25,18 @@ interface SimulatedDataPoint {
 }
 
 // Función para generar un valor con ruido basado en un valor base
-const generateNoisyValue = (baseValue: number, noiseRange: number = 0.5) => {
+const generateNoisyValue = (baseValue: number, noiseRange = 0.5) => {
     return baseValue + (Math.random() * 2 - 1) * noiseRange;
 };
 
 // Función para generar un valor sinusoidal con ruido
 const generateSinusoidalValue = (
     time: number,
-    amplitude: number = 1,
-    period: number = 120,
-    phase: number = 0,
-    offset: number = 0,
-    noiseAmplitude: number = 0.1
+    amplitude = 1,
+    period = 120,
+    phase = 0,
+    offset = 0,
+    noiseAmplitude = 0.1
 ) => {
     const sinValue = amplitude * Math.sin((time / period) * 2 * Math.PI + phase) + offset;
     return sinValue + (Math.random() * 2 - 1) * noiseAmplitude;
@@ -62,7 +62,7 @@ const RealTimeSensors: React.FC = () => {
     };
 
     // Función para generar un nuevo punto de datos
-    const generateDataPoint = useCallback((timeOffset: number = 0): SimulatedDataPoint => {
+    const generateDataPoint = useCallback((timeOffset = 0): SimulatedDataPoint => {
         const now = new Date();
         now.setSeconds(now.getSeconds() + timeOffset);
 
@@ -248,82 +248,43 @@ const RealTimeSensors: React.FC = () => {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
                 <AdvancedSensorChart
-                    title="Temperatura"
-                    data={data}
-                    sensorType="temperature"
-                    timeWindow={displayWindow}
-                    updateInterval={1000}
-                    threshold={{ min: 20, max: 30 }}
-                    showDerivative={showDerivative}
-                    showFFT={showFFT}
-                    tickInterval={10}
-                    decimationFactor={decimationFactor}
+                    telemetryData={data}
+                    options={{ timeWindow: displayWindow, samplingRate: 1000, decimationFactor }}
+                    initialSensor="acceleration"
                 />
 
                 <AdvancedSensorChart
-                    title="Humedad"
-                    data={data}
-                    sensorType="humidity"
-                    timeWindow={displayWindow}
-                    updateInterval={1000}
-                    threshold={{ min: 30, max: 70 }}
-                    showDerivative={showDerivative}
-                    showFFT={showFFT}
-                    tickInterval={10}
-                    decimationFactor={decimationFactor}
+                    telemetryData={data}
+                    options={{ timeWindow: displayWindow, samplingRate: 1000, decimationFactor }}
+                    initialSensor="acceleration"
                 />
             </div>
 
             <div style={{ marginTop: '20px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
                 <AdvancedSensorChart
-                    title="Presión Atmosférica"
-                    data={data}
-                    sensorType="pressure"
-                    timeWindow={displayWindow}
-                    updateInterval={1000}
-                    threshold={{ min: 1010, max: 1020 }}
-                    showDerivative={showDerivative}
-                    showFFT={showFFT}
-                    tickInterval={10}
-                    decimationFactor={decimationFactor}
+                    telemetryData={data}
+                    options={{ timeWindow: displayWindow, samplingRate: 1000, decimationFactor }}
+                    initialSensor="acceleration"
                 />
 
                 <AdvancedSensorChart
-                    title="Aceleración"
-                    data={data}
-                    sensorType="acceleration"
-                    timeWindow={displayWindow}
-                    updateInterval={1000}
-                    showDerivative={showDerivative}
-                    showFFT={showFFT}
-                    tickInterval={10}
-                    decimationFactor={decimationFactor}
+                    telemetryData={data}
+                    options={{ timeWindow: displayWindow, samplingRate: 1000, decimationFactor }}
+                    initialSensor="acceleration"
                 />
             </div>
 
             <div style={{ marginTop: '20px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
                 <AdvancedSensorChart
-                    title="Giroscopio"
-                    data={data}
-                    sensorType="gyroscope"
-                    timeWindow={displayWindow}
-                    updateInterval={1000}
-                    showDerivative={showDerivative}
-                    showFFT={showFFT}
-                    tickInterval={10}
-                    decimationFactor={decimationFactor}
+                    telemetryData={data}
+                    options={{ timeWindow: displayWindow, samplingRate: 1000, decimationFactor }}
+                    initialSensor="gyro"
                 />
 
                 <AdvancedSensorChart
-                    title="Magnetómetro"
-                    data={data}
-                    sensorType="magnetometer"
-                    timeWindow={displayWindow}
-                    updateInterval={1000}
-                    showDerivative={showDerivative}
-                    showFFT={showFFT}
-                    tickInterval={10}
-                    decimationFactor={decimationFactor}
+                    telemetryData={data}
+                    options={{ timeWindow: displayWindow, samplingRate: 1000, decimationFactor }}
+                    initialSensor="angular"
                 />
             </div>
 

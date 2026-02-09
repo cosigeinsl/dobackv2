@@ -1,22 +1,18 @@
-import {
-    Analytics,
-    CheckCircle,
-    Error,
-    Info,
-    Psychology,
-    TrendingUp,
-    Warning
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Card,
-    CardContent,
-    Chip,
-    Grid,
-    LinearProgress,
-    Typography
-} from '@mui/material';
+import Analytics from '@mui/icons-material/Analytics';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import Error from '@mui/icons-material/Error';
+import Info from '@mui/icons-material/Info';
+import Psychology from '@mui/icons-material/Psychology';
+import TrendingUp from '@mui/icons-material/TrendingUp';
+import Warning from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Grid from '@mui/material/Grid';
+import LinearProgress from '@mui/material/LinearProgress';
+import Typography from '@mui/material/Typography';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
@@ -139,16 +135,24 @@ export const RealAIExplanation: React.FC<RealAIExplanationProps> = ({
                     recommendationsCount: data.recommendations?.length || 0
                 });
             } else {
-                const errorMsg = typeof response === 'object' && response !== null && 'message' in response 
-                    ? (response as { message?: string }).message 
+                const errorMsg = typeof response === 'object' && response !== null && 'message' in response
+                    ? (response as { message?: string }).message
                     : 'Error generando explicación';
-                throw new Error(errorMsg || 'Error generando explicación');
+                throw new globalThis.Error(errorMsg || 'Error generando explicación');
             }
 
-        } catch (err) {
-            const errorMessage = err instanceof Error ? err.message : 'Error desconocido';
-            setError(errorMessage);
-            logger.error('Error generando explicación de IA', { error: err, module, context });
+        } catch (err: unknown) {
+            const errorMessage = (() => {
+                if (err instanceof Error) return (err as Error).message;
+                if (err && typeof err === 'object' && 'message' in err) {
+                    const o = err as Record<string, unknown>;
+                    return String(o.message ?? '');
+                }
+                return 'Error desconocido';
+            })();
+            const fallback = errorMessage && errorMessage !== '' ? errorMessage : 'Error desconocido';
+            setError(fallback);
+            logger.error('Error generando explicación de IA', fallback);
         } finally {
             setLoading(false);
         }

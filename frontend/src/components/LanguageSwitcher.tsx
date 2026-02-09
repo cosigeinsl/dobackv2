@@ -1,4 +1,7 @@
-import { MenuItem, Select, SelectChangeEvent, Tooltip } from '@mui/material';
+import MenuItem from '@mui/material/MenuItem';
+import type { SelectChangeEvent } from '@mui/material/Select';
+import Select from '@mui/material/Select';
+import Tooltip from '@mui/material/Tooltip';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { getAvailableLanguages, getLang, setLang } from '../i18n';

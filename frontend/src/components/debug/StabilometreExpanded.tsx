@@ -8,14 +8,17 @@
  * @date 2025-01-08
  */
 
+import TimelineIcon from '@mui/icons-material/Timeline';
+import CompactIcon from '@mui/icons-material/UnfoldLess';
+import VolumeOffIcon from '@mui/icons-material/VolumeOff';
+import VolumeUpIcon from '@mui/icons-material/VolumeUp';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React, { useMemo } from 'react';
-import { Box, Paper, Typography, IconButton, Tooltip, Chip } from '@mui/material';
-import {
-    VolumeOff as VolumeOffIcon,
-    VolumeUp as VolumeUpIcon,
-    UnfoldLess as CompactIcon,
-    Timeline as TimelineIcon
-} from '@mui/icons-material';
 import { StabilometreState } from '../../utils/stabilometre/domain';
 
 interface StabilometreExpandedProps {
@@ -59,11 +62,11 @@ export const StabilometreExpanded: React.FC<StabilometreExpandedProps> = ({
     // Preparar datos para el gráfico histórico
     const historyData = useMemo(() => {
         if (!siHistory || siHistory.length === 0) return [];
-        
+
         // Filtrar los últimos 5 minutos (300 segundos)
         const now = new Date(siHistory[siHistory.length - 1].timestamp).getTime();
         const fiveMinutesAgo = now - (5 * 60 * 1000);
-        
+
         return siHistory
             .filter(item => new Date(item.timestamp).getTime() >= fiveMinutesAgo)
             .map(item => ({
@@ -75,14 +78,14 @@ export const StabilometreExpanded: React.FC<StabilometreExpandedProps> = ({
     // Generar puntos SVG para el gráfico
     const generateChartPath = () => {
         if (historyData.length === 0) return '';
-        
+
         const width = 300;
         const height = 60;
         const padding = 5;
-        
+
         const xScale = (width - 2 * padding) / (historyData.length - 1 || 1);
         const yScale = (height - 2 * padding) / 100; // 0-100%
-        
+
         const points = historyData
             .map((item, index) => {
                 if (item.si === null) return null;
@@ -92,7 +95,7 @@ export const StabilometreExpanded: React.FC<StabilometreExpandedProps> = ({
             })
             .filter(Boolean)
             .join(' L ');
-        
+
         return points ? `M ${points}` : '';
     };
 
@@ -193,7 +196,7 @@ export const StabilometreExpanded: React.FC<StabilometreExpandedProps> = ({
                         fontWeight: 800,
                         color: state.zone === 'CRITICAL' ? 'error.main' :
                             state.zone === 'DANGER' ? 'warning.dark' :
-                            state.zone === 'WARNING' ? 'warning.main' : 'success.main',
+                                state.zone === 'WARNING' ? 'warning.main' : 'success.main',
                         fontFamily: 'monospace',
                         textShadow: state.flashEligible ? '0 0 10px rgba(239, 68, 68, 0.5)' : 'none'
                     }}
@@ -237,7 +240,7 @@ export const StabilometreExpanded: React.FC<StabilometreExpandedProps> = ({
                             Últimos 5 minutos
                         </Typography>
                     </Box>
-                    
+
                     <svg width="300" height="60" style={{ display: 'block' }}>
                         {/* Grid horizontal */}
                         {[0, 25, 50, 75, 100].map(value => {
@@ -267,10 +270,10 @@ export const StabilometreExpanded: React.FC<StabilometreExpandedProps> = ({
 
                         {/* Zona SAFE (verde) */}
                         <rect x="5" y="5" width="290" height="15" fill="#10b981" opacity="0.1" />
-                        
+
                         {/* Zona WARNING (amarillo) */}
                         <rect x="5" y="20" width="290" height="10" fill="#f59e0b" opacity="0.1" />
-                        
+
                         {/* Zona DANGER (rojo) */}
                         <rect x="5" y="30" width="290" height="25" fill="#ef4444" opacity="0.1" />
 

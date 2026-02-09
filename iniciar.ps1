@@ -17,24 +17,11 @@ $projectRoot = $PSScriptRoot
 $backendDir = Join-Path $projectRoot "backend"
 $frontendDir = Join-Path $projectRoot "frontend"
 
-# 🆕 LIMPIEZA DE PROCESOS ANTERIORES
-Write-Host "[0] Limpiando procesos anteriores..." -ForegroundColor Yellow
-
-# Limpiar procesos Node.js antiguos
-$nodeProcesses = Get-Process node -ErrorAction SilentlyContinue
-if ($nodeProcesses) {
-    Write-Host "   Encontrados $($nodeProcesses.Count) procesos Node.js" -ForegroundColor Gray
-    Write-Host "   Cerrando procesos anteriores..." -ForegroundColor Gray
-    $nodeProcesses | Stop-Process -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 2
-    Write-Host "   [OK] Procesos Node.js limpiados" -ForegroundColor Green
-} else {
-    Write-Host "   [OK] No hay procesos Node.js previos" -ForegroundColor Green
-}
-
-# Liberar puertos si están en uso
+# Liberar puertos si están en uso (solo procesos que usan 9998/5174, no el resto de Node)
 $backendPort = 9998
 $frontendPort = 5174
+
+Write-Host "[0] Liberando puertos en uso..." -ForegroundColor Yellow
 
 $backendConn = Get-NetTCPConnection -LocalPort $backendPort -ErrorAction SilentlyContinue
 if ($backendConn) {
@@ -65,7 +52,8 @@ if (Test-Path $tsNodeCache) {
     Write-Host "   Eliminando caché ts-node-dev..." -ForegroundColor Gray
     Remove-Item -Path $tsNodeCache -Recurse -Force -ErrorAction SilentlyContinue
     Write-Host "   [OK] Caché ts-node-dev eliminado" -ForegroundColor Green
-} else {
+}
+else {
     Write-Host "   [OK] No hay caché ts-node-dev" -ForegroundColor Green
 }
 
@@ -93,7 +81,7 @@ if (Test-Path $viteCache) {
     Write-Host "   [OK] Caché Vite eliminado" -ForegroundColor Green
 }
 
-# Limpiar dist del frontend (puede tener archivos obsoletos)
+# Limpiar dist del frontend (build limpio; útil con muchos cambios en frontend)
 $distDir = Join-Path $frontendDir "dist"
 if (Test-Path $distDir) {
     Write-Host "   Limpiando build anterior del frontend..." -ForegroundColor Gray
@@ -175,7 +163,8 @@ if ($backendProcesses) {
     $stillInUse = Get-NetTCPConnection -LocalPort $backendPort -ErrorAction SilentlyContinue | Where-Object { $_.OwningProcess -ne 0 }
     if ($stillInUse) {
         Write-Host "   [WARNING] Puerto aún en uso, pero continuando..." -ForegroundColor Yellow
-    } else {
+    }
+    else {
         Write-Host "   [OK] Puerto $backendPort liberado" -ForegroundColor Green
     }
 }
@@ -201,7 +190,8 @@ if ($frontendProcesses) {
     $stillInUse = Get-NetTCPConnection -LocalPort $frontendPort -ErrorAction SilentlyContinue | Where-Object { $_.OwningProcess -ne 0 }
     if ($stillInUse) {
         Write-Host "   [WARNING] Puerto aún en uso, pero continuando..." -ForegroundColor Yellow
-    } else {
+    }
+    else {
         Write-Host "   [OK] Puerto $frontendPort liberado" -ForegroundColor Green
     }
 }
@@ -220,20 +210,27 @@ if (-not (Test-Path $backendEnv)) {
 else {
     Write-Host "   [OK] Archivo .env encontrado" -ForegroundColor Green
     
-    # Verificar variables críticas
-    $envContent = Get-Content $backendEnv -Raw
+    # Verificar variables críticas (solo líneas que definen VAR=, no comentarios)
+    $envLines = Get-Content $backendEnv -ErrorAction SilentlyContinue
     $criticalVars = @("JWT_SECRET", "JWT_REFRESH_SECRET", "DATABASE_URL")
     $missingVars = @()
     
     foreach ($var in $criticalVars) {
-        if ($envContent -notmatch $var) {
-            $missingVars += $var
+        $defined = $false
+        foreach ($line in $envLines) {
+            $lineWithoutComment = ($line -replace '#.*', '').Trim()
+            if ($lineWithoutComment -match "^$var\s*=") {
+                $defined = $true
+                break
+            }
         }
+        if (-not $defined) { $missingVars += $var }
     }
     
     if ($missingVars.Count -gt 0) {
         Write-Host "   [WARNING] Variables faltantes en .env: $($missingVars -join ', ')" -ForegroundColor Yellow
-    } else {
+    }
+    else {
         Write-Host "   [OK] Variables críticas presentes" -ForegroundColor Green
     }
 }
@@ -250,16 +247,6 @@ if (-not (Test-Path $prismaSchemaPath)) {
     exit 1
 }
 Write-Host "   [OK] Schema encontrado: $prismaSchemaPath" -ForegroundColor Green
-
-# ✅ CRÍTICO: Detener procesos Node.js antes de regenerar (evita errores EPERM)
-Write-Host "   Deteniendo procesos Node.js antes de regenerar Prisma..." -ForegroundColor Gray
-$nodeProcesses = Get-Process -Name "node" -ErrorAction SilentlyContinue
-if ($nodeProcesses) {
-    Write-Host "   Encontrados $($nodeProcesses.Count) procesos Node.js, deteniendo..." -ForegroundColor Gray
-    $nodeProcesses | Stop-Process -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 2
-    Write-Host "   [OK] Procesos detenidos" -ForegroundColor Green
-}
 
 # Limpiar SOLO el caché de Prisma (NO el cliente generado)
 # ✅ CRÍTICO: Solo eliminar .prisma (caché), NO @prisma/client (cliente generado)
@@ -287,7 +274,8 @@ try {
     $validateOutput = npx prisma validate --schema=prisma/schema.prisma 2>&1
     if ($LASTEXITCODE -eq 0) {
         Write-Host "   [OK] Schema de Prisma válido" -ForegroundColor Green
-    } else {
+    }
+    else {
         Write-Host "   [WARNING] Schema tiene problemas, pero continuando..." -ForegroundColor Yellow
     }
     
@@ -295,7 +283,8 @@ try {
     $prismaOutput = npx prisma generate --schema=prisma/schema.prisma 2>&1
     if ($LASTEXITCODE -eq 0) {
         Write-Host "   [OK] Prisma Client regenerado exitosamente desde raíz" -ForegroundColor Green
-    } else {
+    }
+    else {
         Write-Host "   [ERROR] Error al regenerar Prisma Client desde raíz" -ForegroundColor Red
         Write-Host "   Salida: $prismaOutput" -ForegroundColor Gray
         Write-Host "   [INFO] Intentando desde backend..." -ForegroundColor Yellow
@@ -304,16 +293,19 @@ try {
         $prismaOutput2 = npx prisma generate --schema=../prisma/schema.prisma 2>&1
         if ($LASTEXITCODE -eq 0) {
             Write-Host "   [OK] Prisma Client regenerado desde backend" -ForegroundColor Green
-        } else {
+        }
+        else {
             Write-Host "   [ERROR] Error al regenerar Prisma Client desde backend" -ForegroundColor Red
             Write-Host "   Salida: $prismaOutput2" -ForegroundColor Gray
             Write-Host "   [WARNING] Continuando sin regenerar (puede causar errores)" -ForegroundColor Yellow
         }
     }
-} catch {
+}
+catch {
     Write-Host "   [ERROR] Excepción al regenerar Prisma Client: $_" -ForegroundColor Red
     Write-Host "   [WARNING] Continuando sin regenerar (puede causar errores)" -ForegroundColor Yellow
-} finally {
+}
+finally {
     Pop-Location
 }
 
@@ -326,14 +318,16 @@ $prismaClientRoot = Test-Path $prismaClientPath
 if ($prismaClientBackend) {
     Write-Host "   [OK] Prisma Client generado correctamente en backend" -ForegroundColor Green
     Write-Host "   [INFO] Ubicación: backend/node_modules/@prisma/client" -ForegroundColor Gray
-} elseif ($prismaClientRoot) {
+}
+elseif ($prismaClientRoot) {
     Write-Host "   [OK] Prisma Client encontrado en raíz" -ForegroundColor Green
     Write-Host "   [INFO] Ubicación: node_modules/@prisma/client" -ForegroundColor Gray
     # Si no está en backend, intentar copiar o crear symlink
     if (-not (Test-Path $prismaClientBackendPath)) {
         Write-Host "   [INFO] El backend debería poder usar el cliente de la raíz" -ForegroundColor Gray
     }
-} else {
+}
+else {
     Write-Host "   [WARNING] Prisma Client no encontrado en ubicaciones esperadas" -ForegroundColor Yellow
     Write-Host "   [INFO] Ubicaciones verificadas:" -ForegroundColor Gray
     Write-Host "     - $prismaClientPath" -ForegroundColor Gray
@@ -367,6 +361,23 @@ if (-not (Test-Path $frontendNodeModules)) {
 }
 else {
     Write-Host "   [OK] Dependencias del frontend instaladas" -ForegroundColor Green
+}
+Write-Host ""
+
+# M6-1: Copiar openapi.json a dist para Swagger UI (si se ejecuta backend desde dist)
+Write-Host "[6.5] Copiando openapi.json para Swagger UI..." -ForegroundColor Yellow
+$openapiSrc = Join-Path $backendDir "src\openapi.json"
+$openapiDestDir = Join-Path $backendDir "dist\src"
+$openapiDest = Join-Path $openapiDestDir "openapi.json"
+if (Test-Path $openapiSrc) {
+    if (-not (Test-Path $openapiDestDir)) {
+        New-Item -ItemType Directory -Path $openapiDestDir -Force | Out-Null
+    }
+    Copy-Item -Path $openapiSrc -Destination $openapiDest -Force
+    Write-Host "   [OK] openapi.json copiado a backend\dist\src\" -ForegroundColor Green
+}
+else {
+    Write-Host "   [OK] openapi.json no presente (Swagger opcional)" -ForegroundColor Gray
 }
 Write-Host ""
 
@@ -476,7 +487,8 @@ for ($i = 1; $i -le 3; $i++) {
         if ($i -lt 3) {
             Write-Host "   [INFO] Intento $i/3: Backend aún compilando..." -ForegroundColor Gray
             Start-Sleep -Seconds 5
-        } else {
+        }
+        else {
             Write-Host "   [WARNING] Backend tardando más de lo esperado" -ForegroundColor Yellow
             Write-Host "   Verifica la ventana de logs del backend" -ForegroundColor Gray
         }
@@ -496,7 +508,8 @@ for ($i = 1; $i -le 3; $i++) {
         if ($i -lt 3) {
             Write-Host "   [INFO] Intento $i/3: Frontend aún compilando..." -ForegroundColor Gray
             Start-Sleep -Seconds 5
-        } else {
+        }
+        else {
             Write-Host "   [WARNING] Frontend tardando más de lo esperado" -ForegroundColor Yellow
             Write-Host "   Verifica la ventana de logs del frontend" -ForegroundColor Gray
         }
@@ -510,7 +523,8 @@ if ($frontendReady) {
     Start-Sleep -Seconds 2
     Start-Process "http://localhost:$frontendPort"
     Write-Host "   [OK] Navegador abierto" -ForegroundColor Green
-} else {
+}
+else {
     Write-Host "[12] Navegador NO abierto (frontend aún iniciando)" -ForegroundColor Yellow
     Write-Host "   Abre manualmente: http://localhost:$frontendPort" -ForegroundColor Gray
 }
@@ -525,7 +539,13 @@ Write-Host ""
 Write-Host "URLs disponibles:" -ForegroundColor Yellow
 Write-Host "  Frontend: http://localhost:$frontendPort" -ForegroundColor White
 Write-Host "  Backend API: http://localhost:$backendPort" -ForegroundColor White
+Write-Host "  Swagger UI: http://localhost:$backendPort/api-docs/" -ForegroundColor White
 Write-Host "  Backend Health: http://localhost:$backendPort/health" -ForegroundColor Gray
+Write-Host ""
+Write-Host "Credenciales de login (si ejecutaste seed/initial):" -ForegroundColor Yellow
+Write-Host "  admin@cosigein.com / admin123" -ForegroundColor Gray
+Write-Host "  admin@demo.com / admin123   |   manager@demo.com / admin123" -ForegroundColor Gray
+Write-Host "  (Pruebas: usuario@pruebas.com / user123 si usaste createTestOrganization)" -ForegroundColor DarkGray
 Write-Host ""
 Write-Host "Ventanas PowerShell abiertas:" -ForegroundColor Yellow
 Write-Host "  - Backend (logs en tiempo real)" -ForegroundColor White
@@ -539,7 +559,8 @@ Write-Host "Optimizaciones aplicadas:" -ForegroundColor Yellow
 Write-Host "  ✅ Caché limpiado (Vite, Node, TypeScript, Prisma)" -ForegroundColor Green
 Write-Host "  ✅ Prisma Client regenerado con modelos actualizados" -ForegroundColor Green
 Write-Host "  ✅ Logs antiguos eliminados (>7 días)" -ForegroundColor Green
-Write-Host "  ✅ Puertos liberados (backend $backendPort, frontend $frontendPort)" -ForegroundColor Green
+Write-Host "  ✅ Puertos liberados solo 9998/5174 (no se cierran otros procesos Node)" -ForegroundColor Green
+Write-Host "  ✅ Frontend dist limpiado (build limpio en cada inicio)" -ForegroundColor Green
 Write-Host "  ✅ Backend sin watch (no reinicia al guardar; ingesta larga estable)" -ForegroundColor Green
 Write-Host ""
 Write-Host "COMANDOS ÚTILES:" -ForegroundColor Yellow
@@ -551,7 +572,8 @@ Write-Host ""
 
 if ($backendReady -and $frontendReady) {
     Write-Host "✅ Listo para usar!" -ForegroundColor Green
-} else {
+}
+else {
     Write-Host "⚠️  Sistema iniciado pero algunos servicios aún están cargando" -ForegroundColor Yellow
     Write-Host "   Espera 30 segundos más y verifica las ventanas de logs" -ForegroundColor Gray
 }

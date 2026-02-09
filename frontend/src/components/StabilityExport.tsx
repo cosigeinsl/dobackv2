@@ -21,7 +21,7 @@ export const StabilityExport: React.FC<StabilityExportProps> = ({ sessionId, fil
     const handleExport = () => {
         exportReport({ sessionId, filters }, {
             onSuccess: (blob) => {
-                logger.info('PDF descargado:', blob.size, 'bytes');
+                logger.info(`PDF descargado: ${blob.size} bytes`);
                 const url = window.URL.createObjectURL(blob);
                 const link = document.createElement('a');
                 link.href = url;

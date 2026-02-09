@@ -127,7 +127,7 @@ export const documentGeneratorMiddleware = async (
 export const documentListMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const vehicleId = req.query.vehicleId != null ? String(req.query.vehicleId) : undefined;
-        const organizationId = req.query.organizationId != null ? String(req.query.organizationId) : undefined;
+        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId ?? undefined;
         const type = req.query.type as string;
 
         // Buscar documentos (Event: CUSTOM; documentType en data/displayData)

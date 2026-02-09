@@ -4,17 +4,21 @@ export interface VehicleWithMetrics extends Vehicle {
     metrics: { stabilityScore: number; maintenanceStatus: string };
     sessionsCount: number;
     alertsCount: number;
+    plateNumber?: string;
+    createdAt?: Date;
+    updatedAt?: Date;
 }
 
 export const BOMBEROS_MADRID_VEHICLES: VehicleWithMetrics[] = [
     {
-        id: 1,
+        id: '1',
         name: 'Bomba Escalera 1',
         model: 'Rosenbauer AT',
+        plate: 'M-1234-BM',
         plateNumber: 'M-1234-BM',
-        organizationId: 1,
+        organizationId: '1',
         status: 'ACTIVE',
-        type: 'BOMBA_ESCALERA',
+        type: 'BOMBA_ESCALERA' as const,
         brand: 'Rosenbauer',
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -24,13 +28,13 @@ export const BOMBEROS_MADRID_VEHICLES: VehicleWithMetrics[] = [
         alertsCount: 2
     },
     {
-        id: 2,
+        id: '2',
         name: 'Nodriza 2',
         model: 'Iveco Magirus',
-        plateNumber: 'M-2345-BM',
-        organizationId: 1,
+        plate: 'M-2345-BM',
+        organizationId: '1',
         status: 'ACTIVE',
-        type: 'NODRIZA',
+        type: 'NODRIZA' as const,
         brand: 'Iveco',
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -40,13 +44,13 @@ export const BOMBEROS_MADRID_VEHICLES: VehicleWithMetrics[] = [
         alertsCount: 1
     },
     {
-        id: 3,
+        id: '3',
         name: 'Autoescala 3',
         model: 'Mercedes-Benz Atego',
-        plateNumber: 'M-3456-BM',
-        organizationId: 1,
+        plate: 'M-3456-BM',
+        organizationId: '1',
         status: 'MAINTENANCE',
-        type: 'AUTOESCALA',
+        type: 'AUTOESCALA' as const,
         brand: 'Mercedes-Benz',
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -56,13 +60,13 @@ export const BOMBEROS_MADRID_VEHICLES: VehicleWithMetrics[] = [
         alertsCount: 3
     },
     {
-        id: 4,
+        id: '4',
         name: 'Bomba Urbana 4',
         model: 'Scania P320',
-        plateNumber: 'M-4567-BM',
-        organizationId: 1,
+        plate: 'M-4567-BM',
+        organizationId: '1',
         status: 'ACTIVE',
-        type: 'BOMBA_URBANA',
+        type: 'BOMBA_URBANA' as const,
         brand: 'Scania',
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -72,13 +76,13 @@ export const BOMBEROS_MADRID_VEHICLES: VehicleWithMetrics[] = [
         alertsCount: 0
     },
     {
-        id: 5,
+        id: '5',
         name: 'Unidad de Rescate 5',
         model: 'MAN TGM',
-        plateNumber: 'M-5678-BM',
-        organizationId: 1,
+        plate: 'M-5678-BM',
+        organizationId: '1',
         status: 'ACTIVE',
-        type: 'UNIDAD_RESCATE',
+        type: 'UNIDAD_RESCATE' as const,
         brand: 'MAN',
         createdAt: new Date(),
         updatedAt: new Date(),

@@ -15,7 +15,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useDashboardExport } from '../../hooks/useDashboardExport';
 import { useExecutiveDashboardData } from '../../hooks/useExecutiveDashboardData';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
-import { AlertSystemManager } from '../alerts/AlertSystemManager';
+import AlertSystemManager from '../alerts/AlertSystemManager';
 import DiagnosticPanel from '../DiagnosticPanel';
 import OperationalKeysTab from '../operations/OperationalKeysTab';
 import DeviceMonitoringPanel from '../panel/DeviceMonitoringPanel';
@@ -24,6 +24,7 @@ import { DashboardReportsTab } from '../reports/DashboardReportsTab';
 import { SessionsAndRoutesView } from '../sessions/SessionsAndRoutesView';
 import SpeedAnalysisTab from '../speed/SpeedAnalysisTab';
 import BlackSpotsTab from '../stability/BlackSpotsTab';
+import GlobalFiltersBar from '../filters/GlobalFiltersBar';
 import { Button } from '../ui/Button';
 import { KPIDocumentationTab } from './KPIDocumentationTab';
 import { EstadosTiemposTab } from './tabs/EstadosTiemposTab';
@@ -349,22 +350,13 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                 {activeTab === 1 && (
                     <div className="h-full w-full bg-white overflow-auto">
                         <BlackSpotsTab
-                            organizationId={getOrganizationId(user?.organizationId)}
-                            vehicleIds={filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : undefined}
-                            startDate={filters.dateRange?.start}
-                            endDate={filters.dateRange?.end}
                             onDataLoaded={(data) => setBlackSpotsData(data)}
                         />
                     </div>
                 )}
                 {activeTab === 2 && (
                     <div className="h-full w-full bg-white overflow-auto">
-                        <SpeedAnalysisTab
-                            organizationId={getOrganizationId(user?.organizationId)}
-                            vehicleIds={filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : undefined}
-                            startDate={filters.dateRange?.start}
-                            endDate={filters.dateRange?.end}
-                        />
+                        <SpeedAnalysisTab />
                     </div>
                 )}
                 {activeTab === 3 && (

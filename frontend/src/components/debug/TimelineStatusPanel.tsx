@@ -7,25 +7,21 @@
  * @date 2025-12-15
  */
 
-import {
-    Build as BuildIcon,
-    DirectionsCar as CarIcon,
-    LocalFireDepartment as FireIcon,
-    Home as HomeIcon,
-    Map as MapIcon,
-    Speed as SpeedIcon,
-    Warning as WarningIcon
-} from '@mui/icons-material';
-import {
-    Box,
-    Card,
-    CardContent,
-    Chip,
-    Divider,
-    Grid,
-    Paper,
-    Typography
-} from '@mui/material';
+import BuildIcon from '@mui/icons-material/Build';
+import CarIcon from '@mui/icons-material/DirectionsCar';
+import HomeIcon from '@mui/icons-material/Home';
+import FireIcon from '@mui/icons-material/LocalFireDepartment';
+import MapIcon from '@mui/icons-material/Map';
+import SpeedIcon from '@mui/icons-material/Speed';
+import WarningIcon from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Divider from '@mui/material/Divider';
+import Grid from '@mui/material/Grid';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 
 interface TimelineStatusPanelProps {
@@ -122,7 +118,7 @@ export const TimelineStatusPanel: React.FC<TimelineStatusPanelProps> = ({
                         <Grid item xs={12}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                 <Chip
-                                    icon={opKeyInfo.icon}
+                                    icon={opKeyInfo.icon as React.ReactElement}
                                     label={opKeyInfo.name}
                                     sx={{ bgcolor: opKeyInfo.color, color: 'white' }}
                                 />

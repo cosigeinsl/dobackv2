@@ -11,42 +11,37 @@
  * @date 2026-01-13
  */
 
-import React, { useState, useEffect } from 'react';
-import {
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogActions,
-    Button,
-    TextField,
-    Box,
-    Typography,
-    Alert,
-    CircularProgress,
-    Paper,
-    Divider,
-    Chip,
-    Grid,
-    Slider,
-    RadioGroup,
-    FormControlLabel,
-    Radio,
-    Rating,
-    Autocomplete,
-    LinearProgress
-} from '@mui/material';
-import {
-    Close as CloseIcon,
-    CheckCircle as CheckIcon,
-    Error as ErrorIcon,
-    Warning as WarningIcon,
-    Save as SaveIcon,
-    CheckCircle as CheckCircleIcon,
-    Cancel as CancelIcon
-} from '@mui/icons-material';
+import CancelIcon from '@mui/icons-material/Cancel';
+import { default as CheckCircleIcon, default as CheckIcon } from '@mui/icons-material/CheckCircle';
+import CloseIcon from '@mui/icons-material/Close';
+import ErrorIcon from '@mui/icons-material/Error';
+import SaveIcon from '@mui/icons-material/Save';
+import WarningIcon from '@mui/icons-material/Warning';
+import Alert from '@mui/material/Alert';
+import Autocomplete from '@mui/material/Autocomplete';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Grid from '@mui/material/Grid';
+import LinearProgress from '@mui/material/LinearProgress';
+import Paper from '@mui/material/Paper';
+import Radio from '@mui/material/Radio';
+import RadioGroup from '@mui/material/RadioGroup';
+import Rating from '@mui/material/Rating';
+import Slider from '@mui/material/Slider';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import React, { useEffect, useState } from 'react';
+import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
-import { useAuth } from '../../contexts/AuthContext';
 
 interface ReviewExerciseModalProps {
     open: boolean;
@@ -124,20 +119,21 @@ export const ReviewExerciseModal: React.FC<ReviewExerciseModalProps> = ({
         setError(null);
         try {
             // Cargar ejercicio
-            const exerciseResponse = await apiService.get(`/api/student-exercises/${exerciseId}`);
+            const exerciseResponse = await apiService.get<ExerciseData>(`/api/student-exercises/${exerciseId}`);
             if (!exerciseResponse.success) {
                 throw new Error('No se pudo cargar el ejercicio');
             }
-            setExercise(exerciseResponse.data);
+            setExercise(exerciseResponse.data as ExerciseData);
 
             // Cargar comparación
-            const compareResponse = await apiService.get(`/api/student-exercises/${exerciseId}/compare`);
+            const compareResponse = await apiService.get<ComparisonData>(`/api/student-exercises/${exerciseId}/compare`);
             if (compareResponse.success) {
-                setComparison(compareResponse.data);
-                
+                const compData = compareResponse.data as ComparisonData;
+                setComparison(compData);
+
                 // Auto-calcular score basado en comparación
-                const accuracy = compareResponse.data.totalCorrectEvents > 0
-                    ? (compareResponse.data.correctEvents / compareResponse.data.totalCorrectEvents) * 100
+                const accuracy = compData.totalCorrectEvents > 0
+                    ? (compData.correctEvents / compData.totalCorrectEvents) * 100
                     : 0;
                 const calculatedScore = Math.round(accuracy * 0.7 + 30); // Base 30 + hasta 70 por precisión
                 setScore(Math.max(0, Math.min(100, calculatedScore)));
@@ -306,7 +302,7 @@ export const ReviewExerciseModal: React.FC<ReviewExerciseModalProps> = ({
                                     {exercise.identifiedEvents.map((eventId) => {
                                         const isCorrect = comparison?.missedEvents?.includes(eventId) === false;
                                         const isFalsePositive = comparison?.falsePositives?.includes(eventId);
-                                        
+
                                         return (
                                             <Chip
                                                 key={eventId}
@@ -502,14 +498,10 @@ export const ReviewExerciseModal: React.FC<ReviewExerciseModalProps> = ({
                             onChange={(_, newValue) => setStrongPoints(newValue)}
                             freeSolo
                             renderTags={(value, getTagProps) =>
-                                value.map((option, index) => (
-                                    <Chip
-                                        label={option}
-                                        {...getTagProps({ index })}
-                                        color="success"
-                                        size="small"
-                                    />
-                                ))
+                                value.map((option, index) => {
+                                    const { key, ...tagProps } = getTagProps({ index });
+                                    return <Chip key={key ?? `strong-${index}`} {...tagProps} label={option} color="success" size="small" />;
+                                })
                             }
                             renderInput={(params) => (
                                 <TextField
@@ -530,14 +522,10 @@ export const ReviewExerciseModal: React.FC<ReviewExerciseModalProps> = ({
                             onChange={(_, newValue) => setImprovementAreas(newValue)}
                             freeSolo
                             renderTags={(value, getTagProps) =>
-                                value.map((option, index) => (
-                                    <Chip
-                                        label={option}
-                                        {...getTagProps({ index })}
-                                        color="warning"
-                                        size="small"
-                                    />
-                                ))
+                                value.map((option, index) => {
+                                    const { key, ...tagProps } = getTagProps({ index });
+                                    return <Chip key={key ?? `improve-${index}`} {...tagProps} label={option} color="warning" size="small" />;
+                                })
                             }
                             renderInput={(params) => (
                                 <TextField

@@ -8,7 +8,9 @@
  * @date 2025-12-15
  */
 
-import { Box, Slider, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import Slider from '@mui/material/Slider';
+import Typography from '@mui/material/Typography';
 import React, { useCallback, useMemo } from 'react';
 import { TimelineControlsEnhanced } from './TimelineControlsEnhanced';
 
@@ -229,8 +231,8 @@ export const TimelineScrubber = React.memo<TimelineScrubberProps>(({
     }, [timeline]);
 
     return (
-        <Box sx={{ 
-            position: 'relative', 
+        <Box sx={{
+            position: 'relative',
             p: '2px',
             m: 0,
             mb: '2px',
@@ -261,12 +263,12 @@ export const TimelineScrubber = React.memo<TimelineScrubberProps>(({
                             pauseOnEvents={pauseOnEvents || false}
                             highlightMode={highlightMode || false}
                             onPlayPause={onPlayPause}
-                            onStepBack={onStepBack || (() => {})}
-                            onStepForward={onStepForward || (() => {})}
-                            onSpeedChange={onSpeedChange || (() => {})}
-                            onModeChange={onModeChange || (() => {})}
-                            onPauseOnEventsChange={onPauseOnEventsChange || (() => {})}
-                            onHighlightModeChange={onHighlightModeChange || (() => {})}
+                            onStepBack={onStepBack || (() => { /* noop */ })}
+                            onStepForward={onStepForward || (() => { /* noop */ })}
+                            onSpeedChange={onSpeedChange || (() => { /* noop */ })}
+                            onModeChange={onModeChange || (() => { /* noop */ })}
+                            onPauseOnEventsChange={onPauseOnEventsChange || (() => { /* noop */ })}
+                            onHighlightModeChange={onHighlightModeChange || (() => { /* noop */ })}
                             onJumpToNextEvent={onJumpToNextEvent}
                         />
                     </Box>
@@ -415,4 +417,4 @@ export const TimelineScrubber = React.memo<TimelineScrubberProps>(({
         prevProps.playSpeed === nextProps.playSpeed
     );
 });
-
+TimelineScrubber.displayName = 'TimelineScrubber';

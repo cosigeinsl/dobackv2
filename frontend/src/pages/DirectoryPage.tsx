@@ -1,29 +1,30 @@
-import {
-    AdminPanelSettings as AdminIcon,
-    Psychology as AIIcon,
-    Notifications as AlertsIcon,
-    Assessment as AssessmentIcon,
-    CloudUpload as CloudUploadIcon,
-    Compare as CompareIcon,
-    Dashboard as DashboardIcon,
-    LocationOn as GeofenceIcon,
-    Home as HomeIcon,
-    MenuBook as KnowledgeIcon,
-    MonitorHeart as ObservabilityIcon,
-    Build as OperationsIcon,
-    ManageAccounts as ProfileIcon,
-    Assignment as ReportIcon,
-    Route as RouteIcon,
-    School as FormacionIcon,
-    Settings as SettingsIcon,
-    ShowChart as StabilityIcon,
-    Speed as SpeedIcon,
-    Memory as TelemetryIcon,
-    Timer as TimerIcon,
-    Visibility as VisorIcon,
-    Upload as UploadIcon
-} from '@mui/icons-material';
-import { Box, Chip, Typography, useTheme } from '@mui/material';
+import AdminIcon from '@mui/icons-material/AdminPanelSettings';
+import AssessmentIcon from '@mui/icons-material/Assessment';
+import ReportIcon from '@mui/icons-material/Assignment';
+import OperationsIcon from '@mui/icons-material/Build';
+import CloudUploadIcon from '@mui/icons-material/CloudUpload';
+import CompareIcon from '@mui/icons-material/Compare';
+import DashboardIcon from '@mui/icons-material/Dashboard';
+import HomeIcon from '@mui/icons-material/Home';
+import GeofenceIcon from '@mui/icons-material/LocationOn';
+import ProfileIcon from '@mui/icons-material/ManageAccounts';
+import TelemetryIcon from '@mui/icons-material/Memory';
+import KnowledgeIcon from '@mui/icons-material/MenuBook';
+import ObservabilityIcon from '@mui/icons-material/MonitorHeart';
+import AlertsIcon from '@mui/icons-material/Notifications';
+import AIIcon from '@mui/icons-material/Psychology';
+import RouteIcon from '@mui/icons-material/Route';
+import FormacionIcon from '@mui/icons-material/School';
+import SettingsIcon from '@mui/icons-material/Settings';
+import StabilityIcon from '@mui/icons-material/ShowChart';
+import SpeedIcon from '@mui/icons-material/Speed';
+import TimerIcon from '@mui/icons-material/Timer';
+import UploadIcon from '@mui/icons-material/Upload';
+import VisorIcon from '@mui/icons-material/Visibility';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';

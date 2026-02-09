@@ -1,22 +1,16 @@
+import CarIcon from '@mui/icons-material/DirectionsCar';
+import SpeedIcon from '@mui/icons-material/Speed';
+import TimelineIcon from '@mui/icons-material/Timeline';
+import WarningIcon from '@mui/icons-material/Warning';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Card,
-  CardContent,
-  Typography,
-  Chip,
-  Box,
-  IconButton,
-  Tooltip,
-} from '@mui/material';
-import {
-  DirectionsCar as CarIcon,
-  Speed as SpeedIcon,
-  Warning as WarningIcon,
-  Timeline as TimelineIcon,
-} from '@mui/icons-material';
 import { VehicleWithStats } from '../../types/vehicle';
-import { t } from "../../i18n";
 
 interface VehicleCardProps {
   vehicle: VehicleWithStats;
@@ -56,12 +50,12 @@ const VehicleCard: React.FC<VehicleCardProps> = ({ vehicle }) => {
               {vehicle.plate}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              {vehicle.brand} {vehicle.model} ({vehicle.year})
+              {vehicle.brand} {vehicle.model}{vehicle.year != null ? ` (${vehicle.year})` : ''}
             </Typography>
           </Box>
           <Chip
             label={vehicle.status}
-            color={statusColors[vehicle.status]}
+            color={statusColors[vehicle.status as keyof typeof statusColors] ?? 'default'}
             size="small"
           />
         </Box>
@@ -70,7 +64,7 @@ const VehicleCard: React.FC<VehicleCardProps> = ({ vehicle }) => {
           <Tooltip title="Sesiones totales">
             <Box display="flex" alignItems="center">
               <TimelineIcon sx={{ fontSize: 20, color: 'text.secondary', mr: 1 }} />
-              <Typography variant="body2">{stats.total_sessions}</Typography>
+              <Typography variant="body2">{stats.total_sessions ?? stats.totalSessions}</Typography>
             </Box>
           </Tooltip>
 
@@ -78,8 +72,8 @@ const VehicleCard: React.FC<VehicleCardProps> = ({ vehicle }) => {
             <Box display="flex" alignItems="center">
               <SpeedIcon sx={{ fontSize: 20, color: 'text.secondary', mr: 1 }} />
               <Typography variant="body2">
-                {stats.total_distance > 0
-                  ? `${(stats.total_distance / stats.total_duration * 3.6).toFixed(1)} km/h`
+                {(stats.total_distance ?? stats.totalDistance) > 0
+                  ? `${((stats.total_distance ?? stats.totalDistance) / (stats.total_duration ?? stats.totalDuration) * 3.6).toFixed(1)} km/h`
                   : '0 km/h'}
               </Typography>
             </Box>
@@ -90,12 +84,12 @@ const VehicleCard: React.FC<VehicleCardProps> = ({ vehicle }) => {
               <WarningIcon
                 sx={{
                   fontSize: 20,
-                  color: stats.last_critical_event ? 'error.main' : 'text.secondary',
+                  color: (stats as { last_critical_event?: string | null }).last_critical_event ? 'error.main' : 'text.secondary',
                   mr: 1,
                 }}
               />
               <Typography variant="body2">
-                {stats.sessions_with_events}
+                {stats.sessions_with_events ?? stats.sessionsWithEvents}
               </Typography>
             </Box>
           </Tooltip>

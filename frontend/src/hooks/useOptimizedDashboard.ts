@@ -202,8 +202,6 @@ export const useOptimizedDashboard = (config: DashboardConfig = {}): OptimizedDa
         };
 
         initializeDashboard();
-        // ✅ CORRECCIÓN: Solo ejecutar cuando cambie isAuthenticated o loadDashboardData
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isAuthenticated, loadDashboardData]);
 
     // Auto-refresh configurable
@@ -234,9 +232,7 @@ export const useOptimizedDashboard = (config: DashboardConfig = {}): OptimizedDa
         scheduleNextRefresh();
 
         return cleanup;
-        // ✅ CORRECCIÓN: Solo depender de configuración y loadDashboardData, no de refreshData
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [finalConfig.enableAutoRefresh, finalConfig.refreshInterval, isReady, loadDashboardData]);
+    }, [finalConfig.enableAutoRefresh, finalConfig.refreshInterval, isReady, loadDashboardData, cleanup]);
 
     // Limpieza al desmontar
     useEffect(() => {

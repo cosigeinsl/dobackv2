@@ -1,4 +1,7 @@
-import { Box, Grid as MuiGrid, Paper, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import MuiGrid from '@mui/material/Grid';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
 import React from 'react';
 import { t } from "../i18n";
 

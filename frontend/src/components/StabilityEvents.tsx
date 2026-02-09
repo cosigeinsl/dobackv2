@@ -25,7 +25,7 @@ export const StabilityEvents: React.FC<StabilityEventsProps> = ({ events }) => {
         <Card title="Eventos" className="h-full">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 {events.map((event, index) => (
-                    <div key={index} className="bg-gray-50 rounded-lg p-3 hover:bg-gray-100 transition-colors">
+                    <div key={(event as { id?: string }).id ?? `event-${event.timestamp}-${index}`} className="bg-gray-50 rounded-lg p-3 hover:bg-gray-100 transition-colors">
                         <div className="flex justify-between items-start mb-2">
                             <Tag color={getStatusColor(event)}>
                                 {getStatusText(event)}
@@ -36,9 +36,9 @@ export const StabilityEvents: React.FC<StabilityEventsProps> = ({ events }) => {
                         </div>
                         <p className="text-sm mb-1 line-clamp-2">{event.message}</p>
                         <div className="text-xs text-gray-500">
-                            <p>{t('ltr_3')}{event.metrics.ltr.toFixed(2)}</p>
-                            <p>{t('ssf_1')}{event.metrics.ssf.toFixed(2)}</p>
-                            <p>{t('drs_1')}{event.metrics.drs.toFixed(2)}</p>
+                            <p>{t('ltr_3')}{event.metrics?.ltr != null ? event.metrics.ltr.toFixed(2) : '-'}</p>
+                            <p>{t('ssf_1')}{event.metrics?.ssf != null ? event.metrics.ssf.toFixed(2) : '-'}</p>
+                            <p>{t('drs_1')}{event.metrics?.drs != null ? event.metrics.drs.toFixed(2) : '-'}</p>
                         </div>
                     </div>
                 ))}

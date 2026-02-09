@@ -163,7 +163,7 @@ const SimpleMapComponent: React.FC<SimpleMapProps> = ({
 
         // Seleccionar una ruta aleatoria
         const selectedRoute = predefinedRoutes[Math.floor(Math.random() * predefinedRoutes.length)];
-        logger.info('🛣️ SimpleMap - Ruta seleccionada con', selectedRoute?.length || 0, 'puntos');
+        logger.info('🛣️ SimpleMap - Ruta seleccionada con puntos', { count: selectedRoute?.length || 0 });
 
         return selectedRoute || [];
     };
@@ -269,7 +269,7 @@ const SimpleMapComponent: React.FC<SimpleMapProps> = ({
 
             // PRIORIDAD 1: Usar puntos GPS reales si están disponibles
             if (route.points && route.points.length > 1) {
-                logger.info('✅ Usando puntos GPS reales de la ruta:', route.points.length, 'puntos');
+                logger.info('✅ Usando puntos GPS reales de la ruta', { count: route.points.length });
 
                 // Verificar si los puntos GPS reales son válidos
                 const validPoints = route.points.filter(point => {
@@ -296,7 +296,7 @@ const SimpleMapComponent: React.FC<SimpleMapProps> = ({
             }
 
             if (routePointsToDraw.length > 1) {
-                logger.info('🎨 Dibujando polyline con', routePointsToDraw.length, 'puntos');
+                logger.info('🎨 Dibujando polyline con puntos', { count: routePointsToDraw.length });
                 const polyline = L.polyline(routePointsToDraw, {
                     color: route.color || '#10B981',
                     weight: 5,
@@ -347,7 +347,7 @@ const SimpleMapComponent: React.FC<SimpleMapProps> = ({
 
                 // Ajustar la vista para incluir toda la ruta
                 if (routePointsToDraw.length > 0) {
-                    logger.info('📍 Ajustando vista para ruta con', routePointsToDraw.length, 'puntos');
+                    logger.info('📍 Ajustando vista para ruta', { count: routePointsToDraw.length });
 
                     // Crear bounds que incluyan toda la ruta
                     const bounds = L.latLngBounds(routePointsToDraw);
@@ -357,7 +357,7 @@ const SimpleMapComponent: React.FC<SimpleMapProps> = ({
 
                     // Verificar que los bounds sean válidos
                     if (bounds.isValid()) {
-                        logger.info('📍 Bounds válidos:', bounds.getNorthEast(), bounds.getSouthWest());
+                        logger.info('📍 Bounds válidos', { ne: bounds.getNorthEast(), sw: bounds.getSouthWest() });
                         map.fitBounds(expandedBounds, {
                             padding: [50, 50],
                             maxZoom: 16 // Limitar zoom máximo para evitar que se vea demasiado cerca
@@ -372,7 +372,7 @@ const SimpleMapComponent: React.FC<SimpleMapProps> = ({
 
         // Si hay puntos de eventos, ajustar la vista para mostrarlos todos
         if (points.length > 0) {
-            logger.info('📍 Ajustando vista para', points.length, 'puntos de eventos');
+            logger.info('📍 Ajustando vista para puntos de eventos', { count: points.length });
             const bounds = L.latLngBounds(points.map(p => [p.lat, p.lng] as [number, number]));
 
             if (bounds.isValid()) {

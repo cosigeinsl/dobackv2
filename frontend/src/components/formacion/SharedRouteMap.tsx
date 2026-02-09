@@ -8,12 +8,13 @@
  * @date 2026-01-13
  */
 
-import React, { useMemo, useRef, useEffect } from 'react';
-import { Box, Typography } from '@mui/material';
+import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
 import L from 'leaflet';
-import { MapContainer, TileLayer, Polyline, CircleMarker, Marker, Popup, Tooltip, useMap } from 'react-leaflet';
-import { isPointInMadrid } from '../../utils/mapHelpers';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { CircleMarker, MapContainer, Polyline, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import { logger } from '../../utils/logger';
+import { isPointInMadrid } from '../../utils/mapHelpers';
 
 // Fix para iconos de Leaflet
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -156,7 +157,7 @@ export const SharedRouteMap: React.FC<SharedRouteMapProps> = ({
     // Calcular polyline positions para ambas rutas
     const polylinePositionsA = useMemo(() => {
         if (!rutaA.puntos || rutaA.puntos.length === 0) return [];
-        
+
         // Si hay timeline y es más completo, usar timeline
         let puntosFuente = rutaA.puntos;
         if (timelineA && timelineA.length > 0 && timelineA.length >= rutaA.puntos.length) {
@@ -182,7 +183,7 @@ export const SharedRouteMap: React.FC<SharedRouteMapProps> = ({
 
     const polylinePositionsB = useMemo(() => {
         if (!rutaB.puntos || rutaB.puntos.length === 0) return [];
-        
+
         let puntosFuente = rutaB.puntos;
         if (timelineB && timelineB.length > 0 && timelineB.length >= rutaB.puntos.length) {
             puntosFuente = timelineB.map(tp => ({
@@ -208,7 +209,7 @@ export const SharedRouteMap: React.FC<SharedRouteMapProps> = ({
     const center: [number, number] = useMemo(() => {
         const allPositions = [...polylinePositionsA, ...polylinePositionsB];
         if (allPositions.length === 0) return [40.4168, -3.7038]; // Madrid por defecto
-        
+
         const avgLat = allPositions.reduce((sum, p) => sum + p[0], 0) / allPositions.length;
         const avgLon = allPositions.reduce((sum, p) => sum + p[1], 0) / allPositions.length;
         return [avgLat, avgLon];
@@ -218,10 +219,10 @@ export const SharedRouteMap: React.FC<SharedRouteMapProps> = ({
     const bounds = useMemo(() => {
         const allPositions = [...polylinePositionsA, ...polylinePositionsB];
         if (allPositions.length < 2) return undefined;
-        
+
         const lats = allPositions.map(p => p[0]);
         const lons = allPositions.map(p => p[1]);
-        
+
         return L.latLngBounds(
             [Math.min(...lats), Math.min(...lons)],
             [Math.max(...lats), Math.max(...lons)]
@@ -266,12 +267,12 @@ export const SharedRouteMap: React.FC<SharedRouteMapProps> = ({
     if (polylinePositionsA.length === 0 && polylinePositionsB.length === 0) {
         logger.warn('⚠️ SharedRouteMap: No hay puntos para renderizar');
         return (
-            <Box sx={{ 
-                flex: 1, 
-                minHeight: 200, 
-                height: '100%', 
-                display: 'flex', 
-                alignItems: 'center', 
+            <Box sx={{
+                flex: 1,
+                minHeight: 200,
+                height: '100%',
+                display: 'flex',
+                alignItems: 'center',
                 justifyContent: 'center',
                 bgcolor: '#f5f5f5',
                 border: '1px solid #e0e0e0'
@@ -306,18 +307,6 @@ export const SharedRouteMap: React.FC<SharedRouteMapProps> = ({
                 zoom={13}
                 style={{ height: '100%', width: '100%' }}
                 bounds={bounds}
-                whenReady={(map) => {
-                    const invalidate = () => {
-                        if (map.target) {
-                            map.target.invalidateSize();
-                        }
-                    };
-                    invalidate();
-                    const delays = [0, 50, 100, 200, 300, 500, 750, 1000];
-                    delays.forEach(delay => {
-                        setTimeout(invalidate, delay);
-                    });
-                }}
             >
                 <MapSizeHandler />
                 <TileLayer

@@ -7,11 +7,16 @@
  * @date 2025-12-09
  */
 
-import { Download as DownloadIcon, PictureAsPdf as PdfIcon, TableChart as ExcelIcon } from '@mui/icons-material';
-import { Box, Button, Menu, MenuItem } from '@mui/material';
-import React, { useState } from 'react';
-import type { DebugMetrics } from '../../../backend/src/services/debug/types';
 import { logger } from '@/utils/logger';
+import DownloadIcon from '@mui/icons-material/Download';
+import PdfIcon from '@mui/icons-material/PictureAsPdf';
+import ExcelIcon from '@mui/icons-material/TableChart';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import React, { useState } from 'react';
+import type { DebugMetrics } from '../../types/debug';
 
 interface ExportButtonsProps {
     results: DebugMetrics;

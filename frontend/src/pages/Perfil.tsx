@@ -1,70 +1,62 @@
-import {
-    Edit as EditIcon,
-    Lock as LockIcon,
-    ExitToApp as LogoutIcon,
-    Person as PersonIcon,
-    Save as SaveIcon,
-    SwapHoriz as SwapHorizIcon,
-    Business as BusinessIcon,
-    Email as EmailIcon,
-    Phone as PhoneIcon,
-    LocationOn as LocationIcon,
-    AccessTime as TimeIcon,
-    Notifications as NotificationsIcon,
-    Settings as SettingsIcon,
-    History as HistoryIcon,
-    BarChart as StatsIcon,
-    CameraAlt as CameraIcon,
-    Help as HelpIcon,
-    Schedule as ScheduleIcon,
-    Security as SecurityIcon,
-    Language as LanguageIcon,
-    Palette as ThemeIcon,
-    DirectionsCar as CarIcon,
-    Assignment as TaskIcon,
-    Timeline as TimelineIcon,
-    AccountCircle as AccountIcon,
-    Refresh as RefreshIcon
-} from '@mui/icons-material';
-import {
-    Alert,
-    Avatar,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    CardHeader,
-    Collapse,
-    Divider,
-    FormControl,
-    FormControlLabel,
-    Grid,
-    IconButton,
-    List,
-    ListItem,
-    ListItemAvatar,
-    ListItemText,
-    Paper,
-    Select,
-    MenuItem,
-    Switch,
-    Tab,
-    Tabs,
-    TextField,
-    Typography,
-    Chip,
-    LinearProgress,
-    Badge,
-    Tooltip
-} from '@mui/material';
-import { useState, useEffect, useRef } from 'react';
+import TimeIcon from '@mui/icons-material/AccessTime';
+import AccountIcon from '@mui/icons-material/AccountCircle';
+import TaskIcon from '@mui/icons-material/Assignment';
+import StatsIcon from '@mui/icons-material/BarChart';
+import BusinessIcon from '@mui/icons-material/Business';
+import CameraIcon from '@mui/icons-material/CameraAlt';
+import CarIcon from '@mui/icons-material/DirectionsCar';
+import EditIcon from '@mui/icons-material/Edit';
+import EmailIcon from '@mui/icons-material/Email';
+import LogoutIcon from '@mui/icons-material/ExitToApp';
+import HelpIcon from '@mui/icons-material/Help';
+import HistoryIcon from '@mui/icons-material/History';
+import LockIcon from '@mui/icons-material/Lock';
+import NotificationsIcon from '@mui/icons-material/Notifications';
+import PersonIcon from '@mui/icons-material/Person';
+import PhoneIcon from '@mui/icons-material/Phone';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import SaveIcon from '@mui/icons-material/Save';
+import ScheduleIcon from '@mui/icons-material/Schedule';
+import SecurityIcon from '@mui/icons-material/Security';
+import SettingsIcon from '@mui/icons-material/Settings';
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
+import TimelineIcon from '@mui/icons-material/Timeline';
+import Alert from '@mui/material/Alert';
+import Avatar from '@mui/material/Avatar';
+import Badge from '@mui/material/Badge';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import CardHeader from '@mui/material/CardHeader';
+import Chip from '@mui/material/Chip';
+import Collapse from '@mui/material/Collapse';
+import Divider from '@mui/material/Divider';
+import FormControl from '@mui/material/FormControl';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import LinearProgress from '@mui/material/LinearProgress';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemAvatar from '@mui/material/ListItemAvatar';
+import ListItemText from '@mui/material/ListItemText';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Select from '@mui/material/Select';
+import Switch from '@mui/material/Switch';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { t } from "../i18n";
-import { authService } from '../services/auth';
-import { userService } from '../services/userService';
-import { logger } from '../utils/logger';
 import { apiService } from '../services/api';
+import { authService } from '../services/auth';
+import { logger } from '../utils/logger';
 
 // Interfaz para estadísticas del usuario
 interface UserStats {
@@ -223,56 +215,10 @@ const Perfil = () => {
             return response.data || [];
         } catch (error) {
             if (!fallbackLogged.activity) {
-                logger.info('Cargando datos de demostración de actividad');
+                logger.info('No se pudo cargar actividad del usuario', { error });
                 setFallbackLogged(prev => ({ ...prev, activity: true }));
             }
-            // Fallback: datos mock de actividad más realistas
-            const mockActivities = [
-                {
-                    id: '1',
-                    type: 'login',
-                    description: 'Inicio de sesión exitoso desde Chrome',
-                    timestamp: new Date().toISOString()
-                },
-                {
-                    id: '2',
-                    type: 'session',
-                    description: 'Sesión de análisis completada - Vehículo BVE-001',
-                    timestamp: new Date(Date.now() - 3600000).toISOString()
-                },
-                {
-                    id: '3',
-                    type: 'report',
-                    description: 'Reporte semanal generado automáticamente',
-                    timestamp: new Date(Date.now() - 86400000).toISOString()
-                },
-                {
-                    id: '4',
-                    type: 'session',
-                    description: 'Sesión de mantenimiento finalizada - Vehículo BVE-003',
-                    timestamp: new Date(Date.now() - 172800000).toISOString()
-                },
-                {
-                    id: '5',
-                    type: 'alert',
-                    description: 'Alerta de velocidad revisada - Parque Alcobendas',
-                    timestamp: new Date(Date.now() - 259200000).toISOString()
-                },
-                {
-                    id: '6',
-                    type: 'report',
-                    description: 'Análisis de estabilidad completado',
-                    timestamp: new Date(Date.now() - 345600000).toISOString()
-                },
-                {
-                    id: '7',
-                    type: 'session',
-                    description: 'Carga de datos telemáticos procesada',
-                    timestamp: new Date(Date.now() - 432000000).toISOString()
-                }
-            ];
-
-            return mockActivities;
+            return [];
         }
     };
 
@@ -283,15 +229,10 @@ const Perfil = () => {
             return response.data || [];
         } catch (error) {
             if (!fallbackLogged.sessions) {
-                logger.info('Cargando datos de demostración de sesiones');
+                logger.info('No se pudieron cargar sesiones del usuario', { error });
                 setFallbackLogged(prev => ({ ...prev, sessions: true }));
             }
-            // Fallback: datos mock de sesiones
-            return [
-                { id: '1', durationSeconds: 1800, startTime: new Date(Date.now() - 86400000) },
-                { id: '2', durationSeconds: 2400, startTime: new Date(Date.now() - 172800000) },
-                { id: '3', durationSeconds: 1200, startTime: new Date(Date.now() - 259200000) }
-            ];
+            return [];
         }
     };
 

@@ -32,6 +32,11 @@ export type TelemetryDataPoint = {
     gearPosition: number;
 };
 
+export interface TelemetryVariableGroup {
+    variables: (keyof TelemetryDataPoint)[];
+    color: string;
+}
+
 export type TelemetryEvent = {
     id: string;
     sessionId: string;
@@ -43,6 +48,20 @@ export type TelemetryEvent = {
     longitude: number;
     description?: string;
     metadata?: Record<string, any>;
+    message?: string;
+    acknowledged?: boolean;
+    acknowledgedBy?: string;
+    acknowledgedAt?: string;
+    resolved?: boolean;
+    resolvedBy?: string;
+    resolvedAt?: string;
+    metrics?: {
+        speed?: number;
+        inclination?: number;
+        load?: number;
+        temperature?: number;
+        altitude?: number;
+    };
 };
 
 export type TelemetryMetrics = {
@@ -55,6 +74,12 @@ export type TelemetryMetrics = {
     efficiency: number;
     fuelConsumption: number;
     emissions: number;
+    /** Métricas de UI (widgets) */
+    speed?: number;
+    inclination?: number;
+    load?: number;
+    temperature?: number;
+    altitude?: number;
 };
 
 // Interfaces principales
@@ -218,6 +243,7 @@ export interface TelemetrySessionParams {
     vehicleId?: string;
     page?: number;
     limit?: number;
+    timePreset?: string;
 }
 
 export interface TelemetryPointsParams {

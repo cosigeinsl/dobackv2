@@ -1,7 +1,8 @@
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import React from 'react';
-import { Box, Button } from '@mui/material';
-import { useAuth } from '../contexts/AuthContext';
 import { SessionsAndRoutesView } from '../components/sessions/SessionsAndRoutesView';
+import { useAuth } from '../contexts/AuthContext';
 
 /**
  * Página del Visor Operativo - Solo para Formación
@@ -17,9 +18,9 @@ export const VisorPage: React.FC = () => {
     return (
         <Box sx={{ minHeight: '100vh', bgcolor: '#f5f5f5' }}>
             {/* Header simple */}
-            <Box sx={{ 
-                bgcolor: 'white', 
-                p: 2, 
+            <Box sx={{
+                bgcolor: 'white',
+                p: 2,
                 boxShadow: 1,
                 display: 'flex',
                 justifyContent: 'space-between',
@@ -30,9 +31,9 @@ export const VisorPage: React.FC = () => {
                     <span style={{ marginRight: 16 }}>
                         👤 {user?.name || user?.email}
                     </span>
-                    <Button 
-                        variant="outlined" 
-                        color="error" 
+                    <Button
+                        variant="outlined"
+                        color="error"
                         onClick={logout}
                     >
                         Cerrar Sesión

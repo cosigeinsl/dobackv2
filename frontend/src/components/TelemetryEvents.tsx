@@ -22,19 +22,19 @@ export const TelemetryEvents: React.FC<TelemetryEventsProps> = ({ events }) => {
                                 </Tag>
                                 <span className="font-medium">{event.type}</span>
                             </div>
-                            <p className="mt-2 text-gray-600">{event.message}</p>
+                            <p className="mt-2 text-gray-600">{event.message ?? event.description ?? '-'}</p>
                             <div className="mt-2 text-sm text-gray-500">
                                 <p>{t('fecha')}{formatDate(event.timestamp)}</p>
                                 {event.acknowledged && (
                                     <p>
                                         {t('reconocido_por')}{event.acknowledgedBy} {t('el')}{' '}
-                                        {formatDate(event.acknowledgedAt!)}
+                                        {event.acknowledgedAt ? formatDate(event.acknowledgedAt) : ''}
                                     </p>
                                 )}
                                 {event.resolved && (
                                     <p>
                                         {t('resuelto_por')}{event.resolvedBy} {t('el_1')}{' '}
-                                        {formatDate(event.resolvedAt!)}
+                                        {event.resolvedAt ? formatDate(event.resolvedAt) : ''}
                                     </p>
                                 )}
                             </div>
@@ -42,11 +42,11 @@ export const TelemetryEvents: React.FC<TelemetryEventsProps> = ({ events }) => {
                         <div className="text-right">
                             <div className="text-sm font-medium">{t('metricas')}</div>
                             <div className="mt-1 space-y-1">
-                                <p>{t('velocidad_3')}{event.metrics.speed} {t('kmh_3')}</p>
-                                <p>{t('inclinacion')}{event.metrics.inclination}°</p>
-                                <p>{t('carga')}{event.metrics.load}%</p>
-                                <p>{t('temperatura')}{event.metrics.temperature}{t('c')}</p>
-                                <p>{t('altitud')}{event.metrics.altitude} {t('m_3')}</p>
+                                <p>{t('velocidad_3')}{event.metrics?.speed ?? '-'} {t('kmh_3')}</p>
+                                <p>{t('inclinacion')}{event.metrics?.inclination ?? '-'}°</p>
+                                <p>{t('carga')}{event.metrics?.load ?? '-'}%</p>
+                                <p>{t('temperatura')}{event.metrics?.temperature ?? '-'}{t('c')}</p>
+                                <p>{t('altitud')}{event.metrics?.altitude ?? '-'} {t('m_3')}</p>
                             </div>
                         </div>
                     </div>

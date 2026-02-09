@@ -1,4 +1,7 @@
-import { Box, Paper, Typography, useTheme } from '@mui/material';
+import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
 import * as d3 from 'd3';
 import React, { useEffect, useRef } from 'react';
 interface DataPoint {
@@ -257,7 +260,7 @@ const AdvancedTimeseriesChart: React.FC<AdvancedTimeseriesChartProps> = ({
                     // Destacar el punto activo
                     g.selectAll('.dot')
                         .attr('r', 4)
-                        .filter((dp: DataPoint) => dp === d)
+                        .filter((dp: unknown) => dp === d)
                         .attr('r', 6)
                         .attr('stroke-width', 2);
 

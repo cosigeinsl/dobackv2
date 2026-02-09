@@ -10,50 +10,46 @@
  * @date 2025-12-09
  */
 
-import {
-    Assessment as AssessmentIcon,
-    Build as BuildIcon,
-    DirectionsCar as CarIcon,
-    CheckCircle as CheckIcon,
-    Error as ErrorIcon,
-    LocalFireDepartment as FireIcon,
-    Home as HomeIcon,
-    ReportProblem as IncidentIcon,
-    Info as InfoIcon,
-    Key as KeyIcon,
-    Map as MapIcon,
-    PlayArrow as PlayIcon,
-    Route as RouteIcon,
-    Speed as SpeedIcon,
-    Timer as TimerIcon,
-    LocalShipping as TruckIcon
-} from '@mui/icons-material';
-import {
-    Alert,
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Collapse,
-    Container,
-    Divider,
-    Grid,
-    IconButton,
-    LinearProgress,
-    Paper,
-    Tab,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    Tabs,
-    Tooltip,
-    Typography
-} from '@mui/material';
+import AssessmentIcon from '@mui/icons-material/Assessment';
+import BuildIcon from '@mui/icons-material/Build';
+import CheckIcon from '@mui/icons-material/CheckCircle';
+import CarIcon from '@mui/icons-material/DirectionsCar';
+import ErrorIcon from '@mui/icons-material/Error';
+import HomeIcon from '@mui/icons-material/Home';
+import InfoIcon from '@mui/icons-material/Info';
+import KeyIcon from '@mui/icons-material/Key';
+import FireIcon from '@mui/icons-material/LocalFireDepartment';
+import TruckIcon from '@mui/icons-material/LocalShipping';
+import MapIcon from '@mui/icons-material/Map';
+import PlayIcon from '@mui/icons-material/PlayArrow';
+import IncidentIcon from '@mui/icons-material/ReportProblem';
+import RouteIcon from '@mui/icons-material/Route';
+import SpeedIcon from '@mui/icons-material/Speed';
+import TimerIcon from '@mui/icons-material/Timer';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Collapse from '@mui/material/Collapse';
+import Container from '@mui/material/Container';
+import Divider from '@mui/material/Divider';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import LinearProgress from '@mui/material/LinearProgress';
+import Paper from '@mui/material/Paper';
+import Tab from '@mui/material/Tab';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Tabs from '@mui/material/Tabs';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import 'leaflet/dist/leaflet.css';
 import React, { lazy, Suspense, useCallback, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
@@ -1458,9 +1454,6 @@ const DebugDailyAnalysis: React.FC = () => {
                                     <CardContent>
                                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
                                             <AssessmentIcon color="primary" />
-                                            <Typography variant="h6">
-                                                📝 Texto Explicativo de Cada Salida
-                                            </Typography>
                                             <Tooltip
                                                 title={
                                                     <Box>

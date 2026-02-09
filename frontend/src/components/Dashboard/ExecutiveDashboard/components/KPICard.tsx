@@ -100,7 +100,7 @@ export const KPICard: React.FC<KPICardProps> = ({
 
     return (
         <div
-            className={`${getCardBackgroundClass(colorClass)} p-2.5 rounded-xl ${getBorder3DStyles(colorClass)} hover:shadow-lg transition-all duration-200 min-h-[115px] flex flex-col justify-between ${onClick ? 'cursor-pointer' : ''} shadow-md`}
+            className={`${getCardBackgroundClass(colorClass)} p-2.5 rounded-xl ${getBorder3DStyles(colorClass)} transition-all duration-200 min-h-[115px] flex flex-col justify-between shadow-md ${onClick ? 'cursor-pointer hover:shadow-lg hover:-translate-y-0.5' : ''}`}
             style={{
                 border: `2px solid ${getBorderColor(colorClass)}`
             }}
