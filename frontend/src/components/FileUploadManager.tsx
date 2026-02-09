@@ -255,7 +255,7 @@ const FileUploadManager: React.FC = () => {
                                     <li>Todas las sesiones</li>
                                     <li>Todas las mediciones (GPS, Rotativo, Estabilidad)</li>
                                     <li>Todos los eventos de estabilidad</li>
-                                    <li>Todas las violaciones de velocidad</li>
+                                    <li>Todos los excesos de velocidad</li>
                                     <li>Todos los segmentos operacionales</li>
                                 </Box>
                                 <Typography variant="body2" color="error" sx={{ mt: 2, fontWeight: 'bold' }}>
@@ -314,7 +314,7 @@ const FileUploadManager: React.FC = () => {
                                     <li>Todas las sesiones del vehículo</li>
                                     <li>Todas las mediciones (GPS, Rotativo, Estabilidad)</li>
                                     <li>Todos los eventos de estabilidad</li>
-                                    <li>Todas las violaciones de velocidad</li>
+                                    <li>Todos los excesos de velocidad</li>
                                 </Box>
                                 <Typography variant="body2" color="warning" sx={{ mt: 2, fontWeight: 'bold' }}>
                                     Esta acción NO se puede deshacer.

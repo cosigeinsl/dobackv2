@@ -29,7 +29,7 @@ import {
 } from 'react-leaflet';
 import { SpeedViolation } from '../../types/deviceControl';
 
-// Configuración de iconos personalizados para violaciones de velocidad (no utilizado actualmente)
+// Configuración de iconos personalizados para excesos de velocidad (no utilizado actualmente)
 // const createSpeedIcon = (violationType: string, rotativoOn: boolean) => {
 //     // Implementación comentada para evitar warnings de linting
 // };
@@ -54,7 +54,7 @@ const MapUpdater: React.FC<{ center: [number, number]; zoom: number }> = ({ cent
     return null;
 };
 
-// Función para obtener color basado en el tipo de violación
+// Función para obtener color basado en el tipo de exceso
 const getViolationColor = (violationType: string): string => {
     switch (violationType) {
         case 'grave': return '#d32f2f';
@@ -111,11 +111,11 @@ export const AdvancedSpeedAnalysisMap: React.FC<AdvancedSpeedAnalysisMapProps> =
     const [parkFilter, setParkFilter] = useState<'all' | 'in' | 'out'>('all');
     const [roadTypeFilter, setRoadTypeFilter] = useState<string>('all');
 
-    // Procesar datos de violaciones
+    // Procesar datos de excesos
     const processedData = useMemo(() => {
         if (!violations || violations.length === 0) return { violations: [], clusters: [] };
 
-        // Filtrar por tipo de violación
+        // Filtrar por tipo de exceso
         let filteredViolations = violations;
         if (selectedViolationType !== 'all') {
             filteredViolations = violations.filter(v => v.violationType === selectedViolationType);
@@ -220,7 +220,7 @@ export const AdvancedSpeedAnalysisMap: React.FC<AdvancedSpeedAnalysisMapProps> =
         return Array.from(types);
     }, [violations]);
 
-    // Manejar click en violación
+    // Manejar click en exceso
     const handleViolationClick = useCallback((violation: SpeedViolation) => {
         if (onViolationClick) {
             onViolationClick(violation);
@@ -307,13 +307,13 @@ export const AdvancedSpeedAnalysisMap: React.FC<AdvancedSpeedAnalysisMapProps> =
                     {/* Filtros principales */}
                     <Box className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-4">
                         <FormControl fullWidth size="small">
-                            <InputLabel>Tipo de Violación</InputLabel>
+                            <InputLabel>Tipo de Exceso</InputLabel>
                             <Select
                                 value={selectedViolationType}
                                 onChange={(e) => setSelectedViolationType(e.target.value as any)}
-                                label="Tipo de Violación"
+                                label="Tipo de Exceso"
                             >
-                                <MenuItem value="all">Todas las Violaciones</MenuItem>
+                                <MenuItem value="all">Todos los Excesos</MenuItem>
                                 <MenuItem value="grave">Graves</MenuItem>
                                 <MenuItem value="correcto">Correctas</MenuItem>
                                 <MenuItem value="leve">Leves</MenuItem>
@@ -410,7 +410,7 @@ export const AdvancedSpeedAnalysisMap: React.FC<AdvancedSpeedAnalysisMapProps> =
                     {/* Estadísticas */}
                     <Box className="flex gap-2 mb-4">
                         <Chip
-                            label={`${stats.total} violaciones`}
+                            label={`${stats.total} excesos`}
                             size="small"
                             color="primary"
                             variant="outlined"
@@ -480,10 +480,10 @@ export const AdvancedSpeedAnalysisMap: React.FC<AdvancedSpeedAnalysisMapProps> =
                                 <Popup>
                                     <Box className="p-2">
                                         <Typography variant="subtitle2" className="mb-1 font-bold">
-                                            Cluster de Violaciones
+                                            Cluster de Excesos
                                         </Typography>
                                         <Typography variant="body2" className="mb-1">
-                                            <strong>Violaciones:</strong> {cluster.count}
+                                            <strong>Excesos:</strong> {cluster.count}
                                         </Typography>
                                         <Typography variant="body2" className="mb-1">
                                             <strong>Intensidad:</strong> {Math.round(cluster.intensity * 100)}%
@@ -494,12 +494,12 @@ export const AdvancedSpeedAnalysisMap: React.FC<AdvancedSpeedAnalysisMapProps> =
                                     </Box>
                                 </Popup>
                                 <LeafletTooltip>
-                                    {cluster.count} violaciones - Intensidad: {Math.round(cluster.intensity * 100)}%
+                                    {cluster.count} excesos - Intensidad: {Math.round(cluster.intensity * 100)}%
                                 </LeafletTooltip>
                             </CircleMarker>
                         ))}
 
-                        {/* Violaciones individuales */}
+                        {/* Excesos individuales */}
                         {processedData.violations.map((violation, index) => (
                             <CircleMarker
                                 key={`violation-${violation.id}-${index}`}
@@ -518,7 +518,7 @@ export const AdvancedSpeedAnalysisMap: React.FC<AdvancedSpeedAnalysisMapProps> =
                                 <Popup>
                                     <Box className="p-2">
                                         <Typography variant="subtitle2" className="mb-1 font-bold">
-                                            Violación de Velocidad
+                                            Exceso de Velocidad
                                         </Typography>
                                         <Typography variant="body2" className="mb-1">
                                             <strong>Vehículo:</strong> {violation.vehicleName}

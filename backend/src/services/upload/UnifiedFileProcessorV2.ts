@@ -2155,7 +2155,7 @@ export class UnifiedFileProcessorV2 {
                 logger.warn(`⚠️ Error calculando segmentos de claves para sesión ${sessionId}:`, error?.message);
             }
 
-            // 3. ✅ VIOLACIONES DE VELOCIDAD (HABILITADO)
+            // 3. ✅ EXCESOS DE VELOCIDAD (HABILITADO)
             // Usa detectarExcesosSesion que ya tiene optimizaciones (cache, deduplicación, etc.)
             try {
                 const { detectarExcesosSesion } = await import('../speedAnalyzer');
@@ -2186,7 +2186,7 @@ export class UnifiedFileProcessorV2 {
                             }
                         });
 
-                        // ✅ NUEVO: Filtrar violaciones dentro de geocercas (parques o talleres)
+                        // ✅ NUEVO: Filtrar excesos dentro de geocercas (parques o talleres)
                         const speedViolationsData: any[] = [];
                         let descartadasPorGeocerca = 0;
 
@@ -2281,7 +2281,7 @@ export class UnifiedFileProcessorV2 {
                                     }
                                 }
                             } catch (geoError: any) {
-                                logger.warn(`⚠️ Error verificando geocercas para violaciones de velocidad en sesión ${sessionId}: ${geoError.message}`);
+                                logger.warn(`⚠️ Error verificando geocercas para excesos de velocidad en sesión ${sessionId}: ${geoError.message}`);
                                 // En caso de error, no filtrar (mejor guardar que perder datos)
                                 pointsInsideGeofences = new Set();
                             }
@@ -2291,7 +2291,7 @@ export class UnifiedFileProcessorV2 {
                         for (let idx = 0; idx < excesos.length; idx++) {
                             if (pointsInsideGeofences.has(idx)) {
                                 const exceso = excesos[idx];
-                                logger.debug(`🚫 Violación de velocidad descartada (dentro de geocerca): ${exceso.velocidad} km/h en (${exceso.lat}, ${exceso.lon})`);
+                                logger.debug(`🚫 Exceso de velocidad descartado (dentro de geocerca): ${exceso.velocidad} km/h en (${exceso.lat}, ${exceso.lon})`);
                                 descartadasPorGeocerca++;
                                 continue;
                             }
@@ -2339,7 +2339,7 @@ export class UnifiedFileProcessorV2 {
                                 }
                             } catch (deleteError: any) {
                                 // Ignorar errores si no existen registros previos
-                                logger.debug(`⚠️ Error eliminando violaciones previas para sesión ${sessionId}:`, deleteError?.message);
+                                logger.debug(`⚠️ Error eliminando excesos previos para sesión ${sessionId}:`, deleteError?.message);
                             }
 
                             try {
@@ -2370,24 +2370,24 @@ export class UnifiedFileProcessorV2 {
                             } catch (createError: any) {
                                 // Si es error de duplicado (P2002), ignorar (idempotencia)
                                 if (createError?.code === 'P2002') {
-                                    logger.debug(`ℹ️ Violaciones duplicadas para sesión ${sessionId}, omitiendo.`);
+                                    logger.debug(`ℹ️ Excesos duplicados para sesión ${sessionId}, omitiendo.`);
                                 } else {
                                     throw createError;
                                 }
                             }
 
-                            logger.info(`✅ ${speedViolationsData.length} violaciones de velocidad guardadas para sesión ${sessionId} (${descartadasPorGeocerca} descartadas por estar en geocercas)`);
+                            logger.info(`✅ ${speedViolationsData.length} excesos de velocidad guardados para sesión ${sessionId} (${descartadasPorGeocerca} descartados por estar en geocercas)`);
                         } else {
-                            logger.info(`✅ ${descartadasPorGeocerca} violaciones de velocidad descartadas (todas dentro de geocercas)`);
+                            logger.info(`✅ ${descartadasPorGeocerca} excesos de velocidad descartados (todos dentro de geocercas)`);
                         }
 
-                        logger.info(`✅ ${excesos.length} violaciones de velocidad guardadas para sesión ${sessionId}`);
+                        logger.info(`✅ ${excesos.length} excesos de velocidad guardados para sesión ${sessionId}`);
                     }
                 } else {
                     logger.debug(`   ℹ️ No se detectaron excesos de velocidad para sesión ${sessionId}`);
                 }
             } catch (error: any) {
-                logger.warn(`⚠️ Error analizando violaciones de velocidad para sesión ${sessionId}:`, error?.message);
+                logger.warn(`⚠️ Error analizando excesos de velocidad para sesión ${sessionId}:`, error?.message);
                 // No fallar el procesamiento completo por un error en velocidad
             }
 

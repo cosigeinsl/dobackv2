@@ -177,9 +177,10 @@ export const CasosEstudioPage: React.FC = () => {
             const response = await apiService.get('/api/case-studies', { params });
 
             if (response.success && response.data) {
-                logger.info('✅ Casos cargados:', response.data.length);
+                const data = response.data as { length?: number; cases?: unknown[] } | unknown[];
+                logger.info('✅ Casos cargados:', Array.isArray(data) ? data.length : (data as { cases?: unknown[] }).cases?.length ?? 0);
                 // Asegurar que correctAnswers se parsea si viene como string
-                const casesData = Array.isArray(response.data) ? response.data : (response.data.cases || []);
+                const casesData = Array.isArray(data) ? data : ((data as { cases?: unknown[] }).cases || []);
                 const parsedCases = casesData.map((c: any) => ({
                     ...c,
                     correctAnswers: typeof c.correctAnswers === 'string'
@@ -275,13 +276,13 @@ export const CasosEstudioPage: React.FC = () => {
             const response = await apiService.post(`/api/case-studies/${id}/favorite`, {});
 
             if (response.success) {
-                // Actualizar en el estado local
+                const data = response.data as { isFavorite?: boolean };
                 setCases(cases.map(c =>
-                    c.id === id ? { ...c, isFavorite: response.data.isFavorite } : c
+                    c.id === id ? { ...c, isFavorite: data.isFavorite ?? false } : c
                 ));
                 setSnackbar({
                     open: true,
-                    message: response.data.isFavorite ? 'Añadido a favoritos' : 'Eliminado de favoritos',
+                    message: data.isFavorite ? 'Añadido a favoritos' : 'Eliminado de favoritos',
                     severity: 'success'
                 });
             }

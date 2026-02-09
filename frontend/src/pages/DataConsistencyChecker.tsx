@@ -54,6 +54,7 @@ interface ComparisonData {
         dailyReport: any;
         panelKPI: any;
         sessions: any[];
+        missions?: any[];
     };
 }
 

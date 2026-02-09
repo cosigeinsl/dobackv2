@@ -144,8 +144,7 @@ export const useTelemetryDashboard = () => {
         setLoadingSessions(true);
         try {
             const response = await apiService.get<TelemetrySessionSummary[]>('/api/telemetry/sessions/recent', {
-                vehicleId,
-                limit: 50
+                params: { vehicleId, limit: 50 }
             });
 
             if (response.success) {
@@ -180,7 +179,7 @@ export const useTelemetryDashboard = () => {
                 }),
                 apiService.get<{ organizationId: string; vehicles: TelemetryVehicle[]; parks: TelemetryPark[]; zones: TelemetryZone[] }>(
                     '/api/telemetry/organization-info',
-                    { organizationId }
+                    { params: { organizationId } }
                 )
             ]);
 

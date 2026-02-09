@@ -360,7 +360,7 @@ const CACHE_CONFIG: Record<string, CacheConfig> = {
     'speed': {
         ttl: 120 * 1000,
         maxSize: 200,
-        description: 'Violaciones de velocidad, TTL medio'
+        description: 'Excesos de velocidad, TTL medio'
     },
     'sessions': {
         ttl: 60 * 1000,
@@ -532,7 +532,7 @@ export async function unifiedCacheMiddleware(req: Request, res: Response, next: 
 
             // ✅ Si el cache está vacío (entrada antigua o corrupta), eliminar y bypass para re-fetch
             if (violationsCount === 0) {
-                logger.warn('⚠️ unifiedCacheMiddleware - Cache HIT pero SIN violaciones (cache vacío) - BYPASSING CACHE', {
+                logger.warn('⚠️ unifiedCacheMiddleware - Cache HIT pero SIN excesos (cache vacío) - BYPASSING CACHE', {
                     key: cacheKey,
                     cachedDataKeys: cachedData && typeof cachedData === 'object' ? Object.keys(cachedData) : [],
                     cachedDataPreview: JSON.stringify(cachedData).substring(0, 300)
@@ -598,7 +598,7 @@ export async function unifiedCacheMiddleware(req: Request, res: Response, next: 
             const responseData = typeof data === 'string' ? JSON.parse(data) : data;
 
             if (responseData && responseData.success && responseData.data) {
-                // ✅ Para violations: solo cachear si hay violaciones; evitar cache vacío que provoca BYPASSING CACHE
+                // ✅ Para violations: solo cachear si hay excesos; evitar cache vacío que provoca BYPASSING CACHE
                 const isViolationsPath = req.path.includes('/violations');
                 // ✅ Para sesiones/visor: no cachear respuestas vacías (p. ej. día 8 enero sin cache previo) para permitir re-fetch
                 const isSessionsPath = req.path.includes('visor/bootstrap') || (req.path.includes('/sessions') && !req.path.includes('/sessions/'));

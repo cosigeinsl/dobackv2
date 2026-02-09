@@ -334,7 +334,7 @@ Ya existe un script listo para usar: `scripts/utils/deploy-ssh.ps1`
 ```bash
 # En tu VPS Ubuntu
 cd /home/deploy
-git clone https://github.com/TU_USUARIO/DobackSoft.git dobacksoft
+git clone https://github.com/hermoso92/DobackSoft.git dobacksoft
 cd dobacksoft
 ```
 

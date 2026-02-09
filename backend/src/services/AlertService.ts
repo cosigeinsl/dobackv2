@@ -41,7 +41,9 @@ export class AlertService {
 
     /**
      * Verificar archivos faltantes para una fecha específica
-     * Ejecutar frecuentemente durante el día para alertas en tiempo real
+     * Ejecutar frecuentemente durante el día para alertas en tiempo real.
+     * Considera tanto ArchivoSubido (upload manual/API) como IngestionJob (ingesta automática),
+     * para no marcar como faltantes archivos que ya están detectados o en cola.
      */
     static async checkMissingFilesForDate(targetDate: Date): Promise<any[]> {
         try {
@@ -78,7 +80,7 @@ export class AlertService {
                 });
 
             for (const vehicle of vehicles) {
-                // Verificar archivos subidos en la fecha objetivo
+                // 1) Archivos subidos vía upload manual/API (tabla ArchivoSubido)
                 const uploadedFiles = await prisma.archivoSubido.findMany({
                     where: {
                         vehiculoId: vehicle.id,
@@ -92,7 +94,31 @@ export class AlertService {
                     }
                 });
 
-                const uploadedTypes = [...new Set(uploadedFiles.map(f => f.tipo))];
+                // 2) Archivos detectados por ingesta automática (tabla IngestionJob)
+                // Si solo se mira ArchivoSubido, los archivos que entran por carpeta/FTP nunca cuentan
+                // y siempre se generan alertas de "faltantes" aunque los archivos estén en PENDING/COMPLETED.
+                let ingestionJobTypes: string[] = [];
+                try {
+                    const jobs = await prisma.ingestionJob.findMany({
+                        where: {
+                            vehicleId: vehicle.id,
+                            detectedAt: {
+                                gte: checkDate,
+                                lte: endOfCheckDate
+                            },
+                            status: { in: ['PENDING', 'COMPLETED'] }
+                        },
+                        select: { fileType: true }
+                    });
+                    ingestionJobTypes = jobs.map(j => j.fileType);
+                } catch (err: any) {
+                    logger.warn('No se pudo consultar IngestionJob para archivos faltantes', { vehicleId: vehicle.id, error: err?.message });
+                }
+
+                const uploadedTypes = [...new Set([
+                    ...uploadedFiles.map(f => f.tipo),
+                    ...ingestionJobTypes
+                ])];
                 const missingTypes = expectedFileTypes.filter(type => !uploadedTypes.includes(type));
 
                 // Solo crear alerta si faltan archivos Y es un día laboral (no crear alertas para días futuros)

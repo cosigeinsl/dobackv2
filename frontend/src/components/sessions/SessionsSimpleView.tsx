@@ -267,7 +267,7 @@ export const SessionsSimpleView: React.FC = () => {
                         const violations = speedViolationsResponse.data?.violations ||
                             speedViolationsResponse.data?.data?.violations || [];
 
-                        logger.info('🔍 Violaciones de velocidad recibidas:', {
+                        logger.info('🔍 Excesos de velocidad recibidos:', {
                             total: violations.length,
                             conSessionId: violations.filter((v: any) => v.sessionId).length,
                             selectedSessionId

@@ -79,17 +79,25 @@ export function useOverspeedEvents(telemetry: TelemetryPoint[], canData: CanPoin
                 if (speedKmh > limit + tolerance) {
                     const ts = typeof point.timestamp === 'number' ? point.timestamp : Date.parse(point.timestamp);
                     newEvents.push({
-                        lat: point.latitude,
-                        lon: point.longitude,
+                        id: `overspeed-${point.timestamp}-${counter}`,
+                        sessionId: '',
+                        type: 'lateral_instability' as const,
+                        severity: 'medium' as const,
+                        duration: 0,
+                        maxAcceleration: 0,
                         timestamp: new Date(ts).toISOString(),
-                        tipos: ["limite_superado_velocidad"],
-                        valores: { velocidad_vehiculo: speedKmh, limite_via: limit },
-                        can: nearCan ? {
-                            engineRPM: nearCan.engineRPM,
-                            vehicleSpeed: speedKmh,
-                            rotativo: nearCan.rotativo
-                        } : undefined,
-                    });
+                        location: { lat: point.latitude, lng: point.longitude },
+                        context: { speed: speedKmh, heading: 0 },
+                        metadata: {
+                            tipos: ["limite_superado_velocidad"],
+                            valores: { velocidad_vehiculo: speedKmh, limite_via: limit },
+                            can: nearCan ? {
+                                engineRPM: nearCan.engineRPM,
+                                vehicleSpeed: speedKmh,
+                                rotativo: nearCan.rotativo
+                            } : undefined,
+                        },
+                    } as StabilityEvent);
                     logger.debug(`[Overspeed] Evento: velocidad=${speedKmh.toFixed(1)} km/h, límite=${limit} km/h`);
                 }
 

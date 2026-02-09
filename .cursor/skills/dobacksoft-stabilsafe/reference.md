@@ -90,5 +90,11 @@ URLs útiles: Swagger UI `http://localhost:9998/api-docs/`, spec crudo `http://l
 
 - **API**: `frontend/src/config/api.ts`, headers `organizationId`, variables de entorno para URLs, timeout configurable.
 - **Logging**: niveles info/error/warn/debug; captura de errores con contexto.
-- **Seguridad**: cookies httpOnly JWT, CSRF, S3 presigned SSE-KMS, filtrado por organización.
+- **Seguridad**: cookies httpOnly JWT, CSRF, S3 presigned SSE-KMS, filtrado por organización. Reporte de vulnerabilidades: SECURITY.md en la raíz del repo.
 - **Performance**: lazy loading, tree-shaking, componentes <300 líneas, bundle <300 KB sin justificar.
+
+## GitHub (Actions, PRs, Dependabot)
+
+- **CI:** `.github/workflows/ci.yml` — build backend/frontend, tests, Prisma (schema en raíz `prisma/schema.prisma`). Se ejecuta solo en push a `main` y en PRs que tengan como base `main`.
+- **PRs:** Plantilla en `.github/PULL_REQUEST_TEMPLATE.md` con checklist DobackSoft. Validación en `pr-validation.yml` (título, archivos prohibidos, console.log, URLs hardcodeadas).
+- **Dependabot:** `.github/dependabot.yml` — revisor/asignado: hermoso92. Repo: hermoso92/DobackSoft. Configuración: `.github/CONFIGURACION_GITHUB_ACTIONS.md`.

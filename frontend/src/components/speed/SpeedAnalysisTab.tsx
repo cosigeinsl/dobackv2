@@ -53,7 +53,7 @@ interface SpeedAnalysisTabProps {
 
 // ✅ P0 CRÍTICO: MapUpdater movido a componente compartido en components/maps/MapUpdater.tsx
 
-// Componente memoizado para marcadores de violación
+// Componente memoizado para marcadores de exceso de velocidad
 const ViolationMarker: React.FC<{
     violation: SpeedViolation;
     getViolationColor: (type: string) => string;
@@ -69,7 +69,7 @@ const ViolationMarker: React.FC<{
 
     // ✅ VALIDACIÓN: Solo renderizar si las coordenadas son válidas (después de hooks)
     if (!isValidCoordinate(violation.lat, violation.lng)) {
-        logger.warn('Violación con coordenadas inválidas omitida', {
+        logger.warn('Exceso de velocidad con coordenadas inválidas omitida', {
             violationId: violation.id,
             lat: violation.lat,
             lng: violation.lng
@@ -255,7 +255,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
         }
     });
 
-    // Extraer datos del hook y normalizar violaciones
+    // Extraer datos del hook y normalizar excesos
     const violations = useMemo(() => {
         if (!violationsData || violationsData.length === 0) return [];
         return normalizeBackendViolations(violationsData as any[]);
@@ -415,17 +415,17 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
 
     // Exportar reporte detallado a PDF
     /**
-     * Calcula el centro del mapa dinámicamente basado en las violaciones
-     * Prioridad: 1) Centro de violaciones, 2) Parque del vehículo, 3) Madrid centro
+     * Calcula el centro del mapa dinámicamente basado en los excesos
+     * Prioridad: 1) Centro de excesos, 2) Parque del vehículo, 3) Madrid centro
      */
     const calculateMapCenter = useCallback((): [number, number] => {
-        // 1. Si hay violaciones, calcular centro basado en ellas
+        // 1. Si hay excesos, calcular centro basado en ellos
         if (violations.length > 0) {
             const validViolations = violations.filter(v => v.lat && v.lng && !isNaN(v.lat) && !isNaN(v.lng));
             if (validViolations.length > 0) {
                 const avgLat = validViolations.reduce((sum, v) => sum + v.lat, 0) / validViolations.length;
                 const avgLng = validViolations.reduce((sum, v) => sum + v.lng, 0) / validViolations.length;
-                logger.info('Centro del mapa calculado desde violaciones', {
+                logger.info('Centro del mapa calculado desde excesos', {
                     avgLat,
                     avgLng,
                     violationsCount: validViolations.length
@@ -449,7 +449,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
         // }
 
         // 3. Fallback a Madrid centro
-        logger.warn('Usando centro por defecto (Madrid centro) - no hay violaciones disponibles');
+        logger.warn('Usando centro por defecto (Madrid centro) - no hay excesos disponibles');
         return [40.5149, -3.7578];
     }, [violations]);
 
@@ -470,7 +470,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                             ? violations.reduce((sum, v) => sum + (v.speed - v.speedLimit), 0) / violations.length
                             : 0);
 
-                        // Arrays solo para tablas detalladas (filas por violación)
+                        // Arrays solo para tablas detalladas (filas por exceso)
                         const graveViolations = violations.filter(v => v.violationType === 'grave');
                         const moderadaViolations = violations.filter(v => v.violationType === 'moderada');
                         const leveViolations = violations.filter(v => v.violationType === 'leve');
@@ -506,7 +506,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                 value: typeof avgExcess === 'number' ? avgExcess.toFixed(2) : String(avgExcess),
                                 unit: 'km/h',
                                 category: (typeof avgExcess === 'number' ? avgExcess : 0) > 15 ? 'warning' : 'success',
-                                description: 'Promedio de exceso de velocidad en todas las violaciones. Indica el nivel general de cumplimiento de limites.'
+                                description: 'Promedio de exceso de velocidad en todos los excesos. Indica el nivel general de cumplimiento de límites.'
                             },
                             {
                                 title: 'Excesos con Rotativo Encendido',
@@ -654,7 +654,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
 
                                 tables.push({
                                     title: 'Resumen por Vehículo',
-                                    subtitle: 'Distribución de violaciones según vehículo',
+                                    subtitle: 'Distribución de excesos según vehículo',
                                     headers: ['Vehículo', 'Total', 'Graves', 'Moderadas', 'Leves', 'Exceso Promedio'],
                                     rows: vehicleRows,
                                     footerText: `Total vehículos: ${formatNumber(vehicleRows.length)}`,
@@ -672,7 +672,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                 if (typeChartImage) {
                                     charts.push({
                                         type: 'bar',
-                                        title: 'Distribución por Tipo de Violación',
+                                        title: 'Distribución por Tipo de Exceso',
                                         subtitle: 'Número de excesos según severidad',
                                         image: typeChartImage
                                     });
@@ -684,7 +684,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                     charts.push({
                                         type: 'bar',
                                         title: 'Análisis por Vehículo',
-                                        subtitle: 'Violaciones por vehículo',
+                                        subtitle: 'Excesos por vehículo',
                                         image: vehicleChartImage
                                     });
                                 }
@@ -723,8 +723,8 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                             charts,
                             mapData: mapImage ? {
                                 type: 'speed' as const,
-                                center: calculateMapCenter(), // ✅ Calcula dinámicamente basado en violaciones
-                                zoom: violations.length > 0 ? 13 : 12, // ✅ Zoom más cercano si hay violaciones
+                                center: calculateMapCenter(), // ✅ Calcula dinámicamente basado en excesos
+                                zoom: violations.length > 0 ? 13 : 12, // ✅ Zoom más cercano si hay excesos
                                 points: violations.length,
                                 image: mapImage
                             } : undefined,
@@ -944,7 +944,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                         </div>
                     </div>
 
-                    {/* Filtro de tipo de violación */}
+                    {/* Filtro de tipo de exceso */}
                     <div>
                         <label className="block text-xs font-medium text-slate-700 mb-1">
                             Clasificación
@@ -1120,7 +1120,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                     onResetView={handleResetView}
                                 />
 
-                                {/* Violaciones con clustering */}
+                                {/* Excesos con clustering */}
                                 <MarkerClusterGroup
                                     chunkedLoading
                                     zoomToBoundsOnClick={false}
@@ -1131,7 +1131,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                         .filter((violation) => {
                                             const valid = isValidCoordinate(violation.lat, violation.lng);
                                             if (!valid) {
-                                                logger.warn('Violación filtrada por coordenadas inválidas', {
+                                                logger.warn('Exceso filtrado por coordenadas inválidas', {
                                                     violationId: violation.id,
                                                     lat: violation.lat,
                                                     lng: violation.lng
@@ -1167,7 +1167,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                 style={{ fontSize: '0.75rem' }}
                             >
                                 <option value="default">Orden: Por defecto (ranking)</option>
-                                <option value="total">Orden: Total violaciones</option>
+                                <option value="total">Orden: Total excesos</option>
                                 <option value="excess">Orden: Exceso promedio</option>
                                 <option value="grave">Orden: Graves</option>
                             </select>

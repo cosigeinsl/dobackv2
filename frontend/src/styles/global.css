@@ -64,7 +64,7 @@ body {
     background: #fff;
 }
 
-/* Barra de filtros global - Centralizada en MainLayout */
+/* Barra de filtros global - Fija como el menú, debajo de la nav */
 .global-filters-bar {
     position: fixed !important;
     top: 60px !important;
@@ -72,7 +72,8 @@ body {
     right: 0 !important;
     width: 100% !important;
     z-index: 999 !important;
-    background-color: #ffffff !important;
+    background: transparent !important;
+    background-color: transparent !important;
     margin: 0 !important;
     padding: 0 !important;
 }

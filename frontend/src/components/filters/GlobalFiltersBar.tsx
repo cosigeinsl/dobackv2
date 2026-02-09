@@ -272,23 +272,23 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
         return `Vehículos seleccionados (${selectedVehiclesList.length}): ${vehicleNames}${remaining}`;
     }, [filters.vehicles, vehicles]);
 
-    // ✅ ESTILOS COMPARTIDOS - Centralizados para evitar repetición
+    // ✅ ESTILOS COMPARTIDOS - Altura mínima para barra compacta (28px)
     const commonInputStyles = {
-        height: '32px',
-        minHeight: '32px',
-        maxHeight: '32px',
+        height: '28px',
+        minHeight: '28px',
+        maxHeight: '28px',
         backgroundColor: '#ffffff',
         borderRadius: '4px',
         margin: 0,
         padding: 0,
         '& .MuiOutlinedInput-root': {
-            height: '32px',
+            height: '28px',
             margin: 0,
             padding: 0,
             backgroundColor: '#ffffff',
             '& fieldset': {
                 borderColor: 'rgba(30, 58, 138, 0.3)',
-                height: '32px'
+                height: '28px'
             },
             '&:hover fieldset': {
                 borderColor: 'rgba(30, 58, 138, 0.6)'
@@ -299,8 +299,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
             }
         },
         '& .MuiInputBase-input': {
-            padding: '4px 8px',
-            height: '32px',
+            padding: '2px 8px',
+            height: '28px',
             fontSize: '0.75rem',
             fontWeight: 600,
             color: '#1e3a8a'
@@ -309,7 +309,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
             fontSize: '0.75rem',
             fontWeight: 600,
             color: '#1e3a8a',
-            transform: 'translate(14px, 10px) scale(0.75)',
+            transform: 'translate(14px, 8px) scale(0.75)',
             backgroundColor: '#ffffff',
             padding: '0 4px',
             '&.MuiInputLabel-shrink': {
@@ -321,8 +321,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
 
     const commonButtonStyles = {
         fontSize: '0.75rem',
-        height: '32px',
-        minHeight: '32px',
+        height: '28px',
+        minHeight: '28px',
         textTransform: 'none',
         fontWeight: 600
     };
@@ -334,18 +334,20 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
             <Box
                 className="global-filters-bar"
                 component="div"
+                style={{ background: 'transparent', backgroundColor: 'transparent' }}
                 sx={{
                     width: '100%',
-                    minHeight: isVisorBar ? '44px' : '52px',
-                    backgroundColor: '#ffffff',
-                    borderBottom: '1px solid rgba(14, 165, 233, 0.2)',
-                    boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
+                    minHeight: '36px',
+                    background: 'transparent',
+                    backgroundColor: 'transparent',
+                    borderBottom: '1px solid rgba(14, 165, 233, 0.15)',
+                    boxShadow: 'none',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    padding: isVisorBar ? '4px 10px' : '6px 16px',
+                    padding: '4px 10px',
                     boxSizing: 'border-box',
-                    gap: isVisorBar ? '4px' : '8px',
+                    gap: '6px',
                     flexWrap: 'nowrap',
                     overflowX: 'auto',
                     overflowY: 'hidden',
@@ -470,16 +472,16 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     </Box>
                 )}
 
-                {/* ✅ GRUPO 2: Filtros principales (Parque, Vehículos, Fechas) */}
+                {/* ✅ GRUPO 2: Filtros principales (Parque, Vehículos, Fechas) - anchos y estilos unificados */}
                 <Box sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: isVisorBar ? '4px' : '8px',
+                    gap: '8px',
                     flexShrink: 1,
                     flex: 1,
                     minWidth: 0
                 }}>
-                    {/* Autocomplete Parque - selector único, ancho cómodo */}
+                    {/* Autocomplete Parque - ancho fijo, mismo estilo que vehículos */}
                     {!hideParks && (
                         <Autocomplete
                             className="global-filters-park-autocomplete"
@@ -489,43 +491,45 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             onChange={(_, newValue: any) => selectFireStation(newValue?.id || '')}
                             size="small"
                             sx={{
-                                minWidth: isVisorBar ? '120px' : '170px',
-                                flexShrink: isVisorBar ? 1 : 0,
+                                minWidth: '180px',
+                                width: '180px',
+                                flexShrink: 0,
+                                ...commonInputStyles,
                                 '& .MuiOutlinedInput-root': {
-                                    minHeight: '32px',
-                                    fontSize: '0.75rem',
-                                    fontWeight: 600,
-                                    bgcolor: 'white'
-                                },
-                                '& .MuiInputLabel-root': {
-                                    fontSize: '0.75rem',
-                                    fontWeight: 600,
-                                    color: '#1e3a8a'
+                                    height: '28px',
+                                    minHeight: '28px',
+                                    maxHeight: '28px'
                                 }
                             }}
                             slotProps={{
                                 popper: {
+                                    disablePortal: false,
+                                    sx: { zIndex: 10000 },
+                                    placement: 'bottom-start',
+                                    modifiers: [{ name: 'offset', options: { offset: [0, 4] } }]
+                                },
+                                paper: {
                                     sx: {
                                         zIndex: 10000,
-                                        '& .MuiAutocomplete-paper': {
-                                            zIndex: 10000,
-                                            maxHeight: '70vh'
-                                        }
-                                    },
-                                    placement: 'bottom-start'
+                                        minWidth: 180,
+                                        maxWidth: 280,
+                                        maxHeight: '70vh',
+                                        boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)'
+                                    }
                                 }
                             }}
                             renderInput={(params) => (
                                 <TextField
                                     {...params}
                                     label="Parque"
-                                    placeholder="Buscar parque..."
+                                    placeholder="Seleccionar"
+                                    InputLabelProps={{ ...params.InputLabelProps, shrink: true }}
                                 />
                             )}
                         />
                     )}
 
-                    {/* Autocomplete Vehículos: solo texto "Vehículo X +N", desplegable normal para elegir/quitar */}
+                    {/* Autocomplete Vehículos - mismo ancho fijo y estilo que parque */}
                     {!hideVehicles && (
                         <Autocomplete
                             className="global-filters-vehicles-autocomplete"
@@ -558,21 +562,17 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             disableClearable
                             size="small"
                             sx={{
-                                minWidth: isVisorBar ? '130px' : '200px',
-                                flexShrink: isVisorBar ? 1 : 0,
+                                minWidth: '220px',
+                                width: '220px',
+                                flexShrink: 0,
+                                ...commonInputStyles,
                                 '& .MuiOutlinedInput-root': {
-                                    minHeight: '32px',
-                                    fontSize: '0.75rem',
-                                    fontWeight: 600,
-                                    bgcolor: 'white'
+                                    height: '28px',
+                                    minHeight: '28px',
+                                    maxHeight: '28px'
                                 },
                                 '& .MuiAutocomplete-input': {
                                     minWidth: 0
-                                },
-                                '& .MuiInputLabel-root': {
-                                    fontSize: '0.75rem',
-                                    fontWeight: 600,
-                                    color: '#1e3a8a'
                                 }
                             }}
                             renderTags={(value) => {
@@ -596,25 +596,28 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             }}
                             slotProps={{
                                 popper: {
-                                    sx: {
-                                        zIndex: 10000,
-                                        '& .MuiAutocomplete-paper': {
-                                            zIndex: 10000,
-                                            backgroundColor: '#ffffff',
-                                            boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
-                                            minWidth: '260px',
-                                            maxHeight: '70vh'
-                                        }
-                                    },
+                                    disablePortal: false,
+                                    sx: { zIndex: 10000 },
                                     placement: 'bottom-start',
                                     modifiers: [{ name: 'offset', options: { offset: [0, 4] } }]
+                                },
+                                paper: {
+                                    sx: {
+                                        zIndex: 10000,
+                                        minWidth: 220,
+                                        maxWidth: 320,
+                                        maxHeight: '70vh',
+                                        backgroundColor: '#ffffff',
+                                        boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)'
+                                    }
                                 }
                             }}
                             renderInput={(params) => (
                                 <TextField
                                     {...params}
                                     label="Vehículos"
-                                    placeholder={filters.vehicles?.length ? '' : 'Seleccionar o buscar vehículo'}
+                                    placeholder={filters.vehicles?.length ? '' : 'Buscar o seleccionar'}
+                                    InputLabelProps={{ ...params.InputLabelProps, shrink: true }}
                                     inputProps={{
                                         ...params.inputProps,
                                         style: { ...(params.inputProps?.style as object), minWidth: 0 }
@@ -642,14 +645,12 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     size: 'small',
                                     sx: {
                                         ...commonInputStyles,
-                                        minWidth: isVisorBar ? '100px' : '118px',
-                                        flexShrink: isVisorBar ? 1 : 0
+                                        minWidth: '118px',
+                                        flexShrink: 0
                                     }
                                 },
                                 popper: {
-                                    sx: {
-                                        zIndex: 10000 // ✅ Z-index muy alto para estar por encima de todo
-                                    },
+                                    sx: { zIndex: 10000 },
                                     placement: 'bottom-start'
                                 },
                                 actionBar: {
@@ -696,24 +697,22 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     : undefined
                             }
                             slotProps={{
-                                textField: {
-                                    size: 'small',
-                                    sx: {
-                                        ...commonInputStyles,
-                                        minWidth: '118px',
-                                        flexShrink: 0
-                                    }
-                                },
-                                popper: {
-                                    sx: {
-                                        zIndex: 10000 // ✅ Z-index muy alto para estar por encima de todo
+                                    textField: {
+                                        size: 'small',
+                                        sx: {
+                                            ...commonInputStyles,
+                                            minWidth: '118px',
+                                            flexShrink: 0
+                                        }
                                     },
-                                    placement: 'bottom-start'
-                                },
-                                actionBar: {
-                                    actions: ['clear', 'today', 'cancel', 'accept']
-                                }
-                            }}
+                                    popper: {
+                                        sx: { zIndex: 10000 },
+                                        placement: 'bottom-start'
+                                    },
+                                    actionBar: {
+                                        actions: ['clear', 'today', 'cancel', 'accept']
+                                    }
+                                }}
                             onChange={(date) => {
                                 if (date) {
                                     const year = date.getFullYear();
@@ -741,15 +740,15 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     )}
                 </Box>
 
-                {/* ✅ GRUPO 3: Acciones (Vista Básica/Avanzada en Visor Operativo, Limpiar, PDF, etc.) - compactas en visor */}
+                {/* ✅ GRUPO 3: Acciones (Vista Básica/Avanzada, Limpiar, PDF) - tamaños uniformes */}
                 {(!hidePDFButton || showVistaToggle) && (
                     <Box sx={{
                         display: 'flex',
-                        gap: isVisorBar ? '4px' : '6px',
+                        gap: '6px',
                         alignItems: 'center',
                         flexShrink: 0
                     }}>
-                        {/* Botón Vista Básica/Avanzada - siempre icono + texto */}
+                        {/* Botón Vista Básica/Avanzada */}
                         {showVistaToggle && (
                             <Button
                                 variant={useAdvancedTimeline ? 'contained' : 'outlined'}
@@ -758,9 +757,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 startIcon={useAdvancedTimeline ? <TableChartIcon sx={{ fontSize: '1rem' }} /> : <ViewTimelineIcon sx={{ fontSize: '1rem' }} />}
                                 sx={{
                                     ...commonButtonStyles,
-                                    fontSize: isVisorBar ? '0.7rem' : '0.75rem',
-                                    minWidth: isVisorBar ? 'auto' : undefined,
-                                    px: isVisorBar ? 1 : 2
+                                    px: 2
                                 }}
                             >
                                 {useAdvancedTimeline ? 'Vista Básica' : 'Vista Avanzada'}
@@ -783,9 +780,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 startIcon={<AddCircleOutlineIcon sx={{ fontSize: '1rem' }} />}
                                 sx={{
                                     ...commonButtonStyles,
-                                    fontSize: isVisorBar ? '0.7rem' : '0.75rem',
-                                    minWidth: isVisorBar ? 'auto' : undefined,
-                                    px: isVisorBar ? 1 : 2,
+                                    px: 2,
                                     backgroundColor: '#2563eb',
                                     color: 'white',
                                     '&:hover': { backgroundColor: '#1d4ed8' }

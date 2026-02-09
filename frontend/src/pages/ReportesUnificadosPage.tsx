@@ -204,7 +204,7 @@ const ReportesUnificadosPage: React.FC = () => {
                 { name: 'startDate', type: 'date', label: 'Fecha Inicio', required: true },
                 { name: 'endDate', type: 'date', label: 'Fecha Fin', required: true },
                 { name: 'vehicleId', type: 'select', label: 'Vehículo', required: false, options: ['Todos', 'DOBACK027', 'DOBACK015', 'DOBACK042'] },
-                { name: 'includeViolations', type: 'boolean', label: 'Incluir Análisis de Violaciones', required: false, defaultValue: true }
+                { name: 'includeViolations', type: 'boolean', label: 'Incluir Análisis de Excesos', required: false, defaultValue: true }
             ]
         },
         // Visor Operativo

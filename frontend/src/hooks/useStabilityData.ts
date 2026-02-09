@@ -8,7 +8,7 @@ import { logger } from '../utils/logger';
 // El archivo se creará en src/workers/stabilityWorker.ts
 const StabilityWorker = typeof window !== 'undefined' && window.Worker ? new Worker(new URL('../workers/stabilityWorker.ts', import.meta.url), { type: 'module' }) : null;
 
-interface TelemetryData {
+export interface TelemetryData {
     timestamp: string;
     engineRPM: number;
     vehicleSpeed: number;

@@ -49,7 +49,7 @@ sudo usermod -aG www-data deploy
 # Como usuario deploy
 su - deploy
 cd /home/deploy
-git clone https://github.com/TU_USUARIO/DobackSoft.git dobacksoft
+git clone https://github.com/hermoso92/DobackSoft.git dobacksoft
 cd dobacksoft
 ```
 

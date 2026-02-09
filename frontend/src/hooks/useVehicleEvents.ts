@@ -39,17 +39,17 @@ export const useVehicleEvents = (vehicleId: string | null, sessionId: string | n
                     eventCount: eventsArr.length
                 });
 
-                // Mapear eventos al formato esperado
+                // Mapear eventos al formato esperado (StabilityEventDTO)
                 const mapped: StabilityEvent[] = eventsArr.map(ev => ({
                     id: ev.id || `${ev.timestamp}-${ev.lat}-${ev.lon}`,
-                    lat: ev.lat ?? ev.latitude ?? 0,
-                    lon: ev.lon ?? ev.longitude ?? 0,
-                    timestamp: ev.timestamp || ev.triggeredAt,
-                    tipos: ev.tipos || [ev.type || 'unknown'],
-                    valores: ev.valores || { value: ev.value ?? 0 },
-                    can: ev.can || undefined,
-                    level: ev.level,
-                    perc: ev.perc
+                    sessionId: sessionId ?? '',
+                    type: (ev.type as StabilityEvent['type']) || 'lateral_instability',
+                    severity: (ev.level as StabilityEvent['severity']) || 'medium',
+                    duration: 0,
+                    maxAcceleration: 0,
+                    timestamp: ev.timestamp || ev.triggeredAt || new Date().toISOString(),
+                    location: { lat: ev.lat ?? ev.latitude ?? 0, lng: ev.lon ?? ev.longitude ?? 0 },
+                    metadata: { tipos: ev.tipos || [ev.type || 'unknown'], valores: ev.valores || { value: ev.value ?? 0 }, can: ev.can, level: ev.level, perc: ev.perc }
                 }));
 
                 setEvents(mapped);

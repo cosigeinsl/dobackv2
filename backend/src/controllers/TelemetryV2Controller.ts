@@ -798,7 +798,7 @@ export class TelemetryV2Controller {
 
     /**
      * GET /api/telemetry/sessions/:id/speed-violations
-     * Lista las violaciones de velocidad detectadas para una sesión
+     * Lista los excesos de velocidad detectados para una sesión
      */
     getSessionSpeedViolations = async (req: Request, res: Response) => {
         try {
@@ -864,13 +864,13 @@ export class TelemetryV2Controller {
                 data: dto
             });
         } catch (error: any) {
-            logger.error('Error obteniendo violaciones de velocidad', {
+            logger.error('Error obteniendo excesos de velocidad', {
                 error: error.message,
                 sessionId: req.params.id
             });
             return res.status(500).json({
                 success: false,
-                error: 'Error al obtener las violaciones de velocidad'
+                error: 'Error al obtener los excesos de velocidad'
             });
         }
     };

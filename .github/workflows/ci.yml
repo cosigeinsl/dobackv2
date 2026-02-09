@@ -5,9 +5,9 @@ name: CI - Build y Tests
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main ]
   pull_request:
-    branches: [ main, develop ]
+    branches: [ main ]
 
 jobs:
   # ✅ Job 1: Verificar Backend
@@ -153,8 +153,8 @@ jobs:
     - name: 🗄️ Ejecutar migraciones de prueba
       working-directory: ./backend
       run: |
-        npx prisma migrate deploy --schema=prisma/schema.prisma
-        npx prisma generate --schema=prisma/schema.prisma
+        npx prisma migrate deploy --schema=../prisma/schema.prisma
+        npx prisma generate --schema=../prisma/schema.prisma
       env:
         DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
       
@@ -205,14 +205,13 @@ jobs:
       
     - name: 🔍 Validar Prisma Schema
       working-directory: ./backend
-      run: npx prisma validate
+      run: npx prisma validate --schema=../prisma/schema.prisma
       env:
-        # DATABASE_URL dummy para validación (no se usa realmente)
         DATABASE_URL: postgresql://user:password@localhost:5432/dummy
       
     - name: 📋 Generar cliente Prisma
       working-directory: ./backend
-      run: npx prisma generate
+      run: npx prisma generate --schema=../prisma/schema.prisma
 
   # ✅ Job 5: Reporte final
   report:

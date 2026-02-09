@@ -224,9 +224,9 @@ git push
 Edita `.github/dependabot.yml`:
 ```yaml
 reviewers:
-  - "TU_USUARIO_GITHUB"  # ← Cambiar esto
+  - "hermoso92"
 assignees:
-  - "TU_USUARIO_GITHUB"  # ← Cambiar esto
+  - "hermoso92"
 ```
 
 ---

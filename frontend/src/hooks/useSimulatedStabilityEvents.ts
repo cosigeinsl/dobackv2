@@ -114,26 +114,34 @@ export const useSimulatedStabilityEvents = (telemetryData: TelemetryData[] | nul
                 selectedIndices.add(randomIndex);
             }
 
-            // Generar eventos para los puntos seleccionados
-            const simulatedEvents: StabilityEvent[] = Array.from(selectedIndices).map(index => {
-                const point = telemetryData[index];
+            // Generar eventos para los puntos seleccionados (telemetryData son puntos con lat/lon/timestamp)
+            type PointWithCoords = { latitude?: number; longitude?: number; timestamp: string; vehicleSpeed?: number; speed?: number };
+            const simulatedEvents: StabilityEvent[] = Array.from(selectedIndices).map((index, i) => {
+                const point = telemetryData[index] as PointWithCoords;
                 const eventTypes = getRandomEventTypes();
 
                 // Simular CAN data realista
                 const canData = {
                     engineRPM: Math.round(getRandomValue(900, 2500)),
-                    vehicleSpeed: (point as any).vehicleSpeed ?? (point as any).speed ?? getRandomValue(10, 40),
+                    vehicleSpeed: point.vehicleSpeed ?? point.speed ?? getRandomValue(10, 40),
                     rotativo: Math.random() < 0.3 // 30% rotativo encendido
                 };
 
                 return {
-                    lat: point.latitude || 0,
-                    lon: point.longitude || 0,
+                    id: `sim-${index}-${i}`,
+                    sessionId: '',
+                    type: 'lateral_instability' as const,
+                    severity: 'medium' as const,
+                    duration: 0,
+                    maxAcceleration: 0,
                     timestamp: point.timestamp,
-                    tipos: eventTypes,
-                    valores: generateEventValues(eventTypes),
-                    description: eventTypes.map(t => EVENT_DESCRIPTIONS[t]).join(', '),
-                    can: canData
+                    location: { lat: point.latitude ?? 0, lng: point.longitude ?? 0 },
+                    metadata: {
+                        tipos: eventTypes,
+                        valores: generateEventValues(eventTypes),
+                        description: eventTypes.map(t => EVENT_DESCRIPTIONS[t]).join(', '),
+                        can: canData
+                    }
                 };
             });
 

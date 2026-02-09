@@ -623,7 +623,7 @@ class EnhancedPDFExportService {
                 yPosition += 5; // ✅ MEJORA: Espaciado antes de sección
                 yPosition = this.renderSpeedViolationsSection(pdf, exportData.speedViolations, margin, contentWidth, yPosition, checkPageBreak);
 
-                // ✅ NUEVO: Tablas separadas por tipo de violación
+                // ✅ NUEVO: Tablas separadas por tipo de exceso
                 checkPageBreak(100);
                 yPosition += 5; // ✅ MEJORA: Espaciado antes de tablas
                 yPosition = this.renderSpeedViolationsByType(pdf, exportData.speedViolations, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
@@ -958,7 +958,7 @@ class EnhancedPDFExportService {
         yPosition += 30;
 
         // ✅ CORRECCIÓN: Eliminar tabla "DETALLE DE EXCESOS DE VELOCIDAD" (Hora, Ubicación, etc.)
-        // La tabla "Violaciones Detalladas" con más información se renderiza desde exportData.tables
+        // La tabla "Excesos Detallados" con más información se renderiza desde exportData.tables
         // que incluye: Vehículo, Tipo, Velocidad, Límite, Exceso, Rotativo, Fecha/Hora
 
         // NUEVA SECCIÓN: Desglose por vehículo
@@ -1002,7 +1002,7 @@ class EnhancedPDFExportService {
         return yPosition;
     }
 
-    // Helper: Agrupar violaciones por vehículo
+    // Helper: Agrupar excesos por vehículo
     private groupViolationsByVehicle(violations: SpeedViolationDetail[]): any[] {
         const grouped: Record<string, any> = {};
 
@@ -1995,7 +1995,7 @@ class EnhancedPDFExportService {
 
                 yPosition += 7;
 
-                // Renderizar todas las violaciones del vehículo
+                // Renderizar todos los excesos del vehículo
                 pdf.setFontSize(7);
                 vehicleData.speedViolations.forEach((violation, idx) => {
                     checkPageBreak(7);
@@ -2025,7 +2025,7 @@ class EnhancedPDFExportService {
                             try {
                                 date = formatDate(violation.timestamp);
                             } catch (error) {
-                                logger.warn('Error formateando fecha de violación', { error, timestamp: violation.timestamp });
+                                logger.warn('Error formateando fecha de exceso', { error, timestamp: violation.timestamp });
                                 date = 'N/A';
                             }
                         }
@@ -2928,7 +2928,7 @@ class EnhancedPDFExportService {
     }
 
     /**
-     * ✅ NUEVO: Renderiza tablas de violaciones de velocidad separadas por tipo
+     * ✅ NUEVO: Renderiza tablas de excesos de velocidad separadas por tipo
      */
     private renderSpeedViolationsByType(
         pdf: jsPDF,
@@ -2952,7 +2952,7 @@ class EnhancedPDFExportService {
             pdf.setFontSize(12);
             pdf.setTextColor(255, 255, 255);
             pdf.setFont('helvetica', 'bold');
-            pdf.text(`VIOLACIONES DE VELOCIDAD - GRAVES (${grave.length})`, margin + 3, yPosition + 6);
+            pdf.text(`EXCESOS DE VELOCIDAD - GRAVES (${grave.length})`, margin + 3, yPosition + 6);
             yPosition += 12;
 
             yPosition = this.renderViolationsTable(pdf, grave, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
@@ -2967,7 +2967,7 @@ class EnhancedPDFExportService {
             pdf.setFontSize(12);
             pdf.setTextColor(255, 255, 255);
             pdf.setFont('helvetica', 'bold');
-            pdf.text(`VIOLACIONES DE VELOCIDAD - MODERADAS (${moderada.length})`, margin + 3, yPosition + 6);
+            pdf.text(`EXCESOS DE VELOCIDAD - MODERADAS (${moderada.length})`, margin + 3, yPosition + 6);
             yPosition += 12;
 
             yPosition = this.renderViolationsTable(pdf, moderada, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
@@ -2982,7 +2982,7 @@ class EnhancedPDFExportService {
             pdf.setFontSize(12);
             pdf.setTextColor(255, 255, 255);
             pdf.setFont('helvetica', 'bold');
-            pdf.text(`VIOLACIONES DE VELOCIDAD - LEVES (${leve.length})`, margin + 3, yPosition + 6);
+            pdf.text(`EXCESOS DE VELOCIDAD - LEVES (${leve.length})`, margin + 3, yPosition + 6);
             yPosition += 12;
 
             yPosition = this.renderViolationsTable(pdf, leve, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
@@ -2992,7 +2992,7 @@ class EnhancedPDFExportService {
     }
 
     /**
-     * ✅ NUEVO: Renderiza tabla detallada de violaciones
+     * ✅ NUEVO: Renderiza tabla detallada de excesos
      */
     private renderViolationsTable(
         pdf: jsPDF,

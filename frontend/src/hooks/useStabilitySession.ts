@@ -29,6 +29,7 @@ interface StabilitySessionResponse {
             si: number;
             accmag: number;
             microsds: number;
+            metrics?: { ltr?: number; ssf?: number; drs?: number };
         }>;
     };
 }

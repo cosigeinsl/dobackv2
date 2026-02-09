@@ -4,16 +4,15 @@
 
 ### 1️⃣ **CI - Build y Tests** (`ci.yml`)
 **Cuándo se ejecuta:**
-- ✅ Cada vez que haces `push` a `main` o `develop`
-- ✅ Cada vez que creas o actualizas un Pull Request
+- ✅ Push a `main`
+- ✅ Pull Request que tenga como base `main`
 
 **Qué hace:**
-- 🔧 Verifica que el **Backend** compile sin errores
-- 🎨 Verifica que el **Frontend** compile sin errores
-- 🔍 Ejecuta **linting** (calidad de código)
-- 🧪 Ejecuta **tests** (si existen)
-- 🗄️ Valida el **schema de Prisma**
-- 📊 Reporta el tamaño del bundle del frontend
+- 🔧 Build y lint **Backend**
+- 🎨 Build y lint **Frontend**
+- 🧪 Tests (incl. PLASMA con PostgreSQL en servicio)
+- 🗄️ Valida y genera cliente **Prisma** (schema en raíz: `prisma/schema.prisma`, ejecución desde `backend/` con `--schema=../prisma/schema.prisma`)
+- 📊 Tamaño del bundle del frontend
 
 **Por qué es útil:**
 - Detecta errores antes de que lleguen a producción
@@ -87,7 +86,7 @@ Si un workflow falla:
 Puedes añadir badges en tu README para mostrar el estado:
 
 ```markdown
-![CI Status](https://github.com/TU_USUARIO/DobackSoft/workflows/CI%20-%20Build%20y%20Tests/badge.svg)
+![CI](https://github.com/hermoso92/DobackSoft/actions/workflows/ci.yml/badge.svg) ![PR Validation](https://github.com/hermoso92/DobackSoft/actions/workflows/pr-validation.yml/badge.svg)
 ```
 
 ---

@@ -2,24 +2,21 @@
 
 Sistema profesional de análisis de estabilidad vehicular para flotas profesionales.
 
+[![CI - Build y Tests](https://github.com/hermoso92/DobackSoft/actions/workflows/ci.yml/badge.svg)](https://github.com/hermoso92/DobackSoft/actions/workflows/ci.yml) [![PR Validation](https://github.com/hermoso92/DobackSoft/actions/workflows/pr-validation.yml/badge.svg)](https://github.com/hermoso92/DobackSoft/actions/workflows/pr-validation.yml)
+
+> **Documentación para agentes (IA/Cursor):** [AGENTS.md](./AGENTS.md). Reglas, multi-tenant, auth, DoD y rutas por ámbito.
+
 ---
 
 ## 📦 INSTALACIÓN Y CONFIGURACIÓN
 
 ### **¿Primera vez instalando DobackSoft?**
 
-👉 **Lee la [GUÍA COMPLETA DE INSTALACIÓN Y CONFIGURACIÓN](./README-INSTALACION.md)**
+- **Desarrollo local (Node + DB):** [Instalación con Docker (Dev/Prod)](./docs/INFRAESTRUCTURA/INSTALACION-LOCAL-DOCKER.md) — DB y Redis en Docker, backend y frontend con `iniciar.ps1`.
+- **Solo Docker (comercial):** [LEEME.txt](./LEEME.txt) — instrucciones rápidas con `INICIAR_DOBACKSOFT_COMERCIAL.ps1` y `.env`.
+- **Local vs producción, Redis, migraciones y datos:** [Guía desde cero](./docs/00-INICIO/GUIA-DESDE-CERO-LOCAL-Y-PRODUCCION.md) — qué hace cada cosa, backup y actualización de producción.
 
-Esta guía incluye:
-- ✅ Instalación paso a paso desde cero
-- ✅ Configuración de PostgreSQL y base de datos
-- ✅ Variables de entorno necesarias
-- ✅ Solución de problemas comunes
-- ✅ Checklist completo de verificación
-
-### **Rama: optimizacion-companeros**
-
-Si estás trabajando desde la rama `optimizacion-companeros`, sigue la guía de instalación para configurar tu entorno correctamente.
+Incluye: configuración de PostgreSQL/Redis, variables de entorno, verificación del stack y solución de problemas.
 
 ---
 
@@ -51,70 +48,25 @@ Este script único:
 
 ## 📚 DOCUMENTACIÓN ORGANIZADA
 
-Toda la documentación ha sido organizada en `docs/`:
+Toda la documentación está en `docs/`:
 
-### **📁 01-inicio/**
-Documentos esenciales para comenzar:
-- Instrucciones de instalación
-- Guías de inicio rápido
-- README principal del sistema
+| Carpeta | Contenido |
+|--------|-----------|
+| **00-INICIO** | Guías de inicio, instalación y configuración |
+| **00-GENERAL** | Arquitectura, estado del sistema, convenciones |
+| **MODULOS** | Documentación por módulo (dashboard, estabilidad, telemetría, IA, geofences, operaciones, reportes, administración, upload, autenticación, etc.) |
+| **BACKEND** | API, Prisma, servicios, pipeline |
+| **FRONTEND** | UI, rutas, componentes |
+| **INFRAESTRUCTURA** | Docker, CI/CD, despliegue |
+| **API** | Contratos y especificación de APIs |
+| **DESARROLLO** | Guías de desarrollo y planes |
+| **CALIDAD** | Auditorías, checklists, testing |
+| **04-auditorias** | Informes de auditoría recientes |
+| **HISTORICO** | Entregas anteriores y legacy |
 
-### **📁 02-arquitectura/**
-Documentación técnica del sistema:
-- Flujo completo del sistema
-- Arquitectura de módulos
-- Protocolos y estándares
-
-### **📁 03-implementacion/**
-Progreso de desarrollo:
-- Fases completadas
-- Cronogramas
-- Integraciones realizadas
-
-### **📁 04-auditorias/**
-Informes de calidad:
-- Auditorías del sistema
-- Reportes de estado
-- Diagnósticos
-
-### **📁 05-correcciones/**
-Soluciones implementadas:
-- Correcciones aplicadas
-- Problemas resueltos
-- Mejoras realizadas
-
-### **📁 06-guias/**
-Manuales de uso:
-- Guías de funcionalidades
-- Configuración del sistema
-- Licencias y contribución
-
-### **📁 07-verificaciones/**
-Testing y validación:
-- Checklists de pruebas
-- Planes de verificación
-- Tests realizados
-
-### **📁 08-analisis/**
-Análisis técnicos:
-- Análisis de archivos
-- Cálculos de KPIs
-- Descubrimientos técnicos
-
-### **📁 09-historico/**
-Registro histórico:
-- Entregas anteriores
-- Estados previos del sistema
-- Consolidados históricos
-
-### **📁 INFRAESTRUCTURA/**
-Configuración de servidores y despliegue:
-- **🚀 [Guía de Despliegue: Windows → Ubuntu VPS](./docs/INFRAESTRUCTURA/DESPLIEGUE_WINDOWS_A_UBUNTU_VPS.md)** ⭐
-  - GitHub Actions (CI/CD automático)
-  - SSH/SCP Manual
-  - Git Pull directo
-  - Docker Compose
-  - Scripts de despliegue listos para usar
+- **🚀 [Despliegue: Windows → Ubuntu VPS](./docs/INFRAESTRUCTURA/DESPLIEGUE_WINDOWS_A_UBUNTU_VPS.md)** — GitHub Actions, SSH/SCP, Docker Compose.
+- **📋 [Acciones GitHub, scripts e ingesta (local/producción)](./docs/00-INICIO/ACCIONES-Y-SCRIPTS-PRODUCCION.md)** — qué hace cada workflow, iniciar.ps1 vs iniciar-dobacksoft.sh, cron de ingesta, Redis y deploy.
+- **Agentes:** [docs/agents/](./docs/agents/) — uiagents, authagents, apiagents, pipelineagents, dbagents.
 
 ---
 
@@ -188,31 +140,22 @@ Configuración de servidores y despliegue:
 
 ```
 DobackSoft/
-├── backend/           # API y lógica de negocio
-├── frontend/          # Interfaz React
-├── docs/             # Documentación organizada (207 archivos)
-│   ├── 01-inicio/           # Guías de inicio
-│   ├── 02-arquitectura/     # Diseño del sistema
-│   ├── 03-implementacion/   # Fases de desarrollo
-│   ├── 04-auditorias/       # Control de calidad
-│   ├── 05-correcciones/     # Soluciones aplicadas
-│   ├── 06-guias/            # Manuales de uso
-│   ├── 07-verificaciones/   # Testing
-│   ├── 08-analisis/         # Análisis técnicos
-│   └── 09-historico/        # Registro histórico
-├── scripts/          # Scripts de desarrollo
-│   ├── analisis/            # Análisis de datos
-│   ├── testing/             # Tests y validación
-│   ├── setup/               # Inicialización
-│   ├── utils/               # Utilidades
-│   └── historico/           # Scripts obsoletos
-├── database/         # Scripts SQL y migraciones
-├── tests/            # Tests automatizados (Playwright)
-├── temp/             # Archivos temporales
-├── logs/             # Logs del sistema
-├── config/           # Configuración
-├── data/             # Datos de prueba
-└── iniciar.ps1       # ⭐ Script de inicio único
+├── backend/           # API y lógica de negocio (Node.js + Express + Prisma)
+├── frontend/          # Interfaz React (Vite + TypeScript + Tailwind)
+├── prisma/            # Schema y migraciones (raíz; backend usa --schema=../prisma/schema.prisma)
+├── docs/              # Documentación
+│   ├── 00-INICIO/     # Guías de inicio e instalación
+│   ├── 00-GENERAL/    # Arquitectura y estado del sistema
+│   ├── MODULOS/       # Por módulo (dashboard, estabilidad, telemetría, etc.)
+│   ├── BACKEND/       # Documentación técnica backend
+│   ├── INFRAESTRUCTURA/ # Docker, CI/CD, despliegue
+│   ├── agents/        # Guías para agentes (uiagents, authagents, apiagents, …)
+│   └── …
+├── scripts/           # Scripts (analisis, testing, setup, utils, backup)
+├── database/          # Scripts SQL adicionales
+├── tests/             # Tests (Playwright, integración, unitarios)
+├── .github/           # GitHub Actions (CI, PR validation, scheduled)
+└── iniciar.ps1        # ⭐ Inicio único (libera 9998/5174, inicia backend + frontend)
 ```
 
 ---
@@ -253,9 +196,11 @@ DobackSoft/
 
 ---
 
-## 📞 SOPORTE
+## 📞 SOPORTE Y CONTRIBUCIÓN
 
-Para más información, consulta la documentación en `docs/` o contacta al equipo de desarrollo.
+- Documentación: `docs/` (por módulo en `docs/MODULOS/`, infra en `docs/INFRAESTRUCTURA/`).
+- Contribución: [CONTRIBUTING.md](CONTRIBUTING.md) — PRs con [plantilla](.github/PULL_REQUEST_TEMPLATE.md) y checklist DobackSoft (logger, config/api.ts, organizationId, iniciar.ps1).
+- Seguridad: [SECURITY.md](SECURITY.md) — reporte de vulnerabilidades.
 
 ---
 

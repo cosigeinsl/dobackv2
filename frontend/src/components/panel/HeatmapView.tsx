@@ -98,7 +98,7 @@ export const HeatmapView: React.FC<HeatmapViewProps> = ({
                 <Box className="mb-4">
                     <Typography variant="h6" className="mb-2">
                         Mapa de Calor - {data.type === 'speeding' ? 'Excesos de Velocidad' :
-                            data.type === 'critical' ? 'Eventos Críticos' : 'Violaciones'}
+                            data.type === 'critical' ? 'Eventos Críticos' : 'Excesos'}
                     </Typography>
 
                     <Grid container spacing={2} className="mb-4">
@@ -112,7 +112,7 @@ export const HeatmapView: React.FC<HeatmapViewProps> = ({
                                 >
                                     <MenuItem value="speeding">Excesos de Velocidad</MenuItem>
                                     <MenuItem value="critical">Eventos Críticos</MenuItem>
-                                    <MenuItem value="violations">Violaciones</MenuItem>
+                                    <MenuItem value="violations">Excesos</MenuItem>
                                 </Select>
                             </FormControl>
                         </Grid>
@@ -226,7 +226,7 @@ export const HeatmapView: React.FC<HeatmapViewProps> = ({
                                     <Box className="p-2">
                                         <Typography variant="subtitle2" className="mb-1">
                                             {data.type === 'speeding' ? 'Exceso de Velocidad' :
-                                                data.type === 'critical' ? 'Evento Crítico' : 'Violación'}
+                                                data.type === 'critical' ? 'Evento Crítico' : 'Exceso'}
                                         </Typography>
                                         <Typography variant="body2" className="mb-1">
                                             <strong>Vehículo:</strong> {point.vehicleId}
