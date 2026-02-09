@@ -11,7 +11,7 @@ import { dashboardCache } from '../services/CacheService';
 
 const router = Router();
 
-// Interface para violación de velocidad
+// Interface para exceso de velocidad
 type RoadTypeCode =
     | 'AUTOPISTA_AUTOVIA'
     | 'AUTOPISTA_URBANA'
@@ -168,7 +168,7 @@ function getSpeedLimit(vehicleId: string, roadType: 'urban' | 'interurban' | 'hi
     return category[roadType];
 }
 
-// Función para clasificar violación (MANDAMIENTO M6.2)
+// Función para clasificar exceso (MANDAMIENTO M6.2)
 function classifySpeedViolation(
     speed: number,
     speedLimit: number
@@ -438,7 +438,7 @@ router.get('/violations',
                 minSpeed: parseInt(req.query.minSpeed as string) || 0
             };
 
-            logger.info('Obteniendo violaciones de velocidad', { organizationId, from, to, filters });
+            logger.info('Obteniendo excesos de velocidad', { organizationId, from, to, filters });
 
             const baseViolationWhere: any = {
                 organizationId

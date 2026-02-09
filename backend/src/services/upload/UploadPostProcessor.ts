@@ -549,8 +549,8 @@ export class UploadPostProcessor {
             // No fallar el procesamiento completo si falla geocercas
         }
 
-        // 5. ✅ VIOLACIONES DE VELOCIDAD (NUEVO - CRÍTICO PARA RENDIMIENTO)
-        // Procesar y guardar violaciones durante el upload para evitar recalcular en tiempo real
+        // 5. ✅ EXCESOS DE VELOCIDAD (NUEVO - CRÍTICO PARA RENDIMIENTO)
+        // Procesar y guardar excesos durante el upload para evitar recalcular en tiempo real
         try {
             logger.debug(`🚦 Ejecutando análisis de velocidad para sesión ${sessionId}`);
             
@@ -581,7 +581,7 @@ export class UploadPostProcessor {
                         }
                     });
 
-                    // Filtrar violaciones dentro de geocercas (parques o talleres)
+                    // Filtrar excesos dentro de geocercas (parques o talleres)
                     const speedViolationsData: any[] = [];
                     let descartadasPorGeocerca = 0;
 
@@ -698,11 +698,11 @@ export class UploadPostProcessor {
                                 `;
                             }
                         } catch (deleteError: any) {
-                            logger.debug(`⚠️ Error eliminando violaciones previas para sesión ${sessionId}:`, deleteError?.message);
+                            logger.debug(`⚠️ Error eliminando excesos previos para sesión ${sessionId}:`, deleteError?.message);
                             // Continuar aunque falle la eliminación
                         }
 
-                        // Guardar nuevas violaciones
+                        // Guardar nuevos excesos
                         try {
                             if (prisma.speedViolation) {
                                 await prisma.speedViolation.createMany({
@@ -731,16 +731,16 @@ export class UploadPostProcessor {
                         } catch (createError: any) {
                             // Si es error de duplicado (P2002), ignorar (idempotencia)
                             if (createError?.code === 'P2002') {
-                                logger.debug(`ℹ️ Violaciones duplicadas para sesión ${sessionId}, omitiendo.`);
+                                logger.debug(`ℹ️ Excesos duplicados para sesión ${sessionId}, omitiendo.`);
                             } else {
                                 throw createError;
                             }
                         }
 
                         summary.speedViolations = speedViolationsData.length;
-                        logger.info(`✅ ${speedViolationsData.length} violaciones de velocidad guardadas para sesión ${sessionId} (${descartadasPorGeocerca} descartadas por estar en geocercas)`);
+                        logger.info(`✅ ${speedViolationsData.length} excesos de velocidad guardados para sesión ${sessionId} (${descartadasPorGeocerca} descartados por estar en geocercas)`);
                     } else {
-                        logger.info(`✅ ${descartadasPorGeocerca} violaciones de velocidad descartadas (todas dentro de geocercas) para sesión ${sessionId}`);
+                        logger.info(`✅ ${descartadasPorGeocerca} excesos de velocidad descartados (todos dentro de geocercas) para sesión ${sessionId}`);
                     }
                 }
             } else {
@@ -748,7 +748,7 @@ export class UploadPostProcessor {
             }
         } catch (speedError: any) {
             // ✅ MEJORA: Logging más detallado del error
-            logger.warn(`⚠️ Error analizando violaciones de velocidad para sesión ${sessionId}:`, {
+            logger.warn(`⚠️ Error analizando excesos de velocidad para sesión ${sessionId}:`, {
                 error: speedError?.message,
                 stack: speedError?.stack?.split('\n').slice(0, 3).join('\n'), // Primeras 3 líneas del stack
                 name: speedError?.name,

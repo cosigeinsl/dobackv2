@@ -66,8 +66,6 @@ export const useOptimizedDashboard = (config: DashboardConfig = {}): OptimizedDa
     // Una sola fuente: useEmergencyDashboard pide /api/dashboard/vehicles + /api/dashboard/stats (evita doble llamada a stats)
     const {
         vehicles,
-        emergencyVehicles,
-        availableVehicles,
         stats: dashboardStats,
         loading: emergencyLoading,
         error: emergencyError,

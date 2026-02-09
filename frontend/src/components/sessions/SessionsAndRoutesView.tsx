@@ -900,8 +900,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     }, [selectedVehicleId, selectedDay]);
 
     // ✅ Cargar eventos de velocidad
-    // NOTA: Este endpoint devuelve violaciones agrupadas por episodios (backend usa agruparPorEpisodios)
-    // La fuente de verdad es el backend que agrupa múltiples violaciones en episodios
+    // NOTA: Este endpoint devuelve excesos agrupados por episodios (backend usa agruparPorEpisodios)
+    // La fuente de verdad es el backend que agrupa múltiples excesos en episodios
     // IMPORTANTE: Debe usar la misma normalización que SpeedAnalysisTab para consistencia
     const loadSpeedEvents = useCallback(async () => {
         if (!sessionDayIdentifier || !selectedVehicleId || !selectedDay) {
@@ -924,7 +924,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
             // ✅ Usar los mismos parámetros por defecto que SpeedAnalysisTab
             // NOTA: SpeedAnalysisTab NO envía 'inPark' ni 'minSpeed', pero aquí los incluimos
-            // para mostrar TODAS las violaciones del día (sin filtros adicionales)
+            // para mostrar TODOS los excesos del día (sin filtros adicionales)
             const params = new URLSearchParams({
                 organizationId: orgId,
                 rotativoOn: 'all',        // Igual que SpeedAnalysisTab (default: 'all')
@@ -974,7 +974,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             // Entonces response.data es { violations: [...] } (igual que en SpeedAnalysisTab)
             const violations = response.data.violations || [];
 
-            logger.info('Violaciones extraídas', {
+            logger.info('Excesos extraídos', {
                 count: violations.length,
                 sample: violations[0] ? {
                     id: violations[0].id,
@@ -986,8 +986,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             });
 
             // ✅ CORRECCIÓN P0: Usar función centralizada de normalización
-            // FUENTE DE VERDAD: El backend agrupa violaciones por episodios (agruparPorEpisodios)
-            // Cada episodio representa múltiples violaciones agrupadas espacial y temporalmente
+            // FUENTE DE VERDAD: El backend agrupa excesos por episodios (agruparPorEpisodios)
+            // Cada episodio representa múltiples excesos agrupados espacial y temporalmente
             // 
             // Pasos de normalización:
             // 1. Usar normalizeBackendViolations para filtrar tipos válidos (grave/moderada/leve)
@@ -1000,7 +1000,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     Number(v.lng) >= -180 && Number(v.lng) <= 180
                 );
 
-            logger.info('Violaciones normalizadas y filtradas', {
+            logger.info('Excesos normalizados y filtrados', {
                 totalFromBackend: violations.length,
                 afterFilteringCorrecto: violations.filter((v: any) =>
                     v.violationType === 'grave' || v.violationType === 'moderada' || v.violationType === 'leve'

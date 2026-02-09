@@ -134,9 +134,9 @@ export const useVehicleStats = (vehicleId: string): UseVehicleStatsReturn => {
             if (response.data?.success && response.data?.data) {
                 setStats(response.data.data);
                 logger.info('Estadísticas del vehículo obtenidas exitosamente', { vehicleId });
-            } else {
-                throw new Error('La respuesta de la API no tiene el formato esperado');
+                return;
             }
+            throw new Error('La respuesta de la API no tiene el formato esperado');
         } catch (err) {
             // No mostrar error si fue cancelado
             if (err instanceof Error && err.name === 'AbortError') {
@@ -226,6 +226,7 @@ export const useVehicleWithStats = (vehicleId: string): UseVehicleWithStatsRetur
             logger.info('Datos del vehículo obtenidos exitosamente', { vehicleId });
             setVehicle(response.data);
             setStats(response.data.stats);
+            return;
         } catch (err) {
             // No mostrar error si fue cancelado
             if (err instanceof Error && err.name === 'AbortError') {

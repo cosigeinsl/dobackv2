@@ -71,7 +71,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     environment:
-      name: production
+      name: srv844849.hstgr.cloud
     
     steps:
     - name: 📥 Checkout código completo
@@ -80,30 +80,25 @@ jobs:
         fetch-depth: 1
         submodules: false  # Ignorar submodules para evitar warnings
         
-    - name: 📥 Descargar artefacto
-      uses: actions/download-artifact@v4
-      with:
-        name: production-build
-        
     - name: 🔐 Validar Secrets Requeridos
       run: |
-        echo "🔍 Validando secrets requeridos del environment 'production'..."
+        echo "🔍 Validando secrets requeridos del environment 'srv844849.hstgr.cloud'..."
         echo ""
         echo "⚠️  IMPORTANTE: Los secrets deben estar en Environment Secrets, no Repository Secrets"
-        echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/production"
+        echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/srv844849.hstgr.cloud"
         echo ""
         
         # Debug: Verificar si el secret existe (sin mostrar su contenido)
         if [ -z "${{ secrets.SSH_PRIVATE_KEY }}" ]; then
-          echo "❌ ERROR: SSH_PRIVATE_KEY no está configurado en environment 'production'"
+          echo "❌ ERROR: SSH_PRIVATE_KEY no está configurado en environment 'srv844849.hstgr.cloud'"
           echo ""
           echo "🔍 Diagnóstico:"
-          echo "   - El secret está vacío o no existe en el environment 'production'"
+          echo "   - El secret está vacío o no existe en el environment 'srv844849.hstgr.cloud'"
           echo "   - Verifica que esté en Environment Secrets, NO en Repository Secrets"
           echo ""
           echo "📖 Pasos para corregir:"
-          echo "   1. Ve a: https://github.com/hermoso92/dobackv2/settings/environments/production"
-          echo "   2. Si no existe el environment 'production', créalo primero"
+          echo "   1. Ve a: https://github.com/hermoso92/dobackv2/settings/environments/srv844849.hstgr.cloud"
+          echo "   2. Si no existe el environment 'srv844849.hstgr.cloud', créalo primero"
           echo "   3. Agrega el secret SSH_PRIVATE_KEY en la sección 'Environment secrets'"
           echo "   4. Pega la clave privada completa (con -----BEGIN y -----END)"
           echo ""
@@ -121,10 +116,10 @@ jobs:
         fi
         
         if [ -z "${{ secrets.SSH_HOST }}" ]; then
-          echo "❌ ERROR: SSH_HOST no está configurado en environment 'production'"
+          echo "❌ ERROR: SSH_HOST no está configurado en environment 'srv844849.hstgr.cloud'"
           echo "📖 Valor recomendado: 31.97.54.148 (IP directa)"
           echo "📖 Alternativa: srv844849.hstgr.cloud (dominio)"
-          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/production"
+          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/srv844849.hstgr.cloud"
           exit 1
         fi
         
@@ -138,16 +133,16 @@ jobs:
         fi
         
         if [ -z "${{ secrets.SSH_USER }}" ]; then
-          echo "❌ ERROR: SSH_USER no está configurado en environment 'production'"
+          echo "❌ ERROR: SSH_USER no está configurado en environment 'srv844849.hstgr.cloud'"
           echo "📖 Valor esperado: root"
-          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/production"
+          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/srv844849.hstgr.cloud"
           exit 1
         fi
         
         if [ -z "${{ secrets.APP_DIR }}" ]; then
-          echo "❌ ERROR: APP_DIR no está configurado en environment 'production'"
+          echo "❌ ERROR: APP_DIR no está configurado en environment 'srv844849.hstgr.cloud'"
           echo "📖 Valor esperado: /root/dobacksoft"
-          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/production"
+          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/srv844849.hstgr.cloud"
           exit 1
         fi
         
@@ -166,7 +161,7 @@ jobs:
         # Verificar que SSH_PRIVATE_KEY no esté vacío
         if [ -z "${{ secrets.SSH_PRIVATE_KEY }}" ]; then
           echo "❌ ERROR CRÍTICO: SSH_PRIVATE_KEY está vacío o no está configurado"
-          echo "📖 Configura el secret en: https://github.com/hermoso92/dobackv2/settings/environments/production"
+          echo "📖 Configura el secret en: https://github.com/hermoso92/dobackv2/settings/environments/srv844849.hstgr.cloud"
           exit 1
         fi
         
@@ -267,426 +262,46 @@ jobs:
           echo "      ssh -p $SSH_PORT $SSH_USER@$SSH_HOST"
           echo ""
           echo "📖 URL de configuración:"
-          echo "   https://github.com/hermoso92/dobackv2/settings/environments/production"
+          echo "   https://github.com/hermoso92/dobackv2/settings/environments/srv844849.hstgr.cloud"
           
           exit 1
         }
         
         echo "✅ Conexión SSH exitosa"
         
-    - name: 📦 Preparar Backend (excluir node_modules)
+    - name: 🐳 Ejecutar actualizar-vps-docker.sh en servidor
       run: |
-        echo "📦 Preparando Backend para deploy (excluyendo node_modules y archivos innecesarios)..."
-        cd backend
-        
-        # Crear archivo temporal con lista de exclusiones
-        cat > /tmp/backend-exclude.txt << 'EOF'
-        node_modules/
-        .git/
-        logs/
-        *.log
-        .env
-        .env.*
-        dist/
-        coverage/
-        .nyc_output/
-        test-results/
-        *.tmp
-        *.cache
-        uploads/
-        temp/
-        *.db
-        *.sqlite
-        *.sqlite3
-        .DS_Store
-        Thumbs.db
-        *.swp
-        *.swo
-        .idea/
-        .vscode/
-        EOF
-        
-        # Crear tar.gz excluyendo archivos innecesarios
-        tar --exclude-from=/tmp/backend-exclude.txt \
-            -czf ../backend-deploy.tar.gz \
-            --exclude='node_modules' \
-            --exclude='.git' \
-            --exclude='logs' \
-            --exclude='*.log' \
-            --exclude='.env*' \
-            --exclude='dist' \
-            --exclude='coverage' \
-            --exclude='uploads' \
-            --exclude='temp' \
-            .
-        
-        cd ..
-        echo "✅ Backend preparado: $(du -h backend-deploy.tar.gz | cut -f1)"
-        
-    - name: 📤 Copiar Backend al servidor (comprimido)
-      run: |
-        echo "📤 Copiando Backend comprimido al servidor..."
-        echo "Destino: ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/"
-        
-        # SSH_PORT es opcional, por defecto 22
+        echo "🐳 Ejecutando actualizar-vps-docker.sh en el VPS (Opción B: Docker)..."
         SSH_PORT="${{ secrets.SSH_PORT }}"
         if [ -z "$SSH_PORT" ]; then
           SSH_PORT="22"
         fi
-        
-        # ✅ MEJORA: Aumentar timeout y reintentos para conexiones SSH
-        SSH_OPTS="-o StrictHostKeyChecking=no -o ConnectTimeout=30 -o ServerAliveInterval=60 -o ServerAliveCountMax=3"
-        
-        # Verificar que el directorio existe en el servidor (con reintentos)
-        echo "🔍 Verificando conexión SSH antes de copiar..."
-        for i in 1 2 3; do
-          echo "   Intento $i/3..."
-          if ssh -p $SSH_PORT $SSH_OPTS ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ${{ secrets.APP_DIR }}/backend" 2>&1; then
-            echo "✅ Conexión SSH exitosa"
-            break
-          else
-            if [ $i -eq 3 ]; then
-              echo "❌ ERROR: No se pudo conectar al servidor después de 3 intentos"
-              echo "📋 Diagnóstico:"
-              echo "   - SSH_HOST: ${{ secrets.SSH_HOST }}"
-              echo "   - SSH_PORT: $SSH_PORT"
-              echo "   - SSH_USER: ${{ secrets.SSH_USER }}"
-              echo ""
-              echo "📖 Verifica:"
-              echo "   1. Que el servidor esté accesible: ping ${{ secrets.SSH_HOST }}"
-              echo "   2. Que el puerto $SSH_PORT esté abierto"
-              echo "   3. Que el firewall no bloquee conexiones desde GitHub Actions"
-              echo "   4. Prueba la conexión manualmente: ssh -p $SSH_PORT ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}"
-              exit 1
-            fi
-            echo "   ⚠️ Intento fallido, esperando 5 segundos..."
-            sleep 5
-          fi
-        done
-        
-        # Copiar archivo comprimido (con reintentos)
-        echo "📤 Copiando archivo comprimido..."
-        for i in 1 2 3; do
-          echo "   Intento $i/3..."
-          if scp -P $SSH_PORT $SSH_OPTS backend-deploy.tar.gz ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/backend-deploy.tar.gz 2>&1; then
-            echo "✅ Archivo copiado exitosamente"
-            break
-          else
-            if [ $i -eq 3 ]; then
-              echo "❌ ERROR: No se pudo copiar el archivo después de 3 intentos"
-              exit 1
-            fi
-            echo "   ⚠️ Intento fallido, esperando 5 segundos..."
-            sleep 5
-          fi
-        done
-        
-        echo "✅ Archivo copiado, descomprimiendo en servidor..."
-        
-        # Descomprimir en el servidor (con opciones SSH mejoradas)
-        SSH_OPTS="-o StrictHostKeyChecking=no -o ConnectTimeout=30 -o ServerAliveInterval=60 -o ServerAliveCountMax=3"
-        ssh -p $SSH_PORT $SSH_OPTS ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
-          cd ${{ secrets.APP_DIR }}/backend &&
-          tar -xzf ../backend-deploy.tar.gz &&
-          rm ../backend-deploy.tar.gz &&
-          echo '✅ Backend descomprimido'
-        " || {
-          echo "❌ Error al descomprimir Backend"
-          exit 1
-        }
-        
-        # Limpiar archivo local
-        rm -f backend-deploy.tar.gz
-        
-    - name: 📤 Copiar Frontend al servidor
-      run: |
-        echo "📤 Copiando Frontend..."
-        SSH_PORT="${{ secrets.SSH_PORT }}"
-        if [ -z "$SSH_PORT" ]; then
-          SSH_PORT="22"
-        fi
-        
-        # Verificar tamaño del frontend
-        FRONTEND_SIZE=$(du -sh frontend/dist | cut -f1)
-        echo "📊 Tamaño del frontend: $FRONTEND_SIZE"
-        
-        # Crear directorio en servidor
-        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p ${{ secrets.APP_DIR }}/frontend/dist"
-        
-        # Copiar archivos (rsync sería mejor pero scp funciona)
-        echo "📤 Copiando archivos del frontend..."
-        scp -P $SSH_PORT -r -o StrictHostKeyChecking=no frontend/dist/* ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/frontend/dist/
-        
-        echo "✅ Frontend copiado"
-        
-    - name: 📤 Copiar iniciar-dobacksoft.sh al servidor
-      run: |
-        echo "📤 Copiando script de inicio al servidor..."
-        SSH_PORT="${{ secrets.SSH_PORT }}"
-        if [ -z "$SSH_PORT" ]; then
-          SSH_PORT="22"
-        fi
-        
-        # Verificar que el script existe (debe estar en el checkout)
-        echo "🔍 Verificando ubicación del script..."
-        if [ -f "scripts/utils/iniciar-dobacksoft.sh" ]; then
-          echo "✅ Script encontrado en scripts/utils/"
-          SCRIPT_PATH="scripts/utils/iniciar-dobacksoft.sh"
-        elif [ -f "iniciar-dobacksoft.sh" ]; then
-          echo "✅ Script encontrado en raíz del repositorio"
-          SCRIPT_PATH="iniciar-dobacksoft.sh"
-        elif [ -f "${{ secrets.APP_DIR }}/iniciar-dobacksoft.sh" ]; then
-          echo "✅ Script encontrado en APP_DIR"
-          SCRIPT_PATH="${{ secrets.APP_DIR }}/iniciar-dobacksoft.sh"
-        else
-          echo "❌ Error: iniciar-dobacksoft.sh no se encuentra"
-          echo "📁 Listando archivos en raíz:"
-          ls -la | head -20
-          echo "📁 Listando scripts/utils:"
-          ls -la scripts/utils/ 2>/dev/null || echo "   Directorio scripts/utils no existe"
-          exit 1
-        fi
-        
-        # Copiar script al servidor
-        echo "📤 Copiando $SCRIPT_PATH al servidor..."
-        scp -P $SSH_PORT -o StrictHostKeyChecking=no "$SCRIPT_PATH" ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/iniciar-dobacksoft.sh
-        
-        # Dar permisos de ejecución
-        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "chmod +x ${{ secrets.APP_DIR }}/iniciar-dobacksoft.sh"
-        
-        echo "✅ Script de inicio copiado y con permisos de ejecución"
-        
-    - name: 🚀 Instalar dependencias Backend en servidor
-      run: |
-        echo "📦 Instalando dependencias del Backend en el servidor..."
-        SSH_PORT="${{ secrets.SSH_PORT }}"
-        if [ -z "$SSH_PORT" ]; then
-          SSH_PORT="22"
-        fi
-        
-        # Instalar dependencias (incluyendo devDependencies porque ts-node es necesario para ejecutar)
-        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
-          cd ${{ secrets.APP_DIR }}/backend &&
-          echo '📦 Instalando dependencias...' &&
-          npm ci &&
-          echo '🔧 Generando cliente Prisma...' &&
-          npx prisma generate &&
-          echo '✅ Dependencias instaladas y Prisma generado'
-        " || {
-          echo "❌ Error al instalar dependencias o generar Prisma"
-          exit 1
-        }
-        
-    - name: 🚀 Ejecutar deploy en servidor
-      run: |
-        echo "🚀 Ejecutando deploy en servidor..."
-        echo "Directorio: ${{ secrets.APP_DIR }}"
-        
-        SSH_PORT="${{ secrets.SSH_PORT }}"
-        if [ -z "$SSH_PORT" ]; then
-          SSH_PORT="22"
-        fi
-        
-        # Verificar que los directorios existen
-        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
-          echo '🔍 Verificando directorios...'
-          echo '   APP_DIR: ${{ secrets.APP_DIR }}'
-          ls -la ${{ secrets.APP_DIR }}/backend 2>/dev/null && echo '   ✅ Backend existe' || echo '   ❌ Backend no existe'
-          ls -la ${{ secrets.APP_DIR }}/frontend/dist 2>/dev/null && echo '   ✅ Frontend existe' || echo '   ❌ Frontend no existe'
-          ls -la ${{ secrets.APP_DIR }}/deploy.sh 2>/dev/null && echo '   ✅ deploy.sh existe' || echo '   ⚠️ deploy.sh no existe'
-        "
-        
-    - name: 📝 Crear deploy.sh si no existe
-      run: |
-        SSH_PORT="${{ secrets.SSH_PORT }}"
-        if [ -z "$SSH_PORT" ]; then
-          SSH_PORT="22"
-        fi
-        
-        # Siempre crear/actualizar deploy.sh para asegurar que use APP_DIR correcto
-        echo "📝 Creando/actualizando deploy.sh en el servidor (sobrescribiendo si existe)..."
-        
-        # Crear deploy.sh usando múltiples echo para evitar problemas con YAML
-        {
-          echo '#!/bin/bash'
-          echo 'set -e'
-          echo ''
-          echo 'APP_DIR="${APP_DIR:-'"'"'${{ secrets.APP_DIR }}'"'"'}"'
-          echo 'WEB_DIR="/var/www/html"'
-          echo 'echo "🚀 Iniciando deploy de DobackSoft..."'
-          echo 'echo "   Directorio: $APP_DIR"'
-          echo ''
-          echo '# Verificar directorios'
-          echo 'if [ ! -d "$APP_DIR/backend" ]; then'
-          echo '  echo "❌ Directorio $APP_DIR/backend no existe"'
-          echo '  exit 1'
-          echo 'fi'
-          echo ''
-          echo '# ============================================'
-          echo '# BACKEND'
-          echo '# ============================================'
-          echo 'echo "📦 Actualizando Backend..."'
-          echo 'cd "$APP_DIR/backend"'
-          echo ''
-          echo '# Instalar dependencias backend'
-          echo 'echo "   Instalando dependencias..."'
-          echo 'npm ci || npm install'
-          echo ''
-          echo '# Generar cliente Prisma'
-          echo 'echo "🔧 Generando cliente Prisma..."'
-          echo 'npx prisma generate || echo "⚠️ Error generando Prisma (continuando...)"'
-          echo ''
-          echo '# Ejecutar migraciones de base de datos'
-          echo 'echo "🔄 Ejecutando migraciones de base de datos..."'
-          echo 'npx prisma migrate deploy || echo "⚠️ Error en migraciones (continuando...)"'
-          echo ''
-          echo '# Reiniciar usando iniciar-dobacksoft.sh (con todas las verificaciones)'
-          echo 'echo "🔄 Reiniciando sistema con iniciar-dobacksoft.sh..."'
-          echo 'if [ -f "$APP_DIR/iniciar-dobacksoft.sh" ]; then'
-          echo '  echo "   Ejecutando script de inicio completo..."'
-          echo '  cd "$APP_DIR"'
-          echo '  bash iniciar-dobacksoft.sh || {'
-          echo '    echo "⚠️ Error ejecutando iniciar-dobacksoft.sh, usando método alternativo..."'
-          echo '    cd "$APP_DIR/backend"'
-          echo '    pm2 restart dobacksoft-backend --update-env 2>/dev/null || pm2 start ts-node --name dobacksoft-backend -- --transpile-only src/index.ts'
-          echo '    pm2 save'
-          echo '  }'
-          echo 'else'
-          echo '  echo "⚠️ iniciar-dobacksoft.sh no encontrado, usando método alternativo..."'
-          echo '  cd "$APP_DIR/backend"'
-          echo '  pm2 restart dobacksoft-backend --update-env 2>/dev/null || pm2 start ts-node --name dobacksoft-backend -- --transpile-only src/index.ts'
-          echo '  pm2 save'
-          echo 'fi'
-          echo ''
-          echo '# ============================================'
-          echo '# FRONTEND'
-          echo '# ============================================'
-          echo 'echo "🎨 Actualizando Frontend en servidor web..."'
-          echo ''
-          echo '# Verificar que el frontend existe'
-          echo 'if [ ! -d "$APP_DIR/frontend/dist" ]; then'
-          echo '  echo "⚠️ Directorio $APP_DIR/frontend/dist no existe"'
-          echo '  echo "   El frontend no se actualizará en el servidor web"'
-          echo 'else'
-          echo '  echo "   Copiando frontend a $WEB_DIR..."'
-          echo '  sudo rm -rf $WEB_DIR/*'
-          echo '  sudo cp -r "$APP_DIR/frontend/dist"/* $WEB_DIR/'
-          echo '  sudo chown -R www-data:www-data $WEB_DIR'
-          echo '  sudo chmod -R 755 $WEB_DIR'
-          echo ''
-          echo '  WEB_SERVER=""'
-          echo '  if systemctl list-unit-files | grep -q "^apache2\\.service"; then'
-          echo '    echo "   Reiniciando Apache..."'
-          echo '    sudo systemctl restart apache2 && WEB_SERVER="apache2"'
-          echo '  elif systemctl list-unit-files | grep -q "^nginx\\.service"; then'
-          echo '    echo "   Reiniciando Nginx..."'
-          echo '    sudo systemctl restart nginx && WEB_SERVER="nginx"'
-          echo '  else'
-          echo '    echo "⚠️ No se encontró servicio web (apache2/nginx) para reiniciar"'
-          echo '  fi'
-          echo ''
-          echo '  if [ -n "$WEB_SERVER" ]; then'
-          echo '    echo "✅ Frontend actualizado y $WEB_SERVER reiniciado"'
-          echo '  else'
-          echo '    echo "⚠️ Frontend actualizado pero sin reiniciar servicio web"'
-          echo '  fi'
-          echo 'fi'
-          echo ''
-          echo 'echo "✅ Deploy completado"'
-        } > deploy.sh
-        
-        # Copiar al servidor (sobrescribir siempre)
-        scp -P $SSH_PORT -o StrictHostKeyChecking=no deploy.sh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.APP_DIR }}/deploy.sh
-        
-        # Dar permisos de ejecución
-        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "chmod +x ${{ secrets.APP_DIR }}/deploy.sh"
-        
-        # Limpiar archivo local
-        rm -f deploy.sh
-        
-        echo "✅ deploy.sh creado/actualizado en el servidor"
-        
-    - name: 🚀 Ejecutar deploy en servidor
-      run: |
-        SSH_PORT="${{ secrets.SSH_PORT }}"
-        if [ -z "$SSH_PORT" ]; then
-          SSH_PORT="22"
-        fi
-        
-        # Ejecutar deploy con APP_DIR como variable de entorno
-        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
+        ssh -p $SSH_PORT -o StrictHostKeyChecking=no -o ConnectTimeout=30 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
           set -e
-          export APP_DIR='${{ secrets.APP_DIR }}'
           cd ${{ secrets.APP_DIR }}
-          
-          # Verificar que deploy.sh existe y tiene permisos
-          if [ ! -f deploy.sh ]; then
-            echo '❌ deploy.sh no existe'
-            exit 1
-          fi
-          
-          chmod +x deploy.sh
-          
-          # Ejecutar deploy.sh con salida detallada
-          echo '🚀 Ejecutando deploy.sh...'
-          bash -x deploy.sh
+          git pull origin main || { echo '⚠️ git pull falló'; exit 1; }
+          chmod +x scripts/deploy/actualizar-vps-docker.sh
+          ./scripts/deploy/actualizar-vps-docker.sh
         " || {
-          echo "❌ Error al ejecutar deploy.sh"
-          echo "Verificando estado del servidor..."
-          ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
-            echo '📁 Estructura de directorios:'
-            ls -la ${{ secrets.APP_DIR }}/ 2>/dev/null | head -20 || echo '   APP_DIR no existe'
-            echo ''
-            echo '📁 Backend:'
-            ls -la ${{ secrets.APP_DIR }}/backend 2>/dev/null | head -10 || echo '   backend no existe'
-            echo ''
-            echo '📁 Frontend:'
-            ls -la ${{ secrets.APP_DIR }}/frontend/dist 2>/dev/null | head -10 || echo '   frontend/dist no existe'
-            echo ''
-            echo '📋 PM2 status:'
-            pm2 list 2>/dev/null || echo '   PM2 no está instalado'
-            echo ''
-            echo '📋 Contenido de deploy.sh (primeras 20 líneas):'
-            head -20 ${{ secrets.APP_DIR }}/deploy.sh 2>/dev/null || echo '   deploy.sh no existe o no se puede leer'
-          "
+          echo "❌ Error al ejecutar actualizar-vps-docker.sh"
+          echo "Verifica que en el VPS: Docker y Docker Compose estén instalados, .env exista en la raíz y el script scripts/deploy/actualizar-vps-docker.sh esté en el repo."
           exit 1
         }
         
     - name: ✅ Verificar cambios en servidor
       run: |
-        echo "✅ Verificando que los cambios se aplicaron correctamente..."
+        echo "✅ Verificando contenedores Docker en el servidor..."
         SSH_PORT="${{ secrets.SSH_PORT }}"
         if [ -z "$SSH_PORT" ]; then
           SSH_PORT="22"
         fi
-        
-        # Verificar que los archivos están en el servidor
         ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
-          echo '🔍 Verificando archivos en servidor...'
+          echo '🔍 Contenedores Docker (Opción B):'
+          cd ${{ secrets.APP_DIR }} && docker compose ps 2>/dev/null || docker-compose ps 2>/dev/null || echo '   ⚠️ docker compose no disponible'
           echo ''
-          echo '📁 Backend:'
-          ls -la ${{ secrets.APP_DIR }}/backend/src 2>/dev/null | head -5 || echo '   ❌ No se puede acceder'
-          echo ''
-          echo '📁 Frontend:'
-          ls -la ${{ secrets.APP_DIR }}/frontend/dist 2>/dev/null | head -5 || echo '   ❌ No se puede acceder'
-          echo ''
-          echo '📁 Script de inicio:'
-          ls -la ${{ secrets.APP_DIR }}/iniciar-dobacksoft.sh 2>/dev/null && echo '   ✅ iniciar-dobacksoft.sh existe' || echo '   ⚠️ iniciar-dobacksoft.sh no existe'
-          echo ''
-          echo '📁 Apache2/Nginx:'
-          ls -la /var/www/html 2>/dev/null | head -5 || echo '   ❌ No se puede acceder'
-          echo ''
-          echo '📋 PM2 Status:'
-          pm2 list 2>/dev/null || echo '   ⚠️ PM2 no disponible'
-          echo ''
-          echo '📋 Apache2 Status:'
-          systemctl is-active apache2 2>/dev/null && echo '   ✅ Apache2 activo' || echo '   ⚠️ Apache2 no activo'
-          echo ''
-          echo '📋 Nginx Status:'
-          systemctl is-active nginx 2>/dev/null && echo '   ✅ Nginx activo' || echo '   ⚠️ Nginx no activo'
-          echo ''
-          echo '🔍 Verificando cron jobs de ingesta automática...'
-          pm2 logs dobacksoft-backend --lines 50 --nostream 2>/dev/null | grep -i 'cron jobs inicializados\|ingesta automática configurado' | head -2 || echo '   ⚠️ No se detectaron logs de cron jobs (puede ser normal si el backend acaba de iniciar)'
+          echo '📁 Proyecto:'
+          ls -la ${{ secrets.APP_DIR }}/docker-compose.yml 2>/dev/null && echo '   ✅ docker-compose.yml existe' || echo '   ⚠️ docker-compose.yml no encontrado'
+          ls -la ${{ secrets.APP_DIR }}/scripts/deploy/actualizar-vps-docker.sh 2>/dev/null && echo '   ✅ actualizar-vps-docker.sh existe' || echo '   ⚠️ script no encontrado'
         "
         
     - name: ✅ Verificar deploy

@@ -68,6 +68,7 @@ export const HOTSPOT_ENDPOINTS = {
 
 // Endpoints de sesiones
 export const SESSION_ENDPOINTS = {
+    BY_ID: `${API_BASE_URL}/api/sessions`,
     RANKING: `${API_BASE_URL}/api/sessions/ranking`,
     EVENTS_SUMMARY: `${API_BASE_URL}/api/sessions/events-summary`,
 } as const;

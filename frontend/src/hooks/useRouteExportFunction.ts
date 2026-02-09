@@ -192,7 +192,8 @@ export const useRouteExportFunction = () => {
             // ✅ OPTIMIZADO: Preparar eventos con geocodificación usando endpoint batch del backend
             logger.info('Preparando eventos para exportación con geocodificación batch...', { totalEvents: routeData.events.length });
 
-            const eventsWithLocations = [];
+            type EventWithLocation = { id: string; lat: number; lng: number; location?: string; type: string; severity: string; timestamp: Date };
+            const eventsWithLocations: EventWithLocation[] = [];
 
             // ✅ Función helper para mapear severidad
             const mapSeverity = (severity: string): string => {

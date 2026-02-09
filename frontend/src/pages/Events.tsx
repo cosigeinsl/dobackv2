@@ -75,7 +75,7 @@ const Events = () => {
         setLoading(true);
         fetchEvents();
         api.get('/event-types')
-            .then((data: { data?: unknown }) => setEventTypes(Array.isArray(data.data) ? (data.data as unknown[]) : []))
+            .then((data: { data?: unknown }) => setEventTypes(Array.isArray(data.data) ? (data.data as EventType[]) : []))
             .catch(() => setEventTypes([]));
         // Cargar información de vehículos (marca, modelo, placa, etc.)
         const token = authService.getToken() || '';

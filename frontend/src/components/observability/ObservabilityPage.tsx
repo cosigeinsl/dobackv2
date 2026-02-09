@@ -1184,7 +1184,7 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
                                     <li>Todos los eventos de estabilidad</li>
                                     <li>Todas las mediciones GPS, CAN y Rotativo</li>
                                     <li>Todos los segmentos operacionales</li>
-                                    <li>Todas las violaciones de velocidad</li>
+                                    <li>Todos los excesos de velocidad</li>
                                     <li>Todas las métricas de calidad</li>
                                 </ul>
                             </Typography>

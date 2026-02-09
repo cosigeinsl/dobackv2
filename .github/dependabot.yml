@@ -18,9 +18,9 @@ updates:
     commit-message:
       prefix: "⬆️ Backend"
     reviewers:
-      - "TU_USUARIO_GITHUB"  # Cambiar por tu usuario
+      - "hermoso92"
     assignees:
-      - "TU_USUARIO_GITHUB"  # Cambiar por tu usuario
+      - "hermoso92"
     
   # Frontend (Node.js)
   - package-ecosystem: "npm"
@@ -37,9 +37,9 @@ updates:
     commit-message:
       prefix: "⬆️ Frontend"
     reviewers:
-      - "TU_USUARIO_GITHUB"  # Cambiar por tu usuario
+      - "hermoso92"
     assignees:
-      - "TU_USUARIO_GITHUB"  # Cambiar por tu usuario
+      - "hermoso92"
     
   # Scripts raíz (Node.js)
   - package-ecosystem: "npm"

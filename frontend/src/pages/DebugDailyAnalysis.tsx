@@ -1125,7 +1125,7 @@ const DebugDailyAnalysis: React.FC = () => {
                                                                     title={
                                                                         <Box>
                                                                             <Typography variant="body2" sx={{ mb: 0.5 }}>
-                                                                                <strong>¿Por qué {mins} minutos de INCENDIO?</strong>
+                                                                                <strong>¿Por qué {Math.floor(datos.duracionTotal / 60)} minutos de INCENDIO?</strong>
                                                                             </Typography>
                                                                             <Typography variant="body2" sx={{ mb: 0.5 }}>
                                                                                 El sistema detectó que el vehículo estuvo:
@@ -1784,6 +1784,7 @@ const DebugDailyAnalysis: React.FC = () => {
                     {activeTab === 1 && results.timeline && results.timeline.length > 0 && (
                         <OperationalTimelinePlayer
                             timeline={results.timeline}
+                            siSeries={results.siSeries || []}
                             segments={results.claves?.segmentos || []}
                             stabilityEvents={results.incidenciasEstabilidad?.eventos || []}
                             speedViolations={results.velocidad?.violaciones || []}
@@ -1822,28 +1823,28 @@ const DebugDailyAnalysis: React.FC = () => {
                     segments={results.claves?.segmentos || []}
                     events={[
                         ...(results.incidenciasEstabilidad?.eventos || []).map(e => ({
+                            ...e,
                             type: 'stability' as const,
                             timestamp: e.timestamp,
                             lat: e.lat,
                             lon: e.lon,
-                            anchorIdx: (e as any).anchorIdx,
-                            ...e
+                            anchorIdx: (e as { anchorIdx?: number }).anchorIdx
                         })),
                         ...(results.velocidad?.violaciones || []).map(v => ({
+                            ...v,
                             type: 'speed' as const,
                             timestamp: v.timestamp,
                             lat: v.lat,
                             lon: v.lon,
-                            anchorIdx: (v as any).anchorIdx,
-                            ...v
+                            anchorIdx: (v as { anchorIdx?: number }).anchorIdx
                         })),
                         ...(results.ruta?.eventosGeocerca || []).map(evt => ({
+                            ...evt,
                             type: 'geofence' as const,
                             timestamp: evt.timestamp,
                             lat: evt.lat,
                             lon: evt.lon,
-                            anchorIdx: (evt as any).anchorIdx,
-                            ...evt
+                            anchorIdx: (evt as { anchorIdx?: number }).anchorIdx
                         }))
                     ]}
                 />

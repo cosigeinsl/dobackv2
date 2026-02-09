@@ -163,7 +163,7 @@ export function classifySpeedViolation(
     return 'grave';
 }
 
-// Función para obtener el color según el tipo de violación
+// Función para obtener el color según el tipo de exceso
 export function getViolationColor(violationType: 'correcto' | 'leve' | 'grave' | 'moderada'): string {
     switch (violationType) {
         case 'correcto':

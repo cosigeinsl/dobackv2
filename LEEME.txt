@@ -2,7 +2,10 @@
   DOBACKSOFT - INSTRUCCIONES RÁPIDAS
 ========================================
 
-REQUISITO: Tener instalado Docker Desktop (Windows).
+Modo DESARROLLO (sin Docker completo): usar .\iniciar.ps1 en la raíz.
+  Ver docs\INFRAESTRUCTURA\INSTALACION-LOCAL-DOCKER.md para Dev con DB+Redis en Docker.
+
+REQUISITO (modo comercial): Tener instalado Docker Desktop (Windows).
   Si no lo tienes: https://www.docker.com/products/docker-desktop/
   Debe estar ABIERTO y en ejecución antes de usar los scripts.
 

@@ -70,7 +70,7 @@ const VelocityMapWithDGTFilters: React.FC<VelocityMapWithDGTFiltersProps> = ({
             if (endDate) params.append('endDate', endDate);
             if (parkId) params.append('parkId', parkId);
 
-            // Cargar violaciones de velocidad
+            // Cargar excesos de velocidad
             const response = await apiService.get<{ success: boolean; data: { violations: SpeedViolation[] } }>(
                 `/api/speed/violations?${params.toString()}`
             );
@@ -78,7 +78,7 @@ const VelocityMapWithDGTFilters: React.FC<VelocityMapWithDGTFiltersProps> = ({
             if (response.success && response.data) {
                 const violations = (response.data as any).violations || [];
                 setSpeedViolations(violations);
-                logger.info(`Cargadas ${violations.length} violaciones de velocidad`);
+                logger.info(`Cargadas ${violations.length} excesos de velocidad`);
             }
 
         } catch (err) {
@@ -100,7 +100,7 @@ const VelocityMapWithDGTFilters: React.FC<VelocityMapWithDGTFiltersProps> = ({
             if (parkFilter === 'in' && !violation.inPark) return false;
             if (parkFilter === 'out' && violation.inPark) return false;
 
-            // Filtro de tipo de violación
+            // Filtro de tipo de exceso
             if (violationFilter !== 'all' && violation.violationType !== violationFilter) return false;
 
             return true;
@@ -133,7 +133,7 @@ const VelocityMapWithDGTFilters: React.FC<VelocityMapWithDGTFiltersProps> = ({
         };
     }, [filteredViolations]);
 
-    // Convertir violaciones a puntos del mapa
+    // Convertir excesos a puntos del mapa
     const mapPoints = useMemo(() => {
         return filteredViolations.map((violation) => ({
             id: violation.id,
@@ -217,7 +217,7 @@ const VelocityMapWithDGTFilters: React.FC<VelocityMapWithDGTFiltersProps> = ({
                                 </div>
                             </div>
 
-                            {/* Filtro de tipo de violación */}
+                            {/* Filtro de tipo de exceso */}
                             <div>
                                 <label className="block text-sm font-medium text-slate-700 mb-2">
                                     Clasificación
@@ -300,7 +300,7 @@ const VelocityMapWithDGTFilters: React.FC<VelocityMapWithDGTFiltersProps> = ({
                                 <span className="text-3xl font-bold text-slate-800">{stats.avgSpeedExcess}</span>
                                 <span className="text-sm text-slate-500">km/h</span>
                             </div>
-                            <p className="text-xs text-slate-500 mt-2">Promedio de exceso de velocidad en violaciones</p>
+                            <p className="text-xs text-slate-500 mt-2">Promedio de exceso de velocidad en los excesos</p>
                         </div>
                     </div>
 

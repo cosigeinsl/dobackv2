@@ -17,7 +17,7 @@ git add .
 git commit -m "🎉 Inicial - DobackSoft con GitHub Actions"
 
 # Conectar con GitHub (crea el repo primero en github.com)
-git remote add origin https://github.com/TU_USUARIO/DobackSoft.git
+git remote add origin https://github.com/hermoso92/DobackSoft.git
 
 # Subir a GitHub
 git push -u origin main
@@ -45,10 +45,9 @@ Para variables sensibles (contraseñas, API keys):
 
 ### **4️⃣ Configurar Dependabot**
 
-1. Edita `.github/dependabot.yml`
-2. Cambia `TU_USUARIO_GITHUB` por tu usuario real
-3. Haz commit y push
-4. Dependabot empezará a crear PRs automáticos cada lunes
+1. Dependabot está configurado con **hermoso92** como revisor y asignado (backend y frontend).
+2. Para cambiar quién recibe los PRs de dependencias, edita `reviewers` y `assignees` en `.github/dependabot.yml`.
+3. Dependabot crea PRs automáticos (backend/frontend: lunes 09:00; GitHub Actions: mensual).
 
 ### **5️⃣ Activar Deploy Automático (Opcional)**
 
@@ -63,7 +62,7 @@ Si quieres deploy automático:
 
 ## 🎯 Qué Pasa Ahora Automáticamente
 
-### **Cuando haces PUSH a main/develop:**
+### **Cuando haces PUSH o PR a main:**
 ```
 ✅ GitHub Actions detecta el push
    ├─ Ejecuta build del Backend
@@ -121,12 +120,8 @@ Si algo falla (marcado en rojo ❌):
 5. Push → se ejecuta automáticamente de nuevo
 
 ### **Badges de estado en README:**
-Añade al README.md:
 
-```markdown
-![CI Status](https://github.com/TU_USUARIO/DobackSoft/workflows/CI%20-%20Build%20y%20Tests/badge.svg)
-![PR Validation](https://github.com/TU_USUARIO/DobackSoft/workflows/PR%20Validation/badge.svg)
-```
+Los badges del README apuntan a **hermoso92/DobackSoft**.
 
 ---
 

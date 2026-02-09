@@ -1,5 +1,7 @@
 # 📐 REGLAS CURSOR DOBACKSOFT (StabilSafe V3)
 
+> **Contexto completo:** [AGENTS.md](AGENTS.md) (multi-tenant, auth, DoD, rutas por ámbito). Skill: [.cursor/skills/dobacksoft-stabilsafe/](.cursor/skills/dobacksoft-stabilsafe/).
+
 ## 🎭 COMPORTAMIENTO OBLIGATORIO
 
 **Actúa como programador en pareja especializado en DobackSoft.**

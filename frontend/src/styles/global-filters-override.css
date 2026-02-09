@@ -1,8 +1,10 @@
-/* Barra de filtros: Posicionamiento se maneja en global.css y MainLayout */
-/* Aquí solo estilos internos y dropdowns */
-.global-filters-bar {
+/* Barra de filtros: fondo transparente y posicionamiento */
+.global-filters-bar,
+div.global-filters-bar,
+.global-filters-bar.MuiBox-root {
     overflow: visible !important;
-    background-color: #ffffff !important;
+    background: transparent !important;
+    background-color: transparent !important;
 }
 
 .global-filters-bar .MuiAutocomplete-popper,
@@ -25,13 +27,14 @@
 }
 
 .global-filters-bar .MuiOutlinedInput-root {
-    height: 32px !important;
+    height: 28px !important;
+    min-height: 28px !important;
     background-color: #ffffff !important;
 }
 
 .global-filters-bar .MuiOutlinedInput-input {
-    padding: 4px 8px !important;
-    height: 32px !important;
+    padding: 2px 8px !important;
+    height: 28px !important;
     line-height: 1 !important;
     background-color: #ffffff !important;
     color: #000000 !important;
@@ -39,7 +42,7 @@
 }
 
 .global-filters-bar .MuiInputLabel-root {
-    transform: translate(14px, 10px) scale(0.75) !important;
+    transform: translate(14px, 8px) scale(0.75) !important;
     top: -1px !important;
     background-color: #ffffff !important;
     padding: 0 4px !important;
@@ -126,7 +129,8 @@
 .global-filters-bar .MuiOutlinedInput-notchedOutline {
     margin-bottom: 0 !important;
     padding-bottom: 0 !important;
-    height: 32px !important;
+    height: 28px !important;
+    min-height: 28px !important;
     background-color: #ffffff !important;
     border-color: rgba(30, 58, 138, 0.3) !important;
     border-width: 1px !important;
@@ -163,7 +167,7 @@
 .global-filters-bar .MuiOutlinedInput-root fieldset {
     margin-bottom: 0 !important;
     padding-bottom: 0 !important;
-    height: 32px !important;
+    height: 28px !important;
     background-color: #ffffff !important;
     border-color: rgba(30, 58, 138, 0.3) !important;
     border-width: 1px !important;
@@ -251,24 +255,26 @@
     background-color: transparent !important;
 }
 
-/* Root de Autocomplete (por defecto: parque y otros) */
+/* Root de Autocomplete - 28px barra compacta */
 .global-filters-bar .MuiAutocomplete-root .MuiOutlinedInput-root {
-    height: 36px !important;
-    min-height: 36px !important;
-    max-height: 36px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    max-height: 28px !important;
     padding: 0 34px 0 8px !important;
     background-color: #ffffff !important;
     position: relative !important;
     display: flex !important;
     flex-wrap: nowrap !important;
     align-items: center !important;
-    overflow: hidden !important;
+    overflow: visible !important;
 }
 
-/* Selector de vehículos: 1 chip visible + "+N", sin X duplicada ni espacio vacío */
+.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root,
 .global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root {
-    min-height: 36px !important;
-    padding: 0 34px 0 8px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    max-height: 28px !important;
+    padding: 0 30px 0 8px !important;
 }
 
 .global-filters-bar .global-filters-vehicles-autocomplete .MuiAutocomplete-clearIndicator {
@@ -283,11 +289,11 @@
     z-index: 0 !important;
 }
 
-/* Label de Autocomplete */
+/* Label de Autocomplete: color neutro (sin azul) */
 .global-filters-bar .MuiAutocomplete-root .MuiInputLabel-root {
     font-size: 0.75rem !important;
     font-weight: 600 !important;
-    color: #1e3a8a !important;
+    color: rgba(0, 0, 0, 0.7) !important;
     background-color: #ffffff !important;
     padding: 0 6px !important;
     z-index: 11 !important;
@@ -315,7 +321,7 @@
 /* Chips de Autocomplete (modo múltiple) - SIN FONDO AZUL */
 .global-filters-bar .MuiAutocomplete-tag,
 .global-filters-bar .MuiChip-root {
-    height: 26px !important;
+    height: 22px !important;
     font-size: 0.75rem !important;
     margin: 0 6px 0 0 !important;
     font-weight: 700 !important;
@@ -349,9 +355,78 @@
     margin: 0 0 0 2px !important;
 }
 
-/* Forzar que el fieldset esté al fondo */
+/* Forzar que el fieldset esté al fondo y evitar “dos barras azules” del notch */
 .global-filters-bar .MuiAutocomplete-root .MuiOutlinedInput-notchedOutline {
     z-index: 0 !important;
+}
+
+/* Ocultar el notch del outline en Autocomplete (evita las “dos barras azules”) y usar borde completo */
+.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-notchedOutline,
+.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-notchedOutline {
+    display: none !important;
+}
+
+.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root,
+.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root {
+    border: 1px solid rgba(0, 0, 0, 0.23) !important;
+    border-radius: 4px !important;
+    box-sizing: border-box !important;
+}
+
+.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root:hover,
+.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root:hover {
+    border-color: rgba(0, 0, 0, 0.4) !important;
+}
+
+/* Sin rectángulo azul en foco: solo borde gris, sin outline ni box-shadow azul */
+.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root.Mui-focused,
+.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root.Mui-focused {
+    border-width: 1px !important;
+    border-color: rgba(0, 0, 0, 0.5) !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+/* Quitar cualquier azul en Parque y Vehículos (focus-visible, input nativo, etc.) */
+.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root,
+.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root:focus-within,
+.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root:focus-within {
+    outline: none !important;
+    box-shadow: none !important;
+    border-color: rgba(0, 0, 0, 0.5) !important;
+}
+
+.global-filters-bar .global-filters-park-autocomplete input:focus,
+.global-filters-bar .global-filters-vehicles-autocomplete input:focus {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root fieldset,
+.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root fieldset {
+    outline: none !important;
+    box-shadow: none !important;
+    border-color: rgba(0, 0, 0, 0.23) !important;
+}
+
+.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root.Mui-focused fieldset,
+.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root.Mui-focused fieldset {
+    border-color: rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Nunca azul en Parque/Vehículos: anular cualquier borde/outline azul del tema */
+.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root.Mui-focused,
+.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root.Mui-focused,
+.global-filters-bar .global-filters-park-autocomplete .MuiOutlinedInput-root:focus-within,
+.global-filters-bar .global-filters-vehicles-autocomplete .MuiOutlinedInput-root:focus-within {
+    border-color: rgba(0, 0, 0, 0.5) !important;
+    box-shadow: none !important;
+    outline: none !important;
 }
 
 /* Asegurar que el input no tape los chips */
@@ -359,16 +434,50 @@
     z-index: 1 !important;
 }
 
-/* Opciones del dropdown */
+/* Dropdown (popper) - evitar que se “descomponga” */
+.global-filters-bar .MuiAutocomplete-popper {
+    z-index: 10000 !important;
+}
+
+.global-filters-bar .MuiAutocomplete-paper {
+    max-height: 70vh !important;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1) !important;
+    overflow: auto !important;
+}
+
+/* Opciones del dropdown: sin barra azul fuerte, hover discreto, sin espacio raro */
 .global-filters-bar .MuiAutocomplete-option {
-    fontSize: 0.75rem !important;
+    font-size: 0.75rem !important;
     padding: 6px 12px !important;
     color: #000000 !important;
+    width: auto !important;
+    min-height: 40px !important;
+}
+
+.global-filters-bar .MuiAutocomplete-option[aria-selected="true"],
+.global-filters-bar .MuiAutocomplete-option.Mui-focused {
+    background-color: rgba(0, 0, 0, 0.06) !important;
 }
 
 .global-filters-bar .MuiAutocomplete-listbox {
-    maxHeight: 320px !important;
-    fontSize: 0.75rem !important;
+    max-height: 320px !important;
+    font-size: 0.75rem !important;
+    padding: 4px 0 !important;
+}
+
+/* Scrollbar del listbox neutra (evita barra azul) */
+.global-filters-bar .MuiAutocomplete-listbox::-webkit-scrollbar {
+    width: 8px;
+}
+
+.global-filters-bar .MuiAutocomplete-listbox::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+
+.global-filters-bar .MuiAutocomplete-listbox::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 4px;
 }
 
 /* Texto "Sin resultados" */

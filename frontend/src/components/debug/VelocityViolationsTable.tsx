@@ -1,7 +1,7 @@
 /**
  * 🚗 VelocityViolationsTable - Tabla de excesos de velocidad
  * 
- * Muestra tabla de violaciones de velocidad con filtros.
+ * Muestra tabla de excesos de velocidad con filtros.
  * 
  * @version 1.0
  * @date 2025-12-09
@@ -193,7 +193,7 @@ export const VelocityViolationsTable: React.FC<VelocityViolationsTableProps> = m
                     />
                 </Box>
 
-                {/* Tabla de violaciones */}
+                {/* Tabla de excesos */}
                 {filteredViolations.length > 0 && (
                     <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 300 }}>
                         <Table size="small" stickyHeader>
@@ -257,7 +257,7 @@ export const VelocityViolationsTable: React.FC<VelocityViolationsTableProps> = m
 
                 {filteredViolations.length === 0 && velocidad.violaciones.length > 0 && (
                     <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-                        No hay violaciones que coincidan con los filtros seleccionados.
+                        No hay excesos que coincidan con los filtros seleccionados.
                     </Typography>
                 )}
 
@@ -268,7 +268,7 @@ export const VelocityViolationsTable: React.FC<VelocityViolationsTableProps> = m
                 )}
 
                 <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-                    ✅ Mostrando {filteredViolations.length} de {velocidad.violaciones.length} violaciones {searchTerm || typeFilter !== 'ALL' ? '(filtradas)' : ''}
+                    ✅ Mostrando {filteredViolations.length} de {velocidad.violaciones.length} excesos {searchTerm || typeFilter !== 'ALL' ? '(filtrados)' : ''}
                 </Typography>
             </CardContent>
         </Card>
