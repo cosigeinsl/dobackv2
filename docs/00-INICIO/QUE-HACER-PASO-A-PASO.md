@@ -219,3 +219,5 @@ chmod +x scripts/deploy/actualizar-vps-docker.sh
 | 11 | Push a main y revisar GitHub Actions |
 
 Documentación detallada: [PASO-A-PASO-OPCION-B-DOCKER](PASO-A-PASO-OPCION-B-DOCKER.md).
+
+**Repaso desde cero (verificar que todo está bien):** [REPASO-DESDE-CERO-OPCION-B.md](REPASO-DESDE-CERO-OPCION-B.md).
