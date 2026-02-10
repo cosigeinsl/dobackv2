@@ -130,3 +130,5 @@ Lista de verificación para asegurarte de que todo está bien configurado. Usa e
 6. **Deploy:** push a main → Actions en verde → VPS con el último código.
 
 Si todo lo anterior se cumple, la Opción B está bien configurada. Para el paso a paso detallado: [QUE-HACER-PASO-A-PASO.md](QUE-HACER-PASO-A-PASO.md).
+
+**Siguiente (opcional):** [HTTPS con Nginx y Let's Encrypt](HTTPS-NGINX-LETSENCRYPT-OPCION-B.md) para servir la app por `https://srv844849.hstgr.cloud`.
