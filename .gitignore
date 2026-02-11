@@ -129,7 +129,7 @@ config.json
 token.txt
 
 # Docker
-.dockerignore
+!.dockerignore
 
 # Large data
 pbf/
