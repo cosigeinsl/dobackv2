@@ -14,11 +14,20 @@ const isMaintenanceModeFromEnv = (): boolean =>
     import.meta.env.VITE_MAINTENANCE_MODE === 'true' || import.meta.env.VITE_MAINTENANCE_MODE === '1';
 
 /** Usuario con campos opcionales tras cambio de rol temporal (authService.switchRole) */
-type UserWithOriginalRole = { role: string; originalRole?: string };
+type UserWithOriginalRole = {
+    role: string;
+    originalRole?: string;
+    organizationName?: string | null;
+};
+
+function isDemoOrganization(user: UserWithOriginalRole): boolean {
+    return (user.organizationName ?? '').trim().toLowerCase() === 'demo';
+}
 
 function canBypassMaintenance(user: UserWithOriginalRole | null): boolean {
     if (!user) return false;
     if (user.role === 'ADMIN') return true;
+    if (user.role === 'MANAGER' && isDemoOrganization(user)) return true;
     return user.originalRole === 'ADMIN';
 }
 
