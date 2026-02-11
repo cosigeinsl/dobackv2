@@ -22,8 +22,8 @@ export const getDataDir = (): string => {
         return dataDir;
     }
     
-    // Por defecto, usar ruta relativa (Windows desarrollo)
-    return path.join(__dirname, '../../data/datosDoback/CMadrid');
+    // Por defecto, usar cwd del proceso para evitar rutas incorrectas en build (dist/)
+    return path.join(process.cwd(), 'data', 'datosDoback', 'CMadrid');
 };
 
 /**
@@ -44,8 +44,8 @@ export const getDatosDobackPath = (): string => {
         return dataDir.replace(/\/CMadrid\/?$/, '');
     }
     
-    // Por defecto, usar ruta relativa
-    return path.join(__dirname, '../../data/datosDoback');
+    // Por defecto, usar cwd del proceso para evitar rutas incorrectas en build (dist/)
+    return path.join(process.cwd(), 'data', 'datosDoback');
 };
 
 /**
@@ -75,4 +75,3 @@ export const getCMadridFilePath = (relativePath: string): string => {
 export const getDatosDobackFilePath = (relativePath: string): string => {
     return path.join(getDatosDobackPath(), relativePath);
 };
-
