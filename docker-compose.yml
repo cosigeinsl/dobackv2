@@ -53,6 +53,7 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5174}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5174}
+      # Ruta de datos para producción en host Ubuntu (ajustable por .env)
       DATA_DIR: ${DATA_DIR:-/home/doback/datosDoback/CMadrid}
       INGESTION_DATA_FOLDER: ${INGESTION_DATA_FOLDER:-/home/doback/datosDoback}
     env_file:

@@ -14,7 +14,15 @@ const isMaintenanceModeFromEnv = (): boolean =>
     import.meta.env.VITE_MAINTENANCE_MODE === 'true' || import.meta.env.VITE_MAINTENANCE_MODE === '1';
 
 /** Usuario con campos opcionales tras cambio de rol temporal (authService.switchRole) */
-type UserWithOriginalRole = { role: string; originalRole?: string };
+interface UserWithOriginalRole {
+    role?: string;
+    originalRole?: string;
+}
+
+const toUserWithOriginalRole = (user: unknown): UserWithOriginalRole | null => {
+    if (!user || typeof user !== 'object') return null;
+    return user as UserWithOriginalRole;
+};
 
 function canBypassMaintenance(user: UserWithOriginalRole | null): boolean {
     if (!user) return false;
@@ -30,7 +38,7 @@ export const MaintenanceGate: React.FC<MaintenanceGateProps> = ({ children }) =>
     const { user } = useAuth();
     const { enabled: apiEnabled, isLoading, error } = useMaintenanceMode();
     const maintenanceOn = !isLoading && !error ? apiEnabled : isMaintenanceModeFromEnv();
-    const bypass = canBypassMaintenance(user as UserWithOriginalRole | null);
+    const bypass = canBypassMaintenance(toUserWithOriginalRole(user));
 
     if (maintenanceOn && !bypass) {
         if (import.meta.env.DEV) {
