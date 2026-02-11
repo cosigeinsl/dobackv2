@@ -6,6 +6,7 @@ name: Deploy to Production
 on:
   push:
     branches: [ main ]
+  # Ejecutar deploy también al cerrar PR mergeado hacia main
   pull_request:
     branches: [ main ]
     types: [closed]
