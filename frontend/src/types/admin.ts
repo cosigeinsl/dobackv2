@@ -35,6 +35,7 @@ export interface UserMetadata {
 export interface OrganizationDTO {
     id: string;
     name: string;
+    formacionHabilitada?: boolean;
     type: 'enterprise' | 'business' | 'startup';
     status: 'active' | 'inactive' | 'suspended';
     plan: 'basic' | 'professional' | 'enterprise';

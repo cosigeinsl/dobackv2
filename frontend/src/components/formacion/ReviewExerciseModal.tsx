@@ -1,5 +1,5 @@
 /**
- * ReviewExerciseModal - Modal para que instructores revisen ejercicios de estudiantes
+ * ReviewExerciseModal - Modal para que instructores revisen ejercicios de conductores
  * 
  * Permite a instructores:
  * - Ver lo que identificó el estudiante
@@ -53,8 +53,8 @@ interface ReviewExerciseModalProps {
 interface ExerciseData {
     id: string;
     caseStudyId: string;
-    studentId?: string;
-    studentName?: string;
+    conductorId?: string;
+    conductorName?: string;
     identifiedEvents: string[];
     identifiedIssues: string[];
     status: string;
@@ -119,14 +119,14 @@ export const ReviewExerciseModal: React.FC<ReviewExerciseModalProps> = ({
         setError(null);
         try {
             // Cargar ejercicio
-            const exerciseResponse = await apiService.get<ExerciseData>(`/api/student-exercises/${exerciseId}`);
+            const exerciseResponse = await apiService.get<ExerciseData>(`/api/conductor-exercises/${exerciseId}`);
             if (!exerciseResponse.success) {
                 throw new Error('No se pudo cargar el ejercicio');
             }
             setExercise(exerciseResponse.data as ExerciseData);
 
             // Cargar comparación
-            const compareResponse = await apiService.get<ComparisonData>(`/api/student-exercises/${exerciseId}/compare`);
+            const compareResponse = await apiService.get<ComparisonData>(`/api/conductor-exercises/${exerciseId}/compare`);
             if (compareResponse.success) {
                 const compData = compareResponse.data as ComparisonData;
                 setComparison(compData);
@@ -173,7 +173,7 @@ export const ReviewExerciseModal: React.FC<ReviewExerciseModalProps> = ({
                 status
             });
 
-            const response = await apiService.post(`/api/student-exercises/${exerciseId}/review`, {
+            const response = await apiService.post(`/api/conductor-exercises/${exerciseId}/review`, {
                 score,
                 status,
                 notes: notes.trim(),
@@ -248,7 +248,7 @@ export const ReviewExerciseModal: React.FC<ReviewExerciseModalProps> = ({
                 justifyContent: 'space-between'
             }}>
                 <Typography variant="h6" component="span">
-                    Revisar Ejercicio - {exercise.studentName || 'Estudiante'}
+                    Revisar Ejercicio - {exercise.conductorName || 'Conductor'}
                 </Typography>
                 <Button onClick={onClose} sx={{ color: 'white' }}>
                     <CloseIcon />

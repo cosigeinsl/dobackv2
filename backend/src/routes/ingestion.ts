@@ -11,6 +11,8 @@
  * @date 2025-01-15
  */
 
+import * as fs from 'fs';
+import * as path from 'path';
 import { Request, Response, Router } from 'express';
 import { IngestionController } from '../controllers/IngestionController';
 import { prisma } from '../lib/prisma';
@@ -380,12 +382,49 @@ router.post('/scan', async (req: Request, res: Response) => {
         }
 
         const orgId = (req as any).orgId;
-        let { folderPath, startDate } = req.body;
+        let { folderPath, startDate, organizationIds, scanAll, ingestIntoAllOrgs } = req.body;
         if (typeof startDate === 'string' && startDate.trim() === '') startDate = undefined;
 
-        logger.info('Ejecutando escaneo manual', { userId: user.id, orgId, folderPath, startDate });
+        // ✅ ADMIN: Escanear múltiples organizaciones en paralelo (scanAll o organizationIds)
+        let orgIdForScan: string | undefined = orgId;
+        if (isAdmin) {
+            if (scanAll === true) {
+                orgIdForScan = undefined; // Escanear todas las organizaciones
+                logger.info('Ejecutando escaneo manual (TODAS las organizaciones)', { userId: user.id, folderPath, startDate });
+            } else if (Array.isArray(organizationIds) && organizationIds.length > 0) {
+                // ingestIntoAllOrgs: escanear UNA carpeta (la primera org con archivos) y crear jobs para TODAS las orgs
+                if (ingestIntoAllOrgs === true) {
+                    const sourceFolder = await ingestionService.getSourceFolderForOrgs(organizationIds, folderPath);
+                    if (!sourceFolder) {
+                        return res.status(400).json({
+                            success: false,
+                            error: 'No se encontró ninguna carpeta con archivos para las organizaciones seleccionadas. Verifica que existan CMadrid, demo o Formacion bajo datosDoback.'
+                        });
+                    }
+                    logger.info('Usando carpeta como fuente para multiorg', { sourceFolder, organizationIds });
+                    const r = await ingestionService.scanFolderForMultipleOrgs(sourceFolder, organizationIds, startDate);
+                    return res.json({ success: true, data: r });
+                }
+                // Escanear solo las orgs indicadas (cada una su carpeta)
+                logger.info('Ejecutando escaneo manual (múltiples organizaciones)', { userId: user.id, organizationIds, folderPath, startDate });
+                const results: any[] = [];
+                for (const oid of organizationIds) {
+                    const r = await ingestionService.scanAndEnqueue(folderPath, oid, startDate);
+                    results.push({ orgId: oid, ...r });
+                }
+                const merged = {
+                    filesDetected: results.reduce((s, r) => s + r.filesDetected, 0),
+                    jobsCreated: results.reduce((s, r) => s + r.jobsCreated, 0),
+                    errors: results.flatMap(r => r.errors || [])
+                };
+                return res.json({ success: true, data: merged });
+            }
+        }
+        if (orgIdForScan === orgId) {
+            logger.info('Ejecutando escaneo manual', { userId: user.id, orgId, folderPath, startDate });
+        }
 
-        const result = await ingestionService.scanAndEnqueue(folderPath, orgId, startDate);
+        const result = await ingestionService.scanAndEnqueue(folderPath, orgIdForScan, startDate);
 
         res.json({
             success: true,
@@ -449,15 +488,26 @@ router.post('/process', async (req: Request, res: Response) => {
             logger.info(`Sin límite en request: usando ${DEFAULT_GROUP_LIMIT} grupos por petición (evita cortes por reinicio). Para todos: body { limit: 999 }`);
         }
 
+        // ✅ NUEVO: Concurrencia para procesar grupos en paralelo (ej. 4 = 4 grupos a la vez)
+        let concurrency: number = 1;
+        if ('concurrency' in req.body && req.body.concurrency !== undefined && req.body.concurrency !== null) {
+            const parsed = parseInt(req.body.concurrency, 10);
+            if (!isNaN(parsed) && parsed >= 1 && parsed <= 8) {
+                concurrency = parsed;
+                logger.info('Concurrencia recibida', { concurrency });
+            }
+        }
+
         logger.info('🔧 Ejecutando procesamiento manual', {
             userId: user.id,
             bodyReceived: req.body,
             limitValue: limit,
             limitType: typeof limit,
+            concurrency,
             limitFinal: limit !== undefined ? `LÍMITE: ${limit} grupos` : 'SIN LÍMITE (procesar todos)'
         });
 
-        const result = await ingestionService.processPendingJobs(limit);
+        const result = await ingestionService.processPendingJobs(limit, concurrency);
 
         const pendingJobsRemaining = await prisma.ingestionJob.count({
             where: { status: 'PENDING' }
@@ -499,13 +549,60 @@ router.post('/force-rescan', async (req: Request, res: Response) => {
         }
 
         const orgId = (req as any).orgId;
-        let { folderPath, startDate } = req.body;
+        let { folderPath, startDate, organizationIds, scanAll, ingestIntoAllOrgs } = req.body;
         // Si startDate viene vacío o solo espacios, no aplicar filtro de fecha (reprocesar todos los archivos)
         if (typeof startDate === 'string' && startDate.trim() === '') startDate = undefined;
 
-        logger.info('Ejecutando force rescan', { userId: user.id, orgId, folderPath, startDate });
+        // ✅ ADMIN: Force rescan de múltiples organizaciones
+        let orgIdForScan: string | undefined = orgId;
+        if (isAdmin) {
+            if (scanAll === true) {
+                orgIdForScan = undefined; // Todas las organizaciones
+                logger.info('Ejecutando force rescan (TODAS las organizaciones)', { userId: user.id, folderPath, startDate });
+            } else if (Array.isArray(organizationIds) && organizationIds.length > 0) {
+                // ingestIntoAllOrgs: usar una carpeta y crear jobs para todas las orgs
+                if (ingestIntoAllOrgs === true) {
+                    const sourceFolder = await ingestionService.getSourceFolderForOrgs(organizationIds, folderPath);
+                    if (!sourceFolder) {
+                        return res.status(400).json({
+                            success: false,
+                            error: 'No se encontró ninguna carpeta con archivos. Verifica CMadrid, demo o Formacion bajo datosDoback.'
+                        });
+                    }
+                    for (const oid of organizationIds) {
+                        await prisma.ingestionJob.deleteMany({ where: { organizationId: oid } });
+                    }
+                    logger.info('Force rescan multiorg: carpeta fuente', { sourceFolder, organizationIds });
+                    const r = await ingestionService.scanFolderForMultipleOrgs(sourceFolder, organizationIds, startDate);
+                    return res.json({
+                        success: true,
+                        data: r,
+                        message: `Force rescan completado: ${r.filesDetected} archivos, ${r.jobsCreated} jobs para ${organizationIds.length} orgs`
+                    });
+                }
+                logger.info('Ejecutando force rescan (múltiples organizaciones)', { userId: user.id, organizationIds, folderPath, startDate });
+                const results: any[] = [];
+                for (const oid of organizationIds) {
+                    const r = await ingestionService.forceRescan(folderPath, oid, startDate);
+                    results.push({ orgId: oid, ...r });
+                }
+                const merged = {
+                    filesDetected: results.reduce((s, r) => s + r.filesDetected, 0),
+                    jobsCreated: results.reduce((s, r) => s + r.jobsCreated, 0),
+                    errors: results.flatMap(r => r.errors || [])
+                };
+                return res.json({
+                    success: true,
+                    data: merged,
+                    message: `Force rescan completado: ${merged.filesDetected} archivos detectados, ${merged.jobsCreated} jobs creados`
+                });
+            }
+        }
+        if (orgIdForScan === orgId) {
+            logger.info('Ejecutando force rescan', { userId: user.id, orgId, folderPath, startDate });
+        }
 
-        const result = await ingestionService.forceRescan(folderPath, orgId, startDate);
+        const result = await ingestionService.forceRescan(folderPath, orgIdForScan, startDate);
 
         res.json({
             success: true,

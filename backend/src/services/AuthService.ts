@@ -40,7 +40,7 @@ export class AuthService {
         try {
             const user = await prisma.user.findUnique({
                 where: { email: credentials.email },
-                include: { Organization: { select: { name: true } } }
+                include: { Organization: { select: { name: true, formacionHabilitada: true } } }
             });
 
             if (!user) {
@@ -61,7 +61,11 @@ export class AuthService {
             });
 
             const sanitized = this.sanitizeUser(user);
-            const userWithOrg = { ...sanitized, organizationName: user.Organization?.name ?? null };
+            const userWithOrg = {
+                ...sanitized,
+                organizationName: user.Organization?.name ?? null,
+                formacionHabilitada: user.Organization?.formacionHabilitada ?? false
+            };
 
             const result = {
                 success: true,

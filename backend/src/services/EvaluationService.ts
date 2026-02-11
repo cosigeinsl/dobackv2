@@ -15,8 +15,8 @@ export interface Evaluation {
     id: string;
     sessionId: string;
     instructorId: string;
-    studentId?: string;
-    studentName?: string;
+    conductorId?: string;
+    conductorName?: string;
     score: number;
     status: 'aprobado' | 'mejorable' | 'suspendido';
     eventCount?: number;
@@ -37,8 +37,8 @@ export interface Evaluation {
 export interface CreateEvaluationParams {
     sessionId: string;
     instructorId: string;
-    studentId?: string;
-    studentName?: string;
+    conductorId?: string;
+    conductorName?: string;
     score: number;
     status: 'aprobado' | 'mejorable' | 'suspendido';
     eventCount?: number;
@@ -66,7 +66,7 @@ export interface UpdateEvaluationParams {
 export interface EvaluationFilters {
     organizationId: string;
     instructorId?: string;
-    studentId?: string;
+    conductorId?: string;
     status?: 'aprobado' | 'mejorable' | 'suspendido';
     minScore?: number;
     maxScore?: number;
@@ -91,8 +91,8 @@ export class EvaluationService {
             id: row.id,
             sessionId: row.session_id,
             instructorId: row.instructor_id,
-            studentId: row.student_id,
-            studentName: row.student_name,
+            conductorId: row.conductor_id,
+            conductorName: row.conductor_name,
             score: row.score,
             status: row.status,
             eventCount: row.event_count,
@@ -126,7 +126,7 @@ export class EvaluationService {
 
             const query = `
                 INSERT INTO evaluations (
-                    session_id, instructor_id, student_id, student_name,
+                    session_id, instructor_id, conductor_id, conductor_name,
                     score, status, event_count, duration, notes, rating,
                     strong_points, improvement_areas, vehicle_id, vehicle_name,
                     session_date, exercise_id, organization_id
@@ -140,8 +140,8 @@ export class EvaluationService {
             const values = [
                 params.sessionId,
                 params.instructorId,
-                params.studentId || null,
-                params.studentName || null,
+                params.conductorId || null,
+                params.conductorName || null,
                 params.score,
                 params.status,
                 params.eventCount || null,
@@ -214,9 +214,9 @@ export class EvaluationService {
                 paramIndex++;
             }
 
-            if (filters.studentId) {
-                whereConditions.push(`student_id = $${paramIndex}`);
-                values.push(filters.studentId);
+            if (filters.conductorId) {
+                whereConditions.push(`conductor_id = $${paramIndex}`);
+                values.push(filters.conductorId);
                 paramIndex++;
             }
 
@@ -387,9 +387,9 @@ export class EvaluationService {
     }
 
     /**
-     * Obtener progreso de un estudiante
+     * Obtener progreso de un conductor
      */
-    async getStudentProgress(studentId: string, organizationId: string): Promise<any> {
+    async getConductorProgress(conductorId: string, organizationId: string): Promise<any> {
         const client = await this.pool.connect();
         try {
             const query = `
@@ -402,20 +402,20 @@ export class EvaluationService {
                     COUNT(CASE WHEN status = 'suspendido' THEN 1 END) as failed,
                     COUNT(CASE WHEN status = 'mejorable' THEN 1 END) as improvable
                 FROM evaluations
-                WHERE student_id = $1 AND organization_id = $2
+                WHERE conductor_id = $1 AND organization_id = $2
             `;
 
-            const result = await client.query(query, [studentId, organizationId]);
+            const result = await client.query(query, [conductorId, organizationId]);
             const stats = result.rows[0];
 
             // Calcular tendencia (últimas 5 vs anteriores)
             const recentQuery = `
                 SELECT score FROM evaluations
-                WHERE student_id = $1 AND organization_id = $2
+                WHERE conductor_id = $1 AND organization_id = $2
                 ORDER BY created_at DESC
                 LIMIT 5
             `;
-            const recentResult = await client.query(recentQuery, [studentId, organizationId]);
+            const recentResult = await client.query(recentQuery, [conductorId, organizationId]);
             const recentScores = recentResult.rows.map(r => r.score);
             const recentAvg = recentScores.length > 0
                 ? recentScores.reduce((a, b) => a + b, 0) / recentScores.length
@@ -423,11 +423,11 @@ export class EvaluationService {
 
             const previousQuery = `
                 SELECT score FROM evaluations
-                WHERE student_id = $1 AND organization_id = $2
+                WHERE conductor_id = $1 AND organization_id = $2
                 ORDER BY created_at DESC
                 OFFSET 5 LIMIT 5
             `;
-            const previousResult = await client.query(previousQuery, [studentId, organizationId]);
+            const previousResult = await client.query(previousQuery, [conductorId, organizationId]);
             const previousScores = previousResult.rows.map(r => r.score);
             const previousAvg = previousScores.length > 0
                 ? previousScores.reduce((a, b) => a + b, 0) / previousScores.length
@@ -446,7 +446,7 @@ export class EvaluationService {
                 trend: parseFloat(trend.toFixed(2))
             };
         } catch (error) {
-            logger.error('❌ Error obteniendo progreso del estudiante:', error);
+            logger.error('❌ Error obteniendo progreso del conductor:', error);
             throw error;
         } finally {
             client.release();
@@ -467,7 +467,7 @@ export class EvaluationService {
                     COUNT(CASE WHEN status = 'suspendido' THEN 1 END) as failed_count,
                     COUNT(CASE WHEN status = 'mejorable' THEN 1 END) as improvable_count,
                     COUNT(DISTINCT instructor_id) as total_instructors,
-                    COUNT(DISTINCT student_id) as total_students
+                    COUNT(DISTINCT conductor_id) as total_conductores
                 FROM evaluations
                 WHERE organization_id = $1
             `;
@@ -482,7 +482,7 @@ export class EvaluationService {
                 failedCount: parseInt(stats.failed_count, 10),
                 improvableCount: parseInt(stats.improvable_count, 10),
                 totalInstructors: parseInt(stats.total_instructors, 10),
-                totalStudents: parseInt(stats.total_students, 10)
+                totalConductores: parseInt(stats.total_conductores, 10)
             };
         } catch (error) {
             logger.error('❌ Error obteniendo estadísticas:', error);

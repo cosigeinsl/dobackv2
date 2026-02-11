@@ -20,6 +20,10 @@ interface FormacionContextType {
     registerAddCaseHandler: (fn: (() => void) | null) => void;
     /** Disparar la acción de añadir caso (abre modal en el visor cuando está registrado). */
     triggerAddCase: () => void;
+    /** Registrar callback para el botón "Evaluar sesión" de la barra (visor). Pasar null para desregistrar. */
+    registerEvaluateHandler: (fn: (() => void) | null) => void;
+    /** Disparar la acción de evaluar sesión (abre modal en el visor cuando está registrado). */
+    triggerEvaluate: () => void;
 }
 
 const FormacionContext = createContext<FormacionContextType | undefined>(undefined);
@@ -49,6 +53,15 @@ export const FormacionProvider: React.FC<FormacionProviderProps> = ({ children }
         addCaseHandlerRef.current?.();
     }, []);
 
+    // Ref para el callback "Evaluar sesión" (solo org Formación)
+    const evaluateHandlerRef = useRef<(() => void) | null>(null);
+    const registerEvaluateHandler = useCallback((fn: (() => void) | null) => {
+        evaluateHandlerRef.current = fn;
+    }, []);
+    const triggerEvaluate = useCallback(() => {
+        evaluateHandlerRef.current?.();
+    }, []);
+
     // Guardar en localStorage cuando cambian
     useEffect(() => {
         if (selectedVehicleId) {
@@ -70,7 +83,9 @@ export const FormacionProvider: React.FC<FormacionProviderProps> = ({ children }
         setSelectedDate,
         setDaysWithSessions,
         registerAddCaseHandler,
-        triggerAddCase
+        triggerAddCase,
+        registerEvaluateHandler,
+        triggerEvaluate
     };
 
     return (

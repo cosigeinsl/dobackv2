@@ -8,8 +8,10 @@
 import { Router, Request, Response } from 'express';
 import { Pool } from 'pg';
 import { authenticate } from '../middleware/auth';
+import { requireFormacionCompleta } from '../middleware/requireFormacionCompleta';
+import { requireOrg } from '../middleware/requireOrg';
 import { EvaluationService } from '../services/EvaluationService';
-import { StudentService } from '../services/StudentService';
+import { ConductorService } from '../services/ConductorService';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
@@ -21,13 +23,15 @@ const getService = (req: Request): EvaluationService => {
     return new EvaluationService(pool);
 };
 
-const getStudentService = (req: Request): StudentService => {
+const getConductorService = (req: Request): ConductorService => {
     const pool: Pool = req.app.locals.pool;
-    return new StudentService(pool);
+    return new ConductorService(pool);
 };
 
-// Middleware de autenticación para todas las rutas
+// Middleware: solo org Formación (no Demo)
 router.use(authenticate);
+router.use(requireOrg);
+router.use(requireFormacionCompleta);
 
 /**
  * GET /api/evaluations
@@ -48,7 +52,7 @@ router.get('/', async (req: Request, res: Response) => {
         const filters = {
             organizationId,
             instructorId: req.query.instructorId as string,
-            studentId: req.query.studentId as string,
+            conductorId: req.query.conductorId as string,
             status: req.query.status as 'aprobado' | 'mejorable' | 'suspendido' | undefined,
             minScore: req.query.minScore ? Number(req.query.minScore) : undefined,
             maxScore: req.query.maxScore ? Number(req.query.maxScore) : undefined,
@@ -112,14 +116,14 @@ router.get('/stats', async (req: Request, res: Response) => {
 });
 
 /**
- * GET /api/evaluations/student/:studentId/progress
- * Obtener progreso de un estudiante
+ * GET /api/evaluations/conductor/:conductorId/progress
+ * Obtener progreso de un conductor
  */
-router.get('/student/:studentId/progress', async (req: Request, res: Response) => {
+router.get('/conductor/:conductorId/progress', async (req: Request, res: Response) => {
     try {
         const user = (req as any).user;
         const organizationId = user?.organizationId;
-        const { studentId } = req.params;
+        const { conductorId } = req.params;
 
         if (!organizationId) {
             return res.status(401).json({
@@ -128,15 +132,15 @@ router.get('/student/:studentId/progress', async (req: Request, res: Response) =
             });
         }
 
-        if (!studentId) {
+        if (!conductorId) {
             return res.status(400).json({
                 success: false,
-                message: 'Student ID requerido'
+                message: 'Conductor ID requerido'
             });
         }
 
         const service = getService(req);
-        const progress = await service.getStudentProgress(studentId, organizationId);
+        const progress = await service.getConductorProgress(conductorId, organizationId);
 
         res.json({
             success: true,
@@ -146,7 +150,7 @@ router.get('/student/:studentId/progress', async (req: Request, res: Response) =
         logger.error('Error obteniendo progreso:', error);
         res.status(500).json({
             success: false,
-            message: 'Error obteniendo progreso del estudiante',
+            message: 'Error obteniendo progreso del conductor',
             error: process.env.NODE_ENV === 'development' ? error.message : undefined
         });
     }
@@ -273,8 +277,8 @@ router.post('/', async (req: Request, res: Response) => {
         const evaluationData = {
             sessionId,
             instructorId: userId, // El instructor es el usuario actual
-            studentId: req.body.studentId,
-            studentName: req.body.studentName,
+            conductorId: req.body.conductorId || req.body.studentId,
+            conductorName: req.body.conductorName || req.body.studentName,
             score,
             status,
             eventCount: req.body.eventCount,
@@ -292,10 +296,10 @@ router.post('/', async (req: Request, res: Response) => {
         const service = getService(req);
         const evaluation = await service.createEvaluation(evaluationData);
 
-        // ✅ Actualizar progreso del estudiante si hay studentId y duration
-        if (evaluation.studentId && evaluation.duration) {
+        // ✅ Actualizar progreso del conductor si hay conductorId y duration
+        if (evaluation.conductorId && evaluation.duration) {
             try {
-                const studentService = getStudentService(req);
+                const conductorService = getConductorService(req);
                 
                 // Obtener distancia de la sesión si no se proporcionó
                 let distance = req.body.distance;
@@ -321,24 +325,24 @@ router.post('/', async (req: Request, res: Response) => {
                     }
                 }
 
-                await studentService.updateStudentProgress(evaluation.studentId, {
+                await conductorService.updateConductorProgress(evaluation.conductorId, {
                     duration: evaluation.duration, // en segundos
                     distance: distance || 0, // en km
                     score: evaluation.score,
                     approved: evaluation.status === 'aprobado'
                 });
 
-                logger.info('✅ Progreso del estudiante actualizado', {
-                    studentId: evaluation.studentId,
+                logger.info('✅ Progreso del conductor actualizado', {
+                    conductorId: evaluation.conductorId,
                     duration: evaluation.duration,
                     distance: distance || 0,
                     hours: (evaluation.duration / 3600).toFixed(2)
                 });
             } catch (progressError: any) {
                 // No fallar la creación de la evaluación si falla la actualización del progreso
-                logger.warn('⚠️ Error actualizando progreso del estudiante (no crítico):', {
+                logger.warn('⚠️ Error actualizando progreso del conductor (no crítico):', {
                     error: progressError.message,
-                    studentId: evaluation.studentId
+                    conductorId: evaluation.conductorId
                 });
             }
         }

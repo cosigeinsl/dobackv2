@@ -56,8 +56,8 @@ export const MainLayout: React.FC = () => {
         );
     }
 
-    // Calcular margin-top dinámico: 96px si hay barra (60px nav + 36px filters), 60px si no
-    const mainContentMarginTop = shouldShowFiltersBar ? 96 : 60;
+    // Calcular margin-top dinámico: 117px si hay barra (60px nav + 52px filters + 5px separación), 60px si no
+    const mainContentMarginTop = shouldShowFiltersBar ? 117 : 60;
     const isFormacionRoute = location.pathname.startsWith('/formacion');
 
     const layoutContent = (
@@ -81,8 +81,9 @@ export const MainLayout: React.FC = () => {
                     right: 0,
                     width: '100%',
                     zIndex: 999,
-                    backgroundColor: 'transparent',
-                    background: 'transparent'
+                    backgroundColor: '#ffffff',
+                    background: '#ffffff',
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.08)'
                 }}>
                     <GlobalFiltersBar
                         hideVehicles={false}
@@ -104,7 +105,7 @@ export const MainLayout: React.FC = () => {
                 className="main-content"
                 style={{
                     marginTop: `${mainContentMarginTop}px`,
-                    padding: 0,
+                    padding: '16px 0 0 0',
                     width: '100%',
                     backgroundColor: '#ffffff'
                 }}

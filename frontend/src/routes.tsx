@@ -1,7 +1,8 @@
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
+import Typography from '@mui/material/Typography';
 import React, { Suspense, lazy } from 'react';
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { useAuth } from './contexts/AuthContext';
 
@@ -46,13 +47,17 @@ const LoginFormacion = lazy(() => import('./pages/formacion/LoginFormacion').the
 const VisorFormacionPage = lazy(() => import('./pages/formacion/VisorFormacionPage').then(m => ({ default: m.VisorFormacionPage })));
 const CasosEstudioPage = lazy(() => import('./pages/formacion/CasosEstudioPage').then(m => ({ default: m.CasosEstudioPage })));
 const EvaluacionPage = lazy(() => import('./pages/formacion/EvaluacionPage').then(m => ({ default: m.EvaluacionPage })));
-const EstudiantesPage = lazy(() => import('./pages/formacion/EstudiantesPage').then(m => ({ default: m.EstudiantesPage })));
+const ConductoresPage = lazy(() => import('./pages/formacion/ConductoresPage').then(m => ({ default: m.ConductoresPage })));
 const VisorOperativoPage = lazy(() => import('./pages/formacion/VisorOperativoPage').then(m => ({ default: m.VisorOperativoPage })));
 const ComparisonPage = lazy(() => import('./pages/formacion/ComparisonPage').then(m => ({ default: m.ComparisonPage })));
 const SubidaManualPage = lazy(() => import('./pages/formacion/SubidaManualPage').then(m => ({ default: m.SubidaManualPage })));
 
 // Directory page (admin landing)
 const DirectoryPage = lazy(() => import('./pages/DirectoryPage'));
+
+// Admin sub-pages (ingesta, test, ideas)
+const AdminTestPage = lazy(() => import('./pages/admin/AdminTestPage'));
+const AdminIdeasPage = lazy(() => import('./pages/admin/AdminIdeasPage'));
 
 // Lazy: páginas secundarias (bundle-dynamic-imports)
 const ObservabilityPage = lazy(() => import('./components/observability/ObservabilityPage').then(m => ({ default: m.ObservabilityPage })));
@@ -66,9 +71,43 @@ const Settings = lazy(() => import('./pages/Settings'));
 const UploadData = lazy(() => import('./pages/UploadData'));
 const UploadPage = lazy(() => import('./pages/UploadPage'));
 
-// Wrapper para rutas de formación dentro de MainLayout. FormacionProvider se aplica en MainLayout cuando path es /formacion
-// para que la barra de filtros y el contenido compartan el mismo contexto (botón "Añadir nuevo caso").
-const FormacionRoutesWrapper: React.FC = () => <Outlet />;
+// Wrapper para rutas de formación: requiere formacionHabilitada o estar en org Demo/Formación (fallback).
+// Evaluación y Conductores: solo org Formación (Demo tiene formación básica sin conductores).
+const FormacionRoutesWrapper: React.FC = () => {
+    const { user } = useAuth();
+    const location = useLocation();
+    const orgName = (user?.organizationName ?? '').toLowerCase();
+    const isDemoOrg = orgName === 'demo';
+    const isFormacionOrg = orgName.includes('formación') || orgName.normalize('NFD').replace(/\p{M}/gu, '').includes('formacion');
+    const isDemoOrFormacionOrg = isDemoOrg || isFormacionOrg;
+
+    if (!user?.formacionHabilitada && !isDemoOrFormacionOrg) {
+        return (
+            <Box sx={{ p: 3, textAlign: 'center' }}>
+                <Typography variant="h6" color="text.secondary" gutterBottom>
+                    Formación no disponible
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                    La formación no está habilitada para esta organización. Contacte con el administrador.
+                </Typography>
+            </Box>
+        );
+    }
+    const pathFormacionSolo = location.pathname.includes('/formacion/evaluacion') || location.pathname.includes('/formacion/conductores');
+    if (pathFormacionSolo && isDemoOrg) {
+        return (
+            <Box sx={{ p: 3, textAlign: 'center' }}>
+                <Typography variant="h6" color="text.secondary" gutterBottom>
+                    Solo organización Formación
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                    Evaluación y Conductores solo están disponibles para la organización Formación.
+                </Typography>
+            </Box>
+        );
+    }
+    return <Outlet />;
+};
 
 // Loading component
 const PageLoadingSpinner = () => (
@@ -231,6 +270,27 @@ export const AppRoutes: React.FC = () => {
                     <ProtectedRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <UnifiedAdmin />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/admin/ingestion" element={
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <IngestionDashboard />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/admin/test" element={
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <AdminTestPage />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/admin/ideas" element={
+                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <AdminIdeasPage />
                         </Suspense>
                     </ProtectedRoute>
                 } />
@@ -442,9 +502,9 @@ export const AppRoutes: React.FC = () => {
                             <EvaluacionPage />
                         </Suspense>
                     } />
-                    <Route path="estudiantes" element={
+                    <Route path="conductores" element={
                         <Suspense fallback={<PageLoadingSpinner />}>
-                            <EstudiantesPage />
+                            <ConductoresPage />
                         </Suspense>
                     } />
                     <Route path="visor-operativo" element={

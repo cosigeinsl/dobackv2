@@ -33,6 +33,53 @@ export interface UploadResult {
     }>;
 }
 
+/** Transforma respuesta de upload-unified a formato UploadResult para compatibilidad UI */
+export function transformUploadUnifiedResponse(
+    raw: any,
+    filesCount: number
+): UploadResult {
+    const sessionDetails = raw?.sessionDetails || raw?.data?.sessionDetails || raw?.results?.[0]?.sessionDetails || [];
+    const problemas = raw?.data?.problemas || raw?.problemas || [];
+
+    const byVehicle = new Map<string, { date: string; sessions: any[] }>();
+    for (const s of sessionDetails) {
+        const vid = s.vehicleIdentifier || s.vehicle_id || 'Desconocido';
+        const date = s.startTime ? new Date(s.startTime).toISOString().slice(0, 10) : '';
+        if (!byVehicle.has(vid)) byVehicle.set(vid, { date, sessions: [] });
+        byVehicle.get(vid)!.sessions.push(s);
+    }
+
+    const results: UploadResult['results'] = Array.from(byVehicle.entries()).map(([vehicleId, { date, sessions }]) => {
+        const totalMeasurements = sessions.reduce((sum, s) => sum + (s.measurements || 0), 0);
+        const files: Record<string, { fileName: string; sessionsCount: number; measurementsCount: number; fileSize: number }> = {};
+        ['estabilidad', 'gps', 'rotativo'].forEach((t) => {
+            files[t] = { fileName: 'Procesado', sessionsCount: sessions.length, measurementsCount: totalMeasurements, fileSize: 0 };
+        });
+        return {
+            vehicleId,
+            date,
+            files,
+            sessions: {},
+            totalSessions: sessions.length,
+            totalMeasurements
+        };
+    });
+
+    return {
+        totalFiles: filesCount,
+        vehicleGroups: results.length || 1,
+        results: results.length > 0 ? results : [{
+            vehicleId: 'Varios',
+            date: new Date().toISOString().slice(0, 10),
+            files: {},
+            sessions: {},
+            totalSessions: raw?.totalSaved || raw?.data?.sesionesCreadas || 0,
+            totalMeasurements: raw?.data?.estadisticas?.totalMediciones || 0
+        }],
+        errors: problemas.length > 0 ? problemas.map((p: any) => ({ file: p.archivo || p.file || 'archivo', error: p.error || p.message || '' })) : undefined
+    };
+}
+
 export const useFileUpload = () => {
     const [uploading, setUploading] = useState(false);
     const [uploadResult, setUploadResult] = useState<UploadResult | null>(null);
@@ -60,15 +107,14 @@ export const useFileUpload = () => {
                 }
             }
 
-            // PASO 1: Subir archivos
+            // PASO 1: Subir archivos (endpoint recomendado: upload-unified)
             logger.info('📤 Subiendo archivos...');
             const formData = new FormData();
             files.forEach(file => {
                 formData.append('files', file);
             });
 
-            // ✅ MEJORA: Timeout aumentado de 2 min → configurable (5 min en prod, 10 min en dev)
-            const response = await apiService.post('/api/upload/multiple', formData, {
+            const response = await apiService.post<any>('/api/upload-unified/unified', formData, {
                 headers: {
                     'Content-Type': 'multipart/form-data'
                 },
@@ -76,9 +122,10 @@ export const useFileUpload = () => {
             });
 
             if (response.success) {
-                setUploadResult(response.data as UploadResult);
+                const transformed = transformUploadUnifiedResponse(response, files.length);
+                setUploadResult(transformed);
                 logger.info('✅ Archivos subidos correctamente');
-                return response.data as UploadResult;
+                return transformed;
             } else {
                 setUploadError(response.error || 'Error subiendo archivos');
                 return null;

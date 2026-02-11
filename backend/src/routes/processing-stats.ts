@@ -101,9 +101,9 @@ router.get('/summary', authenticate, async (req: AuthRequest, res: Response) => 
                 SELECT 
                     pl."parserVersion",
                     COUNT(*)::int as count
-                FROM processing_logs pl
-                INNER JOIN "Session" s ON s.id::text = pl."sessionId"::text
-                WHERE s."organizationId"::text = ${organizationId}::text
+                FROM "ProcessingLog" pl
+                INNER JOIN "Session" s ON s.id = pl."sessionId"
+                WHERE s."organizationId" = ${organizationId}
                 GROUP BY pl."parserVersion"
                 ORDER BY pl."parserVersion"
             `

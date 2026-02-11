@@ -17,5 +17,6 @@ export { DriverProfileSelector, DriverProfileBadge, getProfileDescription, getPr
 export { DualVisorComparison } from './DualVisorComparison';
 export { StabilityHUD3D } from './StabilityHUD3D';
 export { CertificatePDF } from './CertificatePDF';
-export { StudentExerciseModal } from './StudentExerciseModal';
+export { ConductorExerciseModal } from './ConductorExerciseModal';
 export { ReviewExerciseModal } from './ReviewExerciseModal';
+export { AssignConductorModal } from './AssignConductorModal';

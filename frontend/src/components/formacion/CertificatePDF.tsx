@@ -1,7 +1,7 @@
 /**
  * CertificatePDF - Generador de Certificados de Formación
  * 
- * Genera certificados digitales profesionales para estudiantes
+ * Genera certificados digitales profesionales para conductores
  * que completan programas de formación exitosamente.
  * 
  * @version 1.0
@@ -21,13 +21,13 @@ import DialogTitle from '@mui/material/DialogTitle';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
-import { Student, StudentProgress } from '../../services/students';
+import { Conductor, ConductorProgress } from '../../services/conductores';
 
 interface CertificatePDFProps {
     open: boolean;
     onClose: () => void;
-    student: Student | null;
-    progress: StudentProgress | null;
+    conductor: Conductor | null;
+    progress: ConductorProgress | null;
     programName?: string;
     certificateNumber?: string;
 }
@@ -35,7 +35,7 @@ interface CertificatePDFProps {
 export const CertificatePDF: React.FC<CertificatePDFProps> = ({
     open,
     onClose,
-    student,
+    conductor,
     progress,
     programName = 'Formación en Conducción de Vehículos de Emergencia',
     certificateNumber
@@ -53,7 +53,7 @@ export const CertificatePDF: React.FC<CertificatePDFProps> = ({
     });
 
     const handleGeneratePDF = () => {
-        if (!student) return;
+        if (!conductor) return;
 
         setGenerating(true);
 
@@ -63,7 +63,7 @@ export const CertificatePDF: React.FC<CertificatePDFProps> = ({
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>Certificado - ${student.name}</title>
+    <title>Certificado - ${conductor.name}</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Montserrat:wght@300;400;600&display=swap');
         
@@ -342,7 +342,7 @@ export const CertificatePDF: React.FC<CertificatePDFProps> = ({
             <!-- Body -->
             <div class="body">
                 <div class="subtitle">Se certifica que</div>
-                <div class="recipient-name">${student.name}</div>
+                <div class="recipient-name">${conductor.name}</div>
                 <div class="description">
                     Ha completado satisfactoriamente el programa de formación
                 </div>
@@ -420,7 +420,7 @@ export const CertificatePDF: React.FC<CertificatePDFProps> = ({
         }
     };
 
-    if (!student) return null;
+    if (!conductor) return null;
 
     return (
         <Dialog
@@ -435,7 +435,7 @@ export const CertificatePDF: React.FC<CertificatePDFProps> = ({
             </DialogTitle>
             <DialogContent>
                 <Alert severity="info" sx={{ mb: 2 }}>
-                    Se generará un certificado PDF para <strong>{student.name}</strong>
+                    Se generará un certificado PDF para <strong>{conductor.name}</strong>
                 </Alert>
 
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>

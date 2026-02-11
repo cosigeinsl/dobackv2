@@ -95,6 +95,17 @@ Rutas y componentes del área "Administración y Sistema" (menú y Directorio):
 
 ---
 
+## Auditoría BBDD (pre-producción, subida masiva)
+
+- **Skill usada:** `supabase-postgres-best-practices` (`.agents/skills/`) para FKs sin índice, VACUUM/ANALYZE, índices.
+- **Ejecutar todo:** `.\scripts\ejecutar-auditoria-bbdd.ps1`
+- **ANALYZE tablas con stats antiguas:** `npm run maintenance:analyze-stale` (tras subida masiva o cuando la auditoría lo indique)
+- **Comandos individuales** (desde `backend`): `audit:bbdd-completa`, `audit:schema-consistency`, `audit:case-studies-org`
+- **Tras subida masiva:** `npm run validate:post-upload`
+- **Informe:** `docs/04-auditorias/AUDITORIA-BBDD-PRE-PRODUCCION-2026-02-10.md`
+
+---
+
 ## Puertos y scripts típicos
 
 - **Backend:** 9998. Health: `GET /health` y `GET /api/health` (mismo contrato).

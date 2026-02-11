@@ -1,4 +1,5 @@
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
+import AssessmentIcon from '@mui/icons-material/Assessment';
 import DeleteIcon from '@mui/icons-material/Delete';
 import PdfIcon from '@mui/icons-material/PictureAsPdf';
 import SaveIcon from '@mui/icons-material/Save';
@@ -122,6 +123,10 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
         location.pathname === '/formacion/visor-operativo';
     // Mostrar botón "Añadir nuevo caso" en la barra del visor operativo (formación)
     const showAddCaseButton = location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo';
+    // "Evaluar sesión" solo org Formación (Demo no tiene Evaluación)
+    const orgName = (user?.organizationName ?? '').toLowerCase();
+    const isFormacionOrg = orgName.includes('formación') || orgName.normalize('NFD').replace(/\p{M}/gu, '').includes('formacion');
+    const showEvaluateButton = showAddCaseButton && isFormacionOrg;
     // Modo compacto en visor para evitar superposición de iconos por falta de espacio
     const isVisorBar = showVistaToggle || showAddCaseButton;
 
@@ -334,13 +339,12 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
             <Box
                 className="global-filters-bar"
                 component="div"
-                style={{ background: 'transparent', backgroundColor: 'transparent' }}
                 sx={{
                     width: '100%',
                     minHeight: '36px',
-                    background: 'transparent',
-                    backgroundColor: 'transparent',
-                    borderBottom: '1px solid rgba(14, 165, 233, 0.15)',
+                    background: '#ffffff',
+                    backgroundColor: '#ffffff',
+                    borderBottom: '1px solid rgba(0, 0, 0, 0.08)',
                     boxShadow: 'none',
                     display: 'flex',
                     alignItems: 'center',
@@ -787,6 +791,32 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 }}
                             >
                                 Añadir nuevo caso
+                            </Button>
+                        )}
+                        {/* Botón Evaluar sesión (solo org Formación) */}
+                        {showEvaluateButton && (
+                            <Button
+                                variant="contained"
+                                size="small"
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    if (formacionOptional?.triggerEvaluate) {
+                                        formacionOptional.triggerEvaluate();
+                                    } else {
+                                        navigate('/formacion/evaluacion');
+                                    }
+                                }}
+                                startIcon={<AssessmentIcon sx={{ fontSize: '1rem' }} />}
+                                sx={{
+                                    ...commonButtonStyles,
+                                    px: 2,
+                                    backgroundColor: '#ea580c',
+                                    color: 'white',
+                                    '&:hover': { backgroundColor: '#c2410c' }
+                                }}
+                            >
+                                Evaluar sesión
                             </Button>
                         )}
                         {/* Botón Limpiar todo */}

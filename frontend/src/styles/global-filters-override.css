@@ -1,10 +1,10 @@
-/* Barra de filtros: fondo transparente y posicionamiento */
+/* Barra de filtros: fondo blanco y posicionamiento */
 .global-filters-bar,
 div.global-filters-bar,
 .global-filters-bar.MuiBox-root {
     overflow: visible !important;
-    background: transparent !important;
-    background-color: transparent !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
 }
 
 .global-filters-bar .MuiAutocomplete-popper,

@@ -12,6 +12,7 @@ import EventIcon from '@mui/icons-material/Event';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import HistoryIcon from '@mui/icons-material/History';
 import HomeIcon from '@mui/icons-material/Home';
+import LightbulbIcon from '@mui/icons-material/Lightbulb';
 import AnalyticsIcon from '@mui/icons-material/Insights';
 import LogoIcon from '@mui/icons-material/LocalFireDepartment';
 import GeofenceIcon from '@mui/icons-material/LocationOn';
@@ -67,6 +68,8 @@ interface NavItem {
     icon: ReactElement;
     allowedRoles?: UserRole[];
     requiredPermission?: Permission;
+    /** Solo visible para org Formación */
+    formacionOnly?: boolean;
 }
 
 // ✅ Categoría para menú ADMIN (varias páginas cuelgan de una categoría)
@@ -292,10 +295,13 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
         }
     ], []);
 
-    // ✅ Dashboard tabs solo para MANAGERS (ADMIN siempre ve el menú completo)
+    // ✅ Dashboard tabs: MANAGER (CMadrid) o Demo/Formación (siempre menú simplificado)
     const isManager = user?.role === UserRole.MANAGER;
     const isAdmin = user?.role === UserRole.ADMIN;
-    const isDemoOrg = (user?.organizationName ?? '').toLowerCase() === 'demo';
+    const orgName = (user?.organizationName ?? '').toLowerCase();
+    const isDemoOrg = orgName === 'demo';
+    const isFormacionOrg = orgName.includes('formación') || orgName.normalize('NFD').replace(/\p{M}/gu, '').includes('formacion');
+    const isDemoOrFormacionOrg = isDemoOrg || isFormacionOrg;
 
     const dashboardTabs: NavItem[] = useMemo(() => [
         {
@@ -346,6 +352,20 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             icon: <FormacionIcon fontSize="small" />,
             allowedRoles: [UserRole.MANAGER],
         },
+        {
+            text: 'Evaluación',
+            path: '/formacion/evaluacion',
+            icon: <AssessmentIcon fontSize="small" />,
+            allowedRoles: [UserRole.MANAGER],
+            formacionOnly: true,
+        },
+        {
+            text: 'Conductores',
+            path: '/formacion/conductores',
+            icon: <ProfileIcon fontSize="small" />,
+            allowedRoles: [UserRole.MANAGER],
+            formacionOnly: true,
+        },
         // ✅ OCULTADO TEMPORALMENTE: Informe Diario Operativo
         // {
         //     text: 'Informe Diario Operativo',
@@ -378,6 +398,30 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                 { text: 'Sesiones', path: '/dashboard/sesiones', icon: <ReportIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.OPERATOR, UserRole.VIEWER] },
                 { text: 'Visor Operativo', path: '/dashboard/visor-operativo', icon: <FormacionIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Tendencias', path: '/dashboard/tendencias', icon: <AnalyticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.OPERATOR, UserRole.VIEWER] },
+            ]
+        },
+        {
+            id: 'admin-ingestion',
+            title: 'Ingesta Automática',
+            icon: <CloudUploadIcon fontSize="small" />,
+            items: [
+                { text: 'Ingesta Automática', path: '/admin/ingestion', icon: <CloudUploadIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+            ]
+        },
+        {
+            id: 'admin-test',
+            title: 'Test',
+            icon: <DiagnosticsIcon fontSize="small" />,
+            items: [
+                { text: 'Test', path: '/admin/test', icon: <DiagnosticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+            ]
+        },
+        {
+            id: 'admin-ideas',
+            title: 'Ideas',
+            icon: <LightbulbIcon fontSize="small" />,
+            items: [
+                { text: 'Ideas', path: '/admin/ideas', icon: <LightbulbIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
             ]
         },
         {
@@ -446,7 +490,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                 { text: 'Comparador', path: '/formacion/comparador', icon: <FormacionIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Subida manual', path: '/formacion/subida-manual', icon: <CloudUploadIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Evaluación', path: '/formacion/evaluacion', icon: <AssessmentIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
-                { text: 'Estudiantes', path: '/formacion/estudiantes', icon: <ProfileIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Conductores', path: '/formacion/conductores', icon: <ProfileIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Visor operativo', path: '/formacion/visor-operativo', icon: <FormacionIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
             ]
         },
@@ -475,14 +519,18 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
 
     // ✅ Filtrar ítems por permisos granulares
     const filteredNavItems = useMemo(() => {
-        // MANAGER (o usuario no-ADMIN en org demo): menú limitado de dashboard
-        // ADMIN: siempre ve el menú completo con todas las páginas
-        const useDashboardMenu = isManager || (isDemoOrg && !isAdmin);
+        // Demo y Formación: siempre menú simplificado (nunca menú admin)
+        // CMadrid MANAGER: menú simplificado; CMadrid ADMIN: menú completo
+        const useDashboardMenu = isManager || isDemoOrFormacionOrg;
         const itemsToFilter = useDashboardMenu ? dashboardTabs : navItems;
 
         return itemsToFilter.filter(item => {
             if (HIDE_MENU_PATHS.includes(item.path)) return false;
-            // En menú dashboard: MANAGER o usuario demo no-admin ve todos los ítems
+            // Formación: visible si formacionHabilitada o si org Demo/Formación (fallback)
+            if (item.path?.startsWith('/formacion') && !user?.formacionHabilitada && !isDemoOrFormacionOrg) return false;
+            // Evaluación, Conductores: solo org Formación
+            if (item.formacionOnly && !isFormacionOrg) return false;
+            // En menú dashboard: MANAGER o Demo/Formación ve tabs
             if (useDashboardMenu) {
                 if (item.requiredPermission) {
                     const hasRequiredPermission = hasPermission(item.requiredPermission);
@@ -509,7 +557,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
 
             return true;
         });
-    }, [navItems, dashboardTabs, isManager, isAdmin, isDemoOrg, user?.role, hasPermission]);
+    }, [navItems, dashboardTabs, isManager, isDemoOrFormacionOrg, isFormacionOrg, user?.role, user?.formacionHabilitada, hasPermission]);
 
     // ✅ Filtrar categorías para ADMIN: cada ítem por rol/permiso; quitar categorías sin ítems visibles
     const filteredNavCategories = useMemo(() => {
@@ -519,13 +567,14 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                 ...cat,
                 items: cat.items.filter(item => {
                     if (HIDE_MENU_PATHS.includes(item.path)) return false;
+                    if (item.path?.startsWith('/formacion') && !user?.formacionHabilitada && !isDemoOrFormacionOrg) return false;
                     if (item.allowedRoles && user?.role && !item.allowedRoles.includes(user.role as UserRole)) return false;
                     if (item.requiredPermission && !hasPermission(item.requiredPermission)) return false;
                     return true;
                 })
             }))
             .filter(cat => cat.items.length > 0);
-    }, [isAdmin, navCategories, user?.role, hasPermission]);
+    }, [isAdmin, navCategories, user?.role, user?.formacionHabilitada, isDemoOrFormacionOrg, hasPermission]);
 
     // M3-4: Menú ADMIN — exactamente 6 bloques MVP (Vehículos, Geofences, Usuarios/Org, Ingesta, Diagnóstico, Reportes)
     const adminMenuMvpCategories: NavCategory[] = useMemo(() => [
@@ -580,20 +629,20 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             .filter(cat => cat.items.length > 0);
     }, [isAdmin, adminMenuMvpCategories, user?.role, hasPermission]);
 
-    // ADMIN con menú categorizado; MANAGER/demo con menú plano
-    const useCategorizedMenu = isAdmin && filteredNavCategories.length > 0;
+    // Solo CMadrid ADMIN ve menú categorizado completo; Demo/Formación siempre menú simplificado
+    const useCategorizedMenu = isAdmin && !isDemoOrFormacionOrg && filteredNavCategories.length > 0;
 
     // Para ADMIN: en barra solo Inicio + Panel + Menú (el resto va dentro del dropdown "Menú")
     const barCategories = useMemo(() => {
         if (!useCategorizedMenu) return [];
-        const idsInBar = ['inicio', 'panel'];
+        const idsInBar = ['inicio', 'panel', 'admin-ingestion', 'admin-test', 'admin-ideas'];
         return filteredNavCategories.filter(c => idsInBar.includes(c.id));
     }, [useCategorizedMenu, filteredNavCategories]);
     // M3-4: Dropdown "Menú" para ADMIN muestra exactamente las 6 categorías MVP
     const menuOnlyCategories = useMemo(() => {
         if (!useCategorizedMenu) return [];
         if (filteredAdminMenuMvp.length > 0) return filteredAdminMenuMvp;
-        const idsInBar = ['inicio', 'panel'];
+        const idsInBar = ['inicio', 'panel', 'admin-ingestion', 'admin-test', 'admin-ideas'];
         return filteredNavCategories.filter(c => !idsInBar.includes(c.id));
     }, [useCategorizedMenu, filteredAdminMenuMvp, filteredNavCategories]);
 
@@ -851,7 +900,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                 >
                     {useCategorizedMenu ? (
                         <>
-                            {/* Solo 3 elementos en barra: Inicio, Panel, Menú */}
+                            {/* Elementos en barra: Inicio, Panel, Ingesta, Test, Ideas, Menú */}
                             {barCategories.map((cat) => {
                                 const isSingle = cat.items.length === 1;
                                 const isActive = isSingle

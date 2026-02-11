@@ -554,12 +554,18 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     // ✅ Registrar en la barra de filtros el callback "Añadir nuevo caso" (abre modal guardar caso) cuando estamos en visor formación
     const registerAddCaseHandler = formacionContext?.registerAddCaseHandler;
+    const registerEvaluateHandler = formacionContext?.registerEvaluateHandler;
     const isFormacionVisor = location.pathname.includes('/formacion/visor') || location.pathname.includes('/formacion/visor-operativo');
     useEffect(() => {
         if (!registerAddCaseHandler || !isFormacionVisor) return;
         registerAddCaseHandler(() => setSaveCaseModalOpen(true));
         return () => registerAddCaseHandler(null);
     }, [registerAddCaseHandler, isFormacionVisor]);
+    useEffect(() => {
+        if (!registerEvaluateHandler || !isFormacionVisor) return;
+        registerEvaluateHandler(() => setEvaluateModalOpen(true));
+        return () => registerEvaluateHandler(null);
+    }, [registerEvaluateHandler, isFormacionVisor]);
 
     // ✅ CORRECCIÓN P2: Usar hook unificado para timeline
     // ✅ DEBUG: Log cuando timelineSessionIds cambia
@@ -2682,12 +2688,15 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                             flexDirection: 'row',
                             gap: 2,
                             overflow: 'visible',
-                            alignItems: 'flex-start'
+                            alignItems: 'flex-start',
+                            width: '100%',
+                            maxWidth: '100%'
                         }}>
-                            {/* Columna principal: timeline + mapa */}
-                            <Box sx={{ flex: 1, minWidth: 0, minHeight: 700, display: 'flex', flexDirection: 'column', overflow: 'visible' }}>
+                            {/* Columna principal: timeline + mapa - ocupa todo el espacio disponible */}
+                            <Box sx={{ flex: 1, minWidth: 0, minHeight: 700, display: 'flex', flexDirection: 'column', overflow: 'visible', width: '100%' }}>
                                 <DualTimelineViewer
                                     mode="single"
+                                    preferMapWidth={true}
                                     primaryVehicleId={selectedVehicleId}
                                     primaryDate={selectedDay}
                                     comparisonSessionId={null}

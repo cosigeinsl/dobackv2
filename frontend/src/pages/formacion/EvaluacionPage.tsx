@@ -10,6 +10,7 @@
  * @date 2026-01-12
  */
 
+import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import DownloadIcon from '@mui/icons-material/Download';
 import TrophyIcon from '@mui/icons-material/EmojiEvents';
@@ -40,9 +41,10 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { AssignConductorModal } from '../../components/formacion';
 import { evaluationsService } from '../../services/evaluations';
 import { logger } from '../../utils/logger';
 
@@ -75,57 +77,57 @@ export const EvaluacionPage: React.FC = () => {
     const [evaluations, setEvaluations] = useState<Evaluation[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [assignConductorOpen, setAssignConductorOpen] = useState(false);
+    const [assignConductorSession, setAssignConductorSession] = useState<{ id: string; label: string } | null>(null);
 
     // Cargar evaluaciones desde la API
-    useEffect(() => {
-        const loadEvaluations = async () => {
-            try {
-                setLoading(true);
-                setError(null);
+    const loadEvaluations = useCallback(async () => {
+        try {
+            setLoading(true);
+            setError(null);
 
-                logger.info('📋 Cargando evaluaciones desde API');
-                const result = await evaluationsService.list();
+            logger.info('📋 Cargando evaluaciones desde API');
+            const result = await evaluationsService.list();
 
-                // Transformar datos de la API al formato esperado
-                const transformedEvaluations: Evaluation[] = result.evaluations.map((evaluation, index, arr) => {
-                    // Buscar evaluación anterior para calcular previousScore
-                    const previousEval = arr.slice(index + 1).find(e =>
-                        e.studentId === evaluation.studentId ||
-                        e.vehicleId === evaluation.vehicleId
-                    );
+            const transformedEvaluations: Evaluation[] = result.evaluations.map((evaluation, index, arr) => {
+                const previousEval = arr.slice(index + 1).find(e =>
+                    e.conductorId === evaluation.conductorId ||
+                    e.vehicleId === evaluation.vehicleId
+                );
 
-                    return {
-                        id: evaluation.id,
-                        sessionId: evaluation.sessionId,
-                        vehicleId: evaluation.vehicleId,
-                        vehicleName: evaluation.vehicleName || evaluation.vehicleId || 'Sin vehículo',
-                        date: evaluation.sessionDate
-                            ? new Date(evaluation.sessionDate).toISOString().split('T')[0]
-                            : evaluation.createdAt.split('T')[0],
-                        sessionDate: evaluation.sessionDate,
-                        score: evaluation.score,
-                        previousScore: previousEval?.score || null,
-                        eventCount: evaluation.eventCount || 0,
-                        duration: evaluation.duration,
-                        instructorName: user?.name || 'Instructor',
-                        rating: evaluation.rating || null,
-                        notes: evaluation.notes || undefined,
-                        status: evaluation.status
-                    };
-                });
+                return {
+                    id: evaluation.id,
+                    sessionId: evaluation.sessionId,
+                    vehicleId: evaluation.vehicleId,
+                    vehicleName: evaluation.vehicleName || evaluation.vehicleId || 'Sin vehículo',
+                    date: evaluation.sessionDate
+                        ? new Date(evaluation.sessionDate).toISOString().split('T')[0]
+                        : evaluation.createdAt.split('T')[0],
+                    sessionDate: evaluation.sessionDate,
+                    score: evaluation.score,
+                    previousScore: previousEval?.score || null,
+                    eventCount: evaluation.eventCount || 0,
+                    duration: evaluation.duration,
+                    instructorName: user?.name || 'Instructor',
+                    rating: evaluation.rating || null,
+                    notes: evaluation.notes || undefined,
+                    status: evaluation.status
+                };
+            });
 
-                setEvaluations(transformedEvaluations);
-                logger.info('✅ Evaluaciones cargadas', { count: transformedEvaluations.length });
-            } catch (err: any) {
-                logger.error('❌ Error cargando evaluaciones:', err);
-                setError(err.message || 'Error al cargar evaluaciones');
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        loadEvaluations();
+            setEvaluations(transformedEvaluations);
+            logger.info('✅ Evaluaciones cargadas', { count: transformedEvaluations.length });
+        } catch (err: any) {
+            logger.error('❌ Error cargando evaluaciones:', err);
+            setError(err.message || 'Error al cargar evaluaciones');
+        } finally {
+            setLoading(false);
+        }
     }, [user]);
+
+    useEffect(() => {
+        loadEvaluations();
+    }, [loadEvaluations]);
 
     // Calcular estadísticas
     const stats = useMemo(() => {
@@ -418,6 +420,20 @@ export const EvaluacionPage: React.FC = () => {
                                                         <ViewIcon />
                                                     </IconButton>
                                                 </Tooltip>
+                                                <Tooltip title="Asignar conductor">
+                                                    <IconButton
+                                                        size="small"
+                                                        onClick={() => {
+                                                            setAssignConductorSession({
+                                                                id: evaluation.sessionId,
+                                                                label: `${evaluation.vehicleName || evaluation.vehicleId} - ${new Date(evaluation.date).toLocaleDateString()}`
+                                                            });
+                                                            setAssignConductorOpen(true);
+                                                        }}
+                                                    >
+                                                        <PersonAddIcon />
+                                                    </IconButton>
+                                                </Tooltip>
                                                 <Tooltip title="Descargar informe">
                                                     <IconButton size="small">
                                                         <DownloadIcon />
@@ -459,6 +475,19 @@ export const EvaluacionPage: React.FC = () => {
                         ))}
                     </Box>
                 </Paper>
+            )}
+
+            {assignConductorSession && (
+                <AssignConductorModal
+                    open={assignConductorOpen}
+                    onClose={() => {
+                        setAssignConductorOpen(false);
+                        setAssignConductorSession(null);
+                    }}
+                    sessionId={assignConductorSession.id}
+                    sessionLabel={assignConductorSession.label}
+                    onSuccess={() => loadEvaluations()}
+                />
             )}
         </Box>
     );

@@ -38,8 +38,9 @@ import Rating from '@mui/material/Rating';
 import Slider from '@mui/material/Slider';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { apiService } from '../../services/api';
+import { conductoresService, type Conductor } from '../../services/conductores';
 import { logger } from '../../utils/logger';
 
 interface EvaluateSessionModalProps {
@@ -98,9 +99,32 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
     const [notes, setNotes] = useState<string>('');
     const [strongPoints, setStrongPoints] = useState<string[]>([]);
     const [improvementAreas, setImprovementAreas] = useState<string[]>([]);
-    const [studentName, setStudentName] = useState<string>('');
+    const [conductorValue, setConductorValue] = useState<Conductor | string | null>(null);
+    const [conductores, setConductores] = useState<Conductor[]>([]);
+    const [loadingConductores, setLoadingConductores] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+
+    const conductorName = typeof conductorValue === 'string' ? conductorValue : (conductorValue?.name ?? '');
+
+    const loadConductores = useCallback(async () => {
+        setLoadingConductores(true);
+        try {
+            const result = await conductoresService.list({ limit: 200 });
+            setConductores(result.conductores);
+        } catch (err) {
+            logger.warn('No se pudieron cargar conductores para el desplegable:', err);
+        } finally {
+            setLoadingConductores(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (open) {
+            loadConductores();
+            setConductorValue(null);
+        }
+    }, [open, loadConductores]);
 
     // Auto-determinar status basado en score
     React.useEffect(() => {
@@ -124,8 +148,8 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                 return;
             }
 
-            if (!studentName.trim()) {
-                setError('El nombre del estudiante/conductor es obligatorio');
+            if (!conductorName.trim()) {
+                setError('El nombre del conductor es obligatorio');
                 return;
             }
 
@@ -138,7 +162,8 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
 
             const evaluationData = {
                 sessionId: sessionData.sessionId,
-                studentName: studentName.trim(),
+                conductorId: typeof conductorValue === 'object' && conductorValue?.id ? conductorValue.id : undefined,
+                conductorName: conductorName.trim(),
                 score: Number(score), // Asegurar que es número
                 status,
                 rating: Number(rating), // Asegurar que es número
@@ -244,16 +269,39 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                     </Box>
                 </Paper>
 
-                {/* Nombre del estudiante */}
-                <TextField
-                    label="Nombre del Conductor/Estudiante"
-                    fullWidth
-                    required
-                    value={studentName}
-                    onChange={(e) => setStudentName(e.target.value)}
-                    placeholder="Ej: Juan Pérez"
+                {/* Nombre del conductor - desplegable con búsqueda */}
+                <Autocomplete<Conductor | string, false, true, true>
+                    options={conductores}
+                    getOptionLabel={(option) => (typeof option === 'string' ? option : `${option.name}${option.email ? ` (${option.email})` : ''}`)}
+                    value={conductorValue}
+                    onChange={(_, newValue) => setConductorValue(newValue)}
+                    isOptionEqualToValue={(option, value) => {
+                        if (!value) return false;
+                        if (typeof value === 'string') return option.name === value || (option.email && `${option.name} (${option.email})` === value);
+                        return option.id === value.id;
+                    }}
+                    freeSolo
+                    loading={loadingConductores}
+                    filterOptions={(options, { inputValue }) => {
+                        const search = inputValue.trim().toLowerCase();
+                        if (!search) return options;
+                        return options.filter(
+                            (c) =>
+                                c.name.toLowerCase().includes(search) ||
+                                (c.email && c.email.toLowerCase().includes(search)) ||
+                                (c.dni && c.dni.toLowerCase().includes(search))
+                        );
+                    }}
+                    renderInput={(params) => (
+                        <TextField
+                            {...params}
+                            label="Nombre del Conductor/Estudiante"
+                            required
+                            placeholder="Buscar o escribir nombre..."
+                            helperText="Selecciona de la lista o escribe un nombre nuevo"
+                        />
+                    )}
                     sx={{ mb: 3 }}
-                    helperText="Nombre de la persona que condujo en esta sesión"
                 />
 
                 {/* Puntuación con slider */}
@@ -413,7 +461,7 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                 <Button
                     variant="contained"
                     onClick={handleSubmit}
-                    disabled={loading || !notes.trim() || !studentName.trim()}
+                    disabled={loading || !notes.trim() || !conductorName.trim()}
                     startIcon={loading ? <CircularProgress size={20} /> : getStatusIcon(status)}
                     sx={{
                         bgcolor: getStatusColor(status),
